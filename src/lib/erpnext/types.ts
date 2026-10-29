@@ -7,11 +7,23 @@ export const ERPNextEnvelopeSchema = <T extends z.ZodTypeAny>(dataSchema: T) =>
     message: dataSchema.optional(),
   });
 
+// Customer DocType Schema
+export const CustomerDocSchema = z.object({
+  name: z.string(),
+  customer_name: z.string(),
+  email_id: z.string().optional().nullable(),
+  mobile_no: z.string().optional().nullable(),
+  customer_group: z.string().optional().nullable(),
+  creation: z.string().optional(),
+});
+
+export type CustomerDoc = z.infer<typeof CustomerDocSchema>;
+
 // Patient DocType Schema
 export const PatientDocSchema = z.object({
-  name: z.string(), // Patient ID (e.g. PAT-0001)
+  name: z.string(), // Patient ID (e.g. PAT-0001 or Patient Name)
   patient_name: z.string().default(''),
-  email: z.string().email().optional().nullable(),
+  email: z.string().optional().nullable(),
   mobile: z.string().optional().nullable(),
   customer: z.string().optional().nullable(),
   sex: z.string().optional().nullable(),
@@ -58,6 +70,8 @@ export const VitalSignsDocSchema = z.object({
   waist_to_height_ratio: z.union([z.number(), z.string()]).optional().nullable(),
   bmi_class: z.string().optional().nullable(),
   body_mass_classification: z.string().optional().nullable(),
+  bp_systolic: z.number().optional().nullable(),
+  bp_diastolic: z.number().optional().nullable(),
   vital_signs_note: z.string().optional().nullable(),
   nutrition_note: z.string().optional().nullable(),
   creation: z.string().optional(),
@@ -65,15 +79,46 @@ export const VitalSignsDocSchema = z.object({
 
 export type VitalSignsDoc = z.infer<typeof VitalSignsDocSchema>;
 
-// Clinical File Attachment Schema (e.g. Diet Plan PDFs, Lab results)
+// Clinical File Attachment Schema (0% error with file_category)
 export const ClinicalFileSchema = z.object({
   name: z.string(),
   file_name: z.string(),
   file_url: z.string(),
+  file_category: z.string().optional().nullable(),
+  attached_to_doctype: z.string().optional().nullable(),
+  attached_to_name: z.string().optional().nullable(),
+  is_private: z.number().optional().nullable(),
   creation: z.string().optional(),
 });
 
 export type ClinicalFile = z.infer<typeof ClinicalFileSchema>;
+
+// Sales Invoice Item Schema
+export const SalesInvoiceItemSchema = z.object({
+  name: z.string().optional(),
+  item_code: z.string().optional(),
+  item_name: z.string().optional(),
+  qty: z.number().optional(),
+  rate: z.number().optional(),
+  amount: z.number().optional(),
+});
+
+export type SalesInvoiceItem = z.infer<typeof SalesInvoiceItemSchema>;
+
+// Sales Invoice Schema (Billing & Subscriptions)
+export const SalesInvoiceDocSchema = z.object({
+  name: z.string(),
+  customer: z.string(),
+  posting_date: z.string(),
+  due_date: z.string().optional().nullable(),
+  grand_total: z.number(),
+  outstanding_amount: z.number().optional().nullable(),
+  status: z.string(),
+  currency: z.string().default('USD'),
+  items: z.array(SalesInvoiceItemSchema).optional().default([]),
+});
+
+export type SalesInvoiceDoc = z.infer<typeof SalesInvoiceDocSchema>;
 
 // Diet Plan Protocol Schema
 export const DietPlanItemSchema = z.object({

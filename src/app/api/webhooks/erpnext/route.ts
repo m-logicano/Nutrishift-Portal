@@ -1,20 +1,53 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidateTag } from 'next/cache';
+import { createHmac, timingSafeEqual } from 'crypto';
 
 /**
- * Webhook handler for ERPNext / Frappe DocType events.
- * Triggered automatically by ERPNext Webhooks on Patient, Diet Plan, Appointment updates.
+ * Hardened Webhook handler for ERPNext / Frappe DocType events.
+ * Fail-closed security with constant-time HMAC / secret verification.
  */
 export async function POST(req: NextRequest) {
+  const webhookSecret = process.env.ERPNEXT_WEBHOOK_SECRET;
+
+  // FAIL CLOSED: If no secret is configured, reject all incoming webhooks
+  if (!webhookSecret) {
+    console.error('[ERPNext Webhook] ERPNEXT_WEBHOOK_SECRET is not configured — rejecting request');
+    return NextResponse.json({ error: 'Webhook not configured' }, { status: 500 });
+  }
+
+  const rawBody = await req.text();
+  const signature = req.headers.get('x-erpnext-signature') || req.headers.get('x-erpnext-secret');
+
+  if (!signature) {
+    return NextResponse.json({ error: 'Missing webhook signature or secret header' }, { status: 401 });
+  }
+
+  let isValid = false;
+
   try {
-    const authHeader = req.headers.get('x-erpnext-secret');
-    const webhookSecret = process.env.ERPNEXT_WEBHOOK_SECRET;
-
-    if (webhookSecret && authHeader !== webhookSecret) {
-      return NextResponse.json({ error: 'Unauthorized webhook request' }, { status: 401 });
+    if (signature.length === 64) {
+      // HMAC-SHA256 hex digest verification
+      const expectedSig = createHmac('sha256', webhookSecret).update(rawBody).digest('hex');
+      const sigBuf = Buffer.from(signature, 'utf8');
+      const expectedBuf = Buffer.from(expectedSig, 'utf8');
+      isValid = sigBuf.length === expectedBuf.length && timingSafeEqual(sigBuf, expectedBuf);
+    } else {
+      // Constant-time token secret verification (fallback for standard token headers)
+      const secretBuf = Buffer.from(webhookSecret, 'utf8');
+      const sigBuf = Buffer.from(signature, 'utf8');
+      isValid = secretBuf.length === sigBuf.length && timingSafeEqual(secretBuf, sigBuf);
     }
+  } catch (cryptoErr) {
+    console.error('[ERPNext Webhook Verification Error]:', cryptoErr);
+    return NextResponse.json({ error: 'Verification failed' }, { status: 401 });
+  }
 
-    const payload = await req.json();
+  if (!isValid) {
+    return NextResponse.json({ error: 'Invalid webhook signature' }, { status: 401 });
+  }
+
+  try {
+    const payload = JSON.parse(rawBody);
     const { doctype, docname, patient_id } = payload || {};
 
     // Revalidate specific patient tag if available
@@ -25,7 +58,7 @@ export async function POST(req: NextRequest) {
 
     // Revalidate general doctype tag
     if (doctype) {
-      revalidateTag(`doctype-${doctype.toLowerCase()}`, { expire: 0 });
+      revalidateTag(`doctype-${doctype.toLowerCase().replace(/\s+/g, '_')}`, { expire: 0 });
     }
 
     return NextResponse.json({
@@ -33,7 +66,7 @@ export async function POST(req: NextRequest) {
       message: `Successfully revalidated tags for ${doctype || 'resource'} ${docname || ''}`,
     });
   } catch (err) {
-    console.error('[ERPNext Webhook Error]:', err);
+    console.error('[ERPNext Webhook Processing Error]:', err);
     return NextResponse.json({ error: 'Failed to process ERPNext webhook' }, { status: 500 });
   }
 }

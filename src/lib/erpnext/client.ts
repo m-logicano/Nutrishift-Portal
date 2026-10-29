@@ -52,6 +52,9 @@ export async function erpFetch<T>(
     if (sessionKey && sessionSecret) {
       authHeader = `token ${sessionKey}:${sessionSecret}`;
     } else if (process.env.ERPNEXT_ADMIN_API_KEY && process.env.ERPNEXT_ADMIN_API_SECRET) {
+      if (process.env.NODE_ENV === 'development') {
+        console.warn(`[ERPNext Client] Using ADMIN credentials for ${endpoint} — no user session keys available`);
+      }
       authHeader = `token ${process.env.ERPNEXT_ADMIN_API_KEY}:${process.env.ERPNEXT_ADMIN_API_SECRET}`;
     }
   }
