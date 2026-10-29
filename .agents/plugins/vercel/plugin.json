@@ -1,0 +1,7 @@
+{
+  "name": "vercel",
+  "displayName": "Vercel Official MCP",
+  "version": "1.0.0",
+  "description": "Official Vercel Model Context Protocol (MCP) server for deployments, projects, domains, and docs.",
+  "homepage": "https://mcp.vercel.com"
+}
