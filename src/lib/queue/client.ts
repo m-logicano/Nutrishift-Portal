@@ -1,0 +1,91 @@
+import { Queue, type ConnectionOptions } from 'bullmq';
+
+function getQueueConnection(): ConnectionOptions {
+  if (process.env.REDIS_URL) {
+    try {
+      const parsed = new URL(process.env.REDIS_URL);
+      return {
+        host: parsed.hostname,
+        port: parseInt(parsed.port || '6379', 10),
+        password: parsed.password ? decodeURIComponent(parsed.password) : undefined,
+        maxRetriesPerRequest: null, // Required by BullMQ
+        enableReadyCheck: false,
+        lazyConnect: true,
+      };
+    } catch {
+      // Fallback to individual vars below
+    }
+  }
+
+  return {
+    host: process.env.REDIS_HOST || '127.0.0.1',
+    port: parseInt(process.env.REDIS_PORT || '6379', 10),
+    password: process.env.REDIS_PASSWORD || undefined,
+    maxRetriesPerRequest: null,
+    enableReadyCheck: false,
+    lazyConnect: true,
+  };
+}
+
+export const queueConnection: ConnectionOptions = getQueueConnection();
+
+// Singleton queues container
+const globalForQueues = globalThis as unknown as {
+  notificationQueue?: Queue;
+  paymentProcessingQueue?: Queue;
+};
+
+export function getNotificationQueue(): Queue {
+  if (!globalForQueues.notificationQueue) {
+    globalForQueues.notificationQueue = new Queue('notifications', {
+      connection: queueConnection,
+      defaultJobOptions: {
+        attempts: 3,
+        backoff: {
+          type: 'exponential',
+          delay: 60000, // 1m, 2m, 4m
+        },
+        removeOnComplete: { count: 1000 },
+        removeOnFail: { count: 5000 }, // Preserves failed jobs for Dead Letter Queue inspection
+      },
+    });
+  }
+  return globalForQueues.notificationQueue;
+}
+
+export function getPaymentProcessingQueue(): Queue {
+  if (!globalForQueues.paymentProcessingQueue) {
+    globalForQueues.paymentProcessingQueue = new Queue('payment-processing', {
+      connection: queueConnection,
+      defaultJobOptions: {
+        attempts: 5,
+        backoff: {
+          type: 'exponential',
+          delay: 30000,
+        },
+        removeOnComplete: { count: 1000 },
+        removeOnFail: { count: 5000 },
+      },
+    });
+  }
+  return globalForQueues.paymentProcessingQueue;
+}
+
+/**
+ * Lazy proxy exports so BullMQ does not attempt TCP connect during Next.js static builds
+ */
+export const notificationQueue = new Proxy({} as Queue, {
+  get(_target, prop) {
+    const q = getNotificationQueue();
+    const val = (q as unknown as Record<string, unknown>)[prop as string];
+    return typeof val === 'function' ? (val as (...args: unknown[]) => unknown).bind(q) : val;
+  },
+});
+
+export const paymentProcessingQueue = new Proxy({} as Queue, {
+  get(_target, prop) {
+    const q = getPaymentProcessingQueue();
+    const val = (q as unknown as Record<string, unknown>)[prop as string];
+    return typeof val === 'function' ? (val as (...args: unknown[]) => unknown).bind(q) : val;
+  },
+});
