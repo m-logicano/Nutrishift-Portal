@@ -1,3 +1,8 @@
+packages:
+  - '.'
 allowBuilds:
-  sharp: false
-  unrs-resolver: false
+  '@google/genai': true
+  esbuild: true
+  msgpackr-extract: true
+  protobufjs: true
+  unrs-resolver: true
