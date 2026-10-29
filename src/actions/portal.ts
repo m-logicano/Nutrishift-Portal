@@ -1,9 +1,10 @@
 'use server';
 
-import { auth } from '@/auth';
+import { requireAuth } from '@/lib/auth/guards';
 import { z } from 'zod';
 import { revalidateTag } from 'next/cache';
 import { recordPatientVitalSigns } from '@/lib/erpnext/services';
+import { checkRateLimit } from '@/lib/redis/rate-limit';
 
 const MeasurementFormSchema = z.object({
   weight: z.coerce.number().positive('Please enter a valid positive weight in kg'),
@@ -14,11 +15,15 @@ const MeasurementFormSchema = z.object({
 });
 
 export async function submitMeasurementAction(formData: FormData) {
-  const session = await auth();
+  const { patientId } = await requireAuth();
 
-  const patientId = (session?.user as unknown as { patient_id?: string })?.patient_id;
-  if (!patientId) {
-    return { success: false, error: 'Unauthorized: Patient ID not associated with current session.' };
+  // Rate limit: max 12 measurement recordings per hour per patient
+  const limit = await checkRateLimit(`measurement-submit:${patientId}`, 12, 3600);
+  if (!limit.allowed) {
+    return {
+      success: false,
+      error: `تم تجاوز الحد المسموح لتسجيل القياسات في الساعة. يرجى الانتظار ${Math.ceil(limit.resetInSeconds / 60)} دقيقة.`,
+    };
   }
 
   const raw = {
