@@ -19,17 +19,17 @@ function AuthErrorContent() {
   }, [reason]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-100 p-4">
-      <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center shadow-xl">
-        <div className="w-12 h-12 bg-rose-500/10 border border-rose-500/20 text-rose-400 rounded-full flex items-center justify-center mx-auto mb-4">
+    <div className="min-h-screen flex items-center justify-center bg-[#F9F8F6] text-[#1C3B2B] p-4">
+      <div className="max-w-md w-full bg-white border border-[#E6EAE7] rounded-3xl p-8 text-center shadow-lg font-cairo">
+        <div className="w-12 h-12 bg-[#FEF2F2] border border-[#FECACA] text-[#DC2626] rounded-full flex items-center justify-center mx-auto mb-4">
           <ShieldAlert className="w-6 h-6" />
         </div>
-        <h2 className="text-xl font-bold mb-2">Session Expired or Revoked</h2>
-        <p className="text-slate-400 text-sm mb-6">
-          Your credentials were reset or expired on the ERPNext server. Resetting session and redirecting you to sign in...
+        <h2 className="text-xl font-black mb-2 text-[#1C3B2B]">انتهت صلاحية الجلسة أو تم تسجيل الخروج</h2>
+        <p className="text-[#56685E] text-xs sm:text-sm mb-6 leading-relaxed">
+          تم تحديث حالة جلستك مع خادم السجلات الطبية. جاري إعادة توجيهك إلى صفحة تسجيل الدخول...
         </p>
-        <div className="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
-          <div className="bg-emerald-500 h-full w-2/3 animate-pulse" />
+        <div className="w-full bg-[#E6EAE7] h-2 rounded-full overflow-hidden">
+          <div className="bg-[#C59B48] h-full w-2/3 animate-pulse" />
         </div>
       </div>
     </div>
@@ -38,7 +38,7 @@ function AuthErrorContent() {
 
 export default function AuthErrorPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-slate-950" />}>
+    <Suspense fallback={<div className="min-h-screen bg-[#F9F8F6]" />}>
       <AuthErrorContent />
     </Suspense>
   );

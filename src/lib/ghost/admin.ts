@@ -2,10 +2,41 @@ import 'server-only';
 import { SignJWT } from 'jose';
 import { GhostMember, GhostMemberSchema } from './types';
 
+export function getGhostApiUrl(): string {
+  const envApi = process.env.GHOST_API_URL?.trim();
+  if (envApi) return envApi.replace(/\/$/, '');
+
+  const envUrl = process.env.GHOST_URL?.trim();
+  if (envUrl && (envUrl.includes('localhost') || envUrl.includes('127.0.0.1'))) {
+    return envUrl.replace(/\/$/, '');
+  }
+
+  // Fallback to local ghost instance in development
+  if (process.env.NODE_ENV !== 'production') {
+    return 'http://127.0.0.1:2368';
+  }
+
+  return (envUrl || 'https://portal.nutri-shift.com').replace(/\/$/, '');
+}
+
+export function getGhostPublicUrl(): string {
+  const envPublic = process.env.GHOST_PUBLIC_URL?.trim();
+  if (envPublic) return envPublic.replace(/\/$/, '');
+
+  const envUrl = process.env.GHOST_URL?.trim();
+  if (envUrl) return envUrl.replace(/\/$/, '');
+
+  if (process.env.NODE_ENV !== 'production') {
+    return 'http://localhost:2368';
+  }
+
+  return 'https://portal.nutri-shift.com';
+}
+
 /**
  * Creates short-lived Ghost Admin API JWT token for server-side management
  */
-async function getGhostAdminToken(): Promise<string> {
+export async function getGhostAdminToken(): Promise<string> {
   const adminKey = process.env.GHOST_ADMIN_API_KEY;
   if (!adminKey || !adminKey.includes(':')) {
     throw new Error('Valid GHOST_ADMIN_API_KEY (id:secret) is required.');
@@ -31,7 +62,7 @@ export async function findOrCreateGhostMember(data: {
   note?: string;
   labels?: string[];
 }): Promise<GhostMember | null> {
-  const ghostUrl = process.env.GHOST_URL?.replace(/\/$/, '') || 'https://blog.nutri-shift.com';
+  const ghostApiUrl = getGhostApiUrl();
   const cleanEmail = data.email.toLowerCase().trim();
 
   try {
@@ -39,7 +70,7 @@ export async function findOrCreateGhostMember(data: {
 
     // 1. Check existing member
     const searchRes = await fetch(
-      `${ghostUrl}/ghost/api/admin/members/?filter=email:${encodeURIComponent(cleanEmail)}`,
+      `${ghostApiUrl}/ghost/api/admin/members/?filter=email:${encodeURIComponent(cleanEmail)}`,
       {
         headers: {
           Authorization: `Ghost ${token}`,
@@ -57,7 +88,7 @@ export async function findOrCreateGhostMember(data: {
     }
 
     // 2. Create new member if not found
-    const createRes = await fetch(`${ghostUrl}/ghost/api/admin/members/`, {
+    const createRes = await fetch(`${ghostApiUrl}/ghost/api/admin/members/?send_email=false`, {
       method: 'POST',
       headers: {
         Authorization: `Ghost ${token}`,

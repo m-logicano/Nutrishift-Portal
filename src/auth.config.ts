@@ -47,8 +47,22 @@ export const authConfig: NextAuthConfig = {
       return true;
     },
 
-    async jwt({ token, user }) {
-      if (user) {
+    async jwt({ token, user, account }) {
+      if (account?.provider === 'google' && user?.email) {
+        try {
+          const { syncGoogleUserToERPAndGhost } = await import('@/lib/auth/google-sync');
+          const nutriUser = await syncGoogleUserToERPAndGhost({
+            email: user.email,
+            name: user.name || undefined,
+          });
+          token.role = nutriUser.role || 'free';
+          token.patient_id = nutriUser.patient_id || '';
+          token.customer_id = nutriUser.customer_id || '';
+          token.ghost_member_id = nutriUser.ghost_member_id || '';
+        } catch (e) {
+          console.warn('[NextAuth JWT] Error syncing Google user to ERPNext:', e);
+        }
+      } else if (user) {
         const u = user as unknown as {
           role?: UserRole;
           patient_id?: string;
@@ -90,6 +104,32 @@ export const authConfig: NextAuthConfig = {
         ]
       : []),
     Credentials({
+      id: 'google-token',
+      name: 'Google Token',
+      credentials: {
+        token: { label: 'Token', type: 'text' },
+      },
+      async authorize(credentials) {
+        if (!credentials?.token || typeof credentials.token !== 'string') return null;
+
+        const { verifyGoogleTokenAndSync } = await import('@/lib/auth/google-sync');
+        const user = await verifyGoogleTokenAndSync(credentials.token);
+        if (!user) return null;
+
+        return {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          role: user.role,
+          patient_id: user.patient_id,
+          customer_id: user.customer_id,
+          erp_api_key: user.erp_api_key,
+          erp_api_secret: user.erp_api_secret,
+          ghost_member_id: user.ghost_member_id,
+        };
+      },
+    }),
+    Credentials({
       name: 'Credentials',
       credentials: {
         email: { label: 'Email', type: 'email' },
@@ -97,7 +137,7 @@ export const authConfig: NextAuthConfig = {
       },
       async authorize(credentials) {
         const credentialsSchema = z.object({
-          email: z.string().email(),
+          email: z.string().min(3), // Supports both email and phone number
           password: z.string().min(1),
         });
 
