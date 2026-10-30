@@ -181,7 +181,7 @@ export function QuickBookingForm({ defaults }: Props) {
           </CardDescription>
         </CardHeader>
 
-        <CardContent className="pt-4 space-y-4">
+        <CardContent className="p-6 pt-5 space-y-5">
           {/* ── Success Banner ── */}
           {result && (
             <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 space-y-3">
@@ -231,10 +231,10 @@ export function QuickBookingForm({ defaults }: Props) {
 
           <form onSubmit={handleSubmit} className="space-y-5">
             {/* ── STEP 1: Patient ── */}
-            <section className="space-y-3">
+            <section className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/40 space-y-3.5">
               <div className="flex items-center gap-2">
                 <div className={cn(
-                  'w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0',
+                  'w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0',
                   selectedPatient
                     ? 'bg-emerald-600 text-white'
                     : 'bg-slate-200 text-slate-600'
@@ -259,7 +259,7 @@ export function QuickBookingForm({ defaults }: Props) {
             </section>
 
             {/* ── STEP 2: Doctor & Service ── */}
-            <section className={cn('space-y-3 transition-opacity', !selectedPatient && 'opacity-40 pointer-events-none')}>
+            <section className={cn('p-4 rounded-xl border border-slate-200/80 bg-slate-50/40 space-y-3.5 transition-all', !selectedPatient && 'opacity-40 pointer-events-none')}>
               <div className="flex items-center gap-2">
                 <div className={cn(
                   'w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0',
@@ -343,7 +343,7 @@ export function QuickBookingForm({ defaults }: Props) {
             </section>
 
             {/* ── STEP 3: Date & Slot Grid ── */}
-            <section className={cn('transition-opacity', !canProceedFromService && 'opacity-40 pointer-events-none')}>
+            <section className={cn('p-4 rounded-xl border border-slate-200/80 bg-slate-50/40 space-y-3.5 transition-all', !canProceedFromService && 'opacity-40 pointer-events-none')}>
               <div className="flex items-center gap-2 mb-3">
                 <div className={cn(
                   'w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0',
@@ -367,13 +367,13 @@ export function QuickBookingForm({ defaults }: Props) {
             </section>
 
             {/* ── Notes ── */}
-            <div className="space-y-2">
+            <div className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/40 space-y-2.5">
               <label className="text-xs font-semibold text-slate-700">ملاحظات (اختياري)</label>
               <textarea
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="أي ملاحظات تخص المريض أو الزيارة..."
-                rows={2}
+                rows={3}
                 dir="rtl"
                 maxLength={500}
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 resize-none focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-all font-sans leading-relaxed"
@@ -410,7 +410,7 @@ export function QuickBookingForm({ defaults }: Props) {
               type="submit"
               variant="default"
               disabled={isPending || !canSubmit}
-              className="w-full h-11 text-sm font-semibold shadow-xs gap-2"
+              className="w-full h-12 text-sm font-bold shadow-xs gap-2.5"
             >
               {isPending ? (
                 <>

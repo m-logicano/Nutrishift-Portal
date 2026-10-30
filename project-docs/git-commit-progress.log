@@ -1,0 +1,824 @@
+﻿============================================================
+NutriShift Portal - Automated Git Feature Commit Run
+Started At: 2026-10-29 14:55:48
+============================================================
+[2026-10-29 14:55:48] [INFO] Starting Automated Processing. DryRun mode: False
+[2026-10-29 14:55:48] [INFO] Cleaning up residual, debug, and unneeded files...
+[2026-10-29 14:55:48] [INFO] ------------------------------------------------------------
+[2026-10-29 14:55:48] [INFO] Processing Step 1 of 12: Architecture & Technical Documentation
+[2026-10-29 14:55:48] [INFO] Staging: project-docs/hexagonal-strc-vs-modular-monolith.pdf
+[2026-10-29 14:55:49] [INFO] Staging: project-docs/implementation-progress-tracker.md
+[2026-10-29 14:55:49] [INFO] Staging: project-docs/modular-monolith-staged-implementation-plan.md
+[2026-10-29 14:55:49] [INFO] Staging: docs/superpowers/specs/2026-10-29-erpnext-ghost-dynamic-content-design.md
+[2026-10-29 14:55:49] [INFO] Staging: docs/superpowers/plans/2026-10-29-git-atomic-feature-commits-plan.md
+[2026-10-29 14:55:51] [SUCCESS] Successfully committed: 1b574b9 - Architecture & Technical Documentation
+[2026-10-29 14:55:51] [INFO] ------------------------------------------------------------
+[2026-10-29 14:55:51] [INFO] Processing Step 2 of 12: Developer Tooling & Agent Workflows
+[2026-10-29 14:55:51] [INFO] Staging: .agents/
+[2026-10-29 14:55:51] [INFO] Staging: .specify/
+[2026-10-29 14:55:52] [INFO] Staging: .mcp.json
+[2026-10-29 14:55:52] [INFO] Staging: .vscode/
+[2026-10-29 14:55:53] [SUCCESS] Successfully committed: e86a6fe - Developer Tooling & Agent Workflows
+[2026-10-29 14:55:53] [INFO] ------------------------------------------------------------
+[2026-10-29 14:55:53] [INFO] Processing Step 3 of 12: Build Tooling, Dependencies & Observability
+[2026-10-29 14:55:53] [INFO] Staging: package.json
+[2026-10-29 14:55:53] [INFO] Staging: pnpm-lock.yaml
+[2026-10-29 14:55:54] [INFO] Staging: pnpm-workspace.yaml
+[2026-10-29 14:55:54] [INFO] Staging: .npmrc
+[2026-10-29 14:55:54] [INFO] Staging: .env.example
+[2026-10-29 14:55:54] [INFO] Staging: .gitignore
+[2026-10-29 14:55:55] [INFO] Staging: next.config.ts
+[2026-10-29 14:55:55] [INFO] Staging: tsconfig.json
+[2026-10-29 14:55:55] [INFO] Staging: eslint.config.mjs
+[2026-10-29 14:55:55] [INFO] Staging: sentry.client.config.ts
+[2026-10-29 14:55:56] [INFO] Staging: sentry.edge.config.ts
+[2026-10-29 14:55:56] [INFO] Staging: sentry.server.config.ts
+[2026-10-29 14:55:56] [INFO] Staging: scripts/
+[2026-10-29 14:55:57] [SUCCESS] Successfully committed: 3956f85 - Build Tooling, Dependencies & Observability
+[2026-10-29 14:55:57] [INFO] ------------------------------------------------------------
+[2026-10-29 14:55:57] [INFO] Processing Step 4 of 12: Infrastructure, Redis & Error Handling
+[2026-10-29 14:55:57] [INFO] Staging: src/lib/redis/
+[2026-10-29 14:55:58] [INFO] Staging: src/lib/queue/
+[2026-10-29 14:55:58] [INFO] Staging: src/lib/errors.ts
+[2026-10-29 14:55:58] [INFO] Staging: src/app/api/health/
+[2026-10-29 14:55:58] [INFO] Staging: src/app/api/admin/queues/
+[2026-10-29 14:55:59] [SUCCESS] Successfully committed: f0e7062 - Infrastructure, Redis & Error Handling
+[2026-10-29 14:55:59] [INFO] ------------------------------------------------------------
+[2026-10-29 14:55:59] [INFO] Processing Step 5 of 12: Localization & Internationalization
+[2026-10-29 14:55:59] [INFO] Staging: src/lib/i18n/
+[2026-10-29 14:56:00] [SUCCESS] Successfully committed: a0f1e0d - Localization & Internationalization
+[2026-10-29 14:56:00] [INFO] ------------------------------------------------------------
+[2026-10-29 14:56:00] [INFO] Processing Step 6 of 12: Clinical Domain & ERPNext Integration
+[2026-10-29 14:56:00] [INFO] Staging: src/modules/clinical/
+[2026-10-29 14:56:01] [INFO] Staging: src/lib/erpnext/
+[2026-10-29 14:56:01] [INFO] Staging: src/app/api/webhooks/erpnext/
+[2026-10-29 14:56:02] [SUCCESS] Successfully committed: 074f87b - Clinical Domain & ERPNext Integration
+[2026-10-29 14:56:02] [INFO] ------------------------------------------------------------
+[2026-10-29 14:56:02] [INFO] Processing Step 7 of 12: Subscriptions, Billing & Payments
+[2026-10-29 14:56:02] [INFO] Staging: src/modules/subscriptions/
+[2026-10-29 14:56:03] [INFO] Staging: src/modules/billing/
+[2026-10-29 14:56:03] [INFO] Staging: src/modules/payments/
+[2026-10-29 14:56:03] [INFO] Staging: src/actions/billing.ts
+[2026-10-29 14:56:03] [INFO] Staging: src/app/api/webhooks/payments/
+[2026-10-29 14:56:04] [INFO] Staging: src/components/portal/InvoiceReceiptModal.tsx
+[2026-10-29 14:56:05] [SUCCESS] Successfully committed: 0ebe3dd - Subscriptions, Billing & Payments
+[2026-10-29 14:56:05] [INFO] ------------------------------------------------------------
+[2026-10-29 14:56:05] [INFO] Processing Step 8 of 12: Notifications & Transactional Templates
+[2026-10-29 14:56:05] [INFO] Staging: src/modules/notifications/
+[2026-10-29 14:56:06] [SUCCESS] Successfully committed: 59e8561 - Notifications & Transactional Templates
+[2026-10-29 14:56:06] [INFO] ------------------------------------------------------------
+[2026-10-29 14:56:06] [INFO] Processing Step 9 of 12: AI Nutritionist Consultation
+[2026-10-29 14:56:06] [INFO] Staging: src/modules/ai/
+[2026-10-29 14:56:06] [INFO] Staging: src/app/api/ai/consult/
+[2026-10-29 14:56:07] [INFO] Staging: src/components/portal/AiConsultationChat.tsx
+[2026-10-29 14:56:07] [INFO] Staging: src/app/(portal)/ai-consult/
+[2026-10-29 14:56:08] [SUCCESS] Successfully committed: 9d88d60 - AI Nutritionist Consultation
+[2026-10-29 14:56:08] [INFO] ------------------------------------------------------------
+[2026-10-29 14:56:08] [INFO] Processing Step 10 of 12: Authentication, Registration & Ghost SSO
+[2026-10-29 14:56:08] [INFO] Staging: src/auth.config.ts
+[2026-10-29 14:56:08] [INFO] Staging: src/lib/auth/
+[2026-10-29 14:56:09] [INFO] Staging: src/lib/ghost/
+[2026-10-29 14:56:09] [INFO] Staging: src/app/api/auth/
+[2026-10-29 14:56:09] [INFO] Staging: src/app/(auth)/login/
+[2026-10-29 14:56:09] [INFO] Staging: src/app/auth-error/
+[2026-10-29 14:56:11] [SUCCESS] Successfully committed: a3acb2a - Authentication, Registration & Ghost SSO
+[2026-10-29 14:56:11] [INFO] ------------------------------------------------------------
+[2026-10-29 14:56:11] [INFO] Processing Step 11 of 12: Design System & Shell Components
+[2026-10-29 14:56:11] [INFO] Staging: src/app/globals.css
+[2026-10-29 14:56:11] [INFO] Staging: src/app/screen.css
+[2026-10-29 14:56:11] [INFO] Staging: src/app/ghost-portal.css
+[2026-10-29 14:56:11] [INFO] Staging: src/app/layout.tsx
+[2026-10-29 14:56:12] [INFO] Staging: public/assets/fonts/
+[2026-10-29 14:56:12] [INFO] Staging: public/assets/images/
+[2026-10-29 14:56:12] [INFO] Staging: public/logo_Nutri-General_smooth_lines.jpg
+[2026-10-29 14:56:12] [INFO] Staging: src/components/layout/
+[2026-10-29 14:56:13] [INFO] Staging: src/components/portal/PublicHomeAuthBox.tsx
+[2026-10-29 14:56:13] [INFO] Staging: src/components/portal/NutriAuthModal.tsx
+[2026-10-29 14:56:13] [INFO] Staging: public/assets/built/
+[2026-10-29 14:56:14] [SUCCESS] Successfully committed: ef495d1 - Design System & Shell Components
+[2026-10-29 14:56:14] [INFO] ------------------------------------------------------------
+[2026-10-29 14:56:14] [INFO] Processing Step 12 of 12: Customer Portal Pages & Patient Experience
+[2026-10-29 14:56:14] [INFO] Staging: src/app/page.tsx
+[2026-10-29 14:56:15] [INFO] Staging: src/app/(portal)/
+[2026-10-29 14:56:15] [INFO] Staging: src/actions/portal.ts
+[2026-10-29 14:56:15] [INFO] Staging: src/components/portal/UnifiedPortalApp.tsx
+[2026-10-29 14:56:15] [INFO] Staging: src/components/portal/DashboardWidgets.tsx
+[2026-10-29 14:56:16] [INFO] Staging: src/components/portal/MeasurementModal.tsx
+[2026-10-29 14:56:16] [INFO] Staging: src/components/portal/MeasurementForm.tsx
+[2026-10-29 14:56:17] [SUCCESS] Successfully committed: 959e952 - Customer Portal Pages & Patient Experience
+[2026-10-29 14:56:17] [INFO] ============================================================
+[2026-10-29 14:56:17] [INFO] All 12 Groups Processed. Performing final git status check...
+[2026-10-29 14:56:17] [WARN] Remaining uncommitted changes or untracked files:
+?? project-docs/git-commit-progress.log
+?? project-docs/mdiprove-inspiration/
+[2026-10-29 14:56:17] [INFO] Recent 12 Commits:
+959e952 ﻿feat(portal): implement patient portal dashboard, medical views, and storefront pages
+ef495d1 ﻿feat(ui): integrate Ghost Casper typography, layout shell components, and brand assets
+a3acb2a ﻿feat(auth): enhance Auth.js v5 authentication, user registration, and Ghost SSO sync
+9d88d60 ﻿feat(ai): implement Gemini-powered AI nutritionist consultation and quota system
+59e8561 ﻿feat(notifications): implement Resend email provider and branded transactional templates
+0ebe3dd ﻿feat(billing): implement subscription lifecycle, Stripe payments, and invoice management
+074f87b ﻿feat(clinical): implement clinical calculation formulas and ERPNext medical record services
+a0f1e0d ﻿feat(i18n): implement multi-locale support with Arabic RTL and regional dictionaries
+f0e7062 ﻿feat(infra): add Redis client, BullMQ job queue, rate limiter, and error hierarchy
+3956f85 ﻿build(deps): update dependencies, configure Sentry observability, and environment variables
+e86a6fe ﻿chore(tooling): configure SpecKit workflows, Vercel MCP integration, and agent constitution
+1b574b9 ﻿docs: add architecture blueprints, staged implementation plan, and dynamic content spec
+[2026-10-29 14:56:18] [SUCCESS] Execution finished successfully at 2026-10-29 14:56:18
+
+============================================================
+NutriShift Portal - Automated Git Feature Commit Run (Batch 2)
+Started At: 2026-10-31 01:27:18
+============================================================
+[2026-10-31 01:27:18] [INFO] Starting Automated Processing Batch 2. DryRun mode: True
+[2026-10-31 01:27:18] [INFO] Cleaning up residual, debug, and unneeded files...
+[2026-10-31 01:27:18] [INFO] Removing residual compiled cache: erpnext_hms_seeders/__pycache__/seed_remote_api.cpython-313.pyc
+[2026-10-31 01:27:18] [INFO] ------------------------------------------------------------
+[2026-10-31 01:27:18] [INFO] Processing Step 1 of 13: Reference Architecture & Specifications
+[2026-10-31 01:27:18] [INFO] Staging: docs/Appointment System Full Implementation Plan.pdf
+[2026-10-31 01:27:18] [INFO] Staging: docs/Appointment System Review.pdf
+[2026-10-31 01:27:18] [INFO] Staging: docs/superpowers/plans/2026-10-29-clinical-obsidian-shadcn-admin-design.md
+[2026-10-31 01:27:18] [INFO] Staging: docs/superpowers/plans/2026-10-29-dynamic-purchased-library-and-store-plan.md
+[2026-10-31 01:27:18] [INFO] Staging: docs/superpowers/plans/2026-10-30-admin-sidebar-branding-typography.md
+[2026-10-31 01:27:18] [INFO] Staging: docs/superpowers/plans/2026-10-30-quick-patient-registration-modal-plan.md
+[2026-10-31 01:27:18] [INFO] Staging: docs/superpowers/plans/2026-10-31-doctor-onboarding-seeder-plan.md
+[2026-10-31 01:27:18] [INFO] Staging: docs/superpowers/plans/2026-10-31-git-atomic-feature-commits-plan.md
+[2026-10-31 01:27:18] [INFO] Staging: docs/superpowers/specs/2026-10-30-admin-sidebar-branding-typography-design.md
+[2026-10-31 01:27:18] [INFO] Staging: docs/superpowers/specs/2026-10-30-doctor-onboarding-seeder-design.md
+[2026-10-31 01:27:18] [INFO] Staging: docs/superpowers/specs/2026-10-30-quick-patient-registration-modal-design.md
+[2026-10-31 01:27:18] [INFO] Staging: project-docs/mdiprove-inspiration/business-logic-from-mdiprove-local-to-impement-plan.md
+[2026-10-31 01:27:18] [INFO] Staging: project-docs/mdiprove-inspiration/phases-1-3-imple-plan-appoi.md
+[2026-10-31 01:27:18] [INFO] Staging: project-docs/erpnext-fixtures/patient-appointment-custom-fields.json
+[2026-10-31 01:27:18] [INFO] Staging: AGENTS.md
+[2026-10-31 01:27:18] [INFO] [DRY-RUN] Would commit with message:
+docs: add HMS reference plans, Mediprove architecture analysis, and seeder design specs
+
+- docs/Appointment System Full Implementation Plan.pdf: Comprehensive PDF detailing full enterprise appointment system architecture and clinical workflows.
+- docs/Appointment System Review.pdf: Architectural review documentation evaluating clinical appointment engine requirements and invariants.
+- docs/superpowers/plans/2026-10-29-clinical-obsidian-shadcn-admin-design.md: Implementation plan for the obsidian emerald and gold clinical design system.
+- docs/superpowers/plans/2026-10-29-dynamic-purchased-library-and-store-plan.md: Architecture plan for dynamic digital products store and customer library access.
+- docs/superpowers/plans/2026-10-30-admin-sidebar-branding-typography.md: Design and execution plan for collapsible admin sidebar, branding, and Cairo/Alexandria typography.
+- docs/superpowers/plans/2026-10-30-quick-patient-registration-modal-plan.md: Multi-step plan for fast receptionist patient registration dialog and validation.
+- docs/superpowers/plans/2026-10-31-doctor-onboarding-seeder-plan.md: Specification and plan for the ERPNext doctor onboarding automation script and test suites.
+- docs/superpowers/plans/2026-10-31-git-atomic-feature-commits-plan.md: Feature-based atomic commit plan and automation roadmap for batch 2 changes.
+- docs/superpowers/specs/2026-10-30-admin-sidebar-branding-typography-design.md: Design specifications for admin navigation, drawer responsiveness, and typography rules.
+- docs/superpowers/specs/2026-10-30-doctor-onboarding-seeder-design.md: Specifications for doctor user, practitioner, schedule, and service unit provisioning.
+- docs/superpowers/specs/2026-10-30-quick-patient-registration-modal-design.md: UI/UX specification and validation schemas for receptionist quick patient creation.
+- project-docs/mdiprove-inspiration/business-logic-from-mdiprove-local-to-impement-plan.md: Extraction of core clinical business rules and workflows from reference codebase.
+- project-docs/mdiprove-inspiration/phases-1-3-imple-plan-appoi.md: Staged implementation roadmap mapping clinical appointment lifecycle across phases 1 to 3.
+- project-docs/erpnext-fixtures/patient-appointment-custom-fields.json: Custom field schema fixtures required for Frappe/ERPNext Patient Appointment DocType.
+- AGENTS.md: Update reference codebases policy explicitly marking mdiprove-local as read-only.
+[2026-10-31 01:27:18] [INFO] ------------------------------------------------------------
+[2026-10-31 01:27:18] [INFO] Processing Step 2 of 13: Dependencies, UI Primitives & Test Harness
+[2026-10-31 01:27:18] [INFO] Staging: package.json
+[2026-10-31 01:27:19] [INFO] Staging: pnpm-lock.yaml
+[2026-10-31 01:27:19] [INFO] Staging: components.json
+[2026-10-31 01:27:19] [INFO] Staging: vitest.config.ts
+[2026-10-31 01:27:19] [INFO] Staging: src/components/ui/badge.tsx
+[2026-10-31 01:27:19] [INFO] Staging: src/components/ui/button.tsx
+[2026-10-31 01:27:19] [INFO] Staging: src/components/ui/card.tsx
+[2026-10-31 01:27:19] [INFO] Staging: src/components/ui/input.tsx
+[2026-10-31 01:27:19] [INFO] Staging: src/components/ui/separator.tsx
+[2026-10-31 01:27:19] [INFO] Staging: src/components/ui/table.tsx
+[2026-10-31 01:27:19] [INFO] Staging: src/components/ui/tabs.tsx
+[2026-10-31 01:27:19] [INFO] Staging: test/shadcn-components.test.ts
+[2026-10-31 01:27:19] [INFO] Staging: test/mocks/auth.ts
+[2026-10-31 01:27:19] [INFO] Staging: test/mocks/server-only.ts
+[2026-10-31 01:27:19] [INFO] [DRY-RUN] Would commit with message:
+feat(ui): add Shadcn UI primitives, Vitest configuration, and mock testing harnesses
+
+- package.json & pnpm-lock.yaml: Add Radix UI primitive packages (dialog, tabs, separator, slot) and class-variance-authority for styling.
+- components.json: Configure Shadcn CLI schema, aliases, and Tailwind integration paths.
+- vitest.config.ts: Setup Vitest test runner with path alias resolution and environment isolation.
+- src/components/ui/badge.tsx: Accessible badge component with variant styling (default, secondary, destructive, outline, success).
+- src/components/ui/button.tsx: Button component supporting primary, outline, ghost, destructive, and link variants with size presets.
+- src/components/ui/card.tsx: Compound card components (Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter).
+- src/components/ui/input.tsx: Accessible form input component with custom focus states and placeholder styling.
+- src/components/ui/separator.tsx: Radix UI separator component supporting horizontal and vertical dividers.
+- src/components/ui/table.tsx: Composable table components (Table, TableHeader, TableBody, TableRow, TableHead, TableCell).
+- src/components/ui/tabs.tsx: Accessible tab switching primitives with keyboard navigation and active state indicator.
+- test/shadcn-components.test.ts: Unit tests validating render behavior and class applications across all UI primitives.
+- test/mocks/auth.ts & test/mocks/server-only.ts: Test environment stubs mocking NextAuth sessions and server-only execution boundaries.
+[2026-10-31 01:27:19] [INFO] ------------------------------------------------------------
+[2026-10-31 01:27:19] [INFO] Processing Step 3 of 13: Obsidian Emerald Theme & Typography Normalization
+[2026-10-31 01:27:19] [INFO] Staging: src/app/globals.css
+[2026-10-31 01:27:19] [INFO] Staging: src/app/screen.css
+[2026-10-31 01:27:19] [INFO] Staging: src/app/ghost-portal.css
+[2026-10-31 01:27:19] [INFO] Staging: public/assets/built/screen.css
+[2026-10-31 01:27:19] [INFO] Staging: src/app/layout.tsx
+[2026-10-31 01:27:19] [INFO] Staging: src/app/(auth)/layout.tsx
+[2026-10-31 01:27:19] [INFO] Staging: src/app/(auth)/login/page.tsx
+[2026-10-31 01:27:19] [INFO] Staging: src/app/admin/layout.tsx
+[2026-10-31 01:27:19] [INFO] Staging: src/app/admin/page.tsx
+[2026-10-31 01:27:19] [INFO] Staging: src/components/admin/AdminBodyClass.tsx
+[2026-10-31 01:27:19] [INFO] Staging: test/admin-layout-structure.test.ts
+[2026-10-31 01:27:19] [INFO] Staging: test/admin-typography.test.ts
+[2026-10-31 01:27:19] [INFO] [DRY-RUN] Would commit with message:
+style(admin): implement clinical obsidian emerald theme, standard REM typography, and admin shell
+
+- src/app/globals.css: Normalize base font sizing to eliminate 62.5% html rem conflict, define obsidian emerald color tokens, and custom scrollbars.
+- src/app/screen.css & public/assets/built/screen.css: Update Casper styles to honor standard 16px rem scaling and Arabic font fallbacks.
+- src/app/ghost-portal.css: Dark mode portal adjustments, glassmorphism filters, and emerald glowing card accents.
+- src/app/layout.tsx: Inject web fonts (Alexandria, Cairo, Zain) and set default RTL direction and dark theme attributes.
+- src/app/(auth)/layout.tsx & src/app/(auth)/login/page.tsx: Unified auth shell featuring branded backdrop and responsive login layout.
+- src/app/admin/layout.tsx: Responsive admin application shell integrating sidebar, header breadcrumbs, and command palette.
+- src/app/admin/page.tsx: Admin root entry redirecting authenticated staff directly to dashboard.
+- src/components/admin/AdminBodyClass.tsx: Client utility syncing admin-specific CSS classes with the document root.
+- test/admin-layout-structure.test.ts: Integration test verifying admin shell layout rendering and responsive container constraints.
+- test/admin-typography.test.ts: Typography tests ensuring Cairo, Alexandria, and Zain fonts are properly configured without scaling regressions.
+[2026-10-31 01:27:19] [INFO] ------------------------------------------------------------
+[2026-10-31 01:27:19] [INFO] Processing Step 4 of 13: Admin Navigation & Collapsible Sidebar
+[2026-10-31 01:27:19] [INFO] Staging: src/components/admin/AdminSidebar.tsx
+[2026-10-31 01:27:19] [INFO] Staging: src/components/admin/MobileNavDrawer.tsx
+[2026-10-31 01:27:19] [INFO] Staging: src/components/admin/NavLink.tsx
+[2026-10-31 01:27:19] [INFO] Staging: src/components/admin/CommandPalette.tsx
+[2026-10-31 01:27:19] [INFO] Staging: src/components/layout/Header.tsx
+[2026-10-31 01:27:19] [INFO] Staging: src/components/layout/Footer.tsx
+[2026-10-31 01:27:19] [INFO] Staging: src/components/layout/Sidebar.tsx
+[2026-10-31 01:27:19] [INFO] Staging: test/admin-sidebar.test.ts
+[2026-10-31 01:27:19] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): implement collapsible AdminSidebar, mobile navigation drawer, and command palette
+
+- src/components/admin/AdminSidebar.tsx: Collapsible admin navigation sidebar featuring section cards, badges, logo display, and collapse state persistence.
+- src/components/admin/MobileNavDrawer.tsx: Accessible mobile sliding drawer with smooth touch interactions and backdrop blur.
+- src/components/admin/NavLink.tsx: Reusable navigation link with active state detection, hover glows, and accessibility attributes.
+- src/components/admin/CommandPalette.tsx: Global command palette (Cmd+K / Ctrl+K) offering keyboard-driven navigation across admin modules.
+- src/components/layout/Header.tsx: Header component with navigation shortcuts, user profile menu, and language switch controls.
+- src/components/layout/Footer.tsx: Global layout footer with version badges, legal disclosures, and system status indicators.
+- src/components/layout/Sidebar.tsx: Portal user sidebar navigation with subscription indicators and active route highlighting.
+- test/admin-sidebar.test.ts: Unit tests covering sidebar toggle state, active item highlighting, and responsive drawer behavior.
+[2026-10-31 01:27:19] [INFO] ------------------------------------------------------------
+[2026-10-31 01:27:19] [INFO] Processing Step 5 of 13: Clinical Appointment Engine & Lifecycle
+[2026-10-31 01:27:19] [INFO] Staging: src/lib/timezone.ts
+[2026-10-31 01:27:19] [INFO] Staging: src/modules/appointments/types.ts
+[2026-10-31 01:27:19] [INFO] Staging: src/modules/appointments/domain/appointment.types.ts
+[2026-10-31 01:27:19] [INFO] Staging: src/modules/appointments/domain/duration-resolver.ts
+[2026-10-31 01:27:19] [INFO] Staging: src/modules/appointments/domain/queue-calculator.ts
+[2026-10-31 01:27:19] [INFO] Staging: src/modules/appointments/domain/slot-generator.ts
+[2026-10-31 01:27:19] [INFO] Staging: src/modules/appointments/infrastructure/appointment.repo.ts
+[2026-10-31 01:27:19] [INFO] Staging: src/modules/appointments/infrastructure/practitioner.repo.ts
+[2026-10-31 01:27:19] [INFO] Staging: src/modules/appointments/infrastructure/schedule.repo.ts
+[2026-10-31 01:27:19] [INFO] Staging: src/modules/appointments/infrastructure/queue.cache.ts
+[2026-10-31 01:27:19] [INFO] Staging: src/modules/appointments/slots.ts
+[2026-10-31 01:27:19] [INFO] Staging: src/modules/appointments/booking.ts
+[2026-10-31 01:27:19] [INFO] Staging: src/modules/appointments/application/book-appointment.action.ts
+[2026-10-31 01:27:19] [INFO] Staging: src/modules/appointments/application/cancel-appointment.action.ts
+[2026-10-31 01:27:19] [INFO] Staging: src/modules/appointments/application/check-in-appointment.action.ts
+[2026-10-31 01:27:19] [INFO] Staging: src/modules/appointments/application/get-available-slots.action.ts
+[2026-10-31 01:27:19] [INFO] Staging: src/modules/appointments/application/process-no-shows.job.ts
+[2026-10-31 01:27:19] [INFO] Staging: src/modules/appointments/application/recalculate-queue.job.ts
+[2026-10-31 01:27:19] [INFO] Staging: src/modules/appointments/application/reschedule-appointment.action.ts
+[2026-10-31 01:27:19] [INFO] Staging: test/appointment-slots.test.ts
+[2026-10-31 01:27:19] [INFO] Staging: test/appointment-service-driven-slots.test.ts
+[2026-10-31 01:27:19] [INFO] Staging: test/appointment-state-guards.test.ts
+[2026-10-31 01:27:19] [INFO] Staging: test/appointment-reschedule-and-noshow.test.ts
+[2026-10-31 01:27:19] [INFO] Staging: test/timezone.test.ts
+[2026-10-31 01:27:19] [INFO] [DRY-RUN] Would commit with message:
+feat(appointments): implement clinical appointment engine, slot generation, queue calculator, and lifecycle actions
+
+- src/lib/timezone.ts: Timezone utility handling Cairo/UTC conversions, DST handling, and date formatting.
+- src/modules/appointments/types.ts & domain/appointment.types.ts: Core domain types for appointment statuses, visit types, slot intervals, and queues.
+- src/modules/appointments/domain/duration-resolver.ts: Dynamic duration calculator resolving appointment lengths based on medical service requirements.
+- src/modules/appointments/domain/queue-calculator.ts: Real-time queue calculator estimating patient waiting times and current clinic flow.
+- src/modules/appointments/domain/slot-generator.ts: Deterministic slot generator computing available appointment windows from practitioner schedules and booked slots.
+- src/modules/appointments/infrastructure/appointment.repo.ts: Repository layer querying and persisting appointment DocTypes in ERPNext.
+- src/modules/appointments/infrastructure/practitioner.repo.ts: Repository layer querying healthcare practitioner profiles, departments, and linked schedules.
+- src/modules/appointments/infrastructure/schedule.repo.ts: Repository fetching practitioner schedule configurations and time slot rules.
+- src/modules/appointments/infrastructure/queue.cache.ts: Redis-backed queue state cache providing sub-millisecond wait time estimations.
+- src/modules/appointments/slots.ts & booking.ts: Domain services orchestrating slot validation, concurrency locks, and appointment booking logic.
+- src/modules/appointments/application/book-appointment.action.ts: Server action validating input, creating ERPNext appointment, and triggering notifications.
+- src/modules/appointments/application/cancel-appointment.action.ts: Server action processing cancellations, freeing slots, and updating queue positions.
+- src/modules/appointments/application/check-in-appointment.action.ts: Server action transitioning appointments to 'Checked In' and advancing queue.
+- src/modules/appointments/application/get-available-slots.action.ts: Server action returning filtered available appointment slots for booking calendars.
+- src/modules/appointments/application/process-no-shows.job.ts: Automated background worker identifying overdue appointments and marking them as No Show.
+- src/modules/appointments/application/recalculate-queue.job.ts: Background job updating estimated queue times across active clinic service units.
+- src/modules/appointments/application/reschedule-appointment.action.ts: Server action handling appointment date/time shifts with conflict checks.
+- test/appointment-slots.test.ts & test/appointment-service-driven-slots.test.ts: Tests verifying slot generation, break filtering, and service duration overrides.
+- test/appointment-state-guards.test.ts & test/appointment-reschedule-and-noshow.test.ts: Tests enforcing state machine transitions, rescheduling rules, and no-show processing.
+- test/timezone.test.ts: Tests ensuring timezone calculations match Africa/Cairo local clinic schedules.
+[2026-10-31 01:27:19] [INFO] ------------------------------------------------------------
+[2026-10-31 01:27:19] [INFO] Processing Step 6 of 13: Omni-Channel Communications & Workers
+[2026-10-31 01:27:19] [INFO] Staging: src/modules/communications/types.ts
+[2026-10-31 01:27:19] [INFO] Staging: src/modules/communications/dispatcher.ts
+[2026-10-31 01:27:19] [INFO] Staging: src/modules/communications/providers/registry.ts
+[2026-10-31 01:27:19] [INFO] Staging: src/modules/communications/providers/whatsapp.ts
+[2026-10-31 01:27:19] [INFO] Staging: src/modules/communications/providers/twilio-whatsapp.ts
+[2026-10-31 01:27:19] [INFO] Staging: src/modules/notifications/templates.ts
+[2026-10-31 01:27:19] [INFO] Staging: src/lib/errors.ts
+[2026-10-31 01:27:19] [INFO] Staging: src/lib/queue/client.ts
+[2026-10-31 01:27:19] [INFO] Staging: src/lib/queue/workers.ts
+[2026-10-31 01:27:19] [INFO] Staging: test/communications-dispatcher.test.ts
+[2026-10-31 01:27:19] [INFO] [DRY-RUN] Would commit with message:
+feat(communications): implement omni-channel WhatsApp dispatching, BullMQ workers, and error hierarchy
+
+- src/modules/communications/types.ts: Type contracts for omni-channel messages, recipient profiles, and channel delivery receipts.
+- src/modules/communications/dispatcher.ts: Central communication dispatcher orchestrating message routing across SMS, WhatsApp, and email.
+- src/modules/communications/providers/registry.ts: Provider registry supporting runtime selection and fallbacks between communication providers.
+- src/modules/communications/providers/whatsapp.ts: Direct Meta WhatsApp Business API integration for template messaging.
+- src/modules/communications/providers/twilio-whatsapp.ts: Twilio WhatsApp client provider implementation for fallback messaging.
+- src/modules/notifications/templates.ts: Enhanced transactional templates including appointment reminders and reception check-in notices.
+- src/lib/errors.ts: Extended error classes covering appointment conflict errors, queue recalculation failures, and provider timeouts.
+- src/lib/queue/client.ts & src/lib/queue/workers.ts: BullMQ worker definitions for processing queue recalculation and no-show cron executions.
+- test/communications-dispatcher.test.ts: Unit tests validating provider selection, message dispatching, and fallback routing.
+[2026-10-31 01:27:19] [INFO] ------------------------------------------------------------
+[2026-10-31 01:27:19] [INFO] Processing Step 7 of 13: Billing, Proration & Manual Payments
+[2026-10-31 01:27:19] [INFO] Staging: src/modules/billing/refund.ts
+[2026-10-31 01:27:20] [INFO] Staging: src/modules/catalog/types.ts
+[2026-10-31 01:27:20] [INFO] Staging: src/modules/catalog/pricing.ts
+[2026-10-31 01:27:20] [INFO] Staging: src/modules/catalog/service.ts
+[2026-10-31 01:27:20] [INFO] Staging: src/modules/subscriptions/proration.ts
+[2026-10-31 01:27:20] [INFO] Staging: src/modules/subscriptions/trial.ts
+[2026-10-31 01:27:20] [INFO] Staging: src/modules/subscriptions/manual-payment.ts
+[2026-10-31 01:27:20] [INFO] Staging: src/modules/payments/stripe.ts
+[2026-10-31 01:27:20] [INFO] Staging: src/modules/payments/types.ts
+[2026-10-31 01:27:20] [INFO] Staging: src/actions/billing.ts
+[2026-10-31 01:27:20] [INFO] Staging: src/actions/catalog.ts
+[2026-10-31 01:27:20] [INFO] Staging: src/components/portal/ManualPaymentModal.tsx
+[2026-10-31 01:27:20] [INFO] Staging: src/components/portal/PlanUpgradeDrawer.tsx
+[2026-10-31 01:27:20] [INFO] Staging: src/components/portal/InvoiceReceiptModal.tsx
+[2026-10-31 01:27:20] [INFO] Staging: src/app/api/webhooks/payments/route.ts
+[2026-10-31 01:27:20] [INFO] Staging: test/catalog-pricing.test.ts
+[2026-10-31 01:27:20] [INFO] Staging: test/subscription-proration.test.ts
+[2026-10-31 01:27:20] [INFO] [DRY-RUN] Would commit with message:
+feat(billing): implement subscription proration, catalog pricing, manual payments, and refund processing
+
+- src/modules/billing/refund.ts: Clinical refund engine calculating refundable amounts based on completed sessions and cancellation windows.
+- src/modules/catalog/types.ts, pricing.ts & service.ts: Catalog domain service managing package pricing, promotional discounts, and localized currencies.
+- src/modules/subscriptions/proration.ts: Subscription upgrade and downgrade proration calculator computing net credit or charge.
+- src/modules/subscriptions/trial.ts: Free trial lifecycle manager governing trial start, extension, and expiration rules.
+- src/modules/subscriptions/manual-payment.ts: Cash and bank transfer verification service recording receipts in ERPNext.
+- src/modules/payments/stripe.ts & types.ts: Stripe payment intent integration supporting recurring subscriptions and one-off consult checkout.
+- src/actions/billing.ts & actions/catalog.ts: Next.js server actions for initiating checkout, requesting upgrades, and submitting manual payment proofs.
+- src/components/portal/ManualPaymentModal.tsx: Dialog enabling patients to submit bank transfer receipts and transaction reference IDs.
+- src/components/portal/PlanUpgradeDrawer.tsx: Sliding drawer showing tier comparison, proration difference, and direct upgrade trigger.
+- src/components/portal/InvoiceReceiptModal.tsx: Updated modal rendering itemized breakdowns and printable VAT invoices.
+- src/app/api/webhooks/payments/route.ts: Stripe webhook handler updating customer subscription state on invoice payment and failure events.
+- test/catalog-pricing.test.ts: Tests covering package tier pricing, localized currency conversions, and discount rules.
+- test/subscription-proration.test.ts: Tests validating proration calculations across mid-cycle plan changes and tier shifts.
+[2026-10-31 01:27:20] [INFO] ------------------------------------------------------------
+[2026-10-31 01:27:20] [INFO] Processing Step 8 of 13: Digital Store & Customer Library Access
+[2026-10-31 01:27:20] [INFO] Wildcard or path: src/app/api/portal/library/[itemCode]/access/route.ts
+[2026-10-31 01:27:20] [INFO] Staging: test/store-products-schema.test.ts
+[2026-10-31 01:27:20] [INFO] Staging: test/customer-purchased-products.test.ts
+[2026-10-31 01:27:20] [INFO] Staging: test/library-access-route.test.ts
+[2026-10-31 01:27:20] [INFO] Staging: test/home-page-library-flow.test.ts
+[2026-10-31 01:27:20] [INFO] Staging: test/unified-portal-library-ui.test.ts
+[2026-10-31 01:27:20] [INFO] [DRY-RUN] Would commit with message:
+feat(portal): implement secure digital product library access API and validation test suite
+
+- src/app/api/portal/library/[itemCode]/access/route.ts: Secured API route validating customer purchase ownership and generating time-limited download tokens for digital books and guides.
+- test/store-products-schema.test.ts: Validation tests verifying Zod schemas for digital store products, pricing rules, and item metadata.
+- test/customer-purchased-products.test.ts: Tests asserting accurate retrieval and mapping of customer purchased products from ERPNext sales invoices.
+- test/library-access-route.test.ts: Route tests validating authorization checks, unpurchased item rejections (403), and valid token grants.
+- test/home-page-library-flow.test.ts: End-to-end integration tests verifying customer navigation from storefront purchase to library access.
+- test/unified-portal-library-ui.test.ts: Component tests verifying library empty states, product card rendering, and access button triggers.
+[2026-10-31 01:27:20] [INFO] ------------------------------------------------------------
+[2026-10-31 01:27:20] [INFO] Processing Step 9 of 13: Admin Reception Desk & Quick Onboarding
+[2026-10-31 01:27:20] [INFO] Staging: src/components/admin/QuickPatientCreateDialog.tsx
+[2026-10-31 01:27:20] [INFO] Staging: src/components/admin/QuickBookingForm.tsx
+[2026-10-31 01:27:20] [INFO] Staging: src/components/admin/ReceptionSlotGrid.tsx
+[2026-10-31 01:27:20] [INFO] Staging: src/components/admin/PatientSearchCombobox.tsx
+[2026-10-31 01:27:20] [INFO] Staging: src/components/admin/PatientSearchInput.tsx
+[2026-10-31 01:27:20] [INFO] Staging: src/components/admin/AppointmentStatusBtn.tsx
+[2026-10-31 01:27:20] [INFO] Staging: src/modules/admin/appointment-desk.ts
+[2026-10-31 01:27:20] [INFO] Staging: src/actions/admin.ts
+[2026-10-31 01:27:20] [INFO] Staging: src/actions/appointments.ts
+[2026-10-31 01:27:20] [INFO] Staging: src/app/admin/appointments/page.tsx
+[2026-10-31 01:27:20] [INFO] Staging: src/app/admin/dashboard/page.tsx
+[2026-10-31 01:27:20] [INFO] Staging: test/quick-patient-types.test.ts
+[2026-10-31 01:27:20] [INFO] Staging: test/quick-patient-dialog-helpers.test.ts
+[2026-10-31 01:27:20] [INFO] Staging: test/quick-patient-action.test.ts
+[2026-10-31 01:27:20] [INFO] Staging: test/admin-reception-booking.test.ts
+[2026-10-31 01:27:20] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): implement receptionist quick patient registration modal, live slot booking grid, and reception desk
+
+- src/components/admin/QuickPatientCreateDialog.tsx: Fast modal dialog for receptionists to register walk-in patients with Egyptian mobile validation, national ID, and instant ERPNext synchronization.
+- src/components/admin/QuickBookingForm.tsx: High-speed appointment booking form with instant slot calculation and service duration adaptation.
+- src/components/admin/ReceptionSlotGrid.tsx: Visual time-slot grid displaying practitioner availability, occupied slots, and instant booking slots.
+- src/components/admin/PatientSearchCombobox.tsx: Debounced search combobox querying ERPNext patients by name, mobile, or medical record number.
+- src/components/admin/PatientSearchInput.tsx: Compact search bar component for table filtering and fast patient lookup.
+- src/components/admin/AppointmentStatusBtn.tsx: Interactive status transition dropdown allowing receptionists to Check In, Complete, or Cancel visits.
+- src/modules/admin/appointment-desk.ts: Reception desk service managing daily appointment rosters, room allocations, and patient check-ins.
+- src/actions/admin.ts: Admin server actions handling quick patient creation, appointment scheduling, and receptionist overrides.
+- src/actions/appointments.ts: Server actions powering appointment status updates and real-time reception roster refreshing.
+- src/app/admin/appointments/page.tsx: Admin appointment schedule page with day/week views, doctor filters, and direct booking drawer.
+- src/app/admin/dashboard/page.tsx: Admin clinical dashboard featuring live queue stats, today's appointments, and quick action bar.
+- test/quick-patient-types.test.ts & test/quick-patient-dialog-helpers.test.ts: Tests covering validation helpers, phone formatting, and form state sanitization.
+- test/quick-patient-action.test.ts: Integration tests for server action verifying patient record creation and error handling.
+- test/admin-reception-booking.test.ts: Tests verifying reception desk booking flows, conflict detection, and slot reservations.
+[2026-10-31 01:27:20] [INFO] ------------------------------------------------------------
+[2026-10-31 01:27:20] [INFO] Processing Step 10 of 13: Admin Operations, Document Vault & Directory
+[2026-10-31 01:27:20] [INFO] Staging: src/modules/admin/document-vault.ts
+[2026-10-31 01:27:20] [INFO] Staging: src/modules/admin/clinic-settings.ts
+[2026-10-31 01:27:20] [INFO] Staging: src/modules/admin/subscription-override.ts
+[2026-10-31 01:27:20] [INFO] Staging: src/modules/admin/patient-directory.ts
+[2026-10-31 01:27:20] [INFO] Staging: src/components/admin/ClinicSettingsForm.tsx
+[2026-10-31 01:27:20] [INFO] Staging: src/components/admin/ApproveDocumentBtn.tsx
+[2026-10-31 01:27:20] [INFO] Staging: src/components/admin/UploadDocumentForm.tsx
+[2026-10-31 01:27:20] [INFO] Staging: src/components/admin/TierOverrideDialog.tsx
+[2026-10-31 01:27:20] [INFO] Staging: src/components/admin/PatientDirectoryTable.tsx
+[2026-10-31 01:27:20] [INFO] Staging: src/components/admin/PatientDetailsTabs.tsx
+[2026-10-31 01:27:20] [INFO] Staging: src/app/admin/documents/page.tsx
+[2026-10-31 01:27:20] [INFO] Staging: src/app/admin/ops/page.tsx
+[2026-10-31 01:27:20] [INFO] Wildcard or path: src/app/admin/patients/[id]/page.tsx
+[2026-10-31 01:27:20] [INFO] Staging: src/app/admin/patients/page.tsx
+[2026-10-31 01:27:20] [INFO] Staging: src/app/admin/settings/page.tsx
+[2026-10-31 01:27:20] [INFO] Staging: src/lib/audit/logger.ts
+[2026-10-31 01:27:20] [INFO] Staging: test/admin-clinic-defaults.test.ts
+[2026-10-31 01:27:20] [INFO] Staging: test/admin-patient-directory.test.ts
+[2026-10-31 01:27:20] [INFO] Staging: test/admin-subscription-override.test.ts
+[2026-10-31 01:27:20] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): implement document vault verification, clinic settings management, and patient directory
+
+- src/modules/admin/document-vault.ts: Secure clinical document service managing lab reports, medical scans, and approval workflows.
+- src/modules/admin/clinic-settings.ts: Operational configuration manager persisting default appointment durations, room names, and clinic operating hours.
+- src/modules/admin/subscription-override.ts: Admin entitlement override service granting custom plan features or extending patient trials.
+- src/modules/admin/patient-directory.ts: Directory service querying paginated patient records, active diagnoses, and vital history.
+- src/components/admin/ClinicSettingsForm.tsx: Settings form allowing clinic managers to configure working days, slot intervals, and notification channels.
+- src/components/admin/ApproveDocumentBtn.tsx: Action button allowing clinicians to verify or reject uploaded lab and radiology reports.
+- src/components/admin/UploadDocumentForm.tsx: Drag-and-drop document uploader with file type validation and metadata tagging.
+- src/components/admin/TierOverrideDialog.tsx: Dialog for administrative subscription tier adjustments with required reason logging.
+- src/components/admin/PatientDirectoryTable.tsx: Data table displaying patient rosters with search, status filters, and quick view drawer.
+- src/components/admin/PatientDetailsTabs.tsx: Detailed patient profile view organizing vitals, appointments, diet plans, and medical documents.
+- src/app/admin/documents/page.tsx: Medical document management view for reviewing pending patient test results and doctor notes.
+- src/app/admin/ops/page.tsx: Clinic operations overview displaying queue metrics, active room statuses, and daily throughput.
+- src/app/admin/patients/[id]/page.tsx & src/app/admin/patients/page.tsx: Comprehensive patient directory and individual medical record views.
+- src/app/admin/settings/page.tsx: Clinic settings administration view for operational and schedule preferences.
+- src/lib/audit/logger.ts: Structured audit logger tracking admin security actions, overrides, and document reviews.
+- test/admin-clinic-defaults.test.ts: Tests asserting correct clinic configuration defaults and schedule boundary validation.
+- test/admin-patient-directory.test.ts: Tests covering pagination, filtering, and search performance of patient directory.
+- test/admin-subscription-override.test.ts: Tests validating administrative tier overrides and audit trail generation.
+[2026-10-31 01:27:20] [INFO] ------------------------------------------------------------
+[2026-10-31 01:27:20] [INFO] Processing Step 11 of 13: Patient Portal Experience & Synchronizations
+[2026-10-31 01:27:20] [INFO] Staging: src/components/portal/AppointmentsWidget.tsx
+[2026-10-31 01:27:20] [INFO] Staging: src/components/portal/AppointmentBookingModal.tsx
+[2026-10-31 01:27:20] [INFO] Staging: src/components/portal/PublicHomeAuthBox.tsx
+[2026-10-31 01:27:20] [INFO] Staging: src/components/portal/UnifiedPortalApp.tsx
+[2026-10-31 01:27:21] [INFO] Staging: src/app/page.tsx
+[2026-10-31 01:27:21] [INFO] Staging: src/app/(portal)/layout.tsx
+[2026-10-31 01:27:21] [INFO] Staging: src/app/api/health/route.ts
+[2026-10-31 01:27:21] [INFO] Staging: src/app/api/dev-login/route.ts
+[2026-10-31 01:27:21] [INFO] Staging: src/app/api/webhooks/diet-plans/route.ts
+[2026-10-31 01:27:21] [INFO] Staging: src/app/api/webhooks/erpnext/route.ts
+[2026-10-31 01:27:21] [INFO] Staging: src/auth.config.ts
+[2026-10-31 01:27:21] [INFO] Staging: src/lib/auth/erpnext-login.ts
+[2026-10-31 01:27:21] [INFO] Staging: src/lib/auth/google-sync.ts
+[2026-10-31 01:27:21] [INFO] Staging: src/lib/auth/guards.ts
+[2026-10-31 01:27:21] [INFO] Staging: src/lib/auth/types.ts
+[2026-10-31 01:27:21] [INFO] Staging: src/lib/erpnext/client.ts
+[2026-10-31 01:27:21] [INFO] Staging: src/lib/erpnext/services.ts
+[2026-10-31 01:27:21] [INFO] Staging: src/lib/erpnext/types.ts
+[2026-10-31 01:27:21] [INFO] Staging: src/lib/i18n/LocaleContext.tsx
+[2026-10-31 01:27:21] [INFO] Staging: src/lib/i18n/dictionaries.ts
+[2026-10-31 01:27:21] [INFO] Staging: .env.example
+[2026-10-31 01:27:21] [INFO] Staging: test/localization-i18n.test.ts
+[2026-10-31 01:27:21] [INFO] [DRY-RUN] Would commit with message:
+feat(portal): enhance patient appointment booking, diet plan webhooks, ERPNext sync, and Arabic localization
+
+- src/components/portal/AppointmentsWidget.tsx: Revamped dashboard widget displaying patient's upcoming visits with countdown timer and reschedule button.
+- src/components/portal/AppointmentBookingModal.tsx: Patient self-service booking modal with service selection, doctor choice, and live slot grid.
+- src/components/portal/PublicHomeAuthBox.tsx: Homepage auth card integrating seamless switching between phone login and Google sign-in.
+- src/components/portal/UnifiedPortalApp.tsx: Root portal state coordinator managing active modals, toast notifications, and user context.
+- src/app/page.tsx: Modernized landing page highlighting clinical nutrition services and online booking CTA.
+- src/app/(portal)/layout.tsx: Updated portal shell connecting breadcrumbs, navigation drawer, and locale state.
+- src/app/api/health/route.ts: Extended health check verifying ERPNext REST endpoint connectivity and Redis response times.
+- src/app/api/dev-login/route.ts: Development-only bypass endpoint enabling instantaneous role switching for local testing.
+- src/app/api/webhooks/diet-plans/route.ts: Webhook endpoint receiving diet plan publication events from ERPNext and notifying patients.
+- src/app/api/webhooks/erpnext/route.ts: Webhook route revalidating Next.js tags on patient, vital sign, and appointment updates.
+- src/auth.config.ts, src/lib/auth/erpnext-login.ts & src/lib/auth/google-sync.ts: Updated authentication handlers resolving patient records.
+- src/lib/auth/guards.ts & src/lib/auth/types.ts: Route protection guards enforcing verified patient roles and permissions.
+- src/lib/erpnext/client.ts, src/lib/erpnext/services.ts & src/lib/erpnext/types.ts: Enhanced ERPNext API methods for appointment booking and custom field persistence.
+- src/lib/i18n/LocaleContext.tsx & src/lib/i18n/dictionaries.ts: Comprehensive Arabic and English localization dictionary expansion for HMS and reception terms.
+- .env.example: Updated documentation with environment keys for HMS appointment notifications and seeder credentials.
+- test/localization-i18n.test.ts: Tests asserting dictionary completeness and RTL alignment across all translation keys.
+[2026-10-31 01:27:21] [INFO] ------------------------------------------------------------
+[2026-10-31 01:27:21] [INFO] Processing Step 12 of 13: ERPNext Clinical Seeders & Datasets
+[2026-10-31 01:27:21] [INFO] Staging: erpnext_hms_seeders/README.md
+[2026-10-31 01:27:21] [INFO] Staging: erpnext_hms_seeders/build_datasets.py
+[2026-10-31 01:27:21] [INFO] Staging: erpnext_hms_seeders/inspect_doctypes.py
+[2026-10-31 01:27:21] [INFO] Staging: erpnext_hms_seeders/manifest.json
+[2026-10-31 01:27:21] [INFO] Staging: erpnext_hms_seeders/seed_erpnext.py
+[2026-10-31 01:27:21] [INFO] Staging: erpnext_hms_seeders/seed_remote_api.py
+[2026-10-31 01:27:21] [INFO] Staging: erpnext_hms_seeders/seed_to_erpnext_api.ts
+[2026-10-31 01:27:21] [INFO] Staging: erpnext_hms_seeders/data/01_medical_departments.csv
+[2026-10-31 01:27:21] [INFO] Staging: erpnext_hms_seeders/data/02_service_item_groups.csv
+[2026-10-31 01:27:21] [INFO] Staging: erpnext_hms_seeders/data/02_service_items.csv
+[2026-10-31 01:27:21] [INFO] Staging: erpnext_hms_seeders/data/03_healthcare_packages.csv
+[2026-10-31 01:27:21] [INFO] Staging: erpnext_hms_seeders/data/03_healthcare_packages.json
+[2026-10-31 01:27:21] [INFO] Staging: erpnext_hms_seeders/data/04_egyptian_insurance_and_tpa.csv
+[2026-10-31 01:27:21] [INFO] Staging: erpnext_hms_seeders/data/04_egyptian_insurance_and_tpa.json
+[2026-10-31 01:27:21] [INFO] Staging: erpnext_hms_seeders/data/05_radiology_procedure_templates.csv
+[2026-10-31 01:27:21] [INFO] Staging: erpnext_hms_seeders/data/06_lab_test_template_categories.csv
+[2026-10-31 01:27:21] [INFO] Staging: erpnext_hms_seeders/data/06_lab_test_templates.csv
+[2026-10-31 01:27:21] [INFO] Staging: erpnext_hms_seeders/data/06_lab_test_templates.json
+[2026-10-31 01:27:21] [INFO] Staging: erpnext_hms_seeders/data/07_common_diagnoses.csv
+[2026-10-31 01:27:21] [INFO] [DRY-RUN] Would commit with message:
+feat(seeders): implement clinical dataset generator, Egyptian healthcare insurance, and 4,500+ lab templates
+
+- erpnext_hms_seeders/README.md: Complete documentation guide for executing ERPNext clinical seeding pipelines and API runners.
+- erpnext_hms_seeders/build_datasets.py: Dataset generation script transforming raw medical definitions into normalized CSV/JSON fixtures.
+- erpnext_hms_seeders/inspect_doctypes.py: Introspection tool querying ERPNext schema definitions and required DocType fields.
+- erpnext_hms_seeders/manifest.json: Seeder execution manifest defining execution order and dependency relationships.
+- erpnext_hms_seeders/seed_erpnext.py: Python seeder inserting clinical fixtures directly into ERPNext via REST API.
+- erpnext_hms_seeders/seed_remote_api.py: Remote API runner executing batched seeder imports against cloud ERPNext instances.
+- erpnext_hms_seeders/seed_to_erpnext_api.ts: TypeScript seeder equivalent using Next.js backend configuration.
+- erpnext_hms_seeders/data/01_medical_departments.csv: Standard clinical department definitions (Clinical Nutrition, Bariatrics, Endocrinology).
+- erpnext_hms_seeders/data/02_service_item_groups.csv & 02_service_items.csv: Healthcare service item groups and consulting charge items.
+- erpnext_hms_seeders/data/03_healthcare_packages.csv & 03_healthcare_packages.json: Pre-configured clinical nutrition and weight management packages.
+- erpnext_hms_seeders/data/04_egyptian_insurance_and_tpa.csv & 04_egyptian_insurance_and_tpa.json: Comprehensive database of Egyptian healthcare insurance companies and TPAs.
+- erpnext_hms_seeders/data/05_radiology_procedure_templates.csv: Radiology and body composition imaging procedure templates.
+- erpnext_hms_seeders/data/06_lab_test_template_categories.csv: Laboratory test template categories (Lipid Profile, CBC, Metabolic Panels).
+- erpnext_hms_seeders/data/06_lab_test_templates.csv & 06_lab_test_templates.json: 4,500+ standardized lab test templates with clinical reference ranges.
+- erpnext_hms_seeders/data/07_common_diagnoses.csv: ICD-10 mapped common clinical nutrition and metabolic diagnosis codes.
+[2026-10-31 01:27:21] [INFO] ------------------------------------------------------------
+[2026-10-31 01:27:21] [INFO] Processing Step 13 of 13: Doctor Onboarding Automation CLI
+[2026-10-31 01:27:21] [INFO] Staging: erpnext_hms_seeders/data/doctor_onboarding_template.json
+[2026-10-31 01:27:21] [INFO] Staging: erpnext_hms_seeders/seed_doctor_onboarding.py
+[2026-10-31 01:27:21] [INFO] Staging: test/doctor-onboarding-seeder.test.ts
+[2026-10-31 01:27:21] [INFO] [DRY-RUN] Would commit with message:
+feat(seeders): implement doctor onboarding automation CLI runner, schedule slot linking, and verification tests
+
+- erpnext_hms_seeders/data/doctor_onboarding_template.json: Doctor onboarding JSON template specifying practitioner profile, clinic service unit, and weekly schedule slots.
+- erpnext_hms_seeders/seed_doctor_onboarding.py: Full-lifecycle automated onboarding CLI provisioning ERPNext User, Employee, Healthcare Practitioner, Healthcare Service Unit, Practitioner Schedule with populated time slots, consultation charge preflight validation, and linked sample patient.
+- test/doctor-onboarding-seeder.test.ts: Vitest test suite validating doctor onboarding schema, time slot generation, and payload building invariants.
+[2026-10-31 01:27:21] [INFO] ============================================================
+[2026-10-31 01:27:21] [INFO] All 13 Groups Processed. Performing final git status check...
+[2026-10-31 01:27:21] [WARN] Remaining uncommitted changes or untracked files:
+D  erpnext_hms_seeders/__pycache__/seed_remote_api.cpython-313.pyc
+ M project-docs/git-commit-progress.log
+ M src/app/admin/appointments/page.tsx
+ M src/app/admin/documents/page.tsx
+ M src/app/admin/patients/page.tsx
+ M src/components/admin/AdminSidebar.tsx
+ M src/components/admin/QuickBookingForm.tsx
+ M src/components/admin/UploadDocumentForm.tsx
+ M src/components/ui/card.tsx
+?? docs/superpowers/plans/2026-10-31-git-atomic-feature-commits-plan.md
+?? scripts/commit-features-batch2.ps1
+[2026-10-31 01:27:21] [INFO] Recent 13 Commits:
+b6ff94f fix(seeders): address code review findings for url query encoding, schedule validation, and cli overrides
+ae1126a feat(seeders): finalize doctor onboarding CLI runner and documentation
+1c895ad fix(styles): eliminate legacy 62.5% html font-size root cause and normalize standard rem typography
+8e4d494 feat(seeders): implement portal defaults and preselection preset synchronization
+57c3e0c feat(seeders): implement fresh sample patient provisioning
+805c880 feat(seeders): implement practitioner schedule and service unit slot linking
+509c978 feat(seeders): implement doctor user and healthcare practitioner provisioning
+ecc256e feat(seeders): implement service unit provisioning engine in onboarding script
+e57d66e feat(seeders): add doctor onboarding configuration template and schema test
+5afc71d fix(admin): resolve rem font-scaling conflict, lock sidebar dimensions, and declutter topbar
+b0d9454 feat(hms): complete phases 1-3 clinical appointment system, reception desk, and patient onboarding
+ca011d7 style(admin): elevate sidebar with modern card sections, badges, and glassmorphic topbar
+7f77ad4 fix(admin): enhance mobile drawer scroll, a11y labels, and image fallback safety
+[2026-10-31 01:27:22] [SUCCESS] Execution finished successfully at 2026-10-31 01:27:22
+
+============================================================
+NutriShift Portal - Automated Git Feature Commit Run (Batch 2)
+Started At: 2026-10-31 01:49:01
+============================================================
+[2026-10-31 01:49:01] [INFO] Starting Automated Processing Batch 2. DryRun mode: False
+[2026-10-31 01:49:01] [INFO] Resetting HEAD soft to baseline commit 959e952...
+[2026-10-31 01:49:02] [INFO] Cleaning up residual, debug, and unneeded files...
+[2026-10-31 01:49:02] [INFO] ------------------------------------------------------------
+[2026-10-31 01:49:02] [INFO] Processing Step 1 of 13: Reference Architecture & Specifications
+[2026-10-31 01:49:02] [INFO] Staging: docs/Appointment System Full Implementation Plan.pdf
+[2026-10-31 01:49:02] [INFO] Staging: docs/Appointment System Review.pdf
+[2026-10-31 01:49:03] [INFO] Staging: docs/superpowers/plans/2026-10-29-clinical-obsidian-shadcn-admin-design.md
+[2026-10-31 01:49:03] [INFO] Staging: docs/superpowers/plans/2026-10-29-dynamic-purchased-library-and-store-plan.md
+[2026-10-31 01:49:03] [INFO] Staging: docs/superpowers/plans/2026-10-30-admin-sidebar-branding-typography.md
+[2026-10-31 01:49:03] [INFO] Staging: docs/superpowers/plans/2026-10-30-quick-patient-registration-modal-plan.md
+[2026-10-31 01:49:04] [INFO] Staging: docs/superpowers/plans/2026-10-31-doctor-onboarding-seeder-plan.md
+[2026-10-31 01:49:04] [INFO] Staging: docs/superpowers/plans/2026-10-31-git-atomic-feature-commits-plan.md
+[2026-10-31 01:49:04] [INFO] Staging: docs/superpowers/specs/2026-10-30-admin-sidebar-branding-typography-design.md
+[2026-10-31 01:49:04] [INFO] Staging: docs/superpowers/specs/2026-10-30-doctor-onboarding-seeder-design.md
+[2026-10-31 01:49:04] [INFO] Staging: docs/superpowers/specs/2026-10-30-quick-patient-registration-modal-design.md
+[2026-10-31 01:49:05] [INFO] Staging: project-docs/mdiprove-inspiration/business-logic-from-mdiprove-local-to-impement-plan.md
+[2026-10-31 01:49:05] [INFO] Staging: project-docs/mdiprove-inspiration/phases-1-3-imple-plan-appoi.md
+[2026-10-31 01:49:05] [INFO] Staging: project-docs/erpnext-fixtures/patient-appointment-custom-fields.json
+[2026-10-31 01:49:05] [INFO] Staging: AGENTS.md
+[2026-10-31 01:49:06] [INFO] Staging: scripts/commit-features-batch2.ps1
+[2026-10-31 01:49:07] [SUCCESS] Successfully committed: ea19778 - Reference Architecture & Specifications
+[2026-10-31 01:49:07] [INFO] ------------------------------------------------------------
+[2026-10-31 01:49:07] [INFO] Processing Step 2 of 13: Dependencies, UI Primitives & Test Harness
+[2026-10-31 01:49:07] [INFO] Staging: package.json
+[2026-10-31 01:49:07] [INFO] Staging: pnpm-lock.yaml
+[2026-10-31 01:49:07] [INFO] Staging: components.json
+[2026-10-31 01:49:08] [INFO] Staging: vitest.config.ts
+[2026-10-31 01:49:08] [INFO] Staging: src/components/ui/badge.tsx
+[2026-10-31 01:49:08] [INFO] Staging: src/components/ui/button.tsx
+[2026-10-31 01:49:08] [INFO] Staging: src/components/ui/card.tsx
+[2026-10-31 01:49:08] [INFO] Staging: src/components/ui/input.tsx
+[2026-10-31 01:49:09] [INFO] Staging: src/components/ui/separator.tsx
+[2026-10-31 01:49:09] [INFO] Staging: src/components/ui/table.tsx
+[2026-10-31 01:49:09] [INFO] Staging: src/components/ui/tabs.tsx
+[2026-10-31 01:49:09] [INFO] Staging: test/shadcn-components.test.ts
+[2026-10-31 01:49:09] [INFO] Staging: test/mocks/auth.ts
+[2026-10-31 01:49:10] [INFO] Staging: test/mocks/server-only.ts
+[2026-10-31 01:49:11] [SUCCESS] Successfully committed: 3b95e0b - Dependencies, UI Primitives & Test Harness
+[2026-10-31 01:49:11] [INFO] ------------------------------------------------------------
+[2026-10-31 01:49:11] [INFO] Processing Step 3 of 13: Obsidian Emerald Theme & Typography Normalization
+[2026-10-31 01:49:11] [INFO] Staging: src/app/globals.css
+[2026-10-31 01:49:11] [INFO] Staging: src/app/screen.css
+[2026-10-31 01:49:11] [INFO] Staging: src/app/ghost-portal.css
+[2026-10-31 01:49:11] [INFO] Staging: public/assets/built/screen.css
+[2026-10-31 01:49:12] [INFO] Staging: src/app/layout.tsx
+[2026-10-31 01:49:12] [INFO] Staging: src/app/(auth)/layout.tsx
+[2026-10-31 01:49:12] [INFO] Staging: src/app/(auth)/login/page.tsx
+[2026-10-31 01:49:12] [INFO] Staging: src/app/admin/layout.tsx
+[2026-10-31 01:49:13] [INFO] Staging: src/app/admin/page.tsx
+[2026-10-31 01:49:13] [INFO] Staging: src/components/admin/AdminBodyClass.tsx
+[2026-10-31 01:49:13] [INFO] Staging: test/admin-layout-structure.test.ts
+[2026-10-31 01:49:13] [INFO] Staging: test/admin-typography.test.ts
+[2026-10-31 01:49:14] [SUCCESS] Successfully committed: d39cb80 - Obsidian Emerald Theme & Typography Normalization
+[2026-10-31 01:49:14] [INFO] ------------------------------------------------------------
+[2026-10-31 01:49:14] [INFO] Processing Step 4 of 13: Admin Navigation & Collapsible Sidebar
+[2026-10-31 01:49:14] [INFO] Staging: src/components/admin/AdminSidebar.tsx
+[2026-10-31 01:49:15] [INFO] Staging: src/components/admin/MobileNavDrawer.tsx
+[2026-10-31 01:49:15] [INFO] Staging: src/components/admin/NavLink.tsx
+[2026-10-31 01:49:15] [INFO] Staging: src/components/admin/CommandPalette.tsx
+[2026-10-31 01:49:15] [INFO] Staging: src/components/layout/Header.tsx
+[2026-10-31 01:49:16] [INFO] Staging: src/components/layout/Footer.tsx
+[2026-10-31 01:49:16] [INFO] Staging: src/components/layout/Sidebar.tsx
+[2026-10-31 01:49:16] [INFO] Staging: test/admin-sidebar.test.ts
+[2026-10-31 01:49:17] [SUCCESS] Successfully committed: f2fdc3e - Admin Navigation & Collapsible Sidebar
+[2026-10-31 01:49:17] [INFO] ------------------------------------------------------------
+[2026-10-31 01:49:17] [INFO] Processing Step 5 of 13: Clinical Appointment Engine & Lifecycle
+[2026-10-31 01:49:17] [INFO] Staging: src/lib/timezone.ts
+[2026-10-31 01:49:17] [INFO] Staging: src/modules/appointments/types.ts
+[2026-10-31 01:49:17] [INFO] Staging: src/modules/appointments/domain/appointment.types.ts
+[2026-10-31 01:49:18] [INFO] Staging: src/modules/appointments/domain/duration-resolver.ts
+[2026-10-31 01:49:18] [INFO] Staging: src/modules/appointments/domain/queue-calculator.ts
+[2026-10-31 01:49:18] [INFO] Staging: src/modules/appointments/domain/slot-generator.ts
+[2026-10-31 01:49:18] [INFO] Staging: src/modules/appointments/infrastructure/appointment.repo.ts
+[2026-10-31 01:49:19] [INFO] Staging: src/modules/appointments/infrastructure/practitioner.repo.ts
+[2026-10-31 01:49:19] [INFO] Staging: src/modules/appointments/infrastructure/schedule.repo.ts
+[2026-10-31 01:49:19] [INFO] Staging: src/modules/appointments/infrastructure/queue.cache.ts
+[2026-10-31 01:49:19] [INFO] Staging: src/modules/appointments/slots.ts
+[2026-10-31 01:49:20] [INFO] Staging: src/modules/appointments/booking.ts
+[2026-10-31 01:49:20] [INFO] Staging: src/modules/appointments/application/book-appointment.action.ts
+[2026-10-31 01:49:20] [INFO] Staging: src/modules/appointments/application/cancel-appointment.action.ts
+[2026-10-31 01:49:20] [INFO] Staging: src/modules/appointments/application/check-in-appointment.action.ts
+[2026-10-31 01:49:20] [INFO] Staging: src/modules/appointments/application/get-available-slots.action.ts
+[2026-10-31 01:49:21] [INFO] Staging: src/modules/appointments/application/process-no-shows.job.ts
+[2026-10-31 01:49:21] [INFO] Staging: src/modules/appointments/application/recalculate-queue.job.ts
+[2026-10-31 01:49:21] [INFO] Staging: src/modules/appointments/application/reschedule-appointment.action.ts
+[2026-10-31 01:49:21] [INFO] Staging: test/appointment-slots.test.ts
+[2026-10-31 01:49:22] [INFO] Staging: test/appointment-service-driven-slots.test.ts
+[2026-10-31 01:49:22] [INFO] Staging: test/appointment-state-guards.test.ts
+[2026-10-31 01:49:22] [INFO] Staging: test/appointment-reschedule-and-noshow.test.ts
+[2026-10-31 01:49:22] [INFO] Staging: test/timezone.test.ts
+[2026-10-31 01:49:23] [SUCCESS] Successfully committed: e0d7bb3 - Clinical Appointment Engine & Lifecycle
+[2026-10-31 01:49:23] [INFO] ------------------------------------------------------------
+[2026-10-31 01:49:23] [INFO] Processing Step 6 of 13: Omni-Channel Communications & Workers
+[2026-10-31 01:49:23] [INFO] Staging: src/modules/communications/types.ts
+[2026-10-31 01:49:24] [INFO] Staging: src/modules/communications/dispatcher.ts
+[2026-10-31 01:49:24] [INFO] Staging: src/modules/communications/providers/registry.ts
+[2026-10-31 01:49:24] [INFO] Staging: src/modules/communications/providers/whatsapp.ts
+[2026-10-31 01:49:24] [INFO] Staging: src/modules/communications/providers/twilio-whatsapp.ts
+[2026-10-31 01:49:25] [INFO] Staging: src/modules/notifications/templates.ts
+[2026-10-31 01:49:25] [INFO] Staging: src/lib/errors.ts
+[2026-10-31 01:49:25] [INFO] Staging: src/lib/queue/client.ts
+[2026-10-31 01:49:25] [INFO] Staging: src/lib/queue/workers.ts
+[2026-10-31 01:49:25] [INFO] Staging: test/communications-dispatcher.test.ts
+[2026-10-31 01:49:27] [SUCCESS] Successfully committed: 463b3c6 - Omni-Channel Communications & Workers
+[2026-10-31 01:49:27] [INFO] ------------------------------------------------------------
+[2026-10-31 01:49:27] [INFO] Processing Step 7 of 13: Billing, Proration & Manual Payments
+[2026-10-31 01:49:27] [INFO] Staging: src/modules/billing/refund.ts
+[2026-10-31 01:49:27] [INFO] Staging: src/modules/catalog/types.ts
+[2026-10-31 01:49:27] [INFO] Staging: src/modules/catalog/pricing.ts
+[2026-10-31 01:49:27] [INFO] Staging: src/modules/catalog/service.ts
+[2026-10-31 01:49:27] [INFO] Staging: src/modules/subscriptions/proration.ts
+[2026-10-31 01:49:28] [INFO] Staging: src/modules/subscriptions/trial.ts
+[2026-10-31 01:49:28] [INFO] Staging: src/modules/subscriptions/manual-payment.ts
+[2026-10-31 01:49:28] [INFO] Staging: src/modules/payments/stripe.ts
+[2026-10-31 01:49:28] [INFO] Staging: src/modules/payments/types.ts
+[2026-10-31 01:49:29] [INFO] Staging: src/actions/billing.ts
+[2026-10-31 01:49:29] [INFO] Staging: src/actions/catalog.ts
+[2026-10-31 01:49:29] [INFO] Staging: src/components/portal/ManualPaymentModal.tsx
+[2026-10-31 01:49:29] [INFO] Staging: src/components/portal/PlanUpgradeDrawer.tsx
+[2026-10-31 01:49:30] [INFO] Staging: src/components/portal/InvoiceReceiptModal.tsx
+[2026-10-31 01:49:30] [INFO] Staging: src/app/api/webhooks/payments/route.ts
+[2026-10-31 01:49:30] [INFO] Staging: test/catalog-pricing.test.ts
+[2026-10-31 01:49:30] [INFO] Staging: test/subscription-proration.test.ts
+[2026-10-31 01:49:31] [SUCCESS] Successfully committed: 2d0f285 - Billing, Proration & Manual Payments
+[2026-10-31 01:49:31] [INFO] ------------------------------------------------------------
+[2026-10-31 01:49:31] [INFO] Processing Step 8 of 13: Digital Store & Customer Library Access
+[2026-10-31 01:49:31] [INFO] Wildcard or path: src/app/api/portal/library/[itemCode]/access/route.ts
+[2026-10-31 01:49:32] [INFO] Staging: test/store-products-schema.test.ts
+[2026-10-31 01:49:32] [INFO] Staging: test/customer-purchased-products.test.ts
+[2026-10-31 01:49:32] [INFO] Staging: test/library-access-route.test.ts
+[2026-10-31 01:49:32] [INFO] Staging: test/home-page-library-flow.test.ts
+[2026-10-31 01:49:33] [INFO] Staging: test/unified-portal-library-ui.test.ts
+[2026-10-31 01:49:34] [SUCCESS] Successfully committed: 4777dec - Digital Store & Customer Library Access
+[2026-10-31 01:49:34] [INFO] ------------------------------------------------------------
+[2026-10-31 01:49:34] [INFO] Processing Step 9 of 13: Admin Reception Desk & Quick Onboarding
+[2026-10-31 01:49:34] [INFO] Staging: src/components/admin/QuickPatientCreateDialog.tsx
+[2026-10-31 01:49:34] [INFO] Staging: src/components/admin/QuickBookingForm.tsx
+[2026-10-31 01:49:34] [INFO] Staging: src/components/admin/ReceptionSlotGrid.tsx
+[2026-10-31 01:49:35] [INFO] Staging: src/components/admin/PatientSearchCombobox.tsx
+[2026-10-31 01:49:35] [INFO] Staging: src/components/admin/PatientSearchInput.tsx
+[2026-10-31 01:49:35] [INFO] Staging: src/components/admin/AppointmentStatusBtn.tsx
+[2026-10-31 01:49:35] [INFO] Staging: src/modules/admin/appointment-desk.ts
+[2026-10-31 01:49:35] [INFO] Staging: src/actions/admin.ts
+[2026-10-31 01:49:36] [INFO] Staging: src/actions/appointments.ts
+[2026-10-31 01:49:36] [INFO] Staging: src/app/admin/appointments/page.tsx
+[2026-10-31 01:49:36] [INFO] Staging: src/app/admin/dashboard/page.tsx
+[2026-10-31 01:49:36] [INFO] Staging: test/quick-patient-types.test.ts
+[2026-10-31 01:49:37] [INFO] Staging: test/quick-patient-dialog-helpers.test.ts
+[2026-10-31 01:49:37] [INFO] Staging: test/quick-patient-action.test.ts
+[2026-10-31 01:49:37] [INFO] Staging: test/admin-reception-booking.test.ts
+[2026-10-31 01:49:38] [SUCCESS] Successfully committed: e77b0da - Admin Reception Desk & Quick Onboarding
+[2026-10-31 01:49:38] [INFO] ------------------------------------------------------------
+[2026-10-31 01:49:38] [INFO] Processing Step 10 of 13: Admin Operations, Document Vault & Directory
+[2026-10-31 01:49:38] [INFO] Staging: src/modules/admin/document-vault.ts
+[2026-10-31 01:49:38] [INFO] Staging: src/modules/admin/clinic-settings.ts
+[2026-10-31 01:49:39] [INFO] Staging: src/modules/admin/subscription-override.ts
+[2026-10-31 01:49:39] [INFO] Staging: src/modules/admin/patient-directory.ts
+[2026-10-31 01:49:39] [INFO] Staging: src/components/admin/ClinicSettingsForm.tsx
+[2026-10-31 01:49:39] [INFO] Staging: src/components/admin/ApproveDocumentBtn.tsx
+[2026-10-31 01:49:40] [INFO] Staging: src/components/admin/UploadDocumentForm.tsx
+[2026-10-31 01:49:40] [INFO] Staging: src/components/admin/TierOverrideDialog.tsx
+[2026-10-31 01:49:40] [INFO] Staging: src/components/admin/PatientDirectoryTable.tsx
+[2026-10-31 01:49:40] [INFO] Staging: src/components/admin/PatientDetailsTabs.tsx
+[2026-10-31 01:49:40] [INFO] Staging: src/app/admin/documents/page.tsx
+[2026-10-31 01:49:41] [INFO] Staging: src/app/admin/ops/page.tsx
+[2026-10-31 01:49:41] [INFO] Wildcard or path: src/app/admin/patients/[id]/page.tsx
+[2026-10-31 01:49:41] [INFO] Staging: src/app/admin/patients/page.tsx
+[2026-10-31 01:49:41] [INFO] Staging: src/app/admin/settings/page.tsx
+[2026-10-31 01:49:42] [INFO] Staging: src/lib/audit/logger.ts
+[2026-10-31 01:49:42] [INFO] Staging: test/admin-clinic-defaults.test.ts
+[2026-10-31 01:49:42] [INFO] Staging: test/admin-patient-directory.test.ts
+[2026-10-31 01:49:42] [INFO] Staging: test/admin-subscription-override.test.ts
+[2026-10-31 01:49:43] [SUCCESS] Successfully committed: de5ce26 - Admin Operations, Document Vault & Directory
+[2026-10-31 01:49:43] [INFO] ------------------------------------------------------------
+[2026-10-31 01:49:43] [INFO] Processing Step 11 of 13: Patient Portal Experience & Synchronizations
+[2026-10-31 01:49:43] [INFO] Staging: src/components/portal/AppointmentsWidget.tsx
+[2026-10-31 01:49:44] [INFO] Staging: src/components/portal/AppointmentBookingModal.tsx
+[2026-10-31 01:49:44] [INFO] Staging: src/components/portal/PublicHomeAuthBox.tsx
+[2026-10-31 01:49:44] [INFO] Staging: src/components/portal/UnifiedPortalApp.tsx
+[2026-10-31 01:49:44] [INFO] Staging: src/app/page.tsx
+[2026-10-31 01:49:45] [INFO] Staging: src/app/(portal)/layout.tsx
+[2026-10-31 01:49:45] [INFO] Staging: src/app/api/health/route.ts
+[2026-10-31 01:49:45] [INFO] Staging: src/app/api/dev-login/route.ts
+[2026-10-31 01:49:45] [INFO] Staging: src/app/api/webhooks/diet-plans/route.ts
+[2026-10-31 01:49:46] [INFO] Staging: src/app/api/webhooks/erpnext/route.ts
+[2026-10-31 01:49:46] [INFO] Staging: src/auth.config.ts
+[2026-10-31 01:49:46] [INFO] Staging: src/lib/auth/erpnext-login.ts
+[2026-10-31 01:49:46] [INFO] Staging: src/lib/auth/google-sync.ts
+[2026-10-31 01:49:46] [INFO] Staging: src/lib/auth/guards.ts
+[2026-10-31 01:49:47] [INFO] Staging: src/lib/auth/types.ts
+[2026-10-31 01:49:47] [INFO] Staging: src/lib/erpnext/client.ts
+[2026-10-31 01:49:47] [INFO] Staging: src/lib/erpnext/services.ts
+[2026-10-31 01:49:47] [INFO] Staging: src/lib/erpnext/types.ts
+[2026-10-31 01:49:48] [INFO] Staging: src/lib/i18n/LocaleContext.tsx
+[2026-10-31 01:49:48] [INFO] Staging: src/lib/i18n/dictionaries.ts
+[2026-10-31 01:49:48] [INFO] Staging: .env.example
+[2026-10-31 01:49:48] [INFO] Staging: test/localization-i18n.test.ts
+[2026-10-31 01:49:49] [SUCCESS] Successfully committed: 9c0f113 - Patient Portal Experience & Synchronizations
+[2026-10-31 01:49:50] [INFO] ------------------------------------------------------------
+[2026-10-31 01:49:50] [INFO] Processing Step 12 of 13: ERPNext Clinical Seeders & Datasets
+[2026-10-31 01:49:50] [INFO] Staging: erpnext_hms_seeders/README.md
+[2026-10-31 01:49:50] [INFO] Staging: erpnext_hms_seeders/build_datasets.py
+[2026-10-31 01:49:50] [INFO] Staging: erpnext_hms_seeders/inspect_doctypes.py
+[2026-10-31 01:49:50] [INFO] Staging: erpnext_hms_seeders/manifest.json
+[2026-10-31 01:49:50] [INFO] Staging: erpnext_hms_seeders/seed_erpnext.py
+[2026-10-31 01:49:51] [INFO] Staging: erpnext_hms_seeders/seed_remote_api.py
+[2026-10-31 01:49:51] [INFO] Staging: erpnext_hms_seeders/seed_to_erpnext_api.ts
+[2026-10-31 01:49:51] [INFO] Staging: erpnext_hms_seeders/data/01_medical_departments.csv
+[2026-10-31 01:49:51] [INFO] Staging: erpnext_hms_seeders/data/02_service_item_groups.csv
+[2026-10-31 01:49:52] [INFO] Staging: erpnext_hms_seeders/data/02_service_items.csv
+[2026-10-31 01:49:52] [INFO] Staging: erpnext_hms_seeders/data/03_healthcare_packages.csv
+[2026-10-31 01:49:52] [INFO] Staging: erpnext_hms_seeders/data/03_healthcare_packages.json
+[2026-10-31 01:49:52] [INFO] Staging: erpnext_hms_seeders/data/04_egyptian_insurance_and_tpa.csv
+[2026-10-31 01:49:52] [INFO] Staging: erpnext_hms_seeders/data/04_egyptian_insurance_and_tpa.json
+[2026-10-31 01:49:53] [INFO] Staging: erpnext_hms_seeders/data/05_radiology_procedure_templates.csv
+[2026-10-31 01:49:53] [INFO] Staging: erpnext_hms_seeders/data/06_lab_test_template_categories.csv
+[2026-10-31 01:49:53] [INFO] Staging: erpnext_hms_seeders/data/06_lab_test_templates.csv
+[2026-10-31 01:49:53] [INFO] Staging: erpnext_hms_seeders/data/06_lab_test_templates.json
+[2026-10-31 01:49:54] [INFO] Staging: erpnext_hms_seeders/data/07_common_diagnoses.csv
+[2026-10-31 01:49:55] [SUCCESS] Successfully committed: 5f514d2 - ERPNext Clinical Seeders & Datasets
+[2026-10-31 01:49:55] [INFO] ------------------------------------------------------------
+[2026-10-31 01:49:55] [INFO] Processing Step 13 of 13: Doctor Onboarding Automation CLI
+[2026-10-31 01:49:55] [INFO] Staging: erpnext_hms_seeders/data/doctor_onboarding_template.json
+[2026-10-31 01:49:55] [INFO] Staging: erpnext_hms_seeders/seed_doctor_onboarding.py
+[2026-10-31 01:49:55] [INFO] Staging: test/doctor-onboarding-seeder.test.ts
+[2026-10-31 01:49:56] [SUCCESS] Successfully committed: 55a1cca - Doctor Onboarding Automation CLI
+[2026-10-31 01:49:56] [INFO] ============================================================
+[2026-10-31 01:49:56] [INFO] All 13 Groups Processed. Performing final git status check...
+[2026-10-31 01:49:56] [WARN] Remaining uncommitted changes or untracked files:
+ M src/components/admin/QuickBookingForm.tsx
+?? project-docs/git-commit-progress.log
+[2026-10-31 01:49:56] [INFO] Recent 13 Commits:
+55a1cca ∩╗┐feat(seeders): implement doctor onboarding automation CLI runner, schedule slot linking, and verification tests
+5f514d2 ∩╗┐feat(seeders): implement clinical dataset generator, Egyptian healthcare insurance, and 4,500+ lab templates
+9c0f113 ∩╗┐feat(portal): enhance patient appointment booking, diet plan webhooks, ERPNext sync, and Arabic localization
+de5ce26 ∩╗┐feat(admin): implement document vault verification, clinic settings management, and patient directory
+e77b0da ∩╗┐feat(admin): implement receptionist quick patient registration modal, live slot booking grid, and reception desk
+4777dec ∩╗┐feat(portal): implement secure digital product library access API and validation test suite
+2d0f285 ∩╗┐feat(billing): implement subscription proration, catalog pricing, manual payments, and refund processing
+463b3c6 ∩╗┐feat(communications): implement omni-channel WhatsApp dispatching, BullMQ workers, and error hierarchy
+e0d7bb3 ∩╗┐feat(appointments): implement clinical appointment engine, slot generation, queue calculator, and lifecycle actions
+f2fdc3e ∩╗┐feat(admin): implement collapsible AdminSidebar, mobile navigation drawer, and command palette
+d39cb80 ∩╗┐style(admin): implement clinical obsidian emerald theme, standard REM typography, and admin shell
+3b95e0b ∩╗┐feat(ui): add Shadcn UI primitives, Vitest configuration, and mock testing harnesses
+ea19778 ∩╗┐docs: add HMS reference plans, Mediprove architecture analysis, and seeder design specs
+[2026-10-31 01:49:57] [SUCCESS] Execution finished successfully at 2026-10-31 01:49:57
