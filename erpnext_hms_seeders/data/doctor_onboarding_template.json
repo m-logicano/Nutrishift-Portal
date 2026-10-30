@@ -1,0 +1,42 @@
+{
+  "doctor": {
+    "first_name": "Nada",
+    "last_name": "Ahmed",
+    "name": "Dr. Nada Ahmed",
+    "email": "dr.nada.ahmed@nutri-shift.com",
+    "mobile": "+201000000001",
+    "department": "Clinical Nutrition",
+    "designation": "Clinical Nutritionist & Dietitian",
+    "qualification": "MSc Clinical Nutrition, Certified Clinical Dietitian",
+    "fee": 500,
+    "followup_fee": 300,
+    "charge_item": "new_visit"
+  },
+  "service_unit": {
+    "name": "Clinic Room 1 - Clinical Nutrition",
+    "service_unit_type": "Consulting Room",
+    "company": "Nutrishift"
+  },
+  "schedule": {
+    "schedule_name": "Dr. Nada Ahmed - Clinical Nutrition Schedule",
+    "slot_duration": 30,
+    "from_time": "10:00:00",
+    "to_time": "18:00:00",
+    "days": ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"]
+  },
+  "patient": {
+    "name": "Mariam Hassan",
+    "email": "mariam.hassan.test@nutri-shift.com",
+    "mobile": "+201099887766",
+    "sex": "Female",
+    "dob": "1998-05-14",
+    "customer_group": "Commercial",
+    "territory": "All Territories"
+  },
+  "portal_preset": {
+    "id": "dr-nada-ahmed",
+    "name": "د. ندى أحمد",
+    "specialty": "أخصائي التغذية العلاجية والسمنة",
+    "active": true
+  }
+}
