@@ -33,7 +33,26 @@ export const queueConnection: ConnectionOptions = getQueueConnection();
 const globalForQueues = globalThis as unknown as {
   notificationQueue?: Queue;
   paymentProcessingQueue?: Queue;
+  appointmentQueue?: Queue;
 };
+
+export function getAppointmentQueue(): Queue {
+  if (!globalForQueues.appointmentQueue) {
+    globalForQueues.appointmentQueue = new Queue('appointment-queue', {
+      connection: queueConnection,
+      defaultJobOptions: {
+        attempts: 3,
+        backoff: {
+          type: 'exponential',
+          delay: 5000,
+        },
+        removeOnComplete: true,
+        removeOnFail: { count: 1000 },
+      },
+    });
+  }
+  return globalForQueues.appointmentQueue;
+}
 
 export function getNotificationQueue(): Queue {
   if (!globalForQueues.notificationQueue) {
@@ -85,6 +104,14 @@ export const notificationQueue = new Proxy({} as Queue, {
 export const paymentProcessingQueue = new Proxy({} as Queue, {
   get(_target, prop) {
     const q = getPaymentProcessingQueue();
+    const val = (q as unknown as Record<string, unknown>)[prop as string];
+    return typeof val === 'function' ? (val as (...args: unknown[]) => unknown).bind(q) : val;
+  },
+});
+
+export const appointmentQueue = new Proxy({} as Queue, {
+  get(_target, prop) {
+    const q = getAppointmentQueue();
     const val = (q as unknown as Record<string, unknown>)[prop as string];
     return typeof val === 'function' ? (val as (...args: unknown[]) => unknown).bind(q) : val;
   },

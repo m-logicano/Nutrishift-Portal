@@ -23,13 +23,20 @@ const TEMPLATES: Record<NotificationType, TemplateEntry> = {
     `,
   },
   appointment_reminder: {
-    subjectAr: 'تذكير بموعد استشارتك الطبية — نيوتري شيفت',
-    subjectEn: 'Upcoming Consultation Reminder — Nutrishift',
+    subjectAr: 'تأكيد حجز موعد استشارتك — نيوتري شيفت',
+    subjectEn: 'Appointment Confirmation — Nutrishift',
     bodyTemplate: `
       <div dir="rtl" style="font-family: Arial, sans-serif; color: #1e293b; line-height: 1.6;">
-        <h2>تذكير بموعدك القادم مع الاستشاري</h2>
-        <p>مرحباً {{patientName}}، لديك جلسة استشارة مع {{practitionerName}} يوم {{date}} الساعة {{time}}.</p>
-        <p>يمكنك الانضمام مباشرة عبر بوابة المراجعين.</p>
+        <h2 style="color: #0f172a;">مرحباً {{patientName}}،</h2>
+        <p>تم تأكيد حجز موعد استشارتك الطبية بنجاح:</p>
+        <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin: 20px 0;">
+          <p><strong>الخدمة:</strong> {{serviceName}}</p>
+          <p><strong>التاريخ:</strong> {{date}}</p>
+          <p><strong>الوقت:</strong> {{startTime}}</p>
+          <p><strong>رقمك في قائمة الانتظار:</strong> #{{queueToken}}</p>
+          <p><strong>التكلفة:</strong> {{price}}</p>
+        </div>
+        <p>يرجى التواجد أو الدخول قبل الموعد بـ 5 دقائق.</p>
       </div>
     `,
   },

@@ -40,3 +40,30 @@ export class ExternalServiceError extends AppError {
     });
   }
 }
+
+export class ConfigurationError extends Error {
+  public readonly configKey: string;
+  public readonly hint: string;
+
+  constructor(configKey: string, hint: string) {
+    super(`[Configuration Missing] ${configKey}: ${hint}`);
+    this.name = 'ConfigurationError';
+    this.configKey = configKey;
+    this.hint = hint;
+  }
+}
+
+export class SlotUnavailableError extends Error {
+  constructor(public readonly requestedSlot: string) {
+    super(`Slot ${requestedSlot} is no longer available. Please select another time.`);
+    this.name = 'SlotUnavailableError';
+  }
+}
+
+export class ServiceConfigurationError extends Error {
+  constructor(public readonly itemId: string, reason: string) {
+    super(`Service '${itemId}' is misconfigured: ${reason}`);
+    this.name = 'ServiceConfigurationError';
+  }
+}
+
