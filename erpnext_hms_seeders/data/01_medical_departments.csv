@@ -1,0 +1,38 @@
+﻿name,department_name_arabic,department_code,description_en,description_ar
+Single Doctor Clinic,عيادة طبيب واحد,single-doctor-clinic,Single-doctor-clinic / solo practitioner department,عيادة طبيب واحد
+Dermatology,الجلدية,dermatology,"Skin, hair, and nail conditions specialists",متخصصو أمراض الجلد والشعر والأظافر
+Gastroenterology & Hepatology,الجهاز الهضمي والكبد,gastroenterology-hepatology,Digestive system and liver specialists,متخصصو الجهاز الهضمي والكبد
+Internal Medicine,الباطنة العامة,internal-medicine,General internal medicine specialists,متخصصو الطب الباطني العام
+Orthopedics,جراحة العظام,orthopedics,"Bones, joints, and musculoskeletal system specialists",متخصصو العظام والمفاصل والجهاز العضلي الهيكلي
+Urology,جراحة المسالك,urology,Urinary tract and male reproductive system specialists,متخصصو المسالك البولية والجهاز التناسلي الذكري
+General Surgery,الجراحة العامة,general-surgery,General surgical procedures specialists,متخصصو العمليات الجراحية العامة
+Vascular Surgery,جراحة الأوعية الدموية,vascular-surgery,Vascular and endovascular surgery specialists,متخصصو جراحة الأوعية الدموية والقسطرة
+GIT Surgery,جراحة جهاز هضمي,git-surgery,Gastrointestinal surgery specialists,متخصصو جراحة الجهاز الهضمي
+Plastic Surgery,جراحة التجميل,plastic-surgery,Cosmetic and reconstructive surgery specialists,متخصصو الجراحة التجميلية والترميمية
+Neurosurgery,جراحة المخ والأعصاب,neurosurgery,Brain and nervous system surgery specialists,متخصصو جراحة المخ والأعصاب
+Cardiothoracic Surgery,جراحة القلب والصدر,cardiothoracic-surgery,Heart and chest surgery specialists,متخصصو جراحة القلب والصدر
+Medical Oncology,أورام باطنة,medical-oncology,Cancer treatment with medication specialists,متخصصو علاج الأورام بالأدوية
+Onco Surgery,جراحة الأورام,onco-surgery,Cancer surgery specialists,متخصصو جراحة الأورام
+Psychiatry,الطب النفسي,psychiatry,Mental health and behavioral disorders specialists,متخصصو الصحة النفسية والاضطرابات السلوكية
+Neurology,المخ والأعصاب,neurology,Brain and nervous system specialists,متخصصو الدماغ والجهاز العصبي
+Andrology & Reproductive Medicine,الذكورة والتناسلية,andrology-reproductive-medicine,Male reproductive health specialists,متخصصو صحة الجهاز التناسلي الذكري
+ENT (Otolaryngology),الأنف والأذن,ent-otolaryngology,"Ear, nose, and throat specialists",متخصصو الأنف والأذن والحنجرة
+Dentistry,طب الأسنان,dentistry,Dental care and oral health specialists,متخصصو العناية بالأسنان وصحة الفم
+Physical Therapy,العلاج الطبيعي,physical-therapy,Physical rehabilitation and therapy specialists,متخصصو التأهيل البدني والعلاج الطبيعي
+Allergy & Immunology,الحساسية والمناعة,allergy-immunology,Allergies and immune system disorders specialists,متخصصو الحساسية واضطرابات الجهاز المناعي
+Rheumatology,الروماتيزم,rheumatology,Joint and autoimmune disease specialists,متخصصو أمراض المفاصل والأمراض المناعية
+Audiology & Speech Therapy,السمعيات والتخاطب,audiology-speech-therapy,Hearing and speech disorder specialists,متخصصو اضطرابات السمع والنطق
+Ophthalmology,طب العيون,ophthalmology,Eye and vision care specialists,متخصصو العيون والرؤية
+Endocrinology,الغدد الصماء,endocrinology,Hormones and metabolic disorders specialists,متخصصو الهرمونات والاضطرابات الأيضية
+Pulmonology,أمراض الصدرية,pulmonology,Lung and respiratory system specialists,متخصصو الرئة والجهاز التنفسي
+Nephrology,أمراض الكلى,nephrology,Kidney and urinary system specialists,متخصصو الكلى والجهاز البولي
+Family Medicine,طب الأسرة,family-medicine,Comprehensive family healthcare specialists,متخصصو الرعاية الصحية الشاملة للعائلة
+Pediatrics,طب الأطفال,pediatrics,Children and adolescent healthcare specialists,متخصصو رعاية صحة الأطفال والمراهقين
+Genetics,الوراثة,genetics,Genetic disorders and counseling specialists,متخصصو الأمراض الوراثية والاستشارات الجينية
+Cardiology,أمراض القلب,cardiology,Heart and cardiovascular system specialists,متخصصو القلب والأوعية الدموية
+General Practitioner,ممارس عام,general-practitioner,General medical practice and primary care,الممارسة الطبية العامة والرعاية الأولية
+Radiology,الأشعة,radiology,Medical imaging and diagnostics specialists,متخصصو التصوير الطبي والتشخيص
+Nutrition,التغذية العلاجية,nutrition,Nutrition and diet planning specialists,متخصصو التغذية وتخطيط الحميات
+Emergency Medicine,طب الطوارئ,emergency-medicine,Urgent care and emergency medical specialists,متخصصو الرعاية العاجلة وطب الطوارئ
+Hematology,أمراض الدم,hematology,Blood and blood-forming organ specialists,متخصصو أمراض الدم والأعضاء المكونة للدم
+Infectious Disease,الأمراض المعدية,infectious-disease,"Viral, bacterial, and parasitic infection specialists",متخصصو العدوى الفيروسية والبكتيرية والطفيليات

@@ -1,0 +1,82 @@
+[
+  {
+    "package_code": "basic_checkup",
+    "package_name": "فحص شامل أساسي",
+    "category_name": "باقات الفحص الشامل",
+    "discount_percentage": 15.0,
+    "description": "Basic comprehensive health checkup including consultation, blood test, and X-ray",
+    "items": []
+  },
+  {
+    "package_code": "premium_checkup",
+    "package_name": "فحص شامل مميز",
+    "category_name": "باقات الفحص الشامل",
+    "discount_percentage": 20.0,
+    "description": "Premium comprehensive health checkup with VIP consultation and advanced tests",
+    "items": []
+  },
+  {
+    "package_code": "wellness_basic",
+    "package_name": "باقة الصحة الأساسية",
+    "category_name": "باقات الصحة والعافية",
+    "discount_percentage": 10.0,
+    "description": "Basic wellness package with regular checkups",
+    "items": []
+  },
+  {
+    "package_code": "maternity_care",
+    "package_name": "باقة متابعة الحمل",
+    "category_name": "باقات الأمومة والطفولة",
+    "discount_percentage": 500.0,
+    "description": "Complete maternity care package with multiple ultrasounds",
+    "items": []
+  },
+  {
+    "package_code": "child_vaccination",
+    "package_name": "باقة تطعيمات الأطفال",
+    "category_name": "باقات الأمومة والطفولة",
+    "discount_percentage": 15.0,
+    "description": "Complete vaccination package for children",
+    "items": []
+  },
+  {
+    "package_code": "dental_care",
+    "package_name": "باقة العناية بالأسنان",
+    "category_name": "باقات العناية بالأسنان",
+    "discount_percentage": 25.0,
+    "description": "Complete dental care package with checkup and cleaning",
+    "items": []
+  },
+  {
+    "package_code": "laser_complete",
+    "package_name": "باقة الليزر الكاملة",
+    "category_name": "باقات التجميل",
+    "discount_percentage": 30.0,
+    "description": "Complete laser treatment package with multiple sessions",
+    "items": []
+  },
+  {
+    "package_code": "senior_care",
+    "package_name": "باقة رعاية كبار السن",
+    "category_name": "باقات كبار السن",
+    "discount_percentage": 20.0,
+    "description": "Comprehensive care package for senior citizens",
+    "items": []
+  },
+  {
+    "package_code": "heart_checkup",
+    "package_name": "باقة فحص القلب",
+    "category_name": "باقات الأمراض المزمنة",
+    "discount_percentage": 150.0,
+    "description": "Complete cardiology checkup package",
+    "items": []
+  },
+  {
+    "package_code": "vip_annual",
+    "package_name": "باقة VIP السنوية",
+    "category_name": "باقات VIP",
+    "discount_percentage": 25.0,
+    "description": "Annual VIP package with unlimited consultations",
+    "items": []
+  }
+]

@@ -1,0 +1,250 @@
+[
+  {
+    "customer_name": "MedNet Egypt",
+    "customer_group": "Healthcare Insurance Payer",
+    "insurance_code": "TPA-MEDNET",
+    "insurance_no": "EG-MEDNET-01",
+    "insurance_type": "TPA",
+    "country_of_business": [
+      "Egypt",
+      "United Arab Emirates",
+      "Saudi Arabia",
+      "Jordan",
+      "Bahrain",
+      "Oman"
+    ],
+    "remark": "Munich Re Group - Healthcare TPA across MENA"
+  },
+  {
+    "customer_name": "Nextcare Egypt",
+    "customer_group": "Healthcare Insurance Payer",
+    "insurance_code": "TPA-NEXTCARE",
+    "insurance_no": "EG-NEXT-02",
+    "insurance_type": "TPA",
+    "country_of_business": [
+      "Egypt",
+      "United Arab Emirates",
+      "Saudi Arabia",
+      "Lebanon",
+      "Bahrain",
+      "Qatar",
+      "Oman"
+    ],
+    "remark": "Allianz Partners TPA - Regional leader in claims management"
+  },
+  {
+    "customer_name": "GlobeMed Egypt",
+    "customer_group": "Healthcare Insurance Payer",
+    "insurance_code": "TPA-GLOBEMED",
+    "insurance_no": "EG-GLOBE-03",
+    "insurance_type": "TPA",
+    "country_of_business": [
+      "Egypt",
+      "Saudi Arabia",
+      "United Arab Emirates",
+      "Lebanon",
+      "Kuwait",
+      "Qatar",
+      "Jordan"
+    ],
+    "remark": "GlobeMed Group - Healthcare Benefits Management"
+  },
+  {
+    "customer_name": "MedRight for Medical Claims",
+    "customer_group": "Healthcare Insurance Payer",
+    "insurance_code": "TPA-MEDRIGHT",
+    "insurance_no": "EG-MR-04",
+    "insurance_type": "TPA",
+    "country_of_business": [
+      "Egypt",
+      "United Arab Emirates"
+    ],
+    "remark": "Leading Egyptian domestic TPA & medical claim administrator"
+  },
+  {
+    "customer_name": "Prime Health",
+    "customer_group": "Healthcare Insurance Payer",
+    "insurance_code": "TPA-PRIME",
+    "insurance_no": "EG-PRIME-05",
+    "insurance_type": "TPA",
+    "country_of_business": [
+      "Egypt"
+    ],
+    "remark": "Major domestic health claims manager & MedNet partner"
+  },
+  {
+    "customer_name": "Care Plus Egypt",
+    "customer_group": "Healthcare Insurance Payer",
+    "insurance_code": "TPA-CAREPLUS",
+    "insurance_no": "EG-CAREP-06",
+    "insurance_type": "TPA",
+    "country_of_business": [
+      "Egypt"
+    ],
+    "remark": "Specialized TPA for corporate healthcare schemes"
+  },
+  {
+    "customer_name": "Inaya Egypt",
+    "customer_group": "Healthcare Insurance Payer",
+    "insurance_code": "TPA-INAYA",
+    "insurance_no": "EG-INAYA-07",
+    "insurance_type": "TPA",
+    "country_of_business": [
+      "Egypt",
+      "Saudi Arabia",
+      "United Arab Emirates"
+    ],
+    "remark": "Regional TPA healthcare services"
+  },
+  {
+    "customer_name": "AXA Egypt (AXA OneHealth)",
+    "customer_group": "Healthcare Insurance Payer",
+    "insurance_code": "INS-AXA",
+    "insurance_no": "EG-AXA-10",
+    "insurance_type": "Direct Insurer",
+    "country_of_business": [
+      "Egypt",
+      "United Arab Emirates",
+      "Saudi Arabia",
+      "France",
+      "United Kingdom"
+    ],
+    "remark": "Comprehensive corporate and individual health plans"
+  },
+  {
+    "customer_name": "Bupa Egypt Insurance",
+    "customer_group": "Healthcare Insurance Payer",
+    "insurance_code": "INS-BUPA",
+    "insurance_no": "EG-BUPA-11",
+    "insurance_type": "Direct Insurer",
+    "country_of_business": [
+      "Egypt",
+      "Saudi Arabia",
+      "United Arab Emirates",
+      "United Kingdom"
+    ],
+    "remark": "Premium international and local private medical insurance"
+  },
+  {
+    "customer_name": "MetLife Egypt",
+    "customer_group": "Healthcare Insurance Payer",
+    "insurance_code": "INS-METLIFE",
+    "insurance_no": "EG-MET-12",
+    "insurance_type": "Direct Insurer",
+    "country_of_business": [
+      "Egypt",
+      "United Arab Emirates",
+      "Saudi Arabia",
+      "Kuwait",
+      "Jordan",
+      "United States"
+    ],
+    "remark": "American Life Insurance Company (MetLife Alico)"
+  },
+  {
+    "customer_name": "Allianz Egypt",
+    "customer_group": "Healthcare Insurance Payer",
+    "insurance_code": "INS-ALLIANZ",
+    "insurance_no": "EG-ALLZ-13",
+    "insurance_type": "Direct Insurer",
+    "country_of_business": [
+      "Egypt",
+      "Saudi Arabia",
+      "United Arab Emirates",
+      "Germany"
+    ],
+    "remark": "Allianz Life Assurance and Property & Casualty"
+  },
+  {
+    "customer_name": "Misr Insurance (مصر للتأمين)",
+    "customer_group": "Healthcare Insurance Payer",
+    "insurance_code": "INS-MISR",
+    "insurance_no": "EG-MISR-14",
+    "insurance_type": "Direct Insurer",
+    "country_of_business": [
+      "Egypt"
+    ],
+    "remark": "Largest state-owned insurance entity in Egypt"
+  },
+  {
+    "customer_name": "GIG Egypt (المصرية للتأمين التكافلي)",
+    "customer_group": "Healthcare Insurance Payer",
+    "insurance_code": "INS-GIG",
+    "insurance_no": "EG-GIG-15",
+    "insurance_type": "Direct Insurer",
+    "country_of_business": [
+      "Egypt",
+      "Kuwait",
+      "Bahrain",
+      "Jordan",
+      "United Arab Emirates"
+    ],
+    "remark": "Gulf Insurance Group - Takaful medical coverage"
+  },
+  {
+    "customer_name": "Mohandes Insurance (المهندس للتأمين)",
+    "customer_group": "Healthcare Insurance Payer",
+    "insurance_code": "INS-MOHANDES",
+    "insurance_no": "EG-MOH-16",
+    "insurance_type": "Direct Insurer",
+    "country_of_business": [
+      "Egypt"
+    ],
+    "remark": "Licensed general medical and syndicate insurer"
+  },
+  {
+    "customer_name": "Delta Insurance (الدلتا للتأمين)",
+    "customer_group": "Healthcare Insurance Payer",
+    "insurance_code": "INS-DELTA",
+    "insurance_no": "EG-DLT-17",
+    "insurance_type": "Direct Insurer",
+    "country_of_business": [
+      "Egypt"
+    ],
+    "remark": "Longstanding private Egyptian medical insurance provider"
+  },
+  {
+    "customer_name": "Royal Insurance Egypt (رويال للتأمين)",
+    "customer_group": "Healthcare Insurance Payer",
+    "insurance_code": "INS-ROYAL",
+    "insurance_no": "EG-ROYAL-18",
+    "insurance_type": "Direct Insurer",
+    "country_of_business": [
+      "Egypt"
+    ],
+    "remark": "Corporate group healthcare schemes"
+  },
+  {
+    "customer_name": "Suez Canal Insurance (قناة السويس للتأمين)",
+    "customer_group": "Healthcare Insurance Payer",
+    "insurance_code": "INS-SCI",
+    "insurance_no": "EG-SCI-19",
+    "insurance_type": "Direct Insurer",
+    "country_of_business": [
+      "Egypt"
+    ],
+    "remark": "General and institutional medical coverage"
+  },
+  {
+    "customer_name": "Watania Insurance (الشركة الوطنية للتأمين)",
+    "customer_group": "Healthcare Insurance Payer",
+    "insurance_code": "INS-WATANIA",
+    "insurance_no": "EG-WAT-20",
+    "insurance_type": "Direct Insurer",
+    "country_of_business": [
+      "Egypt"
+    ],
+    "remark": "Specialized healthcare and employee benefit programs"
+  },
+  {
+    "customer_name": "Universal Health Insurance Authority (الهيئة العامة للتأمين الصحي الشامل)",
+    "customer_group": "Healthcare Insurance Payer",
+    "insurance_code": "GOV-UHIA",
+    "insurance_no": "EG-UHIA-21",
+    "insurance_type": "Government Authority",
+    "country_of_business": [
+      "Egypt"
+    ],
+    "remark": "Egyptian government mandatory universal health coverage scheme"
+  }
+]

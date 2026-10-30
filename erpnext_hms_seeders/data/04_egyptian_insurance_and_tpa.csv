@@ -1,0 +1,20 @@
+﻿customer_name,customer_group,insurance_code,insurance_no,insurance_type,country_of_business,remark
+MedNet Egypt,Healthcare Insurance Payer,TPA-MEDNET,EG-MEDNET-01,TPA,"Egypt, United Arab Emirates, Saudi Arabia, Jordan, Bahrain, Oman",Munich Re Group - Healthcare TPA across MENA
+Nextcare Egypt,Healthcare Insurance Payer,TPA-NEXTCARE,EG-NEXT-02,TPA,"Egypt, United Arab Emirates, Saudi Arabia, Lebanon, Bahrain, Qatar, Oman",Allianz Partners TPA - Regional leader in claims management
+GlobeMed Egypt,Healthcare Insurance Payer,TPA-GLOBEMED,EG-GLOBE-03,TPA,"Egypt, Saudi Arabia, United Arab Emirates, Lebanon, Kuwait, Qatar, Jordan",GlobeMed Group - Healthcare Benefits Management
+MedRight for Medical Claims,Healthcare Insurance Payer,TPA-MEDRIGHT,EG-MR-04,TPA,"Egypt, United Arab Emirates",Leading Egyptian domestic TPA & medical claim administrator
+Prime Health,Healthcare Insurance Payer,TPA-PRIME,EG-PRIME-05,TPA,Egypt,Major domestic health claims manager & MedNet partner
+Care Plus Egypt,Healthcare Insurance Payer,TPA-CAREPLUS,EG-CAREP-06,TPA,Egypt,Specialized TPA for corporate healthcare schemes
+Inaya Egypt,Healthcare Insurance Payer,TPA-INAYA,EG-INAYA-07,TPA,"Egypt, Saudi Arabia, United Arab Emirates",Regional TPA healthcare services
+AXA Egypt (AXA OneHealth),Healthcare Insurance Payer,INS-AXA,EG-AXA-10,Direct Insurer,"Egypt, United Arab Emirates, Saudi Arabia, France, United Kingdom",Comprehensive corporate and individual health plans
+Bupa Egypt Insurance,Healthcare Insurance Payer,INS-BUPA,EG-BUPA-11,Direct Insurer,"Egypt, Saudi Arabia, United Arab Emirates, United Kingdom",Premium international and local private medical insurance
+MetLife Egypt,Healthcare Insurance Payer,INS-METLIFE,EG-MET-12,Direct Insurer,"Egypt, United Arab Emirates, Saudi Arabia, Kuwait, Jordan, United States",American Life Insurance Company (MetLife Alico)
+Allianz Egypt,Healthcare Insurance Payer,INS-ALLIANZ,EG-ALLZ-13,Direct Insurer,"Egypt, Saudi Arabia, United Arab Emirates, Germany",Allianz Life Assurance and Property & Casualty
+Misr Insurance (مصر للتأمين),Healthcare Insurance Payer,INS-MISR,EG-MISR-14,Direct Insurer,Egypt,Largest state-owned insurance entity in Egypt
+GIG Egypt (المصرية للتأمين التكافلي),Healthcare Insurance Payer,INS-GIG,EG-GIG-15,Direct Insurer,"Egypt, Kuwait, Bahrain, Jordan, United Arab Emirates",Gulf Insurance Group - Takaful medical coverage
+Mohandes Insurance (المهندس للتأمين),Healthcare Insurance Payer,INS-MOHANDES,EG-MOH-16,Direct Insurer,Egypt,Licensed general medical and syndicate insurer
+Delta Insurance (الدلتا للتأمين),Healthcare Insurance Payer,INS-DELTA,EG-DLT-17,Direct Insurer,Egypt,Longstanding private Egyptian medical insurance provider
+Royal Insurance Egypt (رويال للتأمين),Healthcare Insurance Payer,INS-ROYAL,EG-ROYAL-18,Direct Insurer,Egypt,Corporate group healthcare schemes
+Suez Canal Insurance (قناة السويس للتأمين),Healthcare Insurance Payer,INS-SCI,EG-SCI-19,Direct Insurer,Egypt,General and institutional medical coverage
+Watania Insurance (الشركة الوطنية للتأمين),Healthcare Insurance Payer,INS-WATANIA,EG-WAT-20,Direct Insurer,Egypt,Specialized healthcare and employee benefit programs
+Universal Health Insurance Authority (الهيئة العامة للتأمين الصحي الشامل),Healthcare Insurance Payer,GOV-UHIA,EG-UHIA-21,Government Authority,Egypt,Egyptian government mandatory universal health coverage scheme

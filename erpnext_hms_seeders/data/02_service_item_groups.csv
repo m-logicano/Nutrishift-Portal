@@ -1,0 +1,13 @@
+﻿item_group_name,parent_item_group,is_group,description
+استشارات عامة,Healthcare Services,0,General consultation services
+القلب والأوعية الدموية,Healthcare Services,0,Cardiology and cardiovascular services
+طب الأسنان,Healthcare Services,0,Dental services
+الجلدية والتجميل,Healthcare Services,0,Dermatology and cosmetic services
+الأطفال,Healthcare Services,0,Pediatric services
+العظام,Healthcare Services,0,Orthopedic services
+النساء والتوليد,Healthcare Services,0,Obstetrics and gynecology services
+العيون,Healthcare Services,0,Ophthalmology services
+الأنف والأذن والحنجرة,Healthcare Services,0,"ENT (Ear, Nose, Throat) services"
+المختبرات والتحاليل,Healthcare Services,0,Laboratory and diagnostic tests
+الأشعة والتصوير,Healthcare Services,0,Radiology and imaging services
+الطوارئ,Healthcare Services,0,Emergency services

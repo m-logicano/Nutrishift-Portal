@@ -1,0 +1,71 @@
+{
+  "system": "ERPNext Healthcare (HMS) Seeders Package",
+  "version": "1.0.0",
+  "source_platform": "mdiprove-local",
+  "target_platform": "ERPNext / Frappe Healthcare",
+  "generated_at": "2026-10-30",
+  "execution_pipeline": [
+    {
+      "step": 1,
+      "name": "Medical Departments",
+      "target_doctype": "Medical Department",
+      "source_file": "data/01_medical_departments.csv",
+      "record_count": 37,
+      "description": "Bilingual (English & Arabic) medical specialty departments"
+    },
+    {
+      "step": 2,
+      "name": "Service Categories & Items",
+      "target_doctype": "Item Group / Item",
+      "source_files": [
+        "data/02_service_item_groups.csv",
+        "data/02_service_items.csv"
+      ],
+      "record_count": 18,
+      "description": "Outpatient consultation services, visit types, durations, and pricing"
+    },
+    {
+      "step": 3,
+      "name": "Healthcare Packages",
+      "target_doctype": "Healthcare Package",
+      "source_file": "data/03_healthcare_packages.json",
+      "record_count": 10,
+      "description": "Bundled checkups, maternity, dental, and preventive healthcare packages"
+    },
+    {
+      "step": 4,
+      "name": "Egyptian Insurance Companies & TPAs",
+      "target_doctype": "Customer / Healthcare Insurance",
+      "source_file": "data/04_egyptian_insurance_and_tpa.json",
+      "record_count": 19,
+      "description": "Top TPAs and licensed medical insurers in Egypt with country_of_business multi-country coverage"
+    },
+    {
+      "step": 5,
+      "name": "Radiology Procedure Templates",
+      "target_doctype": "Clinical Procedure Template",
+      "source_file": "data/05_radiology_procedure_templates.csv",
+      "record_count": 156,
+      "description": "Radiology & diagnostic imaging tests with preparation instructions and modalities"
+    },
+    {
+      "step": 6,
+      "name": "Laboratory Categories & Test Templates",
+      "target_doctype": "Lab Test Template Category / Lab Test Template",
+      "source_files": [
+        "data/06_lab_test_template_categories.csv",
+        "data/06_lab_test_templates.json"
+      ],
+      "record_count": 390,
+      "description": "Single and compound lab tests with sub-parameter normal test items (e.g. CBC, Lipid Profile)"
+    },
+    {
+      "step": 7,
+      "name": "Common Curated Diagnoses",
+      "target_doctype": "Medical Code / Diagnosis",
+      "source_file": "data/07_common_diagnoses.csv",
+      "record_count": 343,
+      "description": "Curated high-frequency clinical diagnoses categorized by body system and specialty for quick doctor encounter entry"
+    }
+  ]
+}

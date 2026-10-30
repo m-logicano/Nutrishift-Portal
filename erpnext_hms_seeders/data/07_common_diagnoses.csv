@@ -1,0 +1,344 @@
+﻿diagnosis_name,diagnosis_code,medical_code_standard,body_system,speciality,popularity_rank,is_common_diagnosis
+Abdominal aortic aneurysm,Abdominal_aortic_aneurysm,ICD-10,Cardio,,0,1
+Acne,Acne,ICD-10,Derma,,0,1
+Acute cholangitis,Acute_cholangitis,ICD-10,GIT,,7,1
+Acute cholecystitis - Calcular,Acute_cholecystitis_Calcular,ICD-10,GIT,,7,1
+Acute cholecystitis - Non-Calcular,Acute_cholecystitis _Non_Calcular,ICD-10,GIT,,3,1
+Acute lymphoblastic leukaemia,Acute_lymphoblastic_leukaemia,ICD-10,Tumor,,0,1
+Acute lymphoblastic leukaemia: Children,Acute_lymphoblastic_leukaemia_Children,ICD-10,Tumor,,0,1
+Acute lymphoblastic leukaemia: Children,Acute_lymphoblastic_leukaemia_Teenagers_and_young_adults,ICD-10,Tumor,,0,1
+Acute myeloid leukaemia,Acute_myeloid_leukaemia,ICD-10,Tumor,,0,1
+Acute myeloid leukaemia: Children,Acute_myeloid_leukaemia_Children,ICD-10,Tumor,,0,1
+Acute myeloid leukaemia: Teenagers and young adults,Acute_myeloid_leukaemia_Teenagers_and_young_adults,ICD-10,Tumor,,0,1
+Acute pancreatitis,Acute_pancreatitis,ICD-10,GIT,,0,1
+Adenomyosis,Adenomyosis,ICD-10,Gyn,,0,1
+Addison�s disease,Addison�s_disease,ICD-10,Tumor,,0,1
+Alcohol-related liver disease,Alcohol-related_liver_disease,ICD-10,Others,,0,1
+Allergic rhinitis,Allergic_rhinitis,ICD-10,Derma,,0,1
+Allergies,Allergies,ICD-10,Derma,,0,1
+Alzheimer�s disease,Alzheimer�s_disease,ICD-10,Neuro,,0,1
+Anal cancer,Anal_cancer,ICD-10,Tumor,,0,1
+Anaphylaxis,Anaphylaxis,ICD-10,Derma,,0,1
+Angina,Angina,ICD-10,Cardio,,0,1
+Angioedema,Angioedema,ICD-10,Derma,,0,1
+Ankylosing spondylitis,Ankylosing_spondylitis,ICD-10,Immune,,0,1
+Anorexia nervosa,Anorexia_nervosa,ICD-10,GIT,,0,1
+Anxiety,Anxiety,ICD-10,Neuro,,0,1
+Anxiety disorders in children,Anxiety_disorders_in_children,ICD-10,Neuro,,0,1
+Appendicitis,Appendicitis,ICD-10,Others,,0,1
+Arterial thrombosis,Arterial_thrombosis,ICD-10,Cardio,,0,1
+Arthritis,Arthritis,ICD-10,Immune,,0,1
+Asbestosis,Asbestosis,ICD-10,Chest,,0,1
+Asthma,Asthma,ICD-10,Chest,,0,1
+Atopic eczema,Atopic_eczema,ICD-10,Derma,,0,1
+Atrial fibrillation,Atrial_fibrillation,ICD-10,Cardio,,0,1
+Attention deficit hyperactivity disorder (ADHD),Attention_deficit_hyperactivity_disorder_(ADHD),ICD-10,Neuro,,0,1
+Autistic spectrum disorder (ASD),Autistic_spectrum_disorder_(ASD),ICD-10,Neuro,,0,1
+Bacterial vaginosis,Bacterial_vaginosis,ICD-10,Gyn,,0,1
+Benign prostate enlargement,Benign_prostate_enlargement,ICD-10,Tumor,,0,1
+Bile duct cancer (cholangiocarcinoma),Bile_duct_cancer_(cholangiocarcinoma),ICD-10,Tumor,,0,1
+Binge eating,Binge_eating,ICD-10,GIT,,0,1
+Bipolar disorder,Bipolar_disorder,ICD-10,Neuro,,0,1
+Bladder cancer,Bladder_cancer,ICD-10,Tumor,,0,1
+Blood poisoning (sepsis),Blood_poisoning_(sepsis),ICD-10,Cardio,,0,1
+Bone cancer,Bone_cancer,ICD-10,Tumor,,0,1
+Bone cancer: Teenagers and young adults,Bone_cancer_Teenagers_and_young_adults,ICD-10,Tumor,,0,1
+Bowel cancer,Bowel_cancer,ICD-10,Tumor,,0,1
+Bowel incontinence,Bowel_incontinence,ICD-10,Tumor,,0,1
+Bowel polyps,Bowel_polyps,ICD-10,Tumor,,0,1
+Brain stem death,Brain_stem_death,ICD-10,Neuro,,0,1
+Brain tumours,Brain_tumours,ICD-10,Tumor,,0,1
+Brain tumours: Children,Brain_tumours_Children,ICD-10,Tumor,,0,1
+Brain tumours: Teenagers and young adults,Brain_tumours_Teenagers_and_young_adults,ICD-10,Tumor,,0,1
+Breast cancer (female),Breast_cancer_(female),ICD-10,Tumor,,0,1
+Breast cancer (male),Breast_cancer_(male),ICD-10,Tumor,,0,1
+Bronchiectasis,Bronchiectasis,ICD-10,Chest,,0,1
+Bronchitis,Bronchitis,ICD-10,Chest,,0,1
+Bulimia,Bulimia,ICD-10,GIT,,0,1
+Bunion,Bunion,ICD-10,Derma,,0,1
+Carcinoid syndrome and carcinoid tumours,Carcinoid_syndrome_and_carcinoid_tumours,ICD-10,Tumor,,0,1
+Catarrh,Catarrh,ICD-10,Chest,,0,1
+Cellulitis,Cellulitis,ICD-10,Derma,,5,1
+Billiary colic,Billiary_colic,ICD-10,GIT,,7,1
+Cerebral palsy,Cerebral_palsy,ICD-10,Neuro,,2,1
+Cervical cancer,Cervical_cancer,ICD-10,Tumor,,0,1
+Chest infection,Chest_infection,ICD-10,Chest,,0,1
+Myocardial infarction - (MI),Myocardial_infarction,ICD-10,Cardio,,6,1
+Chest pain - Typical,Chest_pain_typical,ICD-10,Cardio,,8,1
+Chest pain - Atypical,Chest_pain_atypical,ICD-10,Cardio,,8,1
+Chest pain - Probably cardiac,Chest_pain_probably_cardiac,ICD-10,Cardio,,8,1
+Chest pain - Probably Non-cardiac,Chest_pain_probably_noncardiac,ICD-10,Cardio,,8,1
+Chickenpox,Chickenpox,ICD-10,GIT,,0,1
+Chilblains,Chilblains,ICD-10,Derma,,0,1
+Chlamydia,Chlamydia,ICD-10,Gyn,,0,1
+Chronic fatigue syndrome,Chronic_fatigue_syndrome,ICD-10,Immune,,0,1
+Chronic kidney disease,Chronic_kidney_disease,ICD-10,Nephro,,0,1
+Chronic lymphocytic leukaemia,Chronic_lymphocytic_leukaemia,ICD-10,Tumor,,0,1
+Chronic myeloid leukaemia,Chronic_myeloid_leukaemia,ICD-10,Tumor,,0,1
+Pulmonary Embolism,Pulmonary_Embolism,ICD-10,Cardio,,0,1
+Chronic obstructive pulmonary disease COPD,Chronic_obstructive_pulmonary_disease_COPD,ICD-10,Chest,,0,1
+Chronic pain,Chronic_pain,ICD-10,Immune,,0,1
+Chronic pancreatitis,Chronic_pancreatitis,ICD-10,GIT,,1,1
+Liver Cirrhosis,Liver_cirrhosis,ICD-10,GIT,,5,1
+Clostridium difficile,Clostridium_difficile,ICD-10,GIT,,0,1
+Coeliac disease,Coeliac_disease,ICD-10,GIT,,1,1
+Cold sore,Cold_sore,ICD-10,Derma,,0,1
+Coma,Coma,ICD-10,Neuro,,0,1
+Common cold,Common_cold,ICD-10,GIT,,9,1
+Common heart conditions,Common_heart_conditions,ICD-10,Cardio,,0,1
+Congenital heart disease,Congenital_heart_disease,ICD-10,Cardio,,0,1
+Conjunctivitis,Conjunctivitis,ICD-10,GIT,,5,1
+Constipation,Constipation,ICD-10,GIT,,6,1
+Coronavirus (COVID-19),Coronavirus_(COVID-19),ICD-10,GIT,,0,1
+Cough,Cough,ICD-10,Chest,,8,1
+Crohn�s disease,Crohn�s_disease,ICD-10,GIT,,0,1
+Croup,Croup,ICD-10,Chest,,5,1
+Cystic fibrosis,Cystic_fibrosis,ICD-10,Chest,,0,1
+Cystitis,Cystitis,ICD-10,Tumor,,0,1
+Deafblindness,Deafblindness,ICD-10,Neuro,,0,1
+Deep vein thrombosis,Deep_vein_thrombosis,ICD-10,Cardio,,0,1
+Dehydration,Dehydration,ICD-10,GIT,,0,1
+Dementia,Dementia,ICD-10,Neuro,,0,1
+Dementia with Lewy bodies,Dementia_with_Lewy_bodies,ICD-10,Neuro,,0,1
+Dental abscess,Dental_abscess,ICD-10,GIT,,0,1
+Depression,Depression,ICD-10,Neuro,,0,1
+Dermatitis herpetiformis,Dermatitis_herpetiformis,ICD-10,Derma,,0,1
+Diabetes,Diabetes,ICD-10,General,,7,1
+Diarrhoea,Diarrhoea,ICD-10,GIT,,0,1
+Discoid eczema,Discoid_eczema,ICD-10,Derma,,0,1
+Diverticular disease and diverticulitis,Diverticular_disease_and_diverticulitis,ICD-10,GIT,,0,1
+Dizziness (Lightheadedness),Dizziness_(Lightheadedness),ICD-10,Neuro,,0,1
+Down�s syndrome,Down�s_syndrome,ICD-10,Neuro,,0,1
+Dry mouth,Dry_mouth,ICD-10,GIT,,0,1
+Dysphagia (swallowing problems),Dysphagia_(swallowing_problems),ICD-10,GIT,,0,1
+Dystonia,Dystonia,ICD-10,Neuro,,0,1
+Earache,Earache,ICD-10,GIT,,0,1
+Earwax build-up,Earwax_build-up,ICD-10,,,0,1
+Ebola virus disease,Ebola_virus_disease,ICD-10,GIT,,0,1
+Ectopic pregnancy,Ectopic_pregnancy,ICD-10,Gyn,,0,1
+Edwards� syndrome,Edwards�_syndrome,ICD-10,Neuro,,0,1
+Endometriosis,Endometriosis,ICD-10,Gyn,,0,1
+Epilepsy,Epilepsy,ICD-10,Neuro,,0,1
+Erectile dysfunction (impotence),Erectile_dysfunction_(impotence),ICD-10,Tumor,,0,1
+Escherichia coli (E. coli) O157,Escherichia_coli_(E._coli)_O157,ICD-10,GIT,,0,1
+Ewing sarcoma,Ewing_sarcoma,ICD-10,Tumor,,0,1
+Ewing sarcoma: Children,Ewing_sarcoma_Children,ICD-10,Tumor,,0,1
+Eye cancer,Eye_cancer,ICD-10,Tumor,,0,1
+Febrile seizures,Febrile_seizures,ICD-10,Neuro,,0,1
+Feeling of something in your throat (Globus),Feeling_of_something_in_your_throat_(Globus),ICD-10,Neuro,,0,1
+Fever in adults,Fever_in_adults,ICD-10,GIT,,0,1
+Fever in children,Fever_in_children,ICD-10,GIT,,0,1
+Fibroids,Fibroids,ICD-10,Gyn,,0,1
+Fibromyalgia,Fibromyalgia,ICD-10,Immune,,0,1
+Farting,Farting,ICD-10,GIT,,0,1
+Flu,Flu,ICD-10,Chest,,0,1
+Foetal alcohol syndrome,Foetal_alcohol_syndrome,ICD-10,Others,,0,1
+Food poisoning,Food_poisoning,ICD-10,GIT,,0,1
+Functional neurological disorder (FND),Functional_neurological_disorder_(FND),ICD-10,Neuro,,0,1
+Fungal nail infection,Fungal_nail_infection,ICD-10,Derma,,0,1
+Gallbladder cancer,Gallbladder_cancer,ICD-10,GIT,,3,1
+Gallstones,Gallstones,ICD-10,GIT,,7,1
+Ganglion cyst,Ganglion_cyst,ICD-10,Gyn,,0,1
+Gastroenteritis- (GE),Gastroenteritis_GE,ICD-10,GIT,,0,1
+Gastro-oesophageal reflux disease (GERD),Gastro-oesophageal_reflux_disease_(GORD),ICD-10,Tumor,,0,1
+Genital herpes,Genital_herpes,ICD-10,Derma,,0,1
+Genital symptoms,Genital_symptoms,ICD-10,Gyn,,0,1
+Genital warts,Genital_warts,ICD-10,Gyn,,0,1
+Germ cell tumours,Germ_cell_tumours,ICD-10,Tumor,,0,1
+Glandular fever,Glandular_fever,ICD-10,GIT,,0,1
+Gonorrhoea,Gonorrhoea,ICD-10,Gyn,,0,1
+Gout,Gout,ICD-10,Immune,,0,1
+Gum disease,Gum_disease,ICD-10,GIT,,0,1
+Haemorrhoids (piles),Haemorrhoids_(piles),ICD-10,GIT,,0,1
+"Hand, foot and mouth disease","Hand,_foot_and_mouth_disease",ICD-10,GIT,,0,1
+Hay fever,Hay_fever,ICD-10,Derma,,0,1
+Head and neck cancer,Head_and_neck_cancer,ICD-10,Tumor,,0,1
+Head lice and nits,Head_lice_and_nits,ICD-10,Derma,,0,1
+Headaches,Headaches,ICD-10,Neuro,,0,1
+Hearing loss,Hearing_loss,ICD-10,Neuro,,0,1
+Heart attack,Heart_attack,ICD-10,Cardio,,0,1
+Heart failure,Heart_failure,ICD-10,Cardio,,4,1
+Hepatitis A,Hepatitis_A,ICD-10,GIT,,3,1
+Hepatitis B,Hepatitis_B,ICD-10,GIT,,4,1
+Hepatitis C,Hepatitis_C,ICD-10,GIT,,4,1
+Hiatus hernia,Hiatus_hernia,ICD-10,GIT,,0,1
+High cholesterol,High_cholesterol,ICD-10,Cardio,,0,1
+HIV,HIV,ICD-10,GIT,,0,1
+Hodgkin lymphoma,Hodgkin_lymphoma,ICD-10,Tumor,,2,1
+Hodgkin lymphoma: Children,Hodgkin_lymphoma_Children,ICD-10,Tumor,,0,1
+Hodgkin lymphoma: Teenagers and young adults,Hodgkin_lymphoma_Teenagers_and_young_adults,ICD-10,Tumor,,0,1
+Huntington�s disease,Huntington�s_disease,ICD-10,Neuro,,0,1
+Hyperglycaemia (high blood sugar),Hyperglycaemia_(high_blood_sugar),ICD-10,General,,0,1
+Hyperhidrosis,Hyperhidrosis,ICD-10,Derma,,0,1
+Hypoglycaemia (low blood sugar),Hypoglycaemia_(low_blood_sugar),ICD-10,General,,0,1
+Idiopathic pulmonary fibrosis,Idiopathic_pulmonary_fibrosis,ICD-10,Chest,,0,1
+Impetigo,Impetigo,ICD-10,Derma,,0,1
+Indigestion,Indigestion,ICD-10,GIT,,0,1
+Ingrown toenail,Ingrown_toenail,ICD-10,Derma,,0,1
+Inherited heart conditions,Inherited_heart_conditions,ICD-10,Cardio,,0,1
+Insomnia,Insomnia,ICD-10,Neuro,,0,1
+Iron deficiency anaemia,Iron_deficiency_anaemia,ICD-10,Tumor,,0,1
+Irritable bowel syndrome (IBS),Irritable_bowel_syndrome_(IBS),ICD-10,Tumor,,0,1
+Inflamatory bowel disease (IBD),Inflamatory_bowel_disease _(IBD),ICD-10,Tumor,,0,1
+Itching,Itching,ICD-10,Derma,,0,1
+Itchy bottom,Itchy_bottom,ICD-10,Derma,,0,1
+Kaposi�s sarcoma,Kaposi�s_sarcoma,ICD-10,Tumor,,0,1
+Kidney cancer,Kidney_cancer,ICD-10,Tumor,,0,1
+Kidney infection,Kidney_infection,ICD-10,Nephro,,0,1
+Kidney stones,Kidney_stones,ICD-10,Nephro,,8,1
+Labyrinthitis,Labyrinthitis,ICD-10,GIT,,0,1
+Lactose intolerance,Lactose_intolerance,ICD-10,GIT,,0,1
+Laryngeal (larynx) cancer,Laryngeal_(larynx)_cancer,ICD-10,Tumor,,0,1
+Laryngitis,Laryngitis,ICD-10,GIT,,5,1
+Leg cramps,Leg_cramps,ICD-10,Derma,,0,1
+Lichen planus,Lichen_planus,ICD-10,Derma,,0,1
+Lipoedema,Lipoedema,ICD-10,Cardio,,0,1
+Liver cancer,Liver_cancer,ICD-10,GIT,,0,1
+Liver disease,Liver_disease,ICD-10,GIT,,0,1
+Liver tumours,Liver_tumours,ICD-10,GIT,,0,1
+Loss of libido,Loss_of_libido,ICD-10,Tumor,,0,1
+Lung cancer,Lung_cancer,ICD-10,Tumor,,0,1
+Lupus,Lupus,ICD-10,Immune,,0,1
+Lyme disease,Lyme_disease,ICD-10,GIT,,0,1
+Lymphoedema,Lymphoedema,ICD-10,Cardio,,0,1
+Lymphogranuloma venereum (LGV),Lymphogranuloma_venereum_(LGV),ICD-10,Gyn,,0,1
+Malaria,Malaria,ICD-10,GIT,,0,1
+Malignant brain tumour (cancerous),Malignant_brain_tumour_(cancerous),ICD-10,Tumor,,0,1
+Malnutrition,Malnutrition,ICD-10,GIT,,0,1
+Measles,Measles,ICD-10,GIT,,0,1
+Meningitis,Meningitis,ICD-10,Neuro,,0,1
+Menopause,Menopause,ICD-10,Gyn,,0,1
+Mesothelioma,Mesothelioma,ICD-10,Tumor,,0,1
+Middle ear infection (otitis media),Middle_ear_infection_(otitis_media),ICD-10,GIT,,0,1
+Migraine,Migraine,ICD-10,Neuro,,0,1
+Miscarriage,Miscarriage,ICD-10,Gyn,,0,1
+Motor neurone disease (MND),Motor_neurone_disease_(MND),ICD-10,Neuro,,0,1
+Mouth cancer,Mouth_cancer,ICD-10,Tumor,,0,1
+Mouth ulcer,Mouth_ulcer,ICD-10,GIT,,0,1
+Multiple myeloma,Multiple_myeloma,ICD-10,Tumor,,0,1
+Multiple sclerosis (MS),Multiple_sclerosis_(MS),ICD-10,Immune,,1,1
+Mumps,Mumps,ICD-10,GIT,,0,1
+Meniere�s disease,Meniere�s_disease,ICD-10,Neuro,,5,1
+Myasthenia gravis,Myasthenia_gravis,ICD-10,Neuro,,0,1
+Nasal and sinus cancer,Nasal_and_sinus_cancer,ICD-10,Tumor,,0,1
+Nasopharyngeal cancer,Nasopharyngeal_cancer,ICD-10,Tumor,,0,1
+Neuroblastoma: Children,Neuroblastoma_Children,ICD-10,Tumor,,0,1
+Neuroendocrine tumours,Neuroendocrine_tumours,ICD-10,Tumor,,0,1
+Non-alcoholic fatty liver disease (NAFLD),Non-alcoholic_fatty_liver_disease_(NAFLD),ICD-10,GIT,,0,1
+Non-Hodgkin lymphoma,Non-Hodgkin_lymphoma,ICD-10,Tumor,,3,1
+Non-Hodgkin lymphoma: Children,Non-Hodgkin_lymphoma_Children,ICD-10,Tumor,,0,1
+Norovirus,Norovirus,ICD-10,GIT,,0,1
+Nosebleed,Nosebleed,ICD-10,GIT,,0,1
+Obesity,Obesity,ICD-10,GIT,,0,1
+Obsessive compulsive disorder (OCD),Obsessive_compulsive_disorder_(OCD),ICD-10,Neuro,,0,1
+Obstructive sleep apnoea,Obstructive_sleep_apnoea,ICD-10,Chest,,0,1
+Oesophageal cancer,Oesophageal_cancer,ICD-10,Tumor,,0,1
+Oral thrush in adults,Oral_thrush_in_adults,ICD-10,GIT,,0,1
+Osteoporosis,Osteoporosis,ICD-10,Immune,,6,1
+Osteosarcoma,Osteosarcoma,ICD-10,Tumor,,0,1
+Otitis externa,Otitis_externa,ICD-10,GIT,,0,1
+Ovarian cancer,Ovarian_cancer,ICD-10,Tumor,,0,1
+Ovarian cancer: Teenagers and young adults,Ovarian_cancer_Teenagers_and_young_adults,ICD-10,Tumor,,0,1
+Ovarian cyst,Ovarian_cyst,ICD-10,Gyn,,0,1
+Overactive thyroid,Overactive_thyroid,ICD-10,Tumor,,0,1
+Paget�s disease of the nipple,Paget�s_disease_of_the_nipple,ICD-10,Tumor,,0,1
+Pancreatic cancer,Pancreatic_cancer,ICD-10,GIT,,4,1
+Panic disorder,Panic_disorder,ICD-10,Neuro,,0,1
+Parkinson�s disease,Parkinson�s_disease,ICD-10,Neuro,,0,1
+Patau�s syndrome,Patau�s_syndrome,ICD-10,Neuro,,0,1
+Pelvic inflammatory disease,Pelvic_inflammatory_disease,ICD-10,Gyn,,3,1
+Pelvic organ prolapse,Pelvic_organ_prolapse,ICD-10,Gyn,,3,1
+Penile cancer,Penile_cancer,ICD-10,Tumor,,0,1
+Peripheral neuropathy,Peripheral_neuropathy,ICD-10,Neuro,,0,1
+Kidney stones,Personality_disorder,ICD-10,Nephro,,0,1
+Pleurisy,Pleurisy,ICD-10,Chest,,7,1
+Pneumonia,Pneumonia,ICD-10,Chest,,8,1
+Polycystic ovary syndrome (PCOS),Polycystic_ovary_syndrome_(PCOS),ICD-10,Gyn,,0,1
+Polymyalgia rheumatica,Polymyalgia_rheumatica,ICD-10,Immune,,0,1
+Post-polio syndrome,Post-polio_syndrome,ICD-10,Neuro,,0,1
+Post-traumatic stress disorder (PTSD),Post-traumatic_stress_disorder_(PTSD),ICD-10,Neuro,,0,1
+Postnatal depression,Postnatal_depression,ICD-10,Neuro,,0,1
+Pregnancy and baby,Pregnancy_and_baby,ICD-10,Gyn,,0,1
+Pressure ulcers,Pressure_ulcers,ICD-10,GIT,,0,1
+Prostate cancer,Prostate_cancer,ICD-10,Tumor,,0,1
+Psoriasis,Psoriasis,ICD-10,Derma,,3,1
+Psoriatic arthritis,Psoriatic_arthritis,ICD-10,Immune,,0,1
+Psychosis,Psychosis,ICD-10,Neuro,,0,1
+Pubic lice,Pubic_lice,ICD-10,Derma,,0,1
+Rare tumours,Rare_tumours,ICD-10,Tumor,,0,1
+Raynaud�s phenomenon,Raynaud�s_phenomenon,ICD-10,Immune,,0,1
+Reactive arthritis,Reactive_arthritis,ICD-10,Immune,,0,1
+Restless legs syndrome,Restless_legs_syndrome,ICD-10,Neuro,,0,1
+Retinoblastoma: Children,Retinoblastoma_Children,ICD-10,Tumor,,0,1
+Rhabdomyosarcoma,Rhabdomyosarcoma,ICD-10,Tumor,,0,1
+Rheumatoid arthritis,Rheumatoid_arthritis,ICD-10,Immune,,0,1
+Ringworm and other fungal infections,Ringworm_and_other_fungal_infections,ICD-10,Derma,,0,1
+Rosacea,Rosacea,ICD-10,Derma,,0,1
+Scabies,Scabies,ICD-10,Derma,,0,1
+Scarlet fever,Scarlet_fever,ICD-10,GIT,,0,1
+Schizophrenia,Schizophrenia,ICD-10,Neuro,,0,1
+Scoliosis,Scoliosis,ICD-10,Immune,,0,1
+Septic shock,Septic_shock,ICD-10,Cardio,,5,1
+Shingles,Shingles,ICD-10,Derma,,0,1
+Shortness of breath,Shortness_of_breath,ICD-10,Chest,,5,1
+Sickle cell,Sickle_cell,ICD-10,Neuro,,0,1
+Hypertension (HTN),HTN,ICD-10,General,,0,1
+Coronary Stent,Coronary Stent,ICD-10,Cardio,,0,1
+Percutaneous Coronary Intervention (PCI),PCI,ICD-10,Neuro,,0,1
+Atrial Fibrillation (AF),AF,ICD-10,Cardio,,0,1
+Supraventricular Tachycardia (SVT),SVT,ICD-10,Cardio,,0,1
+Ischemic Heart Disease (IHD),IHD,ICD-10,Cardio,,0,1
+Valvular Heart Disease (VHD),VHD,ICD-10,Cardio,,0,1
+Cardiomyopathy,Cardiomyopathy,ICD-10,Cardio,,0,1
+Other Cardiac Disease,Other Cardiac Disease,ICD-10,Cardio,,0,1
+Interstitial Lung Disease (ILD),ILD,ICD-10,Chest,,0,1
+End Stage Renal Disease (ESRD),ESRD,ICD-10,Nephro,,0,1
+Acute Kidney Injury (AKI),AKI,ICD-10,Nephro,,0,1
+Nephrotic Syndrome,Nephrotic Syndrome,ICD-10,Nephro,,0,1
+Nephretic Syndrome,Nephretic Syndrome,ICD-10,Nephro,,0,1
+Hepatitis C Virus (HCV),HCV,ICD-10,GIT,,0,1
+Other Virus,Other Virus,ICD-10,GIT,,0,1
+Hepatocellular Carcinoma (HCC),HCC,ICD-10,GIT,,0,1
+Other Liver Tumor,Other Liver Tumor,ICD-10,GIT,,0,1
+Portal Vein Thrombosis (PVT),PVT,ICD-10,GIT,,0,1
+Haematemesis,Haematemesis,ICD-10,GIT,,0,1
+Melena,Melena,ICD-10,GIT,,0,1
+Ascites,Ascites,ICD-10,GIT,,0,1
+Lower Limb Edema,Lower Limb Edema,ICD-10,GIT,,0,1
+Hepatic Encephalopathy (HE),HE,ICD-10,GIT,,0,1
+Jaundice,Jaundice,ICD-10,GIT,,0,1
+Gallbladder Stone,Gallbladder Stone,ICD-10,GIT,,0,1
+Billary Tract Stone,Billary Tract Stone,ICD-10,GIT,,0,1
+Stroke,Stroke,ICD-10,Neuro,,0,1
+Transient Ischaemic Attack (TIA),TIA,ICD-10,Neuro,,0,1
+Brain Hemorrhage,Brain Hemorrhage,ICD-10,Neuro,,0,1
+Paralysis,Paralysis,ICD-10,Neuro,,0,1
+Fibroid,Fibroid,ICD-10,Gyn,,0,1
+Abortion,Abortion,ICD-10,Gyn,,0,1
+Infant Of Diabetic Mother (IDM),IDM,ICD-10,Gyn,,0,1
+Preeclampsia,Preeclampsia,ICD-10,Gyn,,0,1
+Eclampsia,Eclampsia,ICD-10,Gyn,,0,1
+Uterine Bleeding,Uterine Bleeding,ICD-10,Gyn,,0,1
+Functional Uterine Bleeding (FUB),FUB,ICD-10,Gyn,,0,1
+Primary Infertility,Primary Infertility,ICD-10,Gyn,,0,1
+Secondary Infertility,Secondary Infertility,ICD-10,Gyn,,0,1
+Juvenile Idiopathic Arthritis (JIA),JIA,ICD-10,Immune,,0,1
+Systemic Lupus (SLE),SLE,ICD-10,Immune,,0,1
+Scleroderma,Scleroderma,ICD-10,Immune,,0,1
+Osteoarthritis (OA),OA,ICD-10,Immune,,0,1
+Uterine Cancer,Uterine Cancer,ICD-10,Tumor,,0,1
+Colon Cancer,Colon Cancer,ICD-10,Tumor,,0,1
+Leukemia,Leukemia,ICD-10,Tumor,,0,1
+Non Hodgkin Lymphoma (NHL),NHL,ICD-10,Tumor,,0,1
+Thyroid Cancer,Thyroid Cancer,ICD-10,Tumor,,0,1
+Brain Tumor,Brain Tumor,ICD-10,Tumor,,0,1
+Urticaria,Urticaria,ICD-10,Derma,,0,1
+Vitiligo,Vitiligo,ICD-10,Derma,,0,1
+Alopecia,Alopecia,ICD-10,Derma,,0,1
+Basal Cell Carcinoma (BCC),BCC,ICD-10,Derma,,0,1
+Squamous Cell Carcinoma (SCC),SCC,ICD-10,Derma,,0,1
+Appendectomy,Appendectomy,ICD-10,Others,,0,1
+Cesarean Section (CS),CS,ICD-10,Others,,0,1
+Smoking,Smoking,ICD-10,Others,,0,1
+Cannabis,Cannabis,ICD-10,Others,,0,1
+Drugs,Drugs,ICD-10,Others,,0,1

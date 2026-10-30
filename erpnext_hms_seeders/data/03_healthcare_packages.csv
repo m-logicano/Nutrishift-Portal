@@ -1,0 +1,11 @@
+﻿package_code,package_name,category_name,discount_percentage,description,items_summary
+basic_checkup,فحص شامل أساسي,باقات الفحص الشامل,15.0,"Basic comprehensive health checkup including consultation, blood test, and X-ray",
+premium_checkup,فحص شامل مميز,باقات الفحص الشامل,20.0,Premium comprehensive health checkup with VIP consultation and advanced tests,
+wellness_basic,باقة الصحة الأساسية,باقات الصحة والعافية,10.0,Basic wellness package with regular checkups,
+maternity_care,باقة متابعة الحمل,باقات الأمومة والطفولة,500.0,Complete maternity care package with multiple ultrasounds,
+child_vaccination,باقة تطعيمات الأطفال,باقات الأمومة والطفولة,15.0,Complete vaccination package for children,
+dental_care,باقة العناية بالأسنان,باقات العناية بالأسنان,25.0,Complete dental care package with checkup and cleaning,
+laser_complete,باقة الليزر الكاملة,باقات التجميل,30.0,Complete laser treatment package with multiple sessions,
+senior_care,باقة رعاية كبار السن,باقات كبار السن,20.0,Comprehensive care package for senior citizens,
+heart_checkup,باقة فحص القلب,باقات الأمراض المزمنة,150.0,Complete cardiology checkup package,
+vip_annual,باقة VIP السنوية,باقات VIP,25.0,Annual VIP package with unlimited consultations,

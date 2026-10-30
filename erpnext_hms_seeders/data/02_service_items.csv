@@ -1,0 +1,19 @@
+﻿item_code,item_name,item_group,standard_rate,duration_minutes,is_stock_item,is_sales_item,is_service_item,stock_uom,description
+new_visit,كشف جديد,استشارات عامة,200.0,15,0,1,1,Nos,New patient consultation
+1st_revisit,اعادة كشف ( اول مرة ),استشارات عامة,50.0,5,0,1,1,Nos,First follow-up visit
+2nd_revisit,اعادة كشف ( ثاني مرة ),استشارات عامة,100.0,5,0,1,1,Nos,Second follow-up visit
+vip_visit,كشف مميز,استشارات عامة,300.0,15,0,1,1,Nos,VIP premium consultation
+free_visit,كشف مجاني,استشارات عامة,0.0,15,0,1,1,Nos,Free consultation
+cardio_consultation,استشارة قلب,القلب والأوعية الدموية,350.0,30,0,1,1,Nos,Cardiology consultation
+ecg,تخطيط قلب (ECG),القلب والأوعية الدموية,150.0,15,0,1,1,Nos,Electrocardiogram test
+dental_checkup,فحص أسنان,طب الأسنان,100.0,20,0,1,1,Nos,Dental checkup and examination
+teeth_cleaning,تنظيف أسنان,طب الأسنان,200.0,30,0,1,1,Nos,Professional teeth cleaning
+derma_consultation,استشارة جلدية,الجلدية والتجميل,250.0,20,0,1,1,Nos,Dermatology consultation
+laser_session,جلسة ليزر,الجلدية والتجميل,500.0,45,0,1,1,Nos,Laser treatment session
+pediatric_checkup,فحص أطفال,الأطفال,200.0,20,0,1,1,Nos,Pediatric consultation and checkup
+vaccination,تطعيم,الأطفال,100.0,10,0,1,1,Nos,Vaccination service
+blood_test_complete,تحليل دم شامل,المختبرات والتحاليل,150.0,10,0,1,1,Nos,Complete blood count (CBC)
+urine_test,تحليل بول,المختبرات والتحاليل,80.0,10,0,1,1,Nos,Urine analysis
+xray_chest,أشعة صدر,الأشعة والتصوير,200.0,15,0,1,1,Nos,Chest X-ray
+ultrasound,موجات فوق صوتية,الأشعة والتصوير,300.0,20,0,1,1,Nos,Ultrasound scan
+emergency_consultation,استشارة طوارئ,الطوارئ,400.0,30,0,1,1,Nos,Emergency consultation

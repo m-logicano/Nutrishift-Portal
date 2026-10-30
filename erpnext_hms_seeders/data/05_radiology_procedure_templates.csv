@@ -1,0 +1,157 @@
+﻿procedure_name,procedure_category,medical_department,abbreviation,instructions,precautions,notes,is_billable
+Breast ultrasound (breast US),Breast Imaging,Radiology,,,,,1
+Evacuation proctogram (defecography),Breast Imaging,Radiology,,,,,1
+Diagnostic mammogram,Breast Imaging,Radiology,,,,,1
+Breast MRI,Breast Imaging,Radiology,,,,,1
+Breast biopsies,Breast Imaging,Radiology,,,,,1
+Ultrasound needle-core biopsy (vacuum assisted),Breast Imaging,Radiology,,,,,1
+Stereotactic needle-core biopsy (vacuum assisted),Breast Imaging,Radiology,,,,,1
+MR-guided breast needle-core biopsy (vacuum assisted),Breast Imaging,Radiology,,,,,1
+Breast needle localization,Breast Imaging,Radiology,,,,,1
+MR-guided breast needle localization,Breast Imaging,Radiology,,,,,1
+Ultrasound-guided breast needle localization,Breast Imaging,Radiology,,,,,1
+Mammographic-guided breast needle localization,Breast Imaging,Radiology,,,,,1
+Cardiac MRI,Breast Imaging,Radiology,,,,,1
+Coronary calcium scan,Breast Imaging,Radiology,,,,,1
+Coronary CT angiography,Breast Imaging,Radiology,,,,,1
+Kyphoplasty / Vertebroplasty,Breast Imaging,Radiology,,,,,1
+Bone density scan,Breast Imaging,Radiology,,,,,1
+Coronary CT angiography,Cardiac CT,Radiology,,,,,1
+Coronary calcium scan,Cardiac CT,Radiology,,,,,1
+CT abdomen,CT,Radiology,,,,,1
+CT abdomen and pelvis,CT,Radiology,,,,,1
+"CT angiography (abdomen, kidneys, legs)",CT,Radiology,,,,,1
+CT Pulmonary Angiography,CT,Radiology,,,,,1
+CT angiography (heart),CT,Radiology,,,,,1
+CT angiography (brain/neck),CT,Radiology,,,,,1
+CT cervical spine (neck),CT,Radiology,,,,,1
+CT colonography (virtual colonoscopy),CT,Radiology,,,,,1
+Coronary calcium scan,CT,Radiology,,,,,1
+CT dentascan,CT,Radiology,,,,,1
+Dual source CT for gout,CT,Radiology,,,,,1
+CT enterography,CT,Radiology,,,,,1
+CT facial bones,CT,Radiology,,,,,1
+"CT guided biopsy (organ; for musculoskeletal, see musculoskeletal below)",CT,Radiology,,,,,1
+CT brain with 3D face,CT,Radiology,,,,,1
+CT head/brain,CT,Radiology,,,,,1
+CT chest,CT,Radiology,,,,,1
+CT high-resolution chest,CT,Radiology,,,,,1
+CT internal auditory canal,CT,Radiology,,,,,1
+CT lumbar spine,CT,Radiology,,,,,1
+CT mandible/maxilla,CT,Radiology,,,,,1
+CT mastoid bones,CT,Radiology,,,,,1
+CT myelogram,CT,Radiology,,,,,1
+CT neck,CT,Radiology,,,,,1
+CT pelvis and hip bone,CT,Radiology,,,,,1
+"CT skull base, facial bones and sinuses",CT,Radiology,,,,,1
+CT sinus,CT,Radiology,,,,,1
+CT temporal bones,CT,Radiology,,,,,1
+CT thoracic spine,CT,Radiology,,,,,1
+Pelvi Abdomenal Ultrasound (abd US),Gastrointestinal,Radiology,,,,,1
+Abdomen Ultrasound (abd US),Gastrointestinal,Radiology,,,,,1
+Erect Abdomen X-ray (abd x-ray erect),Gastrointestinal,Radiology,,,,,1
+Barium enema with air contrast,Gastrointestinal,Radiology,,,,,1
+Barium enema,Gastrointestinal,Radiology,,,,,1
+Barium swallow,Gastrointestinal,Radiology,,,,,1
+Triphasic CT Abdomen (abd) with pancreatic protocol,Gastrointestinal,Radiology,,,,,1
+Triphasic CT Abdomen (triphasic ct abd),Gastrointestinal,Radiology,,,,,1
+Barium swallow,Gastrointestinal,Radiology,,,,,1
+Dynamic pelvic MRI,Gastrointestinal,Radiology,,,,,1
+Esophagram (barium swallow),Gastrointestinal,Radiology,,,,,1
+Evacuation proctogram (defecography),Gastrointestinal,Radiology,,,,,1
+Fistulagram - abdominal,Gastrointestinal,Radiology,,,,,1
+Intravenous pyelogram,Gastrointestinal,Radiology,,,,,1
+Retrograde voiding cystourethrogram,Gastrointestinal,Radiology,,,,,1
+Upper GI Endoscopy,Gastrointestinal,Radiology,,,,,1
+Lower GI Endoscopy,Gastrointestinal,Radiology,,,,,1
+EUS (Endoscopic Ultrasound),Gastrointestinal,Radiology,,,,,1
+ERCP,Gastrointestinal,Radiology,,,,,1
+Vaginography,Gastrointestinal,Radiology,,,,,1
+Video swallow study,Gastrointestinal,Radiology,,,,,1
+Voiding cystourethrogram,Gastrointestinal,Radiology,,,,,1
+Hysterosalpingogram,Gynecologic Imaging,Radiology,,,,,1
+Uterine fibroid embolization,Gynecologic Imaging,Radiology,,,,,1
+Transvaginal ultrasound,Gynecologic Imaging,Radiology,,,,,1
+Vaginography,Gynecologic Imaging,Radiology,,,,,1
+Image-guided procedures,Image-Guided Procedures,Radiology,,,,,1
+Aneurysm coiling,Interventional Neuroradiology,Radiology,,,,,1
+Arteriovenous malformation (AVM) embolization,Interventional Neuroradiology,Radiology,,,,,1
+Carotid angioplasty/stenting,Interventional Neuroradiology,Radiology,,,,,1
+Cisternogram,Interventional Neuroradiology,Radiology,,,,,1
+Discogram,Interventional Neuroradiology,Radiology,,,,,1
+Epidural steroid injection,Interventional Neuroradiology,Radiology,,,,,1
+Facet block (selective nerve root block),Interventional Neuroradiology,Radiology,,,,,1
+Myelogram,Interventional Neuroradiology,Radiology,,,,,1
+Digital subtraction myelogram,Interventional Neuroradiology,Radiology,,,,,1
+Cerebral tumor embolization,Interventional Neuroradiology,Radiology,,,,,1
+"Vertebroplasty/kyphoplasty (spinal, vertebral or compression fracture treatment/multiple myeloma fracture treatment)",Interventional Neuroradiology,Radiology,,,,,1
+Ablations,Interventional Oncology,Radiology,,,,,1
+Microwave ablation,Interventional Oncology,Radiology,,,,,1
+Radiofrequency ablation,Interventional Oncology,Radiology,,,,,1
+Chemoembolization (TACE: transarterial chemo embolization; and HACE: hepatic arterial chemo embolization),Interventional Oncology,Radiology,,,,,1
+Internal radiation therapy for the liver (radioembolization),Interventional Oncology,Radiology,,,,,1
+Angiography,Interventional Radiology,Radiology,,,,,1
+Biopsies: General ultrasound-guided biopsy,Interventional Radiology,Radiology,,,,,1
+Liver biopsy (ultrasound-guided),Interventional Radiology,Radiology,,,,,1
+"Breast needle localization (for specific types, please look under Breast Imaging)",Interventional Radiology,Radiology,,,,,1
+Chemoembolization,Interventional Radiology,Radiology,,,,,1
+Fistulagram - dialysis,Interventional Radiology,Radiology,,,,,1
+"Radiofrequency ablation - bone, lung, liver or renal (kidney)",Interventional Radiology,Radiology,,,,,1
+Internal radiation therapy for the liver (radioembolization),Interventional Radiology,Radiology,,,,,1
+Whole body imaging,Whole Body,Radiology,,,,,1
+Amyvid PET scan (for Alzheimer's disease),Nuclear Medicine and Molecular Imaging,Radiology,,,,,1
+Biliary scan (HIDA),Nuclear Medicine and Molecular Imaging,Radiology,,,,,1
+Bone density scan,Nuclear Medicine and Molecular Imaging,Radiology,,,,,1
+Brain SPECT scan,Nuclear Medicine and Molecular Imaging,Radiology,,,,,1
+Ceretec brain SPECT,Nuclear Medicine and Molecular Imaging,Radiology,,,,,1
+Cisternogram,Nuclear Medicine and Molecular Imaging,Radiology,,,,,1
+DaTscan (for Parkinsonian syndromes),Nuclear Medicine and Molecular Imaging,Radiology,,,,,1
+FDG- PET scan,Nuclear Medicine and Molecular Imaging,Radiology,,,,,1
+Gallium scan,Nuclear Medicine and Molecular Imaging,Radiology,,,,,1
+Gastric emptying scan,Nuclear Medicine and Molecular Imaging,Radiology,,,,,1
+Hepatobiliary (gallbladder) scan,Nuclear Medicine and Molecular Imaging,Radiology,,,,,1
+I-123 MIBG scan,Nuclear Medicine and Molecular Imaging,Radiology,,,,,1
+Lymphoscintigraphy,Nuclear Medicine and Molecular Imaging,Radiology,,,,,1
+Neuroendocrine Tumor (PRRT),Nuclear Medicine and Molecular Imaging,Radiology,,,,,1
+Nuclear lung scan,Nuclear Medicine and Molecular Imaging,Radiology,,,,,1
+Nuclear renal scan,Nuclear Medicine and Molecular Imaging,Radiology,,,,,1
+PET brain,Nuclear Medicine and Molecular Imaging,Radiology,,,,,1
+PET/CT,Nuclear Medicine and Molecular Imaging,Radiology,,,,,1
+PET/MRI (Patient Preps),Nuclear Medicine and Molecular Imaging,Radiology,,,,,1
+PET/MRI (For Physicians),Nuclear Medicine and Molecular Imaging,Radiology,,,,,1
+Renal scan (with or without Captopril),Nuclear Medicine and Molecular Imaging,Radiology,,,,,1
+Rubidium PET (myocardial perfusion PET),Nuclear Medicine and Molecular Imaging,Radiology,,,,,1
+Sestamibi SPECT (parathyroid),Nuclear Medicine and Molecular Imaging,Radiology,,,,,1
+Theranostics for Neuroendocrine Tumors (PRRT),Nuclear Medicine and Molecular Imaging,Radiology,,,,,1
+Thyroid uptake and scan,Nuclear Medicine and Molecular Imaging,Radiology,,,,,1
+Chest X-ray (CXR),Otrhopedics,Radiology,,,,,1
+Erect Abdominal X-ray,Surgery,Radiology,,,,,1
+Chest X-ray (CXR),Surgery,Radiology,,,,,1
+Pelvic X-ray,Otrhopedics,Radiology,,,,,1
+Skull X-ray,Otrhopedics,Radiology,,,,,1
+Sinus X-ray,Otrhopedics,Radiology,,,,,1
+Cervical Spine X-ray,Otrhopedics,Radiology,,,,,1
+Thoracic Spine X-ray,Otrhopedics,Radiology,,,,,1
+Lumbar Spine X-ray,Otrhopedics,Radiology,,,,,1
+Right (rt) Shoulder X-ray,Otrhopedics,Radiology,,,,,1
+Left (lt) Shoulder X-ray,Otrhopedics,Radiology,,,,,1
+Left (lt) Arm X-ray,Otrhopedics,Radiology,,,,,1
+Left (lt) Arm X-ray,Otrhopedics,Radiology,,,,,1
+Right (Rt) Forearm X-ray,Otrhopedics,Radiology,,,,,1
+Left (lt) Forearm X-ray,Otrhopedics,Radiology,,,,,1
+Left (lt) Shoulder X-ray,Otrhopedics,Radiology,,,,,1
+Left (lt) Elbow X-ray,Otrhopedics,Radiology,,,,,1
+Right (rt) Wrist X-ray,Otrhopedics,Radiology,,,,,1
+Left (lt) Wrist X-ray,Otrhopedics,Radiology,,,,,1
+Right (rt) Hand X-ray,Otrhopedics,Radiology,,,,,1
+Left (lt) Hand X-ray,Otrhopedics,Radiology,,,,,1
+Right (rt) Hip X-ray,Otrhopedics,Radiology,,,,,1
+Left (lt) Hip X-ray,Otrhopedics,Radiology,,,,,1
+Right (rt) Thigh X-ray,Otrhopedics,Radiology,,,,,1
+Left (lt) Thigh X-ray,Otrhopedics,Radiology,,,,,1
+Dental X-ray,Otrhopedics,Radiology,,,,,1
+Fluoroscopy,Otrhopedics,Radiology,,,,,1
+"Truma survey (X-ray pelvis , LumboSsacral spine , Chest )",Otrhopedics,Radiology,,,,,1
+Mammography,Otrhopedics,Radiology,,,,,1
+Pelvis-Kidney-Ureter X-ray (PUK X-ray),Urology,Radiology,,,,,1
+CT-UT (Urinary Tract),Urology,Radiology,,,,,1
