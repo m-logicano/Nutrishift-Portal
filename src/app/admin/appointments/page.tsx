@@ -62,7 +62,7 @@ export default async function AppointmentsDeskPage() {
       </div>
 
       {/* 2-Column Split Desk Architecture */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 xl:gap-8 items-start">
         {/* Right Column: Quick Booking Form (5 Cols) */}
         <div className="xl:col-span-5 xl:sticky xl:top-20">
           <QuickBookingForm defaults={defaults} />
@@ -88,8 +88,8 @@ export default async function AppointmentsDeskPage() {
 
             <CardContent className="p-0">
               {appointments.length === 0 ? (
-                <div className="text-center py-14 px-4 space-y-3">
-                  <div className="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto border border-emerald-100 shadow-xs">
+                <div className="text-center py-16 px-4 space-y-3.5">
+                  <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto border border-emerald-100 shadow-xs">
                     <CalendarDays className="w-6 h-6" />
                   </div>
                   <div className="text-sm font-bold text-slate-800">لا توجد مواعيد مسجلة اليوم حتى الآن</div>
@@ -102,18 +102,18 @@ export default async function AppointmentsDeskPage() {
                   <Table>
                     <TableHeader className="bg-slate-50/80">
                       <TableRow>
-                        <TableHead className="pr-4 text-xs font-semibold text-slate-600">اسم المريض</TableHead>
+                        <TableHead className="pr-6 text-xs font-semibold text-slate-600">اسم المريض</TableHead>
                         <TableHead className="text-xs font-semibold text-slate-600">الوقت</TableHead>
                         <TableHead className="text-xs font-semibold text-slate-600">الطبيب</TableHead>
                         <TableHead className="text-xs font-semibold text-slate-600">الحالة</TableHead>
                         <TableHead className="text-xs font-semibold text-slate-600">ملاحظات</TableHead>
-                        <TableHead className="pl-4 text-left text-xs font-semibold text-slate-600">الإجراء</TableHead>
+                        <TableHead className="pl-6 text-left text-xs font-semibold text-slate-600">الإجراء</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {appointments.map((appt) => (
                         <TableRow key={appt.id} className="hover:bg-slate-50/80 transition-colors">
-                          <TableCell className="pr-4 font-medium">
+                          <TableCell className="pr-6 font-medium">
                             <div className="font-semibold text-sm text-slate-900">{appt.patientName}</div>
                             <div className="text-[11px] text-slate-400 font-mono">{appt.patientId}</div>
                           </TableCell>
@@ -150,7 +150,7 @@ export default async function AppointmentsDeskPage() {
                           <TableCell className="text-slate-500 text-xs font-sans max-w-[120px] truncate">
                             {appt.notes || '—'}
                           </TableCell>
-                          <TableCell className="pl-4 text-left">
+                          <TableCell className="pl-6 text-left">
                             <AppointmentStatusBtn
                               appointmentId={appt.id}
                               currentStatus={appt.status}
