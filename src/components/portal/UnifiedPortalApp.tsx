@@ -2,11 +2,16 @@
 
 import React, { useState, useEffect } from 'react';
 import { signOut } from 'next-auth/react';
+import { useLocale } from '@/lib/i18n/LocaleContext';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
 import { NutriAuthModal } from '@/components/portal/NutriAuthModal';
 import { MeasurementModal } from '@/components/portal/MeasurementModal';
 import { InvoiceReceiptModal } from '@/components/portal/InvoiceReceiptModal';
+import { AppointmentsWidget } from '@/components/portal/AppointmentsWidget';
+import { AppointmentBookingModal } from '@/components/portal/AppointmentBookingModal';
+import type { Appointment, Encounter } from '@/modules/appointments/types';
+import type { PublicStoreProduct, PurchasedDigitalProduct } from '@/lib/erpnext/types';
 
 export interface PatientProfileData {
   patientId: string;
@@ -64,6 +69,10 @@ interface UnifiedPortalAppProps {
   vitalSigns?: VitalSignRecord[];
   patientFiles?: PatientFileData[];
   invoices?: InvoiceRecord[];
+  appointments?: Appointment[];
+  encounters?: Encounter[];
+  purchasedProducts?: PurchasedDigitalProduct[];
+  storeProducts?: PublicStoreProduct[];
 }
 
 export function UnifiedPortalApp({
@@ -72,12 +81,20 @@ export function UnifiedPortalApp({
   vitalSigns = [],
   patientFiles = [],
   invoices = [],
+  appointments = [],
+  encounters = [],
+  purchasedProducts = [],
+  storeProducts: initialStoreProducts,
 }: UnifiedPortalAppProps) {
+  // Internationalization & Context
+  const { locale, config, t, setLocale } = useLocale();
+  const currentLang = locale;
+  const [selectedCurrency, setSelectedCurrency] = useState<'SAR' | 'EGP' | 'AED' | 'USD' | null>(null);
+  const activeCurrency = selectedCurrency || config.currency;
+
   // Navigation & Workspace State
   const [activeTab, setActiveTab] = useState<string>('hub');
   const [isDemoMode, setIsDemoMode] = useState<boolean>(false);
-  const [currentLang, setCurrentLang] = useState<string>('sa');
-  const [activeCurrency, setActiveCurrency] = useState<'SAR' | 'EGP' | 'AED' | 'USD'>('SAR');
   const [filesFilter, setFilesFilter] = useState<'diet_plan' | 'other'>('diet_plan');
 
   // Modals State
@@ -85,6 +102,8 @@ export function UnifiedPortalApp({
   const [authModalTab, setAuthModalTab] = useState<'signin' | 'signup'>('signin');
   const [measurementModalOpen, setMeasurementModalOpen] = useState(false);
   const [receiptModalOpen, setReceiptModalOpen] = useState(false);
+  const [bookingModalOpen, setBookingModalOpen] = useState(false);
+  const [portalAppointments, setPortalAppointments] = useState<Appointment[]>(appointments);
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceRecord | null>(null);
 
   // Magic Link Form State in Guest Gate
@@ -117,25 +136,9 @@ export function UnifiedPortalApp({
     return () => window.removeEventListener('hashchange', handleHash);
   }, []);
 
-  // Sync language / direction changes
+  // Language change handler delegated to LocaleContext
   const handleLangChange = (lang: string) => {
-    setCurrentLang(lang);
-    const isEn = lang === 'en';
-    document.documentElement.lang = isEn ? 'en' : 'ar';
-    document.documentElement.dir = isEn ? 'ltr' : 'rtl';
-    document.documentElement.classList.remove('nutridigi-ar', 'nutridigi-en');
-    document.documentElement.classList.add(`nutridigi-${isEn ? 'en' : 'ar'}`);
-
-    // Set currency default based on region
-    if (lang === 'eg') setActiveCurrency('EGP');
-    else if (lang === 'ae') setActiveCurrency('AED');
-    else if (lang === 'en') setActiveCurrency('USD');
-    else setActiveCurrency('SAR');
-
-    try {
-      localStorage.setItem('ghost_site_lang', lang);
-      document.cookie = `NEXT_LOCALE=${lang}; path=/; max-age=31536000; SameSite=Lax`;
-    } catch {}
+    setLocale(lang as any);
   };
 
   // Switch Tab smoothly
@@ -196,11 +199,15 @@ export function UnifiedPortalApp({
     else weightDelta = 'ثبات';
   }
 
+  const isEn = locale === 'en';
+
   // Active Plan details
-  const activePlanTitle = profile?.planName || 'عضوية المتابعة المجانية';
+  const activePlanTitle = profile?.planName || t.packagesTab.activePlanDefaultName;
   const activePlanDesc = profile?.planName
-    ? 'خطة رعاية إكلينيكية مفعلة ومعتمدة تحت إشراف أطباء واستشاريي عيادة نيوتري شيفت.'
-    : 'حسابك مفعل ومسجل في قاعدة بيانات عيادات نيوتري شيفت. يمكنك تسجيل قياساتك الأسبوعية ومتابعة تحليلاتك. للبدء في خطة علاجية مخصصة ومتابعة مباشرة مع الأطباء، اختر إحدى باقات الرعاية أدناه.';
+    ? (isEn
+        ? 'Active verified clinical care plan under NutriShift medical team oversight.'
+        : 'خطة رعاية إكلينيكية مفعلة ومعتمدة تحت إشراف أطباء واستشاريي عيادة نيوتري شيفت.')
+    : t.packagesTab.activePlanDefaultDesc;
 
   // Filtered files
   const filteredFiles = patientFiles.filter((f) => f.category === filesFilter);
@@ -209,9 +216,9 @@ export function UnifiedPortalApp({
   const packagesList = [
     {
       id: 'pkg1',
-      title: 'الباقة الأساسية',
-      badge: 'تنسيق القوام والنزول البسيط',
-      sub: 'مخصصة للراغبين في تعديل أسلوب الحياة وضبط مقاسات الجسم بدون حرمان.',
+      title: t.packagesTab.starterName,
+      badge: t.packagesTab.starterBadge,
+      sub: t.packagesTab.starterSub,
       prices: {
         SAR: '185 ر.س',
         EGP: '1,500 ج.م',
@@ -220,18 +227,18 @@ export function UnifiedPortalApp({
       },
       popular: false,
       features: [
-        'تقييم إكلينيكي أولي للمؤشرات الحيوية ونمط الحياة',
-        'خطة تغذية علاجية مخصصة تناسب روتينك اليومي',
-        'تحديث ومراجعة الخطة شهرياً وفق استجابة الجسم',
-        'دعم وإجابة استفسارات طبية خلال 48 ساعة',
+        t.packagesTab.starterFeature1,
+        t.packagesTab.starterFeature2,
+        t.packagesTab.starterFeature3,
+        t.packagesTab.starterFeature4,
       ],
-      waText: 'مرحباً دكتور، أود الاستفسار والاشتراك في "الباقة الأساسية" للبدء في خطتي العلاجية.',
+      waText: t.packagesTab.starterWaText,
     },
     {
       id: 'pkg2',
-      title: 'باقة الرعاية الشاملة 🌟',
-      badge: 'علاج الجذور الأيضية',
-      sub: 'مخصصة لمقاومة الإنسولين، خمول الغدة، وتكيس المبايض مع إشراف طبي لصيق.',
+      title: t.packagesTab.vipName,
+      badge: t.packagesTab.vipBadge,
+      sub: t.packagesTab.vipSub,
       prices: {
         SAR: '375 ر.س',
         EGP: '2,950 ج.م',
@@ -240,19 +247,20 @@ export function UnifiedPortalApp({
       },
       popular: true,
       features: [
-        'تدقيق الفحوصات والتحاليل المخبرية والأشعة بواسطة الفريق الطبي',
-        'تحديث البروتوكول الغذائي مرتين شهرياً وفق استجابة الحرق',
-        'جلسة استشارية إكلينيكية مباشرة (أونلاين) شهرياً مع طبيبك',
-        'أولوية الدعم والاستشارات الطبية السريعة خلال 24 ساعة',
-        'متابعة دورية للقياسات الحيوية ونسب الدهون الحشوية (BMI & WHtR)',
+        t.packagesTab.vipFeature1,
+        t.packagesTab.vipFeature2,
+        t.packagesTab.vipFeature3,
+        t.packagesTab.vipFeature4,
+        t.packagesTab.vipFeature5,
+        t.packagesTab.vipFeature6,
       ],
-      waText: 'مرحباً دكتور، أود الاستفسار والاشتراك في "باقة الرعاية الشاملة 🌟" وتنسيق جلسة التقييم والبدء في الخطة.',
+      waText: t.packagesTab.vipWaText,
     },
     {
       id: 'pkg3',
-      title: 'باقة المتابعة المكثفة',
-      badge: 'كسر ثبات الوزن وتعديل السلوك',
-      sub: 'بروتوكول علاجي مكثف لتخطي ثبات الميزان وتثبيت العادات الصحية المستدامة.',
+      title: t.packagesTab.intensiveName,
+      badge: t.packagesTab.intensiveBadge,
+      sub: t.packagesTab.intensiveSub,
       prices: {
         SAR: '560 ر.س',
         EGP: '4,500 ج.م',
@@ -261,18 +269,19 @@ export function UnifiedPortalApp({
       },
       popular: false,
       features: [
-        'تحديث أسبوعي مستمر للبروتوكول العلاجي لتسريع نزول الدهون',
-        'جلستان استشاريتان إكلينيكيتان شهرياً مع الاستشاري المشرف',
-        'استجابة سريعة ودعم طبي خلال 8 ساعات على مدار الأسبوع',
-        'خطة بدائل مرنة للمناسبات الاجتماعية، السفر، والمطاعم',
+        t.packagesTab.intensiveFeature1,
+        t.packagesTab.intensiveFeature2,
+        t.packagesTab.intensiveFeature3,
+        t.packagesTab.intensiveFeature4,
+        t.packagesTab.intensiveFeature5,
       ],
-      waText: 'مرحباً دكتور، أود تفعيل الاشتراك في "باقة المتابعة المكثفة" لكسر ثبات الوزن وتنسيق الخطة.',
+      waText: t.packagesTab.intensiveWaText,
     },
     {
       id: 'pkg4',
-      title: 'باقة النخبة (VIP Elite Concierge)',
-      badge: 'رعاية يومية خاصة لرجال الأعمال',
-      sub: 'إشراف يومي متكامل لرجال الأعمال وصعوبة الالتزام مع تنسيق جداول السفر.',
+      title: t.packagesTab.eliteName,
+      badge: t.packagesTab.eliteBadge,
+      sub: t.packagesTab.eliteSub,
       prices: {
         SAR: '1,500 ر.س',
         EGP: '12,000 ج.م',
@@ -281,80 +290,73 @@ export function UnifiedPortalApp({
       },
       popular: false,
       features: [
-        'تنسيق مباشر وخاص مع استشاري العيادة عبر خط ساخن مخصص',
-        'جلستان أسبوعياً لمتابعة وتعديل الخطة مع الفريق الإكلينيكي',
-        'تنسيق وجبات الفنادق والمطاعم أثناء رحلات السفر يومياً',
-        'استجابة طارئة ودعم خلال ساعة واحدة على مدار اليوم',
+        t.packagesTab.eliteFeature1,
+        t.packagesTab.eliteFeature2,
+        t.packagesTab.eliteFeature3,
+        t.packagesTab.eliteFeature4,
       ],
-      waText: 'مرحباً دكتور، أود حجز وتفعيل "باقة النخبة VIP Elite" وتنسيق التواصل المباشر مع استشاري العيادة.',
+      waText: t.packagesTab.eliteWaText,
     },
   ];
 
-  // Store Products data
-  const storeProducts = [
+  // Fallback Store Products data if no ERPNext products supplied
+  const defaultStoreProducts = [
     {
       id: 'ideal-weight-secrets-no-diet',
-      title: 'أسرار الوصول للوزن المثالي بدون دايت',
-      sub: '49 سر وحيلة عملية للوصول لوزنك المثالي بدون دايت وحرمان',
-      type: 'الكتيب الأكثر مبيعاً 📘',
+      itemCode: 'prod_ideal-weight-secrets-no-diet',
+      title: t.productsTab.guide1Title,
+      sub: t.productsTab.guide1Sub,
+      type: t.productsTab.guide1Type,
       bestseller: true,
       prices: {
-        SAR: { current: '15 ر.س', original: '75 ر.س', save: 'وفر 80%' },
-        EGP: { current: '199 ج.م', original: '1,000 ج.م', save: 'وفر 80%' },
-        AED: { current: '15 د.إ', original: '75 د.إ', save: 'وفر 80%' },
+        SAR: { current: '15 ر.س', original: '75 ر.س', save: t.productsTab.saveText },
+        EGP: { current: '199 ج.م', original: '1,000 ج.م', save: t.productsTab.saveText },
+        AED: { current: '15 د.إ', original: '75 د.إ', save: t.productsTab.saveText },
         USD: { current: '$4', original: '$20', save: 'Save 80%' },
       },
-      officialUrl: 'https://nutri-shift.com/eg/products/ideal-weight-secrets-no-diet',
-      highlights: [
-        '49 سر وحيلة ذكية لضبط وزنك ومقاساتك بدون حرمان',
-        'معتمد ومراجع إكلينيكياً من أطباء واستشاريي نوتري شفت',
-        'يعمل على كافة الهواتف والآيباد والكمبيوتر في المتصفح',
-        'ملف محفوظ معك مدى الحياة بدون أي اشتراك شهري',
-      ],
-      waText: 'مرحباً دكتور، أود طلب كتيب "أسرار الوصول للوزن المثالي بدون دايت".',
+      officialUrl: 'https://nutri-shift.com/products/ideal-weight-secrets-no-diet',
+      highlights: t.productsTab.guide1Highlights,
+      waText: t.productsTab.guide1WaText,
     },
     {
       id: 'magical-tool-for-controlling-emotional-eating',
-      title: 'الأداة السحرية للتحكم في الأكل العاطفي',
-      sub: 'مبنية على الإرشادات العالمية للجمعية البريطانية للتغذية (BDA)',
-      type: 'أداة تفاعلية وتطبيقية 📘',
+      itemCode: 'prod_magical-tool-for-controlling-emotional-eating',
+      title: t.productsTab.guide3Title,
+      sub: t.productsTab.guide3Sub,
+      type: t.productsTab.guide3Type,
       bestseller: false,
       prices: {
-        SAR: { current: '15 ر.س', original: '75 ر.س', save: 'وفر 80%' },
-        EGP: { current: '199 ج.م', original: '1,000 ج.م', save: 'وفر 80%' },
-        AED: { current: '15 د.إ', original: '75 د.إ', save: 'وفر 80%' },
+        SAR: { current: '15 ر.س', original: '75 ر.س', save: t.productsTab.saveText },
+        EGP: { current: '199 ج.م', original: '1,000 ج.م', save: t.productsTab.saveText },
+        AED: { current: '15 د.إ', original: '75 د.إ', save: t.productsTab.saveText },
         USD: { current: '$4', original: '$20', save: 'Save 80%' },
       },
-      officialUrl: 'https://nutri-shift.com/eg/products/magical-tool-for-controlling-emotional-eating',
-      highlights: [
-        'طرق واستراتيجيات عملية للتحكم في الجوع العاطفي ونوبات الليل',
-        'مبنية على توصيات الجمعية البريطانية للتغذية العلاجية (BDA)',
-        'أداة تفاعلية للجوال + نسخة مجهزة للطباعة وتفريغ اليوميات',
-        'وصول دائم وتحديثات مجانية مستمرة بدون أي اشتراك',
-      ],
-      waText: 'مرحباً دكتور، أود طلب كتيب "الأداة السحرية للتحكم في الأكل العاطفي".',
+      officialUrl: 'https://nutri-shift.com/products/magical-tool-for-controlling-emotional-eating',
+      highlights: t.productsTab.guide3Highlights,
+      waText: t.productsTab.guide3WaText,
     },
     {
       id: 'ideal-weight-without-harsh-diet',
-      title: 'دليل الوصول للوزن المثالي بدون دايت قاسي',
-      sub: '49 خطأ في أسلوب حياتكِ يتسببون في زيادة وزنكِ وثباته دون أن تشعري',
-      type: 'دليل علاجي تفاعلي (PDF)',
+      itemCode: 'prod_ideal-weight-without-harsh-diet',
+      title: t.productsTab.guide2Title,
+      sub: t.productsTab.guide2Sub,
+      type: t.productsTab.guide2Type,
       bestseller: false,
       prices: {
-        SAR: { current: '15 ر.س', original: '75 ر.س', save: 'وفر 80%' },
-        EGP: { current: '199 ج.م', original: '1,000 ج.م', save: 'وفر 80%' },
-        AED: { current: '15 د.إ', original: '75 د.إ', save: 'وفر 80%' },
+        SAR: { current: '15 ر.س', original: '75 ر.س', save: t.productsTab.saveText },
+        EGP: { current: '199 ج.م', original: '1,000 ج.م', save: t.productsTab.saveText },
+        AED: { current: '15 د.إ', original: '75 د.إ', save: t.productsTab.saveText },
         USD: { current: '$4', original: '$20', save: 'Save 80%' },
       },
-      officialUrl: 'https://nutri-shift.com/eg/products/ideal-weight-without-harsh-diet',
-      highlights: [
-        'دليل الـ 49 خطأ وبدائلها العملية لإنقاص الوزن بأمان',
-        'حلول ذكية لكسر ثبات الميزان وإعادة تنشيط الحرق الأيضي',
-        'تحميل فوري مباشر وملكية دائمة للأبد على جوالك',
-      ],
-      waText: 'مرحباً دكتور، أود طلب "دليل الوصول للوزن المثالي بدون دايت قاسي".',
+      officialUrl: 'https://nutri-shift.com/products/ideal-weight-without-harsh-diet',
+      highlights: t.productsTab.guide2Highlights,
+      waText: t.productsTab.guide2WaText,
     },
   ];
+
+  const storeProducts = (initialStoreProducts && initialStoreProducts.length > 0)
+    ? initialStoreProducts
+    : defaultStoreProducts;
 
   return (
     <>
@@ -375,7 +377,7 @@ export function UnifiedPortalApp({
       />
 
       {/* 2. Main Portal Root */}
-      <main className="gh-main gh-portal-main" id="portal-root" dir="rtl">
+      <main className="gh-main gh-portal-main" id="portal-root" dir={config.dir}>
         
         {/* ====================================================================
              STATE 1: GUEST / SIGN-IN GATE (Exact Ghost Card)
@@ -383,15 +385,15 @@ export function UnifiedPortalApp({
         <div id="portal-guest-gate" className={`gh-portal-container ${isWorkspaceVisible ? 'is-hidden' : ''}`}>
           <div className="gh-portal-gate-card">
             <div className="gh-portal-gate-content">
-              <span className="gh-portal-kicker" data-ns-i18n="gate_kicker">الوصول السريع والآمن</span>
+              <span className="gh-portal-kicker" data-ns-i18n="gate_kicker">{t.authGate.badge}</span>
               <h2 className="gh-portal-gate-title" data-ns-i18n="gate_title">
-                أكثر من مجرد عيادة.. إحنا هنا عشان نغيّر نظرتك للدايت للأبد.
+                {t.authGate.title}
               </h2>
               <p className="gh-portal-gate-desc" data-ns-i18n="gate_desc">
-                سجّل دخولك الآن للوصول إلى خطتك العلاجية، وتحديث قياساتك، والتواصل المباشر مع أطبائك، وتصفح مكتبة المعركة الإكلينيكية والأدلة الرقمية.
+                {t.authGate.desc}
               </p>
 
-              <div className="gh-portal-direct-auth-row" style={{ marginBottom: '1.4rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              <div className="gh-portal-direct-auth-row" style={{ marginBottom: '14px', display: 'flex', flexDirection: 'column', gap: '7.5px' }}>
                 <button
                   type="button"
                   className="gh-btn-accent"
@@ -400,13 +402,13 @@ export function UnifiedPortalApp({
                     setAuthModalOpen(true);
                   }}
                   style={{
-                    fontSize: '1.5rem',
-                    padding: '0.95rem 1.6rem',
+                    fontSize: '15px',
+                    padding: '9.5px 16px',
                     borderRadius: '12px',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: '0.6rem',
+                    gap: '6px',
                     width: '100%',
                     boxShadow: '0 4px 14px rgba(197, 155, 72, 0.25)',
                     border: 'none',
@@ -414,19 +416,23 @@ export function UnifiedPortalApp({
                   }}
                 >
                   <span>🔐</span>
-                  <span data-ns-i18n="gate_btn_password_google">تسجيل الدخول بكلمة المرور أو Google</span>
+                  <span data-ns-i18n="gate_btn_password_google">
+                    {t.authGate.btnPasswordOrGoogle}
+                  </span>
                 </button>
               </div>
 
-              <div className="ns-auth-divider" style={{ margin: '1.2rem 0' }}>
-                <span data-ns-i18n="or_send_magic_link">أو الدخول برابط سحري إلى بريدك</span>
+              <div className="ns-auth-divider" style={{ margin: '12px 0' }}>
+                <span data-ns-i18n="or_send_magic_link">
+                  {t.authGate.dividerOrMagicLink}
+                </span>
               </div>
 
               <form onSubmit={handleMagicLinkSubmit} className="gh-portal-magic-form" id="portal-magic-form">
                 <div className="gh-portal-form-row">
                   <input
                     type="email"
-                    placeholder="أدخل بريدك الإلكتروني..."
+                    placeholder={t.authGate.emailPlaceholder}
                     data-ns-i18n="email_placeholder"
                     required
                     autoComplete="email"
@@ -436,19 +442,19 @@ export function UnifiedPortalApp({
                   />
                   <button type="submit" className="gh-portal-btn-submit" disabled={magicSending}>
                     <span className="btn-text" data-ns-i18n="btn_magic_link">
-                      {magicSending ? 'جارٍ الإرسال...' : 'إرسال رابط الدخول السريع'}
+                      {magicSending ? t.authGate.sendingText : t.authGate.sendLinkBtn}
                     </span>
                   </button>
                 </div>
                 {magicSent && (
                   <div className="gh-portal-feedback-msg message-success" data-ns-i18n="msg_magic_success" style={{ display: 'block' }}>
-                    ✓ تم إرسال رابط الدخول السحري بنجاح إلى بريدك! افتح بريدك الآن واضغط على الرابط لتسجيل الدخول فوراً.
+                    {t.authGate.magicSuccessMsg}
                   </div>
                 )}
               </form>
 
               <div className="gh-portal-gate-links">
-                <span data-ns-i18n="no_account_yet">ليس لديك حساب بعد؟</span>
+                <span data-ns-i18n="no_account_yet">{t.authGate.noAccount}</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -459,7 +465,7 @@ export function UnifiedPortalApp({
                   data-ns-i18n="open_new_account"
                   style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
                 >
-                  فتح حساب جديد
+                  {t.authGate.createAccountBtn}
                 </button>
                 <span className="gh-portal-dot">•</span>
                 <button
@@ -469,7 +475,7 @@ export function UnifiedPortalApp({
                   data-ns-i18n="explore_demo"
                   style={{ background: 'none', border: 'none', cursor: 'pointer' }}
                 >
-                  استكشاف واجهة المشترك (وضع المعاينة)
+                  {t.authGate.exploreDemoBtn}
                 </button>
               </div>
             </div>
@@ -477,9 +483,11 @@ export function UnifiedPortalApp({
             <div className="gh-portal-gate-visual">
               <div className="gh-portal-quote-box">
                 <div className="quote-icon">🌿</div>
-                <h3 className="quote-title" data-ns-i18n="quote_title">التشخيص أولاً</h3>
-                <p className="quote-text" data-ns-i18n="quote_text">نعالج الجذور الهرمونية والأيضية ولا نكتفي بالأعراض السطحية.</p>
-                <div className="quote-author" data-ns-i18n="quote_author">— الفريق الطبي لنيوتري شيفت</div>
+                <h3 className="quote-title" data-ns-i18n="quote_title">{t.authGate.featuresDiagnosis}</h3>
+                <p className="quote-text" data-ns-i18n="quote_text">{t.authGate.featuresDiagnosisDesc}</p>
+                <div className="quote-author" data-ns-i18n="quote_author">
+                  {t.authGate.quoteAuthor}
+                </div>
               </div>
             </div>
           </div>
@@ -493,7 +501,7 @@ export function UnifiedPortalApp({
             
             {/* Sidebar */}
             <aside className="gh-portal-sidebar">
-              <nav className="gh-portal-nav" aria-label="Portal Sections">
+              <nav className="gh-portal-nav" aria-label={t.sidebar.hub}>
                 <button
                   type="button"
                   className={`gh-nav-item ${activeTab === 'hub' ? 'active' : ''}`}
@@ -501,7 +509,7 @@ export function UnifiedPortalApp({
                   onClick={() => handleTabChange('hub')}
                 >
                   <span className="nav-icon">📊</span>
-                  <span className="nav-label" data-ns-i18n="sidebar_hub">لوحة التحكم (الملخص)</span>
+                  <span className="nav-label" data-ns-i18n="sidebar_hub">{t.sidebar.hub}</span>
                 </button>
 
                 <button
@@ -511,7 +519,7 @@ export function UnifiedPortalApp({
                   onClick={() => handleTabChange('profile')}
                 >
                   <span className="nav-icon">📁</span>
-                  <span className="nav-label" data-ns-i18n="sidebar_profile">ملفي وتقدمي</span>
+                  <span className="nav-label" data-ns-i18n="sidebar_profile">{t.sidebar.profile}</span>
                 </button>
 
                 <button
@@ -521,7 +529,7 @@ export function UnifiedPortalApp({
                   onClick={() => handleTabChange('packages')}
                 >
                   <span className="nav-icon">🩺</span>
-                  <span className="nav-label" data-ns-i18n="sidebar_packages">الاشتراكات</span>
+                  <span className="nav-label" data-ns-i18n="sidebar_packages">{t.sidebar.packages}</span>
                 </button>
 
                 <button
@@ -531,7 +539,7 @@ export function UnifiedPortalApp({
                   onClick={() => handleTabChange('products')}
                 >
                   <span className="nav-icon">📚</span>
-                  <span className="nav-label" data-ns-i18n="sidebar_products">المتجر</span>
+                  <span className="nav-label" data-ns-i18n="sidebar_products">{t.sidebar.products}</span>
                 </button>
 
                 <button
@@ -541,7 +549,7 @@ export function UnifiedPortalApp({
                   onClick={() => handleTabChange('topics')}
                 >
                   <span className="nav-icon">📖</span>
-                  <span className="nav-label" data-ns-i18n="sidebar_topics">الموضوعات الطبية</span>
+                  <span className="nav-label" data-ns-i18n="sidebar_topics">{t.sidebar.topics}</span>
                 </button>
 
                 <div className="gh-portal-nav-divider" />
@@ -558,23 +566,25 @@ export function UnifiedPortalApp({
                       <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
                     </svg>
                   </span>
-                  <span className="nav-label" data-ns-i18n="sidebar_contact">تواصل معنا</span>
+                  <span className="nav-label" data-ns-i18n="sidebar_contact">{t.sidebar.contact}</span>
                 </button>
               </nav>
 
               <div className="gh-portal-status-card">
                 <div className="status-indicator active" />
                 <div className="status-details">
-                  <div className="status-label" data-ns-i18n="sub_status_label">حالة الاشتراك</div>
+                  <div className="status-label" data-ns-i18n="sub_status_label">
+                    {t.sidebar.subStatusLabel}
+                  </div>
                   <div className="status-value">
-                    <span data-ns-i18n="sub_status_active">عضوية نشطة</span>
+                    <span data-ns-i18n="sub_status_active">{t.sidebar.activeMember}</span>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => handleTabChange('profile')}
                   className="status-action-link"
-                  title="إدارة حسابي"
+                  title={t.sidebar.manageAccountTitle}
                   data-ns-i18n-title="auth_manage"
                   style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
                 >
@@ -586,9 +596,10 @@ export function UnifiedPortalApp({
                 type="button"
                 onClick={handleSignOut}
                 className="gh-portal-sidebar-signout"
+                title="تسجيل الخروج"
                 data-ns-i18n="auth_signout"
               >
-                تسجيل الخروج
+                {t.sidebar.signOut}
               </button>
             </aside>
 
@@ -605,14 +616,14 @@ export function UnifiedPortalApp({
                   <div className="hero-text-side">
                     <div className="hero-badge">
                       <span className="pulse-dot" />
-                      <span data-ns-i18n="hero_badge_ongoing">المتابعة الطبية مستمرة</span>
+                      <span data-ns-i18n="hero_badge_ongoing">{t.hubTab.heroBadgeOngoing}</span>
                     </div>
                     <h2 className="hero-greeting">
-                      <span data-ns-i18n="hero_welcome_prefix">أهلاً بكِ،</span>{' '}
+                      <span data-ns-i18n="hero_welcome_prefix">{t.hubTab.welcomePrefix}</span>{' '}
                       <span id="erp-patient-display-name">{patientDisplayName}</span> 👋
                     </h2>
                     <p className="hero-desc" data-ns-i18n="hero_plan_notice">
-                      تحديث خطتك العلاجية القادم خلال 3 أيام. نرجو تحديث قياساتك الأسبوعية لضمان دقة التعديلات الطبية وتنسيق الجرعات الغذائية.
+                      {t.hubTab.heroPlanNotice}
                     </p>
                     <div className="hero-action-buttons">
                       <button
@@ -621,7 +632,7 @@ export function UnifiedPortalApp({
                         className="gh-btn-accent"
                         data-ns-i18n="btn_update_vitals"
                       >
-                        ⚖️ تحديث القياسات والتحاليل
+                        {t.hubTab.btnUpdateVitals}
                       </button>
                       <button
                         type="button"
@@ -629,18 +640,18 @@ export function UnifiedPortalApp({
                         className="gh-btn-light"
                         data-ns-i18n="btn_view_profile"
                       >
-                        📁 عرض الملف الطبي
+                        {t.hubTab.btnViewProfile}
                       </button>
                     </div>
                   </div>
 
                   <div className="hero-stats-side">
                     <div className="stat-mini-card">
-                      <div className="stat-header" data-ns-i18n="stat_last_weight">الوزن الأخير</div>
+                      <div className="stat-header" data-ns-i18n="stat_last_weight">{t.hubTab.statLastWeight}</div>
                       <div className="stat-row-inline">
                         <div className="stat-number">
                           <span id="erp-latest-weight">{currentWeight}</span>{' '}
-                          <span className="stat-unit" data-ns-i18n="stat_kg">كجم</span>
+                          <span className="stat-unit" data-ns-i18n="stat_kg">{t.hubTab.statKg}</span>
                         </div>
                         <div className="stat-delta" id="erp-weight-delta">
                           <span className="neutral" style={{ color: '#ca8a04', fontWeight: 700 }}>{weightDelta}</span>
@@ -649,7 +660,7 @@ export function UnifiedPortalApp({
                     </div>
 
                     <div className="stat-mini-card">
-                      <div className="stat-header">مؤشر الكتلة (BMI)</div>
+                      <div className="stat-header">{t.hubTab.statBmi}</div>
                       <div className="stat-row-inline">
                         <div className="stat-number">
                           <span id="erp-latest-bmi">{currentBmi}</span>
@@ -661,14 +672,14 @@ export function UnifiedPortalApp({
                               padding: '4px 10px',
                               borderRadius: '8px',
                               fontWeight: 800,
-                              fontSize: '1.35rem',
+                              fontSize: '13.5px',
                               background: 'rgb(254, 226, 226)',
                               color: 'rgb(153, 27, 27)',
                               border: '1.5px solid rgb(248, 113, 113)',
                               boxShadow: 'rgba(220, 38, 38, 0.15) 0px 2px 6px',
                             }}
                           >
-                            <span className="bmi-danger-icon" style={{ marginLeft: '4px' }}>🚨</span> سمنة مفرطة (درجة ثالثة)
+                            <span className="bmi-danger-icon" style={{ marginLeft: '4px' }}>🚨</span> {t.hubTab.statBmiDanger}
                           </span>
                         </div>
                       </div>
@@ -683,23 +694,23 @@ export function UnifiedPortalApp({
                   <div className="gh-card-box">
                     <div className="box-header">
                       <span className="box-icon">📈</span>
-                      <h3 className="box-title" data-ns-i18n="card_progress_title">مؤشرات التقدم الصحي</h3>
+                      <h3 className="box-title" data-ns-i18n="card_progress_title">{t.hubTab.cardProgressTitle}</h3>
                     </div>
                     <div className="box-body">
                       <div className="metric-row">
-                        <span className="metric-title">الخصر العلوي / السفلي</span>
+                        <span className="metric-title">{t.hubTab.metricWaistTitle}</span>
                         <span className="metric-val">
                           <span id="erp-latest-upper-waist">{upperWaist} سم</span> / <span id="erp-latest-lower-waist">{lowerWaist} سم</span>
                         </span>
                       </div>
                       <div className="metric-row">
-                        <span className="metric-title">مؤشر الخصر للطول (WHtR)</span>
+                        <span className="metric-title">{t.hubTab.metricWhtrTitle}</span>
                         <span className="metric-val" id="erp-latest-whtr">{currentWhtr}</span>
                       </div>
                       <div className="metric-row">
-                        <span className="metric-title">التصنيف الأيضي</span>
+                        <span className="metric-title">{t.hubTab.metricMetabolicClassTitle}</span>
                         <span className="metric-val" id="erp-latest-body-mass-class" style={{ fontWeight: 700, color: 'var(--ns-forest)' }}>
-                          Elevated Visceral Risk
+                          {t.hubTab.metricMetabolicClassVal}
                         </span>
                       </div>
                     </div>
@@ -710,7 +721,7 @@ export function UnifiedPortalApp({
                         className="box-link-btn"
                         data-ns-i18n="btn_view_full_history"
                       >
-                        عرض السجل الطبي الكامل ←
+                        {t.hubTab.btnViewFullHistory}
                       </button>
                     </div>
                   </div>
@@ -719,13 +730,13 @@ export function UnifiedPortalApp({
                   <div className="gh-card-box">
                     <div className="box-header">
                       <span className="box-icon">📖</span>
-                      <h3 className="box-title" data-ns-i18n="card_encyclopedia_title">الموضوعات الطبية</h3>
-                      <span className="box-tag" data-ns-i18n="badge_new">جديد</span>
+                      <h3 className="box-title" data-ns-i18n="card_encyclopedia_title">{t.hubTab.cardEncyclopediaTitle}</h3>
+                      <span className="box-tag" data-ns-i18n="badge_new">{t.hubTab.badgeNew}</span>
                     </div>
                     <div className="box-body">
-                      <h4 className="subhead-title" data-ns-i18n="article_insulin_title">الدليل الشامل لمقاومة الإنسولين وتكيس المبايض</h4>
+                      <h4 className="subhead-title" data-ns-i18n="article_insulin_title">{t.hubTab.articleFeaturedTitle}</h4>
                       <p className="subhead-desc" data-ns-i18n="article_insulin_desc">
-                        تعرف على الجذور الحقيقية لمشكلة ثبات الوزن وكيفية التعامل معها غذائياً بدون حرمان عبر تنظيم هرمونات الجسم.
+                        {t.hubTab.articleFeaturedDesc}
                       </p>
                     </div>
                     <div className="box-footer">
@@ -735,7 +746,7 @@ export function UnifiedPortalApp({
                         className="box-link-btn"
                         data-ns-i18n="btn_read_article_more"
                       >
-                        قراءة المقال والمزيد ←
+                        {t.hubTab.btnReadArticleMore}
                       </button>
                     </div>
                   </div>
@@ -744,13 +755,13 @@ export function UnifiedPortalApp({
                   <div className="gh-card-box highlight-box">
                     <div className="box-header">
                       <span className="box-icon">⭐</span>
-                      <h3 className="box-title" data-ns-i18n="card_suggested_guides">أدلة مقترحة لكِ</h3>
+                      <h3 className="box-title" data-ns-i18n="card_suggested_guides">{t.hubTab.cardSuggestedGuides}</h3>
                     </div>
                     <div className="box-body">
-                      <h4 className="subhead-title" data-ns-i18n="guide_49secrets_title">كتيب 49 سراً للوزن المثالي بدون دايت</h4>
-                      <div className="price-pill" data-usd="19">15 ر.س</div>
+                      <h4 className="subhead-title" data-ns-i18n="guide_49secrets_title">{t.hubTab.guideFeaturedTitle}</h4>
+                      <div className="price-pill">{t.hubTab.guideFeaturedPrice}</div>
                       <p className="subhead-desc" data-ns-i18n="guide_49secrets_desc">
-                        الدليل الأكثر مبيعاً لتعديل العادات السلوكية وتنسيق القوام دون الشعور بالحرمان.
+                        {t.hubTab.guideFeaturedDesc}
                       </p>
                     </div>
                     <div className="box-footer">
@@ -760,7 +771,7 @@ export function UnifiedPortalApp({
                         className="box-link-btn"
                         data-ns-i18n="btn_browse_store"
                       >
-                        تصفح المتجر ←
+                        {t.hubTab.btnBrowseStore}
                       </button>
                     </div>
                   </div>
@@ -773,12 +784,12 @@ export function UnifiedPortalApp({
                     <div className="play-button-circle">▶</div>
                   </div>
                   <div className="video-info-content">
-                    <span className="video-badge" data-ns-i18n="badge_quick_tip_video">#فيديو_نصيحة_سريعة</span>
+                    <span className="video-badge" data-ns-i18n="badge_quick_tip_video">{t.hubTab.videoBadge}</span>
                     <h3 className="video-title" data-ns-i18n="video_emotional_eating_title">
-                      كيف تتعامل مع الأكل العاطفي في ساعات الليل المتأخرة؟
+                      {t.hubTab.videoTitle}
                     </h3>
                     <p className="video-desc" data-ns-i18n="video_emotional_eating_desc">
-                      فيديو تحليلي قصير من أطباء نيوتري شيفت يوضح استراتيجية التعامل مع الجوع المفاجئ وحيل لتهدئة الجهاز العصبي بدون إفساد الخطة الغذائية.
+                      {t.hubTab.videoDesc}
                     </p>
                     <button
                       type="button"
@@ -787,7 +798,7 @@ export function UnifiedPortalApp({
                       data-ns-i18n="btn_watch_more_videos"
                       style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
                     >
-                      مشاهدة المزيد في مكتبة الفيديو ←
+                      {t.hubTab.btnWatchMoreVideos}
                     </button>
                   </div>
                 </div>
@@ -798,15 +809,15 @@ export function UnifiedPortalApp({
                    TAB 2: PROFILE (Medical File & Clinical History)
                    ------------------------------------------------------------- */}
               <section id="tab-profile" className={`gh-portal-tab-content ${activeTab === 'profile' ? 'active' : ''}`}>
-                <div className="section-title-wrap" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+                <div className="section-title-wrap" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                   <div>
-                    <h2 className="section-title" data-ns-i18n="profile_tab_title">ملفي الطبي وتقدمي</h2>
+                    <h2 className="section-title" data-ns-i18n="profile_tab_title">{t.profileTab.title}</h2>
                     <p className="section-desc" data-ns-i18n="profile_tab_desc">
-                      متابعة دقيقة لحالتك، ملفات خطتك العلاجية، وتطور قياساتك الأسبوعية.
+                      {t.profileTab.desc}
                     </p>
                   </div>
-                  <button type="button" onClick={handleSignOut} className="gh-profile-signout-btn" data-ns-i18n="auth_signout">
-                    تسجيل الخروج
+                  <button type="button" onClick={handleSignOut} className="gh-profile-signout-btn" title="تسجيل الخروج" data-ns-i18n="auth_signout">
+                    {t.sidebar.signOut}
                   </button>
                 </div>
 
@@ -817,7 +828,7 @@ export function UnifiedPortalApp({
                       <svg className="erp-icon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
                         <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z" />
                       </svg>
-                      <span data-ns-i18n="erp_label_id">رقم الملف الطبي في العيادة (ERP):</span>
+                      <span data-ns-i18n="erp_label_id">{t.profileTab.erpLabelId}</span>
                     </span>
                     <strong id="erp-profile-id" className="erp-val erp-id">{erpCode}</strong>
                   </div>
@@ -827,7 +838,7 @@ export function UnifiedPortalApp({
                       <svg className="erp-icon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
                         <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
                       </svg>
-                      <span data-ns-i18n="erp_label_name">الاسم المسجل بالملف:</span>
+                      <span data-ns-i18n="erp_label_name">{t.profileTab.erpLabelName}</span>
                     </span>
                     <strong id="erp-profile-name" className="erp-val">{patientDisplayName}</strong>
                   </div>
@@ -837,7 +848,7 @@ export function UnifiedPortalApp({
                       <svg className="erp-icon blood" viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
                         <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
                       </svg>
-                      <span data-ns-i18n="erp_label_blood">فصيلة الدم:</span>
+                      <span data-ns-i18n="erp_label_blood">{t.profileTab.erpLabelBlood}</span>
                     </span>
                     <strong id="erp-profile-blood" className="erp-val blood-val">{bloodGroup}</strong>
                   </div>
@@ -847,7 +858,7 @@ export function UnifiedPortalApp({
                       <svg className="erp-icon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
                         <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" />
                       </svg>
-                      <span data-ns-i18n="erp_label_country">الدولة:</span>
+                      <span data-ns-i18n="erp_label_country">{t.profileTab.erpLabelCountry}</span>
                     </span>
                     <strong id="erp-profile-country" className="erp-val" data-ns-i18n="erp_country_val">{country}</strong>
                   </div>
@@ -857,7 +868,7 @@ export function UnifiedPortalApp({
                       <svg className="erp-icon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
                         <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
                       </svg>
-                      <span data-ns-i18n="erp_label_status">حالة المتابعة:</span>
+                      <span data-ns-i18n="erp_label_status">{t.profileTab.erpLabelStatus}</span>
                     </span>
                     <div className="erp-status-badge active" id="erp-patient-status-badge">{followUpStatus}</div>
                   </div>
@@ -865,10 +876,10 @@ export function UnifiedPortalApp({
 
                 {/* 2. Clinical Files Card */}
                 <div className="gh-portal-files-card">
-                  <div className="files-header-row" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', marginBottom: '1.8rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
-                      <h3 className="card-subtitle" style={{ margin: 0 }} data-ns-i18n="files_section_title">الملفات و الخطط الخاصة بي</h3>
-                      <span style={{ fontSize: '1.25rem', color: '#64748b', fontWeight: 600 }}>محدثة ومعتمدة من العيادات</span>
+                  <div className="files-header-row" style={{ display: 'flex', flexDirection: 'column', gap: '12.5px', marginBottom: '18px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                      <h3 className="card-subtitle" style={{ margin: 0 }} data-ns-i18n="files_section_title">{t.profileTab.filesSectionTitle}</h3>
+                      <span style={{ fontSize: '12.5px', color: '#64748b', fontWeight: 600 }}>{t.profileTab.filesUpdatedBadge}</span>
                     </div>
                     
                     <div className="ns-files-tabs" style={{ display: 'inline-flex', background: '#F1F5F9', padding: '4px', borderRadius: '12px', gap: '6px', width: 'fit-content', border: '1.5px solid #E2E8F0' }}>
@@ -879,7 +890,7 @@ export function UnifiedPortalApp({
                         style={{
                           padding: '8px 18px',
                           borderRadius: '9px',
-                          fontSize: '1.35rem',
+                          fontSize: '13.5px',
                           fontWeight: 800,
                           border: 'none',
                           cursor: 'pointer',
@@ -889,7 +900,7 @@ export function UnifiedPortalApp({
                           fontFamily: 'inherit',
                         }}
                       >
-                        🥗 خطط التغذية (Nutrition Plans)
+                        {t.profileTab.tabDietPlans}
                       </button>
                       <button
                         type="button"
@@ -898,7 +909,7 @@ export function UnifiedPortalApp({
                         style={{
                           padding: '8px 18px',
                           borderRadius: '9px',
-                          fontSize: '1.35rem',
+                          fontSize: '13.5px',
                           fontWeight: 800,
                           border: 'none',
                           cursor: 'pointer',
@@ -908,7 +919,7 @@ export function UnifiedPortalApp({
                           fontFamily: 'inherit',
                         }}
                       >
-                        🧪 الملفات والتقارير الأخرى (Other Files)
+                        {t.profileTab.tabOtherFiles}
                       </button>
                     </div>
                   </div>
@@ -918,10 +929,10 @@ export function UnifiedPortalApp({
                       filteredFiles.map((file, idx) => (
                         <div key={idx} className="file-item-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 18px', background: '#F8FAF8', borderRadius: '12px', border: '1px solid #E6EAE7', marginBottom: '10px' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                            <span style={{ fontSize: '2rem' }}>📄</span>
+                            <span style={{ fontSize: '20px' }}>📄</span>
                             <div>
-                              <h4 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 800, color: 'var(--ns-forest)' }}>{file.file_name}</h4>
-                              <span style={{ fontSize: '1.2rem', color: '#64748B' }}>معتمد • {file.creation || 'حديث'}</span>
+                              <h4 style={{ margin: 0, fontSize: '14.5px', fontWeight: 800, color: 'var(--ns-forest)' }}>{file.file_name}</h4>
+                              <span style={{ fontSize: '12px', color: '#64748B' }}>معتمد • {file.creation || 'حديث'}</span>
                             </div>
                           </div>
                           <a
@@ -931,13 +942,13 @@ export function UnifiedPortalApp({
                             className="gh-btn-accent-sm"
                             style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                           >
-                            <span>تحميل الخطة ⬇</span>
+                            <span>{t.profileTab.btnDownloadPlan}</span>
                           </a>
                         </div>
                       ))
                     ) : (
-                      <div style={{ padding: '20px 24px', background: '#f8fafc', borderRadius: '12px', color: '#64748b', fontSize: '1.45rem', fontWeight: 600, textAlign: 'center' }}>
-                        📋 ملف خطتك العلاجية قيد المراجعة الطبية.. سيقوم طبيبك المعالج برفعها هنا فور اعتمادها.
+                      <div style={{ padding: '20px 24px', background: '#f8fafc', borderRadius: '12px', color: '#64748b', fontSize: '14.5px', fontWeight: 600, textAlign: 'center' }}>
+                        {t.profileTab.filesEmptyNotice}
                       </div>
                     )}
                   </div>
@@ -946,14 +957,14 @@ export function UnifiedPortalApp({
                 {/* 3. Measurements Table Card */}
                 <div className="gh-portal-table-card">
                   <div className="table-header-wrap">
-                    <h3 className="card-subtitle" data-ns-i18n="table_measurements_title">سجل القياسات الأسبوعية</h3>
+                    <h3 className="card-subtitle" data-ns-i18n="table_measurements_title">{t.profileTab.tableMeasurementsTitle}</h3>
                     <button
                       type="button"
                       onClick={() => setMeasurementModalOpen(true)}
                       className="gh-btn-accent-sm"
                       data-ns-i18n="btn_log_new_measurement"
                     >
-                      + تسجيل قياس جديد
+                      {t.profileTab.btnLogNewMeasurement}
                     </button>
                   </div>
                   <div className="table-scroll">
@@ -962,9 +973,9 @@ export function UnifiedPortalApp({
                         <tr>
                           <th data-ns-i18n="th_date">التاريخ</th>
                           <th data-ns-i18n="th_weight">الوزن (كجم)</th>
-                          <th>الخصر العلوي (سم)</th>
-                          <th>الخصر السفلي (سم)</th>
-                          <th>مؤشر الكتلة (BMI)</th>
+                          <th>{t.profileTab.thUpperWaist}</th>
+                          <th>{t.profileTab.thLowerWaist}</th>
+                          <th>{t.profileTab.thBmi}</th>
                           <th data-ns-i18n="th_adherence">الالتزام</th>
                           <th data-ns-i18n="th_notes">ملاحظات الطبيب</th>
                         </tr>
@@ -976,22 +987,22 @@ export function UnifiedPortalApp({
                             return (
                               <tr key={index}>
                                 <td>
-                                  <strong style={{ fontSize: '1.35rem', color: '#1e293b' }}>{record.date}</strong>
+                                  <strong style={{ fontSize: '13.5px', color: '#1e293b' }}>{record.date}</strong>
                                   {record.time && (
-                                    <small style={{ color: '#64748b', fontSize: '1.15rem', display: 'block', marginTop: '2px' }}>
+                                    <small style={{ color: '#64748b', fontSize: '11.5px', display: 'block', marginTop: '2px' }}>
                                       {record.time}
                                     </small>
                                   )}
                                 </td>
                                 <td>
-                                  <strong style={{ color: 'var(--ns-forest)', fontSize: '1.6rem', fontWeight: 800 }}>
+                                  <strong style={{ color: 'var(--ns-forest)', fontSize: '16px', fontWeight: 800 }}>
                                     {record.weight}
                                   </strong>
                                 </td>
-                                <td style={{ fontSize: '1.45rem', fontWeight: 700, color: '#334155' }}>
+                                <td style={{ fontSize: '14.5px', fontWeight: 700, color: '#334155' }}>
                                   {record.upperWaist || '-'}
                                 </td>
-                                <td style={{ fontSize: '1.45rem', fontWeight: 700, color: '#334155' }}>
+                                <td style={{ fontSize: '14.5px', fontWeight: 700, color: '#334155' }}>
                                   {record.lowerWaist || '-'}
                                 </td>
                                 <td>
@@ -1006,18 +1017,18 @@ export function UnifiedPortalApp({
                                       }}
                                     >
                                       <span className="bmi-danger-icon" aria-label="مستوى الخطر">🚨</span>
-                                      <strong style={{ fontSize: '1.4rem', fontWeight: 900 }}>
+                                      <strong style={{ fontSize: '14px', fontWeight: 900 }}>
                                         {bmiNumber ? bmiNumber.toFixed(2) : '--'}
                                       </strong>
                                     </span>
                                   </div>
                                 </td>
                                 <td>
-                                  <span style={{ display: 'inline-flex', alignItems: 'center', background: '#DCFCE7', color: '#166534', border: '1px solid #86EFAC', fontSize: '1.25rem', fontWeight: 800, padding: '3px 10px', borderRadius: '12px' }}>
+                                  <span style={{ display: 'inline-flex', alignItems: 'center', background: '#DCFCE7', color: '#166534', border: '1px solid #86EFAC', fontSize: '12.5px', fontWeight: 800, padding: '3px 10px', borderRadius: '12px' }}>
                                     {record.adherence || 'مسجل ✓'}
                                   </span>
                                 </td>
-                                <td style={{ color: '#334155', fontSize: '1.35rem', lineHeight: 1.5, fontWeight: 500 }}>
+                                <td style={{ color: '#334155', fontSize: '13.5px', lineHeight: 1.5, fontWeight: 500 }}>
                                   {record.notes || '-'}
                                 </td>
                               </tr>
@@ -1026,26 +1037,26 @@ export function UnifiedPortalApp({
                         ) : (
                           <tr>
                             <td>
-                              <strong style={{ fontSize: '1.35rem', color: '#1e293b' }}>2026-10-25</strong>
-                              <small style={{ color: '#64748b', fontSize: '1.15rem', display: 'block', marginTop: '2px' }}>23:39:47</small>
+                              <strong style={{ fontSize: '13.5px', color: '#1e293b' }}>2026-10-25</strong>
+                              <small style={{ color: '#64748b', fontSize: '11.5px', display: 'block', marginTop: '2px' }}>23:39:47</small>
                             </td>
                             <td>
-                              <strong style={{ color: 'var(--ns-forest)', fontSize: '1.6rem', fontWeight: 800 }}>155</strong>
+                              <strong style={{ color: 'var(--ns-forest)', fontSize: '16px', fontWeight: 800 }}>155</strong>
                             </td>
-                            <td style={{ fontSize: '1.45rem', fontWeight: 700, color: '#334155' }}>130</td>
-                            <td style={{ fontSize: '1.45rem', fontWeight: 700, color: '#334155' }}>163</td>
+                            <td style={{ fontSize: '14.5px', fontWeight: 700, color: '#334155' }}>130</td>
+                            <td style={{ fontSize: '14.5px', fontWeight: 700, color: '#334155' }}>163</td>
                             <td>
                               <div className="ns-bmi-badge-wrap">
                                 <span className="ns-bmi-badge" style={{ background: '#FEE2E2', color: '#991B1B', border: '1.5px solid #F87171', boxShadow: '0 2px 6px rgba(220, 38, 38, 0.15)' }}>
                                   <span className="bmi-danger-icon">🚨</span>
-                                  <strong style={{ fontSize: '1.4rem', fontWeight: 900 }}>47.84</strong>
+                                  <strong style={{ fontSize: '14px', fontWeight: 900 }}>47.84</strong>
                                 </span>
                               </div>
                             </td>
                             <td>
-                              <span style={{ display: 'inline-flex', alignItems: 'center', background: '#DCFCE7', color: '#166534', border: '1px solid #86EFAC', fontSize: '1.25rem', fontWeight: 800, padding: '3px 10px', borderRadius: '12px' }}>مسجل ✓</span>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', background: '#DCFCE7', color: '#166534', border: '1px solid #86EFAC', fontSize: '12.5px', fontWeight: 800, padding: '3px 10px', borderRadius: '12px' }}>مسجل ✓</span>
                             </td>
-                            <td style={{ color: '#334155', fontSize: '1.35rem', lineHeight: 1.5, fontWeight: 500 }}>-</td>
+                            <td style={{ color: '#334155', fontSize: '13.5px', lineHeight: 1.5, fontWeight: 500 }}>-</td>
                           </tr>
                         )}
                       </tbody>
@@ -1053,41 +1064,13 @@ export function UnifiedPortalApp({
                   </div>
                 </div>
 
-                {/* 4. Encounters Card */}
-                <div className="gh-portal-table-card" style={{ marginTop: '25px' }}>
-                  <div className="table-header-wrap">
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', flexWrap: 'wrap', gap: '1rem' }}>
-                      <h3 className="card-subtitle" style={{ margin: 0 }}>🩺 جلسات وزيارات المتابعة الطبية (Encounters)</h3>
-                      <span className="enc-status-indicator" style={{ fontSize: '1.3rem', fontWeight: 700, color: '#166534', background: '#DCFCE7', padding: '4px 12px', borderRadius: '999px', border: '1px solid #86EFAC' }}>
-                        مزامنة مباشرة مع العيادات
-                      </span>
-                    </div>
-                  </div>
-
-                  <div id="erp-next-visit-container" style={{ marginBottom: '1.5rem' }}>
-                    <div style={{ background: '#F8FAFC', border: '1.5px dashed #CBD5E1', borderRadius: '14px', padding: '18px 22px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-                      <div>
-                        <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#334155', marginBottom: '4px' }}>📅 لا يوجد موعد جلسة قادمة محجوز حالياً</div>
-                        <div style={{ fontSize: '1.35rem', color: '#64748B' }}>سيقوم طبيبك بجدولة جلستك القادمة، أو يمكنك مراسلة الفريق لحجز استشارة.</div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleTabChange('contact')}
-                        style={{ background: 'var(--ns-forest)', color: '#FFFFFF', fontSize: '1.35rem', fontWeight: 800, padding: '9px 18px', borderRadius: '10px', border: 'none', cursor: 'pointer' }}
-                      >
-                        💬 حجز موعد مع طبيبك
-                      </button>
-                    </div>
-                  </div>
-
-                  <div style={{ marginTop: '1.25rem' }}>
-                    <h4 style={{ fontSize: '1.55rem', fontWeight: 800, color: 'var(--ns-forest)', margin: '0 0 1rem 0' }}>سجل الجلسات والزيارات السابقة</h4>
-                    <div id="erp-encounters-list" style={{ padding: '4px 0' }}>
-                      <div style={{ padding: '20px 24px', background: '#F8FAFC', borderRadius: '12px', color: '#64748B', fontSize: '1.45rem', fontWeight: 600, textAlign: 'center' }}>
-                        🩺 لم يتم تسجيل جلسات سابقة بعد في ملفك الطبي.
-                      </div>
-                    </div>
-                  </div>
+                {/* 4. Encounters & Appointments Card */}
+                <div className="gh-portal-table-card" style={{ marginTop: '25px', padding: '24px' }}>
+                  <AppointmentsWidget
+                    appointments={portalAppointments}
+                    encounters={encounters}
+                    onBookNew={() => setBookingModalOpen(true)}
+                  />
                 </div>
 
               </section>
@@ -1097,20 +1080,20 @@ export function UnifiedPortalApp({
                    ------------------------------------------------------------- */}
               <section id="tab-packages" className={`gh-portal-tab-content ${activeTab === 'packages' ? 'active' : ''}`}>
                 <div className="section-title-wrap">
-                  <h2 className="section-title" data-ns-i18n="packages_tab_title">الخدمات والباقات العلاجية</h2>
+                  <h2 className="section-title" data-ns-i18n="packages_tab_title">{t.packagesTab.title}</h2>
                   <p className="section-desc" data-ns-i18n="packages_tab_desc">
-                    خطط رعاية إكلينيكية متخصصة مصممة لعلاج جذور المشكلات الصحية والمتابعة الطبية اللصيقة.
+                    {t.packagesTab.desc}
                   </p>
                 </div>
 
                 {/* Active Plan Banner */}
                 <div className="gh-active-plan-banner">
                   <div className="plan-banner-info">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap', marginBottom: '0.85rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8.5px', flexWrap: 'wrap', marginBottom: '8.5px' }}>
                       <span className="plan-status-pill" id="erp-plan-pill" style={{ background: 'rgb(241, 245, 249)', color: 'rgb(71, 85, 105)', border: '1px solid rgb(203, 213, 225)' }}>
                         {activePlanTitle}
                       </span>
-                      <span className="plan-file-pill" id="erp-plan-file-pill" style={{ fontSize: '1.25rem', fontWeight: 700, color: '#475569', background: '#f1f5f9', padding: '4px 12px', borderRadius: '999px', border: '1px solid #e2e8f0' }}>
+                      <span className="plan-file-pill" id="erp-plan-file-pill" style={{ fontSize: '12.5px', fontWeight: 700, color: '#475569', background: '#f1f5f9', padding: '4px 12px', borderRadius: '999px', border: '1px solid #e2e8f0' }}>
                         الملف الطبي: <strong id="erp-plan-file-no">{erpCode}</strong>
                       </span>
                     </div>
@@ -1119,14 +1102,14 @@ export function UnifiedPortalApp({
                   </div>
                   <div className="plan-banner-actions">
                     <a
-                      href="https://wa.me/nutrishift?text=مرحباً%20دكتور،%20أنا%20مشترك%20في%20بوابة%20نيوتري%20شيفت%20وأحتاج%20استشارة%20بخصوص%20خطتي"
+                      href="`https://wa.me/nutrishift?text=${t.contactTab.waContactMsg}`"
                       target="_blank"
                       rel="noopener noreferrer"
                       className="gh-btn-accent"
                       data-ns-i18n="btn_message_doctor"
                       style={{ textDecoration: 'none' }}
                     >
-                      مراسلة طبيبك المعالج
+                      {t.packagesTab.msgDoctor}
                     </a>
                     <button
                       type="button"
@@ -1137,7 +1120,7 @@ export function UnifiedPortalApp({
                       className="gh-btn-light"
                       data-ns-i18n="btn_manage_upgrade"
                     >
-                      إدارة الاشتراك والترقية
+                      {t.packagesTab.manageUpgrade}
                     </button>
                   </div>
                 </div>
@@ -1147,14 +1130,14 @@ export function UnifiedPortalApp({
                   <div className="table-header-wrap" style={{ alignItems: 'flex-start' }}>
                     <div>
                       <h3 className="card-subtitle" data-ns-i18n="invoices_card_title" style={{ margin: '0 0 6px 0' }}>
-                        سجل الاشتراكات والفواتير المعتمدة
+                        {t.packagesTab.invoicesTitle}
                       </h3>
-                      <p style={{ color: 'var(--ns-text-muted)', fontSize: '1.35rem', margin: 0 }} data-ns-i18n="invoices_card_desc">
-                        الفواتير الضريبية وإيصالات السداد الرسمية المعتمدة الصادرة باسمك من الإدارة المالية للعيادة.
+                      <p style={{ color: 'var(--ns-text-muted)', fontSize: '13.5px', margin: 0 }} data-ns-i18n="invoices_card_desc">
+                        {t.packagesTab.invoicesDesc}
                       </p>
                     </div>
-                    <span className="enc-status-indicator" style={{ fontSize: '1.3rem', fontWeight: 700, color: '#166534', background: '#DCFCE7', padding: '6px 14px', borderRadius: '999px', border: '1px solid #86EFAC', whiteSpace: 'nowrap' }}>
-                      مزامنة فورية مع الحسابات المعتمدة ✓
+                    <span className="enc-status-indicator" style={{ fontSize: '13px', fontWeight: 700, color: '#166534', background: '#DCFCE7', padding: '6px 14px', borderRadius: '999px', border: '1px solid #86EFAC', whiteSpace: 'nowrap' }}>
+                      {t.packagesTab.invoicesSyncBadge}
                     </span>
                   </div>
 
@@ -1180,7 +1163,7 @@ export function UnifiedPortalApp({
                                 <td>{inv.planName}</td>
                                 <td><strong>{inv.amount}</strong></td>
                                 <td>
-                                  <span style={{ background: '#DCFCE7', color: '#166534', padding: '2px 8px', borderRadius: '6px', fontSize: '1.2rem', fontWeight: 800 }}>
+                                  <span style={{ background: '#DCFCE7', color: '#166534', padding: '2px 8px', borderRadius: '6px', fontSize: '12px', fontWeight: 800 }}>
                                     {inv.status}
                                   </span>
                                 </td>
@@ -1224,25 +1207,27 @@ export function UnifiedPortalApp({
                 </div>
 
                 {/* Packages Section Header + Currency Selector */}
-                <div className="packages-section-header" style={{ marginTop: '3.5rem', marginBottom: '2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '1.2rem', borderTop: '1.5px dashed var(--ns-border)', paddingTop: '2.5rem' }}>
+                <div className="packages-section-header" style={{ marginTop: '35px', marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '12px', borderTop: '1.5px dashed var(--ns-border)', paddingTop: '25px' }}>
                   <div>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '4px 12px', borderRadius: '999px', background: 'rgba(197, 155, 72, 0.15)', color: '#92400E', fontWeight: 800, fontSize: '1.25rem', marginBottom: '0.6rem' }}>
-                      <span>🌟</span> <span>خطط الرعاية الإكلينيكية المعتمدة</span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '4px 12px', borderRadius: '999px', background: 'rgba(197, 155, 72, 0.15)', color: '#92400E', fontWeight: 800, fontSize: '12.5px', marginBottom: '6px' }}>
+                      <span>🌟</span> <span>{t.packagesTab.availablePlansBadge}</span>
                     </span>
-                    <h3 className="card-subtitle" style={{ margin: 0, color: 'var(--ns-forest)' }}>باقات المتابعة والعلاج المتاحة</h3>
-                    <p style={{ color: 'var(--ns-text-muted)', fontSize: '1.35rem', margin: '4px 0 0 0' }}>
-                      اختر الخطة العلاجية الأنسب لأهدافك الصحية وابدأ المتابعة المباشرة مع استشاريي العيادة.
+                    <h3 className="card-subtitle" style={{ margin: 0, color: 'var(--ns-forest)' }}>{t.packagesTab.availablePlansTitle}</h3>
+                    <p style={{ color: 'var(--ns-text-muted)', fontSize: '13.5px', margin: '4px 0 0 0' }}>
+                      {t.packagesTab.availablePlansDesc}
                     </p>
                   </div>
 
                   <div className="ns-currency-selector-wrap" style={{ display: 'flex', alignItems: 'center', gap: '6px', background: '#f8fafc', padding: '4px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-                    <span style={{ fontSize: '1.2rem', fontWeight: 700, color: '#64748b', padding: '0 8px' }}>العملة:</span>
+                    <span style={{ fontSize: '12px', fontWeight: 700, color: '#64748b', padding: '0 8px' }}>
+                      {t.packagesTab.currencyLabel}
+                    </span>
                     {(['EGP', 'SAR', 'AED', 'USD'] as const).map((curr) => (
                       <button
                         key={curr}
                         type="button"
                         className={`ns-cur-pill ${activeCurrency === curr ? 'active' : ''}`}
-                        onClick={() => setActiveCurrency(curr)}
+                        onClick={() => setSelectedCurrency(curr)}
                       >
                         {curr === 'EGP' ? 'ج.م (EGP)' : curr === 'SAR' ? 'ر.س (SAR)' : curr === 'AED' ? 'د.إ (AED)' : '$ (USD)'}
                       </button>
@@ -1257,12 +1242,12 @@ export function UnifiedPortalApp({
                     const isPopular = pkg.popular;
                     return (
                       <div key={pkg.id} className={`tier-card ${isPopular ? 'featured-tier' : ''}`}>
-                        <div className="tier-header-wrap" style={{ marginBottom: '1.2rem' }}>
+                        <div className="tier-header-wrap" style={{ marginBottom: '12px' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', marginBottom: '8px' }}>
                             <span
                               className="tier-badge-pill"
                               style={{
-                                fontSize: '1.2rem',
+                                fontSize: '12px',
                                 fontWeight: 800,
                                 padding: '4px 10px',
                                 borderRadius: '999px',
@@ -1277,7 +1262,7 @@ export function UnifiedPortalApp({
                               <span
                                 className="tier-popular-tag"
                                 style={{
-                                  fontSize: '1.15rem',
+                                  fontSize: '11.5px',
                                   fontWeight: 900,
                                   background: 'linear-gradient(135deg, var(--ns-ochre), #92400e)',
                                   color: '#fff',
@@ -1286,7 +1271,7 @@ export function UnifiedPortalApp({
                                   boxShadow: '0 2px 8px rgba(197, 155, 72, 0.35)',
                                 }}
                               >
-                                الخيار الأكثر طلباً بالعيادة ⭐
+                                {t.packagesTab.popularTierTag}
                               </span>
                             )}
                           </div>
@@ -1297,10 +1282,10 @@ export function UnifiedPortalApp({
                         <div className="tier-price-box">
                           <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
                             <span className="tier-price">{priceFormatted}</span>
-                            <span style={{ fontSize: '1.35rem', color: '#64748b', fontWeight: 700 }}>/ شهرياً</span>
+                            <span style={{ fontSize: '13.5px', color: '#64748b', fontWeight: 700 }}>{t.packagesTab.tierMonthlySuffix}</span>
                           </div>
-                          <div style={{ fontSize: '1.2rem', color: '#15803d', fontWeight: 800, marginTop: '4px' }}>
-                            ✓ شاملة المتابعة الطبية وتحديث الخطة
+                          <div style={{ fontSize: '12px', color: '#15803d', fontWeight: 800, marginTop: '4px' }}>
+                            {t.packagesTab.tierIncludesCare}
                           </div>
                         </div>
 
@@ -1313,7 +1298,7 @@ export function UnifiedPortalApp({
                           ))}
                         </ul>
 
-                        <div className="tier-actions" style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                        <div className="tier-actions" style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: '7.5px' }}>
                           <a
                             href={`https://wa.me/nutrishift?text=${encodeURIComponent(pkg.waText)}`}
                             target="_blank"
@@ -1324,15 +1309,15 @@ export function UnifiedPortalApp({
                               width: '100%',
                               border: 'none',
                               cursor: 'pointer',
-                              fontSize: '1.45rem',
-                              padding: '1.05rem 1.4rem',
+                              fontSize: '14.5px',
+                              padding: '10.5px 14px',
                               borderRadius: '12px',
                               fontWeight: 800,
                               textDecoration: 'none',
                               boxShadow: isPopular ? '0 4px 14px rgba(28, 59, 43, 0.28)' : 'none',
                             }}
                           >
-                            <span>💬</span> <span>اختيار الخطة والاشتراك</span>
+                            <span>💬</span> <span>{t.packagesTab.btnSelectAndSubscribe}</span>
                           </a>
                         </div>
                       </div>
@@ -1347,30 +1332,93 @@ export function UnifiedPortalApp({
                    ------------------------------------------------------------- */}
               <section id="tab-products" className={`gh-portal-tab-content ${activeTab === 'products' ? 'active' : ''}`}>
                 <div className="section-title-wrap">
-                  <h2 className="section-title" data-ns-i18n="products_tab_title">المتجر والأدلة الرقمية</h2>
+                  <h2 className="section-title" data-ns-i18n="products_tab_title">{t.productsTab.title}</h2>
                   <p className="section-desc" data-ns-i18n="products_tab_desc">
-                    مكتبتك الرقمية الشخصية واستكشاف أحدث الأدلة العلاجية المعتمدة علمياً.
+                    {t.productsTab.desc}
                   </p>
                 </div>
 
                 {/* Purchased Library */}
                 <div className="purchased-library-section">
-                  <h3 className="card-subtitle" data-ns-i18n="purchased_section_title">📁 كتبي وأدلتي المقتناة (جاهزة للتحميل)</h3>
-                  <div className="purchased-items-grid">
-                    <div className="purchased-item-card">
-                      <div className="purchased-badge" data-ns-i18n="purchased_badge">تم الشراء</div>
-                      <h4 className="purchased-title" data-ns-i18n="guide_49secrets_title">كتيب 49 سراً للوزن المثالي بدون دايت</h4>
-                      <p className="purchased-desc" data-ns-i18n="purchased_item_desc">النسخة الرقمية الكاملة + ضمان الاسترداد والتحديثات المستمرة.</p>
+                  <h3 className="card-subtitle" data-ns-i18n="purchased_section_title">{t.productsTab.purchasedSectionTitle}</h3>
+                  {purchasedProducts && purchasedProducts.length > 0 ? (
+                    <div className="purchased-items-grid">
+                      {purchasedProducts.map((item) => (
+                        <div key={item.id} className="purchased-item-card">
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                            <div className="purchased-badge" data-ns-i18n="purchased_badge">
+                              {item.accessType === 'subscription_included'
+                                ? t.productsTab.accessTypeIncluded
+                                : t.productsTab.purchasedBadge}
+                            </div>
+                            {item.purchaseDate && (
+                              <span style={{ fontSize: '8.5px', color: 'var(--ns-text-muted)' }}>
+                                {item.purchaseDate}
+                              </span>
+                            )}
+                          </div>
+                          {item.coverImageUrl && (
+                            <div style={{ marginBottom: '10px', borderRadius: '8px', overflow: 'hidden', maxHeight: '140px' }}>
+                              <img src={item.coverImageUrl} alt={item.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            </div>
+                          )}
+                          <h4 className="purchased-title">{item.title}</h4>
+                          <p className="purchased-desc">{item.sub || t.productsTab.purchasedDesc}</p>
+                          <div style={{ display: 'flex', gap: '8px', marginTop: '12px', flexWrap: 'wrap' }}>
+                            <a
+                              href={`/api/portal/library/${encodeURIComponent(item.itemCode)}/access?action=view`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="gh-btn-accent-sm"
+                              style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                              data-ns-i18n="btn_open_book"
+                            >
+                              <span>{t.productsTab.openBookBtn}</span>
+                            </a>
+                            <a
+                              href={`/api/portal/library/${encodeURIComponent(item.itemCode)}/access?action=download`}
+                              className="gh-btn-secondary-sm"
+                              style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                              title={t.productsTab.downloadOfflineBtn}
+                            >
+                              <span>{t.productsTab.downloadOfflineBtn}</span>
+                            </a>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div
+                      className="purchased-empty-state"
+                      style={{
+                        padding: '25px 15px',
+                        textAlign: 'center',
+                        background: 'rgba(28, 59, 43, 0.03)',
+                        borderRadius: '16px',
+                        border: '1.5px dashed var(--ns-border)',
+                        margin: '12px 0',
+                      }}
+                    >
+                      <div style={{ fontSize: '25px', marginBottom: '8px' }}>📚</div>
+                      <h4 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--ns-forest)', marginBottom: '5px' }}>
+                        {t.productsTab.emptyLibraryTitle}
+                      </h4>
+                      <p style={{ color: 'var(--ns-text-muted)', maxWidth: '480px', margin: '0 auto 15px', lineHeight: 1.6 }}>
+                        {t.productsTab.emptyLibraryDesc}
+                      </p>
                       <button
                         type="button"
+                        onClick={() => {
+                          const catalog = document.getElementById('productsGridContainer');
+                          if (catalog) catalog.scrollIntoView({ behavior: 'smooth' });
+                        }}
                         className="gh-btn-accent-sm"
-                        onClick={() => alert('جارٍ فتح الكتاب الرقمي...')}
-                        data-ns-i18n="btn_open_book"
+                        style={{ padding: '7px 14px', borderRadius: '8px', cursor: 'pointer' }}
                       >
-                        فتح الكتاب 📖
+                        {t.productsTab.browseStoreBtn}
                       </button>
                     </div>
-                  </div>
+                  )}
                 </div>
 
                 {/* Store Catalog */}
@@ -1378,14 +1426,17 @@ export function UnifiedPortalApp({
                   <h3 className="card-subtitle" data-ns-i18n="store_catalog_title">🛒 أدلة إكلينيكية مقترحة لرحلتك</h3>
                   <div className="store-items-grid" id="productsGridContainer">
                     {storeProducts.map((prod) => {
-                      const curPrices = prod.prices[activeCurrency] || prod.prices.SAR;
+                      const curPrices = (prod.prices && prod.prices[activeCurrency])
+                        || (prod.prices && prod.prices.SAR)
+                        || (prod.prices && Object.values(prod.prices)[0])
+                        || { current: '199 ج.م', original: '1,000 ج.م', save: 'وفر 80%' };
                       return (
                         <div key={prod.id} className={`store-item-card ${prod.bestseller ? 'featured-guide' : ''}`}>
                           <div className="store-tag-row">
                             <div className="store-badge-group">
                               <span className="store-type-badge">{prod.type}</span>
                               {prod.bestseller && (
-                                <span className="store-bestseller-pill">الأكثر طلباً ⭐</span>
+                                <span className="store-bestseller-pill">{t.productsTab.bestsellerBadge}</span>
                               )}
                             </div>
                             <span className="store-sale-pill">{curPrices.save}</span>
@@ -1417,7 +1468,7 @@ export function UnifiedPortalApp({
 
                           <div className="store-card-actions">
                             <a href={prod.officialUrl} target="_blank" rel="noopener noreferrer" className="store-item-btn">
-                              <span>عرض التفاصيل والطلب من الموقع الرسمي 🌐</span>
+                              <span>{t.productsTab.viewDetailsBtn}</span>
                             </a>
                             <a
                               href={`https://wa.me/nutrishift?text=${encodeURIComponent(prod.waText)}`}
@@ -1425,7 +1476,7 @@ export function UnifiedPortalApp({
                               rel="noopener noreferrer"
                               className="store-item-wa-btn"
                             >
-                              <span>💬 طلب فوري بالتحدث مع الطبيب عبر واتساب</span>
+                              <span>{t.productsTab.chatOrderBtn}</span>
                             </a>
                           </div>
                         </div>
@@ -1435,17 +1486,17 @@ export function UnifiedPortalApp({
                 </div>
 
                 {/* Upcoming Products Section */}
-                <div className="store-upcoming-section" style={{ marginTop: '3.5rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.8rem', borderTop: '1.5px dashed var(--ns-border)', paddingTop: '2.5rem' }}>
+                <div className="store-upcoming-section" style={{ marginTop: '35px' }}>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '18px', borderTop: '1.5px dashed var(--ns-border)', paddingTop: '25px' }}>
                     <div>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '4px 12px', borderRadius: '999px', background: 'rgba(197, 155, 72, 0.15)', color: '#92400E', fontWeight: 800, fontSize: '1.25rem', marginBottom: '0.6rem' }}>
-                        <span>⏳</span> <span data-ns-i18n="store_upcoming_badge">قريباً في المتجر</span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '4px 12px', borderRadius: '999px', background: 'rgba(197, 155, 72, 0.15)', color: '#92400E', fontWeight: 800, fontSize: '12.5px', marginBottom: '6px' }}>
+                        <span>⏳</span> <span data-ns-i18n="store_upcoming_badge">{t.productsTab.upcomingBadge}</span>
                       </span>
                       <h3 className="card-subtitle" style={{ margin: 0, color: 'var(--ns-forest)' }} data-ns-i18n="store_upcoming_title">
                         إصدارات وأدلة رقمية قادمة
                       </h3>
                     </div>
-                    <p style={{ color: 'var(--ns-text-muted)', fontSize: '1.35rem', margin: 0, maxWidth: '480px', lineHeight: 1.6 }} data-ns-i18n="store_upcoming_desc">
+                    <p style={{ color: 'var(--ns-text-muted)', fontSize: '13.5px', margin: 0, maxWidth: '480px', lineHeight: 1.6 }} data-ns-i18n="store_upcoming_desc">
                       فريقنا الطبي يعمل باستمرار على إعداد وتدقيق أدلة علاجية وقوائم مبتكرة لدعم صحتك.
                     </p>
                   </div>
@@ -1458,7 +1509,7 @@ export function UnifiedPortalApp({
                       </div>
                       <h4 className="upcoming-item-title">دليل مقاومة الإنسولين وتكيس المبايض الشامل</h4>
                       <p className="upcoming-item-desc">بروتوكول علاجي متكامل لتنظيم الهرمونات وتنشيط الحرق ومحاربة تكيسات المبايض.</p>
-                      <div className="store-highlights-box" style={{ marginBottom: '1.5rem' }}>
+                      <div className="store-highlights-box" style={{ marginBottom: '15px' }}>
                         <ul className="store-highlights-list">
                           <li><span className="check-icon" style={{ color: 'var(--ns-ochre)' }}>✦</span> <span>خطة وجبات مخصصة لتثبيت مستويات السكر والإنسولين في الدم</span></li>
                           <li><span className="check-icon" style={{ color: 'var(--ns-ochre)' }}>✦</span> <span>دليل المكملات الطبيعية والأعشاب المثبتة بالأبحاث الطبية</span></li>
@@ -1471,7 +1522,7 @@ export function UnifiedPortalApp({
                         rel="noopener noreferrer"
                         className="upcoming-notify-btn"
                       >
-                        أبلغني عندما يكون متوفراً 🔔
+                        {t.productsTab.notifyBtn}
                       </a>
                     </div>
 
@@ -1482,7 +1533,7 @@ export function UnifiedPortalApp({
                       </div>
                       <h4 className="upcoming-item-title">موسوعة 100 وجبة صحية سريعة ولذيذة</h4>
                       <p className="upcoming-item-desc">وصفات شهية بمكونات متوفرة وسعرات محسوبة بدقة بدون تعقيد أو تكلفة إضافية.</p>
-                      <div className="store-highlights-box" style={{ marginBottom: '1.5rem' }}>
+                      <div className="store-highlights-box" style={{ marginBottom: '15px' }}>
                         <ul className="store-highlights-list">
                           <li><span className="check-icon" style={{ color: 'var(--ns-ochre)' }}>✦</span> <span>100 وصفة سهلة التحضير في أقل من 20 دقيقة بمكونات منزلية</span></li>
                           <li><span className="check-icon" style={{ color: 'var(--ns-ochre)' }}>✦</span> <span>جدول السعرات والماكروز (بروتين، كارب، دهون) لكل وجبة</span></li>
@@ -1495,7 +1546,7 @@ export function UnifiedPortalApp({
                         rel="noopener noreferrer"
                         className="upcoming-notify-btn"
                       >
-                        أبلغني عندما يكون متوفراً 🔔
+                        {t.productsTab.notifyBtn}
                       </a>
                     </div>
 
@@ -1506,7 +1557,7 @@ export function UnifiedPortalApp({
                       </div>
                       <h4 className="upcoming-item-title">مفكرة تتبع العادات والمقاسات اليومية</h4>
                       <p className="upcoming-item-desc">دفتر عملي تفاعلي لتوثيق قياساتك الأسبوعية والتزامك بعادات الحرق الذكية.</p>
-                      <div className="store-highlights-box" style={{ marginBottom: '1.5rem' }}>
+                      <div className="store-highlights-box" style={{ marginBottom: '15px' }}>
                         <ul className="store-highlights-list">
                           <li><span className="check-icon" style={{ color: 'var(--ns-ochre)' }}>✦</span> <span>جداول تفصيلية لتوثيق مقاسات الخصر والبطن والأرداف أسبوعياً</span></li>
                           <li><span className="check-icon" style={{ color: 'var(--ns-ochre)' }}>✦</span> <span>متتبع شرب الماء، النوم الجيد، والنشاط الحركي اليومي</span></li>
@@ -1519,7 +1570,7 @@ export function UnifiedPortalApp({
                         rel="noopener noreferrer"
                         className="upcoming-notify-btn"
                       >
-                        أبلغني عندما يكون متوفراً 🔔
+                        {t.productsTab.notifyBtn}
                       </a>
                     </div>
                   </div>
@@ -1532,74 +1583,38 @@ export function UnifiedPortalApp({
                    ------------------------------------------------------------- */}
               <section id="tab-topics" className={`gh-portal-tab-content ${activeTab === 'topics' ? 'active' : ''}`}>
                 <div className="section-title-wrap">
-                  <h2 className="section-title" data-ns-i18n="topics_tab_title">الموضوعات الطبية والفيديوهات</h2>
+                  <h2 className="section-title" data-ns-i18n="topics_tab_title">{t.topicsTab.title}</h2>
                   <p className="section-desc" data-ns-i18n="topics_tab_desc">
-                    محتوى علمي موثوق ومبسط من أطباء وأخصائيي تغذية نيوتري شيفت.
+                    {t.topicsTab.desc}
                   </p>
                 </div>
 
                 <div className="gh-dynamic-articles-wrap">
-                  <h3 className="card-subtitle" data-ns-i18n="latest_articles_title">📚 أحدث المقالات الإكلينيكية المنشورة</h3>
+                  <h3 className="card-subtitle" data-ns-i18n="latest_articles_title">
+                    {t.topicsTab.articlesTitle}
+                  </h3>
                   <div className="gh-portal-posts-grid">
-                    <article className="gh-portal-post-card">
-                      <div className="post-card-content">
-                        <div className="post-card-meta">
-                          <span className="post-primary-tag" data-ns-i18n="fb_tag_metabolic">الغدد والأيض</span>
-                          <span className="post-reading-time">4 دقائق قراءة</span>
-                        </div>
-                        <h4 className="post-card-title">
-                          <a href="/api/auth/ghost-sso?redirect=/topics" data-ns-i18n="fb_post1_title">
-                            كيف تكسر ثبات الوزن الناتج عن مقاومة الإنسولين؟
+                    {t.topicsTab.articles.slice(0, 3).map((article, aIdx) => (
+                      <article key={article.id || aIdx} className="gh-portal-post-card">
+                        <div className="post-card-content">
+                          <div className="post-card-meta">
+                            <span className="post-primary-tag">{article.tag}</span>
+                            <span className="post-reading-time">{article.readTime}</span>
+                          </div>
+                          <h4 className="post-card-title">
+                            <a href={`/api/auth/ghost-sso?redirect=${encodeURIComponent(article.slug)}`}>
+                              {article.title}
+                            </a>
+                          </h4>
+                          <p className="post-card-excerpt">
+                            {article.excerpt}
+                          </p>
+                          <a href={`/api/auth/ghost-sso?redirect=${encodeURIComponent(article.slug)}`} className="post-read-more" data-ns-i18n="read_article_link">
+                            {t.topicsTab.readMoreBtn}
                           </a>
-                        </h4>
-                        <p className="post-card-excerpt" data-ns-i18n="fb_post1_desc">
-                          استراتيجيات علمية لتحفيز الحرق وإعادة حساسية الخلايا للإنسولين بدون حرمان غذائي.
-                        </p>
-                        <a href="/api/auth/ghost-sso?redirect=/topics" className="post-read-more" data-ns-i18n="read_article_link">
-                          قراءة المقال ←
-                        </a>
-                      </div>
-                    </article>
-
-                    <article className="gh-portal-post-card">
-                      <div className="post-card-content">
-                        <div className="post-card-meta">
-                          <span className="post-primary-tag" data-ns-i18n="fb_tag_women">صحة المرأة</span>
-                          <span className="post-reading-time">6 دقائق قراءة</span>
                         </div>
-                        <h4 className="post-card-title">
-                          <a href="/api/auth/ghost-sso?redirect=/topics" data-ns-i18n="fb_post2_title">
-                            التشخيص الدقيق لتكيس المبايض (PCOS) وعلاجه بالتغذية
-                          </a>
-                        </h4>
-                        <p className="post-card-excerpt" data-ns-i18n="fb_post2_desc">
-                          الفروقات بين أنواع التكيس وكيف تؤثر التغذية العلاجية على انتظام التبويض والمقاسات.
-                        </p>
-                        <a href="/api/auth/ghost-sso?redirect=/topics" className="post-read-more" data-ns-i18n="read_article_link">
-                          قراءة المقال ←
-                        </a>
-                      </div>
-                    </article>
-
-                    <article className="gh-portal-post-card">
-                      <div className="post-card-content">
-                        <div className="post-card-meta">
-                          <span className="post-primary-tag">التغذية العلاجية</span>
-                          <span className="post-reading-time">5 دقائق قراءة</span>
-                        </div>
-                        <h4 className="post-card-title">
-                          <a href="/api/auth/ghost-sso?redirect=/topics">
-                            خمول الغدة الدرقية وبطء الحرق: البروتوكول الغذائي المتكامل
-                          </a>
-                        </h4>
-                        <p className="post-card-excerpt">
-                          أهم العناصر الغذائية الأساسية لتحفيز نشاط هرمونات الغدة (السيلينيوم والزنك واليود).
-                        </p>
-                        <a href="/api/auth/ghost-sso?redirect=/topics" className="post-read-more" data-ns-i18n="read_article_link">
-                          قراءة المقال ←
-                        </a>
-                      </div>
-                    </article>
+                      </article>
+                    ))}
                   </div>
                 </div>
 
@@ -1610,9 +1625,9 @@ export function UnifiedPortalApp({
                    ------------------------------------------------------------- */}
               <section id="tab-contact" className={`gh-portal-tab-content ${activeTab === 'contact' ? 'active' : ''}`}>
                 <div className="section-title-wrap">
-                  <h2 className="section-title" data-ns-i18n="contact_tab_title">التواصل المباشر مع العيادة</h2>
+                  <h2 className="section-title" data-ns-i18n="contact_tab_title">{t.contactTab.title}</h2>
                   <p className="section-desc" data-ns-i18n="contact_tab_desc">
-                    فريقنا الطبي متاح للإجابة على استفساراتك وتوجيهك خطوة بخطوة.
+                    {t.contactTab.desc}
                   </p>
                 </div>
 
@@ -1633,9 +1648,9 @@ export function UnifiedPortalApp({
                         </svg>
                       </div>
                       <div className="channel-info">
-                        <h3 className="channel-title" data-ns-i18n="channel_wa_title">واتساب العيادات المباشر</h3>
+                        <h3 className="channel-title" data-ns-i18n="channel_wa_title">{t.contactTab.waTitle}</h3>
                         <div className="channel-handle" dir="ltr">@nutrishift</div>
-                        <p className="channel-desc" data-ns-i18n="channel_wa_desc">استجابة سريعة وتواصل فوري مع الفريق الطبي الإكلينيكي خلال ساعات العمل اليومية.</p>
+                        <p className="channel-desc" data-ns-i18n="channel_wa_desc">{t.contactTab.waDesc}</p>
                       </div>
                       <div className="channel-arrow">←</div>
                     </a>
@@ -1653,9 +1668,9 @@ export function UnifiedPortalApp({
                         </svg>
                       </div>
                       <div className="channel-info">
-                        <h3 className="channel-title" data-ns-i18n="channel_tg_title">تيليجرام العيادات والمتابعة</h3>
+                        <h3 className="channel-title" data-ns-i18n="channel_tg_title">{t.contactTab.tgTitle}</h3>
                         <div className="channel-handle" dir="ltr">@nutrishift_bot</div>
-                        <p className="channel-desc" data-ns-i18n="channel_tg_desc">إشعارات الخطط، وتذكير القياسات الدورية، وتواصل مباشر مع المساعد الطبي الآلي.</p>
+                        <p className="channel-desc" data-ns-i18n="channel_tg_desc">{t.contactTab.tgDesc}</p>
                       </div>
                       <div className="channel-arrow">←</div>
                     </a>
@@ -1668,9 +1683,9 @@ export function UnifiedPortalApp({
                         </svg>
                       </div>
                       <div className="channel-info">
-                        <h3 className="channel-title" data-ns-i18n="channel_mail_title">البريد الإلكتروني للعيادات</h3>
+                        <h3 className="channel-title" data-ns-i18n="channel_mail_title">{t.contactTab.mailTitle}</h3>
                         <div className="channel-handle" dir="ltr">support@nutri-shift.com</div>
-                        <p className="channel-desc" data-ns-i18n="channel_mail_desc">لرفع نتائج الفحوصات والتحاليل الدورية بصيغة PDF، والاستفسارات الإدارية المفصلة.</p>
+                        <p className="channel-desc" data-ns-i18n="channel_mail_desc">{t.contactTab.mailDesc}</p>
                       </div>
                       <div className="channel-arrow">←</div>
                     </a>
@@ -1685,8 +1700,8 @@ export function UnifiedPortalApp({
                       </svg>
                     </div>
                     <div className="hours-info">
-                      <h4 className="hours-title" data-ns-i18n="hours_box_title">مواعيد العمل والرد الطبي</h4>
-                      <p className="hours-text" data-ns-i18n="hours_box_desc">يومياً من 10:00 صباحاً حتى 10:00 مساءً (بتوقيت مكة المكرمة والقاهرة).</p>
+                      <h4 className="hours-title" data-ns-i18n="hours_box_title">{t.contactTab.hoursTitle}</h4>
+                      <p className="hours-text" data-ns-i18n="hours_box_desc">{t.contactTab.hoursDesc}</p>
                     </div>
                   </div>
                 </div>
@@ -1725,6 +1740,14 @@ export function UnifiedPortalApp({
         onClose={() => {
           setReceiptModalOpen(false);
           setSelectedInvoice(null);
+        }}
+      />
+
+      <AppointmentBookingModal
+        isOpen={bookingModalOpen}
+        onClose={() => setBookingModalOpen(false)}
+        onBooked={(newApt) => {
+          setPortalAppointments(prev => [newApt, ...prev]);
         }}
       />
     </>

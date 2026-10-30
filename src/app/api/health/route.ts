@@ -10,6 +10,7 @@ export async function GET() {
     services: {
       redis: { status: 'up' | 'down'; latencyMs?: number; error?: string };
       erpnext: { status: 'up' | 'down'; latencyMs?: number; error?: string };
+      worker: { status: 'up' | 'down' | 'stale'; lastHeartbeat?: string; error?: string };
     };
   } = {
     status: 'healthy',
@@ -17,6 +18,7 @@ export async function GET() {
     services: {
       redis: { status: 'down' },
       erpnext: { status: 'down' },
+      worker: { status: 'down' },
     },
   };
 
@@ -63,6 +65,39 @@ export async function GET() {
   } catch (err: unknown) {
     checks.status = 'degraded';
     checks.services.erpnext = {
+      status: 'down',
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+
+  // 3. Check BullMQ Worker Liveness via Redis Heartbeat
+  try {
+    const heartbeat = await redis.get('worker:heartbeat');
+    if (heartbeat) {
+      const lastBeatTime = new Date(heartbeat).getTime();
+      const stalenessMs = Date.now() - lastBeatTime;
+      if (stalenessMs < 120_000) {
+        checks.services.worker = {
+          status: 'up',
+          lastHeartbeat: heartbeat,
+        };
+      } else {
+        checks.status = 'degraded';
+        checks.services.worker = {
+          status: 'stale',
+          lastHeartbeat: heartbeat,
+          error: `Heartbeat is stale (${Math.round(stalenessMs / 1000)}s ago)`,
+        };
+      }
+    } else {
+      checks.status = 'degraded';
+      checks.services.worker = {
+        status: 'down',
+        error: 'No active worker heartbeat found in Redis',
+      };
+    }
+  } catch (err: unknown) {
+    checks.services.worker = {
       status: 'down',
       error: err instanceof Error ? err.message : String(err),
     };

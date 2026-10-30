@@ -5,5 +5,9 @@ export default function PortalLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <>{children}</>;
+  return (
+    <div className="home-template gh-viewport min-h-screen">
+      {children}
+    </div>
+  );
 }

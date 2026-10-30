@@ -1,10 +1,29 @@
-export type UserRole = 'free' | 'paid' | 'admin';
+export type UserKind = 'patient' | 'staff';
+
+export type PatientTier = 'free' | 'starter' | 'vip' | 'intensive' | 'elite';
+
+export type StaffRole = 'receptionist' | 'dietitian' | 'admin';
+
+// Union of all roles/tiers for backwards compatibility
+export type UserRole =
+  | 'free'
+  | 'paid'
+  | 'admin'
+  | 'starter'
+  | 'vip'
+  | 'intensive'
+  | 'elite'
+  | 'receptionist'
+  | 'dietitian';
 
 export interface NutriUser {
   id: string;
   email: string;
   name: string;
   role: UserRole;
+  kind?: UserKind;
+  staffRole?: StaffRole;
+  tier?: PatientTier;
   patient_id?: string;
   customer_id?: string;
   erp_api_key?: string;
@@ -12,12 +31,39 @@ export interface NutriUser {
   ghost_member_id?: string;
 }
 
+export interface BaseSession {
+  userId: string;
+  email: string;
+  name: string;
+  kind: UserKind;
+  role: UserRole;
+}
+
+export interface PatientSession extends BaseSession {
+  kind: 'patient';
+  patientId: string;
+  customerId: string;
+  tier: PatientTier;
+  ghostMemberId: string;
+}
+
+export interface StaffSession extends BaseSession {
+  kind: 'staff';
+  staffRole: StaffRole;
+  patientId?: string;
+}
+
+export type AppSession = PatientSession | StaffSession;
+
 export interface NutriSession {
   user: {
     id: string;
     email: string;
     name: string;
     role: UserRole;
+    kind?: UserKind;
+    staffRole?: StaffRole;
+    tier?: PatientTier;
     patient_id?: string;
     customer_id?: string;
     ghost_member_id?: string;

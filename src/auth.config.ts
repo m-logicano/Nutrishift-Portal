@@ -16,6 +16,7 @@ export const authConfig: NextAuthConfig = {
       const isLoggedIn = !!auth?.user;
       const pathname = nextUrl.pathname;
 
+      const isAdminRoute = pathname.startsWith('/admin');
       const isPortalRoute =
         pathname.startsWith('/dashboard') ||
         pathname.startsWith('/appointments') ||
@@ -26,8 +27,26 @@ export const authConfig: NextAuthConfig = {
       const isPaidContentRoute = pathname.startsWith('/content');
       const isAuthRoute = pathname.startsWith('/login') || pathname.startsWith('/register');
 
+      if (isAdminRoute) {
+        if (!isLoggedIn) return false;
+        const rawRole = (auth?.user as { role?: string })?.role;
+        const rawKind = (auth?.user as { kind?: string })?.kind;
+        const isStaff = rawKind === 'staff' || ['admin', 'receptionist', 'dietitian'].includes(rawRole || '');
+        if (!isStaff) {
+          return Response.redirect(new URL('/dashboard', nextUrl));
+        }
+        return true;
+      }
+
       if (isPortalRoute) {
         if (!isLoggedIn) return false; // Redirect to /login
+        const rawRole = (auth?.user as { role?: string })?.role;
+        const rawKind = (auth?.user as { kind?: string })?.kind;
+        const isStaff = rawKind === 'staff' || ['admin', 'receptionist', 'dietitian'].includes(rawRole || '');
+        const patientId = (auth?.user as { patient_id?: string })?.patient_id;
+        if (isStaff && !patientId) {
+          return Response.redirect(new URL('/admin/dashboard', nextUrl));
+        }
         return true;
       }
 
@@ -41,7 +60,10 @@ export const authConfig: NextAuthConfig = {
       }
 
       if (isLoggedIn && isAuthRoute) {
-        return Response.redirect(new URL('/dashboard', nextUrl));
+        const rawRole = (auth?.user as { role?: string })?.role;
+        const rawKind = (auth?.user as { kind?: string })?.kind;
+        const isStaff = rawKind === 'staff' || ['admin', 'receptionist', 'dietitian'].includes(rawRole || '');
+        return Response.redirect(new URL(isStaff ? '/admin/dashboard' : '/dashboard', nextUrl));
       }
 
       return true;
@@ -56,6 +78,9 @@ export const authConfig: NextAuthConfig = {
             name: user.name || undefined,
           });
           token.role = nutriUser.role || 'free';
+          token.kind = nutriUser.kind || 'patient';
+          token.staffRole = nutriUser.staffRole;
+          token.tier = nutriUser.tier || 'free';
           token.patient_id = nutriUser.patient_id || '';
           token.customer_id = nutriUser.customer_id || '';
           token.ghost_member_id = nutriUser.ghost_member_id || '';
@@ -65,6 +90,9 @@ export const authConfig: NextAuthConfig = {
       } else if (user) {
         const u = user as unknown as {
           role?: UserRole;
+          kind?: string;
+          staffRole?: string;
+          tier?: string;
           patient_id?: string;
           customer_id?: string;
           erp_api_key?: string;
@@ -72,11 +100,29 @@ export const authConfig: NextAuthConfig = {
           ghost_member_id?: string;
         };
         token.role = u.role || 'free';
+        token.kind = u.kind || (['admin', 'receptionist', 'dietitian'].includes(u.role as string) ? 'staff' : 'patient');
+        token.staffRole = u.staffRole;
+        token.tier = u.tier;
         token.patient_id = u.patient_id || '';
         token.customer_id = u.customer_id || '';
         token.erp_api_key = u.erp_api_key || '';
         token.erp_api_secret = u.erp_api_secret || '';
         token.ghost_member_id = u.ghost_member_id || '';
+      }
+
+      // Automatically upgrade active sessions if user has staff roles in ERPNext
+      if (!user && token.email && token.kind !== 'staff') {
+        try {
+          const { checkERPNextStaffRole } = await import('@/lib/auth/erpnext-login');
+          const staffRole = await checkERPNextStaffRole(token.email as string);
+          if (staffRole) {
+            token.kind = 'staff';
+            token.staffRole = staffRole;
+            token.role = staffRole;
+          }
+        } catch (e) {
+          console.warn('[NextAuth JWT] Staff role auto-upgrade check failed:', e);
+        }
       }
       return token;
     },
@@ -84,11 +130,13 @@ export const authConfig: NextAuthConfig = {
     async session({ session, token }) {
       if (session.user) {
         session.user.id = (token.sub as string) || '';
-        (session.user as unknown as { role: UserRole }).role = (token.role as UserRole) || 'free';
-        (session.user as unknown as { patient_id: string }).patient_id = (token.patient_id as string) || '';
-        (session.user as unknown as { customer_id: string }).customer_id = (token.customer_id as string) || '';
-        (session.user as unknown as { ghost_member_id: string }).ghost_member_id =
-          (token.ghost_member_id as string) || '';
+        (session.user as any).role = (token.role as UserRole) || 'free';
+        (session.user as any).kind = token.kind || 'patient';
+        (session.user as any).staffRole = token.staffRole;
+        (session.user as any).tier = token.tier;
+        (session.user as any).patient_id = (token.patient_id as string) || '';
+        (session.user as any).customer_id = (token.customer_id as string) || '';
+        (session.user as any).ghost_member_id = (token.ghost_member_id as string) || '';
       }
       return session;
     },
@@ -121,6 +169,9 @@ export const authConfig: NextAuthConfig = {
           email: user.email,
           name: user.name,
           role: user.role,
+          kind: user.kind,
+          staffRole: user.staffRole,
+          tier: user.tier,
           patient_id: user.patient_id,
           customer_id: user.customer_id,
           erp_api_key: user.erp_api_key,
@@ -154,6 +205,9 @@ export const authConfig: NextAuthConfig = {
           email: user.email,
           name: user.name,
           role: user.role,
+          kind: user.kind,
+          staffRole: user.staffRole,
+          tier: user.tier,
           patient_id: user.patient_id,
           customer_id: user.customer_id,
           erp_api_key: user.erp_api_key,

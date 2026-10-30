@@ -1,7 +1,8 @@
 import 'server-only';
-import { NutriUser, UserRole } from './types';
+import { NutriUser, UserRole, UserKind, StaffRole } from './types';
 import { syncMemberWithERPNext } from '@/lib/erpnext/services';
 import { findOrCreateGhostMember } from '@/lib/ghost/admin';
+import { checkERPNextStaffRole } from './erpnext-login';
 
 export interface GoogleProfile {
   email: string;
@@ -96,11 +97,30 @@ export async function syncGoogleUserToERPAndGhost(profile: {
     console.warn('[Google Sync] Non-blocking Ghost member sync notice:', err);
   }
 
+  // 3. Resolve Staff / Admin Role in ERPNext
+  let isStaff = false;
+  let staffRole: StaffRole | undefined;
+
+  const staffFromERP = await checkERPNextStaffRole(cleanEmail);
+  if (staffFromERP) {
+    isStaff = true;
+    staffRole = staffFromERP;
+  } else if (patient?.custom_subscription_tier === 'admin') {
+    isStaff = true;
+    staffRole = 'admin';
+  }
+
+  const kind: UserKind = isStaff ? 'staff' : 'patient';
+  const finalRole: UserRole = isStaff && staffRole ? staffRole : (role || 'free');
+
   return {
     id: patient?.name || customer?.name || cleanEmail,
     email: cleanEmail,
     name: cleanName,
-    role: role || 'free',
+    role: finalRole,
+    kind,
+    staffRole,
+    tier: (role === 'paid' ? 'vip' : (role as any)) || 'free',
     patient_id: patient?.name || '',
     customer_id: customer?.name || '',
     ghost_member_id: ghostMemberId,

@@ -66,8 +66,11 @@ function persistLocale(locale: SupportedLocale) {
     localStorage.setItem('ghost_site_lang', locale);
   } catch {}
 
-  document.documentElement.lang = locale === 'en' ? 'en' : 'ar';
+  const isEn = locale === 'en';
+  document.documentElement.lang = isEn ? 'en' : 'ar';
   document.documentElement.dir = LOCALES_CONFIG[locale].dir;
+  document.documentElement.classList.remove('nutridigi-ar', 'nutridigi-en');
+  document.documentElement.classList.add(`nutridigi-${isEn ? 'en' : 'ar'}`);
 }
 
 export const LocaleProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -97,9 +100,7 @@ export const LocaleProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   return (
     <LocaleContext.Provider value={{ locale, config, t, setLocale: applyLocale, formatPrice }}>
-      <div dir={config.dir} className="w-full min-h-screen">
-        {children}
-      </div>
+      {children}
     </LocaleContext.Provider>
   );
 };

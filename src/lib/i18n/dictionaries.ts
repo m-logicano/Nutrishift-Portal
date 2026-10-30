@@ -26,6 +26,8 @@ export interface PortalTranslations {
     signIn: string;
     openAccount: string;
     brandTagline: string;
+    subStatusLabel: string;
+    manageAccountTitle: string;
   };
   packagesTab: {
     badge: string;
@@ -37,14 +39,20 @@ export interface PortalTranslations {
     msgDoctor: string;
     manageUpgrade: string;
     choosePlan: string;
+    // starter
     starterName: string;
+    starterBadge: string;
+    starterSub: string;
     starterPeriod: string;
     starterFeature1: string;
     starterFeature2: string;
     starterFeature3: string;
     starterFeature4: string;
+    starterWaText: string;
+    // vip
     vipName: string;
     vipBadge: string;
+    vipSub: string;
     vipPeriod: string;
     vipFeature1: string;
     vipFeature2: string;
@@ -52,14 +60,40 @@ export interface PortalTranslations {
     vipFeature4: string;
     vipFeature5: string;
     vipFeature6: string;
+    vipWaText: string;
+    // intensive
     intensiveName: string;
     intensiveBadge: string;
+    intensiveSub: string;
     intensivePeriod: string;
     intensiveFeature1: string;
     intensiveFeature2: string;
     intensiveFeature3: string;
     intensiveFeature4: string;
     intensiveFeature5: string;
+    intensiveWaText: string;
+    // elite
+    eliteName: string;
+    eliteBadge: string;
+    eliteSub: string;
+    elitePeriod: string;
+    eliteFeature1: string;
+    eliteFeature2: string;
+    eliteFeature3: string;
+    eliteFeature4: string;
+    eliteWaText: string;
+    // labels
+    popularTierTag: string;
+    tierMonthlySuffix: string;
+    tierIncludesCare: string;
+    btnSelectAndSubscribe: string;
+    invoicesTitle: string;
+    invoicesDesc: string;
+    invoicesSyncBadge: string;
+    currencyLabel: string;
+    availablePlansBadge: string;
+    availablePlansTitle: string;
+    availablePlansDesc: string;
   };
   productsTab: {
     title: string;
@@ -71,15 +105,53 @@ export interface PortalTranslations {
     categoryProtocols: string;
     categoryApplied: string;
     categorySupplements: string;
+    saveText: string;
+    bestsellerBadge: string;
+    viewDetailsBtn: string;
+    chatOrderBtn: string;
+    purchasedSectionTitle: string;
+    purchasedBadge: string;
+    purchasedDesc: string;
+    openBookBtn: string;
+    emptyLibraryTitle: string;
+    emptyLibraryDesc: string;
+    browseStoreBtn: string;
+    downloadOfflineBtn: string;
+    accessTypeIncluded: string;
+    upcomingBadge: string;
+    upcomingTitle: string;
+    upcomingDesc: string;
+    upcomingItem1Title: string;
+    upcomingItem1Desc: string;
+    upcomingItem1Features: string[];
+    upcomingItem2Title: string;
+    upcomingItem2Desc: string;
+    upcomingItem2Features: string[];
+    upcomingItem3Title: string;
+    upcomingItem3Desc: string;
+    upcomingItem3Features: string[];
+    notifyBtn: string;
+    badgeMostPopular: string;
     guide1Title: string;
+    guide1Sub: string;
     guide1Desc: string;
+    guide1Type: string;
+    guide1Highlights: string[];
+    guide1WaText: string;
     guide2Title: string;
+    guide2Sub: string;
     guide2Desc: string;
+    guide2Type: string;
+    guide2Highlights: string[];
+    guide2WaText: string;
     guide3Title: string;
+    guide3Sub: string;
     guide3Desc: string;
+    guide3Type: string;
+    guide3Highlights: string[];
+    guide3WaText: string;
     guide4Title: string;
     guide4Desc: string;
-    badgeMostPopular: string;
   };
   contactTab: {
     title: string;
@@ -87,6 +159,7 @@ export interface PortalTranslations {
     waTitle: string;
     waDesc: string;
     waBtn: string;
+    waContactMsg: string;
     tgTitle: string;
     tgDesc: string;
     tgBtn: string;
@@ -96,8 +169,16 @@ export interface PortalTranslations {
     hoursDesc: string;
   };
   hubTab: {
+    heroBadgeOngoing: string;
     welcomePrefix: string;
     welcomeSubtitle: string;
+    heroPlanNotice: string;
+    btnUpdateVitals: string;
+    btnViewProfile: string;
+    statLastWeight: string;
+    statKg: string;
+    statBmi: string;
+    statBmiDanger: string;
     statusActive: string;
     statusGuest: string;
     latestBmi: string;
@@ -138,6 +219,26 @@ export interface PortalTranslations {
     guideItem2Desc: string;
     openBtn: string;
     readBtn: string;
+    cardProgressTitle: string;
+    metricWaistTitle: string;
+    metricWhtrTitle: string;
+    metricMetabolicClassTitle: string;
+    metricMetabolicClassVal: string;
+    btnViewFullHistory: string;
+    cardEncyclopediaTitle: string;
+    badgeNew: string;
+    articleFeaturedTitle: string;
+    articleFeaturedDesc: string;
+    btnReadArticleMore: string;
+    cardSuggestedGuides: string;
+    guideFeaturedTitle: string;
+    guideFeaturedPrice: string;
+    guideFeaturedDesc: string;
+    btnBrowseStore: string;
+    videoBadge: string;
+    videoTitle: string;
+    videoDesc: string;
+    btnWatchMoreVideos: string;
   };
   profileTab: {
     title: string;
@@ -160,12 +261,31 @@ export interface PortalTranslations {
     thGlucose: string;
     thNotes: string;
     defaultNote: string;
+    erpLabelId: string;
+    erpLabelName: string;
+    erpLabelBlood: string;
+    erpLabelCountry: string;
+    erpLabelStatus: string;
+    filesSectionTitle: string;
+    filesUpdatedBadge: string;
+    tabDietPlans: string;
+    tabOtherFiles: string;
+    btnDownloadPlan: string;
+    filesEmptyNotice: string;
+    tableMeasurementsTitle: string;
+    btnLogNewMeasurement: string;
+    thUpperWaist: string;
+    thLowerWaist: string;
+    thBmi: string;
+    thAdherence: string;
+    adherenceLogged: string;
   };
   topicsTab: {
     title: string;
     desc: string;
     searchPh: string;
     readMoreBtn: string;
+    articlesTitle: string;
     articles: PortalTopicArticle[];
   };
   authGate: {
@@ -179,122 +299,103 @@ export interface PortalTranslations {
     exploreDemoBtn: string;
     featuresDiagnosis: string;
     featuresDiagnosisDesc: string;
+    btnPasswordOrGoogle: string;
+    dividerOrMagicLink: string;
+    sendingText: string;
+    magicSuccessMsg: string;
+    quoteTitle: string;
+    quoteDesc: string;
+    quoteAuthor: string;
   };
 }
 
-const baseTopicsAr: PortalTopicArticle[] = [
-  {
-    id: '1',
-    title: 'لماذا يفشل حساب السعرات التقليدي مع مرضى مقاومة الأنسولين؟',
-    excerpt: 'تأثير هرمونات الشبع وحرق الدهون في التحكم بمعدل الأيض الأساسي (BMR) بغض النظر عن عجز السعرات الحسابي.',
-    readTime: '6 دقائق قراءة',
-    tag: 'مقاومة الأنسولين',
-    slug: '/insulin-resistance-calories-myth/',
-  },
-  {
-    id: '2',
-    title: 'بروتوكول التعامل مع ثبات الوزن الهرموني (Weight Loss Plateau)',
-    excerpt: 'الخطوات الإكلينيكية لإعادة ضبط إشارات هرمون الليبتين والغدة الدرقية عند توقف النزول لأكثر من أسبوعين.',
-    readTime: '8 دقائق قراءة',
-    tag: 'ثبات الوزن',
-    slug: '/weight-loss-plateau-protocol/',
-  },
-  {
-    id: '3',
-    title: 'الكبد الدهني غير الكحولي (NAFLD): كيف تعكسه بتغيير بسيط في غذائك؟',
-    excerpt: 'أحدث التوصيات الإكلينيكية لإزالة تراكم الدهون الثلاثية من خلايا الكبد وتخفيض إنزيمات ALT و AST.',
-    readTime: '7 دقائق قراءة',
-    tag: 'صحة الكبد',
-    slug: '/fatty-liver-reversal-guide/',
-  },
-  {
-    id: '4',
-    title: 'التحاليل الدورية الأساسية التي يجب أن يجريها كل متبع لنظام غذائي',
-    excerpt: 'قائمة بالفحوصات الأيضية (HOMA-IR, Lipid Profile, TSH, Ferritin) لتحديد خطتك بدقة إكلينيكية.',
-    readTime: '5 دقائق قراءة',
-    tag: 'فحوصات وتحاليل',
-    slug: '/essential-metabolic-lab-tests/',
-  },
-];
-
-const baseProfileAr = {
-  title: 'ملفي الصحي وتطور القياسات',
-  desc: 'سجّل أسبوعياً قياسات الوزن ومحيط الخصر وسكر الصائم لمتابعة كفاءة الحرق ومقاومة الأنسولين.',
-  formTitle: 'تسجيل قياس جديد',
-  weightLabel: 'الوزن بالكيلوجرام (كجم)*',
-  weightPh: 'مثال: 78.5',
-  waistLabel: 'محيط الخصر (سم)*',
-  waistPh: 'مثال: 88.0',
-  glucoseLabel: 'سكر الصائم (اختياري - mg/dL)',
-  glucosePh: 'مثال: 95',
-  notesLabel: 'ملاحظات أو أعراض هذا الأسبوع',
-  notesPh: 'كيف كان مستوى الطاقة والشبع؟ هل واجهت أي صعوبات؟',
-  submitBtn: '💾 حفظ وإرسال القياس للطبيب',
-  successMsg: '✓ تم حفظ القياس وإرساله لسجلك الطبي في العيادة بنجاح!',
-  historyTitle: 'سجل القياسات السابقة',
-  thDate: 'التاريخ',
-  thWeight: 'الوزن (كجم)',
-  thWaist: 'الخصر (سم)',
-  thGlucose: 'السكر (mg/dL)',
-  thNotes: 'ملاحظات المتابعة',
-  defaultNote: 'تسجيل دوري عبر البوابة',
-};
-
+// ============================================================================
+// 1. SAUDI ARABIA (sa) - Clean, natural titles + Gulf/Saudi colloquial phrasing
+// ============================================================================
 const saTranslations: PortalTranslations = {
   sidebar: {
-    hub: 'لوحة التحكم (الملخص)',
-    profile: 'ملفي وتقدمي',
+    hub: 'لوحة التحكم',
+    profile: 'الملف الطبي',
     packages: 'الاشتراكات',
-    products: 'المتجر',
-    topics: 'الموضوعات الطبية',
+    products: 'الكتب و المنتجات',
+    topics: 'الموسوعة الطبية',
     contact: 'تواصل معنا',
     demoMode: 'وضع المعاينة (Demo Mode)',
     demoExit: 'خروج',
-    hello: 'مرحباً،',
+    hello: 'حيّاك الله،',
     activeMember: 'عضوية نشطة (السعودية)',
-    guestUser: 'زائر محترم',
-    signOut: 'تسجيل الخروج',
+    guestUser: 'زائر كريم',
+    signOut: 'خروج',
     signIn: 'تسجيل الدخول',
     openAccount: 'فتح حساب جديد',
-    brandTagline: 'بوابة المشتركين - السعودية',
+    brandTagline: 'بوابة المشتركين',
+    subStatusLabel: 'حالة الاشتراك',
+    manageAccountTitle: 'إدارة حسابي',
   },
   packagesTab: {
-    badge: 'خطط ورعاية إكلينيكية مخصصة بالمملكة',
+    badge: 'خطط ورعاية إكلينيكية مخصصة',
     title: 'اختر باقة العلاج الأنسب لأهدافك الصحية',
-    desc: 'جميع باقاتنا تشمل إشرافاً طبياً مباشراً وتفصيلاً دقيقاً لنمط حياتك بالمملكة والأطعمة المتوفرة بالسوق السعودي.',
+    desc: 'جميع باقاتنا تشمل إشرافاً طبياً مباشراً وتفصيلاً دقيقاً لنمط حياتك والأطعمة المتوفرة بالماركت والتموينات.',
     activePlanPill: '✓ خطتك الحالية النشطة',
     activePlanDefaultName: 'عضوية المتابعة الأساسية',
-    activePlanDefaultDesc: 'حسابك معتمد في قاعدة بيانات عيادات نيوتري شيفت بالسعودية.',
+    activePlanDefaultDesc: 'حسابك معتمد في قاعدة بيانات عيادات نيوتري شيفت.',
     msgDoctor: 'مراسلة الطبيب المعالج',
     manageUpgrade: 'ترقية الباقة وتجديد الاشتراك',
     choosePlan: 'اشترك الآن في الباقة',
     starterName: 'باقة المتابعة الأساسية',
+    starterBadge: 'تنسيق القوام والنزول المستدام',
+    starterSub: 'مخصصة لتعديل نمط الحياة وضبط القياسات بوجبات المائدة والماركت بدون حرمان.',
     starterPeriod: 'شهرياً',
-    starterFeature1: 'خطة تغذية علاجية مخصصة حسب تحاليلك وأسلوب حياتك بالسعودية',
+    starterFeature1: 'خطة تغذية علاجية مخصصة حسب تحاليلك وأسلوب حياتك والتموينات',
     starterFeature2: 'متابعة أسبوعية دقيقة للوزن ومقاس الخصر عبر البوابة',
-    starterFeature3: 'الوصول لقوائم التسوق بالأغذية والبدائل بالماركت السعودي',
-    starterFeature4: 'دعم واستفسارات أسبوعية عبر منصة المشتركين',
+    starterFeature3: 'الوصول لقوائم التسوق بالأغذية والبدائل بالماركت والتموينات',
+    starterFeature4: 'دعم واستفسارات أسبوعية عبر منصة المشتركين مع الفريق الطبي',
+    starterWaText: 'حيّاك الله دكتور، أود الاستفسار والاشتراك في الباقة الأساسية للبدء في خطتي العلاجية.',
     vipName: 'باقة الرعاية الشاملة VIP 🌟',
-    vipBadge: 'الأكثر اختياراً بالمملكة',
+    vipBadge: 'الأكثر طلباً',
+    vipSub: 'مخصصة لمقاومة الأنسولين، خمول الغدة، وتكيس المبايض مع إشراف طبي لصيق ومرونة تامة بالعزائم.',
     vipPeriod: 'شهرياً',
-    vipFeature1: 'جميع مزايا الباقة الأساسية',
+    vipFeature1: 'جميع مزايا الباقة الأساسية مع فحص وتدقيق كامل للتحاليل',
     vipFeature2: 'متابعة يومية مباشرة مع أطباء العيادة عبر واتساب مخصص',
-    vipFeature3: 'تعديل فوري للبروتوكول عند العزائم أو السفر أو ثبات الوزن',
-    vipFeature4: 'جلسة استشارة فيديو نصف شهرية مع استشاري التغذية',
+    vipFeature3: 'تعديل فوري للبروتوكول عند العزائم، الطلعات، السفر، أو ثبات الوزن',
+    vipFeature4: 'جلسة استشارة فيديو نصف شهرية مع استشاري التغذية العلاجية',
     vipFeature5: 'قراءة دورية لتحاليل السكر التراكمي، الغدة، ومقاومة الأنسولين',
-    vipFeature6: 'تحميل فوري لكافة الأدلة والكتيبات العلاجية مجاناً',
+    vipFeature6: 'تحميل فوري لكافة الأدلة والكتيبات العلاجية وقوائم المطاعم مجاناً',
+    vipWaText: 'حيّاك الله دكتور، أود الاشتراك في باقة الرعاية الشاملة VIP وتنسيق جلسة التقييم والبدء.',
     intensiveName: 'المعسكر الأيضي المكثف (90 يوماً)',
     intensiveBadge: 'تحول جذري شامل',
+    intensiveSub: 'بروتوكول علاجي مكثف لعكس مقاومة الأنسولين وكسر ثبات الميزان وتثبيت العادات المستدامة.',
     intensivePeriod: 'لمدة 3 أشهر كاملة',
-    intensiveFeature1: 'برنامج مكثف لعكس مقاومة الأنسولين وإعادة ضبط الحرق الأيضي',
-    intensiveFeature2: 'إشراف استشاري فردي مستمر طوال فترة المعسكر',
+    intensiveFeature1: 'تحديث أسبوعي مستمر للبروتوكول العلاجي لتسريع نزول الدهون الحشوية',
+    intensiveFeature2: 'جلستان استشاريتان إكلينيكيتان شهرياً مع الاستشاري المشرف',
     intensiveFeature3: 'مراقبة هرمونية وأيضية متواصلة للطاقة وسكر الدم',
-    intensiveFeature4: 'دعم طبي مخصص 7 أيام في الأسبوع',
+    intensiveFeature4: 'استجابة سريعة ودعم طبي خلال ساعات على مدار الأسبوع',
     intensiveFeature5: 'عضوية دائمة في مجتمع NutriShift النخبوي',
+    intensiveWaText: 'حيّاك الله دكتور، أود تفعيل الاشتراك في المعسكر الأيضي المكثف (90 يوماً) لكسر ثبات الوزن وتنسيق الخطة.',
+    eliteName: 'باقة النخبة (VIP Elite Concierge)',
+    eliteBadge: 'رعاية تنفيذية خاصة لرجال الأعمال',
+    eliteSub: 'إشراف يومي متكامل لرجال الأعمال والقيادات مع تنسيق جداول السفر والمطاعم.',
+    elitePeriod: 'شهرياً',
+    eliteFeature1: 'تنسيق مباشر وخاص مع استشاري العيادة عبر خط ساخن مخصص',
+    eliteFeature2: 'جلستان أسبوعياً لمتابعة وتعديل الخطة مع الفريق الإكلينيكي',
+    eliteFeature3: 'تنسيق وجبات الفنادق والمطاعم أثناء رحلات السفر والاجتماعات يومياً',
+    eliteFeature4: 'استجابة طارئة ودعم خلال ساعة واحدة على مدار اليوم',
+    eliteWaText: 'حيّاك الله دكتور، أود حجز وتفعيل باقة النخبة VIP Elite وتنسيق التواصل المباشر مع استشاري العيادة.',
+    popularTierTag: 'الخيار الأكثر طلباً بالعيادة ⭐',
+    tierMonthlySuffix: '/ شهرياً',
+    tierIncludesCare: '✓ شاملة المتابعة الطبية وتحديث الخطة',
+    btnSelectAndSubscribe: 'اختيار الخطة والاشتراك',
+    invoicesTitle: 'سجل الاشتراكات والفواتير المعتمدة',
+    invoicesDesc: 'الفواتير الضريبية وإيصالات السداد الرسمية المعتمدة الصادرة باسمك من الإدارة المالية للعيادة.',
+    invoicesSyncBadge: 'مزامنة فورية مع الحسابات المعتمدة ✓',
+    currencyLabel: 'العملة:',
+    availablePlansBadge: 'خطط الرعاية الإكلينيكية المعتمدة',
+    availablePlansTitle: 'باقات المتابعة والعلاج المتاحة',
+    availablePlansDesc: 'اختر الخطة العلاجية الأنسب لأهدافك الصحية وابدأ المتابعة المباشرة مع استشاريي العيادة.',
   },
   productsTab: {
     title: 'مكتبة الأدلة الرقمية والكتب الإكلينيكية',
-    desc: 'أدلة إكلينيكية أعدها فريق NutriShift الطبي لتساعدك على التطبيق العملي اليومي بالمملكة.',
+    desc: 'أدلة إكلينيكية أعدها فريق NutriShift الطبي لتساعدك على التطبيق العملي اليومي.',
     downloadGuide: 'تحميل وقراءة الدليل',
     pages: 'صفحة',
     rating: 'تقييم',
@@ -302,34 +403,107 @@ const saTranslations: PortalTranslations = {
     categoryProtocols: 'بروتوكولات علاجية',
     categoryApplied: 'أدلة تطبيقية',
     categorySupplements: 'المكملات والعقاقير',
-    guide1Title: 'دليل المائدة الخليجية والسعودية المتوازنة (50 وجبة علاجية)',
-    guide1Desc: 'كتيب إكلينيكي مفصل بالجرامات والماكروز يضم الأكلات السعودية والخليجية المحبوبة بأسلوب علاجي يخفض مقاومة الأنسولين.',
+    saveText: 'وفر 80%',
+    bestsellerBadge: 'الكتيب الأكثر طلباً 📘',
+    viewDetailsBtn: 'عرض التفاصيل والطلب من الموقع الرسمي 🌐',
+    chatOrderBtn: '💬 طلب فوري بالتحدث مع الطبيب عبر واتساب',
+    purchasedSectionTitle: '📁 كتبي وأدلتي المقتناة (جاهزة للتحميل)',
+    purchasedBadge: 'تم الشراء',
+    purchasedDesc: 'النسخة الرقمية الكاملة + ضمان الاسترداد والتحديثات المستمرة.',
+    openBookBtn: 'فتح الكتاب 📖',
+    emptyLibraryTitle: 'لم تقم باقتناء أي أدلة رقمية بعد',
+    emptyLibraryDesc: 'تصفح الأدلة والكتيبات الإكلينيكية المقترحة أدناه لاقتنائها والبدء في تطبيقها فوراً.',
+    browseStoreBtn: 'تصفح الأدلة المقترحة 🛒',
+    downloadOfflineBtn: 'تحميل نسخة أوفلاين 📥',
+    accessTypeIncluded: 'مشمول باشتراكك ✓',
+    upcomingBadge: 'قريباً في المتجر ⏳',
+    upcomingTitle: 'إصدارات وأدلة رقمية قادمة',
+    upcomingDesc: 'فريقنا الطبي يعمل باستمرار على إعداد وتدقيق أدلة علاجية وقوائم مبتكرة لدعم صحتك.',
+    upcomingItem1Title: 'دليل مقاومة الإنسولين وتكيس المبايض',
+    upcomingItem1Desc: 'بروتوكول علاجي متكامل لتنظيم الهرمونات وتنشيط الحرق ومحاربة تكيسات المبايض.',
+    upcomingItem1Features: [
+      'خطة وجبات مخصصة لتثبيت مستويات السكر والأنسولين بالدم',
+      'دليل المكملات الطبيعية المعتمدة علمياً',
+      'استراتيجيات الصيام المتقطع الذكي لضبط الهرمونات',
+    ],
+    upcomingItem2Title: 'موسوعة 100 وجبة صحية ولذيذة',
+    upcomingItem2Desc: 'وصفات شهية بمكونات التموينات وسعرات محسوبة بدقة بدون تعقيد.',
+    upcomingItem2Features: [
+      '100 وصفة سهلة التحضير في أقل من 20 دقيقة بمكونات الماركت المحلي',
+      'جدول السعرات والماكروز (بروتين، كارب، دهون) لكل وجبة',
+      'قسم مخصص للحلويات الصحية والبدائل بدون سكر',
+    ],
+    upcomingItem3Title: 'مفكرة تتبع العادات والقياسات الأسبوعية',
+    upcomingItem3Desc: 'دفتر عملي تفاعلي لتوثيق قياساتك والتزامك بعادات الحرق الذكية.',
+    upcomingItem3Features: [
+      'جداول تفصيلية لتوثيق مقاسات الخصر والبطن أسبوعياً',
+      'متتبع شرب الماء، النوم الجيد، والنشاط الحركي اليومي',
+      'نظام نقاط التحفيز النفسي للحفاظ على الالتزام والاستمرار',
+    ],
+    notifyBtn: 'أبلغني عندما يكون متوفراً 🔔',
+    badgeMostPopular: 'الأكثر تحميلاً',
+    guide1Title: 'أسرار الوصول للوزن المثالي بدون دايت',
+    guide1Sub: '49 سراً وحيلة عملية للوصول لوزنك المثالي بوجبات المائدة بدون حرمان',
+    guide1Desc: 'كتيب إكلينيكي مفصل بالجرامات والماكروز يضم الأكلات المحبوبة بأسلوب علاجي يخفض مقاومة الأنسولين.',
+    guide1Type: 'الكتيب الأكثر طلباً 📘',
+    guide1Highlights: [
+      '49 سراً وحيلة ذكية لضبط وزنك ومقاساتك بدون حرمان بوجبات المائدة',
+      'معتمد ومراجع إكلينيكياً من أطباء واستشاريي نيوتري شيفت',
+      'يعمل على كافة الهواتف والآيباد والكمبيوتر في المتصفح',
+      'ملف محفوظ معك مدى الحياة بدون أي اشتراك شهري',
+    ],
+    guide1WaText: 'حيّاك الله دكتور، أود طلب كتيب "أسرار الوصول للوزن المثالي بدون دايت".',
     guide2Title: 'بروتوكول عكس مقاومة الأنسولين والكبد الدهني',
-    guide2Desc: 'خارطة طريق طبية خطوة بخطوة لاستعادة حساسية الأنسولين بدون تجويع أو هبوط طاقة.',
-    guide3Title: 'دليل الصيام المتقطع الإكلينيكي وجداول الـ Meal Prep',
-    guide3Desc: 'كيف تختار نظام الصيام المناسب لنمط دوامك وحياتك بالمملكة مع جداول تحضير وجبات سريعة.',
-    guide4Title: 'الدليل الصيدلاني للمكملات وفيتامينات الأيض بالصيدليات السعودية',
+    guide2Sub: 'خارطة طريق إكلينيكية خطوة بخطوة لاستعادة حساسية الأنسولين بدون تجويع',
+    guide2Desc: 'خارطة طريق طبية خطوة بخطوة لاستعادة حساسية الأنسولين وتخفيض دهون الكبد بدون هبوط طاقة.',
+    guide2Type: 'دليل علاجي تفاعلي (PDF)',
+    guide2Highlights: [
+      'دليل الـ 49 خطأ وبدائلها العملية لإنقاص الوزن بأمان',
+      'حلول ذكية لكسر ثبات الميزان وإعادة تنشيط الحرق الأيضي',
+      'تحميل فوري مباشر وملكية دائمة للأبد على جوالك',
+    ],
+    guide2WaText: 'حيّاك الله دكتور، أود طلب "دليل عكس مقاومة الأنسولين والكبد الدهني".',
+    guide3Title: 'الأداة السحرية للتحكم في الأكل العاطفي والطلعات',
+    guide3Sub: 'مبنية على الإرشادات العالمية للجمعية البريطانية للتغذية (BDA)',
+    guide3Desc: 'كيف تختار نظام الصيام والتعامل مع الشهية ونوبات الأكل المسائية خلال الطلعات والعزائم.',
+    guide3Type: 'أداة تفاعلية وتطبيقية 📘',
+    guide3Highlights: [
+      'طرق واستراتيجيات عملية للتحكم في الجوع العاطفي ونوبات الليل',
+      'مبنية على توصيات الجمعية البريطانية للتغذية العلاجية (BDA)',
+      'أداة تفاعلية للجوال + نسخة مجهزة للطباعة وتفريغ اليوميات',
+      'وصول دائم وتحديثات مجانية مستمرة بدون أي اشتراك',
+    ],
+    guide3WaText: 'حيّاك الله دكتور، أود طلب كتيب "الأداة السحرية للتحكم في الأكل العاطفي".',
+    guide4Title: 'الدليل الصيدلاني للمكملات وفيتامينات الأيض',
     guide4Desc: 'المكملات المتوفرة محلياً والجرعات المثبتة علمياً والمكملات التي يجب تجنبها لتوفير أموالك.',
-    badgeMostPopular: 'الأكثر تحميلاً بالسعودية',
   },
   contactTab: {
-    title: 'التواصل المباشر مع عيادات السعودية',
+    title: 'تواصل معنا',
     desc: 'فريقنا الطبي مستعد للإجابة على استفساراتك ومتابعة خطتك خطوة بخطوة.',
-    waTitle: 'واتساب العيادات المباشر بالمملكة',
+    waTitle: 'واتساب العيادة المباشر',
     waDesc: 'رد سريع وتواصل فوري مع أطباء العيادة طوال ساعات العمل اليومية.',
     waBtn: 'محادثة الطبيب عبر واتساب 🟢',
+    waContactMsg: 'حيّاك%20الله%20دكتور،%20أنا%20مشترك%20في%20بوابة%20نيوتري%20شيفت%20وأحتاج%20استشارة%20بخصوص%20خطتي',
     tgTitle: 'بوت المتابعة عبر تيليجرام',
     tgDesc: 'تحديثات البروتوكول وتذكير القياسات الدورية والتنبيهات الطبية.',
     tgBtn: 'فتح بوت تيليجرام ✈️',
-    mailTitle: 'البريد الإلكتروني للعيادات',
+    mailTitle: 'البريد الإلكتروني للعيادة',
     mailDesc: 'لإرسال ملفات التحاليل المخبرية والتقارير الطبية بصيغة PDF.',
     hoursTitle: 'ساعات العمل والدعم الطبي',
     hoursDesc: 'يومياً من 10:00 صباحاً حتى 10:00 مساءً (بتوقيت مكة المكرمة).',
   },
   hubTab: {
-    welcomePrefix: 'مرحباً بك مجدداً دكتور/أستاذ',
-    welcomeSubtitle: 'ملخص مؤشراتك الحيوية وخطتك العلاجية النشطة اليوم بالسعودية',
-    statusActive: 'عضوية نشطة بالسعودية',
+    heroBadgeOngoing: 'المتابعة الطبية مستمرة',
+    welcomePrefix: 'حيّاك الله،',
+    welcomeSubtitle: 'ملخص مؤشراتك الحيوية وخطتك العلاجية النشطة اليوم',
+    heroPlanNotice: 'تحديث خطتك العلاجية القادم خلال 3 أيام. نرجو تحديث قياساتك الأسبوعية لضبط بروتوكولك الغذائي مع وجبات المائدة والماركت.',
+    btnUpdateVitals: '⚖️ تحديث القياسات والفحوصات',
+    btnViewProfile: '📁 استعراض الملف الطبي',
+    statLastWeight: 'الوزن الأخير',
+    statKg: 'كجم',
+    statBmi: 'مؤشر الكتلة (BMI)',
+    statBmiDanger: 'سمنة مفرطة (درجة ثالثة)',
+    statusActive: 'عضوية نشطة (السعودية)',
     statusGuest: 'وضع المعاينة',
     latestBmi: 'مؤشر كتلة الجسم (BMI)',
     waistRatio: 'نسبة الخصر إلى الطول',
@@ -354,88 +528,231 @@ const saTranslations: PortalTranslations = {
     cardFastingLabel: 'صيام متقطع:',
     cardFastingVal: '16/8 ساعات',
     appointmentTitle: 'الموعد والاستشارة القادمة',
-    appointmentSubtitle: 'متابعة تحليل مقاومة الأنسولين ونسب الحرق بالمملكة',
+    appointmentSubtitle: 'متابعة تحليل مقاومة الأنسولين ونسب الحرق',
     doctorLabel: 'الطبيب المعالج:',
     doctorVal: 'د. محمود & الفريق الإكلينيكي',
     appointmentDateLabel: 'الموعد:',
-    appointmentDateVal: 'الخميس القادم • الساعة 8:00 مساءً (توقيت مكة)',
+    appointmentDateVal: 'الخميس القادم • الساعة 8:00 مساءً (توقيت مكة المكرمة)',
     rescheduleBtn: 'إعادة جدولة أو إرسال استفسار مسبق',
     guidesBoxTitle: 'الأدلة الإكلينيكية المعتمدة',
-    guidesBoxSubtitle: 'كتيبات وقوائم طعام سعودية وخليجية مخصصة لحالتك',
+    guidesBoxSubtitle: 'كتيبات وقوائم طعام مخصصة لحالتك الصحية',
     viewAllGuidesBtn: 'عرض الكل',
-    guideItem1Title: 'دليل المائدة الخليجية والسعودية المتوازنة (50 وجبة)',
-    guideItem1Desc: 'حسابات دقيقة للماكروز والمؤشر الجلايسيمي للمطبخ السعودي',
+    guideItem1Title: 'دليل المائدة المتوازنة (50 وجبة)',
+    guideItem1Desc: 'حسابات دقيقة للماكروز والمؤشر الجلايسيمي للمطبخ والماركت',
     guideItem2Title: 'بروتوكول كسر ثبات الوزن وعلاج خمول الحرق الأيضي',
     guideItem2Desc: 'إعادة ضبط هرمونات الليبتين والغدة الدرقية',
     openBtn: 'فتح',
     readBtn: 'قراءة',
+    cardProgressTitle: 'مؤشرات التقدم وحرق الدهون',
+    metricWaistTitle: 'محيط الخصر العلوي / السفلي',
+    metricWhtrTitle: 'مؤشر الخصر إلى الطول (WHtR)',
+    metricMetabolicClassTitle: 'التصنيف الأيضي والدهون الحشوية',
+    metricMetabolicClassVal: 'مخاطر حشوية مرتفعة (Elevated Visceral Risk)',
+    btnViewFullHistory: 'عرض السجل الطبي وتطور القياسات ←',
+    cardEncyclopediaTitle: 'الموسوعة الطبية الإكلينيكية',
+    badgeNew: 'جديد',
+    articleFeaturedTitle: 'الدليل الشامل لمقاومة الإنسولين وتكيس المبايض',
+    articleFeaturedDesc: 'تعرف على الجذور الحقيقية لثبات الوزن وكيفية التعامل معها بوجبات متوازنة بدون حرمان.',
+    btnReadArticleMore: 'قراءة المقال والمزيد بالموسوعة ←',
+    cardSuggestedGuides: 'أدلة وقوائم مختارة لك',
+    guideFeaturedTitle: 'كتيب 49 سراً للوزن المثالي بدون دايت',
+    guideFeaturedPrice: '15 ر.س',
+    guideFeaturedDesc: 'الدليل الأكثر طلباً لتعديل العادات السلوكية وتنسيق القوام دون الشعور بالحرمان.',
+    btnBrowseStore: 'تصفح مكتبة الأدلة والكتب ←',
+    videoBadge: '#فيديو_نصيحة_طبية',
+    videoTitle: 'كيف تتعامل مع الجوع المسائي والطلعات المتأخرة؟',
+    videoDesc: 'استراتيجية أطباء نيوتري شيفت للتحكم في هرمون الجريلين واختيار وجبات خفيفة ومناسبة من التموينات.',
+    btnWatchMoreVideos: 'مشاهدة المزيد في مكتبة الفيديو الطبية ←',
   },
-  profileTab: baseProfileAr,
+  profileTab: {
+    title: 'ملفي الطبي وسجل القياسات',
+    desc: 'سجّل أسبوعياً قياسات الوزن ومحيط الخصر وسكر الصائم لمتابعة كفاءة الحرق ومقاومة الأنسولين.',
+    formTitle: 'تسجيل قياس وفحص جديد',
+    weightLabel: 'الوزن بالكيلوجرام (كجم)*',
+    weightPh: 'مثال: 78.5',
+    waistLabel: 'محيط الخصر (سم)*',
+    waistPh: 'مثال: 88.0',
+    glucoseLabel: 'سكر الصائم (اختياري - mg/dL)',
+    glucosePh: 'مثال: 95',
+    notesLabel: 'ملاحظاتك وأعراضك هذا الأسبوع',
+    notesPh: 'كيف كانت مستويات الطاقة والشبع؟ هل واجهت صعوبات في الالتزام أو العزائم والطلعات؟',
+    submitBtn: '💾 حفظ وإرسال القياس للطبيب المعالج',
+    successMsg: '✓ تم حفظ القياس وإرساله لسجلك الطبي في العيادة بنجاح!',
+    historyTitle: 'سجل القياسات السابقة',
+    thDate: 'التاريخ',
+    thWeight: 'الوزن (كجم)',
+    thWaist: 'الخصر (سم)',
+    thGlucose: 'السكر (mg/dL)',
+    thNotes: 'ملاحظات المتابعة',
+    defaultNote: 'تسجيل دوري عبر البوابة',
+    erpLabelId: 'رقم الملف الطبي في العيادة (ERP):',
+    erpLabelName: 'الاسم المسجل بالملف:',
+    erpLabelBlood: 'فصيلة الدم:',
+    erpLabelCountry: 'الدولة:',
+    erpLabelStatus: 'حالة المتابعة:',
+    filesSectionTitle: 'الملفات والخطط العلاجية المعتمدة',
+    filesUpdatedBadge: 'محدثة ومعتمدة من العيادة',
+    tabDietPlans: '🥗 خطط التغذية (Nutrition Plans)',
+    tabOtherFiles: '🧪 الملفات والتقارير الأخرى (Other Files)',
+    btnDownloadPlan: 'تحميل الخطة ⬇',
+    filesEmptyNotice: '📋 ملف خطتك العلاجية قيد المراجعة الطبية.. سيقوم طبيبك المعالج برفعها هنا فور اعتمادها.',
+    tableMeasurementsTitle: 'سجل القياسات الأسبوعية',
+    btnLogNewMeasurement: '+ تسجيل قياس جديد',
+    thUpperWaist: 'الخصر العلوي (سم)',
+    thLowerWaist: 'الخصر السفلي (سم)',
+    thBmi: 'مؤشر الكتلة (BMI)',
+    thAdherence: 'الالتزام',
+    adherenceLogged: 'مسجل ✓',
+  },
   topicsTab: {
     title: 'الموسوعة الطبية الإكلينيكية',
-    desc: 'مقالات وأبحاث طبية مدققة ومبسطة لمساعدتك في فهم لغة جسدك وإشاراته الأيضية بالمملكة.',
-    searchPh: 'ابحث في الموضوعات، مثل: الأنسولين، الغدة، ثبات الوزن...',
+    desc: 'مقالات وأبحاث طبية مدققة ومبسطة لمساعدتك في فهم لغة جسدك وإشاراته الأيضية.',
+    searchPh: 'ابحث في الموضوعات، مثل: الأنسولين، الغدة، ثبات الوزن، العزائم...',
     readMoreBtn: 'قراءة المقال الطبي بالكامل ←',
-    articles: baseTopicsAr,
+    articlesTitle: '📚 أحدث المقالات الإكلينيكية المنشورة',
+    articles: [
+      {
+        id: '1',
+        title: 'لماذا يفشل حساب السعرات التقليدي مع مرضى مقاومة الأنسولين؟',
+        excerpt: 'تأثير هرمونات الشبع وحرق الدهون في التحكم بمعدل الأيض الأساسي (BMR) بغض النظر عن عجز السعرات الحسابي.',
+        readTime: '6 دقائق قراءة',
+        tag: 'مقاومة الأنسولين',
+        slug: '/insulin-resistance-calories-myth/',
+      },
+      {
+        id: '2',
+        title: 'بروتوكول التعامل مع ثبات الوزن والعزائم (Plateau)',
+        excerpt: 'الخطوات الإكلينيكية لإعادة ضبط إشارات هرمون الليبتين والغدة الدرقية عند توقف النزول لأكثر من أسبوعين.',
+        readTime: '8 دقائق قراءة',
+        tag: 'ثبات الوزن',
+        slug: '/weight-loss-plateau-protocol/',
+      },
+      {
+        id: '3',
+        title: 'الكبد الدهني غير الكحولي (NAFLD): كيف تعكسه بوجبات المائدة؟',
+        excerpt: 'أحدث التوصيات الإكلينيكية لإزالة تراكم الدهون الثلاثية من خلايا الكبد وتخفيض إنزيمات ALT و AST.',
+        readTime: '7 دقائق قراءة',
+        tag: 'صحة الكبد',
+        slug: '/fatty-liver-reversal-guide/',
+      },
+      {
+        id: '4',
+        title: 'التحاليل الدورية الأساسية التي يجب أن يجريها كل متبع لنظام غذائي',
+        excerpt: 'قائمة بالفحوصات الأيضية (HOMA-IR, Lipid Profile, TSH, Ferritin) لتحديد خطتك بدقة إكلينيكية.',
+        readTime: '5 دقائق قراءة',
+        tag: 'فحوصات وتحاليل',
+        slug: '/essential-metabolic-lab-tests/',
+      },
+    ],
   },
   authGate: {
-    badge: 'بوابة المشتركين الرسمية - المملكة العربية السعودية',
+    badge: 'بوابة المشتركين الرسمية',
     title: 'سجّل دخولك للوصول إلى خطتك العلاجية',
-    desc: 'متابعة قياساتك الأسبوعية، التواصل المباشر مع أطبائك، والوصول الفوري لكافة أدلة التغذية العلاجية.',
+    desc: 'متابعة قياساتك الأسبوعية، التواصل المباشر مع استشارييك، والوصول الفوري لكافة أدلة التغذية العلاجية المتوافقة مع المائدة والماركت.',
     emailPlaceholder: 'أدخل بريدك الإلكتروني...',
     sendLinkBtn: 'إرسال رابط الدخول السريع',
     noAccount: 'ليس لديك حساب بعد؟',
     createAccountBtn: 'فتح حساب جديد',
     exploreDemoBtn: 'استكشاف واجهة المشترك (وضع المعاينة)',
-    featuresDiagnosis: 'التشخيص أولاً',
-    featuresDiagnosisDesc: 'نعالج الجذور الهرمونية والأيضية ولا نكتفي بالأعراض السطحية.',
+    featuresDiagnosis: 'التشخيص وعلاج الجذور أولاً',
+    featuresDiagnosisDesc: 'نعالج الجذور الهرمونية والأيضية ولا نكتفي بالأعراض السطحية أو جداول الحرمان.',
+    btnPasswordOrGoogle: 'تسجيل الدخول بكلمة المرور أو Google',
+    dividerOrMagicLink: 'أو الدخول برابط سريع إلى بريدك الإلكتروني',
+    sendingText: 'جارٍ الإرسال...',
+    magicSuccessMsg: '✓ تم إرسال رابط الدخول السريع بنجاح إلى بريدك! افتح بريدك الآن واضغط على الرابط لتسجيل الدخول فوراً.',
+    quoteTitle: 'علاج الجذور الأيضية أولاً',
+    quoteDesc: 'نُعالج مقاومة الأنسولين والخلل الهرموني من جذوره ببروتوكولات علمية دقيقة تناسب نمط حياتك.',
+    quoteAuthor: '— الفريق الطبي لعيادات نيوتري شيفت',
   },
 };
 
+// ============================================================================
+// 2. EGYPT (eg) - Clean natural titles + authentic Egyptian colloquial warmth
+// ============================================================================
 const egTranslations: PortalTranslations = {
-  ...saTranslations,
   sidebar: {
-    ...saTranslations.sidebar,
+    hub: 'لوحة التحكم',
+    profile: 'الملف الطبي',
+    packages: 'الاشتراكات',
+    products: 'الكتب و المنتجات',
+    topics: 'المواضيع الطبية',
+    contact: 'تواصل معانا',
+    demoMode: 'وضع المعاينة (Demo Mode)',
+    demoExit: 'خروج',
+    hello: 'أهلاً بيك،',
     activeMember: 'عضوية نشطة (مصر)',
-    brandTagline: 'بوابة المشتركين - مصر',
+    guestUser: 'منوّر البوابة',
+    signOut: 'خروج',
+    signIn: 'تسجيل الدخول',
+    openAccount: 'فتح حساب جديد',
+    brandTagline: 'بوابة المشتركين',
+    subStatusLabel: 'حالة اشتراكك',
+    manageAccountTitle: 'تعديل بياناتي',
   },
   packagesTab: {
-    badge: 'خطط ورعاية إكلينيكية متخصصة في مصر',
-    title: 'اختر باقة العلاج الأنسب لأهدافك الصحية',
-    desc: 'جميع باقاتنا تشمل إشرافاً طبياً مباشراً وتفصيلاً دقيقاً للاحتياجات الأيضية بأكلات البيت المصري بدون حرمان.',
-    activePlanPill: '✓ خطتك الحالية النشطة',
-    activePlanDefaultName: 'عضوية المتابعة الأساسية',
-    activePlanDefaultDesc: 'حسابك معتمد في قاعدة بيانات عيادات نيوتري شيفت بمصر.',
-    msgDoctor: 'مراسلة الطبيب المعالج',
+    badge: 'خطط ورعاية إكلينيكية متخصصة بأكلات البيت',
+    title: 'اختر الباقة الأنسب لهدفك وصحتك',
+    desc: 'كل باقاتنا معاها إشراف طبي مباشر من دكاترتنا، وتفصيل دقيق ليومك بأكلات البيت اللي بتحبها وبدون حرمان.',
+    activePlanPill: '✓ خطتك النشطة حالياً',
+    activePlanDefaultName: 'عضوية المتابعة وتظبيط المقاسات',
+    activePlanDefaultDesc: 'حسابك معتمد ومسجل في قاعدة بيانات عيادات نيوتري شيفت.',
+    msgDoctor: 'كلمنا وراسل الدكتور المعالج',
     manageUpgrade: 'ترقية الباقة وتجديد الاشتراك',
     choosePlan: 'اشترك الآن في الباقة',
-    starterName: 'باقة المتابعة الأساسية',
+    starterName: 'باقة المتابعة الأساسية وتظبيط المقاسات',
+    starterBadge: 'أكلات البيت وتظبيط اللبس',
+    starterSub: 'مخصصة للراغبين في تعديل أسلوب حياتهم وتظبيط مقاسات الخصر والبطن بدون حرمان.',
     starterPeriod: 'شهرياً',
-    starterFeature1: 'خطة تغذية علاجية مخصصة حسب تحاليلك بأكلات المطبخ المصري',
-    starterFeature2: 'متابعة أسبوعية دقيقة للوزن ومقاس الخصر عبر البوابة',
-    starterFeature3: 'الوصول الكامل لمكتبة الوصفات والأدلة المصرية',
-    starterFeature4: 'دعم واستفسارات أسبوعية عبر منصة المشتركين',
+    starterFeature1: 'خطة تغذية علاجية متفصلة على تحاليلك بأكلات المطبخ اللي بتحبها',
+    starterFeature2: 'متابعة أسبوعية دقيقة للوزن ومقاسات الوسط والبطن على البوابة',
+    starterFeature3: 'الوصول الكامل لمكتبة الوصفات والبدائل الذكية بأكلات البيت',
+    starterFeature4: 'دعم وإجابة استفساراتك الطبية من دكاترتنا خلال 48 ساعة',
+    starterWaText: 'أهلاً دكتور، حابب أستفسر وأشترك في "باقة المتابعة الأساسية" علشان أبدأ خطتي العلاجية.',
     vipName: 'باقة الرعاية الشاملة VIP 🌟',
-    vipBadge: 'الأكثر اختياراً بمصر',
+    vipBadge: 'الأكتر اختياراً ونتائج',
+    vipSub: 'مخصصة لكسر ثبات الميزان، علاج مقاومة الإنسولين، وتكيس المبايض بمتابعة دقيقة مع دكاترة العيادة.',
     vipPeriod: 'شهرياً',
-    vipFeature1: 'كل مزايا الباقة الأساسية',
-    vipFeature2: 'متابعة يومية مباشرة مع أطباء العيادة عبر واتساب',
-    vipFeature3: 'إعادة تصميم الخطة فوراً عند حدوث أي ثبات وزن أو عزومات',
-    vipFeature4: 'جلسة استشارة فيديو دورية نصف شهرية مع استشاري التغذية',
-    vipFeature5: 'تحليل دوري لنتائج فحص مقاومة الأنسولين والغدة والدهون',
-    vipFeature6: 'تحميل مجاني لجميع الأدلة الرقمية والكتب الإكلينيكية المصرية',
-    intensiveName: 'المعسكر الأيضي المكثف (90 يوماً)',
-    intensiveBadge: 'تحول جذري شامل',
-    intensivePeriod: 'لمدة 3 أشهر كاملة',
-    intensiveFeature1: 'برنامج مكثف لكسر مقاومة الأنسولين وتنشيط الحرق',
-    intensiveFeature2: 'جلسات فردية مع استشاري التغذية العلاجية طوال المعسكر',
-    intensiveFeature3: 'مراقبة مستمرة لمستويات سكر الدم والطاقة',
-    intensiveFeature4: 'ضمان التزام ومتابعة طبية دقيقة 7 أيام بالأسبوع',
+    vipFeature1: 'كل مميزات الباقة الأساسية مع فحص وتدقيق كامل لكل تحاليلك',
+    vipFeature2: 'متابعة يومية مباشرة مع دكاترة العيادة على واتساب مخصص ليك',
+    vipFeature3: 'تعديل فوري لنظامك مع عزومات البيت، الخروجات، والمناسبات',
+    vipFeature4: 'جلسة استشارة فيديو كل أسبوعين مع استشاري التغذية العلاجية',
+    vipFeature5: 'تحليل دوري لنتائج فحص مقاومة الإنسولين، الغدة، والدهون الثلاثية',
+    vipFeature6: 'تحميل فوري ومجاني لكل الأدلة الرقمية والكتب الإكلينيكية',
+    vipWaText: 'أهلاً دكتور، عايز أشترك في "باقة الرعاية الشاملة VIP" وأبدأ المتابعة المباشرة وتظبيط الخطة.',
+    intensiveName: 'معسكر الـ 90 يوم الأيضي المكثف',
+    intensiveBadge: 'تغيير جذري لمقاومة الإنسولين',
+    intensiveSub: 'بروتوكول طبي مكثف لكسر ثبات الوزن العنيد وإعادة ضبط الحرق وهرمونات الشبع.',
+    intensivePeriod: 'لمدة 3 شهور كاملة',
+    intensiveFeature1: 'تحديث أسبوعي مستمر لبروتوكول الأكل علشان تسرع حرق الدهون العنيدة',
+    intensiveFeature2: 'جلستان شهرياً مع استشاري التغذية المشرف على حالتك بالعيادة',
+    intensiveFeature3: 'متابعة مستمرة لمستويات سكر الدم والطاقة بدون أي هبوط أو دوخة',
+    intensiveFeature4: 'دعم طبي سريع ومباشر 7 أيام في الأسبوع بدون تأخير',
     intensiveFeature5: 'عضوية دائمة في مجتمع NutriShift النخبوي',
+    intensiveWaText: 'أهلاً دكتور، حابب أنضم لـ "معسكر الـ 90 يوم المكثف" لكسر ثبات الميزان وتظبيط الحرق.',
+    eliteName: 'باقة النخبة (VIP Elite Concierge)',
+    eliteBadge: 'رعاية يومية خاصة لرجال الأعمال',
+    eliteSub: 'إشراف يومي متكامل لرجال الأعمال وصعوبة الالتزام مع تنسيق كامل لجداول السفر والمطاعم.',
+    elitePeriod: 'شهرياً',
+    eliteFeature1: 'تنسيق خاص ومباشر مع استشاري العيادة عبر خط ساخن مخصص',
+    eliteFeature2: 'جلستان أسبوعياً لمتابعة وتعديل الخطة مع الفريق الطبي',
+    eliteFeature3: 'تنسيق يومي لوجبات الفنادق والمطاعم أثناء السفر والاجتماعات',
+    eliteFeature4: 'استجابة طارئة ودعم خلال ساعة واحدة على مدار اليوم',
+    eliteWaText: 'أهلاً دكتور، أود الاشتراك في باقة النخبة VIP Elite وتنسيق التواصل المباشر مع استشاري العيادة.',
+    popularTierTag: 'الخيار الأكتر طلباً بالعيادة ⭐',
+    tierMonthlySuffix: '/ شهرياً',
+    tierIncludesCare: '✓ شاملة المتابعة الطبية وتحديث الخطة بأكلات البيت',
+    btnSelectAndSubscribe: 'اختيار الخطة والاشتراك',
+    invoicesTitle: 'سجل الاشتراكات والفواتير المعتمدة',
+    invoicesDesc: 'فواتيرك الضريبية وإيصالات السداد الرسمية الصادرة باسمك من الإدارة المالية للعيادة.',
+    invoicesSyncBadge: 'مزامنة فورية مع الحسابات المعتمدة ✓',
+    currencyLabel: 'العملة:',
+    availablePlansBadge: 'خطط الرعاية الإكلينيكية المعتمدة',
+    availablePlansTitle: 'باقات المتابعة والعلاج المتاحة',
+    availablePlansDesc: 'اختر الخطة العلاجية الأنسب لأهدافك وابدأ المتابعة المباشرة مع دكاترة العيادة.',
   },
   productsTab: {
     title: 'مكتبة الأدلة الرقمية والكتب الإكلينيكية',
-    desc: 'أدلة علمية مبسطة أعدها فريق NutriShift الطبي لتساعدك على التطبيق العملي اليومي بأكلات البيت المصري.',
+    desc: 'أدلة علمية مبسطة أعدها فريق NutriShift الطبي علشان تساعدك على التطبيق العملي اليومي بأكلات البيت.',
     downloadGuide: 'تحميل وقراءة الدليل',
     pages: 'صفحة',
     rating: 'تقييم',
@@ -443,278 +760,460 @@ const egTranslations: PortalTranslations = {
     categoryProtocols: 'بروتوكولات علاجية',
     categoryApplied: 'أدلة تطبيقية',
     categorySupplements: 'المكملات والعقاقير',
-    guide1Title: 'دليل الوجبات المصرية الأيضية (50 وجبة مختارة للرجل المصري)',
-    guide1Desc: 'كتيب إكلينيكي مفصل بالجرامات والماكروز يضم أكلات البيت المصري المحبوبة بأسلوب علاجي يخفض مقاومة الأنسولين.',
-    guide2Title: 'بروتوكول عكس مقاومة الأنسولين والكبد الدهني',
-    guide2Desc: 'خارطة طريق طبية خطوة بخطوة لاستعادة حساسية الأنسولين بدون تجويع أو هبوط طاقة.',
-    guide3Title: 'دليل الصيام المتقطع الإكلينيكي وجداول الـ Meal Prep',
-    guide3Desc: 'كيف تختار نظام الصيام المناسب لروتين يومك مع جداول تسوق وتحضير وجبات اقتصادية وذكية بمصر.',
-    guide4Title: 'الدليل الصيدلاني للمكملات وفيتامينات الأيض بالصيدليات المصرية',
-    guide4Desc: 'المكملات التي تحتاجها فعلاً والبدائل الاقتصادية المتاحة محلياً لتوفير أموالك.',
-    badgeMostPopular: 'الأكثر تحميلاً بمصر',
+    saveText: 'خصم 80%',
+    bestsellerBadge: 'الكتيب الأكثر مبيعاً 📘',
+    viewDetailsBtn: 'شوف التفاصيل واطلب من الموقع 🌐',
+    chatOrderBtn: '💬 اطلب علطول وكلم الدكتور واتساب',
+    purchasedSectionTitle: '📁 كتبي وأدلتي المقتناة (جاهزة للتحميل)',
+    purchasedBadge: 'تم الشراء',
+    purchasedDesc: 'النسخة الرقمية الكاملة + ضمان الاسترداد والتحديثات المستمرة.',
+    openBookBtn: 'فتح الكتاب 📖',
+    emptyLibraryTitle: 'لم تقم باقتناء أي أدلة رقمية بعد',
+    emptyLibraryDesc: 'تصفح الأدلة والكتيبات الإكلينيكية المقترحة أدناه لاقتنائها والبدء في تطبيقها فوراً.',
+    browseStoreBtn: 'تصفح الأدلة المقترحة 🛒',
+    downloadOfflineBtn: 'تحميل نسخة أوفلاين 📥',
+    accessTypeIncluded: 'مشمول باشتراكك ✓',
+    upcomingBadge: 'قريباً في المتجر ⏳',
+    upcomingTitle: 'أدلة وكتب إكلينيكية هتنزل قريب',
+    upcomingDesc: 'دكاترتنا بيجهزوا أدلة ووصفات جديدة بأكلات البيت وحلول لمقاومة الإنسولين هتنزل قريب جداً.',
+    upcomingItem1Title: 'دليل مقاومة الإنسولين وتكيس المبايض بأكلات البيت',
+    upcomingItem1Desc: 'بروتوكول علاجي متكامل لتنظيم الهرمونات وتنشيط الحرق ومحاربة تكيسات المبايض بدون حرمان.',
+    upcomingItem1Features: [
+      'خطة وجبات مخصصة لتثبيت مستويات السكر والإنسولين في الدم',
+      'دليل المكملات الطبيعية والبدائل الاقتصادية المتاحة بالصيدليات',
+      'استراتيجيات الصيام المتقطع الذكي المناسب لهرمونات المرأة',
+    ],
+    upcomingItem2Title: 'موسوعة 100 وجبة صحية وسريعة ولذيذة',
+    upcomingItem2Desc: 'وصفات شهية بمكونات البيت وسعرات محسوبة بدقة بدون تعقيد أو تكلفة إضافية.',
+    upcomingItem2Features: [
+      '100 وصفة سهلة التحضير في أقل من 20 دقيقة بمكونات البيت',
+      'جدول السعرات والماكروز (بروتين، كارب، دهون) لكل وجبة',
+      'قسم مخصص للحلويات الصحية وبدائل الشوكولاتة بدون سكر',
+    ],
+    upcomingItem3Title: 'مفكرة تتبع العادات والمقاسات الأسبوعية',
+    upcomingItem3Desc: 'دفتر عملي تفاعلي لتوثيق مقاساتك الأسبوعية والتزامك بعادات الحرق الذكية.',
+    upcomingItem3Features: [
+      'جداول تفصيلية لتوثيق مقاسات الخصر والبطن والأرداف أسبوعياً',
+      'متتبع شرب الماء، النوم الجيد، والنشاط الحركي اليومي',
+      'نظام نقاط التحفيز النفسي لمنع الانتكاس والحفاظ على الشغف',
+    ],
+    notifyBtn: 'عرفني أول ما ينزل 🔔',
+    badgeMostPopular: 'الأكثر تحميلاً',
+    guide1Title: 'أسرار الوصول للوزن المثالي بدون دايت (أكلات البيت)',
+    guide1Sub: '49 سر وحيلة عملية للوصول لوزنك المثالي بدون دايت قاسي وبأكلات بيتك',
+    guide1Desc: 'كتيب إكلينيكي مفصل بالجرامات والماكروز يضم أكلات البيت المحبوبة بأسلوب علاجي يخفض مقاومة الإنسولين.',
+    guide1Type: 'الكتيب الأكتر مبيعاً 📘',
+    guide1Highlights: [
+      '49 سر وحيلة ذكية لضبط وزنك ومقاساتك بدون حرمان بأكلات البيت',
+      'معتمد ومراجع إكلينيكياً من أطباء واستشاريي نيوتري شيفت',
+      'بيشتغل على كل الموبايلات والتابلت والكمبيوتر في المتصفح',
+      'الملف هيفضل معاك مدى الحياة بدون أي اشتراك شهري',
+    ],
+    guide1WaText: 'أهلاً دكتور، حابب أطلب كتيب "أسرار الوصول للوزن المثالي بدون دايت".',
+    guide2Title: 'بروتوكول كسر ثبات الميزان وعلاج مقاومة الإنسولين',
+    guide2Sub: 'خارطة طريق طبية خطوة بخطوة لاستعادة حساسية الإنسولين بدون تجويع',
+    guide2Desc: 'خارطة طريق طبية خطوة بخطوة لاستعادة حساسية الإنسولين بدون تجويع أو هبوط طاقة.',
+    guide2Type: 'دليل علاجي تفاعلي (PDF)',
+    guide2Highlights: [
+      'دليل الـ 49 خطأ وبدائلها العملية لإنقاص الوزن وتظبيط المقاسات',
+      'حلول ذكية لكسر ثبات الميزان وإعادة تنشيط الحرق بدون حرمان',
+      'تحميل فوري مباشر وملكية دائمة للأبد على موبايلك',
+    ],
+    guide2WaText: 'أهلاً دكتور، حابب أطلب "بروتوكول كسر ثبات الميزان وعلاج مقاومة الإنسولين".',
+    guide3Title: 'الأداة السحرية للتحكم في الأكل العاطفي وعزومات الليل',
+    guide3Sub: 'مبنية على الإرشادات العالمية للجمعية البريطانية للتغذية (BDA)',
+    guide3Desc: 'طرق عملية وذكية للتعامل مع نوبات الجوع بالليل وعزومات البيت والأكل العاطفي بدون ما تبوظ الدايت.',
+    guide3Type: 'أداة تفاعلية وتطبيقية 📘',
+    guide3Highlights: [
+      'طرق واستراتيجيات عملية للتحكم في الجوع العاطفي ونوبات الليل',
+      'مبنية على توصيات الجمعية البريطانية للتغذية العلاجية (BDA)',
+      'أداة تفاعلية للموبايل + نسخة جاهزة للطباعة وتفريغ اليوميات',
+      'وصول دائم وتحديثات مجانية مستمرة بدون أي اشتراك',
+    ],
+    guide3WaText: 'أهلاً دكتور، حابب أطلب كتيب "الأداة السحرية للتحكم في الأكل العاطفي".',
+    guide4Title: 'الدليل الصيدلاني للمكملات وفيتامينات الأيض',
+    guide4Desc: 'المكملات التي تحتاجها فعلاً والبدائل الاقتصادية المتاحة محلياً لتوفير أموالك وتجنب المنتجات غير الفعالة.',
   },
   contactTab: {
-    title: 'التواصل المباشر مع عيادات مصر',
-    desc: 'فريقنا الطبي مستعد للإجابة على استفساراتك ومتابعة خطتك خطوة بخطوة.',
-    waTitle: 'واتساب عيادات مصر المباشر',
+    title: 'تواصل معانا',
+    desc: 'دكاترتنا مستعدين يجاوبوك على أي سؤال ويتابعوا خطتك خطوة بخطوة.',
+    waTitle: 'واتساب العيادة المباشر',
     waDesc: 'رد سريع وتواصل مباشر مع أطباء العيادة طوال ساعات العمل اليومية.',
-    waBtn: 'محادثة الطبيب عبر واتساب 🟢',
+    waBtn: 'محادثة الدكتور على الواتساب 🟢',
+    waContactMsg: 'أهلاً%20يا%20دكتور،%20أنا%20مشترك%20في%20بوابة%20نيوتري%20شيفت%20وعندي%20استفسار%20عن%20نظامي',
     tgTitle: 'بوت المتابعة عبر تيليجرام',
     tgDesc: 'تحديثات البروتوكول وتذكير القياسات الدورية والتنبيهات الطبية.',
     tgBtn: 'فتح بوت تيليجرام ✈️',
-    mailTitle: 'البريد الإلكتروني للعيادات',
+    mailTitle: 'البريد الإلكتروني للعيادة',
     mailDesc: 'لإرسال ملفات التحاليل المعملية والتقارير الطبية بصيغة PDF.',
     hoursTitle: 'ساعات العمل والدعم الطبي',
-    hoursDesc: 'يومياً من 10:00 صباحاً حتى 10:00 مساءً (بتوقيت القاهرة).',
+    hoursDesc: 'يومياً من 10:00 صباحاً حتى 10:00 مساءً (بتوقيت القاهرة ومكة).',
   },
   hubTab: {
-    ...saTranslations.hubTab,
-    welcomeSubtitle: 'ملخص مؤشراتك الحيوية وخطتك العلاجية النشطة اليوم بمصر',
-    statusActive: 'عضوية نشطة بمصر',
-    appointmentDateVal: 'الخميس القادم • الساعة 7:00 مساءً (بتوقيت القاهرة)',
-    guidesBoxSubtitle: 'كتيبات وقوائم طعام مصرية مخصصة لحالتك',
-    guideItem1Title: 'دليل الوجبات المصرية الأيضية (50 وجبة)',
-    guideItem1Desc: 'حسابات دقيقة للماكروز والمؤشر الجلايسيمي بأكلات البيت المصري',
+    heroBadgeOngoing: 'دكاترتك متابعينك خطوة بخطوة',
+    welcomePrefix: 'منوّر يا،',
+    welcomeSubtitle: 'ملخص مؤشراتك الحيوية وخطتك العلاجية النشطة اليوم',
+    heroPlanNotice: 'ميعاد مراجعة خطتك مع الدكتور بعد 3 أيام. سجّل ميزانك ومقاس بطنك ووسطك عشان نظبّطلك الأكل بأكلات البيت بدون حرمان.',
+    btnUpdateVitals: '⚖️ سجّل وزنك ومقاساتك',
+    btnViewProfile: '📁 افتح ملفك الطبي',
+    statLastWeight: 'آخر ميزان',
+    statKg: 'كجم',
+    statBmi: 'مؤشر الكتلة (BMI)',
+    statBmiDanger: 'سمنة مفرطة (درجة ثالثة)',
+    statusActive: 'عضوية نشطة (مصر)',
+    statusGuest: 'وضع المعاينة',
+    latestBmi: 'مؤشر كتلة الجسم (BMI)',
+    waistRatio: 'نسبة الخصر إلى الطول',
+    metabolicState: 'حالة الحرق والمرونة الأيضية',
+    viewFullProfile: 'عرض الملف وقياسات المتابعة ←',
+    recentPrescriptions: 'نظام أكلك وتوصيات الدكتور الأخيرة',
+    activeClinicalPlan: 'الخطة الغذائية الحالية',
+    cardWeightTitle: 'الوزن الحالي بالميزان',
+    cardWeightGoal: 'الهدف المستهدف:',
+    cardWaterTitle: 'شرب المية النهاردة',
+    cardWaterUnit: 'لتر',
+    cardWaterCupsSuffix: 'كوباية',
+    addCupBtn: '+كوباية (250ml)',
+    resetWaterBtn: 'تصفير',
+    cardCaloriesTitle: 'السعرات المستهدفة',
+    cardCaloriesUnit: 'سعرة / يوم',
+    cardProtein: 'بروتين:',
+    cardFat: 'دهون:',
+    cardCarb: 'كارب:',
+    cardMetabolicTitle: 'حالة الحرق والمرونة الأيضية',
+    cardMetabolicVal: 'حرقك شغال بكفاءة عالية',
+    cardFastingLabel: 'ساعات الصيام المتقطع:',
+    cardFastingVal: '16/8 ساعات',
+    appointmentTitle: 'ميعاد استشارتك الجاية مع الدكتور',
+    appointmentSubtitle: 'مراجعة تحاليل مقاومة الإنسولين ومعدل نزول الدهون',
+    doctorLabel: 'الطبيب المعالج:',
+    doctorVal: 'د. محمود & الفريق الإكلينيكي',
+    appointmentDateLabel: 'الميعاد:',
+    appointmentDateVal: 'الخميس القادم • الساعة 7:00 مساءً',
+    rescheduleBtn: 'تغيير الميعاد أو سؤال الدكتور مسبقاً',
+    guidesBoxTitle: 'الأدلة والوصفات المعتمدة ليك',
+    guidesBoxSubtitle: 'كتيبات وقوائم طعام مخصصة لحالتك بأكلات البيت بدون حرمان',
+    viewAllGuidesBtn: 'عرض الكل',
+    guideItem1Title: 'دليل الوجبات الأيضية (50 وجبة)',
+    guideItem1Desc: 'حسابات دقيقة للماكروز والمؤشر الجلايسيمي بأكلات البيت',
+    guideItem2Title: 'بروتوكول كسر ثبات الميزان وتنشيط الحرق الأيضي',
+    guideItem2Desc: 'إعادة ضبط هرمونات الليبتين والغدة الدرقية من غير جوع',
+    openBtn: 'فتح',
+    readBtn: 'قراءة',
+    cardProgressTitle: 'تطور مقاساتك ونزول الدهون',
+    metricWaistTitle: 'مقاس البطن والوسط',
+    metricWhtrTitle: 'نسبة مقاس وسطك لطولك (WHtR)',
+    metricMetabolicClassTitle: 'تقييم الحرق والدهون الحشوية',
+    metricMetabolicClassVal: 'مخاطر حشوية مرتفعة (Elevated Visceral Risk)',
+    btnViewFullHistory: 'شوف كل قياساتك وتطور وزنك ←',
+    cardEncyclopediaTitle: 'مقالات طبية تفيدك',
+    badgeNew: 'مهم تقراه',
+    articleFeaturedTitle: 'إزاي تتعامل مع عزومات البيت وتكسر ثبات الميزان؟',
+    articleFeaturedDesc: 'حلول ذكية تاكل بيها من أكل البيت مع العيلة وماتحسش بحرمان ولا وزنك يثبت.',
+    btnReadArticleMore: 'اقرأ المقال وباقي المواضيع ←',
+    cardSuggestedGuides: 'أدلة ووصفات مقترحة ليك',
+    guideFeaturedTitle: 'كتيب 49 سراً للوزن المثالي بدون دايت',
+    guideFeaturedPrice: '199 ج.م',
+    guideFeaturedDesc: 'أكتر كتيب مبيعاً لتعديل العادات وتظبيط المقاسات بدون أي حرمان.',
+    btnBrowseStore: 'شوف باقي الأدلة والكتيبات ←',
+    videoBadge: '#فيديو_دقيقة_مع_الدكتور',
+    videoTitle: 'بتجوع بالليل وعايز تاكل وماتلخبطش الدايت؟ الحل هنا',
+    videoDesc: 'فيديو قصير من دكاترة نيوتري شيفت هيقولك على حيل بسيطة تهدي بيها الجوع بليل من غير ما تبوظ خطتك.',
+    btnWatchMoreVideos: 'شوف باقي الفيديوهات في المكتبة ←',
   },
-  profileTab: baseProfileAr,
+  profileTab: {
+    title: 'ملفي الصحي وتطور مقاساتي',
+    desc: 'سجّل هنا كل أسبوع ميزانك ومحيط بطنك ووسطك وسكر الصايم عشان الدكتور يتابع كفاءة الحرق معاك خطوة بخطوة.',
+    formTitle: 'تسجيل مقاسات وميزان جديد',
+    weightLabel: 'الوزن بالميزان (كجم)*',
+    weightPh: 'مثال: 78.5',
+    waistLabel: 'محيط الوسط والبطن (سم)*',
+    waistPh: 'مثال: 88.0',
+    glucoseLabel: 'سكر الصايم (اختياري - mg/dL)',
+    glucosePh: 'مثال: 95',
+    notesLabel: 'ملاحظاتك وإحساسك الأسبوع ده',
+    notesPh: 'إيه أخبار الطاقة والشبع؟ لخبطت في أي أكل أو حسيت بصعوبة؟',
+    submitBtn: '💾 احفظ وابعت القياسات للدكتور',
+    successMsg: '✓ تمام! اتحفظت قياساتك ووصلت لسجلك الطبي في العيادة بنجاح.',
+    historyTitle: 'سجل القياسات والمتابعات السابقة',
+    thDate: 'التاريخ',
+    thWeight: 'الميزان (كجم)',
+    thWaist: 'الوسط (سم)',
+    thGlucose: 'السكر (mg/dL)',
+    thNotes: 'ملاحظات المتابعة',
+    defaultNote: 'تسجيل دوري عبر البوابة',
+    erpLabelId: 'رقم ملفك الطبي بالعيادة (ERP):',
+    erpLabelName: 'اسمك المسجل بالملف:',
+    erpLabelBlood: 'فصيلة الدم:',
+    erpLabelCountry: 'الدولة:',
+    erpLabelStatus: 'حالة المتابعة:',
+    filesSectionTitle: 'ملفات خطتي العلاجية المعتمدة',
+    filesUpdatedBadge: 'محدثة ومعتمدة من العيادة',
+    tabDietPlans: '🥗 خطط الأكل والدايت (Nutrition Plans)',
+    tabOtherFiles: '🧪 التحاليل والتقارير الطبية (Other Files)',
+    btnDownloadPlan: 'تحميل الخطة ⬇',
+    filesEmptyNotice: '📋 ملف خطتك الغذائية بيتراجع حالياً من دكاترتنا.. وهينزل هنا أول ما يعتمد فوراً.',
+    tableMeasurementsTitle: 'سجل الميزان والمقاسات الأسبوعية',
+    btnLogNewMeasurement: '+ تسجيل ميزان ومقاس جديد',
+    thUpperWaist: 'الوسط العلوي (سم)',
+    thLowerWaist: 'الوسط السفلي (سم)',
+    thBmi: 'مؤشر الكتلة (BMI)',
+    thAdherence: 'الالتزام',
+    adherenceLogged: 'مسجل ✓',
+  },
   topicsTab: {
-    ...saTranslations.topicsTab,
-    desc: 'مقالات وأبحاث طبية مدققة ومبسطة لمساعدتك في فهم لغة جسدك وإشاراته الأيضية بمصر.',
+    title: 'الموسوعة الطبية الإكلينيكية',
+    desc: 'مقالات وأبحاث طبية مدققة ومبسطة علشان تساعدك تفهم إشارات جسمك ومعدل حرقك.',
+    searchPh: 'ابحث في المواضيع، مثلاً: الإنسولين، الغدة، ثبات الوزن، أكل البيت...',
+    readMoreBtn: 'اقرأ المقال الطبي كامل ←',
+    articlesTitle: '📚 أحدث المقالات الطبية المنشورة',
+    articles: [
+      {
+        id: '1',
+        title: 'ليه حساب السعرات التقليدي بيفشل مع مقاومة الإنسولين؟',
+        excerpt: 'إزاي هرمونات الشبع وحرق الدهون بتتحكم في معدل الأيض والحرق بدون ما يفيدك تقليل الأكل والحرمان.',
+        readTime: '6 دقائق قراءة',
+        tag: 'مقاومة الإنسولين',
+        slug: '/insulin-resistance-calories-myth/',
+      },
+      {
+        id: '2',
+        title: 'إزاي تكسر ثبات الميزان والعزومات بدون ما تبوظ الدايت؟',
+        excerpt: 'الخطوات الطبية لإعادة تنشيط هرمون الليبتين والغدة الدرقية لما وزنك يثبت أكتر من أسبوعين.',
+        readTime: '8 دقائق قراءة',
+        tag: 'ثبات الوزن',
+        slug: '/weight-loss-plateau-protocol/',
+      },
+      {
+        id: '3',
+        title: 'دهون الكبد (NAFLD): إزاي تتخلص منها بأكلات البيت؟',
+        excerpt: 'أحدث التوصيات الطبية للتخلص من دهون الكبد الثلاثية وتحسين إنزيمات ALT و AST بأكل بيتك.',
+        readTime: '7 دقائق قراءة',
+        tag: 'صحة الكبد',
+        slug: '/fatty-liver-reversal-guide/',
+      },
+      {
+        id: '4',
+        title: 'التحاليل المهمة اللي لازم تعملها لو ماشي على نظام غذائي',
+        excerpt: 'فحوصات HOMA-IR ودهون الدم والغدة والحديد لتفصيل خطتك بدقة مع دكاترة العيادة.',
+        readTime: '5 دقائق قراءة',
+        tag: 'فحوصات وتحاليل',
+        slug: '/essential-metabolic-lab-tests/',
+      },
+    ],
   },
   authGate: {
-    ...saTranslations.authGate,
-    badge: 'بوابة المشتركين الرسمية - جمهورية مصر العربية',
+    badge: 'بوابة المشتركين الرسمية',
+    title: 'ادخل على ملفك وخطتك الغذائية',
+    desc: 'سجّل قياساتك وميزانك الأسبوعي، اتكلم مع دكاترة العيادة، وحمّل أدلة الأكل بدون حرمان.',
+    emailPlaceholder: 'اكتب بريدك الإلكتروني...',
+    sendLinkBtn: 'ابعت رابط الدخول السريع',
+    noAccount: 'لسة معندكش حساب؟',
+    createAccountBtn: 'افتح حساب جديد',
+    exploreDemoBtn: 'جرّب البوابة بنفسك (معاينة تجريبية)',
+    featuresDiagnosis: 'علاج السبب مش مجرد ورقة دايت',
+    featuresDiagnosisDesc: 'بنصلح لخبطة الهرمونات ومقاومة الإنسولين من الجذور بأكلات بيتك وبدون حرمان، مش بنجوعك وخلاص.',
+    btnPasswordOrGoogle: 'ادخل بكلمة السر أو حساب Google',
+    dividerOrMagicLink: 'أو ابعت رابط دخول سريع على إيميلك',
+    sendingText: 'ثواني وبنبعتلك...',
+    magicSuccessMsg: '✓ تمام! بعتنالك رابط الدخول السريع على إيميلك، افتح إيميلك دلوقتي واضغط عليه عشان تدخل علطول.',
+    quoteTitle: 'علاج السبب مش مجرد ورقة دايت',
+    quoteDesc: 'بنصلح لخبطة الهرمونات ومقاومة الإنسولين من الجذور بأكلات بيتك وبدون حرمان، مش بنجوعك وخلاص.',
+    quoteAuthor: '— دكاترة واستشاريي نيوتري شيفت',
   },
 };
 
+// ============================================================================
+// 3. UAE (ae) - Clean natural titles + UAE lifestyle & currency
+// ============================================================================
 const aeTranslations: PortalTranslations = {
   ...saTranslations,
   sidebar: {
     ...saTranslations.sidebar,
-    activeMember: 'عضوية نشطة (الإمارات)',
-    brandTagline: 'بوابة المشتركين - الإمارات',
-  },
-  packagesTab: {
-    ...saTranslations.packagesTab,
-    badge: 'خطط ورعاية إكلينيكية متقدمة بالإمارات',
-    desc: 'جميع باقاتنا تشمل إشرافاً طبياً مباشراً وتفصيلاً دقيقاً للاحتياجات الأيضية ونمط الحياة العصري بدولة الإمارات.',
-    activePlanDefaultDesc: 'حسابك معتمد في قاعدة بيانات عيادات نيوتري شيفت بدولة الإمارات.',
-    starterFeature1: 'خطة تغذية علاجية مخصصة حسب تحاليلك وأسلوب حياتك بالإمارات',
-    starterFeature3: 'الوصول لقوائم التسوق بالأغذية والبدائل بالماركت الإماراتي',
-    vipBadge: 'الأكثر اختياراً بالإمارات',
-  },
-  productsTab: {
-    ...saTranslations.productsTab,
-    desc: 'أدلة إكلينيكية أعدها فريق NutriShift الطبي لتساعدك على التطبيق العملي اليومي بدولة الإمارات.',
-    guide1Title: 'دليل المائدة الخليجية والإماراتية المتوازنة (50 وجبة علاجية)',
-    guide4Title: 'الدليل الصيدلاني للمكملات وفيتامينات الأيض بالصيدليات الإماراتية',
-    badgeMostPopular: 'الأكثر تحميلاً بالإمارات',
-  },
-  contactTab: {
-    ...saTranslations.contactTab,
-    title: 'التواصل المباشر مع عيادات الإمارات',
-    waTitle: 'واتساب عيادات الإمارات المباشر',
-    hoursDesc: 'يومياً من 11:00 صباحاً حتى 11:00 مساءً (بتوقيت دولة الإمارات).',
-  },
-  hubTab: {
-    ...saTranslations.hubTab,
-    welcomeSubtitle: 'ملخص مؤشراتك الحيوية وخطتك العلاجية النشطة اليوم بالإمارات',
-    statusActive: 'عضوية نشطة بالإمارات',
-    appointmentDateVal: 'الخميس القادم • الساعة 9:00 مساءً (بتوقيت الإمارات)',
-    guidesBoxSubtitle: 'كتيبات وقوائم طعام إماراتية وخليجية مخصصة لحالتك',
-    guideItem1Title: 'دليل المائدة الخليجية والإماراتية المتوازنة',
-  },
-  profileTab: baseProfileAr,
-  topicsTab: saTranslations.topicsTab,
-  authGate: {
-    ...saTranslations.authGate,
-    badge: 'بوابة المشتركين الرسمية - دولة الإمارات العربية المتحدة',
-  },
-};
-
-const arTranslations: PortalTranslations = {
-  sidebar: {
-    hub: 'لوحة التحكم (الملخص)',
-    profile: 'ملفي وتقدمي',
+    hub: 'لوحة التحكم',
+    profile: 'الملف الطبي',
     packages: 'الاشتراكات',
-    products: 'المتجر',
-    topics: 'الموضوعات الطبية',
-    contact: 'تواصل معنا',
-    demoMode: 'وضع المعاينة (Demo Mode)',
-    demoExit: 'خروج',
-    hello: 'مرحباً،',
-    activeMember: 'عضوية نشطة (دولياً)',
-    guestUser: 'زائر محترم',
-    signOut: 'تسجيل الخروج',
-    signIn: 'تسجيل الدخول',
-    openAccount: 'فتح حساب جديد',
+    products: 'الكتب و المنتجات',
+    topics: 'المقالات الطبية',
+    activeMember: 'عضوية نشطة (الإمارات)',
     brandTagline: 'بوابة المشتركين',
   },
   packagesTab: {
-    badge: 'خطط ورعاية إكلينيكية دولية متخصصة',
-    title: 'اختر باقة العلاج الأنسب لأهدافك الصحية',
-    desc: 'جميع باقاتنا تشمل إشرافاً طبياً مباشراً وتفصيلاً دقيقاً للاحتياجات الأيضية الفردية (الدفع بالدولار الأمريكي USD).',
-    activePlanPill: '✓ خطتك الحالية النشطة',
-    activePlanDefaultName: 'عضوية المتابعة الأساسية',
-    activePlanDefaultDesc: 'حسابك معتمد في قاعدة بيانات عيادات نيوتري شيفت الدولية.',
-    msgDoctor: 'مراسلة الطبيب المعالج',
-    manageUpgrade: 'ترقية الباقة وتجديد الاشتراك',
-    choosePlan: 'اشترك الآن في الباقة (USD)',
+    ...saTranslations.packagesTab,
+    badge: 'خطط ورعاية إكلينيكية متقدمة',
+    desc: 'جميع باقاتنا تشمل إشرافاً طبياً مباشراً وتفصيلاً دقيقاً للاحتياجات الأيضية ونمط الحياة العصري والخيارات المتوفرة بالماركت.',
+    activePlanDefaultName: 'عضوية الرعاية الإكلينيكية',
+    activePlanDefaultDesc: 'حسابك معتمد في قاعدة بيانات عيادات نيوتري شيفت.',
     starterName: 'باقة المتابعة الأساسية',
-    starterPeriod: 'شهرياً',
-    starterFeature1: 'خطة تغذية علاجية مخصصة حسب تحاليلك ونمط حياتك',
-    starterFeature2: 'متابعة أسبوعية دقيقة للوزن ومقاس الخصر عبر البوابة',
-    starterFeature3: 'الوصول الكامل لمكتبة الوصفات والأدلة الرقمية الدولية',
-    starterFeature4: 'دعم واستفسارات أسبوعية عبر منصة المشتركين',
-    vipName: 'باقة الرعاية الشاملة VIP 🌟',
-    vipBadge: 'الأكثر اختياراً ونتائج',
-    vipPeriod: 'شهرياً',
-    vipFeature1: 'كل مزايا الباقة الأساسية',
-    vipFeature2: 'متابعة يومية مباشرة مع أطباء العيادة عبر واتساب',
-    vipFeature3: 'إعادة تصميم الخطة فوراً عند حدوث أي ثبات وزن أو سفر',
-    vipFeature4: 'جلسة استشارة فيديو دورية نصف شهرية مع استشاري التغذية',
-    vipFeature5: 'تحليل دوري لنتائج فحص مقاومة الأنسولين والغدة والدهون',
-    vipFeature6: 'تحميل مجاني لجميع الأدلة الرقمية والكتب الإكلينيكية',
-    intensiveName: 'المعسكر الأيضي المكثف (90 يوماً)',
+    starterFeature1: 'خطة تغذية علاجية مخصصة حسب تحاليلك وأسلوب حياتك',
+    starterFeature3: 'الوصول لقوائم التسوق بالأغذية والبدائل بالماركت',
+    starterWaText: 'مرحباً دكتور، أود الاستفسار والاشتراك في الباقة الأساسية للبدء بخطتي.',
+    vipBadge: 'الأكثر اختياراً',
+    vipFeature3: 'تعديل فوري للبروتوكول عند المناسبات أو السفر وخيارات المطاعم',
+    vipWaText: 'مرحباً دكتور، أود الاشتراك في باقة الرعاية الشاملة VIP وتنسيق المتابعة.',
     intensiveBadge: 'تحول جذري شامل',
-    intensivePeriod: 'لمدة 3 أشهر كاملة',
-    intensiveFeature1: 'برنامج مكثف لكسر مقاومة الأنسولين وتنشيط الحرق الأيضي',
-    intensiveFeature2: 'جلسات فردية مع استشاري التغذية العلاجية طوال المعسكر',
-    intensiveFeature3: 'مراقبة مستمرة لمستويات سكر الدم والطاقة',
-    intensiveFeature4: 'ضمان التزام ومتابعة طبية دقيقة 7 أيام بالأسبوع',
-    intensiveFeature5: 'عضوية دائمة في مجتمع NutriShift النخبوي',
+    intensiveWaText: 'مرحباً دكتور، أود تفعيل المعسكر الأيضي المكثف لكسر ثبات الوزن.',
+    eliteBadge: 'رعاية تنفيذية لرجال الأعمال',
+    eliteWaText: 'مرحباً دكتور، أود الاشتراك بباقة النخبة VIP Elite وتنسيق الرعاية التنفيذية.',
+    invoicesDesc: 'الفواتير الضريبية وإيصالات السداد الرسمية المعتمدة الصادرة باسمك من الإدارة المالية.',
+    availablePlansBadge: 'خطط الرعاية الإكلينيكية المعتمدة',
+    availablePlansTitle: 'باقات المتابعة والعلاج المتاحة',
   },
   productsTab: {
-    title: 'مكتبة الأدلة الرقمية والكتب الإكلينيكية',
-    desc: 'أدلة علمية مبسطة أعدها فريق NutriShift الطبي لتساعدك على التطبيق العملي اليومي لنمط حياتك الصحي.',
-    downloadGuide: 'تحميل وقراءة الدليل',
-    pages: 'صفحة',
-    rating: 'تقييم',
-    categoryClinical: 'أدلة إكلينيكية',
-    categoryProtocols: 'بروتوكولات علاجية',
-    categoryApplied: 'أدلة تطبيقية',
-    categorySupplements: 'المكملات والعقاقير',
-    guide1Title: 'دليل الوجبات الأيضية المتوازنة (50 وجبة علاجية مختارة)',
-    guide1Desc: 'كتيب إكلينيكي مفصل بالجرامات والماكروز يضم أكلات عربية محبوبة بأسلوب علاجي يخفض مقاومة الأنسولين.',
-    guide2Title: 'بروتوكول عكس مقاومة الأنسولين والكبد الدهني',
-    guide2Desc: 'خارطة طريق طبية خطوة بخطوة لاستعادة حساسية الأنسولين بدون تجويع أو هبوط طاقة.',
-    guide3Title: 'دليل الصيام المتقطع الإكلينيكي وجداول الـ Meal Prep',
-    guide3Desc: 'كيف تختار نظام الصيام المناسب لنمط حياتك مع جداول تسوق وتحضير وجبات ذكية.',
-    guide4Title: 'الدليل الصيدلاني للمكملات الغذائية وفيتامينات الأيض',
-    guide4Desc: 'المكملات التي تحتاجها فعلاً والجرعات المثبتة علمياً لتوفير أموالك وتجنب المنتجات غير الفعالة.',
+    ...saTranslations.productsTab,
+    desc: 'أدلة إكلينيكية أعدها فريق NutriShift الطبي لتساعدك على التطبيق العملي اليومي.',
+    guide1Title: 'دليل المائدة الخليجية المتوازنة (50 وجبة علاجية)',
+    guide4Title: 'الدليل الصيدلاني للمكملات وفيتامينات الأيض',
     badgeMostPopular: 'الأكثر تحميلاً',
+    bestsellerBadge: 'الكتيب الأكثر طلباً 📘',
+    upcomingTitle: 'إصدارات وأدلة رقمية قادمة',
+    upcomingDesc: 'يعمل فريقنا الطبي على إعداد أدلة علاجية وقوائم مبتكرة تناسب نمط الحياة العصري.',
   },
   contactTab: {
-    title: 'التواصل المباشر مع العيادات',
+    ...saTranslations.contactTab,
+    title: 'تواصل معنا',
+    desc: 'فريقنا الطبي مستعد للإجابة على استفساراتك ومتابعة خطتك خطوة بخطوة.',
+    waTitle: 'واتساب العيادة المباشر',
+    waContactMsg: 'مرحباً%20دكتور،%20مشترك%20ببوابة%20نيوتري%20شيفت%20وعندي%20سؤال%20بخصوص%20الخطة',
+    hoursDesc: 'يومياً من 11:00 صباحاً حتى 11:00 مساءً (بتوقيت الخليج).',
+  },
+  hubTab: {
+    ...saTranslations.hubTab,
+    heroBadgeOngoing: 'المتابعة الطبية مستمرة',
+    welcomeSubtitle: 'ملخص مؤشراتك الحيوية وخطتك العلاجية النشطة اليوم',
+    heroPlanNotice: 'تحديث خطتك العلاجية القادم خلال 3 أيام. نرجو تحديث قياساتك الأسبوعية لتنسيق وجباتك حسب خيارات الماركت.',
+    statusActive: 'عضوية نشطة (الإمارات)',
+    appointmentDateVal: 'الخميس القادم • الساعة 9:00 مساءً',
+    guidesBoxSubtitle: 'كتيبات وقوائم طعام علاجية مخصصة لحالتك',
+    guideItem1Title: 'دليل المائدة المتوازنة',
+    cardSuggestedGuides: 'أدلة وقوائم مختارة',
+    guideFeaturedPrice: '15 د.إ',
+  },
+  profileTab: {
+    ...saTranslations.profileTab,
+    desc: 'سجّل أسبوعياً قياسات الوزن ومحيط الخصر وسكر الصائم لمتابعة كفاءة الحرق ومقاومة الأنسولين.',
+    filesUpdatedBadge: 'محدثة ومعتمدة من العيادة',
+  },
+  topicsTab: {
+    ...saTranslations.topicsTab,
+    title: 'الموسوعة الطبية الإكلينيكية',
+    desc: 'مقالات وأبحاث طبية مدققة ومبسطة لمساعدتك في فهم لغة جسدك وإشاراته الأيضية.',
+    articlesTitle: '📚 أحدث المقالات الإكلينيكية المنشورة',
+  },
+  authGate: {
+    ...saTranslations.authGate,
+    badge: 'بوابة المشتركين الرسمية',
+    quoteAuthor: '— الفريق الطبي لعيادات نيوتري شيفت',
+  },
+};
+
+// ============================================================================
+// 4. INTERNATIONAL ARABIC (ar) - Modern Standard Arabic
+// ============================================================================
+const arTranslations: PortalTranslations = {
+  ...saTranslations,
+  sidebar: {
+    ...saTranslations.sidebar,
+    hello: 'مرحباً،',
+    activeMember: 'عضوية نشطة (دولياً)',
+    brandTagline: 'بوابة المشتركين الدولية',
+    subStatusLabel: 'حالة الاشتراك',
+  },
+  packagesTab: {
+    ...saTranslations.packagesTab,
+    badge: 'خطط ورعاية إكلينيكية دولية متخصصة',
+    desc: 'جميع باقاتنا تشمل إشرافاً طبياً مباشراً وتفصيلاً دقيقاً للاحتياجات الأيضية الفردية (الدفع بالدولار الأمريكي USD).',
+    activePlanDefaultName: 'عضوية الرعاية الإكلينيكية الدولية',
+    activePlanDefaultDesc: 'حسابك معتمد في قاعدة بيانات عيادات نيوتري شيفت الدولية.',
+    starterName: 'باقة المتابعة الأساسية (USD)',
+    starterFeature1: 'خطة تغذية علاجية مخصصة حسب تحاليلك ونمط حياتك الشخصي',
+    starterFeature3: 'الوصول الكامل لمكتبة الوصفات والأدلة الرقمية الدولية',
+    starterWaText: 'مرحباً دكتور، أود الاستفسار والاشتراك في باقة المتابعة الأساسية للبدء في خطتي العلاجية.',
+    vipBadge: 'الأكثر اختياراً ونتائج',
+    vipFeature3: 'إعادة تصميم الخطة فوراً عند حدوث أي ثبات وزن أو سفر أو مناسبات',
+    vipFeature6: 'تحميل مجاني لجميع الأدلة الرقمية والكتب الإكلينيكية الدولية',
+    vipWaText: 'مرحباً دكتور، أود الاستفسار والاشتراك في باقة الرعاية الشاملة VIP والبدء في الخطة.',
+    intensiveBadge: 'تحول جذري شامل',
+    intensiveWaText: 'مرحباً دكتور، أود تفعيل الاشتراك في المعسكر الأيضي المكثف لكسر ثبات الوزن.',
+    eliteWaText: 'مرحباً دكتور، أود الاشتراك في باقة النخبة VIP Elite الدولية وتنسيق الرعاية الإكلينيكية.',
+    invoicesDesc: 'الفواتير الضريبية وإيصالات السداد الرسمية الصادرة باسمك من الإدارة المالية الدولية.',
+    availablePlansBadge: 'خطط الرعاية الإكلينيكية المعتمدة دولياً',
+    availablePlansTitle: 'باقات المتابعة والعلاج المتاحة (الدفع بالدولار USD)',
+  },
+  productsTab: {
+    ...saTranslations.productsTab,
+    desc: 'أدلة علمية مبسطة أعدها فريق NutriShift الطبي لتساعدك على التطبيق العملي اليومي لنمط حياتك الصحي.',
+    guide1Title: 'دليل الوجبات الأيضية المتوازنة (50 وجبة علاجية مختارة)',
+    guide1Sub: '49 سراً وحيلة عملية للوصول لوزنك المثالي بدون دايت وحرمان',
+    guide1Desc: 'كتيب إكلينيكي مفصل بالجرامات والماكروز يضم أكلات صحية محبوبة بأسلوب علاجي يخفض مقاومة الأنسولين.',
+    guide4Title: 'الدليل الصيدلاني للمكملات الغذائية وفيتامينات الأيض',
+    badgeMostPopular: 'الأكثر تحميلاً',
+    bestsellerBadge: 'الكتيب الأكثر مبيعاً 📘',
+    upcomingTitle: 'إصدارات وأدلة رقمية قادمة',
+    upcomingDesc: 'فريقنا الطبي يعمل باستمرار على إعداد وتدقيق أدلة علاجية وقوائم مبتكرة لدعم صحتك.',
+  },
+  contactTab: {
+    ...saTranslations.contactTab,
+    title: 'تواصل معنا',
     desc: 'فريقنا الطبي متاح لخدمتك ومتابعة خطتك أينما كنت حول العالم.',
     waTitle: 'واتساب الدعم الطبي الدولي',
-    waDesc: 'رد سريع وتواصل مباشر مع أطباء العيادة طوال ساعات العمل اليومية.',
-    waBtn: 'محادثة الطبيب عبر واتساب 🟢',
-    tgTitle: 'بوت المتابعة عبر تيليجرام',
-    tgDesc: 'تحديثات البروتوكول وتذكير القياسات الدورية والتنبيهات الطبية.',
-    tgBtn: 'فتح بوت تيليجرام ✈️',
-    mailTitle: 'البريد الإلكتروني للعيادات',
-    mailDesc: 'لإرسال ملفات التحاليل المعملية والتقارير الطبية بصيغة PDF.',
-    hoursTitle: 'ساعات العمل والدعم الطبي',
+    waContactMsg: 'مرحباً%20دكتور،%20أنا%20مشترك%20في%20بوابة%20نيوتري%20شيفت%20وأحتاج%20استشارة%20بخصوص%20خطتي',
     hoursDesc: 'يومياً من 10:00 صباحاً حتى 10:00 مساءً (بتوقيت مكة والقاهرة).',
   },
   hubTab: {
     ...saTranslations.hubTab,
+    heroBadgeOngoing: 'المتابعة الطبية الإكلينيكية مستمرة',
+    welcomePrefix: 'أهلاً بك،',
     welcomeSubtitle: 'ملخص مؤشراتك الحيوية وخطتك العلاجية النشطة اليوم',
+    heroPlanNotice: 'تحديث خطتك العلاجية القادم خلال 3 أيام. نرجو تحديث قياساتك الأسبوعية لضمان دقة التعديلات الطبية وتنسيق الجرعات الغذائية.',
     statusActive: 'عضوية نشطة (دولياً)',
-    appointmentDateVal: 'الخميس القادم • الساعة 8:00 مساءً (توقيت مكة)',
+    appointmentDateVal: 'الخميس القادم • الساعة 8:00 مساءً (بتوقيت مكة والقاهرة)',
+    guidesBoxSubtitle: 'كتيبات وقوائم طعام علاجية مخصصة لحالتك',
+    guideItem1Title: 'دليل الوجبات الأيضية المتوازنة (50 وجبة)',
+    cardSuggestedGuides: 'أدلة مقترحة لكِ',
+    guideFeaturedPrice: '$15',
   },
-  profileTab: baseProfileAr,
-  topicsTab: saTranslations.topicsTab,
+  profileTab: {
+    ...saTranslations.profileTab,
+    desc: 'سجّل أسبوعياً قياسات الوزن ومحيط الخصر وسكر الصائم لمتابعة كفاءة الحرق ومقاومة الأنسولين.',
+    filesUpdatedBadge: 'محدثة ومعتمدة من العيادات الدولية',
+  },
+  topicsTab: {
+    ...saTranslations.topicsTab,
+    title: 'الموسوعة الطبية الإكلينيكية',
+    desc: 'مقالات وأبحاث طبية مدققة ومبسطة لمساعدتك في فهم لغة جسدك وإشاراته الأيضية.',
+    articlesTitle: '📚 أحدث المقالات الإكلينيكية المنشورة',
+  },
   authGate: {
+    ...saTranslations.authGate,
     badge: 'بوابة المشتركين الرسمية - التغذية العلاجية وإعادة التوازن الأيضي',
-    title: 'سجّل دخولك للوصول إلى خطتك العلاجية',
     desc: 'متابعة قياساتك الأسبوعية، التواصل المباشر مع أطبائك، والوصول الفوري لكافة أدلة التغذية العلاجية.',
-    emailPlaceholder: 'أدخل بريدك الإلكتروني...',
-    sendLinkBtn: 'إرسال رابط الدخول السريع',
-    noAccount: 'ليس لديك حساب بعد؟',
-    createAccountBtn: 'فتح حساب جديد',
-    exploreDemoBtn: 'استكشاف واجهة المشترك (وضع المعاينة)',
-    featuresDiagnosis: 'التشخيص أولاً',
-    featuresDiagnosisDesc: 'نعالج الجذور الهرمونية والأيضية ولا نكتفي بالأعراض السطحية.',
+    quoteAuthor: '— الفريق الطبي لعيادات نيوتري شيفت الدولية',
   },
 };
 
-const enTopicArticles: PortalTopicArticle[] = [
-  {
-    id: '1',
-    title: 'Why Traditional Calorie Counting Fails with Insulin Resistance',
-    excerpt: 'How satiety hormones and metabolic adaptations dictate basal metabolic rate (BMR) regardless of arithmetic deficits.',
-    readTime: '6 min read',
-    tag: 'Insulin Resistance',
-    slug: '/insulin-resistance-calories-myth/',
-  },
-  {
-    id: '2',
-    title: 'Clinical Protocol for Managing Weight Loss Plateaus',
-    excerpt: 'Evidence-based strategies to reset leptin sensitivity and thyroid feedback loops when weight remains stagnant for >2 weeks.',
-    readTime: '8 min read',
-    tag: 'Weight Plateau',
-    slug: '/weight-loss-plateau-protocol/',
-  },
-  {
-    id: '3',
-    title: 'Non-Alcoholic Fatty Liver Disease (NAFLD): How to Reverse It',
-    excerpt: 'Latest clinical dietary guidelines for clearing hepatic triglycerides and normalizing liver enzymes (ALT & AST).',
-    readTime: '7 min read',
-    tag: 'Liver Health',
-    slug: '/fatty-liver-reversal-guide/',
-  },
-  {
-    id: '4',
-    title: 'Essential Periodic Lab Panels for Clinical Nutrition Patients',
-    excerpt: 'Comprehensive panel checklist (HOMA-IR, Lipid Profile, TSH, Ferritin) for precise clinical customization.',
-    readTime: '5 min read',
-    tag: 'Lab Panels',
-    slug: '/essential-metabolic-lab-tests/',
-  },
-];
-
-const enProfileTranslations = {
-  title: 'My Health File & Biometric Tracking',
-  desc: 'Log weekly weight, waist circumference, and fasting glucose to monitor metabolic efficiency and insulin sensitivity.',
-  formTitle: 'Log New Measurement',
-  weightLabel: 'Weight in Kilograms (kg)*',
-  weightPh: 'e.g. 78.5',
-  waistLabel: 'Waist Circumference (cm)*',
-  waistPh: 'e.g. 88.0',
-  glucoseLabel: 'Fasting Glucose (optional - mg/dL)',
-  glucosePh: 'e.g. 95',
-  notesLabel: 'Weekly Notes & Adherence',
-  notesPh: 'How were your energy and hunger levels? Any challenges faced?',
-  submitBtn: '💾 Save & Submit to Clinic Record',
-  successMsg: '✓ Measurements saved and submitted to your clinic medical record successfully!',
-  historyTitle: 'Historical Measurement Log',
-  thDate: 'Date',
-  thWeight: 'Weight (kg)',
-  thWaist: 'Waist (cm)',
-  thGlucose: 'Glucose (mg/dL)',
-  thNotes: 'Clinical Follow-up Notes',
-  defaultNote: 'Periodic portal log',
-};
-
+// ============================================================================
+// 5. ENGLISH (en) - Comprehensive idiomatic clinical care terminology
+// ============================================================================
 const enTranslations: PortalTranslations = {
   sidebar: {
     hub: 'Dashboard (Summary)',
-    profile: 'My File & Progress',
-    packages: 'Packages & Plans',
-    products: 'Digital Store',
+    profile: 'My File & Measurements',
+    packages: 'Care Plans & Pricing',
+    products: 'Clinical Store',
     topics: 'Medical Topics',
     contact: 'Contact Clinic',
     demoMode: 'Demo Preview Mode',
     demoExit: 'Exit Demo',
-    hello: 'Hello,',
+    hello: 'Welcome,',
     activeMember: 'Active Member (International)',
     guestUser: 'Valued Guest',
     signOut: 'Sign Out',
     signIn: 'Sign In',
     openAccount: 'Create New Account',
     brandTagline: 'Member Portal',
+    subStatusLabel: 'Subscription Status',
+    manageAccountTitle: 'Manage My Account',
   },
   packagesTab: {
     badge: 'Personalized Clinical Care Plans',
@@ -727,28 +1226,55 @@ const enTranslations: PortalTranslations = {
     manageUpgrade: 'Manage Subscription & Upgrade',
     choosePlan: 'Subscribe to Plan (USD)',
     starterName: 'Essential Care Plan',
+    starterBadge: 'Lifestyle & Steady Toning',
+    starterSub: 'Tailored for sustainable lifestyle shift and body recomposition without deprivation.',
     starterPeriod: 'monthly',
-    starterFeature1: 'Therapeutic nutritional plan tailored to your laboratory markers',
-    starterFeature2: 'Weekly weight and waist monitoring via the portal',
-    starterFeature3: 'Full access to clinical guides and curated international recipes',
-    starterFeature4: 'Weekly clinical support and Q&A via member platform',
+    starterFeature1: 'Therapeutic nutritional plan tailored to your laboratory markers and daily routine',
+    starterFeature2: 'Weekly weight and waist circumference monitoring via member portal',
+    starterFeature3: 'Full access to clinical guides and curated international recipe libraries',
+    starterFeature4: 'Weekly clinical support and Q&A via member platform with attending physicians',
+    starterWaText: 'Hello doctor, I would like to inquire about subscribing to the Starter Care Plan.',
     vipName: 'VIP Comprehensive Care Plan 🌟',
     vipBadge: 'Most Popular & Best Outcomes',
+    vipSub: 'Dedicated for insulin resistance, thyroid sluggishness, and PCOS with close physician oversight.',
     vipPeriod: 'monthly',
-    vipFeature1: 'All Essential Plan benefits included',
+    vipFeature1: 'All Essential Plan benefits included with comprehensive lab review',
     vipFeature2: 'Daily direct access to clinic physicians via dedicated WhatsApp',
-    vipFeature3: 'Immediate protocol adjustments for travel, events, or plateau phases',
-    vipFeature4: 'Bi-weekly dedicated 1-on-1 video clinical consultation',
-    vipFeature5: 'Ongoing evaluation of insulin resistance, lipid panels, and thyroid',
+    vipFeature3: 'Immediate protocol adjustments for travel, events, or weight plateau phases',
+    vipFeature4: 'Bi-weekly dedicated 1-on-1 video clinical consultation with your specialist',
+    vipFeature5: 'Ongoing evaluation of insulin resistance, lipid panels, and thyroid hormones',
     vipFeature6: 'Complimentary downloads of all clinical e-books and handbooks',
+    vipWaText: 'Hello doctor, I would like to subscribe to the VIP Comprehensive Care Plan and schedule my initial clinical evaluation.',
     intensiveName: 'Intensive Metabolic Camp (90 Days)',
     intensiveBadge: 'Complete Transformation',
+    intensiveSub: 'Intensive clinical protocol to reverse insulin resistance, break stubborn plateaus, and cement lasting metabolic habits.',
     intensivePeriod: 'for 3 full months',
-    intensiveFeature1: 'Intensive protocol to reverse insulin resistance and reset metabolism',
-    intensiveFeature2: 'Continuous 1-on-1 supervision by clinical nutrition consultants',
-    intensiveFeature3: 'Continuous glycemic and energetic biometric tracking',
-    intensiveFeature4: 'Dedicated clinical support 7 days a week',
+    intensiveFeature1: 'Continuous weekly protocol updates to accelerate visceral fat reduction',
+    intensiveFeature2: 'Two monthly 1-on-1 consultations with the supervising clinical nutritionist',
+    intensiveFeature3: 'Continuous glycemic and energetic biometric tracking without crashes',
+    intensiveFeature4: 'Dedicated clinical support 7 days a week with prompt response',
     intensiveFeature5: 'Lifetime membership in elite NutriShift alumni community',
+    intensiveWaText: 'Hello doctor, I would like to enroll in the 90-Day Intensive Metabolic Camp to break my weight plateau.',
+    eliteName: 'VIP Elite Concierge',
+    eliteBadge: 'Daily Executive Care',
+    eliteSub: 'Comprehensive daily supervision for busy executives and frequent travel schedules.',
+    elitePeriod: 'monthly',
+    eliteFeature1: 'Direct private physician hotline access with priority turnaround',
+    eliteFeature2: 'Bi-weekly clinical reviews and immediate adaptive protocol changes',
+    eliteFeature3: 'Daily hotel and restaurant menu curation during travel and business dinners',
+    eliteFeature4: 'Emergency response and medical guidance within 1 hour 24/7',
+    eliteWaText: 'Hello doctor, I would like to activate the VIP Elite Concierge Care package.',
+    popularTierTag: 'Most Popular Clinical Option ⭐',
+    tierMonthlySuffix: '/ month',
+    tierIncludesCare: '✓ Full medical supervision and ongoing plan customization',
+    btnSelectAndSubscribe: 'Select Plan & Subscribe',
+    invoicesTitle: 'Subscriptions & Certified Invoices',
+    invoicesDesc: 'Official certified tax invoices and payment receipts issued in your name by NutriShift finance department.',
+    invoicesSyncBadge: 'Realtime Sync with Clinic Accounting ✓',
+    currencyLabel: 'Currency:',
+    availablePlansBadge: 'Verified Clinical Care Plans',
+    availablePlansTitle: 'Available Care Plans & Memberships',
+    availablePlansDesc: 'Choose the optimal clinical plan for your health objectives and start working directly with clinic physicians.',
   },
   productsTab: {
     title: 'Digital Library & Clinical Guides',
@@ -760,22 +1286,87 @@ const enTranslations: PortalTranslations = {
     categoryProtocols: 'Therapeutic Protocols',
     categoryApplied: 'Practical Execution',
     categorySupplements: 'Supplements & Bioactive Agents',
-    guide1Title: 'Clinical Metabolic Nutrition Guide (50 Selected Therapeutic Dishes)',
+    saveText: 'Save 80%',
+    bestsellerBadge: 'Bestseller Handbook 📘',
+    viewDetailsBtn: 'View Details & Order on Official Site 🌐',
+    chatOrderBtn: '💬 Instant Order via Physician WhatsApp',
+    purchasedSectionTitle: '📁 My Purchased Handbooks (Ready to Download)',
+    purchasedBadge: 'Purchased',
+    purchasedDesc: 'Full digital copy + refund guarantee and continuous updates.',
+    openBookBtn: 'Open Handbook 📖',
+    emptyLibraryTitle: 'No digital guides purchased yet',
+    emptyLibraryDesc: 'Browse the clinical handbooks below to unlock and start applying them immediately.',
+    browseStoreBtn: 'Browse Guides Catalog 🛒',
+    downloadOfflineBtn: 'Download Offline Copy 📥',
+    accessTypeIncluded: 'Included with your plan ✓',
+    upcomingBadge: 'Coming Soon ⏳',
+    upcomingTitle: 'Upcoming Clinical Releases & Digital Guides',
+    upcomingDesc: 'Our medical team continuously prepares evidence-based therapeutic guides and protocols to support your journey.',
+    upcomingItem1Title: 'Insulin Resistance & PCOS Reversal Protocol',
+    upcomingItem1Desc: 'Comprehensive therapeutic blueprint for hormonal balance, metabolic stimulation, and ovarian cyst resolution.',
+    upcomingItem1Features: [
+      'Tailored meal plans to stabilize postprandial glucose and insulin spikes',
+      'Clinical guide to bioactive supplements and phytotherapy backed by trials',
+      'Smart intermittent fasting strategies harmonized with female hormonal rhythms',
+    ],
+    upcomingItem2Title: 'Encyclopedia of 100 Fast & Nutritious Dishes',
+    upcomingItem2Desc: 'Flavorful recipes with accessible home ingredients and calibrated macros without unnecessary expense.',
+    upcomingItem2Features: [
+      '100 quick recipes prepared in under 20 minutes with home staples',
+      'Complete caloric and macronutrient breakdowns (protein, carb, fat) per serving',
+      'Dedicated section for sugar-free desserts and dark chocolate alternatives',
+    ],
+    upcomingItem3Title: 'Weekly Biometric & Habit Transformation Journal',
+    upcomingItem3Desc: 'Practical interactive journal to track your weekly measurements and smart metabolic habits.',
+    upcomingItem3Features: [
+      'Detailed tracking logs for weekly waist, abdomen, and hip measurements',
+      'Daily hydration, sleep hygiene, and physical activity trackers',
+      'Motivational positive-reinforcement scoring system to prevent relapses',
+    ],
+    notifyBtn: 'Notify Me When Available 🔔',
+    badgeMostPopular: 'Most Downloaded',
+    guide1Title: '49 Secrets to Ideal Weight Without Deprivation',
+    guide1Sub: '49 practical clinical hacks to reach your goal weight without restrictive dieting',
     guide1Desc: 'Detailed macro and gram-by-gram handbook designed to restore insulin sensitivity with delicious, familiar dishes.',
+    guide1Type: 'Bestseller Handbook 📘',
+    guide1Highlights: [
+      '49 smart clinical hacks to tune your body composition without feeling restricted',
+      'Reviewed and clinically verified by NutriShift senior consultants',
+      'Seamlessly accessible on mobile, tablet, and desktop browsers',
+      'Permanent lifetime ownership with zero recurring subscription fees',
+    ],
+    guide1WaText: 'Hello doctor, I would like to order the "49 Secrets to Ideal Weight Without Deprivation" handbook.',
     guide2Title: 'Reversing Insulin Resistance & Fatty Liver Protocol',
-    guide2Desc: 'Step-by-step clinical roadmap to restore insulin sensitivity without hunger, crashes, or severe restriction.',
-    guide3Title: 'Clinical Intermittent Fasting & Smart Meal Prep Guide',
-    guide3Desc: 'Selecting the optimal fasting window for your hormonal rhythm with smart weekly meal preparation schedules.',
+    guide2Sub: 'Step-by-step clinical roadmap to restore insulin sensitivity without hunger or crashes',
+    guide2Desc: 'Step-by-step clinical roadmap to restore insulin sensitivity and clear hepatic steatosis without crashes.',
+    guide2Type: 'Therapeutic Clinical Guide (PDF)',
+    guide2Highlights: [
+      'The 49 common dietary missteps and safe clinical alternatives',
+      'Smart interventions to break plateaus and reset metabolic flexibility',
+      'Instant digital download with permanent access on your device',
+    ],
+    guide2WaText: 'Hello doctor, I would like to order the "Reversing Insulin Resistance & Fatty Liver Protocol".',
+    guide3Title: 'Emotional Eating & Late-Night Craving Control Tool',
+    guide3Sub: 'Constructed upon British Dietetic Association (BDA) clinical guidelines',
+    guide3Desc: 'Practical therapeutic strategies to manage nocturnal snacking, stress cravings, and emotional eating.',
+    guide3Type: 'Interactive Therapeutic Tool 📘',
+    guide3Highlights: [
+      'Practical mechanisms to calm ghrelin spikes and soothe the nervous system',
+      'Constructed upon British Dietetic Association (BDA) guidelines',
+      'Mobile-friendly interactive module plus printable workbook edition',
+      'Permanent lifetime access with complimentary future updates',
+    ],
+    guide3WaText: 'Hello doctor, I would like to order the "Emotional Eating & Late-Night Craving Control Tool".',
     guide4Title: 'Pharmacological Guide to Metabolic Supplements & Vitamins',
     guide4Desc: 'Evidence-based supplements with clinically verified doses and commercial products to avoid.',
-    badgeMostPopular: 'Most Downloaded',
   },
   contactTab: {
-    title: 'Direct Clinical Contact',
+    title: 'Contact Clinic',
     desc: 'Our medical team is ready to answer your inquiries and oversee your progression wherever you are.',
     waTitle: 'Direct Clinics WhatsApp Support',
     waDesc: 'Prompt responses and direct physician communications during daily operating hours.',
     waBtn: 'Chat with Physician on WhatsApp 🟢',
+    waContactMsg: 'Hello%20doctor,%20I%20am%20a%20NutriShift%20portal%20member%20and%20need%20clinical%20consultation%20regarding%20my%20plan',
     tgTitle: 'Clinics Telegram Bot',
     tgDesc: 'Protocol updates, recurring measurement reminders, and clinical alerts.',
     tgBtn: 'Open Telegram Bot ✈️',
@@ -785,17 +1376,25 @@ const enTranslations: PortalTranslations = {
     hoursDesc: 'Daily from 10:00 AM to 10:00 PM (GMT+3 / Makkah & Cairo Time).',
   },
   hubTab: {
-    welcomePrefix: 'Welcome back,',
+    heroBadgeOngoing: 'Continuous Clinical Supervision',
+    welcomePrefix: 'Welcome,',
     welcomeSubtitle: 'Summary of your clinical biometric markers and active therapy plan',
+    heroPlanNotice: 'Your next clinical plan review is in 3 days. Please log your weekly biometrics to fine-tune your nutritional adjustments.',
+    btnUpdateVitals: '⚖️ Update Measurements & Labs',
+    btnViewProfile: '📁 View Medical File',
+    statLastWeight: 'Last Weight',
+    statKg: 'kg',
+    statBmi: 'Body Mass Index (BMI)',
+    statBmiDanger: 'Class III Obesity (Severe)',
     statusActive: 'Active International Membership',
     statusGuest: 'Preview Mode',
     latestBmi: 'Body Mass Index (BMI)',
     waistRatio: 'Waist-to-Height Ratio',
-    metabolicState: 'General Metabolic Status',
+    metabolicState: 'Metabolic Flexibility State',
     viewFullProfile: 'View Full Medical Profile & Progress ←',
-    recentPrescriptions: 'Latest Clinical Directives',
+    recentPrescriptions: 'Latest Clinical Directives & Diet Plan',
     activeClinicalPlan: 'Current Nutritional Protocol',
-    cardWeightTitle: 'Current Weight',
+    cardWeightTitle: 'Current Scale Weight',
     cardWeightGoal: 'Target Goal:',
     cardWaterTitle: 'Daily Hydration',
     cardWaterUnit: 'Liters',
@@ -807,7 +1406,7 @@ const enTranslations: PortalTranslations = {
     cardProtein: 'Protein:',
     cardFat: 'Fats:',
     cardCarb: 'Carbs:',
-    cardMetabolicTitle: 'Metabolic State',
+    cardMetabolicTitle: 'Metabolic Flexibility',
     cardMetabolicVal: 'High Flexibility',
     cardFastingLabel: 'Intermittent Fasting:',
     cardFastingVal: '16/8 Hours',
@@ -827,14 +1426,107 @@ const enTranslations: PortalTranslations = {
     guideItem2Desc: 'Resetting leptin and thyroid hormones feedback loops',
     openBtn: 'Open',
     readBtn: 'Read',
+    cardProgressTitle: 'Health Progress Metrics',
+    metricWaistTitle: 'Upper / Lower Waist',
+    metricWhtrTitle: 'Waist-to-Height Ratio (WHtR)',
+    metricMetabolicClassTitle: 'Metabolic Risk Classification',
+    metricMetabolicClassVal: 'Elevated Visceral Risk',
+    btnViewFullHistory: 'View Complete Medical History ←',
+    cardEncyclopediaTitle: 'Clinical Encyclopedia',
+    badgeNew: 'New',
+    articleFeaturedTitle: 'Comprehensive Guide to Insulin Resistance & PCOS',
+    articleFeaturedDesc: 'Understand root hormonal causes of weight plateaus and how to overcome them without hunger.',
+    btnReadArticleMore: 'Read Article & More in Encyclopedia ←',
+    cardSuggestedGuides: 'Recommended Clinical Guides',
+    guideFeaturedTitle: '49 Secrets to Ideal Weight Without Deprivation',
+    guideFeaturedPrice: '$15',
+    guideFeaturedDesc: 'Bestselling clinical guide for sustainable habit change and body recomposition without starvation.',
+    btnBrowseStore: 'Browse Clinical Store ←',
+    videoBadge: '#Quick_Clinical_Tip',
+    videoTitle: 'How to Manage Late-Night Cravings & Emotional Eating',
+    videoDesc: 'Short clinical breakdown from NutriShift physicians on regulating ghrelin and soothing the nervous system without derailing your plan.',
+    btnWatchMoreVideos: 'Watch More in Video Library ←',
   },
-  profileTab: enProfileTranslations,
+  profileTab: {
+    title: 'My Health File & Biometric Tracking',
+    desc: 'Log weekly weight, waist circumference, and fasting glucose to monitor metabolic efficiency and insulin sensitivity.',
+    formTitle: 'Log New Measurement',
+    weightLabel: 'Weight in Kilograms (kg)*',
+    weightPh: 'e.g. 78.5',
+    waistLabel: 'Waist Circumference (cm)*',
+    waistPh: 'e.g. 88.0',
+    glucoseLabel: 'Fasting Glucose (optional - mg/dL)',
+    glucosePh: 'e.g. 95',
+    notesLabel: 'Weekly Notes & Adherence',
+    notesPh: 'How were your energy and hunger levels? Any challenges faced?',
+    submitBtn: '💾 Save & Submit to Clinic Record',
+    successMsg: '✓ Measurements saved and submitted to your clinic medical record successfully!',
+    historyTitle: 'Historical Measurement Log',
+    thDate: 'Date',
+    thWeight: 'Weight (kg)',
+    thWaist: 'Waist (cm)',
+    thGlucose: 'Glucose (mg/dL)',
+    thNotes: 'Clinical Follow-up Notes',
+    defaultNote: 'Periodic portal log',
+    erpLabelId: 'Clinic Medical Record Number (ERP):',
+    erpLabelName: 'Registered Patient Name:',
+    erpLabelBlood: 'Blood Group:',
+    erpLabelCountry: 'Country:',
+    erpLabelStatus: 'Follow-up Status:',
+    filesSectionTitle: 'My Clinical Care Plans & Files',
+    filesUpdatedBadge: 'Verified & Approved by Clinic',
+    tabDietPlans: '🥗 Nutrition Plans',
+    tabOtherFiles: '🧪 Other Lab Reports & Files',
+    btnDownloadPlan: 'Download Plan ⬇',
+    filesEmptyNotice: '📋 Your customized clinical therapy file is currently under review by your physician and will appear here upon certification.',
+    tableMeasurementsTitle: 'Weekly Biometrics Log',
+    btnLogNewMeasurement: '+ Log New Measurement',
+    thUpperWaist: 'Upper Waist (cm)',
+    thLowerWaist: 'Lower Waist (cm)',
+    thBmi: 'Body Mass Index (BMI)',
+    thAdherence: 'Adherence',
+    adherenceLogged: 'Logged ✓',
+  },
   topicsTab: {
     title: 'Clinical Medical Encyclopedia',
     desc: 'Peer-reviewed, simplified clinical research to help you interpret your metabolic signals and lab tests.',
     searchPh: 'Search clinical topics, e.g., Insulin, Thyroid, Weight Plateau...',
     readMoreBtn: 'Read Full Clinical Article →',
-    articles: enTopicArticles,
+    articlesTitle: '📚 Latest Clinical Publications',
+    articles: [
+      {
+        id: '1',
+        title: 'Why Traditional Calorie Counting Fails with Insulin Resistance',
+        excerpt: 'How satiety hormones and metabolic adaptations dictate basal metabolic rate (BMR) regardless of arithmetic deficits.',
+        readTime: '6 min read',
+        tag: 'Insulin Resistance',
+        slug: '/insulin-resistance-calories-myth/',
+      },
+      {
+        id: '2',
+        title: 'Clinical Protocol for Managing Weight Loss Plateaus',
+        excerpt: 'Evidence-based strategies to reset leptin sensitivity and thyroid feedback loops when weight remains stagnant for >2 weeks.',
+        readTime: '8 min read',
+        tag: 'Weight Plateau',
+        slug: '/weight-loss-plateau-protocol/',
+      },
+      {
+        id: '3',
+        title: 'Non-Alcoholic Fatty Liver Disease (NAFLD): How to Reverse It',
+        excerpt: 'Latest clinical dietary guidelines for clearing hepatic triglycerides and normalizing liver enzymes (ALT & AST).',
+        readTime: '7 min read',
+        tag: 'Liver Health',
+        slug: '/fatty-liver-reversal-guide/',
+      },
+      {
+        id: '4',
+        title: 'Essential Periodic Lab Panels for Clinical Nutrition Patients',
+        excerpt: 'Comprehensive panel checklist (HOMA-IR, Lipid Profile, TSH, Ferritin) for precise clinical customization.',
+        readTime: '5 min read',
+        tag: 'Lab Panels',
+        slug: '/essential-metabolic-lab-tests/',
+      },
+    ],
   },
   authGate: {
     badge: 'Official Member Portal - NutriShift Clinical Nutrition',
@@ -847,6 +1539,13 @@ const enTranslations: PortalTranslations = {
     exploreDemoBtn: 'Explore Member Area (Preview Mode)',
     featuresDiagnosis: 'Root-Cause Diagnosis',
     featuresDiagnosisDesc: 'We treat underlying hormonal and metabolic dysfunctions, never superficial symptoms.',
+    btnPasswordOrGoogle: 'Sign In with Password or Google',
+    dividerOrMagicLink: 'or send magic sign-in link to your email',
+    sendingText: 'Sending magic link...',
+    magicSuccessMsg: '✓ Magic sign-in link sent to your email! Click the link in your email to sign in.',
+    quoteTitle: 'Treating the Root Cause First',
+    quoteDesc: 'We treat underlying hormonal and metabolic dysfunctions, never superficial symptoms.',
+    quoteAuthor: '— NutriShift Clinical Team',
   },
 };
 

@@ -1,10 +1,16 @@
 import { auth } from '@/auth';
+import { redirect } from 'next/navigation';
 import {
   getPatientProfile,
   getPatientVitalSigns,
   getPatientFiles,
   getPatientInvoices,
+  getPatientAppointments,
+  getStoreProducts,
+  getCustomerPurchasedItems,
 } from '@/lib/erpnext/services';
+import type { PublicStoreProduct, PurchasedDigitalProduct } from '@/lib/erpnext/types';
+import type { Appointment, Encounter } from '@/modules/appointments/types';
 import {
   UnifiedPortalApp,
   PatientProfileData,
@@ -17,19 +23,68 @@ export default async function HomePage() {
   const session = await auth();
   const rawUser = session?.user as Record<string, unknown> | undefined;
   const patientId = (rawUser?.patient_id as string) || (rawUser?.patientId as string) || '';
+  const isStaff = rawUser?.kind === 'staff' || ['admin', 'receptionist', 'dietitian'].includes(rawUser?.role as string);
+
+  if (isStaff) {
+    redirect('/admin/dashboard');
+  }
 
   let profileData: PatientProfileData | null = null;
   let vitalSignsData: VitalSignRecord[] = [];
   let filesData: PatientFileData[] = [];
   let invoicesData: InvoiceRecord[] = [];
+  const appointmentsData: Appointment[] = [];
+  const encountersData: Encounter[] = [];
+  let purchasedProductsData: PurchasedDigitalProduct[] = [];
+  let allStoreProducts: PublicStoreProduct[] = [];
+
+  try {
+    allStoreProducts = await getStoreProducts();
+  } catch (err) {
+    console.warn('[HomePage] Store products fetch warning:', err);
+  }
 
   if (patientId) {
     try {
-      const [patientProfile, vitals, allFiles] = await Promise.all([
+      const [patientProfile, vitals, allFiles, rawAppointments] = await Promise.all([
         getPatientProfile(patientId),
         getPatientVitalSigns(patientId),
         getPatientFiles(patientId),
+        getPatientAppointments(patientId),
       ]);
+
+      if (rawAppointments && rawAppointments.length > 0) {
+        rawAppointments.forEach((item) => {
+          if (item.encounter_date || item.clinical_notes) {
+            encountersData.push({
+              id: item.name,
+              patientId: item.patient,
+              practitionerName: item.practitioner_name || 'طبيب استشاري',
+              encounterDate: item.encounter_date || item.appointment_date || '',
+              encounterTime: item.encounter_time || item.appointment_time || '',
+              status: item.status === 'Closed' ? 'Closed' : 'Open',
+              clinicalNotes: item.clinical_notes || undefined,
+              googleMeetLink: item.google_meet_link || undefined,
+            });
+          } else {
+            appointmentsData.push({
+              id: item.name,
+              patientId: item.patient,
+              patientName: item.patient_name || '',
+              practitionerId: '',
+              practitionerName: item.practitioner_name || 'فريق التغذية العلاجية',
+              itemId: '',
+              serviceName: 'جلسة استشارة تغذية',
+              appointmentDate: item.appointment_date || '',
+              appointmentTime: item.appointment_time || '',
+              durationMinutes: 30,
+              status: item.status === 'Checked In' ? 'Checked In' : item.status === 'Closed' ? 'Closed' : item.status === 'Cancelled' ? 'Cancelled' : 'Scheduled',
+              notes: item.notes || undefined,
+              googleMeetLink: item.google_meet_link || undefined,
+            });
+          }
+        });
+      }
 
       if (patientProfile) {
         profileData = {
@@ -43,7 +98,11 @@ export default async function HomePage() {
 
         if (patientProfile.customer) {
           try {
-            const rawInvoices = await getPatientInvoices(patientProfile.customer);
+            const [rawInvoices, purchasedItems] = await Promise.all([
+              getPatientInvoices(patientProfile.customer),
+              getCustomerPurchasedItems(patientProfile.customer, patientProfile.custom_subscription_tier),
+            ]);
+            purchasedProductsData = purchasedItems;
             invoicesData = (rawInvoices || []).map((inv) => ({
               id: inv.name,
               date: inv.posting_date,
@@ -52,7 +111,7 @@ export default async function HomePage() {
               status: inv.status === 'Paid' ? 'معتمد ومسدد ✓' : inv.status,
             }));
           } catch (e) {
-            console.warn('[HomePage] Invoices fetch warning:', e);
+            console.warn('[HomePage] Invoices / Purchased items fetch warning:', e);
           }
         }
       }
@@ -86,6 +145,11 @@ export default async function HomePage() {
     }
   }
 
+  const purchasedCodes = new Set(purchasedProductsData.map((p) => p.itemCode));
+  const availableStoreProducts = allStoreProducts.filter(
+    (p) => !purchasedCodes.has(p.itemCode) && !purchasedCodes.has(p.id)
+  );
+
   return (
     <UnifiedPortalApp
       sessionUser={session?.user || null}
@@ -93,6 +157,10 @@ export default async function HomePage() {
       vitalSigns={vitalSignsData}
       patientFiles={filesData}
       invoices={invoicesData}
+      appointments={appointmentsData}
+      encounters={encountersData}
+      purchasedProducts={purchasedProductsData}
+      storeProducts={availableStoreProducts}
     />
   );
 }

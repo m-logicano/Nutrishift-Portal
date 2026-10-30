@@ -1,6 +1,4 @@
-import 'server-only';
 import { z } from 'zod';
-import { auth } from '@/auth';
 
 export class ERPNextApiError extends Error {
   constructor(
@@ -39,24 +37,13 @@ export async function erpFetch<T>(
   const baseUrl = process.env.ERPNEXT_URL?.replace(/\/$/, '') || 'https://erpn.nutri-shift.com';
   const url = `${baseUrl}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
 
-  // Resolve authorization credentials
+  // Resolve authorization credentials:
+  // Explicit keys (e.g. background workers or webhooks) > Admin Service Account
   let authHeader = '';
   if (apiKey && apiSecret) {
     authHeader = `token ${apiKey}:${apiSecret}`;
-  } else {
-    // If not provided explicitly, try reading session or admin fallback
-    const session = await auth();
-    const sessionKey = (session as unknown as { erp_api_key?: string })?.erp_api_key;
-    const sessionSecret = (session as unknown as { erp_api_secret?: string })?.erp_api_secret;
-
-    if (sessionKey && sessionSecret) {
-      authHeader = `token ${sessionKey}:${sessionSecret}`;
-    } else if (process.env.ERPNEXT_ADMIN_API_KEY && process.env.ERPNEXT_ADMIN_API_SECRET) {
-      if (process.env.NODE_ENV === 'development') {
-        console.warn(`[ERPNext Client] Using ADMIN credentials for ${endpoint} — no user session keys available`);
-      }
-      authHeader = `token ${process.env.ERPNEXT_ADMIN_API_KEY}:${process.env.ERPNEXT_ADMIN_API_SECRET}`;
-    }
+  } else if (process.env.ERPNEXT_ADMIN_API_KEY && process.env.ERPNEXT_ADMIN_API_SECRET) {
+    authHeader = `token ${process.env.ERPNEXT_ADMIN_API_KEY}:${process.env.ERPNEXT_ADMIN_API_SECRET}`;
   }
 
   const reqHeaders: Record<string, string> = {

@@ -32,11 +32,42 @@ export const PatientDocSchema = z.object({
   country: z.string().optional().nullable(),
   status: z.string().default('Active'),
   primary_healthcare_practitioner: z.string().optional().nullable(),
-  custom_subscription_tier: z.enum(['free', 'paid', 'admin']).default('free'),
+  custom_subscription_tier: z.string().default('free'),
   creation: z.string().optional(),
+  // Custom Insurance & Clinical Classification
+  custom_insurance_company: z.string().optional().nullable(),
+  custom_insurance_policy_no: z.string().optional().nullable(),
+  custom_insurance_code: z.string().optional().nullable(),
+  custom_insurance_plan: z.string().optional().nullable(),
+  custom_insurance_expiry: z.string().optional().nullable(),
+  custom_job_company: z.string().optional().nullable(),
+  custom_referral_source: z.string().optional().nullable(),
 });
 
 export type PatientDoc = z.infer<typeof PatientDocSchema>;
+
+// Quick Walk-In Patient Creation Schema
+export const CreateWalkInPatientInputSchema = z.object({
+  patientName: z.string().min(1, 'اسم المريض مطلوب'),
+  phone: z.string().min(8, 'رقم الهاتف مطلوب وغير صحيح'),
+  email: z.string().email('بريد إلكتروني غير صالح').optional().or(z.literal('')),
+  sex: z.enum(['Male', 'Female', 'Other']).default('Female'),
+  age: z.number().int().min(0).max(130).optional().nullable(),
+  dob: z.string().optional().nullable(),
+  governorate: z.string().optional().nullable(),
+  city: z.string().optional().nullable(),
+  address: z.string().optional().nullable(),
+  // Insurance Details
+  insuranceCompany: z.string().optional().nullable(),
+  insurancePolicyNo: z.string().optional().nullable(),
+  insuranceCode: z.string().optional().nullable(),
+  insurancePlan: z.string().optional().nullable(),
+  insuranceExpiry: z.string().optional().nullable(),
+  jobCompany: z.string().optional().nullable(),
+  referralSource: z.string().optional().nullable(),
+});
+
+export type CreateWalkInPatientInput = z.infer<typeof CreateWalkInPatientInputSchema>;
 
 // Patient Appointment & Encounter Schema
 export const AppointmentDocSchema = z.object({
@@ -144,3 +175,67 @@ export const DietPlanDocSchema = z.object({
 });
 
 export type DietPlanDoc = z.infer<typeof DietPlanDocSchema>;
+
+// ERPNext Digital Product Raw Schema (Item doctype with item_group = 'Products')
+export const StoreProductItemSchema = z.object({
+  name: z.string(),
+  item_code: z.string(),
+  item_name: z.string(),
+  item_group: z.string(),
+  marketing_title_ar: z.string().optional().nullable(),
+  marketing_subtitle_ar: z.string().optional().nullable(),
+  highlights_ar: z.string().optional().nullable(),
+  description: z.string().optional().nullable(),
+  cover_image_url: z.string().optional().nullable(),
+  digital_file_url: z.string().optional().nullable(),
+  digital_files: z.string().optional().nullable(),
+  item_slug: z.string().optional().nullable(),
+  standard_rate_egp: z.number().optional().nullable(),
+  standard_rate_sar: z.number().optional().nullable(),
+  standard_rate_usd: z.number().optional().nullable(),
+  is_published_on_web: z.number().optional().default(1),
+  disabled: z.number().optional().default(0),
+});
+
+export type StoreProductItem = z.infer<typeof StoreProductItemSchema>;
+
+// Public Safe Store Product (Strictly excludes digital download links to prevent unauthorized leaks)
+export const PublicStoreProductSchema = z.object({
+  id: z.string(),
+  itemCode: z.string(),
+  itemSlug: z.string().optional().nullable(),
+  title: z.string(),
+  sub: z.string(),
+  type: z.string().default('دليل رقمي'),
+  bestseller: z.boolean().default(false),
+  coverImageUrl: z.string().optional().nullable(),
+  highlights: z.array(z.string()).default([]),
+  prices: z.record(
+    z.string(),
+    z.object({
+      current: z.string(),
+      original: z.string(),
+      save: z.string(),
+    })
+  ),
+  officialUrl: z.string(),
+  waText: z.string(),
+});
+
+export type PublicStoreProduct = z.infer<typeof PublicStoreProductSchema>;
+
+// Purchased Digital Product (Displayed in "كتبي وأدلتي المقتناة")
+export const PurchasedDigitalProductSchema = z.object({
+  id: z.string(),
+  itemCode: z.string(),
+  itemSlug: z.string().optional().nullable(),
+  title: z.string(),
+  sub: z.string().optional().nullable(),
+  coverImageUrl: z.string().optional().nullable(),
+  purchaseDate: z.string().optional().nullable(),
+  accessType: z.enum(['purchased', 'subscription_included', 'admin_grant']).default('purchased'),
+  format: z.string().default('html_interactive'),
+});
+
+export type PurchasedDigitalProduct = z.infer<typeof PurchasedDigitalProductSchema>;
+

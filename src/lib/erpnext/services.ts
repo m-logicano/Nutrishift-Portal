@@ -14,6 +14,12 @@ import {
   SalesInvoiceDocSchema,
   CustomerDoc,
   CustomerDocSchema,
+  StoreProductItem,
+  StoreProductItemSchema,
+  PublicStoreProduct,
+  PublicStoreProductSchema,
+  PurchasedDigitalProduct,
+  PurchasedDigitalProductSchema,
 } from './types';
 import { computeClinicalMetrics } from '@/modules/clinical/formulas';
 import { UserRole } from '@/lib/auth/types';
@@ -256,6 +262,192 @@ export async function getPatientInvoices(customerId: string): Promise<SalesInvoi
 }
 
 /**
+ * Retrieves raw digital products from ERPNext (Item group: 'Products')
+ * Used internally for validation, variant access, and secure downloads.
+ */
+export async function getRawStoreProducts(): Promise<StoreProductItem[]> {
+  try {
+    const filters = JSON.stringify([
+      ['item_group', '=', 'Products'],
+      ['disabled', '=', 0],
+    ]);
+    const fields = JSON.stringify([
+      'name',
+      'item_code',
+      'item_name',
+      'item_group',
+      'marketing_title_ar',
+      'marketing_subtitle_ar',
+      'highlights_ar',
+      'description',
+      'cover_image_url',
+      'digital_file_url',
+      'digital_files',
+      'item_slug',
+      'standard_rate_egp',
+      'standard_rate_sar',
+      'standard_rate_usd',
+      'is_published_on_web',
+      'disabled',
+    ]);
+
+    return await erpnext.get<StoreProductItem[]>(
+      `/api/resource/Item?filters=${encodeURIComponent(filters)}&fields=${encodeURIComponent(fields)}&limit_page_length=50`,
+      z.array(StoreProductItemSchema),
+      {
+        tags: ['doctype-item'],
+        revalidate: 300,
+      }
+    );
+  } catch (err) {
+    console.warn('[ERPNext Services] getRawStoreProducts fetch error:', err);
+    return [];
+  }
+}
+
+/**
+ * Retrieves client-safe store products.
+ * Strictly excludes any private digital download links or storage paths.
+ */
+export async function getStoreProducts(): Promise<PublicStoreProduct[]> {
+  const items = await getRawStoreProducts();
+
+  return items.map((doc) => {
+    const highlights = doc.highlights_ar
+      ? doc.highlights_ar.split('\n').map((s) => s.trim()).filter(Boolean)
+      : [];
+
+    const egp = doc.standard_rate_egp ?? 199;
+    const sar = doc.standard_rate_sar ?? 15;
+    const usd = doc.standard_rate_usd ?? 4;
+
+    const slug = doc.item_slug || doc.item_code.replace(/^prod_/, '');
+    const title = doc.marketing_title_ar || doc.item_name;
+    const sub = doc.marketing_subtitle_ar || doc.description || '';
+
+    return PublicStoreProductSchema.parse({
+      id: doc.name,
+      itemCode: doc.item_code,
+      itemSlug: slug,
+      title,
+      sub,
+      type: 'دليل رقمي تفاعلي',
+      bestseller: doc.item_code.includes('secrets') || doc.item_code.includes('ideal-weight'),
+      coverImageUrl: doc.cover_image_url || undefined,
+      highlights,
+      prices: {
+        EGP: { current: `${egp} ج.م`, original: `${egp * 5} ج.م`, save: 'وفر 80%' },
+        SAR: { current: `${sar} ر.س`, original: `${sar * 5} ر.س`, save: 'وفر 80%' },
+        AED: { current: `${sar} د.إ`, original: `${sar * 5} د.إ`, save: 'وفر 80%' },
+        USD: { current: `$${usd}`, original: `$${usd * 5}`, save: 'Save 80%' },
+      },
+      officialUrl: `https://nutri-shift.com/products/${slug}`,
+      waText: `مرحباً نيوتري شيفت، أريد الاستفسار عن ${title}`,
+    });
+  });
+}
+
+/**
+ * Retrieves the list of purchased digital products for a customer.
+ * Cross-references customer Sales Invoices with child table items, or unlocks all if VIP subscriber.
+ */
+export async function getCustomerPurchasedItems(
+  customerId: string,
+  subscriptionTier?: string
+): Promise<PurchasedDigitalProduct[]> {
+  const storeItems = await getRawStoreProducts();
+  if (storeItems.length === 0) return [];
+
+  // 1. If customer is a VIP or comprehensive tier subscriber, automatically grant access to all guides as tier perk
+  if (subscriptionTier && ['vip', 'elite', 'gold', 'pro'].includes(subscriptionTier.toLowerCase())) {
+    return storeItems.map((item) =>
+      PurchasedDigitalProductSchema.parse({
+        id: item.name,
+        itemCode: item.item_code,
+        itemSlug: item.item_slug || item.item_code.replace(/^prod_/, ''),
+        title: item.marketing_title_ar || item.item_name,
+        sub: item.marketing_subtitle_ar || item.description,
+        coverImageUrl: item.cover_image_url || undefined,
+        purchaseDate: new Date().toISOString().split('T')[0],
+        accessType: 'subscription_included',
+        format: 'html_interactive',
+      })
+    );
+  }
+
+  if (!customerId) return [];
+
+  try {
+    // 2. Fetch customer's submitted paid sales invoices
+    const invoices = await erpnext.get<Array<{ name: string; posting_date?: string }>>(
+      `/api/resource/Sales Invoice?filters=[["customer","=","${encodeURIComponent(customerId)}"],["docstatus","=",1]]&fields=["name","posting_date"]&limit_page_length=50`,
+      z.array(z.object({ name: z.string(), posting_date: z.string().optional() })),
+      {
+        tags: [`customer-${customerId}`, 'doctype-sales_invoice'],
+        revalidate: 300,
+      }
+    );
+
+    if (!invoices || invoices.length === 0) return [];
+
+    const invoiceNames = invoices.map((inv) => inv.name);
+
+    // 3. Query Sales Invoice Item child table for purchased item codes
+    const childItemFilter = JSON.stringify([
+      ['parent', 'in', invoiceNames],
+      ['docstatus', '=', 1],
+    ]);
+    const childItemFields = JSON.stringify(['name', 'parent', 'item_code', 'item_name']);
+
+    const purchasedLines = await erpnext.get<Array<{ item_code: string; parent: string }>>(
+      `/api/resource/Sales Invoice Item?filters=${encodeURIComponent(childItemFilter)}&fields=${encodeURIComponent(childItemFields)}&limit_page_length=100`,
+      z.array(z.object({ item_code: z.string(), parent: z.string() })),
+      {
+        tags: [`customer-${customerId}`, 'doctype-sales_invoice'],
+        revalidate: 300,
+      }
+    );
+
+    const purchasedCodeSet = new Set(purchasedLines.map((l) => l.item_code));
+
+    // Map invoice date to item
+    const invoiceDateMap = new Map(invoices.map((inv) => [inv.name, inv.posting_date]));
+    const itemDateMap = new Map<string, string>();
+    for (const line of purchasedLines) {
+      const pDate = invoiceDateMap.get(line.parent);
+      if (pDate && !itemDateMap.has(line.item_code)) {
+        itemDateMap.set(line.item_code, pDate);
+      }
+    }
+
+    // Match purchased codes with available digital store items
+    const matchingProducts: PurchasedDigitalProduct[] = [];
+    for (const item of storeItems) {
+      if (purchasedCodeSet.has(item.item_code) || purchasedCodeSet.has(item.name)) {
+        matchingProducts.push(
+          PurchasedDigitalProductSchema.parse({
+            id: item.name,
+            itemCode: item.item_code,
+            itemSlug: item.item_slug || item.item_code.replace(/^prod_/, ''),
+            title: item.marketing_title_ar || item.item_name,
+            sub: item.marketing_subtitle_ar || item.description,
+            coverImageUrl: item.cover_image_url || undefined,
+            purchaseDate: itemDateMap.get(item.item_code) || itemDateMap.get(item.name) || undefined,
+            accessType: 'purchased',
+            format: 'html_interactive',
+          })
+        );
+      }
+    }
+
+    return matchingProducts;
+  } catch (err) {
+    console.warn(`[ERPNext Services] getCustomerPurchasedItems error for customer ${customerId}:`, err);
+    return [];
+  }
+}
+
+/**
  * Records a new patient measurement in ERPNext Vital Signs with full anthropometric formulas
  */
 export async function recordPatientVitalSigns(data: {
@@ -350,6 +542,15 @@ export async function syncMemberWithERPNext(data: {
   name?: string;
   phone?: string;
   country?: string;
+  sex?: 'Male' | 'Female' | 'Other';
+  dob?: string | null;
+  custom_insurance_company?: string | null;
+  custom_insurance_policy_no?: string | null;
+  custom_insurance_code?: string | null;
+  custom_insurance_plan?: string | null;
+  custom_insurance_expiry?: string | null;
+  custom_job_company?: string | null;
+  custom_referral_source?: string | null;
 }): Promise<{
   customer: CustomerDoc | null;
   patient: PatientDoc | null;
@@ -363,6 +564,7 @@ export async function syncMemberWithERPNext(data: {
   const cleanName = data.name?.trim() || cleanEmail.split('@')[0];
   const cleanPhone = data.phone?.trim() || '';
   const normalizedCountryName = normalizeCountry(data.country);
+  const resolvedSex = data.sex || 'Female';
 
   // 1. Resolve existing Customer & Patient
   let { customer, patient } = await resolvePatientByIdentifier(cleanEmail);
@@ -409,11 +611,19 @@ export async function syncMemberWithERPNext(data: {
           first_name: cleanName,
           patient_name: cleanName,
           customer: customer.name,
-          sex: 'Other',
+          sex: resolvedSex,
+          dob: data.dob || undefined,
           status: 'Active',
           country: normalizedCountryName,
           mobile: cleanPhone || undefined,
           email: cleanEmail,
+          custom_insurance_company: data.custom_insurance_company || undefined,
+          custom_insurance_policy_no: data.custom_insurance_policy_no || undefined,
+          custom_insurance_code: data.custom_insurance_code || undefined,
+          custom_insurance_plan: data.custom_insurance_plan || undefined,
+          custom_insurance_expiry: data.custom_insurance_expiry || undefined,
+          custom_job_company: data.custom_job_company || undefined,
+          custom_referral_source: data.custom_referral_source || undefined,
         }
       );
     } catch (patErr) {

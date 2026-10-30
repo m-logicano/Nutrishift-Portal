@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const payload = JSON.parse(rawBody);
-    const { doctype, docname, patient_id } = payload || {};
+    const { doctype, docname, status, practitioner, appointment_date, patient_id } = payload || {};
 
     // Revalidate specific patient tag if available
     const targetPatient = patient_id || (doctype === 'Patient' ? docname : null);
@@ -59,6 +59,29 @@ export async function POST(req: NextRequest) {
     // Revalidate general doctype tag
     if (doctype) {
       revalidateTag(`doctype-${doctype.toLowerCase().replace(/\s+/g, '_')}`, { expire: 0 });
+    }
+
+    // Trigger queue recompute on appointment status changes
+    if (
+      doctype === 'Patient Appointment' &&
+      ['Cancelled', 'Checked In', 'Closed'].includes(status) &&
+      practitioner &&
+      appointment_date
+    ) {
+      try {
+        const { getAppointmentQueue } = await import('@/lib/queue/client');
+        const queue = getAppointmentQueue();
+        await queue.add(
+          'recalculate-queue',
+          { practitionerId: practitioner, date: appointment_date },
+          {
+            jobId: `rq-${practitioner}-${appointment_date}`,
+            removeOnComplete: true,
+          }
+        );
+      } catch (err) {
+        console.error('[ERPNext Webhook] Failed to enqueue queue recompute:', err);
+      }
     }
 
     return NextResponse.json({
