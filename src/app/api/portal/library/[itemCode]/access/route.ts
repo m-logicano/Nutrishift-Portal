@@ -1,0 +1,130 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { auth } from '@/auth';
+import {
+  getPatientProfile,
+  getCustomerPurchasedItems,
+  getRawStoreProducts,
+} from '@/lib/erpnext/services';
+
+interface RouteContext {
+  params: Promise<{
+    itemCode: string;
+  }>;
+}
+
+export async function GET(req: NextRequest, context: RouteContext) {
+  const session = await auth();
+  const rawUser = session?.user as Record<string, unknown> | undefined;
+  const patientId = (rawUser?.patient_id as string) || (rawUser?.patientId as string);
+
+  if (!session || !patientId) {
+    return NextResponse.json({ error: 'Unauthorized: Login required' }, { status: 401 });
+  }
+
+  const { itemCode } = await context.params;
+  if (!itemCode) {
+    return NextResponse.json({ error: 'Missing itemCode parameter' }, { status: 400 });
+  }
+
+  // 1. Resolve patient profile & customer account
+  const patientProfile = await getPatientProfile(patientId);
+  const customerId = patientProfile?.customer || '';
+  const subscriptionTier = patientProfile?.custom_subscription_tier || 'free';
+
+  // 2. Verify user has purchased this item or has an active VIP subscription
+  const purchasedItems = await getCustomerPurchasedItems(customerId, subscriptionTier);
+  const isOwned = purchasedItems.some(
+    (p) => p.itemCode === itemCode || p.id === itemCode || p.itemSlug === itemCode
+  );
+
+  if (!isOwned) {
+    return NextResponse.json(
+      { error: 'Forbidden: You have not purchased this digital product' },
+      { status: 403 }
+    );
+  }
+
+  // 3. Retrieve raw product metadata and file definitions
+  const rawProducts = await getRawStoreProducts();
+  const targetProduct = rawProducts.find(
+    (p) => p.item_code === itemCode || p.name === itemCode || p.item_slug === itemCode
+  );
+
+  if (!targetProduct) {
+    return NextResponse.json({ error: 'Digital product not found in catalog' }, { status: 404 });
+  }
+
+  // Parse digital files mapping (base, localized variants, pdf)
+  let fileDict: Record<string, string> = {};
+  if (targetProduct.digital_files) {
+    try {
+      fileDict =
+        typeof targetProduct.digital_files === 'string'
+          ? JSON.parse(targetProduct.digital_files)
+          : (targetProduct.digital_files as Record<string, string>);
+    } catch {
+      fileDict = {};
+    }
+  }
+
+  // 4. Variant matching based on patient demographics and requested action
+  const { searchParams } = new URL(req.url);
+  const action = searchParams.get('action') || 'view';
+
+  const sex = (patientProfile?.sex || '').toLowerCase();
+  const country = (patientProfile?.country || '').toLowerCase();
+  const isEgypt = country.includes('egypt') || country.includes('مصر');
+  const isGulf =
+    country.includes('saudi') ||
+    country.includes('uae') ||
+    country.includes('emirates') ||
+    country.includes('kuwait') ||
+    country.includes('qatar') ||
+    country.includes('oman') ||
+    country.includes('bahrain') ||
+    country.includes('السعودية') ||
+    country.includes('الإمارات');
+  const isFemale = sex === 'female' || sex === 'f' || sex === 'أنثى';
+
+  let resolvedFileUrl = '';
+
+  if (action === 'download' && fileDict['pdf']) {
+    resolvedFileUrl = fileDict['pdf'];
+  } else {
+    if (isEgypt) {
+      if (isFemale && fileDict['egyptian-female']) {
+        resolvedFileUrl = fileDict['egyptian-female'];
+      } else if (fileDict['egyptian-male']) {
+        resolvedFileUrl = fileDict['egyptian-male'];
+      }
+    } else if (isGulf) {
+      if (isFemale && fileDict['saudi-female']) {
+        resolvedFileUrl = fileDict['saudi-female'];
+      } else if (fileDict['saudi-male']) {
+        resolvedFileUrl = fileDict['saudi-male'];
+      }
+    }
+
+    if (!resolvedFileUrl) {
+      resolvedFileUrl =
+        fileDict['base'] ||
+        fileDict['baseVersion'] ||
+        targetProduct.digital_file_url ||
+        '';
+    }
+  }
+
+  if (!resolvedFileUrl) {
+    return NextResponse.json(
+      { error: 'No digital delivery file configured for this guide' },
+      { status: 404 }
+    );
+  }
+
+  const baseUrl = process.env.ERPNEXT_URL?.replace(/\/$/, '') || 'https://erpn.nutri-shift.com';
+  const finalUrl = resolvedFileUrl.startsWith('http')
+    ? resolvedFileUrl
+    : `${baseUrl}${resolvedFileUrl}`;
+
+  return NextResponse.redirect(finalUrl, 307);
+}
