@@ -47,3 +47,11 @@ scratch/
 # Build sourcemaps
 *.map
 
+# scratch & test artifacts
+__pycache__/
+*.pyc
+.superpowers/
+*.png
+rendered_check.html
+
+

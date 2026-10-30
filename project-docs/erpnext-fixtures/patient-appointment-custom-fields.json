@@ -1,0 +1,42 @@
+[
+  {
+    "doctype": "Custom Field",
+    "dt": "Patient Appointment",
+    "fieldname": "custom_booking_sequence",
+    "label": "Booking Sequence Number",
+    "fieldtype": "Int",
+    "read_only": 1,
+    "description": "Immutable booking order assigned atomically via Redis INCR at creation time.",
+    "insert_after": "appointment_time"
+  },
+  {
+    "doctype": "Custom Field",
+    "dt": "Patient Appointment",
+    "fieldname": "custom_waiting_rank",
+    "label": "Live Waiting Rank",
+    "fieldtype": "Int",
+    "read_only": 1,
+    "description": "Dynamic waiting position among active (non-cancelled, non-closed) appointments today, recomputed on every state change.",
+    "insert_after": "custom_booking_sequence"
+  },
+  {
+    "doctype": "Custom Field",
+    "dt": "Patient Appointment",
+    "fieldname": "custom_catalog_item_id",
+    "label": "Catalog Item ID",
+    "fieldtype": "Data",
+    "read_only": 1,
+    "description": "Portal catalog item ID associated with this booked appointment service.",
+    "insert_after": "custom_waiting_rank"
+  },
+  {
+    "doctype": "Custom Field",
+    "dt": "Patient Appointment",
+    "fieldname": "custom_price_snapshot",
+    "label": "Price Snapshot JSON",
+    "fieldtype": "Long Text",
+    "read_only": 1,
+    "description": "Immutable snapshot of pricing, currency, overrides, and taxes at booking time.",
+    "insert_after": "custom_catalog_item_id"
+  }
+]
