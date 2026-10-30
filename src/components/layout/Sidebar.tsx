@@ -20,13 +20,13 @@ export function Sidebar({
     {
       id: 'hub',
       href: '/dashboard',
-      label: 'لوحة التحكم (الملخص)',
+      label: 'لوحة التحكم',
       icon: '📊',
     },
     {
       id: 'profile',
       href: '/measurements',
-      label: 'ملفي وتقدمي',
+      label: 'الملف الطبي',
       icon: '📁',
     },
     {
@@ -50,7 +50,7 @@ export function Sidebar({
     {
       id: 'products',
       href: '/products',
-      label: 'المتجر',
+      label: 'الكتب و المنتجات',
       icon: '📚',
     },
     {
@@ -109,6 +109,7 @@ export function Sidebar({
         type="button"
         onClick={handleSignOut}
         className="gh-portal-sidebar-signout"
+        title="تسجيل الخروج"
       >
         <svg
           className="signout-icon"
@@ -125,7 +126,7 @@ export function Sidebar({
           <polyline points="16 17 21 12 16 7"></polyline>
           <line x1="21" y1="12" x2="9" y2="12"></line>
         </svg>
-        <span className="signout-text">تسجيل الخروج</span>
+        <span className="signout-text">خروج</span>
       </button>
     </aside>
   );

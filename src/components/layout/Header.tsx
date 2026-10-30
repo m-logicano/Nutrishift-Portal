@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
+import { useLocale } from '@/lib/i18n/LocaleContext';
 
 function setLocaleCookie(lang: string) {
   if (typeof document !== 'undefined') {
@@ -36,6 +37,14 @@ const NS_LOCALE_LABELS: Record<string, string> = {
   en: '🇬🇧 English (USD)',
 };
 
+const NS_LOCALE_COMPACT_LABELS: Record<string, string> = {
+  sa: '🇸🇦 KSA',
+  eg: '🇪🇬 EGY',
+  ae: '🇦🇪 UAE',
+  ar: '🌐 AR',
+  en: '🇬🇧 EN',
+};
+
 const NS_DRAWER_LANG_LABELS: Record<string, string> = {
   sa: '🇸🇦 السعودية',
   eg: '🇪🇬 مصر',
@@ -49,7 +58,7 @@ export function Header({
   erpCode = '#NS-9842',
   activeTab: propActiveTab,
   onTabChange,
-  currentLang = 'eg',
+  currentLang: propCurrentLang,
   onLangChange,
   onOpenAuthModal,
   onOpenMeasurementModal,
@@ -57,6 +66,8 @@ export function Header({
 }: HeaderProps) {
   const router = useRouter();
   const pathname = usePathname();
+  const { locale, setLocale, t } = useLocale();
+  const currentLang = propCurrentLang || locale;
 
   let activeTab = propActiveTab;
   if (!activeTab && pathname) {
@@ -134,10 +145,9 @@ export function Header({
   };
 
   const handleSelectLang = (lang: string) => {
+    setLocale(lang as any);
     if (onLangChange) {
       onLangChange(lang);
-    } else {
-      setLocaleCookie(lang);
     }
     setLangDropdownOpen(false);
   };
@@ -193,15 +203,7 @@ export function Header({
                   نيوتري شيفت
                 </span>
                 <span className="gh-ns-brand-tagline" data-ns-i18n="brand_tagline">
-                  {currentLang === 'sa'
-                    ? 'بوابة المشتركين - السعودية'
-                    : currentLang === 'eg'
-                    ? 'بوابة المشتركين - مصر'
-                    : currentLang === 'ae'
-                    ? 'بوابة المشتركين - الإمارات'
-                    : currentLang === 'en'
-                    ? 'Member Portal'
-                    : 'بوابة المشتركين (دول أخرى)'}
+                  {t.sidebar.brandTagline}
                 </span>
               </div>
             </button>
@@ -219,7 +221,7 @@ export function Header({
           </div>
 
           {/* Desktop Segmented Navigation Bar */}
-          <nav className="gh-ns-nav-segmented" aria-label="أقسام البوابة">
+          <nav className="gh-ns-nav-segmented" aria-label={t.sidebar.hub}>
             <button
               type="button"
               className={`gh-ns-pill-link ${activeTab === 'hub' ? 'active' : ''}`}
@@ -227,7 +229,7 @@ export function Header({
               onClick={() => handlePillClick('hub')}
             >
               <span className="pill-icon">📊</span>
-              <span className="pill-text" data-ns-i18n="nav_hub">لوحة التحكم</span>
+              <span className="pill-text" data-ns-i18n="nav_hub">{t.sidebar.hub}</span>
             </button>
 
             <button
@@ -237,7 +239,7 @@ export function Header({
               onClick={() => handlePillClick('profile')}
             >
               <span className="pill-icon">📁</span>
-              <span className="pill-text" data-ns-i18n="nav_profile">ملفي الطبي</span>
+              <span className="pill-text" data-ns-i18n="nav_profile">{t.sidebar.profile}</span>
             </button>
 
             <button
@@ -247,7 +249,7 @@ export function Header({
               onClick={() => handlePillClick('packages')}
             >
               <span className="pill-icon">🩺</span>
-              <span className="pill-text" data-ns-i18n="nav_packages">الاشتراكات</span>
+              <span className="pill-text" data-ns-i18n="nav_packages">{t.sidebar.packages}</span>
             </button>
 
             <button
@@ -257,7 +259,7 @@ export function Header({
               onClick={() => handlePillClick('products')}
             >
               <span className="pill-icon">📚</span>
-              <span className="pill-text" data-ns-i18n="nav_products">المتجر</span>
+              <span className="pill-text" data-ns-i18n="nav_products">{t.sidebar.products}</span>
             </button>
 
             <button
@@ -267,7 +269,7 @@ export function Header({
               onClick={() => handlePillClick('topics')}
             >
               <span className="pill-icon">📖</span>
-              <span className="pill-text" data-ns-i18n="nav_topics">الموضوعات الطبية</span>
+              <span className="pill-text" data-ns-i18n="nav_topics">{t.sidebar.topics}</span>
             </button>
 
             <button
@@ -282,7 +284,7 @@ export function Header({
                   <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
                 </svg>
               </span>
-              <span className="pill-text" data-ns-i18n="nav_contact">تواصل معنا</span>
+              <span className="pill-text" data-ns-i18n="nav_contact">{t.sidebar.contact}</span>
             </button>
           </nav>
 
@@ -298,14 +300,14 @@ export function Header({
                 onClick={() => setLangDropdownOpen(!langDropdownOpen)}
                 aria-haspopup="true"
                 aria-expanded={langDropdownOpen ? 'true' : 'false'}
-                title="Language & Region / الدولة واللغة"
+                title={NS_LOCALE_LABELS[currentLang] || NS_LOCALE_LABELS.sa}
               >
                 <svg className="lang-globe-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2">
                   <circle cx="12" cy="12" r="10" />
                   <path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
                 </svg>
                 <span className="lang-current-label" id="current-lang-text">
-                  {NS_LOCALE_LABELS[currentLang] || NS_LOCALE_LABELS.sa}
+                  {NS_LOCALE_COMPACT_LABELS[currentLang] || NS_LOCALE_COMPACT_LABELS.sa}
                 </span>
                 <svg className="lang-arrow-icon" viewBox="0 0 20 20" width="12" height="12" fill="currentColor">
                   <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
@@ -320,6 +322,7 @@ export function Header({
                     className={`lang-menu-item ${currentLang === loc ? 'active' : ''}`}
                     id={`opt-lang-${loc}`}
                     onClick={() => handleSelectLang(loc)}
+                    title={NS_LOCALE_LABELS[loc]}
                   >
                     <span className="lang-name">{NS_LOCALE_LABELS[loc]}</span>
                     <span className="lang-check" id={`check-lang-${loc}`} style={{ display: currentLang === loc ? 'inline' : 'none' }}>✓</span>
@@ -339,7 +342,7 @@ export function Header({
                     data-ns-i18n="auth_signin"
                     onClick={() => handleOpenAuth('signin')}
                   >
-                    تسجيل الدخول
+                    {t.sidebar.signIn}
                   </button>
                   <button
                     type="button"
@@ -347,17 +350,43 @@ export function Header({
                     data-ns-i18n="auth_signup"
                     onClick={() => handleOpenAuth('signup')}
                   >
-                    إنشاء حساب
+                    {t.sidebar.openAccount}
                   </button>
                 </div>
               ) : (
                 /* Logged-In Member State: Pill + Signout */
                 <div className="gh-ns-member-actions-group">
+                  {(user.role === 'admin' ||
+                    user.role === 'receptionist' ||
+                    user.role === 'dietitian' ||
+                    (user as any).kind === 'staff') && (
+                    <Link
+                      href="/admin/dashboard"
+                      className="gh-ns-admin-switch-btn"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        backgroundColor: '#0f172a',
+                        color: '#34d399',
+                        border: '1.5px solid #059669',
+                        padding: '6px 12px',
+                        borderRadius: '10px',
+                        fontSize: '12px',
+                        fontWeight: '700',
+                        textDecoration: 'none',
+                        boxShadow: '0 2px 8px rgba(16, 185, 129, 0.25)',
+                        transition: 'all 0.2s ease',
+                      }}
+                    >
+                      <span>🛡️ لوحة الإدارة</span>
+                    </Link>
+                  )}
                   <button
                     type="button"
                     className="gh-ns-account-pill"
                     onClick={() => handlePillClick('profile')}
-                    title="إدارة حسابي"
+                    title={locale === 'en' ? 'Manage Account' : 'إدارة حسابي'}
                     data-ns-i18n-title="auth_manage"
                     style={{ background: 'none', border: '1.5px solid #D8DFDA', cursor: 'pointer' }}
                   >
@@ -369,8 +398,8 @@ export function Header({
                       )}
                     </div>
                     <div className="gh-ns-account-meta">
-                      <span className="gh-ns-account-greeting" data-ns-i18n="auth_greeting">مرحباً،</span>
-                      <span className="gh-ns-account-name">{user.name || user.email || 'المشترك'}</span>
+                      <span className="gh-ns-account-greeting" data-ns-i18n="auth_greeting">{t.sidebar.hello}</span>
+                      <span className="gh-ns-account-name">{user.name || user.email || (locale === 'en' ? 'Member' : 'المشترك')}</span>
                     </div>
                   </button>
                   <button
@@ -385,7 +414,7 @@ export function Header({
                       <polyline points="16 17 21 12 16 7" />
                       <line x1="21" y1="12" x2="9" y2="12" />
                     </svg>
-                    <span className="gh-ns-signout-label" data-ns-i18n="auth_signout">تسجيل الخروج</span>
+                    <span className="gh-ns-signout-label" data-ns-i18n="auth_signout">{t.sidebar.signOut}</span>
                   </button>
                 </div>
               )}
@@ -406,7 +435,7 @@ export function Header({
                 <span className="ns-burger-bar" />
                 <span className="ns-burger-bar" />
               </span>
-              <span className="ns-mobile-trigger-text" data-ns-i18n="mobile_menu_label">القائمة</span>
+              <span className="ns-mobile-trigger-text" data-ns-i18n="mobile_menu_label">{locale === 'en' ? 'Menu' : 'القائمة'}</span>
             </button>
 
           </div>
@@ -424,7 +453,7 @@ export function Header({
             onClick={() => handlePillClick('hub')}
           >
             <span className="ns-dock-icon">📊</span>
-            <span className="ns-dock-label" data-ns-i18n="mobile_dock_hub">الرئيسية</span>
+            <span className="ns-dock-label" data-ns-i18n="mobile_dock_hub">{t.sidebar.hub}</span>
           </button>
 
           <button
@@ -434,7 +463,7 @@ export function Header({
             onClick={() => handlePillClick('profile')}
           >
             <span className="ns-dock-icon">📁</span>
-            <span className="ns-dock-label" data-ns-i18n="mobile_dock_profile">ملفي</span>
+            <span className="ns-dock-label" data-ns-i18n="mobile_dock_profile">{t.sidebar.profile}</span>
           </button>
 
           <button
@@ -444,7 +473,7 @@ export function Header({
             onClick={() => handlePillClick('packages')}
           >
             <span className="ns-dock-icon">🩺</span>
-            <span className="ns-dock-label" data-ns-i18n="mobile_dock_packages">الاشتراكات</span>
+            <span className="ns-dock-label" data-ns-i18n="mobile_dock_packages">{t.sidebar.packages}</span>
           </button>
 
           <button
@@ -454,7 +483,7 @@ export function Header({
             onClick={() => handlePillClick('products')}
           >
             <span className="ns-dock-icon">📚</span>
-            <span className="ns-dock-label" data-ns-i18n="mobile_dock_products">المتجر</span>
+            <span className="ns-dock-label" data-ns-i18n="mobile_dock_products">{t.sidebar.products}</span>
           </button>
 
           <button
@@ -463,7 +492,7 @@ export function Header({
             onClick={() => setMobileDrawerOpen(true)}
           >
             <span className="ns-dock-icon">✨</span>
-            <span className="ns-dock-label" data-ns-i18n="mobile_dock_more">المزيد</span>
+            <span className="ns-dock-label" data-ns-i18n="mobile_dock_more">{locale === 'en' ? 'More' : 'المزيد'}</span>
           </button>
         </div>
       </div>
@@ -488,13 +517,15 @@ export function Header({
           <div className="ns-drawer-header-row">
             <div className="ns-drawer-title-group">
               <span className="ns-drawer-badge">🏥 NutriShift Care</span>
-              <h3 className="ns-drawer-title" data-ns-i18n="drawer_title">بوابة نيوتري شيفت الطبية</h3>
+              <h3 className="ns-drawer-title" data-ns-i18n="drawer_title">
+                {locale === 'en' ? 'NutriShift Medical Portal' : 'بوابة نيوتري شيفت الطبية'}
+              </h3>
             </div>
             <button
               type="button"
               className="ns-drawer-close-btn"
               onClick={() => setMobileDrawerOpen(false)}
-              aria-label="إغلاق"
+              aria-label={locale === 'en' ? 'Close' : 'إغلاق'}
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="18" y1="6" x2="6" y2="18" />
@@ -518,13 +549,13 @@ export function Header({
             </div>
             <div className="ns-drawer-patient-meta">
               <div className="ns-drawer-patient-name" id="drawer-patient-name">
-                {user?.name || user?.email || 'المشترك (معاينة)'}
+                {user?.name || user?.email || (locale === 'en' ? 'Member (Preview)' : 'المشترك (معاينة)')}
               </div>
               <div className="ns-drawer-patient-sub">
                 <span className="ns-erp-tag" id="drawer-erp-code">
                   ERP: {erpCode}
                 </span>
-                <span className="ns-plan-tag" data-ns-i18n="sub_status_active">عضوية نشطة</span>
+                <span className="ns-plan-tag" data-ns-i18n="sub_status_active">{t.sidebar.activeMember}</span>
               </div>
             </div>
             {user && (
@@ -570,8 +601,10 @@ export function Header({
             >
               <div className="ns-card-icon-wrap" style={{ background: 'rgba(28, 59, 43, 0.1)', color: '#1C3B2B' }}>📊</div>
               <div className="ns-card-text">
-                <div className="ns-card-title" data-ns-i18n="nav_hub">لوحة التحكم</div>
-                <div className="ns-card-desc" data-ns-i18n="drawer_hub_sub">الملخص ومؤشرات الالتزام</div>
+                <div className="ns-card-title" data-ns-i18n="nav_hub">{t.sidebar.hub}</div>
+                <div className="ns-card-desc" data-ns-i18n="drawer_hub_sub">
+                  {locale === 'en' ? 'Overview & Compliance' : 'الملخص ومؤشرات الالتزام'}
+                </div>
               </div>
               <span className="ns-card-indicator">✓</span>
             </button>
@@ -584,8 +617,10 @@ export function Header({
             >
               <div className="ns-card-icon-wrap" style={{ background: 'rgba(197, 155, 72, 0.15)', color: '#9A7326' }}>📁</div>
               <div className="ns-card-text">
-                <div className="ns-card-title" data-ns-i18n="nav_profile">ملفي الطبي</div>
-                <div className="ns-card-desc" data-ns-i18n="drawer_profile_sub">التحاليل وسجل القياسات</div>
+                <div className="ns-card-title" data-ns-i18n="nav_profile">{t.sidebar.profile}</div>
+                <div className="ns-card-desc" data-ns-i18n="drawer_profile_sub">
+                  {locale === 'en' ? 'Vitals & Lab Records' : 'التحاليل وسجل القياسات'}
+                </div>
               </div>
               <span className="ns-card-indicator">✓</span>
             </button>
@@ -598,8 +633,10 @@ export function Header({
             >
               <div className="ns-card-icon-wrap" style={{ background: 'rgba(96, 108, 56, 0.15)', color: '#606C38' }}>🩺</div>
               <div className="ns-card-text">
-                <div className="ns-card-title" data-ns-i18n="nav_packages">الاشتراكات</div>
-                <div className="ns-card-desc" data-ns-i18n="drawer_packages_sub">تجديد الخطة وترقيتها</div>
+                <div className="ns-card-title" data-ns-i18n="nav_packages">{t.sidebar.packages}</div>
+                <div className="ns-card-desc" data-ns-i18n="drawer_packages_sub">
+                  {locale === 'en' ? 'Plans & Renewals' : 'تجديد الخطة وترقيتها'}
+                </div>
               </div>
               <span className="ns-card-indicator">✓</span>
             </button>
@@ -612,8 +649,10 @@ export function Header({
             >
               <div className="ns-card-icon-wrap" style={{ background: 'rgba(221, 161, 94, 0.15)', color: '#B37424' }}>📚</div>
               <div className="ns-card-text">
-                <div className="ns-card-title" data-ns-i18n="nav_products">المتجر</div>
-                <div className="ns-card-desc" data-ns-i18n="drawer_products_sub">الكتب والأدلة الرقمية</div>
+                <div className="ns-card-title" data-ns-i18n="nav_products">{t.sidebar.products}</div>
+                <div className="ns-card-desc" data-ns-i18n="drawer_products_sub">
+                  {locale === 'en' ? 'E-Books & Digital Guides' : 'الكتب والأدلة الرقمية'}
+                </div>
               </div>
               <span className="ns-card-indicator">✓</span>
             </button>
@@ -626,8 +665,10 @@ export function Header({
             >
               <div className="ns-card-icon-wrap" style={{ background: 'rgba(59, 130, 246, 0.1)', color: '#2563EB' }}>📖</div>
               <div className="ns-card-text">
-                <div className="ns-card-title" data-ns-i18n="nav_topics">الموضوعات الطبية</div>
-                <div className="ns-card-desc" data-ns-i18n="drawer_topics_sub">المقالات ومكتبة الفيديو</div>
+                <div className="ns-card-title" data-ns-i18n="nav_topics">{t.sidebar.topics}</div>
+                <div className="ns-card-desc" data-ns-i18n="drawer_topics_sub">
+                  {locale === 'en' ? 'Clinical Articles & Media' : 'المقالات ومكتبة الفيديو'}
+                </div>
               </div>
               <span className="ns-card-indicator">✓</span>
             </button>
@@ -640,8 +681,10 @@ export function Header({
             >
               <div className="ns-card-icon-wrap" style={{ background: 'rgba(34, 197, 94, 0.15)', color: '#16A34A' }}>💬</div>
               <div className="ns-card-text">
-                <div className="ns-card-title" data-ns-i18n="nav_contact">تواصل معنا</div>
-                <div className="ns-card-desc" data-ns-i18n="drawer_contact_sub">مراسلة الأطباء المباشرة</div>
+                <div className="ns-card-title" data-ns-i18n="nav_contact">{t.sidebar.contact}</div>
+                <div className="ns-card-desc" data-ns-i18n="drawer_contact_sub">
+                  {locale === 'en' ? 'Direct Physician Messaging' : 'مراسلة الأطباء المباشرة'}
+                </div>
               </div>
               <span className="ns-card-indicator">✓</span>
             </button>
@@ -695,9 +738,10 @@ export function Header({
                 type="button"
                 onClick={handleSignOut}
                 className="ns-drawer-auth-btn signout"
+                title="تسجيل الخروج"
                 data-ns-i18n="auth_signout"
               >
-                تسجيل الخروج
+                {t.sidebar.signOut}
               </button>
             )}
           </div>
