@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
-import './screen.css';
-import './ghost-portal.css';
+import { LocaleProvider } from '@/lib/i18n/LocaleContext';
 
 export const metadata: Metadata = {
   title: 'نيوتري شيفت | بوابة المشتركين المعتمدة',
@@ -22,7 +21,7 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500;600;700;800;900&family=Cairo:wght@400;500;600;700;800;900&family=Zain:wght@300;400;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
           rel="stylesheet"
         />
         <script
@@ -31,9 +30,15 @@ export default function RootLayout({
               // 1. Guard for window.isAuto to prevent ReferenceError
               window.isAuto = false;
 
-              // 2. Immediate language pre-hydration to avoid layout shift (FOUC)
+              // 2. Immediate language & admin pre-hydration to avoid layout shift (FOUC)
               (function() {
                 try {
+                  var isAdm = window.location.pathname.indexOf('/admin') === 0;
+                  var html = document.documentElement;
+                  if (isAdm) {
+                    html.classList.add('is-admin');
+                  }
+
                   var supp = ['sa', 'eg', 'ae', 'ar', 'en'];
                   var loc = null;
                   var search = window.location.search;
@@ -44,7 +49,7 @@ export default function RootLayout({
                     }
                   }
                   if (!loc) {
-                    var m = document.cookie.match(/(?:^|;\\s*)(?:NEXT_LOCALE|NS_LOCALE)=([^;]+)/);
+                    var m = document.cookie.match(/(?:^|\\s*)(?:NEXT_LOCALE|NS_LOCALE)=([^;]+)/);
                     if (m && supp.indexOf(m[1].toLowerCase()) !== -1) loc = m[1].toLowerCase();
                   }
                   if (!loc) {
@@ -53,7 +58,6 @@ export default function RootLayout({
                   }
                   if (!loc) loc = 'ar';
                   var isEn = (loc === 'en');
-                  var html = document.documentElement;
                   html.setAttribute('lang', isEn ? 'en' : 'ar');
                   html.setAttribute('dir', isEn ? 'ltr' : 'rtl');
                   html.classList.remove('nutridigi-ar', 'nutridigi-en');
@@ -64,10 +68,10 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="home-template has-sans-title has-sans-body">
-        <div className="gh-viewport">
+      <body className="has-sans-title has-sans-body">
+        <LocaleProvider>
           {children}
-        </div>
+        </LocaleProvider>
       </body>
     </html>
   );

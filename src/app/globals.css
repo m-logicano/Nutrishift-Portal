@@ -1,9 +1,10 @@
-@import "./screen.css";
-@import "./ghost-portal.css";
 @import "tailwindcss";
+@source "../components/**/*.{ts,tsx}";
+@source "../app/**/*.{ts,tsx}";
+@import "./screen.css" layer(ghost);
+@import "./ghost-portal.css" layer(ghost);
 
 html {
-  font-size: 62.5% !important;
   box-sizing: border-box;
 }
 
@@ -12,21 +13,147 @@ html {
 }
 
 :root {
-  --background: #F9F8F6;
-  --foreground: #1C3B2B;
+  --background: 40 20% 97%;
+  --foreground: 155 35% 15%;
+  --card: 0 0% 100%;
+  --card-foreground: 155 35% 15%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 155 35% 15%;
+  --primary: 155 50% 20%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 40 30% 94%;
+  --secondary-foreground: 155 35% 15%;
+  --muted: 40 20% 92%;
+  --muted-foreground: 155 10% 45%;
+  --accent: 43 74% 49%;
+  --accent-foreground: 45 100% 96%;
+  --destructive: 0 84.2% 60.2%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 155 15% 85%;
+  --input: 155 15% 85%;
+  --ring: 155 50% 20%;
+  --radius: 0.75rem;
+
   --ns-sand-bg: #F9F8F6;
   --ns-forest: #1C3B2B;
   --ns-ochre: #C59B48;
   --container-width: 1240px;
 }
 
+/* ==========================================================================
+   Admin Console Isolation: Clinical Pearl, Emerald & Royal Gold (Light Theme)
+   ========================================================================== */
+
+html.is-admin body,
+body.is-admin,
+html:has(.admin-root) body,
+body:has(.admin-root) {
+  font-size: 0.875rem !important; /* 14px base for clinical dashboards */
+  line-height: 1.5 !important;
+  background-color: #F8FAFC !important; /* Soft clinical pearl slate */
+  color: #0F172A !important; /* Crisp slate-900 */
+}
+
+/* Canonical shadcn/ui Light Variables with Emerald & Royal Gold accents */
+.admin-root {
+  --background: 210 40% 98%; /* #f8fafc */
+  --foreground: 222.2 84% 4.9%; /* #020817 */
+  --card: 0 0% 100%; /* #ffffff */
+  --card-foreground: 222.2 84% 4.9%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222.2 84% 4.9%;
+  --primary: 160 84% 39%; /* Medical Emerald #059669 */
+  --primary-foreground: 0 0% 100%;
+  --secondary: 210 40% 96.1%; /* #f1f5f9 */
+  --secondary-foreground: 222.2 47.4% 11.2%; /* #0f172a */
+  --muted: 210 40% 96.1%;
+  --muted-foreground: 215.4 16.3% 46.9%; /* #64748b */
+  --accent: 43 74% 49%; /* Royal Gold #C59B48 */
+  --accent-foreground: 45 100% 96%;
+  --destructive: 0 84.2% 60.2%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 214.3 31.8% 91.4%; /* #e2e8f0 */
+  --input: 214.3 31.8% 91.4%;
+  --ring: 160 84% 39%;
+  --radius: 0.75rem;
+
+  background-color: #F8FAFC !important;
+  color: #0F172A !important;
+  min-height: 100vh;
+  width: 100%;
+}
+
+/* Base Body defaults */
 body {
-  background-color: #F9F8F6 !important;
-  color: #1C3B2B !important;
-  font-family: 'Cairo', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
-  font-size: 1.6rem !important;
+  font-family: 'Alexandria', 'Cairo', 'Zain', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+  font-size: 1rem;
   overflow-x: hidden !important;
   margin: 0;
   padding: 0;
   line-height: 1.6;
+}
+
+/* Patient Portal background & text */
+body.home-template,
+body:not(:has(.admin-root)) {
+  background-color: #F9F8F6 !important;
+  color: #1C3B2B !important;
+}
+
+/* Stop Ghost portal overrides inside the admin console */
+.admin-root,
+.admin-root h1,
+.admin-root h2,
+.admin-root h3,
+.admin-root h4,
+.admin-root h5,
+.admin-root h6 {
+  color: inherit !important;
+  font-family: 'Alexandria', 'Cairo', 'Zain', system-ui, sans-serif !important;
+  letter-spacing: normal !important;
+  line-height: inherit;
+}
+
+.admin-root h1 { font-size: inherit; }
+.admin-root h2 { font-size: inherit; }
+.admin-root h3 { font-size: inherit; }
+.admin-root h4 { font-size: inherit; }
+.admin-root h5 { font-size: inherit; }
+.admin-root h6 { font-size: inherit; }
+
+.admin-root button,
+.admin-root input,
+.admin-root select,
+.admin-root textarea {
+  font-family: 'Alexandria', 'Cairo', 'Zain', system-ui, -apple-system, sans-serif !important;
+}
+
+/* Center containers safely in RTL against unlayered resets */
+.admin-root .mx-auto,
+.admin-root main {
+  margin-inline: auto !important;
+}
+
+/* Protect button text and icon colors against legacy tag styles */
+.admin-root a.inline-flex,
+.admin-root button {
+  text-decoration: none !important;
+}
+
+.admin-root a.inline-flex.text-white,
+.admin-root a.inline-flex.text-white *,
+.admin-root button.text-white,
+.admin-root button.text-white *,
+.admin-root [class*="bg-emerald-600"] span,
+.admin-root [class*="bg-emerald-600"] svg {
+  color: #ffffff !important;
+}
+
+/* Emerald & Gold Identity Helpers */
+.admin-gold-glow {
+  background: radial-gradient(circle at top right, rgba(197, 155, 72, 0.08) 0%, transparent 60%);
+}
+
+.admin-emerald-glow {
+  background: radial-gradient(circle at top right, rgba(16, 185, 129, 0.08) 0%, transparent 60%);
 }
