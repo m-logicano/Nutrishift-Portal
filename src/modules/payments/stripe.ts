@@ -31,11 +31,13 @@ export async function createCheckoutSession(req: CheckoutRequest): Promise<Check
     metadata: {
       patient_id: req.patientId,
       customer_id: req.customerId,
+      plan_tier: req.planTier || '',
     },
     subscription_data: {
       metadata: {
         patient_id: req.patientId,
         customer_id: req.customerId,
+        plan_tier: req.planTier || '',
       },
     },
     success_url: req.successUrl,

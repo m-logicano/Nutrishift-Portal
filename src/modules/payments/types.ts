@@ -2,6 +2,7 @@ export interface CheckoutRequest {
   patientId: string;
   customerId: string;
   planId: string;
+  planTier?: string;
   email: string;
   successUrl: string;
   cancelUrl: string;
@@ -18,6 +19,7 @@ export interface PaymentWebhookEvent {
   patientId: string;
   customerId: string;
   planId: string;
+  planTier?: string;
   amount: number;
   currency: string;
   gatewayTransactionId: string;

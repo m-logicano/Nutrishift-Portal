@@ -46,7 +46,8 @@ export async function POST(req: NextRequest) {
             idempotencyKey: `stripe-checkout:${session.id}`,
           });
 
-          await updatePatientTier(patientId, 'paid');
+          const planTier = session.metadata?.plan_tier || 'paid';
+          await updatePatientTier(patientId, planTier);
           revalidateTag(`patient-${patientId}`, { expire: 0 });
           revalidateTag('doctype-sales_invoice', { expire: 0 });
 
