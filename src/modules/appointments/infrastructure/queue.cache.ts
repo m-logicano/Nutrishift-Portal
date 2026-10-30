@@ -1,0 +1,172 @@
+import { redis } from '@/lib/redis/client';
+import { getClinicEndOfDayTTL } from '@/lib/timezone';
+
+/**
+ * Key patterns:
+ * slot-hold:{practitionerId}:{YYYY-MM-DD}:{HH:mm}   TTL 90s     — slot reservation (NX lock)
+ * booking-seq:{practitionerId}:{YYYY-MM-DD}         TTL EoD     — INCR source for bookingSequenceNumber
+ * queue-state:{practitionerId}:{YYYY-MM-DD}         TTL 60s     — cached LiveQueueEntry[] snapshot
+ * doctor-delay:{practitionerId}:{YYYY-MM-DD}        TTL 300s    — cached delay minutes
+ * alert-dedup:{appointmentId}:{alertType}:{rank}    TTL 21600s  — 6h dedup guard
+ */
+
+/** Acquires a slot hold. Returns true if acquired (or re-entrantly held by holderId), false if already held. */
+export async function acquireSlotHold(
+  practitionerId: string,
+  date: string,
+  startTime: string, // 'HH:mm'
+  ttlSeconds = 90,
+  holderId?: string
+): Promise<boolean> {
+  const key = `slot-hold:${practitionerId}:${date}:${startTime}`;
+  const expiry = Date.now() + ttlSeconds * 1000;
+  const payload = JSON.stringify({ holderId: holderId || 'unknown', expiry });
+
+  try {
+    const existingRaw = await redis.get(key);
+    if (existingRaw) {
+      try {
+        const existing = JSON.parse(existingRaw);
+        if (holderId && existing.holderId === holderId) {
+          // Re-entrant renewal by same holder
+          await redis.set(key, payload, 'EX', ttlSeconds);
+          return true;
+        }
+      } catch {
+        if (holderId && existingRaw === holderId) {
+          await redis.set(key, payload, 'EX', ttlSeconds);
+          return true;
+        }
+      }
+      return false; // Held by someone else
+    }
+
+    const res = await redis.set(key, payload, 'EX', ttlSeconds, 'NX');
+    return res === 'OK';
+  } catch (err) {
+    console.error('[Redis Slot Hold] Failed to acquire lock:', err);
+    return false;
+  }
+}
+
+/** Releases a slot hold, verifying ownership if holderId is provided. */
+export async function releaseSlotHold(
+  practitionerId: string,
+  date: string,
+  startTime: string,
+  holderId?: string
+): Promise<void> {
+  const key = `slot-hold:${practitionerId}:${date}:${startTime}`;
+  try {
+    if (holderId) {
+      const existingRaw = await redis.get(key);
+      if (existingRaw) {
+        try {
+          const parsed = JSON.parse(existingRaw);
+          if (parsed.holderId && parsed.holderId !== holderId && parsed.holderId !== 'unknown') {
+            return; // Not owned by caller
+          }
+        } catch {
+          if (existingRaw !== holderId && isNaN(Number(existingRaw))) {
+            return;
+          }
+        }
+      }
+    }
+    await redis.del(key);
+  } catch (err) {
+    console.error('[Redis Slot Hold] Failed to release lock:', err);
+  }
+}
+
+/** Fetches all active slot holds using SCAN (never KEYS). */
+export async function getActiveHolds(
+  practitionerId: string,
+  date: string
+): Promise<Map<string, number>> {
+  const pattern = `slot-hold:${practitionerId}:${date}:*`;
+  const heldSlots = new Map<string, number>();
+  let cursor = '0';
+
+  try {
+    do {
+      const [nextCursor, keys] = await redis.scan(cursor, 'MATCH', pattern, 'COUNT', 100);
+      cursor = nextCursor;
+
+      if (keys.length > 0) {
+        const values = await redis.mget(...keys);
+        keys.forEach((k, i) => {
+          const timePart = k.split(':').pop(); // 'HH:mm'
+          const val = values[i];
+          if (timePart && val) {
+            let expiry = 0;
+            try {
+              const parsed = JSON.parse(val);
+              expiry = typeof parsed === 'object' && parsed.expiry ? Number(parsed.expiry) : Number(val);
+            } catch {
+              expiry = Number(val);
+            }
+            if (expiry > Date.now()) {
+              heldSlots.set(timePart, expiry);
+            }
+          }
+        });
+      }
+    } while (cursor !== '0');
+  } catch (err) {
+    console.warn('[Queue Cache] Redis scan warning:', err);
+  }
+
+  return heldSlots;
+}
+
+/** Gets or increments the booking sequence counter. Expires at end of day. */
+export async function nextBookingSequence(
+  practitionerId: string,
+  date: string
+): Promise<number> {
+  const key = `booking-seq:${practitionerId}:${date}`;
+  try {
+    const seq = await redis.incr(key);
+
+    // Set expiry only on first increment (seq === 1)
+    if (seq === 1) {
+      const ttl = getClinicEndOfDayTTL(date);
+      await redis.expire(key, ttl);
+    }
+
+    return seq;
+  } catch (err) {
+    console.warn('[Queue Cache] Redis error generating booking sequence:', err);
+    throw err;
+  }
+}
+
+/** Writes the queue snapshot to Redis cache. */
+export async function writeQueueStateCache(
+  practitionerId: string,
+  date: string,
+  entries: unknown[]
+): Promise<void> {
+  const key = `queue-state:${practitionerId}:${date}`;
+  try {
+    await redis.setex(key, 60, JSON.stringify(entries));
+  } catch (err) {
+    console.warn('[Queue Cache] Failed to write queue state to Redis:', err);
+  }
+}
+
+/** Reads the queue snapshot from Redis cache (null if expired or missing). */
+export async function readQueueStateCache<T = unknown>(
+  practitionerId: string,
+  date: string
+): Promise<T[] | null> {
+  const key = `queue-state:${practitionerId}:${date}`;
+  try {
+    const raw = await redis.get(key);
+    if (!raw) return null;
+    return JSON.parse(raw) as T[];
+  } catch {
+    return null;
+  }
+}

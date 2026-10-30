@@ -1,0 +1,85 @@
+'use server';
+
+import { z } from 'zod';
+import { getPractitioner } from '../infrastructure/practitioner.repo';
+import { getPractitionerDaySchedule } from '../infrastructure/schedule.repo';
+import { getBookedIntervals } from '../infrastructure/appointment.repo';
+import { getActiveHolds } from '../infrastructure/queue.cache';
+import { generateAvailableSlots, type AvailableSlot } from '../domain/slot-generator';
+import { resolveEffectiveDuration } from '../domain/duration-resolver';
+import { getCatalogItems, getPractitionerOverrides } from '@/modules/catalog/service';
+import { getClinicToday, getClinicNowMinutes } from '@/lib/timezone';
+
+const GetSlotsInputSchema = z
+  .object({
+    practitionerId: z.string().min(1).max(140),
+    catalogItemId: z.string().min(1).max(140).optional(),
+    appointmentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    durationMinutes: z.number().int().positive().optional(),
+  })
+  .refine((data) => data.appointmentDate || data.date, {
+    message: 'Must provide either appointmentDate or date',
+  });
+
+export interface GetAvailableSlotsResult {
+  slots: AvailableSlot[];
+  durationMinutes: number;
+  practitionerName: string;
+  department?: string | null;
+}
+
+export async function getAvailableSlots(rawInput: unknown): Promise<GetAvailableSlotsResult> {
+  const input = GetSlotsInputSchema.parse(rawInput);
+  const appointmentDate = input.appointmentDate || input.date!;
+
+  // 1. Resolve duration
+  let durationMinutes = input.durationMinutes || 30;
+
+  if (input.catalogItemId) {
+    const catalog = await getCatalogItems();
+    const item = catalog.find(
+      (i) => i.id === input.catalogItemId || i.item_code === input.catalogItemId
+    );
+    if (item) {
+      let override;
+      try {
+        const overrides = await getPractitionerOverrides(input.practitionerId);
+        override = overrides.find((o) => o.item_id === item.id);
+      } catch {
+        // override fetch failure = no override
+      }
+      const effectiveDuration = resolveEffectiveDuration(item, override, undefined);
+      durationMinutes = effectiveDuration.durationMinutes;
+    }
+  }
+
+  // 2. Validate practitioner + schedule
+  const practitioner = await getPractitioner(input.practitionerId);
+  const workingWindows = await getPractitionerDaySchedule(practitioner, appointmentDate);
+
+  // 3. Gather booked intervals + active holds
+  const [bookedIntervals, activeHolds] = await Promise.all([
+    getBookedIntervals(input.practitionerId, appointmentDate),
+    getActiveHolds(input.practitionerId, appointmentDate),
+  ]);
+
+  // For today: pass current time in Cairo to skip past slots
+  const isToday = appointmentDate === getClinicToday();
+  const nowMinutes = isToday ? getClinicNowMinutes() : undefined;
+
+  const slots = generateAvailableSlots(
+    workingWindows,
+    durationMinutes,
+    bookedIntervals,
+    activeHolds,
+    nowMinutes
+  );
+
+  return {
+    slots,
+    durationMinutes,
+    practitionerName: practitioner.practitioner_name || practitioner.name,
+    department: practitioner.department,
+  };
+}
