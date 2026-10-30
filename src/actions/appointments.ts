@@ -1,0 +1,233 @@
+'use server';
+
+import { requireAuth } from '@/lib/auth/guards';
+import { getAvailableSlots } from '@/modules/appointments/application/get-available-slots.action';
+import { acquireSlotHold, releaseSlotHold } from '@/modules/appointments/infrastructure/queue.cache';
+import { bookAppointment } from '@/modules/appointments/application/book-appointment.action';
+import { cancelAppointment } from '@/modules/appointments/application/cancel-appointment.action';
+import { rescheduleAppointment } from '@/modules/appointments/application/reschedule-appointment.action';
+import { processEndOfDayNoShows } from '@/modules/appointments/application/process-no-shows.job';
+import { BookingInputSchema, type Slot, type Appointment } from '@/modules/appointments/types';
+import { getCatalogItems } from '@/modules/catalog/service';
+import type { CatalogItem } from '@/modules/catalog/types';
+
+export async function getAvailableSlotsAction(
+  practitionerId: string,
+  date: string,
+  durationMinutes: number = 30
+): Promise<{ success: true; slots: Slot[] } | { success: false; error: string }> {
+  try {
+    await requireAuth();
+    const result = await getAvailableSlots({
+      practitionerId,
+      date,
+      durationMinutes,
+    });
+
+    const slots: Slot[] = result.slots.map((s) => ({
+      startTime: `${date}T${s.startTime}:00`,
+      endTime: `${date}T${s.endTime}:00`,
+      practitionerId,
+      isAvailable: s.isAvailable,
+      holdExpiresAt: s.holdExpiresAt,
+    }));
+
+    return { success: true, slots };
+  } catch (err) {
+    console.error('[Action getAvailableSlotsAction] Error:', err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'فشل تحميل المواعيد المتاحة',
+    };
+  }
+}
+
+export async function acquireSlotLeaseAction(
+  practitionerId: string,
+  date: string,
+  startTime: string
+): Promise<{ success: boolean; leased: boolean }> {
+  try {
+    const session = await requireAuth();
+    const timeHHmm = startTime.slice(0, 5);
+    const leased = await acquireSlotHold(practitionerId, date, timeHHmm, 120, session.email);
+    return { success: true, leased };
+  } catch (err) {
+    console.error('[Action acquireSlotLeaseAction] Error:', err);
+    return { success: false, leased: false };
+  }
+}
+
+export async function releaseSlotLeaseAction(
+  practitionerId: string,
+  date: string,
+  startTime: string
+): Promise<{ success: boolean }> {
+  try {
+    const session = await requireAuth();
+    const timeHHmm = startTime.slice(0, 5);
+    await releaseSlotHold(practitionerId, date, timeHHmm, session.email);
+    return { success: true };
+  } catch (err) {
+    console.error('[Action releaseSlotLeaseAction] Error:', err);
+    return { success: false };
+  }
+}
+
+export async function bookAppointmentAction(data: unknown): Promise<
+  | { success: true; appointmentId: string; queueToken: number; appointment: Appointment }
+  | { success: false; error: string }
+> {
+  try {
+    const session = await requireAuth();
+
+    const parsed = BookingInputSchema.safeParse(data);
+    if (!parsed.success) {
+      return {
+        success: false,
+        error: parsed.error.issues.map((i) => i.message).join(', ') || 'بيانات الحجز غير صالحة',
+      };
+    }
+
+    const confirmation = await bookAppointment(parsed.data, session.email);
+
+    const appointment: Appointment = {
+      id: confirmation.appointmentId,
+      patientId: confirmation.patientId || session.patientId,
+      patientName: confirmation.patientName || session.name || 'عزيزي العميل',
+      practitionerId: confirmation.practitionerId || parsed.data.practitionerId,
+      practitionerName: confirmation.practitionerName || parsed.data.practitionerId,
+      itemId: confirmation.itemId || parsed.data.itemId,
+      serviceName: confirmation.serviceName || 'جلسة عيادة',
+      appointmentDate: confirmation.appointmentDate || parsed.data.date,
+      appointmentTime: confirmation.scheduledStartTime,
+      durationMinutes: confirmation.durationMinutes,
+      status: 'Scheduled',
+      queueToken: confirmation.bookingSequenceNumber,
+      notes: confirmation.notes,
+    };
+
+    return {
+      success: true,
+      appointmentId: confirmation.appointmentId,
+      queueToken: confirmation.bookingSequenceNumber,
+      appointment,
+    };
+  } catch (err) {
+    console.error('[Action bookAppointmentAction] Error:', err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'حدث خطأ أثناء إتمام الحجز. يرجى المحاولة مرة أخرى.',
+    };
+  }
+}
+
+export async function cancelAppointmentAction(
+  appointmentId: string
+): Promise<{ success: true } | { success: false; error: string }> {
+  try {
+    const session = await requireAuth();
+    await cancelAppointment({
+      appointmentId,
+      patientId: session.patientId,
+      actorEmail: session.email,
+      actorRole: session.role || 'patient',
+    });
+    return { success: true };
+  } catch (err) {
+    console.error('[Action cancelAppointmentAction] Error:', err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'فشل إلغاء الموعد',
+    };
+  }
+}
+
+export async function getCatalogServicesAction(): Promise<
+  | { success: true; items: CatalogItem[] }
+  | { success: false; error: string }
+> {
+  try {
+    await requireAuth();
+    const items = await getCatalogItems();
+    return { success: true, items };
+  } catch (err) {
+    console.error('[Action getCatalogServicesAction] Error:', err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'فشل تحميل قائمة الخدمات',
+    };
+  }
+}
+
+export async function rescheduleAppointmentAction(data: {
+  appointmentId: string;
+  newDate: string;
+  newSlotStartTime: string;
+  reason?: string;
+}): Promise<
+  | {
+      success: true;
+      newAppointmentId: string;
+      bookingSequenceNumber: number;
+      newDate: string;
+      newSlotStartTime: string;
+    }
+  | { success: false; error: string }
+> {
+  try {
+    const session = await requireAuth();
+    const result = await rescheduleAppointment(
+      {
+        ...data,
+        patientId: session.patientId,
+        actorEmail: session.email,
+        actorRole: session.role || 'patient',
+      },
+      session.email
+    );
+    return {
+      success: true,
+      newAppointmentId: result.newAppointmentId,
+      bookingSequenceNumber: result.bookingSequenceNumber,
+      newDate: result.newDate,
+      newSlotStartTime: result.newSlotStartTime,
+    };
+  } catch (err) {
+    console.error('[Action rescheduleAppointmentAction] Error:', err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'فشل إعادة جدولة الموعد',
+    };
+  }
+}
+
+export async function triggerEndOfDayNoShowsAction(
+  targetDate?: string
+): Promise<
+  | { success: true; targetDate: string; processedCount: number; appointmentIds: string[] }
+  | { success: false; error: string }
+> {
+  try {
+    const session = await requireAuth();
+    const isStaff =
+      session.kind === 'staff' || ['admin', 'receptionist', 'dietitian'].includes(session.role);
+    if (!isStaff) {
+      return { success: false, error: 'غير مصرح: هذا الإجراء مخصص لموظفي العيادة فقط' };
+    }
+
+    const result = await processEndOfDayNoShows(targetDate, session.email);
+    return {
+      success: true,
+      targetDate: result.targetDate,
+      processedCount: result.processedCount,
+      appointmentIds: result.appointmentIds,
+    };
+  } catch (err) {
+    console.error('[Action triggerEndOfDayNoShowsAction] Error:', err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'فشل تنفيذ معالجة الغياب اليومي',
+    };
+  }
+}
