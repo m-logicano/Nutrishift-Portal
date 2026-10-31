@@ -14,9 +14,21 @@ export interface AvailableSlot {
   holdExpiresAt?: number; // epoch ms
 }
 
+export interface GenerateSlotsOptions {
+  bufferMinutes?: number;
+  rasterMinutes?: number;
+  leadTimeMinutes?: number;
+  heldIntervals?: Array<{
+    startMinutes: number;
+    endMinutes: number;
+    expiresAt?: number;
+    holderId?: string;
+  }>;
+}
+
 export function toMinutes(hhmm: string): number {
   const [h, m] = hhmm.split(':').map(Number);
-  return h * 60 + m;
+  return (h || 0) * 60 + (m || 0);
 }
 
 export function toHHmm(minutes: number): string {
@@ -44,42 +56,69 @@ export function intervalsOverlap(
  * @param booked          Pre-processed booked intervals [{ startMinutes, endMinutes }]
  * @param held            Active Redis slot holds Map<'HH:mm', expiryMs>
  * @param nowMinutes      Current time in minutes from midnight (for today's date filtering)
+ * @param options         Configurable raster, buffer, lead-time, and hold intervals
  */
 export function generateAvailableSlots(
   workingWindows: WorkingWindow[],
   serviceDuration: number,
   booked: BookedInterval[],
   held: Map<string, number>,
-  nowMinutes?: number
+  nowMinutes?: number,
+  options?: GenerateSlotsOptions
 ): AvailableSlot[] {
   if (serviceDuration <= 0) {
     throw new Error('serviceDuration must be positive');
   }
 
+  const rasterMinutes = options?.rasterMinutes ?? serviceDuration;
+  if (rasterMinutes <= 0) {
+    throw new Error('rasterMinutes must be positive');
+  }
+
+  const bufferMinutes = options?.bufferMinutes ?? 0;
+  const leadTimeMinutes = options?.leadTimeMinutes ?? 0;
+  const heldIntervals = options?.heldIntervals ?? [];
+
   const slots: AvailableSlot[] = [];
+  const MAX_SLOTS = 150;
 
   for (const window of workingWindows) {
     const windowStart = toMinutes(window.fromTime);
     const windowEnd = toMinutes(window.toTime);
 
-    // For today: skip past slots (align to service duration boundary from window start)
+    // Calculate initial cursor based on window start and optional nowMinutes + leadTimeMinutes
     let cursor = windowStart;
-    if (nowMinutes !== undefined && nowMinutes > windowStart) {
-      const minutesPassed = nowMinutes - windowStart;
-      const slotsPassed = Math.ceil(minutesPassed / serviceDuration);
-      cursor = windowStart + slotsPassed * serviceDuration;
+    if (nowMinutes !== undefined) {
+      const effectiveCutoff = nowMinutes + leadTimeMinutes;
+      if (effectiveCutoff > windowStart) {
+        const minutesPassed = effectiveCutoff - windowStart;
+        const stepsPassed = Math.ceil(minutesPassed / rasterMinutes);
+        cursor = windowStart + stepsPassed * rasterMinutes;
+      }
     }
 
-    while (cursor + serviceDuration <= windowEnd) {
+    let slotCount = 0;
+    while (cursor + serviceDuration <= windowEnd && slotCount < MAX_SLOTS) {
       const candidateEnd = cursor + serviceDuration;
       const startHHmm = toHHmm(cursor);
 
+      // Check booking conflict with buffer:
+      // candidate and booked conflict if:
+      // candidateStart < b.endMinutes + bufferMinutes && candidateEnd + bufferMinutes > b.startMinutes
       const hasBookingConflict = booked.some((b) =>
-        intervalsOverlap(cursor, candidateEnd, b)
+        cursor < b.endMinutes + bufferMinutes && candidateEnd + bufferMinutes > b.startMinutes
       );
 
+      // Check hold from map or heldIntervals
       const holdEntry = held.get(startHHmm);
-      const isHeld = holdEntry !== undefined && holdEntry > Date.now();
+      const isKeyHeld = holdEntry !== undefined && holdEntry > Date.now();
+
+      const matchingIntervalHold = heldIntervals.find(
+        (h) => (!h.expiresAt || h.expiresAt > Date.now()) && intervalsOverlap(cursor, candidateEnd, h)
+      );
+
+      const isHeld = isKeyHeld || matchingIntervalHold !== undefined;
+      const holdExpiresAt = matchingIntervalHold?.expiresAt ?? (isKeyHeld ? holdEntry : undefined);
 
       slots.push({
         startTime: startHHmm,
@@ -87,10 +126,11 @@ export function generateAvailableSlots(
         durationMinutes: serviceDuration,
         isAvailable: !hasBookingConflict && !isHeld,
         isHeld,
-        holdExpiresAt: isHeld ? holdEntry : undefined,
+        holdExpiresAt,
       });
 
-      cursor += serviceDuration;
+      slotCount++;
+      cursor += rasterMinutes;
     }
   }
 

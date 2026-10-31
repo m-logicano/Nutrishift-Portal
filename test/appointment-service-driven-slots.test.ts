@@ -99,6 +99,72 @@ describe('Service-Driven Slot Generator', () => {
     expect(slots.length).toBe(4);
     expect(slots.map((s) => s.startTime)).toEqual(['09:00', '10:00', '16:00', '17:00']);
   });
+
+  it('steps cursor by rasterMinutes when specified (e.g. 15m raster with 45m duration)', () => {
+    // 10:00 to 12:00 = 120 mins. 45-min service on 15-min raster.
+    const slots = generateAvailableSlots(windows, 45, [], new Map(), undefined, {
+      rasterMinutes: 15,
+    });
+
+    // Slots: 10:00, 10:15, 10:30, 10:45, 11:00, 11:15, 11:30, 11:45, 12:00, 12:15 (last slot ending at 13:00)
+    expect(slots[0].startTime).toBe('10:00');
+    expect(slots[0].endTime).toBe('10:45');
+    expect(slots[1].startTime).toBe('10:15');
+    expect(slots[1].endTime).toBe('11:00');
+    const lastSlot = slots[slots.length - 1];
+    expect(lastSlot.startTime).toBe('12:15');
+    expect(lastSlot.endTime).toBe('13:00');
+  });
+
+  it('respects bufferMinutes between appointments', () => {
+    // Existing 30-min booking at 10:00 (10:00-10:30) with 10-min buffer required
+    const booked = [{ startMinutes: 600, endMinutes: 630 }];
+    const slots = generateAvailableSlots(windows, 30, booked, new Map(), undefined, {
+      bufferMinutes: 10,
+      rasterMinutes: 15,
+    });
+
+    // 10:00 is booked -> unavailable
+    expect(slots.find((s) => s.startTime === '10:00')?.isAvailable).toBe(false);
+    // 10:15 is inside booking -> unavailable
+    expect(slots.find((s) => s.startTime === '10:15')?.isAvailable).toBe(false);
+    // 10:30 ends at 10:30, but buffer requires gap until 10:40 -> unavailable!
+    expect(slots.find((s) => s.startTime === '10:30')?.isAvailable).toBe(false);
+    // 10:45 starts after 10:40 -> AVAILABLE!
+    expect(slots.find((s) => s.startTime === '10:45')?.isAvailable).toBe(true);
+  });
+
+  it('respects leadTimeMinutes for current day bookings', () => {
+    // Current time is 10:00 (600 min), lead time is 30 min -> earliest allowed is 10:30
+    const slots = generateAvailableSlots(windows, 30, [], new Map(), 600, {
+      leadTimeMinutes: 30,
+      rasterMinutes: 15,
+    });
+
+    expect(slots[0].startTime).toBe('10:30');
+  });
+
+  it('blocks slots that overlap duration-aware hold intervals', () => {
+    // Hold interval from 10:00 to 10:45
+    const heldIntervals = [
+      { startMinutes: 600, endMinutes: 645, expiresAt: Date.now() + 60000, holderId: 'p1' },
+    ];
+    const slots = generateAvailableSlots(windows, 30, [], new Map(), undefined, {
+      heldIntervals,
+      rasterMinutes: 15,
+    });
+
+    // 10:00 (600-630) -> held
+    expect(slots.find((s) => s.startTime === '10:00')?.isHeld).toBe(true);
+    expect(slots.find((s) => s.startTime === '10:00')?.isAvailable).toBe(false);
+    // 10:15 (615-645) -> held
+    expect(slots.find((s) => s.startTime === '10:15')?.isHeld).toBe(true);
+    // 10:30 (630-660) -> overlaps until 645 -> held
+    expect(slots.find((s) => s.startTime === '10:30')?.isHeld).toBe(true);
+    // 10:45 (645-715) -> touches boundary at 645 -> NOT held!
+    expect(slots.find((s) => s.startTime === '10:45')?.isHeld).toBe(false);
+    expect(slots.find((s) => s.startTime === '10:45')?.isAvailable).toBe(true);
+  });
 });
 
 describe('Duration Resolver', () => {
