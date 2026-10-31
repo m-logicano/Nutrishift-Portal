@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { getPractitioner } from '../infrastructure/practitioner.repo';
 import { getPractitionerDaySchedule, type WorkingWindow } from '../infrastructure/schedule.repo';
 import { getBookedIntervals } from '../infrastructure/appointment.repo';
-import { getActiveHolds } from '../infrastructure/queue.cache';
+import { getActiveHolds, getActiveHoldIntervals } from '../infrastructure/queue.cache';
 import { generateAvailableSlots, type AvailableSlot } from '../domain/slot-generator';
 import { resolveEffectiveDuration } from '../domain/duration-resolver';
 import { formatWorkingWindows } from '../domain/schedule-formatter';
@@ -78,9 +78,10 @@ export async function getAvailableSlots(rawInput: unknown): Promise<GetAvailable
   }
 
   // 3. Gather booked intervals + active holds
-  const [bookedIntervals, activeHolds] = await Promise.all([
+  const [bookedIntervals, activeHolds, activeHoldIntervals] = await Promise.all([
     getBookedIntervals(input.practitionerId, appointmentDate),
     getActiveHolds(input.practitionerId, appointmentDate),
+    getActiveHoldIntervals(input.practitionerId, appointmentDate),
   ]);
 
   // For today: pass current time in Cairo to skip past slots
@@ -92,7 +93,13 @@ export async function getAvailableSlots(rawInput: unknown): Promise<GetAvailable
     durationMinutes,
     bookedIntervals,
     activeHolds,
-    nowMinutes
+    nowMinutes,
+    {
+      heldIntervals: activeHoldIntervals,
+      bufferMinutes: 0,
+      rasterMinutes: 15,
+      leadTimeMinutes: 30,
+    }
   );
 
   return {

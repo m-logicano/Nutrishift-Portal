@@ -63,12 +63,20 @@ export async function getAvailableSlotsAction(
 export async function acquireSlotLeaseAction(
   practitionerId: string,
   date: string,
-  startTime: string
+  startTime: string,
+  durationMinutes: number = 30
 ): Promise<{ success: boolean; leased: boolean }> {
   try {
     const session = await requireAuth();
     const timeHHmm = startTime.slice(0, 5);
-    const leased = await acquireSlotHold(practitionerId, date, timeHHmm, 120, session.email);
+    const leased = await acquireSlotHold(
+      practitionerId,
+      date,
+      timeHHmm,
+      120,
+      session.email,
+      durationMinutes
+    );
     return { success: true, leased };
   } catch (err) {
     console.error('[Action acquireSlotLeaseAction] Error:', err);
