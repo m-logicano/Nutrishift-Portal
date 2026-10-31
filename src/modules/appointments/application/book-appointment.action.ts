@@ -13,7 +13,7 @@ import {
 } from '../infrastructure/queue.cache';
 import { intervalsOverlap } from '../domain/slot-generator';
 import { resolveEffectiveDuration } from '../domain/duration-resolver';
-import { getCatalogItems, getPractitionerOverrides } from '@/modules/catalog/service';
+import { getCatalogItems, getPractitionerOverrides, getLocalPractitionerOverride } from '@/modules/catalog/service';
 import { captureSnapshot } from '@/modules/catalog/pricing';
 import { resolvePatientByIdentifier, getPatientProfile } from '@/lib/erpnext/services';
 import { getNotificationQueue, getAppointmentQueue } from '@/lib/queue/client';
@@ -69,12 +69,16 @@ export async function bookAppointment(
     throw new Error(`Catalog item not found: ${catalogItemId}`);
   }
 
-  let override;
-  try {
-    const overrides = await getPractitionerOverrides(input.practitionerId);
-    override = overrides.find((o) => o.item_id === item.id);
-  } catch {
-    // no override
+  const defaults = await getClinicDefaults();
+
+  let override = getLocalPractitionerOverride(input.practitionerId, item.item_code, defaults);
+  if (!override) {
+    try {
+      const overrides = await getPractitionerOverrides(input.practitionerId);
+      override = overrides.find((o) => o.item_id === item.id);
+    } catch {
+      // no override table in ERPNext
+    }
   }
 
   const effectiveDuration = resolveEffectiveDuration(item, override, undefined);
@@ -122,8 +126,7 @@ export async function bookAppointment(
       appointmentDate
     );
 
-    // 8. Resolve Clinic Defaults (appointment_type, service_unit)
-    const defaults = await getClinicDefaults();
+    // 8. Resolve Clinic Defaults (appointment_type, service_unit already in scope)
 
     // 9. Write to ERPNext
     const appointmentTime = `${slotStartTime}:00`; // HH:mm → HH:mm:ss

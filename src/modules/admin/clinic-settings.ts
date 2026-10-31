@@ -121,6 +121,20 @@ export const ClinicDefaultsSchema = z.object({
 
   // Practitioner -> Service mapping (item_codes allowed for each practitioner; empty = all)
   practitionerServices: z.record(z.string(), z.array(z.string())).default({}),
+
+  // Practitioner Pricing Overrides: { [practitionerId]: { [item_code]: { rateEgp?, durationMinutes? } } }
+  practitionerPricing: z
+    .record(
+      z.string(),
+      z.record(
+        z.string(),
+        z.object({
+          rateEgp: z.number().nonnegative().optional(),
+          durationMinutes: z.number().int().positive().optional(),
+        })
+      )
+    )
+    .default({}),
 });
 
 export type ClinicDefaults = z.infer<typeof ClinicDefaultsSchema>;
