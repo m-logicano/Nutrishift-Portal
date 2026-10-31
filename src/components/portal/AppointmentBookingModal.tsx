@@ -133,7 +133,7 @@ export function AppointmentBookingModal({
       await releaseSlotLeaseAction(defaultPractitionerId, selectedDate, leasedSlotTime);
     }
 
-    const res = await acquireSlotLeaseAction(defaultPractitionerId, selectedDate, timeStr);
+    const res = await acquireSlotLeaseAction(defaultPractitionerId, selectedDate, timeStr, selectedService?.duration_minutes || 30);
     if (res.success && res.leased) {
       setSelectedSlot(slot);
       setLeasedSlotTime(timeStr);
@@ -303,9 +303,25 @@ export function AppointmentBookingModal({
                   </div>
 
                   <div>
-                    <label className="text-xs font-semibold text-slate-300 block mb-1.5">
-                      الأوقات المتاحة لهذا اليوم
-                    </label>
+                    <div className="flex items-center justify-between mb-2">
+                      <label className="text-xs font-semibold text-slate-300 block">
+                        الأوقات المتاحة لهذا اليوم
+                      </label>
+                      <div className="flex items-center gap-3 text-[11px] text-slate-400">
+                        <span className="flex items-center gap-1.5">
+                          <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                          متاح
+                        </span>
+                        <span className="flex items-center gap-1.5">
+                          <span className="w-2 h-2 rounded-full bg-amber-400" />
+                          حجز مؤقت
+                        </span>
+                        <span className="flex items-center gap-1.5">
+                          <span className="w-2 h-2 rounded-full bg-slate-600" />
+                          محجوز
+                        </span>
+                      </div>
+                    </div>
                     {slotsLoading ? (
                       <div className="py-8 flex justify-center items-center text-slate-400 gap-2">
                         <Loader2 className="w-4 h-4 animate-spin" />
@@ -316,27 +332,82 @@ export function AppointmentBookingModal({
                         لا توجد مواعيد متاحة في هذا اليوم، يرجى اختيار تاريخ آخر.
                       </p>
                     ) : (
-                      <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-56 overflow-y-auto p-1">
-                        {slots.map(s => {
-                          const timeLabel = s.startTime.split('T')[1].slice(0, 5);
-                          const isSelected = selectedSlot?.startTime === s.startTime;
+                      <div className="space-y-4 max-h-[380px] overflow-y-auto p-1 pr-1.5">
+                        {(() => {
+                          const morningSlots = slots.filter(s => {
+                            const time = s.startTime.split('T')[1]?.slice(0, 5) || '';
+                            return time < '13:00';
+                          });
+                          const eveningSlots = slots.filter(s => {
+                            const time = s.startTime.split('T')[1]?.slice(0, 5) || '';
+                            return time >= '13:00';
+                          });
+
+                          const renderSlot = (s: Slot) => {
+                            const timeLabel = s.startTime.split('T')[1].slice(0, 5);
+                            const isSelected = selectedSlot?.startTime === s.startTime;
+                            const isHeldByOther = !s.isAvailable && s.holdExpiresAt && s.holdExpiresAt > Date.now();
+
+                            let btnClasses = '';
+                            let subText = null;
+
+                            if (isSelected) {
+                              btnClasses = 'bg-[#C59B48] text-slate-950 border-[#C59B48] font-bold shadow-md';
+                            } else if (s.isAvailable) {
+                              btnClasses = 'bg-slate-900/60 hover:bg-slate-800 text-slate-200 border-slate-800 hover:border-emerald-500/40 hover:text-emerald-300';
+                            } else if (isHeldByOther) {
+                              btnClasses = 'bg-amber-500/10 text-amber-400 border-amber-500/30 border-dashed cursor-not-allowed opacity-80';
+                              subText = <span className="text-[9px] block text-amber-400/80">مؤقت</span>;
+                            } else {
+                              btnClasses = 'bg-slate-900/20 text-slate-600 border-slate-800/40 cursor-not-allowed line-through';
+                            }
+
+                            return (
+                              <button
+                                key={s.startTime}
+                                type="button"
+                                disabled={(!s.isAvailable && !isSelected) || Boolean(isHeldByOther)}
+                                onClick={() => handleSelectSlot(s)}
+                                className={`py-2 px-2.5 rounded-lg text-xs font-mono font-medium border transition-all text-center flex flex-col items-center justify-center min-h-[44px] ${btnClasses}`}
+                              >
+                                <span>{timeLabel}</span>
+                                {subText}
+                              </button>
+                            );
+                          };
+
                           return (
-                            <button
-                              key={s.startTime}
-                              disabled={!s.isAvailable && !isSelected}
-                              onClick={() => handleSelectSlot(s)}
-                              className={`py-2 px-3 rounded-lg text-xs font-mono font-medium border transition-all ${
-                                isSelected
-                                  ? 'bg-[#C59B48] text-slate-950 border-[#C59B48] font-bold shadow-md'
-                                  : s.isAvailable
-                                  ? 'bg-slate-900/60 hover:bg-slate-800 text-slate-200 border-slate-800 hover:border-slate-700'
-                                  : 'bg-slate-900/20 text-slate-600 border-slate-800/40 cursor-not-allowed line-through'
-                              }`}
-                            >
-                              {timeLabel}
-                            </button>
+                            <>
+                              {morningSlots.length > 0 && (
+                                <div className="space-y-2">
+                                  <div className="flex items-center justify-between text-xs font-semibold text-slate-300 border-b border-slate-800/80 pb-1">
+                                    <span>الفترة الصباحية (قبل 1:00 م)</span>
+                                    <span className="text-[10px] text-slate-400 font-mono">
+                                      {morningSlots.filter(s => s.isAvailable).length} متاح
+                                    </span>
+                                  </div>
+                                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                                    {morningSlots.map(renderSlot)}
+                                  </div>
+                                </div>
+                              )}
+
+                              {eveningSlots.length > 0 && (
+                                <div className="space-y-2">
+                                  <div className="flex items-center justify-between text-xs font-semibold text-slate-300 border-b border-slate-800/80 pb-1">
+                                    <span>الفترة المسائية (بعد 1:00 م)</span>
+                                    <span className="text-[10px] text-slate-400 font-mono">
+                                      {eveningSlots.filter(s => s.isAvailable).length} متاح
+                                    </span>
+                                  </div>
+                                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                                    {eveningSlots.map(renderSlot)}
+                                  </div>
+                                </div>
+                              )}
+                            </>
                           );
-                        })}
+                        })()}
                       </div>
                     )}
                   </div>
