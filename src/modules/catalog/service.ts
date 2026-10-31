@@ -2,7 +2,7 @@ import 'server-only';
 import { unstable_cache } from 'next/cache';
 import { z } from 'zod';
 import { erpnext } from '@/lib/erpnext/client';
-import { getClinicDefaults } from '@/modules/admin/clinic-settings';
+import { getClinicDefaults, type ClinicDefaults } from '@/modules/admin/clinic-settings';
 import { CatalogItem, CatalogItemSchema, PractitionerOverride, PractitionerOverrideSchema } from './types';
 
 const ERPItemDocSchema = z.object({
@@ -187,3 +187,30 @@ export const getPractitionerOverrides = unstable_cache(
   ['practitioner-overrides'],
   { tags: ['catalog-overrides'], revalidate: 60 }
 );
+
+/**
+ * Resolves local practitioner overrides stored in ClinicDefaults before falling through to ERPNext DocTypes.
+ */
+export function getLocalPractitionerOverride(
+  practitionerId: string,
+  itemCode: string,
+  defaults: ClinicDefaults
+): PractitionerOverride | undefined {
+  const doctorOverrides = defaults.practitionerPricing?.[practitionerId];
+  if (!doctorOverrides) return undefined;
+
+  const entry = doctorOverrides[itemCode];
+  if (!entry) return undefined;
+
+  if (entry.rateEgp === undefined && entry.durationMinutes === undefined) {
+    return undefined;
+  }
+
+  return PractitionerOverrideSchema.parse({
+    id: `local-${practitionerId}-${itemCode}`,
+    practitioner_id: practitionerId,
+    item_id: itemCode,
+    custom_rate_egp: entry.rateEgp,
+    custom_duration_minutes: entry.durationMinutes,
+  });
+}
