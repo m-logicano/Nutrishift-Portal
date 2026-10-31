@@ -17,3 +17,13 @@ describe('ClinicDefaults.catalogConfig', () => {
     expect(d.catalogConfig.excludedItemCodePrefixes).toContain('sku');
   });
 });
+
+describe('ClinicDefaults.fxRateEgpToUsd', () => {
+  it('rejects fxRateEgpToUsd of 0', () => {
+    expect(() => ClinicDefaultsSchema.parse({ fxRateEgpToUsd: 0 })).toThrow();
+  });
+
+  it('defaults fxRateEgpToUsd to 50', () => {
+    expect(ClinicDefaultsSchema.parse({}).fxRateEgpToUsd).toBe(50);
+  });
+});

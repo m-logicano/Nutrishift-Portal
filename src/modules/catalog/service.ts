@@ -127,7 +127,7 @@ export const getCatalogItems = unstable_cache(
         item_group: doc.item_group,
         description: doc.description || undefined,
         standard_rate_egp: rate,
-        standard_rate_usd: Math.round(rate / 50) || 10,
+        standard_rate_usd: defaults.fxRateEgpToUsd > 0 ? Math.round(rate / defaults.fxRateEgpToUsd) : 0,
         duration_minutes: resolvedDuration,
         is_active: true,
         service_type: resolvedType,
@@ -145,7 +145,7 @@ export const getCatalogItems = unstable_cache(
     });
   },
   ['catalog-items'],
-  { tags: ['catalog'], revalidate: 3600 }
+  { tags: ['catalog'], revalidate: 300 }
 );
 
 export const getPractitionerOverrides = unstable_cache(
@@ -184,5 +184,5 @@ export const getPractitionerOverrides = unstable_cache(
     }
   },
   ['practitioner-overrides'],
-  { tags: ['catalog-overrides'], revalidate: 1800 }
+  { tags: ['catalog-overrides'], revalidate: 60 }
 );

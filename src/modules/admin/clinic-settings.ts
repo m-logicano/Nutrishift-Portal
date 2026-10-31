@@ -115,6 +115,9 @@ export const ClinicDefaultsSchema = z.object({
 
   // Dynamic Catalog Configuration
   catalogConfig: CatalogConfigSchema.default(() => CatalogConfigSchema.parse({})),
+
+  // FX Rate for EGP -> USD conversions
+  fxRateEgpToUsd: z.number().positive().default(50),
 });
 
 export type ClinicDefaults = z.infer<typeof ClinicDefaultsSchema>;
