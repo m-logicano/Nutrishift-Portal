@@ -2,6 +2,7 @@ import 'server-only';
 import { unstable_cache } from 'next/cache';
 import { z } from 'zod';
 import { erpnext } from '@/lib/erpnext/client';
+import { getClinicDefaults } from '@/modules/admin/clinic-settings';
 import { CatalogItem, CatalogItemSchema, PractitionerOverride, PractitionerOverrideSchema } from './types';
 
 const ERPItemDocSchema = z.object({
@@ -15,29 +16,6 @@ const ERPItemDocSchema = z.object({
   custom_service_type: z.enum(['consultation', 'follow_up', 'inbody_scan', 'package_session']).optional().nullable(),
   disabled: z.number().optional().nullable(),
 });
-
-// Target clinical item groups for NutriShift Clinical Nutrition
-const ALLOWED_CLINICAL_GROUPS = new Set([
-  'استشارات عامة',
-  'Nutrition Services',
-  'Services',
-  'خدمات التغذية',
-  'استشارات التغذية',
-]);
-
-const EXCLUDED_ITEM_GROUPS = new Set([
-  'Demo Item Group',
-  'Products',
-  'Supplements',
-  'المختبرات والتحاليل',
-  'الأشعة والتصوير',
-  'طب الأسنان',
-  'القلب والأوعية الدموية',
-  'الطوارئ',
-  'الأطفال',
-  'الجلدية والتجميل',
-  'Healthcare Services',
-]);
 
 // Friendly Arabic labels for clinical services when ERPNext provides generic or English codes
 const CLINICAL_SERVICE_NAMES: Record<string, string> = {
@@ -69,6 +47,11 @@ const CLINICAL_SERVICE_DURATIONS: Record<string, number> = {
 
 export const getCatalogItems = unstable_cache(
   async (): Promise<CatalogItem[]> => {
+    const defaults = await getClinicDefaults();
+    const allowedGroups = new Set(defaults.catalogConfig.allowedItemGroups);
+    const excludedGroups = new Set(defaults.catalogConfig.excludedItemGroups);
+    const excludedPrefixes = defaults.catalogConfig.excludedItemCodePrefixes;
+
     // Exclude laboratory tests and non-clinical items at query level
     const filters = JSON.stringify([
       ['disabled', '=', 0],
@@ -106,14 +89,13 @@ export const getCatalogItems = unstable_cache(
 
     const typedDocs = rawItems as z.infer<typeof ERPItemDocSchema>[];
 
-    // Filter to strictly clinical nutrition services (exclude demo items, laptops, dental, cardio, etc.)
+    // Filter to strictly clinical nutrition services using dynamic config
     const filteredDocs = typedDocs.filter(doc => {
-      if (EXCLUDED_ITEM_GROUPS.has(doc.item_group)) return false;
+      if (excludedGroups.has(doc.item_group)) return false;
       const code = (doc.item_code || doc.name).toLowerCase();
-      if (code.startsWith('sku') || code.startsWith('sup-') || code.includes('ebook')) return false;
-      if (code.includes('ideal-weight') || code.includes('magical-tool')) return false;
+      if (excludedPrefixes.some(prefix => code.startsWith(prefix) || code.includes(prefix))) return false;
       // If group is not explicitly in allowed list, only allow if code is in priority list
-      if (!ALLOWED_CLINICAL_GROUPS.has(doc.item_group) && !priorityItems.includes(doc.item_code)) {
+      if (!allowedGroups.has(doc.item_group) && !priorityItems.includes(doc.item_code)) {
         return false;
       }
       return true;

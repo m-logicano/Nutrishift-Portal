@@ -1,5 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
+import { revalidateTag } from 'next/cache';
 import { erpnext } from '@/lib/erpnext/client';
 import { redis } from '@/lib/redis/client';
 import { logAudit } from '@/lib/audit/logger';
@@ -12,6 +13,43 @@ export const PractitionerConfigSchema = z.object({
 });
 
 export type PractitionerConfig = z.infer<typeof PractitionerConfigSchema>;
+
+export const CatalogConfigSchema = z.object({
+  allowedItemGroups: z.array(z.string()).default([
+    'استشارات عامة',
+    'Nutrition Services',
+    'Services',
+    'خدمات التغذية',
+    'استشارات التغذية',
+  ]),
+  excludedItemGroups: z.array(z.string()).default([
+    'Demo Item Group',
+    'Products',
+    'Supplements',
+    'Healthcare Services',
+    'المختبرات والتحاليل',
+    'الأشعة والتصوير',
+    'طب الأسنان',
+    'القلب والأوعية الدموية',
+    'الطوارئ',
+    'الأطفال',
+    'الجلدية والتجميل',
+  ]),
+  excludedItemCodePrefixes: z.array(z.string()).default(['sku', 'sup-', 'ebook', 'ideal-weight', 'magical-tool']),
+  subscriptionPackageItemCodes: z.array(z.string()).default([
+    'prod_VGuLP2wWqCwfU4',
+    'prod_VGuLKzWMT9TVVE',
+    'prod_VGuLgsySQx2YWO',
+    'prod_VGuLgXBRxzwktA',
+    'SRV-NUTRI-PLAN-VIP',
+    'SRV-NUTRI-PLAN-INT',
+    'SRV-NUTRI-PLAN-COMP',
+    'SRV-NUTRI-PLAN-BASIC',
+    'SRV-NUTRITION-PLAN',
+  ]),
+});
+
+export type CatalogConfig = z.infer<typeof CatalogConfigSchema>;
 
 export const ClinicDefaultsSchema = z.object({
   // Appointment presets
@@ -74,6 +112,9 @@ export const ClinicDefaultsSchema = z.object({
     'Medical Report',
     'General Document',
   ]),
+
+  // Dynamic Catalog Configuration
+  catalogConfig: CatalogConfigSchema.default(() => CatalogConfigSchema.parse({})),
 });
 
 export type ClinicDefaults = z.infer<typeof ClinicDefaultsSchema>;
@@ -183,6 +224,13 @@ export async function updateClinicDefaults(
 
   // 2. Refresh Redis cache
   await redis.set(REDIS_CONFIG_KEY, JSON.stringify(merged), 'EX', REDIS_TTL_SECONDS);
+  try {
+    revalidateTag('catalog', { expire: 0 });
+    revalidateTag('clinic-defaults', { expire: 0 });
+    await redis.del('clinic:catalog-config');
+  } catch (cErr) {
+    console.warn('[Clinic Defaults] Cache revalidation notice:', cErr);
+  }
 
   // 3. Log audit event
   await logAudit({

@@ -5,7 +5,7 @@ import { Calendar, Clock, Loader2, RefreshCw, Sparkles } from 'lucide-react';
 import { getAvailableSlotsAction } from '@/actions/appointments';
 import type { Slot } from '@/modules/appointments/types';
 import type { WorkingWindow } from '@/modules/appointments/infrastructure/schedule.repo';
-import { formatWorkingWindows } from '@/modules/appointments/application/get-available-slots.action';
+import { formatWorkingWindows } from '@/modules/appointments/domain/schedule-formatter';
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import { cn } from '@/lib/utils';
 import { getClinicToday } from '@/lib/timezone';
