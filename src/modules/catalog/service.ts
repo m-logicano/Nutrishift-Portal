@@ -45,6 +45,52 @@ const CLINICAL_SERVICE_DURATIONS: Record<string, number> = {
   'SRV-COUNSELING': 45,
 };
 
+export type ServiceType = 'consultation' | 'follow_up' | 'inbody_scan' | 'package_session';
+
+/**
+ * Resolves catalog item service type, prioritizing ERPNext custom_service_type,
+ * falling back to deterministic string heuristics with a dev warning on unmapped codes.
+ */
+export function resolveServiceType(
+  itemCode: string,
+  customServiceType?: string | null
+): ServiceType {
+  if (
+    customServiceType === 'consultation' ||
+    customServiceType === 'follow_up' ||
+    customServiceType === 'inbody_scan' ||
+    customServiceType === 'package_session'
+  ) {
+    return customServiceType;
+  }
+
+  const code = (itemCode || '').toLowerCase();
+  if (code.includes('revisit') || code.includes('follow')) {
+    return 'follow_up';
+  }
+  if (code.includes('inbody') || code.includes('scan')) {
+    return 'inbody_scan';
+  }
+  if (code.includes('package') || code.startsWith('prod_') || code.startsWith('srv-nutri-plan')) {
+    return 'package_session';
+  }
+  if (
+    code === 'new_visit' ||
+    code === 'vip_visit' ||
+    code === 'free_visit' ||
+    code.includes('counsel') ||
+    code.includes('consult')
+  ) {
+    return 'consultation';
+  }
+
+  if (!process.env.SUPPRESS_CATALOG_WARNINGS) {
+    console.warn(`[Catalog Service] Unrecognized item code "${itemCode}" defaulting to "consultation". Set custom_service_type in ERPNext.`);
+  }
+
+  return 'consultation';
+}
+
 export const getCatalogItems = unstable_cache(
   async (): Promise<CatalogItem[]> => {
     const defaults = await getClinicDefaults();
@@ -106,16 +152,7 @@ export const getCatalogItems = unstable_cache(
       const code = (doc.item_code || doc.name).toLowerCase();
 
       // Resolve service_type gracefully
-      let resolvedType: 'consultation' | 'follow_up' | 'inbody_scan' | 'package_session' = 'consultation';
-      if (doc.custom_service_type) {
-        resolvedType = doc.custom_service_type;
-      } else if (code.includes('revisit') || code.includes('follow')) {
-        resolvedType = 'follow_up';
-      } else if (code.includes('inbody') || code.includes('scan')) {
-        resolvedType = 'inbody_scan';
-      } else if (code.includes('package') || code.startsWith('prod_') || code.startsWith('srv-nutri-plan')) {
-        resolvedType = 'package_session';
-      }
+      const resolvedType = resolveServiceType(doc.item_code, doc.custom_service_type);
 
       const resolvedName = CLINICAL_SERVICE_NAMES[doc.item_code] || doc.item_name;
       const resolvedDuration = doc.custom_duration_minutes || CLINICAL_SERVICE_DURATIONS[doc.item_code] || 30;
