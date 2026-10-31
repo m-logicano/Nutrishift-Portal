@@ -267,7 +267,7 @@ export function AppointmentsWidget({
                 <div>
                   <div className="flex items-center justify-between mb-3">
                     <span className={`px-2.5 py-1 text-[11px] font-bold rounded-full ${apt.status === 'Checked In' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'}`}>
-                      {apt.status === 'Checked In' ? 'تم تسجيل الحضور' : 'مؤكد'}
+                      {apt.status === 'Checked In' ? 'تم تسجيل الحضور' : 'في الانتظار'}
                     </span>
                     {apt.queueToken && (
                       <span className="px-2 py-0.5 text-[10px] font-mono rounded bg-[#C59B48]/10 text-[#C59B48] border border-[#C59B48]/20">
