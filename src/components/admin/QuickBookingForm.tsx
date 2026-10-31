@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useTransition } from 'react';
+import React, { useState, useEffect, useTransition, useCallback } from 'react';
 import {
   Stethoscope,
   CheckCircle,
@@ -55,6 +55,9 @@ export function QuickBookingForm({
   const [selectedCatalogItemId, setSelectedCatalogItemId] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState(() => getClinicToday());
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
+  const handleSlotSelect = useCallback((slot: string | null) => {
+    setSelectedSlot(slot);
+  }, []);
   const [notes, setNotes] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'consultation' | 'follow_up' | 'package_session'>('all');
 
@@ -546,7 +549,7 @@ export function QuickBookingForm({
                 selectedDate={selectedDate}
                 onDateChange={setSelectedDate}
                 selectedSlot={selectedSlot}
-                onSlotSelect={setSelectedSlot}
+                onSlotSelect={handleSlotSelect}
               />
             </div>
 

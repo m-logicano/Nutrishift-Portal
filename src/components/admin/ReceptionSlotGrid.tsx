@@ -181,8 +181,21 @@ export function ReceptionSlotGrid({
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded bg-slate-200 inline-block" />{t.reception?.unavailable ?? 'غير متاح'}</span>
           </div>
 
-          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5 pt-1.5">
-            {slots.map((slot) => {
+          {(() => {
+            const morningSlots = slots.filter((slot) => {
+              const timeHHmm = slot.startTime.includes('T')
+                ? slot.startTime.split('T')[1]?.slice(0, 5) ?? ''
+                : slot.startTime.slice(0, 5);
+              return timeHHmm < '13:00';
+            });
+            const eveningSlots = slots.filter((slot) => {
+              const timeHHmm = slot.startTime.includes('T')
+                ? slot.startTime.split('T')[1]?.slice(0, 5) ?? ''
+                : slot.startTime.slice(0, 5);
+              return timeHHmm >= '13:00';
+            });
+
+            const renderSlotBtn = (slot: Slot) => {
               const timeHHmm = slot.startTime.includes('T')
                 ? slot.startTime.split('T')[1]?.slice(0, 5) ?? ''
                 : slot.startTime.slice(0, 5);
@@ -202,7 +215,7 @@ export function ReceptionSlotGrid({
                     `${t.reception?.bookAtTime ?? 'حجز عند'} ${formatSlotTime(timeHHmm, locale)}`
                   }
                   className={cn(
-                    'h-10 rounded-xl text-xs font-mono font-semibold transition-all border',
+                    'min-h-[50px] py-1.5 px-2 flex flex-col items-center justify-center rounded-xl text-xs font-mono font-semibold transition-all border',
                     isSelected
                       ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm ring-2 ring-emerald-400/40'
                       : slot.isAvailable
@@ -212,11 +225,49 @@ export function ReceptionSlotGrid({
                       : 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
                   )}
                 >
-                  {formatSlotTime(timeHHmm, locale)}
+                  <span>{formatSlotTime(timeHHmm, locale)}</span>
+                  <span className={cn(
+                    'text-[10px] font-sans font-normal mt-0.5',
+                    isSelected ? 'text-emerald-100' : isHeld ? 'text-amber-600' : 'text-slate-500'
+                  )}>
+                    {locale === 'en' ? `${durationMinutes}m` : `د${durationMinutes}`}
+                  </span>
                 </button>
               );
-            })}
-          </div>
+            };
+
+            return (
+              <div className="space-y-4 pt-1.5">
+                {morningSlots.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-xs font-bold text-slate-700 border-b border-slate-200/80 pb-1.5">
+                      <span>{locale === 'en' ? 'Morning Slots (Before 1:00 PM)' : 'الفترة الصباحية (قبل 1:00 م)'}</span>
+                      <span className="text-[11px] font-mono font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/60">
+                        {morningSlots.filter(s => s.isAvailable).length} {locale === 'en' ? 'available' : 'متاح'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5">
+                      {morningSlots.map(renderSlotBtn)}
+                    </div>
+                  </div>
+                )}
+
+                {eveningSlots.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-xs font-bold text-slate-700 border-b border-slate-200/80 pb-1.5">
+                      <span>{locale === 'en' ? 'Evening Slots (After 1:00 PM)' : 'الفترة المسائية (بعد 1:00 م)'}</span>
+                      <span className="text-[11px] font-mono font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/60">
+                        {eveningSlots.filter(s => s.isAvailable).length} {locale === 'en' ? 'available' : 'متاح'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5">
+                      {eveningSlots.map(renderSlotBtn)}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
       )}
     </div>
