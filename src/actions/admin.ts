@@ -2,10 +2,8 @@
 
 import { requireStaff } from '@/lib/auth/guards';
 import {
-  bookQuickAppointment,
   updateAppointmentStatus,
   getAppointmentsList,
-  QuickBookingInput,
   type AppointmentFilters,
   type TodayAppointmentItem,
 } from '@/modules/admin/appointment-desk';
@@ -162,35 +160,6 @@ export async function createWalkInPatientAction(input: CreateWalkInPatientInput)
   }
 }
 
-/**
- * Server Action: Quick Patient Intake & Appointment Booking (Legacy — kept for backward compat)
- * @deprecated Use receptionBookAppointmentAction instead.
- */
-export async function quickBookAppointmentAction(data: QuickBookingInput) {
-  const staff = await requireStaff('admin', 'receptionist');
-
-  try {
-    const result = await bookQuickAppointment(data, {
-      email: staff.email,
-      role: staff.staffRole,
-    });
-
-    revalidatePath('/admin/appointments');
-    revalidatePath('/admin/dashboard');
-
-    return {
-      success: true as const,
-      appointmentId: result.appointmentId,
-      patientId: result.patientId,
-    };
-  } catch (err: unknown) {
-    console.error('[Quick Book Action Error]:', err);
-    return {
-      success: false as const,
-      error: err instanceof Error ? err.message : 'فشل تسجيل الموعد السريع.',
-    };
-  }
-}
 
 /**
  * Server Action: 1-Click Check-in or Appointment Status Update
