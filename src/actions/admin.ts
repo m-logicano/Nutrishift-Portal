@@ -14,6 +14,7 @@ import {
   approveVaultDocument,
 } from '@/modules/admin/document-vault';
 import {
+  getClinicDefaults,
   updateClinicDefaults,
   ClinicDefaults,
 } from '@/modules/admin/clinic-settings';
@@ -371,5 +372,64 @@ export async function overridePatientTierAction(input: TierOverrideInput) {
       error: err instanceof Error ? err.message : 'فشل تحديث باقة المريض.',
     };
   }
+}
+
+/**
+ * Server Action: Update Catalog Item Groups & Subscription Package Codes
+ */
+export async function updateCatalogConfigAction(data: {
+  allowedItemGroups: string[];
+  excludedItemGroups: string[];
+  subscriptionPackageItemCodes: string[];
+  excludedItemCodePrefixes?: string[];
+}) {
+  const staff = await requireStaff('admin');
+  const defaults = await getClinicDefaults();
+  await updateClinicDefaults(
+    {
+      catalogConfig: {
+        ...defaults.catalogConfig,
+        allowedItemGroups: data.allowedItemGroups,
+        excludedItemGroups: data.excludedItemGroups,
+        subscriptionPackageItemCodes: data.subscriptionPackageItemCodes,
+        excludedItemCodePrefixes: data.excludedItemCodePrefixes ?? defaults.catalogConfig.excludedItemCodePrefixes,
+      },
+    },
+    { email: staff.email, role: staff.staffRole || 'admin' }
+  );
+  revalidatePath('/admin/settings');
+  revalidatePath('/admin/appointments');
+}
+
+/**
+ * Server Action: Update Practitioner -> Service Mapping
+ */
+export async function updatePractitionerServicesAction(data: Record<string, string[]>) {
+  const staff = await requireStaff('admin');
+  await updateClinicDefaults(
+    {
+      practitionerServices: data,
+    },
+    { email: staff.email, role: staff.staffRole || 'admin' }
+  );
+  revalidatePath('/admin/settings');
+  revalidatePath('/admin/appointments');
+}
+
+/**
+ * Server Action: Update Practitioner Pricing & Duration Overrides
+ */
+export async function updatePractitionerPricingAction(
+  data: Record<string, Record<string, { rateEgp?: number; durationMinutes?: number }>>
+) {
+  const staff = await requireStaff('admin');
+  await updateClinicDefaults(
+    {
+      practitionerPricing: data,
+    },
+    { email: staff.email, role: staff.staffRole || 'admin' }
+  );
+  revalidatePath('/admin/settings');
+  revalidatePath('/admin/appointments');
 }
 
