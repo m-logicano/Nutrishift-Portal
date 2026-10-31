@@ -112,6 +112,7 @@ describe('Duration Resolver', () => {
     duration_minutes: 30,
     is_active: true,
     service_type: 'consultation',
+    is_subscription_package: false,
   };
 
   it('prioritizes practitioner override over item default', () => {

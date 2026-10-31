@@ -131,6 +131,7 @@ export const getCatalogItems = unstable_cache(
         duration_minutes: resolvedDuration,
         is_active: true,
         service_type: resolvedType,
+        is_subscription_package: defaults.catalogConfig.subscriptionPackageItemCodes.includes(doc.item_code),
       });
     });
 

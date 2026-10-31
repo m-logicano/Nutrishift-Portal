@@ -11,6 +11,7 @@ export const CatalogItemSchema = z.object({
   duration_minutes: z.number().int().positive().default(30),
   is_active: z.boolean().default(true),
   service_type: z.enum(['consultation', 'follow_up', 'inbody_scan', 'package_session']),
+  is_subscription_package: z.boolean().optional().default(false),
 });
 
 export type CatalogItem = z.infer<typeof CatalogItemSchema>;

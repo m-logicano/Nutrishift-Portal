@@ -14,6 +14,7 @@ describe('Catalog Pricing Engine', () => {
     duration_minutes: 45,
     is_active: true,
     service_type: 'consultation',
+    is_subscription_package: false,
   };
 
   it('should return standard rates when no practitioner override exists', () => {

@@ -78,6 +78,7 @@ export function AppointmentBookingModal({
                 duration_minutes: 45,
                 is_active: true,
                 service_type: 'consultation',
+                is_subscription_package: false,
               },
               {
                 id: 'CONS-FOLLOWUP',
@@ -90,6 +91,7 @@ export function AppointmentBookingModal({
                 duration_minutes: 30,
                 is_active: true,
                 service_type: 'follow_up',
+                is_subscription_package: false,
               },
             ]);
           }

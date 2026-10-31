@@ -149,7 +149,7 @@ export async function bookAppointment(
         status: 'Open',
         appointment_type: defaults.defaultAppointmentType || 'Nutrition Consultation',
         service_unit: resolveServiceUnit(practitioner) || undefined,
-        paid_amount: snapshot.applied_amount,
+        ...(item.is_subscription_package ? {} : { paid_amount: snapshot.applied_amount }),
         notes: cleanNotes,
 
         // Custom fields / queue
