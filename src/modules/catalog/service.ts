@@ -16,13 +16,67 @@ const ERPItemDocSchema = z.object({
   disabled: z.number().optional().nullable(),
 });
 
+// Target clinical item groups for NutriShift Clinical Nutrition
+const ALLOWED_CLINICAL_GROUPS = new Set([
+  'استشارات عامة',
+  'Nutrition Services',
+  'Services',
+  'خدمات التغذية',
+  'استشارات التغذية',
+]);
+
+const EXCLUDED_ITEM_GROUPS = new Set([
+  'Demo Item Group',
+  'Products',
+  'Supplements',
+  'المختبرات والتحاليل',
+  'الأشعة والتصوير',
+  'طب الأسنان',
+  'القلب والأوعية الدموية',
+  'الطوارئ',
+  'الأطفال',
+  'الجلدية والتجميل',
+  'Healthcare Services',
+]);
+
+// Friendly Arabic labels for clinical services when ERPNext provides generic or English codes
+const CLINICAL_SERVICE_NAMES: Record<string, string> = {
+  new_visit: 'كشف عيادة جديد',
+  vip_visit: 'كشف استشاري مميز (VIP)',
+  '1st_revisit': 'إعادة كشف (أول مرة)',
+  '2nd_revisit': 'إعادة كشف (ثاني مرة)',
+  free_visit: 'كشف مجاني (استثنائي)',
+  'SRV-COUNSELING': 'جلسة استشارة تغذية سريرية',
+  prod_VGuLP2wWqCwfU4: 'باقة VIP للمتابعة الشاملة',
+  prod_VGuLKzWMT9TVVE: 'باقة المتابعة المكثفة',
+  prod_VGuLgsySQx2YWO: 'باقة الرعاية الشاملة',
+  prod_VGuLgXBRxzwktA: 'باقة التغذية الأساسية',
+  'SRV-NUTRI-PLAN-VIP': 'خطة تغذية علاجية VIP',
+  'SRV-NUTRI-PLAN-INT': 'خطة تغذية مكثفة',
+  'SRV-NUTRI-PLAN-COMP': 'خطة تغذية علاجية شاملة',
+  'SRV-NUTRI-PLAN-BASIC': 'خطة تغذية أساسية',
+  'SRV-NUTRITION-PLAN': 'خطة تغذية شهرية',
+};
+
+const CLINICAL_SERVICE_DURATIONS: Record<string, number> = {
+  new_visit: 30,
+  vip_visit: 45,
+  '1st_revisit': 20,
+  '2nd_revisit': 20,
+  free_visit: 30,
+  'SRV-COUNSELING': 45,
+};
+
 export const getCatalogItems = unstable_cache(
   async (): Promise<CatalogItem[]> => {
+    // Exclude laboratory tests and non-clinical items at query level
     const filters = JSON.stringify([
       ['disabled', '=', 0],
       ['is_sales_item', '=', 1],
+      ['item_group', '!=', 'Healthcare Services'],
     ]);
 
+    // Query standard ERPNext Item fields (safe across all Frappe versions)
     const fields = JSON.stringify([
       'name',
       'item_code',
@@ -30,31 +84,82 @@ export const getCatalogItems = unstable_cache(
       'item_group',
       'description',
       'standard_rate',
-      'custom_duration_minutes',
-      'custom_service_type',
     ]);
 
-    // Throws on HTTP error or schema failure (no silent catch)
     const rawItems = await erpnext.get<unknown[]>(
-      `/api/resource/Item?filters=${encodeURIComponent(filters)}&fields=${encodeURIComponent(fields)}&limit_page_length=50`,
+      `/api/resource/Item?filters=${encodeURIComponent(filters)}&fields=${encodeURIComponent(fields)}&limit_page_length=100`,
       z.array(ERPItemDocSchema)
     );
 
-    return (rawItems as z.infer<typeof ERPItemDocSchema>[]).map(doc => {
+    const priorityItems = [
+      'new_visit',
+      'vip_visit',
+      '1st_revisit',
+      '2nd_revisit',
+      'free_visit',
+      'SRV-COUNSELING',
+      'prod_VGuLP2wWqCwfU4',
+      'prod_VGuLKzWMT9TVVE',
+      'prod_VGuLgsySQx2YWO',
+      'prod_VGuLgXBRxzwktA',
+    ];
+
+    const typedDocs = rawItems as z.infer<typeof ERPItemDocSchema>[];
+
+    // Filter to strictly clinical nutrition services (exclude demo items, laptops, dental, cardio, etc.)
+    const filteredDocs = typedDocs.filter(doc => {
+      if (EXCLUDED_ITEM_GROUPS.has(doc.item_group)) return false;
+      const code = (doc.item_code || doc.name).toLowerCase();
+      if (code.startsWith('sku') || code.startsWith('sup-') || code.includes('ebook')) return false;
+      if (code.includes('ideal-weight') || code.includes('magical-tool')) return false;
+      // If group is not explicitly in allowed list, only allow if code is in priority list
+      if (!ALLOWED_CLINICAL_GROUPS.has(doc.item_group) && !priorityItems.includes(doc.item_code)) {
+        return false;
+      }
+      return true;
+    });
+
+    const items = filteredDocs.map(doc => {
       const rate = doc.standard_rate ?? 0;
+      const code = (doc.item_code || doc.name).toLowerCase();
+
+      // Resolve service_type gracefully
+      let resolvedType: 'consultation' | 'follow_up' | 'inbody_scan' | 'package_session' = 'consultation';
+      if (doc.custom_service_type) {
+        resolvedType = doc.custom_service_type;
+      } else if (code.includes('revisit') || code.includes('follow')) {
+        resolvedType = 'follow_up';
+      } else if (code.includes('inbody') || code.includes('scan')) {
+        resolvedType = 'inbody_scan';
+      } else if (code.includes('package') || code.startsWith('prod_') || code.startsWith('srv-nutri-plan')) {
+        resolvedType = 'package_session';
+      }
+
+      const resolvedName = CLINICAL_SERVICE_NAMES[doc.item_code] || doc.item_name;
+      const resolvedDuration = doc.custom_duration_minutes || CLINICAL_SERVICE_DURATIONS[doc.item_code] || 30;
+
       return CatalogItemSchema.parse({
         id: doc.name,
         item_code: doc.item_code,
-        item_name: doc.item_name,
+        item_name: resolvedName,
         item_group: doc.item_group,
         description: doc.description || undefined,
         standard_rate_egp: rate,
-        // Approximate standard rate USD if needed or equivalent
         standard_rate_usd: Math.round(rate / 50) || 10,
-        duration_minutes: doc.custom_duration_minutes || 30,
+        duration_minutes: resolvedDuration,
         is_active: true,
-        service_type: doc.custom_service_type || 'consultation',
+        service_type: resolvedType,
       });
+    });
+
+    // Sort to place primary clinic consultation services first
+    return items.sort((a, b) => {
+      const aIdx = priorityItems.indexOf(a.item_code);
+      const bIdx = priorityItems.indexOf(b.item_code);
+      if (aIdx !== -1 && bIdx !== -1) return aIdx - bIdx;
+      if (aIdx !== -1) return -1;
+      if (bIdx !== -1) return 1;
+      return 0;
     });
   },
   ['catalog-items'],

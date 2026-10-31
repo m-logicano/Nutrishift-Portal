@@ -73,6 +73,15 @@ describe('Localization & i18n Suite', () => {
       expect(dict.authGate.title).toBeTruthy();
       expect(dict.authGate.btnPasswordOrGoogle).toBeTruthy();
       expect(dict.authGate.magicSuccessMsg).toBeTruthy();
+      expect(dict.reception).toBeDefined();
+      expect(dict.reception?.noWorkingHours).toBeTruthy();
+      expect(dict.reception?.doctorOffDay).toBeTruthy();
+      expect(dict.reception?.noSlotsAvailable).toBeTruthy();
+      expect(dict.reception?.deskTitle).toBeTruthy();
+      expect(dict.reception?.bookNewAppointment).toBeTruthy();
+      expect(dict.reception?.stepPatientTitle).toBeTruthy();
+      expect(dict.reception?.confirmBookingBtn).toBeTruthy();
+      expect(dict.reception?.bookingSuccessTitle).toBeTruthy();
     });
   });
 

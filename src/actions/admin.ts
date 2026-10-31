@@ -4,7 +4,10 @@ import { requireStaff } from '@/lib/auth/guards';
 import {
   bookQuickAppointment,
   updateAppointmentStatus,
+  getAppointmentsList,
   QuickBookingInput,
+  type AppointmentFilters,
+  type TodayAppointmentItem,
 } from '@/modules/admin/appointment-desk';
 import {
   uploadVaultDocument,
@@ -63,6 +66,10 @@ export async function receptionBookAppointmentAction(data: ReceptionBookingInput
       }
     }
 
+    const cleanNotes = (data.notes && data.notes !== '$undefined' && data.notes.trim())
+      ? data.notes.trim()
+      : undefined;
+
     const confirmation = await bookAppointment(
       {
         practitionerId: data.practitionerId,
@@ -70,7 +77,7 @@ export async function receptionBookAppointmentAction(data: ReceptionBookingInput
         appointmentDate: data.appointmentDate,
         slotStartTime: data.slotStartTime,
         currency: data.currency ?? 'EGP',
-        notes: data.notes,
+        notes: cleanNotes,
         // Pass resolved patientId so bookAppointment skips email lookup
         patientId: data.patientId,
       },
@@ -208,6 +215,29 @@ export async function updateAppointmentStatusAction(
     return {
       success: false,
       error: err instanceof Error ? err.message : 'فشل تحديث حالة الموعد.',
+    };
+  }
+}
+
+/**
+ * Server Action: Filter & Query Appointments List
+ */
+export async function getAppointmentsListAction(filters?: AppointmentFilters): Promise<{
+  success: boolean;
+  appointments: TodayAppointmentItem[];
+  error?: string;
+}> {
+  await requireStaff('admin', 'receptionist', 'dietitian');
+
+  try {
+    const appointments = await getAppointmentsList(filters);
+    return { success: true, appointments };
+  } catch (err: unknown) {
+    console.error('[Get Appointments List Action Error]:', err);
+    return {
+      success: false,
+      appointments: [],
+      error: err instanceof Error ? err.message : 'فشل تحميل قائمة المواعيد.',
     };
   }
 }

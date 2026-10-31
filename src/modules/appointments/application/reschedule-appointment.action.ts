@@ -94,7 +94,10 @@ export async function rescheduleAppointment(
 
   // 4. Validate Practitioner + Schedule for the new date
   const practitioner = await getPractitioner(practitionerId);
-  await getPractitionerDaySchedule(practitioner, input.newDate);
+  const workingWindows = await getPractitionerDaySchedule(practitioner, input.newDate);
+  if (workingWindows.length === 0) {
+    throw new Error(`لا توجد مواعيد عمل للطبيب ${practitioner.practitioner_name || practitioner.name} في هذا اليوم (${input.newDate}).`);
+  }
 
   // 5. Acquire Slot Hold on new date & time
   const acquired = await acquireSlotHold(
@@ -138,13 +141,15 @@ export async function rescheduleAppointment(
       {
         patient: oldAppointment.patient,
         patient_name: oldAppointment.patient_name || oldAppointment.patient,
-        practitioner: practitionerId,
+        appointment_for: 'Practitioner',
+        practitioner: practitioner.name,
+        practitioner_name: practitioner.practitioner_name || practitioner.name,
         department: practitioner.department || undefined,
         appointment_date: input.newDate,
         appointment_time: appointmentTime,
         duration: durationMinutes,
-        status: 'Scheduled',
-        appointment_type: oldAppointment.appointment_type || defaults.defaultAppointmentType || undefined,
+        status: 'Open',
+        appointment_type: oldAppointment.appointment_type || defaults.defaultAppointmentType || 'Nutrition Consultation',
         service_unit: oldAppointment.service_unit || resolveServiceUnit(practitioner) || undefined,
         notes: input.reason
           ? `إعادة جدولة: ${input.reason}`

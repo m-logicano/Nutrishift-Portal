@@ -6,7 +6,43 @@ export class ERPNextApiError extends Error {
     public endpoint: string,
     public responseBody?: unknown
   ) {
-    super(`ERPNext API Error [${status}] on ${endpoint}`);
+    let detail = '';
+    if (responseBody && typeof responseBody === 'object') {
+      const b = responseBody as Record<string, unknown>;
+      if (typeof b._server_messages === 'string') {
+        try {
+          const parsed = JSON.parse(b._server_messages);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            detail = parsed
+              .map((m: unknown) => {
+                if (typeof m === 'string') {
+                  try {
+                    return JSON.parse(m).message;
+                  } catch {
+                    return m;
+                  }
+                } else if (m && typeof m === 'object' && 'message' in m) {
+                  return (m as { message: string }).message;
+                }
+                return String(m);
+              })
+              .join('; ');
+          }
+        } catch {
+          // ignore parsing error
+        }
+      }
+      if (!detail && typeof b.exception === 'string') {
+        detail = b.exception;
+      }
+      if (!detail && typeof b.message === 'string') {
+        detail = b.message;
+      }
+    } else if (typeof responseBody === 'string') {
+      detail = responseBody;
+    }
+
+    super(detail ? `ERPNext API Error [${status}]: ${detail}` : `ERPNext API Error [${status}] on ${endpoint}`);
     this.name = 'ERPNextApiError';
   }
 }

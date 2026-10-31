@@ -307,6 +307,107 @@ export interface PortalTranslations {
     quoteDesc: string;
     quoteAuthor: string;
   };
+  reception?: {
+    deskTitle: string;
+    deskSubtitle: string;
+    tabDirectory: string;
+    tabBooking: string;
+    appointmentDateLabel: string;
+    doctorScheduleToday: string;
+    checkingSchedule: string;
+    noWorkingHours: string;
+    doctorOffDay: string;
+    noSlotsAvailable: string;
+    noScheduleRegistered: string;
+    availableSlots: string;
+    refresh: string;
+    loadingSlots: string;
+    available: string;
+    held: string;
+    unavailable: string;
+    alreadyBooked: string;
+    bookAtTime: string;
+    failedToLoadSlots: string;
+    patientSearchLabel: string;
+    patientSearchPlaceholder: string;
+    clearSelection: string;
+    registerNewPatientPrompt: string;
+    noResultsFor: string;
+    registerNewPatient: string;
+    patientSelectedPrefix: string;
+    bookNewAppointment: string;
+    bookingSubtitle: string;
+    defaultDurationPrefix: string;
+    minutesUnit: string;
+    stepPatientTitle: string;
+    stepPatientDesc: string;
+    badgeSelected: string;
+    changePatient: string;
+    stepServiceTitle: string;
+    stepServiceDesc: string;
+    practitionerLabel: string;
+    serviceTypeLabel: string;
+    categoryAll: string;
+    categoryConsultation: string;
+    categoryFollowUp: string;
+    categoryPackage: string;
+    loadingServices: string;
+    noServicesFound: string;
+    badgeConsultation: string;
+    badgeFollowUp: string;
+    badgePackage: string;
+    stepSlotTitle: string;
+    stepSlotDesc: string;
+    stepNotesTitle: string;
+    notesPlaceholder: string;
+    summaryTitle: string;
+    badgeReady: string;
+    summaryPatient: string;
+    summaryDoctor: string;
+    summaryDateTime: string;
+    summaryFee: string;
+    submittingBooking: string;
+    confirmBookingBtn: string;
+    bookingErrorGeneric: string;
+    defaultServiceName: string;
+    bookingSuccessTitle: string;
+    bookingSuccessSubtitle: string;
+    queueNumber: string;
+    appointmentCode: string;
+    service: string;
+    dateTime: string;
+    recordedFee: string;
+    perCatalog: string;
+    today: string;
+    viewInSchedule: string;
+    bookAnother: string;
+    directoryTitle: string;
+    searchPlaceholder: string;
+    filterAll: string;
+    filterScheduled: string;
+    filterCheckedIn: string;
+    filterClosed: string;
+    filterCancelled: string;
+    filterNoShow: string;
+    presetToday: string;
+    presetTomorrow: string;
+    presetWeek: string;
+    presetCustom: string;
+    allDoctors: string;
+    queueCol: string;
+    timeCol: string;
+    patientCol: string;
+    doctorCol: string;
+    serviceCol: string;
+    feeCol: string;
+    statusCol: string;
+    actionsCol: string;
+    noAppointmentsFound: string;
+    bookFirstAppointment: string;
+    checkInAction: string;
+    closeAction: string;
+    cancelAction: string;
+  };
 }
 
 // ============================================================================
@@ -664,6 +765,107 @@ const saTranslations: PortalTranslations = {
     quoteDesc: 'نُعالج مقاومة الأنسولين والخلل الهرموني من جذوره ببروتوكولات علمية دقيقة تناسب نمط حياتك.',
     quoteAuthor: '— الفريق الطبي لعيادات نيوتري شيفت',
   },
+  reception: {
+    deskTitle: 'مكتب الاستقبال وإدارة الحجوزات',
+    deskSubtitle: 'متابعة حضور ومواعيد اليوم، الفلترة والبحث المتقدم، وحجز المواعيد الفورية لفرع',
+    tabDirectory: 'جدول وقائمة المواعيد',
+    tabBooking: 'حجز موعد جديد',
+    appointmentDateLabel: 'تاريخ الموعد *',
+    doctorScheduleToday: 'جدول دوام الطبيب اليوم',
+    checkingSchedule: 'جاري فحص جدول الطبيب...',
+    noWorkingHours: 'لا يوجد دوام في هذا اليوم',
+    doctorOffDay: 'لا توجد أوقات متاحة (اليوم عطلة للطبيب المختار)',
+    noSlotsAvailable: 'لا توجد أوقات متاحة في هذا اليوم للطبيب المختار',
+    noScheduleRegistered: 'لا يوجد دوام مسجل في هذا اليوم',
+    availableSlots: 'الأوقات المتاحة',
+    refresh: 'تحديث',
+    loadingSlots: 'جاري تحميل الأوقات المتاحة...',
+    available: 'متاح',
+    held: 'محجوز مؤقتاً',
+    unavailable: 'غير متاح',
+    alreadyBooked: 'مشغول بالفعل',
+    bookAtTime: 'حجز عند',
+    failedToLoadSlots: 'تعذر تحميل المواعيد المتاحة لهذا الطبيب.',
+    patientSearchLabel: 'اسم المريض أو رقم الهاتف *',
+    patientSearchPlaceholder: 'ابحث بالاسم أو رقم الهاتف أو PAT-XXXXX...',
+    clearSelection: 'مسح الاختيار',
+    registerNewPatientPrompt: 'تسجيل مريض جديد (غير موجود في قاعدة البيانات)',
+    noResultsFor: 'لا توجد نتائج لـ',
+    registerNewPatient: 'تسجيل مريض جديد',
+    patientSelectedPrefix: '✓ تم الاختيار:',
+    bookNewAppointment: 'حجز موعد جديد في العيادة',
+    bookingSubtitle: 'تسجيل حضور فوري، كشوفات أولى، أو متابعات لفرع',
+    defaultDurationPrefix: 'مدة الكشف الافتراضية:',
+    minutesUnit: 'دقيقة',
+    stepPatientTitle: 'اختيار المريض',
+    stepPatientDesc: 'ابحث برقم الهاتف، الاسم، أو كود PAT',
+    badgeSelected: 'تم التحديد',
+    changePatient: 'تغيير المريض',
+    stepServiceTitle: 'الطبيب المعالج والخدمة المطلوبة',
+    stepServiceDesc: 'حدد الاستشاري ونوع الكشف أو الباقة السريرية',
+    practitionerLabel: 'الطبيب / الاستشاري *',
+    serviceTypeLabel: 'نوع الخدمة السريرية *',
+    categoryAll: 'الكل',
+    categoryConsultation: 'كشوفات واستشارات',
+    categoryFollowUp: 'متابعات دورية',
+    categoryPackage: 'باقات التغذية',
+    loadingServices: 'جاري تحميل الخدمات السريرية المعتمدة...',
+    noServicesFound: 'لم يتم العثور على خدمات مسجلة',
+    badgeConsultation: 'كشف واستشارة',
+    badgeFollowUp: 'متابعة دورية',
+    badgePackage: 'باقة علاجية',
+    stepSlotTitle: 'اختيار التاريخ والموعد المتاح',
+    stepSlotDesc: 'حدد اليوم وموعد الحضور في العيادة',
+    stepNotesTitle: 'ملاحظات الزيارة أو الكشف (اختياري)',
+    notesPlaceholder: 'أي ملاحظات تخص حالة المريض أو تفاصيل الحضور...',
+    summaryTitle: 'ملخص الحجز والتأكيد الفوري',
+    badgeReady: 'جاهز للتسجيل',
+    summaryPatient: 'المريض:',
+    summaryDoctor: 'الطبيب:',
+    summaryDateTime: 'الموعد والتاريخ:',
+    summaryFee: 'الرسوم المستحقة:',
+    submittingBooking: 'جاري تسجيل وتثبيت الحجز في ERPNext...',
+    confirmBookingBtn: 'تأكيد وتسجيل الحجز',
+    bookingErrorGeneric: 'حدث خطأ أثناء تسجيل الموعد.',
+    defaultServiceName: 'كشف عيادة',
+    bookingSuccessTitle: 'تم تسجيل وتأكيد الحجز بنجاح!',
+    bookingSuccessSubtitle: 'تم إنشاء الحجز وربطه في ERPNext تلقائياً مع تحديث كشف اليوم',
+    queueNumber: 'رقم الدور (Queue)',
+    appointmentCode: 'كود الموعد:',
+    service: 'الخدمة:',
+    dateTime: 'التوقيت والتاريخ:',
+    recordedFee: 'الرسوم المسجلة:',
+    perCatalog: 'حسب التسعيرة',
+    today: 'اليوم',
+    viewInSchedule: 'عرض في جدول المواعيد',
+    bookAnother: 'تسجيل موعد آخر +',
+    directoryTitle: 'جدول وقائمة المواعيد',
+    searchPlaceholder: 'ابحث باسم المريض أو الهاتف أو كود الموعد...',
+    filterAll: 'كل الحالات',
+    filterScheduled: 'مجدول',
+    filterCheckedIn: 'حاضر بالعيادة',
+    filterClosed: 'مكتمل',
+    filterCancelled: 'ملغي',
+    filterNoShow: 'لم يحضر',
+    presetToday: 'اليوم',
+    presetTomorrow: 'غداً',
+    presetWeek: 'خلال 7 أيام',
+    presetCustom: 'تاريخ مخصص',
+    allDoctors: 'جميع الأطباء',
+    queueCol: 'الدور',
+    timeCol: 'الموعد',
+    patientCol: 'المريض',
+    doctorCol: 'الطبيب',
+    serviceCol: 'نوع الخدمة',
+    feeCol: 'الرسوم',
+    statusCol: 'الحالة',
+    actionsCol: 'الإجراءات',
+    noAppointmentsFound: 'لم يتم العثور على أي مواعيد مطابقة لخيارات البحث.',
+    bookFirstAppointment: 'تسجيل أول موعد الآن',
+    checkInAction: 'تسجيل الحضور',
+    closeAction: 'إنهاء الموعد',
+    cancelAction: 'إلغاء',
+  },
 };
 
 // ============================================================================
@@ -1020,6 +1222,107 @@ const egTranslations: PortalTranslations = {
     quoteTitle: 'علاج السبب مش مجرد ورقة دايت',
     quoteDesc: 'بنصلح لخبطة الهرمونات ومقاومة الإنسولين من الجذور بأكلات بيتك وبدون حرمان، مش بنجوعك وخلاص.',
     quoteAuthor: '— دكاترة واستشاريي نيوتري شيفت',
+  },
+  reception: {
+    deskTitle: 'مكتب الاستقبال وإدارة المواعيد',
+    deskSubtitle: 'متابعة حضور ومواعيد النهاردة، والبحث، وحجز المواعيد الفورية لفرع',
+    tabDirectory: 'جدول ومواعيد النهاردة',
+    tabBooking: 'حجز ميعاد جديد',
+    appointmentDateLabel: 'تاريخ الميعاد *',
+    doctorScheduleToday: 'جدول مواعيد الدكتور النهاردة',
+    checkingSchedule: 'بنفحص جدول مواعيد الدكتور...',
+    noWorkingHours: 'لا يوجد دوام في هذا اليوم',
+    doctorOffDay: 'مفيش مواعيد متاحة (النهاردة إجازة للدكتور المختار)',
+    noSlotsAvailable: 'مفيش مواعيد متاحة في اليوم ده للدكتور المختار',
+    noScheduleRegistered: 'لا يوجد دوام مسجل في هذا اليوم',
+    availableSlots: 'المواعيد المتاحة',
+    refresh: 'تحديث',
+    loadingSlots: 'بنحمّل المواعيد المتاحة حالاً...',
+    available: 'متاح',
+    held: 'محجوز مؤقتاً',
+    unavailable: 'غير متاح',
+    alreadyBooked: 'مشغول بالفعل',
+    bookAtTime: 'حجز في ميعاد',
+    failedToLoadSlots: 'تعذر تحميل المواعيد المتاحة للدكتور ده.',
+    patientSearchLabel: 'اسم المريض أو رقم التليفون *',
+    patientSearchPlaceholder: 'ابحث بالاسم أو رقم التليفون أو كود PAT...',
+    clearSelection: 'مسح الاختيار',
+    registerNewPatientPrompt: 'تسجيل مريض جديد (مش موجود في السيستم)',
+    noResultsFor: 'مفيش نتائج لـ',
+    registerNewPatient: 'تسجيل مريض جديد',
+    patientSelectedPrefix: '✓ تم الاختيار:',
+    bookNewAppointment: 'حجز ميعاد جديد في العيادة',
+    bookingSubtitle: 'تسجيل حضور فوري أو كشوفات أولى أو استشارات لفرع',
+    defaultDurationPrefix: 'مدة الكشف الافتراضية:',
+    minutesUnit: 'دقيقة',
+    stepPatientTitle: 'اختيار المريض',
+    stepPatientDesc: 'ابحث برقم التليفون، الاسم، أو كود PAT',
+    badgeSelected: 'تم التحديد',
+    changePatient: 'تغيير المريض',
+    stepServiceTitle: 'الدكتور المعالج والخدمة المطلوبة',
+    stepServiceDesc: 'حدد الاستشاري ونوع الكشف أو الباقة',
+    practitionerLabel: 'الدكتور / الاستشاري *',
+    serviceTypeLabel: 'نوع الكشف أو الخدمة *',
+    categoryAll: 'الكل',
+    categoryConsultation: 'كشوفات واستشارات',
+    categoryFollowUp: 'متابعات دورية',
+    categoryPackage: 'باقات التغذية',
+    loadingServices: 'بنحمّل الخدمات المعتمدة...',
+    noServicesFound: 'مفيش خدمات مسجلة حالياً',
+    badgeConsultation: 'كشف واستشارة',
+    badgeFollowUp: 'متابعة دورية',
+    badgePackage: 'باقة علاجية',
+    stepSlotTitle: 'اختيار التاريخ والميعاد المناسب',
+    stepSlotDesc: 'حدد اليوم وميعاد الحضور في العيادة',
+    stepNotesTitle: 'ملاحظات الكشف أو الزيارة (اختياري)',
+    notesPlaceholder: 'أي ملاحظات تخص حالة المريض أو تفاصيل الحضور...',
+    summaryTitle: 'ملخص الحجز والتأكيد الفوري',
+    badgeReady: 'جاهز للتسجيل',
+    summaryPatient: 'المريض:',
+    summaryDoctor: 'الدكتور:',
+    summaryDateTime: 'الميعاد والتاريخ:',
+    summaryFee: 'الرسوم المستحقة:',
+    submittingBooking: 'بنثبت الحجز على ERPNext حالاً...',
+    confirmBookingBtn: 'تأكيد وتسجيل الحجز',
+    bookingErrorGeneric: 'حصل خطأ أثناء تسجيل الميعاد.',
+    defaultServiceName: 'كشف عيادة',
+    bookingSuccessTitle: 'تم تسجيل وتأكيد الحجز بنجاح!',
+    bookingSuccessSubtitle: 'اتسجل الحجز واتربط في ERPNext وحدثنا جدول النهاردة',
+    queueNumber: 'رقم الدور (Queue)',
+    appointmentCode: 'كود الميعاد:',
+    service: 'الخدمة:',
+    dateTime: 'الميعاد والتاريخ:',
+    recordedFee: 'الرسوم المسجلة:',
+    perCatalog: 'حسب التسعيرة',
+    today: 'النهاردة',
+    viewInSchedule: 'عرض في جدول المواعيد',
+    bookAnother: 'تسجيل ميعاد تاني +',
+    directoryTitle: 'جدول وقائمة المواعيد',
+    searchPlaceholder: 'ابحث باسم المريض أو التليفون أو كود الميعاد...',
+    filterAll: 'كل الحالات',
+    filterScheduled: 'مجدول',
+    filterCheckedIn: 'حاضر بالعيادة',
+    filterClosed: 'تم بنجاح',
+    filterCancelled: 'ملغي',
+    filterNoShow: 'مرحش (غائب)',
+    presetToday: 'النهاردة',
+    presetTomorrow: 'بكرة',
+    presetWeek: 'خلال 7 أيام',
+    presetCustom: 'تاريخ محدد',
+    allDoctors: 'كل الدكاترة',
+    queueCol: 'الدور',
+    timeCol: 'الميعاد',
+    patientCol: 'المريض',
+    doctorCol: 'الدكتور',
+    serviceCol: 'نوع الخدمة',
+    feeCol: 'الرسوم',
+    statusCol: 'الحالة',
+    actionsCol: 'الإجراءات',
+    noAppointmentsFound: 'مفيش مواعيد مطابقة لخيارات البحث دي.',
+    bookFirstAppointment: 'سجل أول ميعاد دلوقتي',
+    checkInAction: 'تسجيل الحضور',
+    closeAction: 'إنهاء الميعاد',
+    cancelAction: 'إلغاء',
   },
 };
 
@@ -1546,6 +1849,107 @@ const enTranslations: PortalTranslations = {
     quoteTitle: 'Treating the Root Cause First',
     quoteDesc: 'We treat underlying hormonal and metabolic dysfunctions, never superficial symptoms.',
     quoteAuthor: '— NutriShift Clinical Team',
+  },
+  reception: {
+    deskTitle: 'Reception Desk & Appointments Management',
+    deskSubtitle: "Monitor today's attendance, filter and advanced search, and register instant clinic bookings for branch",
+    tabDirectory: 'Appointments Schedule',
+    tabBooking: 'Book New Appointment',
+    appointmentDateLabel: 'Appointment Date *',
+    doctorScheduleToday: "Practitioner's Working Hours Today",
+    checkingSchedule: 'Checking practitioner schedule...',
+    noWorkingHours: 'No working hours on this day',
+    doctorOffDay: 'No available slots (Practitioner is off duty)',
+    noSlotsAvailable: 'No available slots on this day for the selected practitioner',
+    noScheduleRegistered: 'No schedule registered on this day',
+    availableSlots: 'Available Slots',
+    refresh: 'Refresh',
+    loadingSlots: 'Loading available slots...',
+    available: 'Available',
+    held: 'Held temporarily',
+    unavailable: 'Unavailable',
+    alreadyBooked: 'Already booked',
+    bookAtTime: 'Book at',
+    failedToLoadSlots: 'Unable to load available slots for this practitioner.',
+    patientSearchLabel: 'Patient Name or Phone Number *',
+    patientSearchPlaceholder: 'Search by name, phone number, or PAT-XXXXX...',
+    clearSelection: 'Clear selection',
+    registerNewPatientPrompt: 'Register new patient (Not found in database)',
+    noResultsFor: 'No results for',
+    registerNewPatient: 'Register New Patient',
+    patientSelectedPrefix: '✓ Selected:',
+    bookNewAppointment: 'Book New Clinic Appointment',
+    bookingSubtitle: 'Instant walk-in registration, initial consultations, or follow-ups for branch',
+    defaultDurationPrefix: 'Default appointment duration:',
+    minutesUnit: 'mins',
+    stepPatientTitle: 'Patient Selection',
+    stepPatientDesc: 'Search by phone number, name, or PAT code',
+    badgeSelected: 'Selected',
+    changePatient: 'Change Patient',
+    stepServiceTitle: 'Practitioner & Requested Service',
+    stepServiceDesc: 'Select consultant and consultation type or clinical package',
+    practitionerLabel: 'Practitioner / Consultant *',
+    serviceTypeLabel: 'Clinical Service Type *',
+    categoryAll: 'All',
+    categoryConsultation: 'Consultations',
+    categoryFollowUp: 'Follow-ups',
+    categoryPackage: 'Nutrition Packages',
+    loadingServices: 'Loading approved clinical services...',
+    noServicesFound: 'No registered clinical services found',
+    badgeConsultation: 'Consultation',
+    badgeFollowUp: 'Follow-up',
+    badgePackage: 'Package Session',
+    stepSlotTitle: 'Select Date & Available Slot',
+    stepSlotDesc: 'Choose the day and attendance time at the clinic',
+    stepNotesTitle: 'Visit / Consultation Notes (Optional)',
+    notesPlaceholder: 'Any notes regarding patient condition or arrival details...',
+    summaryTitle: 'Booking Summary & Instant Confirmation',
+    badgeReady: 'Ready to Register',
+    summaryPatient: 'Patient:',
+    summaryDoctor: 'Practitioner:',
+    summaryDateTime: 'Date & Time:',
+    summaryFee: 'Due Fee:',
+    submittingBooking: 'Registering appointment in ERPNext...',
+    confirmBookingBtn: 'Confirm & Register Appointment',
+    bookingErrorGeneric: 'An error occurred while booking the appointment.',
+    defaultServiceName: 'Clinic Consultation',
+    bookingSuccessTitle: 'Appointment Successfully Booked & Confirmed!',
+    bookingSuccessSubtitle: 'Appointment created and linked in ERPNext with schedule updated',
+    queueNumber: 'Queue Token',
+    appointmentCode: 'Appointment ID:',
+    service: 'Service:',
+    dateTime: 'Date & Time:',
+    recordedFee: 'Recorded Fee:',
+    perCatalog: 'As per catalog',
+    today: 'Today',
+    viewInSchedule: 'View in Appointments Schedule',
+    bookAnother: 'Book Another Appointment +',
+    directoryTitle: 'Appointments Schedule',
+    searchPlaceholder: 'Search by patient name, phone, or appointment ID...',
+    filterAll: 'All Statuses',
+    filterScheduled: 'Scheduled',
+    filterCheckedIn: 'Checked In',
+    filterClosed: 'Completed',
+    filterCancelled: 'Cancelled',
+    filterNoShow: 'No-Show',
+    presetToday: 'Today',
+    presetTomorrow: 'Tomorrow',
+    presetWeek: 'Next 7 Days',
+    presetCustom: 'Custom Date',
+    allDoctors: 'All Practitioners',
+    queueCol: 'Queue',
+    timeCol: 'Time',
+    patientCol: 'Patient',
+    doctorCol: 'Practitioner',
+    serviceCol: 'Service',
+    feeCol: 'Fee',
+    statusCol: 'Status',
+    actionsCol: 'Actions',
+    noAppointmentsFound: 'No appointments found for the selected criteria.',
+    bookFirstAppointment: 'Book First Appointment Now',
+    checkInAction: 'Check In',
+    closeAction: 'Complete',
+    cancelAction: 'Cancel',
   },
 };
 

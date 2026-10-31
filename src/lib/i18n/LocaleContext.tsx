@@ -112,3 +112,19 @@ export const useLocale = () => {
   }
   return context;
 };
+
+
+export const useSafeLocale = () => {
+  const context = useContext(LocaleContext);
+  if (!context) {
+    const fallbackT = getPortalTranslations('ar');
+    return {
+      locale: 'ar' as SupportedLocale,
+      config: LOCALES_CONFIG.ar,
+      t: fallbackT,
+      setLocale: () => {},
+      formatPrice: (amount: number) => String(amount) + ' ' + LOCALES_CONFIG.ar.currencySymbol,
+    };
+  }
+  return context;
+};

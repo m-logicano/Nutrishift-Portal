@@ -29,16 +29,22 @@ export const ClinicDefaultsSchema = z.object({
   // Practitioners
   activePractitioners: z.array(PractitionerConfigSchema).default([
     {
-      id: 'dr-mahmoud-mostafa',
+      id: 'Mahmoud Mostafa',
       name: 'د. محمود مصطفى',
       specialty: 'استشاري التغذية العلاجية والسمنة',
+      active: true,
+    },
+    {
+      id: 'Dr. Nada Ahmed',
+      name: 'د. ندى أحمد',
+      specialty: 'أخصائي التغذية العلاجية والسمنة',
       active: true,
     },
     {
       id: 'clinical-team',
       name: 'فريق التغذية الإكلينيكية',
       specialty: 'متابعة الحميات والقياسات',
-      active: true,
+      active: false,
     },
   ]),
 

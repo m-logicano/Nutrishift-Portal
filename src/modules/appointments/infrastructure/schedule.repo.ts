@@ -10,11 +10,25 @@ export interface WorkingWindow {
   toTime: string;   // 'HH:mm'
 }
 
-const TimeSlotRowSchema = z.object({
-  day_of_week: z.string(), // 'Monday', 'Tuesday', etc.
-  from_time: z.string(),   // 'HH:mm:ss'
-  to_time: z.string(),     // 'HH:mm:ss'
-});
+function normalizeTimeToHHmm(timeStr: string): string {
+  const parts = timeStr.trim().split(':');
+  const h = (parts[0] || '0').padStart(2, '0');
+  const m = (parts[1] || '0').padStart(2, '0');
+  return `${h}:${m}`;
+}
+
+const TimeSlotRowSchema = z
+  .object({
+    day: z.string().optional(),
+    day_of_week: z.string().optional(),
+    from_time: z.string(), // 'HH:mm:ss' or 'H:mm:ss'
+    to_time: z.string(),   // 'HH:mm:ss' or 'H:mm:ss'
+  })
+  .transform((row) => ({
+    day_of_week: row.day_of_week || row.day || '',
+    from_time: row.from_time,
+    to_time: row.to_time,
+  }));
 
 const PractitionerScheduleDocSchema = z.object({
   name: z.string(),
@@ -28,9 +42,8 @@ const PractitionerScheduleDocSchema = z.object({
  *   1. Healthcare Practitioner doc → practitioner_schedules child table → schedule name(s)
  *   2. Practitioner Schedule doc → time_slots child table → filter by day_of_week
  *
- * Throws ConfigurationError if:
- *   - Practitioner has no schedules linked
- *   - No schedule covers the requested day of week
+ * Returns empty array if practitioner has no working hours configured for the day.
+ * Throws ConfigurationError only if practitioner has no schedules linked at all.
  */
 export const getPractitionerDaySchedule = cache(
   async (
@@ -63,20 +76,11 @@ export const getPractitionerDaySchedule = cache(
       const dayWindows = scheduleDoc.time_slots
         .filter((row) => row.day_of_week.toLowerCase() === dayOfWeek.toLowerCase())
         .map((row) => ({
-          fromTime: row.from_time.slice(0, 5), // 'HH:mm:ss' → 'HH:mm'
-          toTime: row.to_time.slice(0, 5),
+          fromTime: normalizeTimeToHHmm(row.from_time),
+          toTime: normalizeTimeToHHmm(row.to_time),
         }));
 
       allWindows.push(...dayWindows);
-    }
-
-    if (allWindows.length === 0) {
-      throw new ConfigurationError(
-        `Practitioner Schedule: ${practitioner.name} on ${dayOfWeek}`,
-        `Practitioner '${practitioner.name}' has no working hours configured for ${dayOfWeek} (${isoDate}). ` +
-          `In ERPNext: open the Practitioner Schedule linked to this practitioner → ` +
-          `add a row with day_of_week = '${dayOfWeek}' and set from_time/to_time.`
-      );
     }
 
     // Sort windows ascending (handles multiple breaks in a day, e.g. morning + afternoon)

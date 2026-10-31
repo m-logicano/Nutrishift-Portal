@@ -12,6 +12,9 @@ const DeskAppointmentDocSchema = AppointmentDocSchema.extend({
   practitioner: z.string().optional().nullable(),
   position_in_queue: z.number().optional().nullable(),
   paid_amount: z.number().optional().nullable(),
+  billing_item: z.string().optional().nullable(),
+  appointment_type: z.string().optional().nullable(),
+  duration: z.number().optional().nullable(),
 });
 
 export interface QuickBookingInput {
@@ -37,43 +40,98 @@ export interface TodayAppointmentItem {
   status: string;
   queueSequence?: number;
   paidAmount?: number;
+  billingItem?: string;
+  appointmentType?: string;
+  duration?: number;
   notes?: string;
 }
+
+export interface AppointmentFilters {
+  date?: string;          // YYYY-MM-DD
+  fromDate?: string;      // YYYY-MM-DD
+  toDate?: string;        // YYYY-MM-DD
+  status?: string;        // 'all' | 'Scheduled' | 'Checked In' | 'Closed' | 'Cancelled' | 'No-Show'
+  practitionerId?: string;
+  search?: string;
+}
+
+type DeskAppointmentDoc = z.infer<typeof DeskAppointmentDocSchema>;
 
 /**
  * Retrieves all appointments scheduled for today across the clinic.
  */
-type DeskAppointmentDoc = z.infer<typeof DeskAppointmentDocSchema>;
-
 export async function getTodayAppointments(targetDate?: string): Promise<TodayAppointmentItem[]> {
   const dateStr = targetDate || (await import('@/lib/timezone')).getClinicToday();
+  return getAppointmentsList({ date: dateStr });
+}
+
+/**
+ * Retrieves appointments with full search and filtering capabilities.
+ */
+export async function getAppointmentsList(filters?: AppointmentFilters): Promise<TodayAppointmentItem[]> {
   const listSchema = z.array(DeskAppointmentDocSchema);
+  const conditions: (string | number | unknown[])[][] = [];
+
+  if (filters?.date) {
+    conditions.push(['appointment_date', '=', filters.date]);
+  } else if (filters?.fromDate && filters?.toDate) {
+    conditions.push(['appointment_date', 'between', [filters.fromDate, filters.toDate]]);
+  } else if (filters?.fromDate) {
+    conditions.push(['appointment_date', '>=', filters.fromDate]);
+  }
+
+  if (filters?.status && filters.status !== 'all') {
+    if (filters.status === 'Scheduled') {
+      conditions.push(['status', 'in', ['Scheduled', 'Open']]);
+    } else {
+      conditions.push(['status', '=', filters.status]);
+    }
+  }
+
+  if (filters?.practitionerId) {
+    conditions.push(['practitioner', '=', filters.practitionerId]);
+  }
 
   try {
+    const filterQuery = conditions.length > 0 ? `filters=${encodeURIComponent(JSON.stringify(conditions))}&` : '';
     const records = await erpnext.get<DeskAppointmentDoc[]>(
-      `/api/resource/Patient Appointment?filters=[["appointment_date","=","${dateStr}"]]&fields=["name","patient","patient_name","appointment_date","appointment_time","practitioner","practitioner_name","status","notes","position_in_queue","paid_amount"]&order_by=appointment_time asc`,
+      `/api/resource/Patient Appointment?${filterQuery}fields=["name","patient","patient_name","appointment_date","appointment_time","practitioner","practitioner_name","status","notes","position_in_queue","paid_amount","billing_item","appointment_type","duration"]&order_by=appointment_date desc, appointment_time asc&limit_page_length=100`,
       listSchema,
       {
-        revalidate: 60,
-        tags: ['doctype-appointment', `appointments-${dateStr}`],
+        revalidate: 30,
+        tags: ['doctype-appointment'],
       }
     );
 
-    return (records || []).map((rec) => ({
+    let mapped = (records || []).map((rec) => ({
       id: rec.name,
       patientId: rec.patient,
       patientName: rec.patient_name || rec.patient,
       practitionerId: rec.practitioner || undefined,
       practitionerName: rec.practitioner_name || 'طبيب استشاري',
-      appointmentDate: rec.appointment_date || dateStr,
+      appointmentDate: rec.appointment_date || '',
       appointmentTime: rec.appointment_time || '',
       status: rec.status || 'Open',
       queueSequence: rec.position_in_queue ?? undefined,
       paidAmount: rec.paid_amount ?? undefined,
+      billingItem: rec.billing_item ?? undefined,
+      appointmentType: rec.appointment_type ?? undefined,
+      duration: rec.duration ?? 30,
       notes: rec.notes || undefined,
     }));
+
+    if (filters?.search && filters.search.trim()) {
+      const q = filters.search.trim().toLowerCase();
+      mapped = mapped.filter((a) =>
+        a.patientName.toLowerCase().includes(q) ||
+        a.patientId.toLowerCase().includes(q) ||
+        a.id.toLowerCase().includes(q)
+      );
+    }
+
+    return mapped;
   } catch (err) {
-    console.error(`[Appointment Desk] Error fetching appointments for ${dateStr}:`, err);
+    console.error('[Appointment Desk] Error fetching appointments list:', err);
     return [];
   }
 }
@@ -83,7 +141,7 @@ export async function getTodayAppointments(targetDate?: string): Promise<TodayAp
  */
 export async function updateAppointmentStatus(
   appointmentId: string,
-  newStatus: 'Checked In' | 'Closed' | 'Cancelled',
+  newStatus: 'Checked In' | 'Closed' | 'Cancelled' | 'No-Show' | 'Scheduled',
   actor: { email: string; role: string }
 ): Promise<boolean> {
   try {
@@ -167,11 +225,13 @@ export async function bookQuickAppointment(
   const payload = {
     patient: patientId,
     patient_name: input.patientName,
+    appointment_for: 'Practitioner',
+    practitioner: doctorName,
     practitioner_name: doctorName,
     appointment_date: input.appointmentDate,
     appointment_time: formattedTime,
     duration: defaults.defaultAppointmentDurationMinutes,
-    appointment_type: defaults.defaultAppointmentType,
+    appointment_type: defaults.defaultAppointmentType || 'Nutrition Consultation',
     status: 'Open',
     paid_amount: fee,
     notes: input.notes

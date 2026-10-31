@@ -4,6 +4,7 @@ import React, { useState, useCallback, useRef, useEffect, useTransition } from '
 import { Search, User, Phone, Plus, Loader2, X } from 'lucide-react';
 import { searchPatientsAction } from '@/actions/admin';
 import type { PatientDoc } from '@/lib/erpnext/types';
+import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import { cn } from '@/lib/utils';
 
 export interface SelectedPatient {
@@ -20,6 +21,7 @@ interface Props {
 }
 
 export function PatientSearchCombobox({ onSelect, onCreateNew, selectedPatient }: Props) {
+  const { t, locale } = useSafeLocale();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<PatientDoc[]>([]);
   const [isOpen, setIsOpen] = useState(false);
@@ -108,10 +110,10 @@ export function PatientSearchCombobox({ onSelect, onCreateNew, selectedPatient }
   }, []);
 
   return (
-    <div className="space-y-2">
-      <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5 mb-1.5 leading-normal">
-        <User className="w-3.5 h-3.5 text-emerald-600" />
-        اسم المريض أو رقم الهاتف *
+    <div className="space-y-2.5 pt-1">
+      <label className="text-xs font-bold text-slate-800 flex items-center gap-2 mb-2 leading-normal">
+        <User className="w-4 h-4 text-emerald-600 shrink-0" />
+        <span>{t.reception?.patientSearchLabel ?? 'اسم المريض أو رقم الهاتف *'}</span>
       </label>
 
       <div className="relative">
@@ -125,8 +127,8 @@ export function PatientSearchCombobox({ onSelect, onCreateNew, selectedPatient }
             onChange={handleChange}
             onKeyDown={handleKeyDown}
             onFocus={() => query.length >= 2 && results.length > 0 && setIsOpen(true)}
-            placeholder="ابحث بالاسم أو رقم الهاتف أو PAT-XXXXX..."
-            dir="rtl"
+            placeholder={t.reception?.patientSearchPlaceholder ?? 'ابحث بالاسم أو رقم الهاتف أو PAT-XXXXX...'}
+            dir={locale === 'en' ? 'ltr' : 'rtl'}
             className={cn(
               'w-full h-11 pr-10 pl-9 rounded-xl border text-sm transition-all font-sans',
               'bg-white border-slate-300 text-slate-900',
@@ -144,7 +146,7 @@ export function PatientSearchCombobox({ onSelect, onCreateNew, selectedPatient }
               type="button"
               onClick={handleClear}
               className="absolute left-3 text-slate-400 hover:text-slate-600 transition-colors"
-              aria-label="مسح الاختيار"
+              aria-label={t.reception?.clearSelection ?? 'مسح الاختيار'}
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -198,19 +200,21 @@ export function PatientSearchCombobox({ onSelect, onCreateNew, selectedPatient }
                   className="w-full flex items-center gap-2 px-3 py-2.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 border-t border-slate-100 transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  تسجيل مريض جديد (غير موجود في قاعدة البيانات)
+                  <span>{t.reception?.registerNewPatientPrompt ?? 'تسجيل مريض جديد (غير موجود في قاعدة البيانات)'}</span>
                 </button>
               </>
             ) : (
               <div className="px-4 py-3 space-y-2">
-                <p className="text-xs text-slate-500">لا توجد نتائج لـ &quot;{query}&quot;</p>
+                <p className="text-xs text-slate-500">
+                  {t.reception?.noResultsFor ?? 'لا توجد نتائج لـ'} &quot;{query}&quot;
+                </p>
                 <button
                   type="button"
                   onMouseDown={onCreateNew}
                   className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:text-emerald-800 transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  تسجيل مريض جديد
+                  <span>{t.reception?.registerNewPatient ?? 'تسجيل مريض جديد'}</span>
                 </button>
               </div>
             )}
@@ -220,8 +224,8 @@ export function PatientSearchCombobox({ onSelect, onCreateNew, selectedPatient }
 
       {/* Selected badge */}
       {selectedPatient && (
-        <p className="text-[11px] text-emerald-700 font-mono font-medium">
-          ✓ تم الاختيار: {selectedPatient.patientId}
+        <p className="text-[11px] text-emerald-700 font-mono font-medium pt-1">
+          {t.reception?.patientSelectedPrefix ?? '✓ تم الاختيار:'} {selectedPatient.patientId}
         </p>
       )}
     </div>

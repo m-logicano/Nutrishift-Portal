@@ -18,13 +18,22 @@ const PractitionerDocSchema = z.object({
 
 export type PractitionerDoc = z.infer<typeof PractitionerDocSchema>;
 
+function normalizePractitionerId(id: string): string {
+  return id
+    .toLowerCase()
+    .replace(/^(dr|doc|doctor)[\s._-]*/i, '')
+    .replace(/[^a-z0-9]/g, '');
+}
+
 /**
  * Fetches a Healthcare Practitioner document (includes schedule links and department).
+ * Supports exact name lookup as well as slug/fuzzy matching (e.g. 'dr-mahmoud-mostafa' -> 'Mahmoud Mostafa').
  * Throws ConfigurationError if the practitioner does not exist in ERPNext.
  * Cached per request via React cache().
  */
 export const getPractitioner = cache(
   async (practitionerId: string): Promise<PractitionerDoc> => {
+    // 1. Direct exact document name lookup
     try {
       const doc = await erpnext.get(
         `/api/resource/Healthcare Practitioner/${encodeURIComponent(practitionerId)}`,
@@ -33,11 +42,40 @@ export const getPractitioner = cache(
       );
       return doc;
     } catch {
-      throw new ConfigurationError(
-        `Healthcare Practitioner: ${practitionerId}`,
-        `Practitioner not found in ERPNext. Verify the ID '${practitionerId}' matches the 'name' field of a Healthcare Practitioner document in ERPNext → Healthcare → Healthcare Practitioner.`
-      );
+      // Direct lookup failed; proceed to fallback resolution
     }
+
+    // 2. Fallback: Search all active practitioners in ERPNext by name/slug match
+    try {
+      const allPractitioners = await erpnext.get<Array<{ name: string; practitioner_name?: string }>>(
+        `/api/resource/Healthcare Practitioner?fields=["name","practitioner_name"]`,
+        z.array(z.object({ name: z.string(), practitioner_name: z.string().optional() }))
+      );
+
+      const targetNorm = normalizePractitionerId(practitionerId);
+      const matched = allPractitioners.find((p) => {
+        return (
+          p.name.toLowerCase() === practitionerId.toLowerCase() ||
+          normalizePractitionerId(p.name) === targetNorm ||
+          (p.practitioner_name && normalizePractitionerId(p.practitioner_name) === targetNorm)
+        );
+      });
+
+      if (matched) {
+        return await erpnext.get(
+          `/api/resource/Healthcare Practitioner/${encodeURIComponent(matched.name)}`,
+          PractitionerDocSchema,
+          { revalidate: 3600, tags: [`practitioner-${matched.name}`] }
+        );
+      }
+    } catch {
+      // Ignore list fetch errors and proceed to throw standard ConfigurationError
+    }
+
+    throw new ConfigurationError(
+      `Healthcare Practitioner: ${practitionerId}`,
+      `Practitioner not found in ERPNext. Verify the ID '${practitionerId}' matches the 'name' field of a Healthcare Practitioner document in ERPNext → Healthcare → Healthcare Practitioner.`
+    );
   }
 );
 

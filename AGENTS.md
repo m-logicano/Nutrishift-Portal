@@ -12,3 +12,5 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 > mdiprove-local is strictly our reference and inspiration codebase, not where project deliverables belong.
 > I will never make edits or additions to mdiprove-local again. It will remain strictly read-only.
 
+## Communication Language Policy
+> ALWAYS reply in English. Under NO circumstances should you reply in Arabic or any other language unless the user explicitly requests it. All responses, plans, architectural discussions, explanations, and reviews MUST be written entirely in English.

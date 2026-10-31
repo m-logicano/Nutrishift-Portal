@@ -54,7 +54,7 @@ export async function listPatients(
     'creation',
   ]);
 
-  let endpoint = `/api/resource/Patient?fields=${encodeURIComponent(fields)}&order_by=creation desc&limit_page_length=${pageSize}&limit_start=${limitStart}`;
+  let endpoint = `/api/resource/Patient?fields=${encodeURIComponent(fields)}&order_by=creation%20desc&limit_page_length=${pageSize}&limit_start=${limitStart}`;
 
   if (queryFilters.length > 0) {
     endpoint += `&filters=${encodeURIComponent(JSON.stringify(queryFilters))}`;
@@ -132,7 +132,6 @@ export async function searchPatients(
     'patient_name',
     'email',
     'mobile',
-    'custom_subscription_tier',
     'status',
     'creation',
   ]);

@@ -96,7 +96,10 @@ export async function bookAppointment(
 
   // 3. Validate Practitioner + Schedule (throws ConfigurationError if missing)
   const practitioner = await getPractitioner(input.practitionerId);
-  await getPractitionerDaySchedule(practitioner, appointmentDate);
+  const workingWindows = await getPractitionerDaySchedule(practitioner, appointmentDate);
+  if (workingWindows.length === 0) {
+    throw new Error(`لا توجد مواعيد عمل للطبيب ${practitioner.practitioner_name || practitioner.name} في هذا اليوم (${appointmentDate}).`);
+  }
 
   // 4. Acquire Slot Hold (Redis NX — 90s TTL, re-entrant for current patient)
   const acquired = await acquireSlotHold(
@@ -139,6 +142,10 @@ export async function bookAppointment(
     // 9. Write to ERPNext
     const appointmentTime = `${slotStartTime}:00`; // HH:mm → HH:mm:ss
 
+    const cleanNotes = (input.notes && input.notes !== '$undefined' && input.notes.trim())
+      ? input.notes.trim()
+      : undefined;
+
     const created = await erpnext.post(
       '/api/resource/Patient Appointment',
       CreatedAppointmentSchema,
@@ -146,16 +153,18 @@ export async function bookAppointment(
         // Native ERPNext fields
         patient: patient.name,
         patient_name: patient.patient_name || patient.name,
-        practitioner: input.practitionerId,
+        appointment_for: 'Practitioner',
+        practitioner: practitioner.name,
+        practitioner_name: practitioner.practitioner_name || practitioner.name,
         department: practitioner.department || undefined,
         appointment_date: appointmentDate,
         appointment_time: appointmentTime,
         duration: durationMinutes, // native field (minutes)
-        status: 'Scheduled',
-        appointment_type: defaults.defaultAppointmentType || undefined,
+        status: 'Open',
+        appointment_type: defaults.defaultAppointmentType || 'Nutrition Consultation',
         service_unit: resolveServiceUnit(practitioner) || undefined,
         paid_amount: snapshot.applied_amount,
-        notes: input.notes || undefined,
+        notes: cleanNotes,
 
         // Custom fields / queue
         position_in_queue: bookingSequenceNumber,
@@ -235,7 +244,7 @@ export async function bookAppointment(
       itemId: item.id,
       serviceName: item.item_name,
       appointmentDate,
-      notes: input.notes,
+      notes: cleanNotes,
     };
   } catch (err) {
     // On any error after hold acquisition: release hold

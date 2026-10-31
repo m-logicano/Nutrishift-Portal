@@ -2,11 +2,12 @@
 
 import { z } from 'zod';
 import { getPractitioner } from '../infrastructure/practitioner.repo';
-import { getPractitionerDaySchedule } from '../infrastructure/schedule.repo';
+import { getPractitionerDaySchedule, type WorkingWindow } from '../infrastructure/schedule.repo';
 import { getBookedIntervals } from '../infrastructure/appointment.repo';
 import { getActiveHolds } from '../infrastructure/queue.cache';
 import { generateAvailableSlots, type AvailableSlot } from '../domain/slot-generator';
 import { resolveEffectiveDuration } from '../domain/duration-resolver';
+import { formatWorkingWindows } from '../domain/schedule-formatter';
 import { getCatalogItems, getPractitionerOverrides } from '@/modules/catalog/service';
 import { getClinicToday, getClinicNowMinutes } from '@/lib/timezone';
 
@@ -17,6 +18,7 @@ const GetSlotsInputSchema = z
     appointmentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     durationMinutes: z.number().int().positive().optional(),
+    locale: z.string().optional(),
   })
   .refine((data) => data.appointmentDate || data.date, {
     message: 'Must provide either appointmentDate or date',
@@ -27,6 +29,9 @@ export interface GetAvailableSlotsResult {
   durationMinutes: number;
   practitionerName: string;
   department?: string | null;
+  workingWindows: WorkingWindow[];
+  isDayOff: boolean;
+  scheduleSummary: string;
 }
 
 export async function getAvailableSlots(rawInput: unknown): Promise<GetAvailableSlotsResult> {
@@ -57,6 +62,20 @@ export async function getAvailableSlots(rawInput: unknown): Promise<GetAvailable
   // 2. Validate practitioner + schedule
   const practitioner = await getPractitioner(input.practitionerId);
   const workingWindows = await getPractitionerDaySchedule(practitioner, appointmentDate);
+  const isDayOff = workingWindows.length === 0;
+  const scheduleSummary = formatWorkingWindows(workingWindows, input.locale || 'en');
+
+  if (isDayOff) {
+    return {
+      slots: [],
+      durationMinutes,
+      practitionerName: practitioner.practitioner_name || practitioner.name,
+      department: practitioner.department,
+      workingWindows: [],
+      isDayOff: true,
+      scheduleSummary,
+    };
+  }
 
   // 3. Gather booked intervals + active holds
   const [bookedIntervals, activeHolds] = await Promise.all([
@@ -81,5 +100,8 @@ export async function getAvailableSlots(rawInput: unknown): Promise<GetAvailable
     durationMinutes,
     practitionerName: practitioner.practitioner_name || practitioner.name,
     department: practitioner.department,
+    workingWindows,
+    isDayOff: false,
+    scheduleSummary,
   };
 }

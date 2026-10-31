@@ -8,20 +8,32 @@ import { cancelAppointment } from '@/modules/appointments/application/cancel-app
 import { rescheduleAppointment } from '@/modules/appointments/application/reschedule-appointment.action';
 import { processEndOfDayNoShows } from '@/modules/appointments/application/process-no-shows.job';
 import { BookingInputSchema, type Slot, type Appointment } from '@/modules/appointments/types';
+import type { WorkingWindow } from '@/modules/appointments/infrastructure/schedule.repo';
 import { getCatalogItems } from '@/modules/catalog/service';
 import type { CatalogItem } from '@/modules/catalog/types';
 
 export async function getAvailableSlotsAction(
   practitionerId: string,
   date: string,
-  durationMinutes: number = 30
-): Promise<{ success: true; slots: Slot[] } | { success: false; error: string }> {
+  durationMinutes: number = 30,
+  locale: string = 'ar'
+): Promise<
+  | {
+      success: true;
+      slots: Slot[];
+      workingWindows?: WorkingWindow[];
+      isDayOff: boolean;
+      scheduleSummary?: string;
+    }
+  | { success: false; error: string }
+> {
   try {
     await requireAuth();
     const result = await getAvailableSlots({
       practitionerId,
       date,
       durationMinutes,
+      locale,
     });
 
     const slots: Slot[] = result.slots.map((s) => ({
@@ -32,7 +44,13 @@ export async function getAvailableSlotsAction(
       holdExpiresAt: s.holdExpiresAt,
     }));
 
-    return { success: true, slots };
+    return {
+      success: true,
+      slots,
+      workingWindows: result.workingWindows,
+      isDayOff: result.isDayOff,
+      scheduleSummary: result.scheduleSummary,
+    };
   } catch (err) {
     console.error('[Action getAvailableSlotsAction] Error:', err);
     return {

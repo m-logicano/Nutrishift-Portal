@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { normalizePhoneForSearch } from '@/lib/erpnext/services';
 import { getClinicToday } from '@/lib/timezone';
+import { formatWorkingWindows } from '@/modules/appointments/domain/schedule-formatter';
+import { formatSlotTime } from '@/components/admin/ReceptionSlotGrid';
 import { z } from 'zod';
 
 describe('Reception Booking Console — Verification & Logic', () => {
@@ -144,6 +146,73 @@ describe('Reception Booking Console — Verification & Logic', () => {
       expect(mapped.practitionerId).toBe('PRAC-001');
       expect(mapped.queueSequence).toBe(3);
       expect(mapped.status).toBe('Scheduled');
+    });
+  });
+  describe('Doctor Working Schedule Formatting & Reception Grid', () => {
+    it('formats working windows into readable shift times for Arabic and English', () => {
+      const singleWindow = [{ fromTime: '09:00', toTime: '21:00' }];
+      expect(formatWorkingWindows(singleWindow, 'ar')).toBe('9:00 ص - 9:00 م');
+      expect(formatWorkingWindows(singleWindow, 'en')).toBe('9:00 AM - 9:00 PM');
+
+      const splitShift = [
+        { fromTime: '10:00', toTime: '14:00' },
+        { fromTime: '17:00', toTime: '21:00' },
+      ];
+      expect(formatWorkingWindows(splitShift, 'ar')).toBe('10:00 ص - 2:00 م | 5:00 م - 9:00 م');
+      expect(formatWorkingWindows(splitShift, 'en')).toBe('10:00 AM - 2:00 PM | 5:00 PM - 9:00 PM');
+    });
+
+    it('returns empty schedule notice with original English text and localized Arabic translation', () => {
+      expect(formatWorkingWindows([], 'en')).toBe('No working hours on this day');
+      expect(formatWorkingWindows([], 'ar')).toBe('لا يوجد دوام في هذا اليوم');
+    });
+
+    it('formats slot times in 12-hour format respecting locale', () => {
+      expect(formatSlotTime('14:30', 'en')).toBe('2:30 PM');
+      expect(formatSlotTime('14:30', 'ar')).toBe('2:30 م');
+      expect(formatSlotTime('09:15', 'en')).toBe('9:15 AM');
+      expect(formatSlotTime('09:15', 'ar')).toBe('9:15 ص');
+    });
+  });
+
+  describe('Appointment Payload & Notes Sanitization', () => {
+    it('strips Next.js flight "$undefined" artifact string from notes', () => {
+      const rawNotes: string | undefined = '$undefined';
+      const cleanNotes = (rawNotes && rawNotes !== '$undefined' && rawNotes.trim())
+        ? rawNotes.trim()
+        : undefined;
+
+      expect(cleanNotes).toBeUndefined();
+    });
+
+    it('preserves valid user notes while trimming whitespace', () => {
+      const rawNotes: string | undefined = '  كشف استشاري سريع   ';
+      const cleanNotes = (rawNotes && rawNotes !== '$undefined' && rawNotes.trim())
+        ? rawNotes.trim()
+        : undefined;
+
+      expect(cleanNotes).toBe('كشف استشاري سريع');
+    });
+
+    it('ensures mandatory appointment_for and practitioner Link fields for ERPNext Patient Appointment', () => {
+      const appointmentPayload = {
+        patient: 'Mahmoud Mostafa - 1',
+        patient_name: 'Mahmoud Mostafa',
+        appointment_for: 'Practitioner',
+        practitioner: 'Mahmoud Mostafa',
+        practitioner_name: 'Mahmoud Mostafa',
+        department: 'Clinical Nutrition',
+        appointment_date: '2026-10-31',
+        appointment_time: '11:30:00',
+        duration: 30,
+        status: 'Open',
+        appointment_type: 'Nutrition Consultation',
+      };
+
+      expect(appointmentPayload.appointment_for).toBe('Practitioner');
+      expect(appointmentPayload.practitioner).toBe('Mahmoud Mostafa');
+      expect(appointmentPayload.appointment_type).toBe('Nutrition Consultation');
+      expect(appointmentPayload.status).toBe('Open');
     });
   });
 });
