@@ -3,6 +3,7 @@ import { normalizePhoneForSearch } from '@/lib/erpnext/services';
 import { getClinicToday } from '@/lib/timezone';
 import { formatWorkingWindows } from '@/modules/appointments/domain/schedule-formatter';
 import { formatSlotTime } from '@/components/admin/ReceptionSlotGrid';
+import { BookAppointmentInputSchema } from '@/modules/appointments/application/book-appointment.action';
 import { z } from 'zod';
 
 describe('Reception Booking Console — Verification & Logic', () => {
@@ -213,6 +214,31 @@ describe('Reception Booking Console — Verification & Logic', () => {
       expect(appointmentPayload.practitioner).toBe('Mahmoud Mostafa');
       expect(appointmentPayload.appointment_type).toBe('Nutrition Consultation');
       expect(appointmentPayload.status).toBe('Open');
+    });
+  });
+
+  describe('BookAppointmentInputSchema canonical validation', () => {
+    it('accepts valid input with canonical fields', () => {
+      const valid = BookAppointmentInputSchema.parse({
+        practitionerId: 'Mahmoud Mostafa',
+        catalogItemId: 'new_visit',
+        appointmentDate: '2026-11-01',
+        slotStartTime: '10:00',
+        currency: 'EGP',
+      });
+      expect(valid.catalogItemId).toBe('new_visit');
+      expect(valid.appointmentDate).toBe('2026-11-01');
+      expect(valid.slotStartTime).toBe('10:00');
+    });
+
+    it('rejects input missing catalogItemId', () => {
+      expect(() =>
+        BookAppointmentInputSchema.parse({
+          practitionerId: 'Mahmoud Mostafa',
+          appointmentDate: '2026-11-01',
+          slotStartTime: '10:00',
+        })
+      ).toThrow();
     });
   });
 });

@@ -107,7 +107,17 @@ export async function bookAppointmentAction(data: unknown): Promise<
       };
     }
 
-    const confirmation = await bookAppointment(parsed.data, session.email);
+    const confirmation = await bookAppointment(
+      {
+        practitionerId: parsed.data.practitionerId,
+        catalogItemId: parsed.data.itemId,
+        appointmentDate: parsed.data.date,
+        slotStartTime: parsed.data.startTime,
+        currency: parsed.data.currency,
+        notes: parsed.data.notes,
+      },
+      session.email
+    );
 
     const appointment: Appointment = {
       id: confirmation.appointmentId,

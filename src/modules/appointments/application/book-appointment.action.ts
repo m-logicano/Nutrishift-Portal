@@ -22,29 +22,16 @@ import { SlotUnavailableError } from '@/lib/errors';
 import { getClinicDefaults } from '@/modules/admin/clinic-settings';
 import type { BookingConfirmation } from '../domain/appointment.types';
 
-const BookAppointmentInputSchema = z
-  .object({
-    practitionerId: z.string().min(1).max(140),
-    catalogItemId: z.string().min(1).max(140).optional(),
-    itemId: z.string().min(1).max(140).optional(),
-    /** Optional: pre-resolved ERPNext Patient ID (PAT-XXXXX). Skips email lookup when provided. */
-    patientId: z.string().max(140).optional(),
-    appointmentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-    slotStartTime: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/).optional(),
-    startTime: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/).optional(),
-    currency: z.enum(['EGP', 'USD']).default('EGP'),
-    notes: z.string().max(500).optional(),
-  })
-  .refine((d) => d.catalogItemId || d.itemId, {
-    message: 'Must provide either catalogItemId or itemId',
-  })
-  .refine((d) => d.appointmentDate || d.date, {
-    message: 'Must provide either appointmentDate or date',
-  })
-  .refine((d) => d.slotStartTime || d.startTime, {
-    message: 'Must provide either slotStartTime or startTime',
-  });
+export const BookAppointmentInputSchema = z.object({
+  practitionerId: z.string().min(1).max(140),
+  catalogItemId: z.string().min(1).max(140),
+  /** Optional: pre-resolved ERPNext Patient ID (PAT-XXXXX). Skips email lookup when provided. */
+  patientId: z.string().max(140).optional(),
+  appointmentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  slotStartTime: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/),
+  currency: z.enum(['EGP', 'USD']).default('EGP'),
+  notes: z.string().max(500).optional(),
+});
 
 const CreatedAppointmentSchema = z.object({ name: z.string() });
 
@@ -53,10 +40,9 @@ export async function bookAppointment(
   patientEmail: string
 ): Promise<BookingConfirmation> {
   const input = BookAppointmentInputSchema.parse(rawInput);
-  const catalogItemId = input.catalogItemId || input.itemId!;
-  const appointmentDate = input.appointmentDate || input.date!;
-  const rawStartTime = input.slotStartTime || input.startTime!;
-  const slotStartTime = rawStartTime.slice(0, 5); // ensure HH:mm
+  const catalogItemId = input.catalogItemId;
+  const appointmentDate = input.appointmentDate;
+  const slotStartTime = input.slotStartTime.slice(0, 5); // ensure HH:mm
 
   // 1. Resolve Patient (by direct ID if provided, otherwise by email identifier)
   let patient;
