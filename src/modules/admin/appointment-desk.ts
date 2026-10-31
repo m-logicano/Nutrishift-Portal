@@ -151,7 +151,7 @@ export async function updateAppointmentStatus(
       { status: newStatus }
     );
 
-    revalidateTag('doctype-appointment', { expire: 0 });
+    revalidateTag('doctype-appointment');
 
     await logAudit({
       actor: actor.email,
@@ -246,8 +246,8 @@ export async function bookQuickAppointment(
   );
 
   // Invalidate cache
-  revalidateTag('doctype-appointment', { expire: 0 });
-  revalidateTag(`patient-${patientId}`, { expire: 0 });
+  revalidateTag('doctype-appointment');
+  revalidateTag(`patient-${patientId}`);
 
   // Log audit
   await logAudit({
