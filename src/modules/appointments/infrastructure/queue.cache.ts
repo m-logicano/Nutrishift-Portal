@@ -10,17 +10,35 @@ import { getClinicEndOfDayTTL } from '@/lib/timezone';
  * alert-dedup:{appointmentId}:{alertType}:{rank}    TTL 21600s  — 6h dedup guard
  */
 
+export interface HoldInterval {
+  startMinutes: number;
+  endMinutes: number;
+  expiresAt: number;
+  holderId: string;
+  time: string;
+}
+
 /** Acquires a slot hold. Returns true if acquired (or re-entrantly held by holderId), false if already held. */
 export async function acquireSlotHold(
   practitionerId: string,
   date: string,
   startTime: string, // 'HH:mm'
   ttlSeconds = 90,
-  holderId?: string
+  holderId?: string,
+  durationMinutes = 30
 ): Promise<boolean> {
   const key = `slot-hold:${practitionerId}:${date}:${startTime}`;
   const expiry = Date.now() + ttlSeconds * 1000;
-  const payload = JSON.stringify({ holderId: holderId || 'unknown', expiry });
+  const [h, m] = startTime.split(':').map(Number);
+  const startMinutes = (h || 0) * 60 + (m || 0);
+  const endMinutes = startMinutes + durationMinutes;
+
+  const payload = JSON.stringify({
+    holderId: holderId || 'unknown',
+    expiry,
+    startMinutes,
+    endMinutes,
+  });
 
   try {
     const existingRaw = await redis.get(key);
@@ -118,6 +136,65 @@ export async function getActiveHolds(
   }
 
   return heldSlots;
+}
+
+/** Fetches all active slot holds as duration-aware intervals using SCAN. */
+export async function getActiveHoldIntervals(
+  practitionerId: string,
+  date: string
+): Promise<HoldInterval[]> {
+  const pattern = `slot-hold:${practitionerId}:${date}:*`;
+  const intervals: HoldInterval[] = [];
+  let cursor = '0';
+
+  try {
+    do {
+      const [nextCursor, keys] = await redis.scan(cursor, 'MATCH', pattern, 'COUNT', 100);
+      cursor = nextCursor;
+
+      if (keys.length > 0) {
+        const values = await redis.mget(...keys);
+        keys.forEach((k, i) => {
+          const timePart = k.split(':').pop(); // 'HH:mm'
+          const val = values[i];
+          if (timePart && val) {
+            try {
+              const parsed = JSON.parse(val);
+              const expiry = typeof parsed === 'object' && parsed.expiry ? Number(parsed.expiry) : Number(val);
+              if (expiry > Date.now()) {
+                const [h, m] = timePart.split(':').map(Number);
+                const defaultStart = (h || 0) * 60 + (m || 0);
+                intervals.push({
+                  startMinutes: typeof parsed.startMinutes === 'number' ? parsed.startMinutes : defaultStart,
+                  endMinutes: typeof parsed.endMinutes === 'number' ? parsed.endMinutes : defaultStart + 30,
+                  expiresAt: expiry,
+                  holderId: parsed.holderId || 'unknown',
+                  time: timePart,
+                });
+              }
+            } catch {
+              const expiry = Number(val);
+              if (expiry > Date.now()) {
+                const [h, m] = timePart.split(':').map(Number);
+                const defaultStart = (h || 0) * 60 + (m || 0);
+                intervals.push({
+                  startMinutes: defaultStart,
+                  endMinutes: defaultStart + 30,
+                  expiresAt: expiry,
+                  holderId: 'unknown',
+                  time: timePart,
+                });
+              }
+            }
+          }
+        });
+      }
+    } while (cursor !== '0');
+  } catch (err) {
+    console.warn('[Queue Cache] Redis scan warning:', err);
+  }
+
+  return intervals;
 }
 
 /** Gets or increments the booking sequence counter. Expires at end of day. */
