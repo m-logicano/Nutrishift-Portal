@@ -144,7 +144,8 @@ export function AppointmentsWidget({
     const res = await acquireSlotLeaseAction(
       reschedulingApt.practitionerId,
       rescheduleDate,
-      timeStr
+      timeStr,
+      reschedulingApt.durationMinutes || 30
     );
     if (res.success && res.leased) {
       setSelectedSlot(slot);
@@ -265,7 +266,7 @@ export function AppointmentsWidget({
               >
                 <div>
                   <div className="flex items-center justify-between mb-3">
-                    <span className="px-2.5 py-1 text-[11px] font-bold rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                    <span className={`px-2.5 py-1 text-[11px] font-bold rounded-full ${apt.status === 'Checked In' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'}`}>
                       {apt.status === 'Checked In' ? 'تم تسجيل الحضور' : 'مؤكد'}
                     </span>
                     {apt.queueToken && (
