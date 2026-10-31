@@ -104,6 +104,7 @@ export function AppointmentsDeskManager({ defaults, initialAppointments }: Props
         <div className="max-w-4xl mx-auto">
           <QuickBookingForm
             defaults={defaults}
+            practitionerServices={defaults.practitionerServices}
             onSwitchToDirectory={() => switchTab('directory')}
           />
         </div>

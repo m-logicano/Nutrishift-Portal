@@ -118,6 +118,9 @@ export const ClinicDefaultsSchema = z.object({
 
   // FX Rate for EGP -> USD conversions
   fxRateEgpToUsd: z.number().positive().default(50),
+
+  // Practitioner -> Service mapping (item_codes allowed for each practitioner; empty = all)
+  practitionerServices: z.record(z.string(), z.array(z.string())).default({}),
 });
 
 export type ClinicDefaults = z.infer<typeof ClinicDefaultsSchema>;

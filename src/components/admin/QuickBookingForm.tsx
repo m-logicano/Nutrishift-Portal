@@ -29,12 +29,19 @@ import { ReceptionSlotGrid, formatSlotTime } from './ReceptionSlotGrid';
 
 interface Props {
   defaults: ClinicDefaults;
+  practitionerServices?: Record<string, string[]>;
   onViewDirectory?: () => void;
   onSwitchToDirectory?: () => void;
 }
 
-export function QuickBookingForm({ defaults, onViewDirectory, onSwitchToDirectory }: Props) {
+export function QuickBookingForm({
+  defaults,
+  practitionerServices: propPractitionerServices,
+  onViewDirectory,
+  onSwitchToDirectory,
+}: Props) {
   const { t, locale } = useSafeLocale();
+  const practitionerServices = propPractitionerServices || defaults.practitionerServices || {};
   const [isPending, startTransition] = useTransition();
   const handleViewDirectory = onSwitchToDirectory || onViewDirectory;
 
@@ -82,8 +89,12 @@ export function QuickBookingForm({ defaults, onViewDirectory, onSwitchToDirector
       const res = await getCatalogItemsAction();
       if (res.success) {
         setCatalogItems(res.items);
+        const allowed = practitionerServices[practitionerId];
+        const available = !allowed || allowed.length === 0
+          ? res.items
+          : res.items.filter((i) => allowed.includes(i.item_code));
         // Auto-select first active consultation item
-        const first = res.items.find((i) => i.service_type === 'consultation') || res.items[0];
+        const first = available.find((i) => i.service_type === 'consultation') || available[0];
         if (first) setSelectedCatalogItemId(first.id);
       }
       setCatalogLoading(false);
@@ -151,11 +162,17 @@ export function QuickBookingForm({ defaults, onViewDirectory, onSwitchToDirector
     setSelectedDate(getClinicToday());
   };
 
-  // Filtered catalog items based on category tabs
+  // Filtered catalog items based on practitioner services and category tabs
+  const allowedCodes: string[] | undefined = practitionerServices[practitionerId];
+  const practitionerFilteredItems =
+    !allowedCodes || allowedCodes.length === 0
+      ? catalogItems
+      : catalogItems.filter((i) => allowedCodes.includes(i.item_code));
+
   const visibleCatalogItems =
     categoryFilter === 'all'
-      ? catalogItems
-      : catalogItems.filter((i) => i.service_type === categoryFilter);
+      ? practitionerFilteredItems
+      : practitionerFilteredItems.filter((i) => i.service_type === categoryFilter);
 
   return (
     <div className="space-y-6">
