@@ -1,7 +1,13 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { PatientDocSchema } from '@/lib/erpnext/types';
+import { searchPatients } from '@/modules/admin/patient-directory';
+import { erpnext } from '@/lib/erpnext/client';
 
 describe('Admin Patient Directory Schemas & Logic', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('parses valid PatientDoc with custom subscription tier', () => {
     const raw = {
       name: 'PAT-00042',
@@ -65,5 +71,62 @@ describe('Admin Patient Directory Schemas & Logic', () => {
     expect(pEmpty.totalPages).toBe(0);
     expect(pEmpty.startCount).toBe(0);
     expect(pEmpty.endCount).toBe(0);
+  });
+
+  it('fetches latest 5 created patients when query is empty (combobox focus state)', async () => {
+    let capturedEndpoint = '';
+    const mockRecent = [
+      { name: 'PAT-00005', patient_name: 'أحدث مريض 5', mobile: '01011111111', creation: '2026-10-31 18:00:00' },
+      { name: 'PAT-00004', patient_name: 'مريض 4', mobile: '01022222222', creation: '2026-10-31 17:00:00' },
+      { name: 'PAT-00003', patient_name: 'مريض 3', mobile: '01033333333', creation: '2026-10-31 16:00:00' },
+      { name: 'PAT-00002', patient_name: 'مريض 2', mobile: '01044444444', creation: '2026-10-31 15:00:00' },
+      { name: 'PAT-00001', patient_name: 'مريض 1', mobile: '01055555555', creation: '2026-10-31 14:00:00' },
+    ];
+
+    vi.spyOn(erpnext, 'get').mockImplementation(async (endpoint: string) => {
+      capturedEndpoint = endpoint;
+      return mockRecent as any;
+    });
+
+    const results = await searchPatients('', 5);
+
+    expect(results).toHaveLength(5);
+    expect(results[0].name).toBe('PAT-00005');
+    expect(capturedEndpoint).toContain('order_by=creation%20desc');
+    expect(capturedEndpoint).toContain('limit_page_length=5');
+    expect(capturedEndpoint).not.toContain('or_filters');
+  });
+
+  it('searches patients by keyword when query is provided', async () => {
+    let capturedEndpoint = '';
+    const mockMatches = [
+      { name: 'PAT-00042', patient_name: 'محمود عبد الفتاح', mobile: '01012345678' },
+    ];
+
+    vi.spyOn(erpnext, 'get').mockImplementation(async (endpoint: string) => {
+      capturedEndpoint = endpoint;
+      return mockMatches as any;
+    });
+
+    const results = await searchPatients('محمود', 10);
+
+    expect(results).toHaveLength(1);
+    expect(results[0].name).toBe('PAT-00042');
+    expect(capturedEndpoint).toContain('or_filters=');
+    expect(capturedEndpoint).toContain('limit_page_length=10');
+  });
+
+  it('allows custom limit for recent patients (configurable recentLimit)', async () => {
+    let capturedEndpoint = '';
+    vi.spyOn(erpnext, 'get').mockImplementation(async (endpoint: string) => {
+      capturedEndpoint = endpoint;
+      return [] as any;
+    });
+
+    await searchPatients('', 3);
+    expect(capturedEndpoint).toContain('limit_page_length=3');
+
+    await searchPatients('', 8);
+    expect(capturedEndpoint).toContain('limit_page_length=8');
   });
 });

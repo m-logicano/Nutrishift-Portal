@@ -130,13 +130,14 @@ export async function getAppointmentsList(filters?: AppointmentFilters): Promise
 export async function updateAppointmentStatus(
   appointmentId: string,
   newStatus: 'Checked In' | 'Closed' | 'Cancelled' | 'No-Show' | 'Scheduled',
-  actor: { email: string; role: string }
+  actor: { email: string; role: string },
+  positionInQueue?: number
 ): Promise<boolean> {
   try {
     await erpnext.put(
       `/api/resource/Patient Appointment/${encodeURIComponent(appointmentId)}`,
       z.any(),
-      { status: newStatus }
+      { status: newStatus, ...(positionInQueue !== undefined ? { position_in_queue: positionInQueue } : {}) }
     );
 
     revalidateTag('doctype-appointment', { expire: 0 });
@@ -147,7 +148,7 @@ export async function updateAppointmentStatus(
       action: 'appointment.status_update',
       targetType: 'Patient Appointment',
       targetId: appointmentId,
-      metadata: { newStatus },
+      metadata: { newStatus, positionInQueue },
     });
 
     return true;

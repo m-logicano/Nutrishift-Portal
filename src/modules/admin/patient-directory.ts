@@ -122,11 +122,6 @@ export async function searchPatients(
   limit: number = 8
 ): Promise<PatientDoc[]> {
   const cleanQ = query.trim();
-  if (!cleanQ) {
-    const initial = await listPatients({ page: 0, pageSize: limit });
-    return initial.patients;
-  }
-
   const fields = JSON.stringify([
     'name',
     'patient_name',
@@ -135,6 +130,23 @@ export async function searchPatients(
     'status',
     'creation',
   ]);
+
+  if (!cleanQ) {
+    const endpoint = `/api/resource/Patient?fields=${encodeURIComponent(
+      fields
+    )}&order_by=creation%20desc&limit_page_length=${limit}`;
+
+    try {
+      const res = await erpnext.get<PatientDoc[]>(endpoint, PatientListSchema, {
+        revalidate: 15,
+        tags: ['doctype-patient'],
+      });
+      return res || [];
+    } catch (err) {
+      console.error('[Patient Directory] Error fetching recent patients:', err);
+      return [];
+    }
+  }
 
   const orFilters = [
     ['patient_name', 'like', `%${cleanQ}%`],

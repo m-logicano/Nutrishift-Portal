@@ -22,9 +22,31 @@ import {
   type TierOverrideInput,
 } from '@/modules/admin/subscription-override';
 import { bookAppointment } from '@/modules/appointments/application/book-appointment.action';
+import { cancelAppointment } from '@/modules/appointments/application/cancel-appointment.action';
+import { rescheduleAppointment } from '@/modules/appointments/application/reschedule-appointment.action';
 import { syncMemberWithERPNext, getPatientProfile } from '@/lib/erpnext/services';
 import { CreateWalkInPatientInputSchema, type CreateWalkInPatientInput } from '@/lib/erpnext/types';
 import { revalidatePath, revalidateTag } from 'next/cache';
+import {
+  getFinancialOverview,
+  getSalesInvoicesList,
+  getDailyShiftSummary,
+  saveDailyShiftCloseout,
+  compileReceiptData,
+} from '@/modules/admin/financial';
+import {
+  RecordPaymentInputSchema,
+  type RecordPaymentInput,
+  type FinancialOverviewMetrics,
+  type SalesInvoiceRecord,
+  type ShiftCloseoutSummary,
+  type ReceiptData,
+} from '@/modules/admin/financial-types';
+import { z } from 'zod';
+import { issueRefund } from '@/modules/billing/refund';
+import { acquireIdempotencyLock } from '@/lib/redis/idempotency';
+import { erpnext } from '@/lib/erpnext/client';
+import { logAudit } from '@/lib/audit/logger';
 
 /**
  * Receptionist Booking Input (new clean-architecture schema)
@@ -106,6 +128,80 @@ export async function receptionBookAppointmentAction(data: ReceptionBookingInput
 }
 
 /**
+ * Server Action: Cancel Appointment from Reception Desk (e.g. Created by Mistake)
+ */
+export async function receptionCancelAppointmentAction(
+  appointmentId: string,
+  reason: string = 'حُجز بالخطأ - إلغاء فوري من موظف الاستقبال'
+) {
+  const staff = await requireStaff('admin', 'receptionist');
+
+  try {
+    await cancelAppointment({
+      appointmentId,
+      reason,
+      actorEmail: staff.email,
+      actorRole: staff.staffRole || 'admin',
+    });
+
+    revalidatePath('/admin/appointments');
+    revalidatePath('/admin/dashboard');
+
+    return { success: true as const };
+  } catch (err: unknown) {
+    console.error('[Reception Cancel Action Error]:', err);
+    return {
+      success: false as const,
+      error: err instanceof Error ? err.message : 'فشل إلغاء الموعد.',
+    };
+  }
+}
+
+/**
+ * Server Action: Reschedule Appointment from Reception Desk
+ */
+export async function receptionRescheduleAppointmentAction(data: {
+  appointmentId: string;
+  newDate: string;
+  newSlotStartTime: string;
+  reason?: string;
+  patientEmail?: string;
+}) {
+  const staff = await requireStaff('admin', 'receptionist');
+
+  try {
+    const result = await rescheduleAppointment(
+      {
+        appointmentId: data.appointmentId,
+        newDate: data.newDate,
+        newSlotStartTime: data.newSlotStartTime,
+        reason: data.reason || 'إعادة جدولة من موظف الاستقبال',
+        actorEmail: staff.email,
+        actorRole: staff.staffRole || 'admin',
+      },
+      data.patientEmail || staff.email
+    );
+
+    revalidatePath('/admin/appointments');
+    revalidatePath('/admin/dashboard');
+
+    return {
+      success: true as const,
+      newAppointmentId: result.newAppointmentId,
+      bookingSequenceNumber: result.bookingSequenceNumber,
+      newDate: result.newDate,
+      newSlotStartTime: result.newSlotStartTime,
+    };
+  } catch (err: unknown) {
+    console.error('[Reception Reschedule Action Error]:', err);
+    return {
+      success: false as const,
+      error: err instanceof Error ? err.message : 'فشل إعادة جدولة الموعد.',
+    };
+  }
+}
+
+/**
  * Server Action: Create Walk-In (Unregistered) Patient
  * Creates a new patient in ERPNext and returns their resolved PAT-ID.
  */
@@ -166,7 +262,8 @@ export async function createWalkInPatientAction(input: CreateWalkInPatientInput)
  */
 export async function updateAppointmentStatusAction(
   appointmentId: string,
-  newStatus: 'Checked In' | 'Closed' | 'Cancelled'
+  newStatus: 'Checked In' | 'Closed' | 'Cancelled' | 'No-Show' | 'Scheduled',
+  positionInQueue?: number
 ) {
   const staff = await requireStaff('admin', 'receptionist');
 
@@ -174,9 +271,10 @@ export async function updateAppointmentStatusAction(
     await updateAppointmentStatus(appointmentId, newStatus, {
       email: staff.email,
       role: staff.staffRole,
-    });
+    }, positionInQueue);
 
     revalidatePath('/admin/appointments');
+    revalidatePath('/admin/queue');
     revalidatePath('/admin/dashboard');
 
     return { success: true };
@@ -297,11 +395,11 @@ export async function updateClinicDefaultsAction(updated: Partial<ClinicDefaults
 /**
  * Server Action: Search Patients for Quick-Lookup and Command Palette
  */
-export async function searchPatientsAction(query: string) {
+export async function searchPatientsAction(query: string, limit: number = 10) {
   await requireStaff('admin', 'receptionist', 'dietitian');
 
   try {
-    const patients = await searchPatients(query, 10);
+    const patients = await searchPatients(query, limit);
     return { success: true as const, patients };
   } catch (err: unknown) {
     console.error('[Search Patients Action Error]:', err);
@@ -309,6 +407,25 @@ export async function searchPatientsAction(query: string) {
       success: false as const,
       patients: [],
       error: err instanceof Error ? err.message : 'فشل البحث عن المرضى.',
+    };
+  }
+}
+
+/**
+ * Server Action: Get Recent Patients for Combobox Dropdown
+ */
+export async function getRecentPatientsAction(limit: number = 5) {
+  await requireStaff('admin', 'receptionist', 'dietitian');
+
+  try {
+    const patients = await searchPatients('', limit);
+    return { success: true as const, patients };
+  } catch (err: unknown) {
+    console.error('[Get Recent Patients Action Error]:', err);
+    return {
+      success: false as const,
+      patients: [],
+      error: err instanceof Error ? err.message : 'فشل جلب أحدث المرضى.',
     };
   }
 }
@@ -400,5 +517,324 @@ export async function updatePractitionerPricingAction(
   );
   revalidatePath('/admin/settings');
   revalidatePath('/admin/appointments');
+}
+
+// ============================================================================
+// FINANCIAL & CASHIER DESK SERVER ACTIONS
+// ============================================================================
+
+/**
+ * Server Action: Get Financial Overview Metrics (Revenue, Collections, Outstandings)
+ */
+export async function getFinancialOverviewAction(params?: { branch?: string }): Promise<{
+  success: boolean;
+  metrics: FinancialOverviewMetrics;
+  error?: string;
+}> {
+  await requireStaff('admin', 'receptionist');
+  try {
+    const metrics = await getFinancialOverview(params?.branch);
+    return { success: true, metrics };
+  } catch (err: any) {
+    console.error('[Financial Action] Error fetching overview:', err);
+    return {
+      success: false,
+      metrics: {
+        todayTotalCollected: 0,
+        todayCashCollected: 0,
+        todayCardCollected: 0,
+        todayTransferCollected: 0,
+        todayInsuranceCollected: 0,
+        totalOutstandingAmount: 0,
+        unpaidInvoicesCount: 0,
+        monthToDateRevenue: 0,
+        totalRefundsIssued: 0,
+        currency: 'EGP',
+      },
+      error: err.message || 'Failed to fetch financial metrics',
+    };
+  }
+}
+
+/**
+ * Server Action: Get Filterable Sales Invoices List
+ */
+export async function getSalesInvoicesListAction(filters?: {
+  searchQuery?: string;
+  status?: string;
+  startDate?: string;
+  endDate?: string;
+  limit?: number;
+}): Promise<{
+  success: boolean;
+  invoices: SalesInvoiceRecord[];
+  error?: string;
+}> {
+  await requireStaff('admin', 'receptionist');
+  try {
+    const invoices = await getSalesInvoicesList(filters);
+    return { success: true, invoices };
+  } catch (err: any) {
+    console.error('[Financial Action] Error fetching invoices list:', err);
+    return { success: false, invoices: [], error: err.message || 'Failed to fetch invoices' };
+  }
+}
+
+/**
+ * Server Action: Record Front-Desk Payment in ERPNext (Payment Entry docstatus=1)
+ */
+export async function recordClinicPaymentAction(input: RecordPaymentInput): Promise<{
+  success: boolean;
+  paymentEntryId?: string;
+  receiptData?: ReceiptData;
+  error?: string;
+}> {
+  const staff = await requireStaff('admin', 'receptionist');
+  const parsed = RecordPaymentInputSchema.safeParse(input);
+
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: parsed.error.issues[0]?.message || 'بيانات السداد غير صحيحة',
+    };
+  }
+
+  const { invoiceId, customerId, patientId, patientName, amount, modeOfPayment, referenceNo, idempotencyKey, notes } =
+    parsed.data;
+
+  // Idempotency check with Redis lock
+  const isNew = await acquireIdempotencyLock(`payment:${idempotencyKey}`);
+  if (!isNew) {
+    return {
+      success: false,
+      error: 'تم تسجيل هذه المعاملة مسبقاً (معاملة مكررة).',
+    };
+  }
+
+  try {
+    const payload: Record<string, any> = {
+      doctype: 'Payment Entry',
+      payment_type: 'Receive',
+      party_type: 'Customer',
+      party: customerId,
+      paid_amount: amount,
+      received_amount: amount,
+      mode_of_payment: modeOfPayment,
+      reference_no: referenceNo || `PORTAL-RCPT-${Date.now().toString().slice(-6)}`,
+      reference_date: new Date().toISOString().split('T')[0],
+      docstatus: 1, // Directly submitted into accounting ledger
+      remarks: `Desk Payment recorded by ${staff.name || staff.email}. ${notes || ''}`.trim(),
+    };
+
+    if (invoiceId) {
+      payload.references = [
+        {
+          reference_doctype: 'Sales Invoice',
+          reference_name: invoiceId,
+          allocated_amount: amount,
+        },
+      ];
+    }
+
+    const erpResult = await erpnext.post<{ name: string }>(
+      '/api/resource/Payment Entry',
+      z.object({ name: z.string() }),
+      payload,
+      {
+        apiKey: process.env.ERPNEXT_ADMIN_API_KEY,
+        apiSecret: process.env.ERPNEXT_ADMIN_API_SECRET,
+      }
+    );
+
+    // Revalidate caches
+    revalidateTag('doctype-payment_entry', { expire: 0 });
+    revalidateTag('doctype-sales_invoice', { expire: 0 });
+    revalidatePath('/admin/financial');
+
+    // Compile thermal receipt
+    const receiptData = compileReceiptData({
+      receiptNumber: erpResult.name || payload.reference_no,
+      invoiceCode: invoiceId || undefined,
+      patientName: patientName || customerId,
+      patientCode: patientId || customerId,
+      serviceDescription: invoiceId ? `سداد فاتورة ${invoiceId}` : 'سداد خدمات عيادة نيوتري شيفت',
+      amount,
+      currency: 'EGP',
+      paymentMethod:
+        modeOfPayment === 'Cash'
+          ? 'نقداً'
+          : modeOfPayment === 'Credit Card'
+          ? 'بطاقة بنكية / فيزا'
+          : modeOfPayment === 'Bank Transfer'
+          ? 'تحويل بنكي / إنستاباي'
+          : 'تأمين طبي',
+      referenceNo: payload.reference_no,
+      cashierName: staff.name || staff.email,
+    });
+
+    await logAudit({
+      actor: staff.email,
+      actorRole: staff.staffRole || 'receptionist',
+      action: 'financial.payment_collected',
+      targetType: 'PaymentEntry',
+      targetId: erpResult.name,
+      metadata: {
+        invoiceId,
+        customerId,
+        amount,
+        modeOfPayment,
+        paymentEntryName: erpResult.name,
+      },
+    });
+
+    return {
+      success: true,
+      paymentEntryId: erpResult.name,
+      receiptData,
+    };
+  } catch (err: any) {
+    console.error('[Financial Action] Failed to record payment in ERPNext:', err);
+    return {
+      success: false,
+      error: err.message || 'فشل في حفظ قيد السداد في ERPNext. يرجى المحاولة مرة أخرى.',
+    };
+  }
+}
+
+/**
+ * Server Action: Get Daily Shift Drawer Summary
+ */
+export async function getDailyShiftSummaryAction(params?: {
+  date?: string;
+  branch?: string;
+}): Promise<{
+  success: boolean;
+  summary: ShiftCloseoutSummary;
+  error?: string;
+}> {
+  await requireStaff('admin', 'receptionist');
+  try {
+    const summary = await getDailyShiftSummary(params?.date, params?.branch);
+    return { success: true, summary };
+  } catch (err: any) {
+    console.error('[Financial Action] Error fetching shift summary:', err);
+    return {
+      success: false,
+      summary: {
+        date: params?.date || '',
+        branchName: params?.branch || 'الفرع الرئيسي',
+        shiftPeriod: 'full-day',
+        expectedCash: 0,
+        expectedCard: 0,
+        expectedTransfer: 0,
+        expectedInsurance: 0,
+        totalCollected: 0,
+        refundsTotal: 0,
+        netTotal: 0,
+        transactionCount: 0,
+        transactions: [],
+        isClosed: false,
+      },
+      error: err.message || 'Failed to fetch shift summary',
+    };
+  }
+}
+
+/**
+ * Server Action: Close & Reconcile Daily Cashier Shift
+ */
+export async function closeDailyShiftAction(input: {
+  date: string;
+  branch: string;
+  shiftPeriod: 'morning' | 'evening' | 'full-day';
+  actualCountedCash: number;
+  notes?: string;
+}): Promise<{
+  success: boolean;
+  discrepancy: number;
+  summary?: ShiftCloseoutSummary;
+  error?: string;
+}> {
+  const staff = await requireStaff('admin', 'receptionist');
+  try {
+    const result = await saveDailyShiftCloseout({
+      date: input.date,
+      branchName: input.branch,
+      shiftPeriod: input.shiftPeriod,
+      actualCountedCash: input.actualCountedCash,
+      notes: input.notes,
+      closedBy: staff.name || staff.email,
+    });
+    revalidatePath('/admin/financial');
+    return {
+      success: true,
+      discrepancy: result.discrepancy,
+      summary: result.summary,
+    };
+  } catch (err: any) {
+    console.error('[Financial Action] Error closing daily shift:', err);
+    return {
+      success: false,
+      discrepancy: 0,
+      error: err.message || 'فشل في إغلاق الوردية وحفظ التقرير.',
+    };
+  }
+}
+
+/**
+ * Server Action: Issue ERPNext Credit Note / Return Invoice (Admin strictly required)
+ */
+export async function issueInvoiceRefundAction(input: {
+  invoiceId: string;
+  amount: number;
+  reason: string;
+  idempotencyKey: string;
+}): Promise<{
+  success: boolean;
+  creditNoteId?: string;
+  refundAmount?: number;
+  currency?: string;
+  error?: string;
+}> {
+  const staff = await requireStaff('admin'); // Strictly Admin!
+  try {
+    const result = await issueRefund({
+      invoiceId: input.invoiceId,
+      amount: input.amount,
+      reason: input.reason,
+      idempotencyKey: input.idempotencyKey,
+      requestedBy: staff.name || staff.email,
+    });
+
+    await logAudit({
+      actor: staff.email,
+      actorRole: staff.staffRole || 'admin',
+      action: 'financial.refund_issued',
+      targetType: 'SalesInvoice',
+      targetId: input.invoiceId,
+      metadata: {
+        invoiceId: input.invoiceId,
+        amount: input.amount,
+        reason: input.reason,
+        creditNoteId: result.creditNoteId,
+      },
+    });
+
+    revalidateTag('doctype-sales_invoice', { expire: 0 });
+    revalidatePath('/admin/financial');
+
+    return {
+      success: true,
+      creditNoteId: result.creditNoteId,
+      refundAmount: result.refundAmount,
+      currency: result.currency,
+    };
+  } catch (err: any) {
+    console.error('[Financial Action] Error issuing credit note / refund:', err);
+    return {
+      success: false,
+      error: err.message || 'فشل في إصدار الإشعار الدائن في ERPNext.',
+    };
+  }
 }
 

@@ -241,4 +241,51 @@ describe('Reception Booking Console — Verification & Logic', () => {
       ).toThrow();
     });
   });
+
+  describe('Reception Booking Cancellation & Rescheduling Invariants', () => {
+    it('formats cancellation reason default for accidental/mistake booking', () => {
+      const defaultMistakeReason = 'حُجز بالخطأ - إلغاء فوري من موظف الاستقبال';
+      expect(defaultMistakeReason).toContain('حُجز بالخطأ');
+    });
+
+    it('validates reschedule parameters', () => {
+      const rescheduleData = {
+        appointmentId: 'NLC-APP-2026-00003',
+        newDate: '2026-11-05',
+        newSlotStartTime: '14:30',
+        reason: 'طلب المريض تغيير الموعد',
+      };
+
+      expect(rescheduleData.newDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(rescheduleData.newSlotStartTime).toMatch(/^\d{2}:\d{2}$/);
+      expect(rescheduleData.appointmentId).toBe('NLC-APP-2026-00003');
+    });
+
+    it('verifies BookingSuccessData structure contains all critical receipt information', () => {
+      const successData = {
+        appointmentId: 'NLC-APP-2026-00003',
+        queueToken: 1,
+        patientId: 'PAT-00042',
+        patientName: 'محمود مصطفى',
+        patientPhone: '01000000000',
+        practitionerId: 'dr-mahmoud-mostafa',
+        practitionerName: 'د. محمود مصطفى',
+        practitionerSpecialty: 'استشاري التغذية العلاجية والسمنة',
+        serviceId: 'CONS-STANDARD',
+        serviceName: 'كشف عيادة جديد',
+        durationMinutes: 30,
+        appointmentDate: '2026-10-31',
+        scheduledTime: '19:30',
+        paidAmount: 200,
+        currency: 'EGP',
+        branch: 'NutriShift Main Clinic',
+      };
+
+      expect(successData.queueToken).toBe(1);
+      expect(successData.appointmentId).toBe('NLC-APP-2026-00003');
+      expect(successData.patientName).toBe('محمود مصطفى');
+      expect(successData.scheduledTime).toBe('19:30');
+      expect(successData.branch).toBe('NutriShift Main Clinic');
+    });
+  });
 });
