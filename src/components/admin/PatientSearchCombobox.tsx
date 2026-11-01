@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useState, useCallback, useRef, useEffect, useTransition } from 'react';
-import { Search, User, Phone, Plus, Loader2, X } from 'lucide-react';
-import { searchPatientsAction } from '@/actions/admin';
+import { Search, User, Phone, Plus, Loader2, X, Clock, AlertCircle } from 'lucide-react';
+import { searchPatientsAction, getRecentPatientsAction } from '@/actions/admin';
 import type { PatientDoc } from '@/lib/erpnext/types';
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import { cn } from '@/lib/utils';
+import { QuickPatientCreateDialog } from './QuickPatientCreateDialog';
 
 export interface SelectedPatient {
   patientId: string;
@@ -14,79 +15,359 @@ export interface SelectedPatient {
   phone: string;
 }
 
-interface Props {
+export interface PatientSearchComboboxProps {
+  /** The currently selected patient or null. */
+  selectedPatient?: SelectedPatient | null;
+
+  /** Fired when a patient is selected or cleared. */
   onSelect: (patient: SelectedPatient | null) => void;
-  onCreateNew: () => void;
-  selectedPatient: SelectedPatient | null;
+
+  /**
+   * Optional callback fired on raw text changes, useful for real-time table filtering.
+   */
+  onQueryChange?: (query: string) => void;
+
+  /**
+   * Optional callback fired when user presses Enter without an item highlighted.
+   */
+  onSubmitQuery?: (query: string) => void;
+
+  /**
+   * Optional external handler invoked when user clicks "+ Register new patient".
+   * If provided, overrides internal creation dialog.
+   */
+  onCreateNew?: () => void;
+
+  /**
+   * Controls whether patient registration option is displayed.
+   * Defaults to true if onCreateNew or enableQuickCreate is provided.
+   */
+  allowCreate?: boolean;
+
+  /**
+   * If true and onCreateNew is not provided, automatically manages an internal
+   * QuickPatientCreateDialog and auto-selects newly created patients.
+   */
+  enableQuickCreate?: boolean;
+
+  /** Custom label element or text. Omit or use hideLabel={true} to remove. */
+  label?: React.ReactNode;
+
+  /** If true, hides the field label completely. */
+  hideLabel?: boolean;
+
+  /** Renders a red asterisk indicating field requirement. */
+  required?: boolean;
+
+  /** Input placeholder override. */
+  placeholder?: string;
+
+  /** Helper text displayed beneath the field. */
+  helperText?: string;
+
+  /** Error message displaying red validation border and caption. */
+  error?: string;
+
+  /**
+   * Size variant for different UI contexts:
+   * - 'sm': compact (h-9, 12px font) for dialogs, tables, filters
+   * - 'md': standard (h-11, 14px font) for forms (default)
+   * - 'lg': prominent (h-12, 16px font) for hero search blocks
+   */
+  size?: 'sm' | 'md' | 'lg';
+
+  /** Container class name override. */
+  className?: string;
+
+  /** Inner input class name override. */
+  inputClassName?: string;
+
+  /** Disables combobox input. */
+  disabled?: boolean;
+
+  /** Number of latest created patients to fetch on empty focus (defaults to 5). */
+  recentLimit?: number;
+
+  /** Maximum search results to return on query (defaults to 10). */
+  searchLimit?: number;
+
+  /**
+   * Whether to display the small green confirmation badge underneath when selected.
+   * Defaults to true. Set to false if parent renders a custom summary card.
+   */
+  showSelectedBadge?: boolean;
+
+  /** Optional callback fired when clear (X) is clicked. */
+  onClear?: () => void;
+
+  /** Focus input on initial mount. */
+  autoFocus?: boolean;
+
+  /** HTML input name. */
+  name?: string;
+
+  /** HTML input id. */
+  id?: string;
 }
 
-export function PatientSearchCombobox({ onSelect, onCreateNew, selectedPatient }: Props) {
+export function PatientSearchCombobox({
+  selectedPatient = null,
+  onSelect,
+  onQueryChange,
+  onSubmitQuery,
+  onCreateNew,
+  allowCreate,
+  enableQuickCreate = false,
+  label,
+  hideLabel = false,
+  required = false,
+  placeholder,
+  helperText,
+  error,
+  size = 'md',
+  className,
+  inputClassName,
+  disabled = false,
+  recentLimit = 5,
+  searchLimit = 10,
+  showSelectedBadge = true,
+  onClear,
+  autoFocus = false,
+  name,
+  id,
+}: PatientSearchComboboxProps) {
   const { t, locale } = useSafeLocale();
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState<PatientDoc[]>([]);
+  const isRtl = locale !== 'en';
+
+  const [query, setQuery] = useState(selectedPatient?.patientName || '');
+  const [hasUserTyped, setHasUserTyped] = useState(false);
+  const [searchResults, setSearchResults] = useState<PatientDoc[]>([]);
+  const [recentPatients, setRecentPatients] = useState<PatientDoc[]>([]);
+  const [isLoadingRecent, setIsLoadingRecent] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
+
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const prevSelectedPatientRef = useRef<SelectedPatient | null>(selectedPatient);
   const [activeIndex, setActiveIndex] = useState(-1);
 
-  // Debounced search
-  const doSearch = useCallback((q: string) => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      startTransition(async () => {
-        const res = await searchPatientsAction(q);
-        setResults(res.patients ?? []);
-        setIsOpen(true);
-        setActiveIndex(-1);
-      });
-    }, 250);
-  }, []);
+  const canCreate = allowCreate ?? (Boolean(onCreateNew) || Boolean(enableQuickCreate));
+  // Mode: Only search mode if user has actively typed a search query
+  const isSearchMode = hasUserTyped && query.trim().length > 0;
+  const currentList = isSearchMode ? searchResults : recentPatients;
+  const isListLoading = isSearchMode ? isPending : (isLoadingRecent && recentPatients.length === 0);
+
+  // Sizing definitions
+  const sizeStyles = {
+    sm: {
+      input: 'h-9 text-xs rounded-lg',
+      iconSize: 'w-3.5 h-3.5',
+      iconPos: isRtl ? 'right-2.5' : 'left-2.5',
+      actionPos: isRtl ? 'left-2.5' : 'right-2.5',
+      padding: isRtl ? 'pr-8 pl-8' : 'pl-8 pr-8',
+      itemPadding: 'px-2.5 py-1.5',
+      avatarSize: 'w-6 h-6 text-[10px]',
+      nameText: 'text-xs',
+      subText: 'text-[10px]',
+    },
+    md: {
+      input: 'h-11 text-sm rounded-xl',
+      iconSize: 'w-4 h-4',
+      iconPos: isRtl ? 'right-3.5' : 'left-3.5',
+      actionPos: isRtl ? 'left-3' : 'right-3',
+      padding: isRtl ? 'pr-10 pl-9' : 'pl-10 pr-9',
+      itemPadding: 'px-3.5 py-2.5',
+      avatarSize: 'w-8 h-8 text-xs',
+      nameText: 'text-sm',
+      subText: 'text-[11px]',
+    },
+    lg: {
+      input: 'h-12 text-base rounded-xl',
+      iconSize: 'w-5 h-5',
+      iconPos: isRtl ? 'right-4' : 'left-4',
+      actionPos: isRtl ? 'left-3.5' : 'right-3.5',
+      padding: isRtl ? 'pr-11 pl-10' : 'pl-11 pr-10',
+      itemPadding: 'px-4 py-3',
+      avatarSize: 'w-9 h-9 text-sm',
+      nameText: 'text-base',
+      subText: 'text-xs',
+    },
+  }[size];
+
+  // Fetch the latest N created patients
+  const fetchRecentPatients = useCallback(async () => {
+    setIsLoadingRecent(true);
+    try {
+      const res = await getRecentPatientsAction(recentLimit);
+      if (res.success && res.patients) {
+        setRecentPatients(res.patients);
+      }
+    } catch (err) {
+      console.error('[PatientSearchCombobox] Error loading recent patients:', err);
+    } finally {
+      setIsLoadingRecent(false);
+    }
+  }, [recentLimit]);
+
+  // Pre-load recent patients on mount so click/focus opens instantaneously
+  useEffect(() => {
+    fetchRecentPatients();
+  }, [fetchRecentPatients]);
+
+  // Synchronize when selectedPatient changes externally (e.g. cleared or created via modal)
+  useEffect(() => {
+    if (selectedPatient && selectedPatient.patientId !== prevSelectedPatientRef.current?.patientId) {
+      setQuery(selectedPatient.patientName);
+      setHasUserTyped(false);
+    } else if (!selectedPatient && prevSelectedPatientRef.current !== null) {
+      setQuery('');
+      setHasUserTyped(false);
+    }
+    prevSelectedPatientRef.current = selectedPatient;
+  }, [selectedPatient]);
+
+  // Debounced search for matching results
+  const doSearch = useCallback(
+    (q: string) => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      debounceRef.current = setTimeout(() => {
+        startTransition(async () => {
+          const res = await searchPatientsAction(q, searchLimit);
+          setSearchResults(res.patients ?? []);
+          setIsOpen(true);
+          setActiveIndex(-1);
+        });
+      }, 250);
+    },
+    [searchLimit]
+  );
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const v = e.target.value;
     setQuery(v);
-    if (v.length >= 2) {
-      doSearch(v);
-    } else {
-      setResults([]);
-      setIsOpen(false);
+    onQueryChange?.(v);
+
+    // If input is emptied, clear search and immediately revert to recent patients
+    if (!v.trim()) {
+      setHasUserTyped(false);
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      setSearchResults([]);
+      setIsOpen(true);
+      setActiveIndex(-1);
+      if (recentPatients.length === 0 && !isLoadingRecent) {
+        fetchRecentPatients();
+      }
+      return;
+    }
+
+    // User started typing: switch to search mode and query
+    setHasUserTyped(true);
+    doSearch(v.trim());
+  };
+
+  const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
+    if (disabled) return;
+    setIsOpen(true);
+    setActiveIndex(-1);
+
+    // Load recent patients if not yet loaded
+    if (recentPatients.length === 0 && !isLoadingRecent) {
+      fetchRecentPatients();
+    }
+
+    // If text already exists, select it so typing immediately replaces it
+    if (query.trim()) {
+      e.target.select();
+    }
+  };
+
+  const handleClick = () => {
+    if (disabled) return;
+    if (!isOpen) {
+      setIsOpen(true);
+      if (recentPatients.length === 0 && !isLoadingRecent) {
+        fetchRecentPatients();
+      }
     }
   };
 
   const handleSelect = (patient: PatientDoc) => {
-    onSelect({
+    const selected: SelectedPatient = {
       patientId: patient.name,
       patientName: patient.patient_name || patient.name,
       email: patient.email || `${(patient.mobile || '').replace(/[^0-9]/g, '')}@portal.nutri-shift.com`,
       phone: patient.mobile || '',
-    });
-    setQuery(patient.patient_name || patient.name);
+    };
+    onSelect(selected);
+    onQueryChange?.(selected.patientName);
+    setQuery(selected.patientName);
+    setHasUserTyped(false);
     setIsOpen(false);
   };
 
   const handleClear = () => {
+    if (disabled) return;
     onSelect(null);
+    onQueryChange?.('');
+    onClear?.();
     setQuery('');
-    setResults([]);
-    setIsOpen(false);
+    setHasUserTyped(false);
+    setSearchResults([]);
+    setIsOpen(true);
+    setActiveIndex(-1);
+    if (recentPatients.length === 0 && !isLoadingRecent) {
+      fetchRecentPatients();
+    }
     inputRef.current?.focus();
+  };
+
+  const handleTriggerCreate = () => {
+    if (onCreateNew) {
+      onCreateNew();
+    } else if (enableQuickCreate) {
+      setIsCreateOpen(true);
+    }
+    setIsOpen(false);
+  };
+
+  const handleInternalCreated = (p: SelectedPatient) => {
+    setIsCreateOpen(false);
+    onSelect(p);
+    onQueryChange?.(p.patientName);
+    setQuery(p.patientName);
+    setHasUserTyped(false);
+    // Prepend newly created patient to recent list
+    setRecentPatients((prev) => [
+      {
+        name: p.patientId,
+        patient_name: p.patientName,
+        mobile: p.phone,
+        email: p.email,
+        status: 'Active',
+        custom_subscription_tier: 'free',
+      },
+      ...prev.filter((item) => item.name !== p.patientId),
+    ]);
   };
 
   // Keyboard navigation
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (!isOpen || results.length === 0) return;
+    if (!isOpen || currentList.length === 0) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setActiveIndex((i) => Math.min(i + 1, results.length - 1));
+      setActiveIndex((i) => Math.min(i + 1, currentList.length - 1));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setActiveIndex((i) => Math.max(i - 1, -1));
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (activeIndex >= 0 && results[activeIndex]) {
-        handleSelect(results[activeIndex]);
+      if (activeIndex >= 0 && currentList[activeIndex]) {
+        handleSelect(currentList[activeIndex]);
+      } else {
+        onSubmitQuery?.(query);
       }
     } else if (e.key === 'Escape') {
       setIsOpen(false);
@@ -110,76 +391,162 @@ export function PatientSearchCombobox({ onSelect, onCreateNew, selectedPatient }
   }, []);
 
   return (
-    <div className="space-y-2.5 pt-1">
-      <label className="text-xs font-bold text-slate-800 flex items-center gap-2 mb-2 leading-normal">
-        <User className="w-4 h-4 text-emerald-600 shrink-0" />
-        <span>{t.reception?.patientSearchLabel ?? 'اسم المريض أو رقم الهاتف *'}</span>
-      </label>
+    <div className={cn('space-y-2 pt-0.5', isOpen ? 'relative z-50' : 'relative z-10', className)}>
+      {/* Label */}
+      {!hideLabel && (
+        <label
+          htmlFor={id}
+          className="text-xs font-bold text-slate-800 flex items-center gap-2 mb-2 leading-normal"
+        >
+          {label !== undefined ? (
+            label
+          ) : (
+            <>
+              <User className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>
+                {t.reception?.patientSearchLabel ?? 'اسم المريض أو رقم الهاتف *'}
+                {required && <span className="text-red-500 mr-1">*</span>}
+              </span>
+            </>
+          )}
+        </label>
+      )}
 
-      <div className="relative">
+      <div className={cn('relative', isOpen && 'z-50')}>
         {/* Input */}
         <div className="relative flex items-center">
-          <Search className="w-4 h-4 text-slate-400 absolute right-3.5 pointer-events-none" />
+          <Search
+            className={cn(
+              sizeStyles.iconSize,
+              'text-slate-400 absolute pointer-events-none transition-colors',
+              sizeStyles.iconPos
+            )}
+          />
           <input
             ref={inputRef}
+            id={id}
+            name={name}
             type="text"
             value={query}
+            disabled={disabled}
+            autoFocus={autoFocus}
             onChange={handleChange}
             onKeyDown={handleKeyDown}
-            onFocus={() => query.length >= 2 && results.length > 0 && setIsOpen(true)}
-            placeholder={t.reception?.patientSearchPlaceholder ?? 'ابحث بالاسم أو رقم الهاتف أو PAT-XXXXX...'}
+            onFocus={handleFocus}
+            onClick={handleClick}
+            placeholder={placeholder ?? (t.reception?.patientSearchPlaceholder ?? 'ابحث بالاسم أو رقم الهاتف أو PAT-XXXXX...')}
             dir={locale === 'en' ? 'ltr' : 'rtl'}
             className={cn(
-              'w-full h-11 pr-10 pl-9 rounded-xl border text-sm transition-all font-sans',
-              'bg-white border-slate-300 text-slate-900',
-              'focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20',
-              selectedPatient && 'border-emerald-400 bg-emerald-50/40'
+              'w-full border transition-all font-sans',
+              sizeStyles.input,
+              sizeStyles.padding,
+              'bg-white text-slate-900',
+              error
+                ? 'border-red-400 focus:border-red-600 focus:ring-2 focus:ring-red-500/20'
+                : 'border-slate-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20',
+              selectedPatient && !error && 'border-emerald-400 bg-emerald-50/40',
+              disabled && 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed',
+              inputClassName
             )}
             aria-autocomplete="list"
             aria-expanded={isOpen}
+            aria-invalid={Boolean(error)}
           />
           {isPending && (
-            <Loader2 className="w-3.5 h-3.5 text-emerald-500 absolute left-3 animate-spin" />
+            <Loader2
+              className={cn(
+                sizeStyles.iconSize,
+                'text-emerald-500 absolute animate-spin',
+                sizeStyles.actionPos
+              )}
+            />
           )}
-          {!isPending && (selectedPatient || query) && (
+          {!isPending && !disabled && (selectedPatient || query) && (
             <button
               type="button"
               onClick={handleClear}
-              className="absolute left-3 text-slate-400 hover:text-slate-600 transition-colors"
+              className={cn(
+                'absolute text-slate-400 hover:text-slate-600 transition-colors cursor-pointer',
+                sizeStyles.actionPos
+              )}
               aria-label={t.reception?.clearSelection ?? 'مسح الاختيار'}
             >
-              <X className="w-3.5 h-3.5" />
+              <X className={sizeStyles.iconSize} />
             </button>
           )}
         </div>
 
         {/* Dropdown */}
-        {isOpen && (
+        {isOpen && !disabled && (
           <div
             ref={dropdownRef}
-            className="absolute z-50 mt-1.5 w-full bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden"
+            className="absolute z-50 mt-1.5 w-full bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden animate-in fade-in-50 duration-150"
           >
-            {results.length > 0 ? (
+            {/* Mode Header */}
+            {!isSearchMode ? (
+              <div className="px-3.5 py-2 text-xs font-semibold text-slate-600 bg-slate-50/90 flex items-center justify-between border-b border-slate-100">
+                <span className="flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>{t.reception?.recentPatientsTitle ?? 'أحدث المرضى المضافين'}</span>
+                </span>
+                <span className="text-[10px] text-slate-400 font-mono">
+                  {recentPatients.length} {t.reception?.recentCountBadge ?? 'مرضى'}
+                </span>
+              </div>
+            ) : (
+              <div className="px-3.5 py-2 text-xs font-semibold text-slate-600 bg-slate-50/90 flex items-center justify-between border-b border-slate-100">
+                <span className="flex items-center gap-1.5">
+                  <Search className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>{t.reception?.searchResultsTitle ?? 'نتائج البحث'}</span>
+                </span>
+                <span className="text-[10px] text-slate-400 font-mono">
+                  {searchResults.length}
+                </span>
+              </div>
+            )}
+
+            {/* List / Loader / Empty State */}
+            {isListLoading ? (
+              <div className="px-4 py-6 text-center space-y-2">
+                <Loader2 className="w-5 h-5 text-emerald-600 animate-spin mx-auto" />
+                <p className="text-xs text-slate-500">
+                  {!isSearchMode
+                    ? (t.reception?.loadingRecentPatients ?? 'جاري تحميل أحدث المرضى...')
+                    : (t.reception?.patientSearchPlaceholder ?? 'جاري البحث...')}
+                </p>
+              </div>
+            ) : currentList.length > 0 ? (
               <>
                 <div className="divide-y divide-slate-100 max-h-64 overflow-y-auto">
-                  {results.map((p, idx) => (
+                  {currentList.map((p, idx) => (
                     <button
                       key={p.name}
                       type="button"
                       onMouseDown={() => handleSelect(p)}
                       className={cn(
-                        'w-full text-right px-3 py-2.5 flex items-center gap-3 transition-colors',
+                        'w-full text-start flex items-center gap-3 transition-colors cursor-pointer',
+                        sizeStyles.itemPadding,
                         idx === activeIndex ? 'bg-emerald-50' : 'hover:bg-slate-50'
                       )}
                     >
-                      <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 font-bold text-xs">
+                      <div
+                        className={cn(
+                          sizeStyles.avatarSize,
+                          'rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 font-bold'
+                        )}
+                      >
                         {(p.patient_name || p.name).charAt(0)}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="font-semibold text-sm text-slate-900 truncate">
+                        <div className={cn('font-semibold text-slate-900 truncate', sizeStyles.nameText)}>
                           {p.patient_name || p.name}
                         </div>
-                        <div className="flex items-center gap-2 text-[11px] text-slate-500 font-mono">
+                        <div
+                          className={cn(
+                            'flex items-center gap-2 text-slate-500 font-mono',
+                            sizeStyles.subText
+                          )}
+                        >
                           <span>{p.name}</span>
                           {p.mobile && (
                             <>
@@ -193,40 +560,64 @@ export function PatientSearchCombobox({ onSelect, onCreateNew, selectedPatient }
                     </button>
                   ))}
                 </div>
+
                 {/* "New Patient" footer */}
-                <button
-                  type="button"
-                  onMouseDown={onCreateNew}
-                  className="w-full flex items-center gap-2 px-3 py-2.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 border-t border-slate-100 transition-colors"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>{t.reception?.registerNewPatientPrompt ?? 'تسجيل مريض جديد (غير موجود في قاعدة البيانات)'}</span>
-                </button>
+                {canCreate && (
+                  <button
+                    type="button"
+                    onMouseDown={handleTriggerCreate}
+                    className="w-full flex items-center gap-2 px-3.5 py-2.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 border-t border-slate-100 transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{t.reception?.registerNewPatientPrompt ?? 'تسجيل مريض جديد (غير موجود في قاعدة البيانات)'}</span>
+                  </button>
+                )}
               </>
             ) : (
-              <div className="px-4 py-3 space-y-2">
+              <div className="px-4 py-4 space-y-2 text-center">
                 <p className="text-xs text-slate-500">
-                  {t.reception?.noResultsFor ?? 'لا توجد نتائج لـ'} &quot;{query}&quot;
+                  {isSearchMode
+                    ? `${t.reception?.noResultsFor ?? 'لا توجد نتائج لـ'} "${query}"`
+                    : 'لا يوجد مرضى مسجلين حتى الآن'}
                 </p>
-                <button
-                  type="button"
-                  onMouseDown={onCreateNew}
-                  className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:text-emerald-800 transition-colors"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>{t.reception?.registerNewPatient ?? 'تسجيل مريض جديد'}</span>
-                </button>
+                {canCreate && (
+                  <button
+                    type="button"
+                    onMouseDown={handleTriggerCreate}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:text-emerald-800 transition-colors mx-auto cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{t.reception?.registerNewPatient ?? 'تسجيل مريض جديد'}</span>
+                  </button>
+                )}
               </div>
             )}
           </div>
         )}
       </div>
 
-      {/* Selected badge */}
-      {selectedPatient && (
-        <p className="text-[11px] text-emerald-700 font-mono font-medium pt-1">
+      {/* Validation Error or Helper Text or Selected Confirmation Badge */}
+      {error ? (
+        <p className="text-xs text-red-600 flex items-center gap-1 pt-0.5 font-medium">
+          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+          <span>{error}</span>
+        </p>
+      ) : helperText ? (
+        <p className="text-xs text-slate-500 pt-0.5">{helperText}</p>
+      ) : selectedPatient && showSelectedBadge ? (
+        <p className="text-[11px] text-emerald-700 font-mono font-medium pt-0.5">
           {t.reception?.patientSelectedPrefix ?? '✓ تم الاختيار:'} {selectedPatient.patientId}
         </p>
+      ) : null}
+
+      {/* Built-in Walk-in Patient Create Modal */}
+      {enableQuickCreate && (
+        <QuickPatientCreateDialog
+          open={isCreateOpen}
+          onOpenChange={setIsCreateOpen}
+          onCreated={handleInternalCreated}
+          prefillName={query}
+        />
       )}
     </div>
   );

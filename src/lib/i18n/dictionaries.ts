@@ -335,6 +335,10 @@ export interface PortalTranslations {
     noResultsFor: string;
     registerNewPatient: string;
     patientSelectedPrefix: string;
+    recentPatientsTitle: string;
+    searchResultsTitle: string;
+    loadingRecentPatients: string;
+    recentCountBadge: string;
     bookNewAppointment: string;
     bookingSubtitle: string;
     defaultDurationPrefix: string;
@@ -407,6 +411,41 @@ export interface PortalTranslations {
     checkInAction: string;
     closeAction: string;
     cancelAction: string;
+  };
+  financial?: {
+    deskTitle: string;
+    deskSubtitle: string;
+    navLabel: string;
+    tabOverview: string;
+    tabInvoices: string;
+    tabShiftCloseout: string;
+    todayCollections: string;
+    unpaidInvoices: string;
+    mtdRevenue: string;
+    creditNotes: string;
+    recordPayment: string;
+    quickCollect: string;
+    closeShift: string;
+    printReceipt: string;
+    shareWhatsApp: string;
+    refundAction: string;
+    cashDrawer: string;
+    countedCash: string;
+    expectedCash: string;
+    discrepancy: string;
+    paymentMethods: {
+      cash: string;
+      card: string;
+      transfer: string;
+      insurance: string;
+    };
+    invoiceStatus: {
+      paid: string;
+      unpaid: string;
+      partlyPaid: string;
+      overdue: string;
+      return: string;
+    };
   };
 }
 
@@ -793,6 +832,10 @@ const saTranslations: PortalTranslations = {
     noResultsFor: 'لا توجد نتائج لـ',
     registerNewPatient: 'تسجيل مريض جديد',
     patientSelectedPrefix: '✓ تم الاختيار:',
+    recentPatientsTitle: 'أحدث المرضى المسجلين',
+    searchResultsTitle: 'نتائج البحث',
+    loadingRecentPatients: 'جاري تحميل أحدث المرضى...',
+    recentCountBadge: 'مرضى',
     bookNewAppointment: 'حجز موعد جديد في العيادة',
     bookingSubtitle: 'تسجيل حضور فوري، كشوفات أولى، أو متابعات لفرع',
     defaultDurationPrefix: 'مدة الكشف الافتراضية:',
@@ -865,6 +908,41 @@ const saTranslations: PortalTranslations = {
     checkInAction: 'تسجيل الحضور',
     closeAction: 'إنهاء الموعد',
     cancelAction: 'إلغاء',
+  },
+  financial: {
+    deskTitle: 'الشؤون المالية والخزينة',
+    deskSubtitle: 'متابعة الإيرادات والمقبوضات اليومية، سجل الفواتير، وتقفيل الوردية والخزينة لعيادات نيوتري شيفت',
+    navLabel: 'الشؤون المالية والخزينة',
+    tabOverview: 'المؤشرات العامة والفواتير',
+    tabInvoices: 'سجل الفواتير والمقبوضات',
+    tabShiftCloseout: 'الخزينة وتقفيل الوردية',
+    todayCollections: 'مقبوضات اليوم',
+    unpaidInvoices: 'فواتير غير مسددة',
+    mtdRevenue: 'مبيعات الشهر',
+    creditNotes: 'إجمالي المرتجعات',
+    recordPayment: 'تسجيل سداد',
+    quickCollect: 'تحصيل سريع',
+    closeShift: 'إغلاق الوردية الحالية',
+    printReceipt: 'طباعة إيصال (80mm)',
+    shareWhatsApp: 'مشاركة عبر واتساب',
+    refundAction: 'إصدار استرداد / إشعار دائن',
+    cashDrawer: 'صندوق النقدية (الدرج)',
+    countedCash: 'النقدية الفعلية المحصية',
+    expectedCash: 'النقدية المتوقعة بالدرج',
+    discrepancy: 'الفارق (عجز / فائض)',
+    paymentMethods: {
+      cash: 'نقداً',
+      card: 'بطاقة بنكية / فيزا',
+      transfer: 'تحويل بنكي / إنستاباي',
+      insurance: 'تأمين طبي',
+    },
+    invoiceStatus: {
+      paid: 'مدفوعة بالكامل',
+      unpaid: 'غير مسددة',
+      partlyPaid: 'مسددة جزئياً',
+      overdue: 'متأخرة السداد',
+      return: 'مرتجع / ملغاة',
+    },
   },
 };
 
@@ -1251,6 +1329,10 @@ const egTranslations: PortalTranslations = {
     noResultsFor: 'مفيش نتائج لـ',
     registerNewPatient: 'تسجيل مريض جديد',
     patientSelectedPrefix: '✓ تم الاختيار:',
+    recentPatientsTitle: 'أحدث المرضى المضافين',
+    searchResultsTitle: 'نتائج البحث',
+    loadingRecentPatients: 'جاري تحميل أحدث المرضى...',
+    recentCountBadge: 'مرضى',
     bookNewAppointment: 'حجز ميعاد جديد في العيادة',
     bookingSubtitle: 'تسجيل حضور فوري أو كشوفات أولى أو استشارات لفرع',
     defaultDurationPrefix: 'مدة الكشف الافتراضية:',
@@ -1323,6 +1405,41 @@ const egTranslations: PortalTranslations = {
     checkInAction: 'تسجيل الحضور',
     closeAction: 'إنهاء الميعاد',
     cancelAction: 'إلغاء',
+  },
+  financial: {
+    deskTitle: 'الشؤون المالية والخزينة',
+    deskSubtitle: 'متابعة الإيرادات والمقبوضات اليومية، سجل الفواتير، وتقفيل الوردية والخزينة لعيادات نيوتري شيفت',
+    navLabel: 'الشؤون المالية والخزينة',
+    tabOverview: 'المؤشرات العامة والفواتير',
+    tabInvoices: 'سجل الفواتير والمقبوضات',
+    tabShiftCloseout: 'الخزينة وتقفيل الوردية',
+    todayCollections: 'مقبوضات اليوم',
+    unpaidInvoices: 'فواتير غير مسددة',
+    mtdRevenue: 'مبيعات الشهر',
+    creditNotes: 'إجمالي المرتجعات',
+    recordPayment: 'تسجيل سداد',
+    quickCollect: 'تحصيل سريع',
+    closeShift: 'إغلاق الوردية الحالية',
+    printReceipt: 'طباعة إيصال (80mm)',
+    shareWhatsApp: 'مشاركة عبر واتساب',
+    refundAction: 'إصدار استرداد / إشعار دائن',
+    cashDrawer: 'صندوق النقدية (الدرج)',
+    countedCash: 'النقدية الفعلية المحصية',
+    expectedCash: 'النقدية المتوقعة بالدرج',
+    discrepancy: 'الفارق (عجز / فائض)',
+    paymentMethods: {
+      cash: 'نقداً',
+      card: 'بطاقة بنكية / فيزا',
+      transfer: 'تحويل بنكي / إنستاباي / فودافون كاش',
+      insurance: 'تأمين طبي',
+    },
+    invoiceStatus: {
+      paid: 'مدفوعة بالكامل',
+      unpaid: 'غير مسددة',
+      partlyPaid: 'مسددة جزئياً',
+      overdue: 'متأخرة السداد',
+      return: 'مرتجع / ملغاة',
+    },
   },
 };
 
@@ -1878,6 +1995,10 @@ const enTranslations: PortalTranslations = {
     noResultsFor: 'No results for',
     registerNewPatient: 'Register New Patient',
     patientSelectedPrefix: '✓ Selected:',
+    recentPatientsTitle: 'Recently Registered Patients',
+    searchResultsTitle: 'Search Results',
+    loadingRecentPatients: 'Loading recent patients...',
+    recentCountBadge: 'patients',
     bookNewAppointment: 'Book New Clinic Appointment',
     bookingSubtitle: 'Instant walk-in registration, initial consultations, or follow-ups for branch',
     defaultDurationPrefix: 'Default appointment duration:',
@@ -1950,6 +2071,41 @@ const enTranslations: PortalTranslations = {
     checkInAction: 'Check In',
     closeAction: 'Complete',
     cancelAction: 'Cancel',
+  },
+  financial: {
+    deskTitle: 'Financial Hub & Cashier Desk',
+    deskSubtitle: 'Monitor daily clinic revenue, sales invoices, cashier drawer closeout, and ERPNext billing',
+    navLabel: 'Financial & Cashier Hub',
+    tabOverview: 'Overview & Invoices',
+    tabInvoices: 'Invoices & Collections',
+    tabShiftCloseout: 'Daily Cash Drawer & Shift Closeout',
+    todayCollections: "Today's Collections",
+    unpaidInvoices: 'Unpaid Invoices',
+    mtdRevenue: 'MTD Revenue',
+    creditNotes: 'Total Credit Notes',
+    recordPayment: 'Record Payment',
+    quickCollect: 'Quick Payment',
+    closeShift: 'Close Current Shift',
+    printReceipt: 'Print Receipt (80mm)',
+    shareWhatsApp: 'Share on WhatsApp',
+    refundAction: 'Issue Refund / Credit Note',
+    cashDrawer: 'Cash Drawer',
+    countedCash: 'Physical Counted Cash',
+    expectedCash: 'Expected Drawer Cash',
+    discrepancy: 'Discrepancy (Over/Short)',
+    paymentMethods: {
+      cash: 'Cash',
+      card: 'Credit Card / POS',
+      transfer: 'Bank Transfer / InstaPay',
+      insurance: 'Medical Insurance',
+    },
+    invoiceStatus: {
+      paid: 'Paid',
+      unpaid: 'Unpaid',
+      partlyPaid: 'Partly Paid',
+      overdue: 'Overdue',
+      return: 'Returned / Cancelled',
+    },
   },
 };
 

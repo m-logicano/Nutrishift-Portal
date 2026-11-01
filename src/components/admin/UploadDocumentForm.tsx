@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
+import { PatientSearchCombobox, type SelectedPatient } from '@/components/admin/PatientSearchCombobox';
 
 interface Props {
   categories: string[];
@@ -17,6 +18,7 @@ export function UploadDocumentForm({ categories }: Props) {
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
+  const [selectedPatient, setSelectedPatient] = useState<SelectedPatient | null>(null);
   const [patientId, setPatientId] = useState('');
   const [fileName, setFileName] = useState('');
   const [fileUrl, setFileUrl] = useState('');
@@ -27,14 +29,15 @@ export function UploadDocumentForm({ categories }: Props) {
     e.preventDefault();
     setFeedback(null);
 
-    if (!patientId.trim() || !fileName.trim() || !fileUrl.trim()) {
-      setFeedback({ type: 'error', message: 'يرجى إدخال معرف المريض، اسم الملف، ورابط المستند.' });
+    const resolvedPatientId = selectedPatient?.patientId || patientId.trim();
+    if (!resolvedPatientId || !fileName.trim() || !fileUrl.trim()) {
+      setFeedback({ type: 'error', message: 'يرجى اختيار المريض، اسم الملف، ورابط المستند.' });
       return;
     }
 
     startTransition(async () => {
       const res = await uploadDocumentAction({
-        patientId: patientId.trim(),
+        patientId: resolvedPatientId,
         fileName: fileName.trim(),
         fileUrl: fileUrl.trim(),
         category,
@@ -44,8 +47,10 @@ export function UploadDocumentForm({ categories }: Props) {
       if (res.success) {
         setFeedback({
           type: 'success',
-          message: `تم رفع وإرفاق المستند بنجاح للمريض (${patientId}) كـ [${category}]!`,
+          message: `تم رفع وإرفاق المستند بنجاح للمريض (${resolvedPatientId}) كـ [${category}]!`,
         });
+        setSelectedPatient(null);
+        setPatientId('');
         setFileName('');
         setFileUrl('');
       } else {
@@ -96,17 +101,18 @@ export function UploadDocumentForm({ categories }: Props) {
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Row 1: Patient ID & Category */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-2">
-              <label className="block text-xs font-semibold text-slate-700 leading-normal">
-                معرف المريض في النظام (Patient ID) *
-              </label>
-              <Input
-                type="text"
+            <div>
+              <PatientSearchCombobox
+                selectedPatient={selectedPatient}
+                onSelect={(p) => {
+                  setSelectedPatient(p);
+                  setPatientId(p?.patientId || '');
+                }}
+                label="المريض (اسم أو رقم الهاتف أو كود PAT) *"
+                placeholder="ابحث بالاسم أو رقم الهاتف أو PAT-XXXXX..."
                 required
-                value={patientId}
-                onChange={(e) => setPatientId(e.target.value)}
-                placeholder="مثال: PAT-0001 أو Mahmoud Mostafa"
-                className="h-11"
+                allowCreate={false}
+                showSelectedBadge={true}
               />
             </div>
 
