@@ -822,3 +822,664 @@ d39cb80 ∩╗┐style(admin): implement clinical obsidian emerald theme, standa
 3b95e0b ∩╗┐feat(ui): add Shadcn UI primitives, Vitest configuration, and mock testing harnesses
 ea19778 ∩╗┐docs: add HMS reference plans, Mediprove architecture analysis, and seeder design specs
 [2026-10-31 01:49:57] [SUCCESS] Execution finished successfully at 2026-10-31 01:49:57
+
+============================================================
+NutriShift Portal - Automated Git Feature Commit Run (Batch 3)
+Started At: 2026-11-01 02:11:54
+============================================================
+[2026-11-01 02:11:54] [INFO] Starting Automated Processing Batch 3. DryRun mode: True
+[2026-11-01 02:11:54] [INFO] Explicitly preserving excluded residual/unneeded specs (specs/002-financial-tab/*)...
+[2026-11-01 02:11:54] [INFO] ------------------------------------------------------------
+[2026-11-01 02:11:54] [INFO] Processing Step 1 of 8: Appointments Application Services Server-Only Boundary
+[TEST] Test message
+
+============================================================
+NutriShift Portal - Automated Git Feature Commit Run (Batch 3)
+Started At: 2026-11-01 02:13:01
+============================================================
+[2026-11-01 02:13:01] [INFO] Starting Automated Processing Batch 3. DryRun mode: True
+[2026-11-01 02:13:01] [INFO] Explicitly preserving excluded residual/unneeded specs (specs/002-financial-tab/*)...
+[2026-11-01 02:13:01] [INFO] ------------------------------------------------------------
+[2026-11-01 02:13:01] [INFO] Processing Step 1 of 8: Appointments Application Services Server-Only Boundary
+[2026-11-01 02:13:01] [INFO] Staging: src/modules/appointments/application/book-appointment.action.ts
+[2026-11-01 02:13:01] [INFO] Staging: src/modules/appointments/application/cancel-appointment.action.ts
+[2026-11-01 02:13:01] [INFO] Staging: src/modules/appointments/application/check-in-appointment.action.ts
+[2026-11-01 02:13:01] [INFO] Staging: src/modules/appointments/application/get-available-slots.action.ts
+[2026-11-01 02:13:01] [INFO] Staging: src/modules/appointments/application/reschedule-appointment.action.ts
+[2026-11-01 02:13:01] [INFO] [DRY-RUN] Would commit with message:
+refactor(appointments): enforce server-only boundary on application action services
+
+- src/modules/appointments/application/book-appointment.action.ts: Replace 'use server' with 'server-only' to keep bookAppointment as internal domain service.
+- src/modules/appointments/application/cancel-appointment.action.ts: Replace 'use server' with 'server-only' to keep cancelAppointment as internal domain service.
+- src/modules/appointments/application/check-in-appointment.action.ts: Replace 'use server' with 'server-only' to keep checkInAppointment as internal domain service.
+- src/modules/appointments/application/get-available-slots.action.ts: Replace 'use server' with 'server-only' to keep getAvailableSlots as internal domain service.
+- src/modules/appointments/application/reschedule-appointment.action.ts: Replace 'use server' with 'server-only' to keep rescheduleAppointment as internal domain service.
+[2026-11-01 02:13:01] [INFO] ------------------------------------------------------------
+[2026-11-01 02:13:01] [INFO] Processing Step 2 of 8: Admin Backend Server Actions & Domain Services
+[2026-11-01 02:13:01] [INFO] Staging: src/modules/admin/patient-directory.ts
+[2026-11-01 02:13:01] [INFO] Staging: src/modules/admin/appointment-desk.ts
+[2026-11-01 02:13:01] [INFO] Staging: src/actions/admin.ts
+[2026-11-01 02:13:01] [INFO] Staging: test/admin-patient-directory.test.ts
+[2026-11-01 02:13:01] [INFO] Staging: test/admin-reception-booking.test.ts
+[2026-11-01 02:13:01] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): expand server actions and domain services for reception, queue, and patient lookup
+
+- src/modules/admin/patient-directory.ts: Update searchPatients to query latest created patients via order_by=creation desc when search query is empty.
+- src/modules/admin/appointment-desk.ts: Add positionInQueue parameter to updateAppointmentStatus and record in ERPNext update payload and audit metadata.
+- src/actions/admin.ts: Implement receptionCancelAppointmentAction for accidental booking rollback, receptionRescheduleAppointmentAction, getRecentPatientsAction, update searchPatientsAction with configurable limit, and add queue revalidation.
+- test/admin-patient-directory.test.ts: Add unit tests verifying recent patient retrieval on empty query and configurable recentLimit.
+- test/admin-reception-booking.test.ts: Add unit tests verifying accidental cancellation reason invariant, reschedule parameters validation, and BookingSuccessData contract.
+[2026-11-01 02:13:01] [INFO] ------------------------------------------------------------
+[2026-11-01 02:13:01] [INFO] Processing Step 3 of 8: Patient Search Combobox & Primitives
+[2026-11-01 02:13:01] [INFO] Staging: src/components/admin/PatientSearchCombobox.tsx
+[2026-11-01 02:13:01] [INFO] Staging: src/components/ui/patient-search-combobox.tsx
+[2026-11-01 02:13:01] [INFO] Staging: src/components/admin/UploadDocumentForm.tsx
+[2026-11-01 02:13:01] [INFO] Staging: src/lib/i18n/dictionaries.ts
+[2026-11-01 02:13:01] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): enhance patient search combobox with recent patients and size variants
+
+- src/components/admin/PatientSearchCombobox.tsx: Add size variants (sm/md/lg), recent patients dropdown on focus, clear button, built-in walk-in creation dialog support, and selected confirmation badge.
+- src/components/ui/patient-search-combobox.tsx: Provide canonical UI export bridge for PatientSearchCombobox and types.
+- src/components/admin/UploadDocumentForm.tsx: Replace raw text input for Patient ID with PatientSearchCombobox with selection state handling.
+- src/lib/i18n/dictionaries.ts: Add multilingual dictionary entries for recent patients title, search results title, loading text, and count badge across Saudi, Egyptian, and English locales.
+[2026-11-01 02:13:01] [INFO] ------------------------------------------------------------
+[2026-11-01 02:13:01] [INFO] Processing Step 4 of 8: Quick Patient Intake Modal Redesign
+[2026-11-01 02:13:01] [INFO] Staging: src/components/admin/QuickPatientCreateDialog.tsx
+[2026-11-01 02:13:01] [INFO] Staging: test/quick-appointment-dialog.test.ts
+[2026-11-01 02:13:01] [INFO] Staging: docs/superpowers/specs/2026-10-31-quick-patient-modal-accordion-design.md
+[2026-11-01 02:13:01] [INFO] Staging: specs/001-quick-patient-modal/contracts/quick-patient-create.contract.md
+[2026-11-01 02:13:01] [INFO] Staging: specs/001-quick-patient-modal/data-model.md
+[2026-11-01 02:13:01] [INFO] Staging: specs/001-quick-patient-modal/plan.md
+[2026-11-01 02:13:01] [INFO] Staging: specs/001-quick-patient-modal/quickstart.md
+[2026-11-01 02:13:01] [INFO] Staging: specs/001-quick-patient-modal/research.md
+[2026-11-01 02:13:01] [INFO] Staging: specs/001-quick-patient-modal/spec.md
+[2026-11-01 02:13:01] [INFO] Staging: specs/001-quick-patient-modal/tasks.md
+[2026-11-01 02:13:01] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): redesign quick patient intake modal with accordion sections
+
+- src/components/admin/QuickPatientCreateDialog.tsx: Replace rigid 3-tab layout with streamlined single-view modal and collapsible accordions; add 2-column core identity grid with real-time Egyptian phone carrier detection, gender segmented pills, two-way Age/DOB sync, and dual-mode intake.
+- test/quick-appointment-dialog.test.ts: Vitest suite asserting Vodafone/Orange/e&/WE carrier validation, +20 normalization, RTL slot time formatting, and Age/DOB boundary math.
+- docs/superpowers/specs/2026-10-31-quick-patient-modal-accordion-design.md: Design specification document for accordion-based quick intake dialog.
+- specs/001-quick-patient-modal/*: Specification documents, data model, contract schemas, research, quickstart guide, and completed tasks tracking.
+[2026-11-01 02:13:01] [INFO] ------------------------------------------------------------
+[2026-11-01 02:13:02] [INFO] Processing Step 5 of 8: Reception Booking Success Voucher & Post-Booking Operations
+[2026-11-01 02:13:02] [INFO] Staging: src/components/admin/BookingSuccessView.tsx
+[2026-11-01 02:13:02] [INFO] Staging: src/components/admin/QuickBookingForm.tsx
+[2026-11-01 02:13:02] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): add reception booking success voucher with cancel and reschedule dialogs
+
+- src/components/admin/BookingSuccessView.tsx: Create full-screen executive booking confirmation and thermal voucher view with 1-click code copying, printable thermal voucher, quick reschedule modal, and cancellation dialog with preset reasons.
+- src/components/admin/QuickBookingForm.tsx: Replace cramped inline success banner with dedicated full-size BookingSuccessView screen and pass complete BookingSuccessData payload.
+[2026-11-01 02:13:02] [INFO] ------------------------------------------------------------
+[2026-11-01 02:13:02] [INFO] Processing Step 6 of 8: Quick Appointment Modal & Patient Directory Booking
+[2026-11-01 02:13:02] [INFO] Staging: src/components/admin/QuickAppointmentDialog.tsx
+[2026-11-01 02:13:02] [INFO] Staging: src/components/admin/PatientsHeaderActions.tsx
+[2026-11-01 02:13:02] [INFO] Staging: src/components/admin/PatientDirectoryTable.tsx
+[2026-11-01 02:13:02] [INFO] Staging: src/components/admin/PatientSearchInput.tsx
+[2026-11-01 02:13:02] [INFO] Staging: src/app/admin/patients/page.tsx
+[2026-11-01 02:13:02] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): introduce quick appointment modal and 1-click booking from patient directory
+
+- src/components/admin/QuickAppointmentDialog.tsx: Universal standalone appointment booking dialog accessible across admin portal with practitioner selector, service picker, slot grid, and patient lookup.
+- src/components/admin/PatientsHeaderActions.tsx: Header action buttons on Patients page for quick intake and full intake with floating toast notification.
+- src/components/admin/PatientDirectoryTable.tsx: Add 1-click 'Ø­Ø¬Ø² Ù…ÙˆØ¹Ø¯' action button directly in patient directory table rows opening QuickAppointmentDialog.
+- src/components/admin/PatientSearchInput.tsx: Refine search bar and filter dropdowns with consistent height, borders, and focus rings.
+- src/app/admin/patients/page.tsx: Connect PatientsHeaderActions and provide clinicDefaults to enable direct appointment booking from table rows.
+[2026-11-01 02:13:02] [INFO] ------------------------------------------------------------
+[2026-11-01 02:13:02] [INFO] Processing Step 7 of 8: Reception Desk Layout & Interactive KPI Ribbon
+[2026-11-01 02:13:02] [INFO] Staging: src/components/admin/AppointmentsDeskManager.tsx
+[2026-11-01 02:13:02] [INFO] Staging: src/components/admin/AppointmentsDirectory.tsx
+[2026-11-01 02:13:02] [INFO] Staging: src/app/globals.css
+[2026-11-01 02:13:02] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): polish reception desk with interactive 5-KPI ribbon and date stepper
+
+- src/components/admin/AppointmentsDeskManager.tsx: Upgrade reception header with clinic branding, live date badge, quick booking trigger, and directory count badge; synchronize appointment lists on booking.
+- src/components/admin/AppointmentsDirectory.tsx: Transform top KPIs into interactive 5-card ribbon with count-first hierarchy and active golden flare selection; add day stepper navigation and quick reset filters button.
+- src/app/globals.css: Add .active-golden-flare utility class and pulsating keyframe animation for active KPI cards.
+[2026-11-01 02:13:02] [INFO] ------------------------------------------------------------
+[2026-11-01 02:13:02] [INFO] Processing Step 8 of 8: Live Patient Queue & Waiting Room Board
+[2026-11-01 02:13:02] [INFO] Staging: src/app/admin/queue/page.tsx
+[2026-11-01 02:13:02] [INFO] Staging: src/components/admin/LiveQueueBoard.tsx
+[2026-11-01 02:13:02] [INFO] Staging: src/components/admin/AdminSidebar.tsx
+[2026-11-01 02:13:02] [INFO] Staging: src/components/admin/MobileNavDrawer.tsx
+[2026-11-01 02:13:02] [INFO] Staging: src/app/admin/ops/page.tsx
+[2026-11-01 02:13:02] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): add live patient queue and waiting room board
+
+- src/app/admin/queue/page.tsx: New server page protected by requireStaff('admin', 'receptionist') rendering the live waiting room queue board.
+- src/components/admin/LiveQueueBoard.tsx: Real-time waiting room board supporting Up Next alerts, patient admission, status transitions, doctor filtering, caller bell chime, and queue reordering.
+- src/components/admin/AdminSidebar.tsx: Add 'Ø´Ø§Ø´Ø© Ø§Ù†ØªØ¸Ø§Ø± Ø§Ù„Ù…Ø±Ø¶Ù‰' navigation item with live badge and rename ops tab.
+- src/components/admin/MobileNavDrawer.tsx: Add live queue link to mobile navigation drawer.
+- src/app/admin/ops/page.tsx: Clarify BullMQ queue card titles for notifications and payments.
+[2026-11-01 02:13:02] [INFO] ============================================================
+[2026-11-01 02:13:02] [INFO] All 8 Groups Processed. Performing final git status check...
+[2026-11-01 02:13:02] [INFO] Remaining untracked or uncommitted items:
+ M package.json  M pnpm-lock.yaml  M project-docs/git-commit-progress.log  M src/actions/admin.ts  M src/app/admin/ops/page.tsx  M src/app/admin/patients/page.tsx  M src/app/globals.css  M src/components/admin/AdminSidebar.tsx  M src/components/admin/AppointmentsDeskManager.tsx  M src/components/admin/AppointmentsDirectory.tsx  M src/components/admin/MobileNavDrawer.tsx  M src/components/admin/PatientDirectoryTable.tsx  M src/components/admin/PatientSearchCombobox.tsx  M src/components/admin/PatientSearchInput.tsx  M src/components/admin/QuickBookingForm.tsx  M src/components/admin/QuickPatientCreateDialog.tsx  M src/components/admin/UploadDocumentForm.tsx  M src/lib/i18n/dictionaries.ts  M src/modules/admin/appointment-desk.ts  M src/modules/admin/patient-directory.ts  M src/modules/appointments/application/book-appointment.action.ts  M src/modules/appointments/application/cancel-appointment.action.ts  M src/modules/appointments/application/check-in-appointment.action.ts  M src/modules/appointments/application/get-available-slots.action.ts  M src/modules/appointments/application/reschedule-appointment.action.ts  M test/admin-patient-directory.test.ts  M test/admin-reception-booking.test.ts ?? docs/superpowers/plans/2026-11-01-git-atomic-feature-commits-batch3.md ?? docs/superpowers/specs/2026-10-31-quick-patient-modal-accordion-design.md ?? project-docs/erpnext-financial-architecture-review.md ?? scripts/commit-features-batch3.ps1 ?? specs/ ?? src/app/admin/queue/ ?? src/components/admin/BookingSuccessView.tsx ?? src/components/admin/LiveQueueBoard.tsx ?? src/components/admin/PatientsHeaderActions.tsx ?? src/components/admin/QuickAppointmentDialog.tsx ?? src/components/ui/patient-search-combobox.tsx ?? src/modules/admin/financial-types.ts ?? src/modules/admin/financial.ts ?? test/admin-financial.test.ts ?? test/quick-appointment-dialog.test.ts
+[2026-11-01 02:13:02] [INFO] Recent 8 Commits:
+48d3de8 refactor(admin): remove deprecated bookQuickAppointment bypass in favor of clean architecture action d800ac4 fix(portal): align scheduled appointment badge text to waiting and amber status 2825c7a feat(admin): add time segmentation and duration badges to reception slot grid 788786c feat(portal): add 3-state slot coloring, morning/evening segmentation, and responsive layout in booking modal 6bd9481 fix(portal): align scheduled appointment badge color to amber and pass duration to reschedule lease 0a52f51 feat(appointments): wire hold intervals and duration parameter into slot query and lease actions 8a748d9 feat(appointments): implement raster-based slot generation with buffer and duration-aware hold blocking 4bff4e9 feat(appointments): add duration-aware slot holds and interval scanning in queue cache
+[2026-11-01 02:13:02] [SUCCESS] Execution finished successfully at 2026-11-01 02:13:02
+
+============================================================
+NutriShift Portal - Automated Git Feature Commit Run (Batch 3)
+Started At: 2026-11-01 02:14:45
+============================================================
+[2026-11-01 02:14:45] [INFO] Starting Automated Processing Batch 3. DryRun mode: True
+[2026-11-01 02:14:45] [INFO] Explicitly preserving excluded residual/unneeded specs (specs/002-financial-tab/*)...
+[2026-11-01 02:14:45] [INFO] ------------------------------------------------------------
+[2026-11-01 02:14:45] [INFO] Processing Step 1 of 9: Appointments Application Services Server-Only Boundary
+[2026-11-01 02:14:45] [INFO] Staging: src/modules/appointments/application/book-appointment.action.ts
+[2026-11-01 02:14:45] [INFO] Staging: src/modules/appointments/application/cancel-appointment.action.ts
+[2026-11-01 02:14:45] [INFO] Staging: src/modules/appointments/application/check-in-appointment.action.ts
+[2026-11-01 02:14:45] [INFO] Staging: src/modules/appointments/application/get-available-slots.action.ts
+[2026-11-01 02:14:45] [INFO] Staging: src/modules/appointments/application/reschedule-appointment.action.ts
+[2026-11-01 02:14:45] [INFO] [DRY-RUN] Would commit with message:
+refactor(appointments): enforce server-only boundary on application action services
+
+- src/modules/appointments/application/book-appointment.action.ts: Replace 'use server' with 'server-only' to keep bookAppointment as internal domain service.
+- src/modules/appointments/application/cancel-appointment.action.ts: Replace 'use server' with 'server-only' to keep cancelAppointment as internal domain service.
+- src/modules/appointments/application/check-in-appointment.action.ts: Replace 'use server' with 'server-only' to keep checkInAppointment as internal domain service.
+- src/modules/appointments/application/get-available-slots.action.ts: Replace 'use server' with 'server-only' to keep getAvailableSlots as internal domain service.
+- src/modules/appointments/application/reschedule-appointment.action.ts: Replace 'use server' with 'server-only' to keep rescheduleAppointment as internal domain service.
+[2026-11-01 02:14:45] [INFO] ------------------------------------------------------------
+[2026-11-01 02:14:45] [INFO] Processing Step 2 of 9: Admin Backend Server Actions & Domain Services
+[2026-11-01 02:14:45] [INFO] Staging: src/modules/admin/patient-directory.ts
+[2026-11-01 02:14:45] [INFO] Staging: src/modules/admin/appointment-desk.ts
+[2026-11-01 02:14:45] [INFO] Staging: src/actions/admin.ts
+[2026-11-01 02:14:45] [INFO] Staging: test/admin-patient-directory.test.ts
+[2026-11-01 02:14:45] [INFO] Staging: test/admin-reception-booking.test.ts
+[2026-11-01 02:14:45] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): expand server actions and domain services for reception, queue, and patient lookup
+
+- src/modules/admin/patient-directory.ts: Update searchPatients to query latest created patients via order_by=creation desc when search query is empty.
+- src/modules/admin/appointment-desk.ts: Add positionInQueue parameter to updateAppointmentStatus and record in ERPNext update payload and audit metadata.
+- src/actions/admin.ts: Implement receptionCancelAppointmentAction for accidental booking rollback, receptionRescheduleAppointmentAction, getRecentPatientsAction, update searchPatientsAction with configurable limit, and add queue revalidation.
+- test/admin-patient-directory.test.ts: Add unit tests verifying recent patient retrieval on empty query and configurable recentLimit.
+- test/admin-reception-booking.test.ts: Add unit tests verifying accidental cancellation reason invariant, reschedule parameters validation, and BookingSuccessData contract.
+[2026-11-01 02:14:45] [INFO] ------------------------------------------------------------
+[2026-11-01 02:14:45] [INFO] Processing Step 3 of 9: Patient Search Combobox & Primitives
+[2026-11-01 02:14:45] [INFO] Staging: src/components/admin/PatientSearchCombobox.tsx
+[2026-11-01 02:14:45] [INFO] Staging: src/components/ui/patient-search-combobox.tsx
+[2026-11-01 02:14:45] [INFO] Staging: src/components/admin/UploadDocumentForm.tsx
+[2026-11-01 02:14:45] [INFO] Staging: src/lib/i18n/dictionaries.ts
+[2026-11-01 02:14:45] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): enhance patient search combobox with recent patients and size variants
+
+- src/components/admin/PatientSearchCombobox.tsx: Add size variants (sm/md/lg), recent patients dropdown on focus, clear button, built-in walk-in creation dialog support, and selected confirmation badge.
+- src/components/ui/patient-search-combobox.tsx: Provide canonical UI export bridge for PatientSearchCombobox and types.
+- src/components/admin/UploadDocumentForm.tsx: Replace raw text input for Patient ID with PatientSearchCombobox with selection state handling.
+- src/lib/i18n/dictionaries.ts: Add multilingual dictionary entries for recent patients title, search results title, loading text, and count badge across Saudi, Egyptian, and English locales.
+[2026-11-01 02:14:45] [INFO] ------------------------------------------------------------
+[2026-11-01 02:14:45] [INFO] Processing Step 4 of 9: Quick Patient Intake Modal Redesign
+[2026-11-01 02:14:45] [INFO] Staging: src/components/admin/QuickPatientCreateDialog.tsx
+[2026-11-01 02:14:45] [INFO] Staging: test/quick-appointment-dialog.test.ts
+[2026-11-01 02:14:45] [INFO] Staging: docs/superpowers/specs/2026-10-31-quick-patient-modal-accordion-design.md
+[2026-11-01 02:14:45] [INFO] Staging: specs/001-quick-patient-modal/contracts/quick-patient-create.contract.md
+[2026-11-01 02:14:45] [INFO] Staging: specs/001-quick-patient-modal/data-model.md
+[2026-11-01 02:14:45] [INFO] Staging: specs/001-quick-patient-modal/plan.md
+[2026-11-01 02:14:45] [INFO] Staging: specs/001-quick-patient-modal/quickstart.md
+[2026-11-01 02:14:45] [INFO] Staging: specs/001-quick-patient-modal/research.md
+[2026-11-01 02:14:45] [INFO] Staging: specs/001-quick-patient-modal/spec.md
+[2026-11-01 02:14:45] [INFO] Staging: specs/001-quick-patient-modal/tasks.md
+[2026-11-01 02:14:45] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): redesign quick patient intake modal with accordion sections
+
+- src/components/admin/QuickPatientCreateDialog.tsx: Replace rigid 3-tab layout with streamlined single-view modal and collapsible accordions; add 2-column core identity grid with real-time Egyptian phone carrier detection, gender segmented pills, two-way Age/DOB sync, and dual-mode intake.
+- test/quick-appointment-dialog.test.ts: Vitest suite asserting Vodafone/Orange/e&/WE carrier validation, +20 normalization, RTL slot time formatting, and Age/DOB boundary math.
+- docs/superpowers/specs/2026-10-31-quick-patient-modal-accordion-design.md: Design specification document for accordion-based quick intake dialog.
+- specs/001-quick-patient-modal/*: Specification documents, data model, contract schemas, research, quickstart guide, and completed tasks tracking.
+[2026-11-01 02:14:45] [INFO] ------------------------------------------------------------
+[2026-11-01 02:14:45] [INFO] Processing Step 5 of 9: Reception Booking Success Voucher & Post-Booking Operations
+[2026-11-01 02:14:45] [INFO] Staging: src/components/admin/BookingSuccessView.tsx
+[2026-11-01 02:14:45] [INFO] Staging: src/components/admin/QuickBookingForm.tsx
+[2026-11-01 02:14:45] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): add reception booking success voucher with cancel and reschedule dialogs
+
+- src/components/admin/BookingSuccessView.tsx: Create full-screen executive booking confirmation and thermal voucher view with 1-click code copying, printable thermal voucher, quick reschedule modal, and cancellation dialog with preset reasons.
+- src/components/admin/QuickBookingForm.tsx: Replace cramped inline success banner with dedicated full-size BookingSuccessView screen and pass complete BookingSuccessData payload.
+[2026-11-01 02:14:45] [INFO] ------------------------------------------------------------
+[2026-11-01 02:14:45] [INFO] Processing Step 6 of 9: Quick Appointment Modal & Patient Directory Booking
+[2026-11-01 02:14:45] [INFO] Staging: src/components/admin/QuickAppointmentDialog.tsx
+[2026-11-01 02:14:45] [INFO] Staging: src/components/admin/PatientsHeaderActions.tsx
+[2026-11-01 02:14:45] [INFO] Staging: src/components/admin/PatientDirectoryTable.tsx
+[2026-11-01 02:14:45] [INFO] Staging: src/components/admin/PatientSearchInput.tsx
+[2026-11-01 02:14:45] [INFO] Staging: src/app/admin/patients/page.tsx
+[2026-11-01 02:14:45] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): introduce quick appointment modal and 1-click booking from patient directory
+
+- src/components/admin/QuickAppointmentDialog.tsx: Universal standalone appointment booking dialog accessible across admin portal with practitioner selector, service picker, slot grid, and patient lookup.
+- src/components/admin/PatientsHeaderActions.tsx: Header action buttons on Patients page for quick intake and full intake with floating toast notification.
+- src/components/admin/PatientDirectoryTable.tsx: Add 1-click 'Ø­Ø¬Ø² Ù…ÙˆØ¹Ø¯' action button directly in patient directory table rows opening QuickAppointmentDialog.
+- src/components/admin/PatientSearchInput.tsx: Refine search bar and filter dropdowns with consistent height, borders, and focus rings.
+- src/app/admin/patients/page.tsx: Connect PatientsHeaderActions and provide clinicDefaults to enable direct appointment booking from table rows.
+[2026-11-01 02:14:45] [INFO] ------------------------------------------------------------
+[2026-11-01 02:14:46] [INFO] Processing Step 7 of 9: Reception Desk Layout & Interactive KPI Ribbon
+[2026-11-01 02:14:46] [INFO] Staging: src/components/admin/AppointmentsDeskManager.tsx
+[2026-11-01 02:14:46] [INFO] Staging: src/components/admin/AppointmentsDirectory.tsx
+[2026-11-01 02:14:46] [INFO] Staging: src/app/globals.css
+[2026-11-01 02:14:46] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): polish reception desk with interactive 5-KPI ribbon and date stepper
+
+- src/components/admin/AppointmentsDeskManager.tsx: Upgrade reception header with clinic branding, live date badge, quick booking trigger, and directory count badge; synchronize appointment lists on booking.
+- src/components/admin/AppointmentsDirectory.tsx: Transform top KPIs into interactive 5-card ribbon with count-first hierarchy and active golden flare selection; add day stepper navigation and quick reset filters button.
+- src/app/globals.css: Add .active-golden-flare utility class and pulsating keyframe animation for active KPI cards.
+[2026-11-01 02:14:46] [INFO] ------------------------------------------------------------
+[2026-11-01 02:14:46] [INFO] Processing Step 8 of 9: Live Patient Queue & Waiting Room Board
+[2026-11-01 02:14:46] [INFO] Staging: src/app/admin/queue/page.tsx
+[2026-11-01 02:14:46] [INFO] Staging: src/components/admin/LiveQueueBoard.tsx
+[2026-11-01 02:14:46] [INFO] Staging: src/components/admin/AdminSidebar.tsx
+[2026-11-01 02:14:46] [INFO] Staging: src/components/admin/MobileNavDrawer.tsx
+[2026-11-01 02:14:46] [INFO] Staging: src/app/admin/ops/page.tsx
+[2026-11-01 02:14:46] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): add live patient queue and waiting room board
+
+- src/app/admin/queue/page.tsx: New server page protected by requireStaff('admin', 'receptionist') rendering the live waiting room queue board.
+- src/components/admin/LiveQueueBoard.tsx: Real-time waiting room board supporting Up Next alerts, patient admission, status transitions, doctor filtering, caller bell chime, and queue reordering.
+- src/components/admin/AdminSidebar.tsx: Add 'Ø´Ø§Ø´Ø© Ø§Ù†ØªØ¸Ø§Ø± Ø§Ù„Ù…Ø±Ø¶Ù‰' navigation item with live badge and rename ops tab.
+- src/components/admin/MobileNavDrawer.tsx: Add live queue link to mobile navigation drawer.
+- src/app/admin/ops/page.tsx: Clarify BullMQ queue card titles for notifications and payments.
+[2026-11-01 02:14:46] [INFO] ------------------------------------------------------------
+[2026-11-01 02:14:46] [INFO] Processing Step 9 of 9: Clinic Financial Hub Foundation, Types & ERPNext Data Layer
+[2026-11-01 02:14:46] [INFO] Staging: package.json
+[2026-11-01 02:14:46] [INFO] Staging: pnpm-lock.yaml
+[2026-11-01 02:14:46] [INFO] Staging: src/modules/admin/financial-types.ts
+[2026-11-01 02:14:46] [INFO] Staging: src/modules/admin/financial.ts
+[2026-11-01 02:14:46] [INFO] Staging: test/admin-financial.test.ts
+[2026-11-01 02:14:46] [INFO] Staging: project-docs/erpnext-financial-architecture-review.md
+[2026-11-01 02:14:46] [INFO] Staging: specs/002-financial-tab/
+[2026-11-01 02:14:46] [INFO] [DRY-RUN] Would commit with message:
+feat(financial): implement foundation types, ERPNext sales invoice and payment fetchers, and vitest suite
+
+- package.json & pnpm-lock.yaml: Add country-state-city and react-phone-input-2 dependencies for patient and financial management.
+- src/modules/admin/financial-types.ts: Create core domain types, enums, and Zod schemas (FinancialOverviewMetrics, SalesInvoiceRecordSchema, PaymentEntryRecordSchema, RecordPaymentInputSchema, ShiftCloseoutSummary, ReceiptData).
+- src/modules/admin/financial.ts: Implement resilient ERPNext data access fetchers (getFinancialOverviewMetrics, getSalesInvoicesList, getPaymentEntriesList, recordPaymentEntry, closeoutShift) with error isolation and fallback defaults.
+- test/admin-financial.test.ts: Vitest suite containing 13 tests covering financial calculations, Zod validation schemas, shift balance verification, and ERPNext/Redis client mocks.
+- project-docs/erpnext-financial-architecture-review.md: Comprehensive architectural review and contract mapping for ERPNext Healthcare and Accounts module integration.
+- specs/002-financial-tab/*: Specification documents, plan, data models, contracts, and phased task tracking for clinic financial desk.
+[2026-11-01 02:14:46] [INFO] ============================================================
+[2026-11-01 02:14:46] [INFO] All 8 Groups Processed. Performing final git status check...
+[2026-11-01 02:14:46] [INFO] Remaining untracked or uncommitted items:
+ M package.json  M pnpm-lock.yaml  M project-docs/git-commit-progress.log  M src/actions/admin.ts  M src/app/admin/ops/page.tsx  M src/app/admin/patients/page.tsx  M src/app/globals.css  M src/components/admin/AdminSidebar.tsx  M src/components/admin/AppointmentsDeskManager.tsx  M src/components/admin/AppointmentsDirectory.tsx  M src/components/admin/MobileNavDrawer.tsx  M src/components/admin/PatientDirectoryTable.tsx  M src/components/admin/PatientSearchCombobox.tsx  M src/components/admin/PatientSearchInput.tsx  M src/components/admin/QuickBookingForm.tsx  M src/components/admin/QuickPatientCreateDialog.tsx  M src/components/admin/UploadDocumentForm.tsx  M src/lib/i18n/dictionaries.ts  M src/modules/admin/appointment-desk.ts  M src/modules/admin/patient-directory.ts  M src/modules/appointments/application/book-appointment.action.ts  M src/modules/appointments/application/cancel-appointment.action.ts  M src/modules/appointments/application/check-in-appointment.action.ts  M src/modules/appointments/application/get-available-slots.action.ts  M src/modules/appointments/application/reschedule-appointment.action.ts  M test/admin-patient-directory.test.ts  M test/admin-reception-booking.test.ts ?? docs/superpowers/plans/2026-11-01-git-atomic-feature-commits-batch3.md ?? docs/superpowers/specs/2026-10-31-quick-patient-modal-accordion-design.md ?? project-docs/erpnext-financial-architecture-review.md ?? scripts/commit-features-batch3.ps1 ?? specs/ ?? src/app/admin/queue/ ?? src/components/admin/BookingSuccessView.tsx ?? src/components/admin/LiveQueueBoard.tsx ?? src/components/admin/PatientsHeaderActions.tsx ?? src/components/admin/QuickAppointmentDialog.tsx ?? src/components/admin/financial/ ?? src/components/ui/patient-search-combobox.tsx ?? src/dictionaries/ ?? src/modules/admin/financial-types.ts ?? src/modules/admin/financial.ts ?? test/admin-financial.test.ts ?? test/quick-appointment-dialog.test.ts
+[2026-11-01 02:14:46] [INFO] Recent 8 Commits:
+48d3de8 refactor(admin): remove deprecated bookQuickAppointment bypass in favor of clean architecture action d800ac4 fix(portal): align scheduled appointment badge text to waiting and amber status 2825c7a feat(admin): add time segmentation and duration badges to reception slot grid 788786c feat(portal): add 3-state slot coloring, morning/evening segmentation, and responsive layout in booking modal 6bd9481 fix(portal): align scheduled appointment badge color to amber and pass duration to reschedule lease 0a52f51 feat(appointments): wire hold intervals and duration parameter into slot query and lease actions 8a748d9 feat(appointments): implement raster-based slot generation with buffer and duration-aware hold blocking 4bff4e9 feat(appointments): add duration-aware slot holds and interval scanning in queue cache
+[2026-11-01 02:14:46] [SUCCESS] Execution finished successfully at 2026-11-01 02:14:46
+
+============================================================
+NutriShift Portal - Automated Git Feature Commit Run (Batch 3)
+Started At: 2026-11-01 02:15:32
+============================================================
+[2026-11-01 02:15:32] [INFO] Starting Automated Processing Batch 3. DryRun mode: True
+[2026-11-01 02:15:32] [INFO] Explicitly preserving excluded residual/unneeded specs (specs/002-financial-tab/*)...
+[2026-11-01 02:15:32] [INFO] ------------------------------------------------------------
+[2026-11-01 02:15:32] [INFO] Processing Step 1 of 8: Appointments Application Services Server-Only Boundary
+[2026-11-01 02:15:32] [INFO] Staging: src/modules/appointments/application/book-appointment.action.ts
+[2026-11-01 02:15:32] [INFO] Staging: src/modules/appointments/application/cancel-appointment.action.ts
+[2026-11-01 02:15:32] [INFO] Staging: src/modules/appointments/application/check-in-appointment.action.ts
+[2026-11-01 02:15:32] [INFO] Staging: src/modules/appointments/application/get-available-slots.action.ts
+[2026-11-01 02:15:32] [INFO] Staging: src/modules/appointments/application/reschedule-appointment.action.ts
+[2026-11-01 02:15:32] [INFO] [DRY-RUN] Would commit with message:
+refactor(appointments): enforce server-only boundary on application action services
+
+- src/modules/appointments/application/book-appointment.action.ts: Replace 'use server' with 'server-only' to keep bookAppointment as internal domain service.
+- src/modules/appointments/application/cancel-appointment.action.ts: Replace 'use server' with 'server-only' to keep cancelAppointment as internal domain service.
+- src/modules/appointments/application/check-in-appointment.action.ts: Replace 'use server' with 'server-only' to keep checkInAppointment as internal domain service.
+- src/modules/appointments/application/get-available-slots.action.ts: Replace 'use server' with 'server-only' to keep getAvailableSlots as internal domain service.
+- src/modules/appointments/application/reschedule-appointment.action.ts: Replace 'use server' with 'server-only' to keep rescheduleAppointment as internal domain service.
+[2026-11-01 02:15:32] [INFO] ------------------------------------------------------------
+[2026-11-01 02:15:32] [INFO] Processing Step 2 of 8: Admin Backend Server Actions & Domain Services
+[2026-11-01 02:15:32] [INFO] Staging: src/modules/admin/patient-directory.ts
+[2026-11-01 02:15:32] [INFO] Staging: src/modules/admin/appointment-desk.ts
+[2026-11-01 02:15:32] [INFO] Staging: src/actions/admin.ts
+[2026-11-01 02:15:32] [INFO] Staging: test/admin-patient-directory.test.ts
+[2026-11-01 02:15:32] [INFO] Staging: test/admin-reception-booking.test.ts
+[2026-11-01 02:15:32] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): expand server actions and domain services for reception, queue, and patient lookup
+
+- src/modules/admin/patient-directory.ts: Update searchPatients to query latest created patients via order_by=creation desc when search query is empty.
+- src/modules/admin/appointment-desk.ts: Add positionInQueue parameter to updateAppointmentStatus and record in ERPNext update payload and audit metadata.
+- src/actions/admin.ts: Implement receptionCancelAppointmentAction for accidental booking rollback, receptionRescheduleAppointmentAction, getRecentPatientsAction, update searchPatientsAction with configurable limit, and add queue revalidation.
+- test/admin-patient-directory.test.ts: Add unit tests verifying recent patient retrieval on empty query and configurable recentLimit.
+- test/admin-reception-booking.test.ts: Add unit tests verifying accidental cancellation reason invariant, reschedule parameters validation, and BookingSuccessData contract.
+[2026-11-01 02:15:32] [INFO] ------------------------------------------------------------
+[2026-11-01 02:15:32] [INFO] Processing Step 3 of 8: Patient Search Combobox & Primitives
+[2026-11-01 02:15:32] [INFO] Staging: src/components/admin/PatientSearchCombobox.tsx
+[2026-11-01 02:15:32] [INFO] Staging: src/components/ui/patient-search-combobox.tsx
+[2026-11-01 02:15:32] [INFO] Staging: src/components/admin/UploadDocumentForm.tsx
+[2026-11-01 02:15:32] [INFO] Staging: src/lib/i18n/dictionaries.ts
+[2026-11-01 02:15:32] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): enhance patient search combobox with recent patients and size variants
+
+- src/components/admin/PatientSearchCombobox.tsx: Add size variants (sm/md/lg), recent patients dropdown on focus, clear button, built-in walk-in creation dialog support, and selected confirmation badge.
+- src/components/ui/patient-search-combobox.tsx: Provide canonical UI export bridge for PatientSearchCombobox and types.
+- src/components/admin/UploadDocumentForm.tsx: Replace raw text input for Patient ID with PatientSearchCombobox with selection state handling.
+- src/lib/i18n/dictionaries.ts: Add multilingual dictionary entries for recent patients title, search results title, loading text, and count badge across Saudi, Egyptian, and English locales.
+[2026-11-01 02:15:32] [INFO] ------------------------------------------------------------
+[2026-11-01 02:15:32] [INFO] Processing Step 4 of 8: Quick Patient Intake Modal Redesign
+[2026-11-01 02:15:32] [INFO] Staging: src/components/admin/QuickPatientCreateDialog.tsx
+[2026-11-01 02:15:32] [INFO] Staging: test/quick-appointment-dialog.test.ts
+[2026-11-01 02:15:32] [INFO] Staging: docs/superpowers/specs/2026-10-31-quick-patient-modal-accordion-design.md
+[2026-11-01 02:15:32] [INFO] Staging: specs/001-quick-patient-modal/contracts/quick-patient-create.contract.md
+[2026-11-01 02:15:32] [INFO] Staging: specs/001-quick-patient-modal/data-model.md
+[2026-11-01 02:15:32] [INFO] Staging: specs/001-quick-patient-modal/plan.md
+[2026-11-01 02:15:32] [INFO] Staging: specs/001-quick-patient-modal/quickstart.md
+[2026-11-01 02:15:32] [INFO] Staging: specs/001-quick-patient-modal/research.md
+[2026-11-01 02:15:32] [INFO] Staging: specs/001-quick-patient-modal/spec.md
+[2026-11-01 02:15:32] [INFO] Staging: specs/001-quick-patient-modal/tasks.md
+[2026-11-01 02:15:32] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): redesign quick patient intake modal with accordion sections
+
+- src/components/admin/QuickPatientCreateDialog.tsx: Replace rigid 3-tab layout with streamlined single-view modal and collapsible accordions; add 2-column core identity grid with real-time Egyptian phone carrier detection, gender segmented pills, two-way Age/DOB sync, and dual-mode intake.
+- test/quick-appointment-dialog.test.ts: Vitest suite asserting Vodafone/Orange/e&/WE carrier validation, +20 normalization, RTL slot time formatting, and Age/DOB boundary math.
+- docs/superpowers/specs/2026-10-31-quick-patient-modal-accordion-design.md: Design specification document for accordion-based quick intake dialog.
+- specs/001-quick-patient-modal/*: Specification documents, data model, contract schemas, research, quickstart guide, and completed tasks tracking.
+[2026-11-01 02:15:32] [INFO] ------------------------------------------------------------
+[2026-11-01 02:15:32] [INFO] Processing Step 5 of 8: Reception Booking Success Voucher & Post-Booking Operations
+[2026-11-01 02:15:32] [INFO] Staging: src/components/admin/BookingSuccessView.tsx
+[2026-11-01 02:15:32] [INFO] Staging: src/components/admin/QuickBookingForm.tsx
+[2026-11-01 02:15:32] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): add reception booking success voucher with cancel and reschedule dialogs
+
+- src/components/admin/BookingSuccessView.tsx: Create full-screen executive booking confirmation and thermal voucher view with 1-click code copying, printable thermal voucher, quick reschedule modal, and cancellation dialog with preset reasons.
+- src/components/admin/QuickBookingForm.tsx: Replace cramped inline success banner with dedicated full-size BookingSuccessView screen and pass complete BookingSuccessData payload.
+[2026-11-01 02:15:32] [INFO] ------------------------------------------------------------
+[2026-11-01 02:15:32] [INFO] Processing Step 6 of 8: Quick Appointment Modal & Patient Directory Booking
+[2026-11-01 02:15:32] [INFO] Staging: src/components/admin/QuickAppointmentDialog.tsx
+[2026-11-01 02:15:32] [INFO] Staging: src/components/admin/PatientsHeaderActions.tsx
+[2026-11-01 02:15:32] [INFO] Staging: src/components/admin/PatientDirectoryTable.tsx
+[2026-11-01 02:15:32] [INFO] Staging: src/components/admin/PatientSearchInput.tsx
+[2026-11-01 02:15:32] [INFO] Staging: src/app/admin/patients/page.tsx
+[2026-11-01 02:15:32] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): introduce quick appointment modal and 1-click booking from patient directory
+
+- src/components/admin/QuickAppointmentDialog.tsx: Universal standalone appointment booking dialog accessible across admin portal with practitioner selector, service picker, slot grid, and patient lookup.
+- src/components/admin/PatientsHeaderActions.tsx: Header action buttons on Patients page for quick intake and full intake with floating toast notification.
+- src/components/admin/PatientDirectoryTable.tsx: Add 1-click 'Ø­Ø¬Ø² Ù…ÙˆØ¹Ø¯' action button directly in patient directory table rows opening QuickAppointmentDialog.
+- src/components/admin/PatientSearchInput.tsx: Refine search bar and filter dropdowns with consistent height, borders, and focus rings.
+- src/app/admin/patients/page.tsx: Connect PatientsHeaderActions and provide clinicDefaults to enable direct appointment booking from table rows.
+[2026-11-01 02:15:32] [INFO] ------------------------------------------------------------
+[2026-11-01 02:15:32] [INFO] Processing Step 7 of 8: Reception Desk Layout & Interactive KPI Ribbon
+[2026-11-01 02:15:32] [INFO] Staging: src/components/admin/AppointmentsDeskManager.tsx
+[2026-11-01 02:15:32] [INFO] Staging: src/components/admin/AppointmentsDirectory.tsx
+[2026-11-01 02:15:32] [INFO] Staging: src/app/globals.css
+[2026-11-01 02:15:32] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): polish reception desk with interactive 5-KPI ribbon and date stepper
+
+- src/components/admin/AppointmentsDeskManager.tsx: Upgrade reception header with clinic branding, live date badge, quick booking trigger, and directory count badge; synchronize appointment lists on booking.
+- src/components/admin/AppointmentsDirectory.tsx: Transform top KPIs into interactive 5-card ribbon with count-first hierarchy and active golden flare selection; add day stepper navigation and quick reset filters button.
+- src/app/globals.css: Add .active-golden-flare utility class and pulsating keyframe animation for active KPI cards.
+[2026-11-01 02:15:32] [INFO] ------------------------------------------------------------
+[2026-11-01 02:15:32] [INFO] Processing Step 8 of 8: Live Patient Queue & Waiting Room Board
+[2026-11-01 02:15:32] [INFO] Staging: src/app/admin/queue/page.tsx
+[2026-11-01 02:15:32] [INFO] Staging: src/components/admin/LiveQueueBoard.tsx
+[2026-11-01 02:15:32] [INFO] Staging: src/components/admin/AdminSidebar.tsx
+[2026-11-01 02:15:32] [INFO] Staging: src/components/admin/MobileNavDrawer.tsx
+[2026-11-01 02:15:32] [INFO] Staging: src/app/admin/ops/page.tsx
+[2026-11-01 02:15:33] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): add live patient queue and waiting room board
+
+- src/app/admin/queue/page.tsx: New server page protected by requireStaff('admin', 'receptionist') rendering the live waiting room queue board.
+- src/components/admin/LiveQueueBoard.tsx: Real-time waiting room board supporting Up Next alerts, patient admission, status transitions, doctor filtering, caller bell chime, and queue reordering.
+- src/components/admin/AdminSidebar.tsx: Add 'Ø´Ø§Ø´Ø© Ø§Ù†ØªØ¸Ø§Ø± Ø§Ù„Ù…Ø±Ø¶Ù‰' navigation item with live badge and rename ops tab.
+- src/components/admin/MobileNavDrawer.tsx: Add live queue link to mobile navigation drawer.
+- src/app/admin/ops/page.tsx: Clarify BullMQ queue card titles for notifications and payments.
+[2026-11-01 02:15:33] [INFO] ============================================================
+[2026-11-01 02:15:33] [INFO] All 8 Groups Processed. Performing final git status check...
+[2026-11-01 02:15:33] [INFO] Remaining untracked or uncommitted items:
+ M package.json  M pnpm-lock.yaml  M project-docs/git-commit-progress.log  M src/actions/admin.ts  M src/app/admin/ops/page.tsx  M src/app/admin/patients/page.tsx  M src/app/globals.css  M src/components/admin/AdminSidebar.tsx  M src/components/admin/AppointmentsDeskManager.tsx  M src/components/admin/AppointmentsDirectory.tsx  M src/components/admin/MobileNavDrawer.tsx  M src/components/admin/PatientDirectoryTable.tsx  M src/components/admin/PatientSearchCombobox.tsx  M src/components/admin/PatientSearchInput.tsx  M src/components/admin/QuickBookingForm.tsx  M src/components/admin/QuickPatientCreateDialog.tsx  M src/components/admin/UploadDocumentForm.tsx  M src/lib/i18n/dictionaries.ts  M src/modules/admin/appointment-desk.ts  M src/modules/admin/patient-directory.ts  M src/modules/appointments/application/book-appointment.action.ts  M src/modules/appointments/application/cancel-appointment.action.ts  M src/modules/appointments/application/check-in-appointment.action.ts  M src/modules/appointments/application/get-available-slots.action.ts  M src/modules/appointments/application/reschedule-appointment.action.ts  M test/admin-patient-directory.test.ts  M test/admin-reception-booking.test.ts ?? docs/superpowers/plans/2026-11-01-git-atomic-feature-commits-batch3.md ?? docs/superpowers/specs/2026-10-31-quick-patient-modal-accordion-design.md ?? project-docs/erpnext-financial-architecture-review.md ?? scripts/commit-features-batch3.ps1 ?? specs/ ?? src/app/admin/queue/ ?? src/components/admin/BookingSuccessView.tsx ?? src/components/admin/LiveQueueBoard.tsx ?? src/components/admin/PatientsHeaderActions.tsx ?? src/components/admin/QuickAppointmentDialog.tsx ?? src/components/admin/financial/ ?? src/components/ui/patient-search-combobox.tsx ?? src/dictionaries/ ?? src/modules/admin/financial-types.ts ?? src/modules/admin/financial.ts ?? test/admin-financial.test.ts ?? test/quick-appointment-dialog.test.ts
+[2026-11-01 02:15:33] [INFO] Recent 8 Commits:
+48d3de8 refactor(admin): remove deprecated bookQuickAppointment bypass in favor of clean architecture action d800ac4 fix(portal): align scheduled appointment badge text to waiting and amber status 2825c7a feat(admin): add time segmentation and duration badges to reception slot grid 788786c feat(portal): add 3-state slot coloring, morning/evening segmentation, and responsive layout in booking modal 6bd9481 fix(portal): align scheduled appointment badge color to amber and pass duration to reschedule lease 0a52f51 feat(appointments): wire hold intervals and duration parameter into slot query and lease actions 8a748d9 feat(appointments): implement raster-based slot generation with buffer and duration-aware hold blocking 4bff4e9 feat(appointments): add duration-aware slot holds and interval scanning in queue cache
+[2026-11-01 02:15:33] [SUCCESS] Execution finished successfully at 2026-11-01 02:15:33
+
+============================================================
+NutriShift Portal - Automated Git Feature Commit Run (Batch 3)
+Started At: 2026-11-01 02:45:33
+============================================================
+[2026-11-01 02:45:33] [INFO] Starting Automated Processing Batch 3. DryRun mode: True
+[2026-11-01 02:45:33] [INFO] Explicitly preserving excluded residual/unneeded specs (specs/002-financial-tab/*)...
+[2026-11-01 02:45:33] [INFO] ------------------------------------------------------------
+[2026-11-01 02:45:33] [INFO] Processing Step 1 of 10: Appointments Application Services Server-Only Boundary
+[2026-11-01 02:45:33] [INFO] Staging: src/modules/appointments/application/book-appointment.action.ts
+[2026-11-01 02:45:33] [INFO] Staging: src/modules/appointments/application/cancel-appointment.action.ts
+[2026-11-01 02:45:33] [INFO] Staging: src/modules/appointments/application/check-in-appointment.action.ts
+[2026-11-01 02:45:33] [INFO] Staging: src/modules/appointments/application/get-available-slots.action.ts
+[2026-11-01 02:45:33] [INFO] Staging: src/modules/appointments/application/reschedule-appointment.action.ts
+[2026-11-01 02:45:33] [INFO] [DRY-RUN] Would commit with message:
+refactor(appointments): enforce server-only boundary on application action services
+
+- src/modules/appointments/application/book-appointment.action.ts: Replace 'use server' with 'server-only' to keep bookAppointment as internal domain service.
+- src/modules/appointments/application/cancel-appointment.action.ts: Replace 'use server' with 'server-only' to keep cancelAppointment as internal domain service.
+- src/modules/appointments/application/check-in-appointment.action.ts: Replace 'use server' with 'server-only' to keep checkInAppointment as internal domain service.
+- src/modules/appointments/application/get-available-slots.action.ts: Replace 'use server' with 'server-only' to keep getAvailableSlots as internal domain service.
+- src/modules/appointments/application/reschedule-appointment.action.ts: Replace 'use server' with 'server-only' to keep rescheduleAppointment as internal domain service.
+[2026-11-01 02:45:33] [INFO] ------------------------------------------------------------
+[2026-11-01 02:45:33] [INFO] Processing Step 2 of 10: Admin Backend Server Actions & Domain Services
+[2026-11-01 02:45:33] [INFO] Staging: src/modules/admin/patient-directory.ts
+[2026-11-01 02:45:33] [INFO] Staging: src/modules/admin/appointment-desk.ts
+[2026-11-01 02:45:33] [INFO] Staging: src/actions/admin.ts
+[2026-11-01 02:45:33] [INFO] Staging: test/admin-patient-directory.test.ts
+[2026-11-01 02:45:33] [INFO] Staging: test/admin-reception-booking.test.ts
+[2026-11-01 02:45:33] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): expand server actions and domain services for reception, queue, and patient lookup
+
+- src/modules/admin/patient-directory.ts: Update searchPatients to query latest created patients via order_by=creation desc when search query is empty.
+- src/modules/admin/appointment-desk.ts: Add positionInQueue parameter to updateAppointmentStatus and record in ERPNext update payload and audit metadata.
+- src/actions/admin.ts: Implement receptionCancelAppointmentAction for accidental booking rollback, receptionRescheduleAppointmentAction, getRecentPatientsAction, update searchPatientsAction with configurable limit, and add queue revalidation.
+- test/admin-patient-directory.test.ts: Add unit tests verifying recent patient retrieval on empty query and configurable recentLimit.
+- test/admin-reception-booking.test.ts: Add unit tests verifying accidental cancellation reason invariant, reschedule parameters validation, and BookingSuccessData contract.
+[2026-11-01 02:45:33] [INFO] ------------------------------------------------------------
+[2026-11-01 02:45:33] [INFO] Processing Step 3 of 10: Patient Search Combobox & Primitives
+[2026-11-01 02:45:33] [INFO] Staging: src/components/admin/PatientSearchCombobox.tsx
+[2026-11-01 02:45:33] [INFO] Staging: src/components/ui/patient-search-combobox.tsx
+[2026-11-01 02:45:33] [INFO] Staging: src/components/admin/UploadDocumentForm.tsx
+[2026-11-01 02:45:33] [INFO] Staging: src/lib/i18n/dictionaries.ts
+[2026-11-01 02:45:33] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): enhance patient search combobox with recent patients and size variants
+
+- src/components/admin/PatientSearchCombobox.tsx: Add size variants (sm/md/lg), recent patients dropdown on focus, clear button, built-in walk-in creation dialog support, and selected confirmation badge.
+- src/components/ui/patient-search-combobox.tsx: Provide canonical UI export bridge for PatientSearchCombobox and types.
+- src/components/admin/UploadDocumentForm.tsx: Replace raw text input for Patient ID with PatientSearchCombobox with selection state handling.
+- src/lib/i18n/dictionaries.ts: Add multilingual dictionary entries for recent patients title, search results title, loading text, and count badge across Saudi, Egyptian, and English locales.
+[2026-11-01 02:45:33] [INFO] ------------------------------------------------------------
+[2026-11-01 02:45:33] [INFO] Processing Step 4 of 10: Quick Patient Intake Modal Redesign
+[2026-11-01 02:45:33] [INFO] Staging: src/components/admin/QuickPatientCreateDialog.tsx
+[2026-11-01 02:45:33] [INFO] Staging: test/quick-appointment-dialog.test.ts
+[2026-11-01 02:45:33] [INFO] Staging: docs/superpowers/specs/2026-10-31-quick-patient-modal-accordion-design.md
+[2026-11-01 02:45:33] [INFO] Staging: specs/001-quick-patient-modal/contracts/quick-patient-create.contract.md
+[2026-11-01 02:45:33] [INFO] Staging: specs/001-quick-patient-modal/data-model.md
+[2026-11-01 02:45:33] [INFO] Staging: specs/001-quick-patient-modal/plan.md
+[2026-11-01 02:45:33] [INFO] Staging: specs/001-quick-patient-modal/quickstart.md
+[2026-11-01 02:45:33] [INFO] Staging: specs/001-quick-patient-modal/research.md
+[2026-11-01 02:45:33] [INFO] Staging: specs/001-quick-patient-modal/spec.md
+[2026-11-01 02:45:33] [INFO] Staging: specs/001-quick-patient-modal/tasks.md
+[2026-11-01 02:45:33] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): redesign quick patient intake modal with accordion sections
+
+- src/components/admin/QuickPatientCreateDialog.tsx: Replace rigid 3-tab layout with streamlined single-view modal and collapsible accordions; add 2-column core identity grid with real-time Egyptian phone carrier detection, gender segmented pills, two-way Age/DOB sync, and dual-mode intake.
+- test/quick-appointment-dialog.test.ts: Vitest suite asserting Vodafone/Orange/e&/WE carrier validation, +20 normalization, RTL slot time formatting, and Age/DOB boundary math.
+- docs/superpowers/specs/2026-10-31-quick-patient-modal-accordion-design.md: Design specification document for accordion-based quick intake dialog.
+- specs/001-quick-patient-modal/*: Specification documents, data model, contract schemas, research, quickstart guide, and completed tasks tracking.
+[2026-11-01 02:45:33] [INFO] ------------------------------------------------------------
+[2026-11-01 02:45:33] [INFO] Processing Step 5 of 10: Reception Booking Success Voucher & Post-Booking Operations
+[2026-11-01 02:45:33] [INFO] Staging: src/components/admin/BookingSuccessView.tsx
+[2026-11-01 02:45:33] [INFO] Staging: src/components/admin/QuickBookingForm.tsx
+[2026-11-01 02:45:33] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): add reception booking success voucher with cancel and reschedule dialogs
+
+- src/components/admin/BookingSuccessView.tsx: Create full-screen executive booking confirmation and thermal voucher view with 1-click code copying, printable thermal voucher, quick reschedule modal, and cancellation dialog with preset reasons.
+- src/components/admin/QuickBookingForm.tsx: Replace cramped inline success banner with dedicated full-size BookingSuccessView screen and pass complete BookingSuccessData payload.
+[2026-11-01 02:45:33] [INFO] ------------------------------------------------------------
+[2026-11-01 02:45:33] [INFO] Processing Step 6 of 10: Quick Appointment Modal & Patient Directory Booking
+[2026-11-01 02:45:33] [INFO] Staging: src/components/admin/QuickAppointmentDialog.tsx
+[2026-11-01 02:45:34] [INFO] Staging: src/components/admin/PatientsHeaderActions.tsx
+[2026-11-01 02:45:34] [INFO] Staging: src/components/admin/PatientDirectoryTable.tsx
+[2026-11-01 02:45:34] [INFO] Staging: src/components/admin/PatientSearchInput.tsx
+[2026-11-01 02:45:34] [INFO] Staging: src/app/admin/patients/page.tsx
+[2026-11-01 02:45:34] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): introduce quick appointment modal and 1-click booking from patient directory
+
+- src/components/admin/QuickAppointmentDialog.tsx: Universal standalone appointment booking dialog accessible across admin portal with practitioner selector, service picker, slot grid, and patient lookup.
+- src/components/admin/PatientsHeaderActions.tsx: Header action buttons on Patients page for quick intake and full intake with floating toast notification.
+- src/components/admin/PatientDirectoryTable.tsx: Add 1-click 'Ø­Ø¬Ø² Ù…ÙˆØ¹Ø¯' action button directly in patient directory table rows opening QuickAppointmentDialog.
+- src/components/admin/PatientSearchInput.tsx: Refine search bar and filter dropdowns with consistent height, borders, and focus rings.
+- src/app/admin/patients/page.tsx: Connect PatientsHeaderActions and provide clinicDefaults to enable direct appointment booking from table rows.
+[2026-11-01 02:45:34] [INFO] ------------------------------------------------------------
+[2026-11-01 02:45:34] [INFO] Processing Step 7 of 10: Reception Desk Layout & Interactive KPI Ribbon
+[2026-11-01 02:45:34] [INFO] Staging: src/components/admin/AppointmentsDeskManager.tsx
+[2026-11-01 02:45:34] [INFO] Staging: src/components/admin/AppointmentsDirectory.tsx
+[2026-11-01 02:45:34] [INFO] Staging: src/app/globals.css
+[2026-11-01 02:45:34] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): polish reception desk with interactive 5-KPI ribbon and date stepper
+
+- src/components/admin/AppointmentsDeskManager.tsx: Upgrade reception header with clinic branding, live date badge, quick booking trigger, and directory count badge; synchronize appointment lists on booking.
+- src/components/admin/AppointmentsDirectory.tsx: Transform top KPIs into interactive 5-card ribbon with count-first hierarchy and active golden flare selection; add day stepper navigation and quick reset filters button.
+- src/app/globals.css: Add .active-golden-flare utility class and pulsating keyframe animation for active KPI cards.
+[2026-11-01 02:45:34] [INFO] ------------------------------------------------------------
+[2026-11-01 02:45:34] [INFO] Processing Step 8 of 10: Live Patient Queue & Waiting Room Board
+[2026-11-01 02:45:34] [INFO] Staging: src/app/admin/queue/page.tsx
+[2026-11-01 02:45:34] [INFO] Staging: src/components/admin/LiveQueueBoard.tsx
+[2026-11-01 02:45:34] [INFO] Staging: src/components/admin/AdminSidebar.tsx
+[2026-11-01 02:45:34] [INFO] Staging: src/components/admin/MobileNavDrawer.tsx
+[2026-11-01 02:45:34] [INFO] Staging: src/app/admin/ops/page.tsx
+[2026-11-01 02:45:34] [INFO] [DRY-RUN] Would commit with message:
+feat(admin): add live patient queue and waiting room board
+
+- src/app/admin/queue/page.tsx: New server page protected by requireStaff('admin', 'receptionist') rendering the live waiting room queue board.
+- src/components/admin/LiveQueueBoard.tsx: Real-time waiting room board supporting Up Next alerts, patient admission, status transitions, doctor filtering, caller bell chime, and queue reordering.
+- src/components/admin/AdminSidebar.tsx: Add 'Ø´Ø§Ø´Ø© Ø§Ù†ØªØ¸Ø§Ø± Ø§Ù„Ù…Ø±Ø¶Ù‰' navigation item with live badge and rename ops tab.
+- src/components/admin/MobileNavDrawer.tsx: Add live queue link to mobile navigation drawer.
+- src/app/admin/ops/page.tsx: Clarify BullMQ queue card titles for notifications and payments.
+[2026-11-01 02:45:34] [INFO] ------------------------------------------------------------
+[2026-11-01 02:45:34] [INFO] Processing Step 9 of 10: Clinic Financial Hub, Payment Collection, Shift Closeout & Thermal Receipts
+[2026-11-01 02:45:34] [INFO] Staging: package.json
+[2026-11-01 02:45:34] [INFO] Staging: pnpm-lock.yaml
+[2026-11-01 02:45:34] [INFO] Staging: src/modules/admin/financial-types.ts
+[2026-11-01 02:45:34] [INFO] Staging: src/modules/admin/financial.ts
+[2026-11-01 02:45:34] [INFO] Staging: src/app/admin/financial/
+[2026-11-01 02:45:34] [INFO] Staging: src/components/admin/financial/
+[2026-11-01 02:45:34] [INFO] Staging: src/dictionaries/locations-ar.json
+[2026-11-01 02:45:34] [INFO] Staging: test/admin-financial.test.ts
+[2026-11-01 02:45:34] [INFO] Staging: project-docs/erpnext-financial-architecture-review.md
+[2026-11-01 02:45:34] [INFO] Staging: specs/002-financial-tab/
+[2026-11-01 02:45:34] [INFO] [DRY-RUN] Would commit with message:
+feat(financial): implement clinic financial desk, payment collection, shift closeout, and thermal receipts
+
+- package.json & pnpm-lock.yaml: Add country-state-city and react-phone-input-2 dependencies for patient and financial management.
+- src/modules/admin/financial-types.ts: Create core domain types, enums, and Zod schemas (FinancialOverviewMetrics, SalesInvoiceRecordSchema, PaymentEntryRecordSchema, RecordPaymentInputSchema, ShiftCloseoutSummary, ReceiptData).
+- src/modules/admin/financial.ts: Implement resilient ERPNext data access fetchers (getFinancialOverview, getSalesInvoicesList, getPaymentEntriesList, recordPaymentEntry, closeoutShift) with error isolation and fallback defaults.
+- src/app/admin/financial/page.tsx: Create main cashier and financial server page protected by requireStaff('admin', 'receptionist').
+- src/components/admin/financial/FinancialHubManager.tsx: Root coordinator component managing Overview, Invoices, Payment Collection, Shift Closeout, and Refunds tabs.
+- src/components/admin/financial/FinancialOverviewCards.tsx: Executive KPI metrics cards displaying Today's collections, Unpaid invoices, MTD revenue, and Credit Notes.
+- src/components/admin/financial/SalesInvoicesTable.tsx: Searchable, filterable invoice list with status tabs, branch selector, and payment/refund triggers.
+- src/components/admin/financial/RecordPaymentDialog.tsx: Cashier modal supporting Cash, Credit Card, Bank Transfer, and Insurance payments with Redis idempotency lock.
+- src/components/admin/financial/DailyShiftCloseoutView.tsx: Daily register reconciliation view calculating expected vs counted cash, discrepancy (Over/Short), and audit closeout.
+- src/components/admin/financial/ReceiptPrintModal.tsx: Continuous 80mm thermal receipt printable dialog and 1-click WhatsApp delivery link.
+- src/components/admin/financial/IssueRefundDialog.tsx: Admin-only credit note and refund modal enforcing RBAC validation and audit logging.
+- src/components/admin/financial/receipt-print.css: Print stylesheet optimizing 80mm continuous roll thermal receipts.
+- src/dictionaries/locations-ar.json: Egyptian and regional location dictionary for address resolution.
+- test/admin-financial.test.ts: Vitest suite containing 16 unit tests covering metrics aggregation, payment payload validation, shift reconciliation, receipt compilation, and RBAC refund guards.
+- project-docs/erpnext-financial-architecture-review.md: Comprehensive architectural review and contract mapping for ERPNext Healthcare and Accounts module integration.
+- specs/002-financial-tab/*: Specification documents, plan, data models, contracts, and phased task tracking for clinic financial desk.
+[2026-11-01 02:45:34] [INFO] ------------------------------------------------------------
+[2026-11-01 02:45:34] [INFO] Processing Step 10 of 10: Commit Execution Plan, Progress Log, and Automation Script
+[2026-11-01 02:45:34] [INFO] Staging: docs/superpowers/plans/2026-11-01-git-atomic-feature-commits-batch3.md
+[2026-11-01 02:45:34] [INFO] Staging: project-docs/git-commit-progress.log
+[2026-11-01 02:45:34] [INFO] Staging: scripts/commit-features-batch3.ps1
+[2026-11-01 02:45:34] [INFO] [DRY-RUN] Would commit with message:
+docs: record batch 3 feature commit execution plan, progress log, and automation script
+
+- docs/superpowers/plans/2026-11-01-git-atomic-feature-commits-batch3.md: Comprehensive 10-step atomic commit implementation plan detailing all feature groups and per-file descriptions.
+- project-docs/git-commit-progress.log: Automated execution progress log capturing file staging, verification runs, and commit hashes.
+- scripts/commit-features-batch3.ps1: Automated PowerShell runner orchestrating multi-group staging, UTF-8 commit message generation, and clean working tree verification.
+[2026-11-01 02:45:34] [INFO] ============================================================
+[2026-11-01 02:45:34] [INFO] All 10 Groups Processed. Performing final git status check...
+[2026-11-01 02:45:34] [INFO] Remaining untracked or uncommitted items:
+ M package.json  M pnpm-lock.yaml  M project-docs/git-commit-progress.log  M src/actions/admin.ts  M src/app/admin/ops/page.tsx  M src/app/admin/patients/page.tsx  M src/app/globals.css  M src/components/admin/AdminSidebar.tsx  M src/components/admin/AppointmentsDeskManager.tsx  M src/components/admin/AppointmentsDirectory.tsx  M src/components/admin/MobileNavDrawer.tsx  M src/components/admin/PatientDirectoryTable.tsx  M src/components/admin/PatientSearchCombobox.tsx  M src/components/admin/PatientSearchInput.tsx  M src/components/admin/QuickBookingForm.tsx  M src/components/admin/QuickPatientCreateDialog.tsx  M src/components/admin/UploadDocumentForm.tsx  M src/lib/i18n/dictionaries.ts  M src/modules/admin/appointment-desk.ts  M src/modules/admin/patient-directory.ts  M src/modules/appointments/application/book-appointment.action.ts  M src/modules/appointments/application/cancel-appointment.action.ts  M src/modules/appointments/application/check-in-appointment.action.ts  M src/modules/appointments/application/get-available-slots.action.ts  M src/modules/appointments/application/reschedule-appointment.action.ts  M test/admin-patient-directory.test.ts  M test/admin-reception-booking.test.ts ?? docs/superpowers/plans/2026-11-01-git-atomic-feature-commits-batch3.md ?? docs/superpowers/specs/2026-10-31-quick-patient-modal-accordion-design.md ?? project-docs/erpnext-financial-architecture-review.md ?? scripts/commit-features-batch3.ps1 ?? specs/ ?? src/app/admin/financial/ ?? src/app/admin/queue/ ?? src/components/admin/BookingSuccessView.tsx ?? src/components/admin/LiveQueueBoard.tsx ?? src/components/admin/PatientsHeaderActions.tsx ?? src/components/admin/QuickAppointmentDialog.tsx ?? src/components/admin/financial/ ?? src/components/ui/patient-search-combobox.tsx ?? src/dictionaries/ ?? src/modules/admin/financial-types.ts ?? src/modules/admin/financial.ts ?? test/admin-financial.test.ts ?? test/quick-appointment-dialog.test.ts
+[2026-11-01 02:45:34] [INFO] Recent 10 Commits:
+48d3de8 refactor(admin): remove deprecated bookQuickAppointment bypass in favor of clean architecture action d800ac4 fix(portal): align scheduled appointment badge text to waiting and amber status 2825c7a feat(admin): add time segmentation and duration badges to reception slot grid 788786c feat(portal): add 3-state slot coloring, morning/evening segmentation, and responsive layout in booking modal 6bd9481 fix(portal): align scheduled appointment badge color to amber and pass duration to reschedule lease 0a52f51 feat(appointments): wire hold intervals and duration parameter into slot query and lease actions 8a748d9 feat(appointments): implement raster-based slot generation with buffer and duration-aware hold blocking 4bff4e9 feat(appointments): add duration-aware slot holds and interval scanning in queue cache b5edd31 feat(admin): Catalog Config, Practitioner Services, and Practitioner Pricing settings panels b412e65 fix(appointments): correct revalidateTag call signature in appointment desk
+[2026-11-01 02:45:34] [SUCCESS] Execution finished successfully at 2026-11-01 02:45:34
+
+============================================================
+NutriShift Portal - Automated Git Feature Commit Run (Batch 3)
+Started At: 2026-11-01 02:46:48
+============================================================
+[2026-11-01 02:46:48] [INFO] Starting Automated Processing Batch 3. DryRun mode: False
+[2026-11-01 02:46:48] [INFO] Explicitly preserving excluded residual/unneeded specs (specs/002-financial-tab/*)...
+[2026-11-01 02:46:48] [INFO] ------------------------------------------------------------
+[2026-11-01 02:46:48] [INFO] Processing Step 1 of 10: Appointments Application Services Server-Only Boundary
+[2026-11-01 02:46:49] [INFO] Staging: src/modules/appointments/application/book-appointment.action.ts
+[2026-11-01 02:46:49] [INFO] Staging: src/modules/appointments/application/cancel-appointment.action.ts
+[2026-11-01 02:46:49] [INFO] Staging: src/modules/appointments/application/check-in-appointment.action.ts
+[2026-11-01 02:46:49] [INFO] Staging: src/modules/appointments/application/get-available-slots.action.ts
+[2026-11-01 02:46:49] [INFO] Staging: src/modules/appointments/application/reschedule-appointment.action.ts
+[2026-11-01 02:46:51] [SUCCESS] Successfully committed: 87f6d4a - Appointments Application Services Server-Only Boundary
+[2026-11-01 02:46:51] [INFO] ------------------------------------------------------------
+[2026-11-01 02:46:51] [INFO] Processing Step 2 of 10: Admin Backend Server Actions & Domain Services
+[2026-11-01 02:46:51] [INFO] Staging: src/modules/admin/patient-directory.ts
+[2026-11-01 02:46:51] [INFO] Staging: src/modules/admin/appointment-desk.ts
+[2026-11-01 02:46:51] [INFO] Staging: src/actions/admin.ts
+[2026-11-01 02:46:51] [INFO] Staging: test/admin-patient-directory.test.ts
+[2026-11-01 02:46:52] [INFO] Staging: test/admin-reception-booking.test.ts
+[2026-11-01 02:46:53] [SUCCESS] Successfully committed: eaf0378 - Admin Backend Server Actions & Domain Services
+[2026-11-01 02:46:53] [INFO] ------------------------------------------------------------
+[2026-11-01 02:46:53] [INFO] Processing Step 3 of 10: Patient Search Combobox & Primitives
+[2026-11-01 02:46:53] [INFO] Staging: src/components/admin/PatientSearchCombobox.tsx
+[2026-11-01 02:46:53] [INFO] Staging: src/components/ui/patient-search-combobox.tsx
+[2026-11-01 02:46:53] [INFO] Staging: src/components/admin/UploadDocumentForm.tsx
+[2026-11-01 02:46:54] [INFO] Staging: src/lib/i18n/dictionaries.ts
+[2026-11-01 02:46:55] [SUCCESS] Successfully committed: 6785a9a - Patient Search Combobox & Primitives
+[2026-11-01 02:46:55] [INFO] ------------------------------------------------------------
+[2026-11-01 02:46:55] [INFO] Processing Step 4 of 10: Quick Patient Intake Modal Redesign
+[2026-11-01 02:46:55] [INFO] Staging: src/components/admin/QuickPatientCreateDialog.tsx
+[2026-11-01 02:46:55] [INFO] Staging: test/quick-appointment-dialog.test.ts
+[2026-11-01 02:46:55] [INFO] Staging: docs/superpowers/specs/2026-10-31-quick-patient-modal-accordion-design.md
+[2026-11-01 02:46:55] [INFO] Staging: specs/001-quick-patient-modal/contracts/quick-patient-create.contract.md
+[2026-11-01 02:46:56] [INFO] Staging: specs/001-quick-patient-modal/data-model.md
+[2026-11-01 02:46:56] [INFO] Staging: specs/001-quick-patient-modal/plan.md
+[2026-11-01 02:46:56] [INFO] Staging: specs/001-quick-patient-modal/quickstart.md
+[2026-11-01 02:46:56] [INFO] Staging: specs/001-quick-patient-modal/research.md
+[2026-11-01 02:46:57] [INFO] Staging: specs/001-quick-patient-modal/spec.md
+[2026-11-01 02:46:57] [INFO] Staging: specs/001-quick-patient-modal/tasks.md
+[2026-11-01 02:46:58] [SUCCESS] Successfully committed: 73a6c7c - Quick Patient Intake Modal Redesign
+[2026-11-01 02:46:58] [INFO] ------------------------------------------------------------
+[2026-11-01 02:46:58] [INFO] Processing Step 5 of 10: Reception Booking Success Voucher & Post-Booking Operations
+[2026-11-01 02:46:58] [INFO] Staging: src/components/admin/BookingSuccessView.tsx
+[2026-11-01 02:46:58] [INFO] Staging: src/components/admin/QuickBookingForm.tsx
+[2026-11-01 02:46:59] [SUCCESS] Successfully committed: e7c5664 - Reception Booking Success Voucher & Post-Booking Operations
+[2026-11-01 02:46:59] [INFO] ------------------------------------------------------------
+[2026-11-01 02:46:59] [INFO] Processing Step 6 of 10: Quick Appointment Modal & Patient Directory Booking
+[2026-11-01 02:46:59] [INFO] Staging: src/components/admin/QuickAppointmentDialog.tsx
+[2026-11-01 02:47:00] [INFO] Staging: src/components/admin/PatientsHeaderActions.tsx
+[2026-11-01 02:47:00] [INFO] Staging: src/components/admin/PatientDirectoryTable.tsx
+[2026-11-01 02:47:00] [INFO] Staging: src/components/admin/PatientSearchInput.tsx
+[2026-11-01 02:47:00] [INFO] Staging: src/app/admin/patients/page.tsx
+[2026-11-01 02:47:01] [SUCCESS] Successfully committed: 147787b - Quick Appointment Modal & Patient Directory Booking
+[2026-11-01 02:47:01] [INFO] ------------------------------------------------------------
+[2026-11-01 02:47:01] [INFO] Processing Step 7 of 10: Reception Desk Layout & Interactive KPI Ribbon
+[2026-11-01 02:47:01] [INFO] Staging: src/components/admin/AppointmentsDeskManager.tsx
+[2026-11-01 02:47:02] [INFO] Staging: src/components/admin/AppointmentsDirectory.tsx
+[2026-11-01 02:47:02] [INFO] Staging: src/app/globals.css
+[2026-11-01 02:47:03] [SUCCESS] Successfully committed: b8cf602 - Reception Desk Layout & Interactive KPI Ribbon
+[2026-11-01 02:47:03] [INFO] ------------------------------------------------------------
+[2026-11-01 02:47:03] [INFO] Processing Step 8 of 10: Live Patient Queue & Waiting Room Board
+[2026-11-01 02:47:03] [INFO] Staging: src/app/admin/queue/page.tsx
+[2026-11-01 02:47:03] [INFO] Staging: src/components/admin/LiveQueueBoard.tsx
+[2026-11-01 02:47:03] [INFO] Staging: src/components/admin/AdminSidebar.tsx
+[2026-11-01 02:47:04] [INFO] Staging: src/components/admin/MobileNavDrawer.tsx
+[2026-11-01 02:47:04] [INFO] Staging: src/app/admin/ops/page.tsx
+[2026-11-01 02:47:05] [SUCCESS] Successfully committed: c4fc090 - Live Patient Queue & Waiting Room Board
+[2026-11-01 02:47:05] [INFO] ------------------------------------------------------------
+[2026-11-01 02:47:05] [INFO] Processing Step 9 of 10: Clinic Financial Hub, Payment Collection, Shift Closeout & Thermal Receipts
+[2026-11-01 02:47:05] [INFO] Staging: package.json
+[2026-11-01 02:47:05] [INFO] Staging: pnpm-lock.yaml
+[2026-11-01 02:47:06] [INFO] Staging: src/modules/admin/financial-types.ts
+[2026-11-01 02:47:06] [INFO] Staging: src/modules/admin/financial.ts
+[2026-11-01 02:47:06] [INFO] Staging: src/app/admin/financial/
+[2026-11-01 02:47:06] [INFO] Staging: src/components/admin/financial/
+[2026-11-01 02:47:07] [INFO] Staging: src/dictionaries/locations-ar.json
+[2026-11-01 02:47:07] [INFO] Staging: test/admin-financial.test.ts
+[2026-11-01 02:47:07] [INFO] Staging: project-docs/erpnext-financial-architecture-review.md
+[2026-11-01 02:47:07] [INFO] Staging: specs/002-financial-tab/
+[2026-11-01 02:47:09] [SUCCESS] Successfully committed: 8863f3e - Clinic Financial Hub, Payment Collection, Shift Closeout & Thermal Receipts
+[2026-11-01 02:47:09] [INFO] ------------------------------------------------------------
+[2026-11-01 02:47:09] [INFO] Processing Step 10 of 10: Commit Execution Plan, Progress Log, and Automation Script
+[2026-11-01 02:47:09] [INFO] Staging: docs/superpowers/plans/2026-11-01-git-atomic-feature-commits-batch3.md
+[2026-11-01 02:47:09] [INFO] Staging: project-docs/git-commit-progress.log
