@@ -1,0 +1,736 @@
+'use client';
+
+import React, { useState, useEffect, useTransition, useCallback } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
+import {
+  CalendarPlus,
+  X,
+  User,
+  Stethoscope,
+  Clock,
+  Sparkles,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
+  Phone,
+  Tag,
+  ChevronDown,
+  UserPlus,
+  Search,
+  Ticket,
+  Printer,
+  Calendar,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
+import { getClinicToday } from '@/lib/timezone';
+import type { ClinicDefaults } from '@/modules/admin/clinic-settings';
+import type { CatalogItem } from '@/modules/catalog/types';
+import { getCatalogItemsAction } from '@/actions/catalog';
+import {
+  receptionBookAppointmentAction,
+  createWalkInPatientAction,
+} from '@/actions/admin';
+import { useSafeLocale } from '@/lib/i18n/LocaleContext';
+import { PatientSearchCombobox, type SelectedPatient } from './PatientSearchCombobox';
+import { ReceptionSlotGrid, formatSlotTime } from './ReceptionSlotGrid';
+import { validateEgyptianPhone } from './QuickPatientCreateDialog';
+import type { BookingSuccessData } from './BookingSuccessView';
+
+interface Props {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  defaults: ClinicDefaults;
+  practitionerServices?: Record<string, string[]>;
+  onAppointmentBooked?: (booking: BookingSuccessData) => void;
+  initialPatient?: SelectedPatient | null;
+}
+
+export function QuickAppointmentDialog({
+  open,
+  onOpenChange,
+  defaults,
+  practitionerServices: propPractitionerServices,
+  onAppointmentBooked,
+  initialPatient = null,
+}: Props) {
+  const { t, locale } = useSafeLocale();
+  const practitionerServices = propPractitionerServices || defaults.practitionerServices || {};
+  const [isPending, startTransition] = useTransition();
+
+  // Patient State
+  const [selectedPatient, setSelectedPatient] = useState<SelectedPatient | null>(initialPatient);
+  const [patientMode, setPatientMode] = useState<'existing' | 'new'>('existing');
+
+  // Inline Quick Patient Fields
+  const [newPatientName, setNewPatientName] = useState('');
+  const [newPatientPhone, setNewPatientPhone] = useState('');
+  const [newPatientSex, setNewPatientSex] = useState<'Female' | 'Male'>('Female');
+  const [isCreatingPatient, startPatientTransition] = useTransition();
+
+  // Appointment Configuration
+  const [practitionerId, setPractitionerId] = useState<string>(() => {
+    return defaults.activePractitioners[0]?.id || 'dr-mahmoud-mostafa';
+  });
+  const [catalogItems, setCatalogItems] = useState<CatalogItem[]>([]);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [selectedCatalogItemId, setSelectedCatalogItemId] = useState<string | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState<'all' | 'consultation' | 'follow_up' | 'package_session'>('all');
+
+  // Date & Slot Selection
+  const [selectedDate, setSelectedDate] = useState(() => getClinicToday());
+  const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
+  const [notes, setNotes] = useState('');
+
+  // Status & Success States
+  const [result, setResult] = useState<BookingSuccessData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // Phone Validation for new patient
+  const newPhoneValidation = validateEgyptianPhone(newPatientPhone);
+  const isInlinePatientValid =
+    newPatientName.trim().length >= 2 && newPhoneValidation.isValid;
+
+  // Selected Entities
+  const selectedItem = catalogItems.find((i) => i.id === selectedCatalogItemId);
+  const selectedDoctor = defaults.activePractitioners.find((p) => p.id === practitionerId);
+
+  // Synchronize initialPatient if provided
+  useEffect(() => {
+    if (initialPatient) {
+      setSelectedPatient(initialPatient);
+      setPatientMode('existing');
+    }
+  }, [initialPatient]);
+
+  // Reset when dialog opens
+  useEffect(() => {
+    if (open) {
+      setError(null);
+      setResult(null);
+      if (!initialPatient) {
+        setSelectedPatient(null);
+        setPatientMode('existing');
+      }
+      setNewPatientName('');
+      setNewPatientPhone('');
+      setNewPatientSex('Female');
+      setSelectedSlot(null);
+      setNotes('');
+      setSelectedDate(getClinicToday());
+    }
+  }, [open, initialPatient]);
+
+  // Fetch catalog items when practitionerId changes
+  useEffect(() => {
+    if (!practitionerId) return;
+    setCatalogLoading(true);
+    startTransition(async () => {
+      const res = await getCatalogItemsAction();
+      if (res.success) {
+        setCatalogItems(res.items);
+        const allowed = practitionerServices[practitionerId];
+        const available =
+          !allowed || allowed.length === 0
+            ? res.items
+            : res.items.filter((i) => allowed.includes(i.item_code));
+        const first = available.find((i) => i.service_type === 'consultation') || available[0];
+        if (first) setSelectedCatalogItemId(first.id);
+      }
+      setCatalogLoading(false);
+    });
+  }, [practitionerId]);
+
+  // Filter catalog items
+  const allowedCodes: string[] | undefined = practitionerServices[practitionerId];
+  const practitionerFilteredItems =
+    !allowedCodes || allowedCodes.length === 0
+      ? catalogItems
+      : catalogItems.filter((i) => allowedCodes.includes(i.item_code));
+
+  const visibleCatalogItems =
+    categoryFilter === 'all'
+      ? practitionerFilteredItems
+      : practitionerFilteredItems.filter((i) => i.service_type === categoryFilter);
+
+  // Handle Quick Inline Patient Creation
+  const handleCreateInlinePatient = () => {
+    if (!isInlinePatientValid) return;
+    setError(null);
+    startPatientTransition(async () => {
+      const res = await createWalkInPatientAction({
+        patientName: newPatientName.trim(),
+        phone: newPhoneValidation.normalized,
+        sex: newPatientSex,
+      });
+
+      if (res.success) {
+        const created: SelectedPatient = {
+          patientId: res.patientId,
+          patientName: res.patientName,
+          email: res.email,
+          phone: res.phone,
+        };
+        setSelectedPatient(created);
+        setPatientMode('existing');
+      } else {
+        setError(res.error || 'فشل تسجيل المريض الجديد.');
+      }
+    });
+  };
+
+  // Submit Final Booking
+  const handleConfirmBooking = () => {
+    if (!selectedPatient || !practitionerId || !selectedCatalogItemId || !selectedSlot) {
+      setError('يرجى تحديد المريض والخدمة وموعد الحجز قبل التأكيد.');
+      return;
+    }
+    setError(null);
+
+    startTransition(async () => {
+      const res = await receptionBookAppointmentAction({
+        patientId: selectedPatient.patientId,
+        patientName: selectedPatient.patientName,
+        patientEmail: selectedPatient.email,
+        practitionerId,
+        catalogItemId: selectedCatalogItemId,
+        appointmentDate: selectedDate,
+        slotStartTime: selectedSlot,
+        currency: 'EGP',
+        notes: notes?.trim() ? notes.trim() : undefined,
+      });
+
+      if (res.success) {
+        const successData: BookingSuccessData = {
+          appointmentId: res.appointmentId,
+          queueToken: res.queueToken,
+          patientId: selectedPatient.patientId,
+          patientName: selectedPatient.patientName,
+          patientPhone: selectedPatient.phone,
+          patientEmail: selectedPatient.email,
+          practitionerId,
+          practitionerName: selectedDoctor?.name || practitionerId,
+          practitionerSpecialty: selectedDoctor?.specialty,
+          serviceId: selectedCatalogItemId,
+          serviceName: res.serviceName || selectedItem?.item_name || 'كشف عيادة',
+          durationMinutes: selectedItem?.duration_minutes ?? defaults.defaultAppointmentDurationMinutes,
+          serviceType: selectedItem?.service_type,
+          appointmentDate: selectedDate,
+          scheduledTime: res.scheduledTime || selectedSlot,
+          paidAmount: res.paidAmount,
+          currency: res.currency || 'EGP',
+          notes: notes?.trim() ? notes.trim() : undefined,
+          branch: defaults.defaultClinicBranch,
+        };
+
+        setResult(successData);
+        onAppointmentBooked?.(successData);
+      } else {
+        setError(res.error || 'حدث خطأ أثناء تسجيل الموعد.');
+      }
+    });
+  };
+
+  const handleBookAnother = () => {
+    setResult(null);
+    setError(null);
+    setSelectedPatient(null);
+    setSelectedSlot(null);
+    setNotes('');
+    setPatientMode('existing');
+    setSelectedDate(getClinicToday());
+  };
+
+  const canProceed = !!selectedPatient && !!practitionerId && !!selectedCatalogItemId && !!selectedSlot;
+
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 bg-slate-950/40 backdrop-blur-sm z-50 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+        <Dialog.Content
+          className="fixed left-[50%] top-[50%] z-50 translate-x-[-50%] translate-y-[-50%] w-full max-w-2xl max-h-[92vh] flex flex-col bg-white rounded-2xl shadow-2xl border border-slate-200/90 overflow-hidden data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 duration-200"
+          dir="rtl"
+        >
+          {/* Header */}
+          <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-white shrink-0">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
+                <CalendarPlus className="w-4 h-4" />
+              </div>
+              <div>
+                <Dialog.Title className="text-base font-bold text-slate-900 leading-tight">
+                  حجز موعد سريع (Quick Appointment)
+                </Dialog.Title>
+                <Dialog.Description className="text-xs text-slate-500 mt-0.5">
+                  حجز فوري لفرع {defaults.defaultClinicBranch} وتثبيته مباشرة بـ ERPNext
+                </Dialog.Description>
+              </div>
+            </div>
+            <Dialog.Close asChild>
+              <button
+                type="button"
+                className="text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors rounded-lg p-1.5"
+                aria-label="إغلاق"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </Dialog.Close>
+          </div>
+
+          {/* Error Banner */}
+          {error && (
+            <div className="mx-6 mt-4 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800 flex items-center gap-2 shrink-0">
+              <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {/* Modal Body */}
+          <div className="flex-1 overflow-y-auto p-6 space-y-5">
+            {result ? (
+              /* Success Confirmation Screen */
+              <div className="py-4 space-y-5 text-center">
+                <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center mx-auto shadow-xs">
+                  <CheckCircle2 className="w-8 h-8 text-emerald-600" />
+                </div>
+
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">تم تسجيل وتثبيت الحجز بنجاح!</h3>
+                  <p className="text-xs text-slate-500 mt-1">
+                    تم إنشاء الموعد في ERPNext وإصدار رقم الدور للمريض
+                  </p>
+                </div>
+
+                {/* Voucher details box */}
+                <div className="rounded-2xl border border-emerald-200/90 bg-emerald-50/50 p-4 text-right space-y-3">
+                  <div className="flex items-center justify-between pb-2 border-b border-emerald-200/60">
+                    <div className="flex items-center gap-2">
+                      <Ticket className="w-4 h-4 text-emerald-700" />
+                      <span className="text-xs font-bold text-emerald-950">
+                        رقم الدور: <span className="text-sm font-mono text-emerald-800 font-extrabold">{result.queueToken ?? 1}</span>
+                      </span>
+                    </div>
+                    <Badge variant="outline" className="font-mono text-[11px] bg-white text-emerald-800 border-emerald-300">
+                      {result.appointmentId}
+                    </Badge>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div>
+                      <span className="text-slate-500 block text-[11px]">المريض:</span>
+                      <span className="font-bold text-slate-900">{result.patientName}</span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block text-[11px]">الطبيب:</span>
+                      <span className="font-bold text-slate-900">{result.practitionerName}</span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block text-[11px]">الموعد:</span>
+                      <span className="font-bold text-emerald-900 font-mono">
+                        {result.appointmentDate} · {formatSlotTime(result.scheduledTime, locale)}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block text-[11px]">الرسوم:</span>
+                      <span className="font-bold text-emerald-800 font-mono">
+                        {result.paidAmount ?? 0} {result.currency}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Actions */}
+                <div className="flex items-center justify-center gap-3 pt-2">
+                  <Button
+                    type="button"
+                    onClick={handleBookAnother}
+                    variant="outline"
+                    className="h-10 px-5 text-xs font-semibold rounded-xl"
+                  >
+                    حجز موعد آخر
+                  </Button>
+                  <Dialog.Close asChild>
+                    <Button
+                      type="button"
+                      className="h-10 px-6 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-xs"
+                    >
+                      إتمام وإغلاق
+                    </Button>
+                  </Dialog.Close>
+                </div>
+              </div>
+            ) : (
+              /* Booking Wizard Form */
+              <div className="space-y-5">
+                {/* ── STEP 1: PATIENT SELECTION / INLINE QUICK-INTAKE ── */}
+                <div className="rounded-xl border border-slate-200/90 bg-slate-50/50 p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className={cn(
+                        'w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0',
+                        selectedPatient ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700'
+                      )}>
+                        {selectedPatient ? '✓' : '1'}
+                      </div>
+                      <span className="text-xs font-bold text-slate-900">المريض</span>
+                    </div>
+
+                    {!selectedPatient && (
+                      <div className="flex items-center bg-slate-200/70 p-0.5 rounded-lg text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() => setPatientMode('existing')}
+                          className={cn(
+                            'px-2.5 py-1 rounded-md transition-all font-semibold',
+                            patientMode === 'existing'
+                              ? 'bg-white text-emerald-950 shadow-2xs font-bold'
+                              : 'text-slate-600 hover:text-slate-900'
+                          )}
+                        >
+                          بحث مسجل
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPatientMode('new')}
+                          className={cn(
+                            'px-2.5 py-1 rounded-md transition-all font-semibold',
+                            patientMode === 'new'
+                              ? 'bg-white text-emerald-950 shadow-2xs font-bold'
+                              : 'text-slate-600 hover:text-slate-900'
+                          )}
+                        >
+                          + مريض جديد
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {selectedPatient ? (
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 p-3 flex items-center justify-between">
+                      <div>
+                        <div className="font-bold text-slate-900 text-xs">{selectedPatient.patientName}</div>
+                        <div className="text-[11px] text-slate-600 font-mono mt-0.5">
+                          {selectedPatient.patientId} {selectedPatient.phone && `· ${selectedPatient.phone}`}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedPatient(null)}
+                        className="text-xs text-slate-500 hover:text-red-600 font-semibold underline"
+                      >
+                        تغيير
+                      </button>
+                    </div>
+                  ) : patientMode === 'existing' ? (
+                    <PatientSearchCombobox
+                      selectedPatient={selectedPatient}
+                      onSelect={(p) => setSelectedPatient(p)}
+                      onCreateNew={() => setPatientMode('new')}
+                      hideLabel
+                      showSelectedBadge={false}
+                      size="sm"
+                    />
+                  ) : (
+                    /* Inline Quick Patient Form */
+                    <div className="space-y-3 pt-1">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label className="text-[11px] font-bold text-slate-700">اسم المريض بالكامل *</label>
+                          <Input
+                            type="text"
+                            value={newPatientName}
+                            onChange={(e) => setNewPatientName(e.target.value)}
+                            placeholder="مثال: أحمد محمود إبراهيم"
+                            className="h-9 text-xs rounded-lg"
+                            dir="rtl"
+                            autoFocus
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between">
+                            <label className="text-[11px] font-bold text-slate-700">رقم الهاتف / واتساب *</label>
+                            {newPatientPhone && (
+                              <span className="text-[10px] text-emerald-600 font-medium">
+                                {newPhoneValidation.carrier}
+                              </span>
+                            )}
+                          </div>
+                          <Input
+                            type="tel"
+                            value={newPatientPhone}
+                            onChange={(e) => setNewPatientPhone(e.target.value)}
+                            placeholder="01012345678"
+                            className="h-9 text-xs font-mono text-right rounded-lg"
+                            dir="ltr"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Gender Selector & Quick Save */}
+                      <div className="flex items-center justify-between gap-3 pt-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-bold text-slate-700">الجنس:</span>
+                          <button
+                            type="button"
+                            onClick={() => setNewPatientSex('Female')}
+                            className={cn(
+                              'px-3 py-1 rounded-lg text-xs font-semibold border transition-all',
+                              newPatientSex === 'Female'
+                                ? 'bg-emerald-50 border-emerald-600 text-emerald-950 font-bold'
+                                : 'bg-white border-slate-200 text-slate-600'
+                            )}
+                          >
+                            أنثى
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setNewPatientSex('Male')}
+                            className={cn(
+                              'px-3 py-1 rounded-lg text-xs font-semibold border transition-all',
+                              newPatientSex === 'Male'
+                                ? 'bg-emerald-50 border-emerald-600 text-emerald-950 font-bold'
+                                : 'bg-white border-slate-200 text-slate-600'
+                            )}
+                          >
+                            ذكر
+                          </button>
+                        </div>
+
+                        <Button
+                          type="button"
+                          onClick={handleCreateInlinePatient}
+                          disabled={!isInlinePatientValid || isCreatingPatient}
+                          className="h-8 px-4 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg"
+                        >
+                          {isCreatingPatient ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <span>حفظ المريض ومتابعة</span>
+                          )}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* ── STEP 2: DOCTOR & CLINICAL SERVICE ── */}
+                <div className={cn(
+                  'rounded-xl border border-slate-200/90 bg-slate-50/50 p-4 space-y-3 transition-opacity',
+                  !selectedPatient && 'opacity-50 pointer-events-none'
+                )}>
+                  <div className="flex items-center gap-2">
+                    <div className={cn(
+                      'w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0',
+                      selectedCatalogItemId ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700'
+                    )}>
+                      {selectedCatalogItemId ? '✓' : '2'}
+                    </div>
+                    <span className="text-xs font-bold text-slate-900">الطبيب والخدمة المطلوبة</span>
+                  </div>
+
+                  {/* Doctor select */}
+                  <div className="relative">
+                    <select
+                      value={practitionerId}
+                      onChange={(e) => setPractitionerId(e.target.value)}
+                      className="w-full h-10 px-3.5 pl-9 rounded-xl bg-white border border-slate-300 text-slate-900 text-xs font-semibold focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-all cursor-pointer appearance-none"
+                    >
+                      {defaults.activePractitioners
+                        .filter((p) => p.active)
+                        .map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name} ({p.specialty})
+                          </option>
+                        ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-slate-500 absolute left-3 top-3 pointer-events-none" />
+                  </div>
+
+                  {/* Category Filter Chips */}
+                  <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setCategoryFilter('all')}
+                      className={cn(
+                        'px-2.5 py-1 text-[11px] rounded-lg font-semibold transition-all',
+                        categoryFilter === 'all'
+                          ? 'bg-slate-900 text-white'
+                          : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                      )}
+                    >
+                      الكل ({practitionerFilteredItems.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCategoryFilter('consultation')}
+                      className={cn(
+                        'px-2.5 py-1 text-[11px] rounded-lg font-semibold transition-all',
+                        categoryFilter === 'consultation'
+                          ? 'bg-slate-900 text-white'
+                          : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                      )}
+                    >
+                      كشوفات ({practitionerFilteredItems.filter((i) => i.service_type === 'consultation').length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCategoryFilter('follow_up')}
+                      className={cn(
+                        'px-2.5 py-1 text-[11px] rounded-lg font-semibold transition-all',
+                        categoryFilter === 'follow_up'
+                          ? 'bg-slate-900 text-white'
+                          : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                      )}
+                    >
+                      متابعات ({practitionerFilteredItems.filter((i) => i.service_type === 'follow_up').length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCategoryFilter('package_session')}
+                      className={cn(
+                        'px-2.5 py-1 text-[11px] rounded-lg font-semibold transition-all',
+                        categoryFilter === 'package_session'
+                          ? 'bg-slate-900 text-white'
+                          : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                      )}
+                    >
+                      باقات ({practitionerFilteredItems.filter((i) => i.service_type === 'package_session').length})
+                    </button>
+                  </div>
+
+                  {/* Service Items Grid */}
+                  {catalogLoading ? (
+                    <div className="h-16 flex items-center justify-center text-xs text-slate-400 gap-2">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" />
+                      <span>جاري تحميل الخدمات...</span>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 max-h-40 overflow-y-auto">
+                      {visibleCatalogItems.map((item) => {
+                        const isSelected = item.id === selectedCatalogItemId;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => setSelectedCatalogItemId(item.id)}
+                            className={cn(
+                              'p-2.5 rounded-xl border text-right transition-all flex items-center justify-between text-xs',
+                              isSelected
+                                ? 'bg-emerald-50 border-emerald-600 ring-2 ring-emerald-500/20 text-emerald-950 font-bold'
+                                : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                            )}
+                          >
+                            <div className="min-w-0 pr-1">
+                              <div className="truncate text-xs font-semibold">{item.item_name}</div>
+                              <div className="text-[10px] text-slate-500 font-mono mt-0.5">
+                                {item.duration_minutes} دقيقة
+                              </div>
+                            </div>
+                            <span className="font-mono font-bold text-emerald-800 text-xs shrink-0">
+                              {item.standard_rate_egp} EGP
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* ── STEP 3: DATE & SLOT PICKER ── */}
+                <div className={cn(
+                  'rounded-xl border border-slate-200/90 bg-slate-50/50 p-4 space-y-3 transition-opacity',
+                  (!selectedPatient || !selectedCatalogItemId) && 'opacity-50 pointer-events-none'
+                )}>
+                  <div className="flex items-center gap-2">
+                    <div className={cn(
+                      'w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0',
+                      selectedSlot ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700'
+                    )}>
+                      {selectedSlot ? '✓' : '3'}
+                    </div>
+                    <span className="text-xs font-bold text-slate-900">تاريخ ووقت الموعد المتاح</span>
+                  </div>
+
+                  <ReceptionSlotGrid
+                    practitionerId={practitionerId}
+                    durationMinutes={selectedItem?.duration_minutes ?? defaults.defaultAppointmentDurationMinutes}
+                    selectedDate={selectedDate}
+                    onDateChange={setSelectedDate}
+                    selectedSlot={selectedSlot}
+                    onSlotSelect={setSelectedSlot}
+                  />
+                </div>
+
+                {/* ── STEP 4: OPTIONAL NOTES ── */}
+                <div className="space-y-1">
+                  <label className="text-[11px] font-semibold text-slate-600">ملاحظات الزيارة (اختياري)</label>
+                  <Input
+                    type="text"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="أي ملاحظات تخص حالة المريض أو تفاصيل الحضور..."
+                    className="h-9 text-xs rounded-lg"
+                    dir="rtl"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Modal Actions Footer */}
+          {!result && (
+            <div className="px-6 py-3.5 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between gap-3 shrink-0">
+              <div className="text-xs">
+                {selectedItem ? (
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-emerald-950 font-mono text-sm">
+                      {selectedItem.standard_rate_egp} EGP
+                    </span>
+                    <span className="text-slate-400">·</span>
+                    <span className="text-slate-600 text-[11px]">
+                      {selectedItem.duration_minutes} دقيقة
+                    </span>
+                  </div>
+                ) : (
+                  <span className="text-slate-400 text-[11px]">* حدد المريض والخدمة والموعد</span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Dialog.Close asChild>
+                  <Button type="button" variant="outline" className="h-9 px-4 text-xs font-semibold rounded-xl">
+                    إلغاء
+                  </Button>
+                </Dialog.Close>
+
+                <Button
+                  type="button"
+                  onClick={handleConfirmBooking}
+                  disabled={!canProceed || isPending}
+                  className={cn(
+                    'h-9 px-6 text-xs font-bold gap-2 rounded-xl transition-all',
+                    canProceed
+                      ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
+                      : 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                  )}
+                >
+                  {isPending ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>جاري التسجيل...</span>
+                    </>
+                  ) : (
+                    <span>تأكيد وتسجيل الحجز</span>
+                  )}
+                </Button>
+              </div>
+            </div>
+          )}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

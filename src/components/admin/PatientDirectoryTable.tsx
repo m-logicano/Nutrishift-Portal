@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useTransition } from 'react';
+import React, { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import {
@@ -11,9 +11,13 @@ import {
   ChevronRight,
   Eye,
   Calendar,
+  CalendarPlus,
   Loader2,
 } from 'lucide-react';
 import type { PatientDoc } from '@/lib/erpnext/types';
+import type { ClinicDefaults } from '@/modules/admin/clinic-settings';
+import type { SelectedPatient } from './PatientSearchCombobox';
+import { QuickAppointmentDialog } from './QuickAppointmentDialog';
 import { Card } from '@/components/ui/card';
 import {
   Table,
@@ -23,7 +27,6 @@ import {
   TableRow,
   TableCell,
 } from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
 interface PatientDirectoryTableProps {
@@ -31,6 +34,7 @@ interface PatientDirectoryTableProps {
   total: number;
   page: number;
   pageSize: number;
+  defaults?: ClinicDefaults;
 }
 
 export function PatientDirectoryTable({
@@ -38,11 +42,16 @@ export function PatientDirectoryTable({
   total,
   page,
   pageSize,
+  defaults,
 }: PatientDirectoryTableProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
+
+  // Quick appointment modal state
+  const [appointmentDialogOpen, setAppointmentDialogOpen] = useState(false);
+  const [patientForAppointment, setPatientForAppointment] = useState<SelectedPatient | null>(null);
 
   const totalPages = Math.ceil(total / pageSize);
   const startCount = total === 0 ? 0 : page * pageSize + 1;
@@ -61,187 +70,279 @@ export function PatientDirectoryTable({
     });
   };
 
+  const handleOpenAppointment = (patient: PatientDoc) => {
+    setPatientForAppointment({
+      patientId: patient.name,
+      patientName: patient.patient_name || patient.name,
+      email: patient.email || '',
+      phone: patient.mobile || '',
+    });
+    setAppointmentDialogOpen(true);
+  };
+
   const getTierBadge = (tier: string) => {
     switch (tier.toLowerCase()) {
       case 'vip':
-        return <Badge variant="gold">VIP (المميز)</Badge>;
+        return (
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-950 border border-amber-400 shadow-2xs">
+            VIP (المميز)
+          </span>
+        );
       case 'elite':
-        return <Badge variant="default">إيليت (Elite)</Badge>;
+        return (
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-950 border border-emerald-400 shadow-2xs">
+            إيليت (Elite)
+          </span>
+        );
       case 'intensive':
-        return <Badge variant="secondary" className="border-purple-200 text-purple-800 bg-purple-50">مكثف</Badge>;
+        return (
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-950 border border-purple-400 shadow-2xs">
+            مكثف
+          </span>
+        );
       case 'starter':
-        return <Badge variant="secondary" className="border-teal-200 text-teal-800 bg-teal-50">ستارتر</Badge>;
+        return (
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-teal-100 text-teal-950 border border-teal-400 shadow-2xs">
+            ستارتر
+          </span>
+        );
       default:
-        return <Badge variant="outline" className="border-slate-200 text-slate-500">مجاني</Badge>;
+        return (
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-800 border border-slate-300 shadow-2xs">
+            مجاني
+          </span>
+        );
     }
   };
 
   return (
-    <Card className="overflow-hidden flex flex-col">
-      {/* Table Content */}
-      <div className="overflow-x-auto min-h-[300px]">
-        {patients.length === 0 ? (
-          <div className="text-center py-16 px-4 space-y-3">
-            <User className="w-12 h-12 text-slate-300 mx-auto" />
-            <h3 className="text-base font-semibold text-slate-800">لا يوجد مرضى مطابقين للبحث</h3>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto">
-              تأكد من صحة رقم الهاتف، البريد، أو كود المريض، أو جرب إزالة الفلاتر النشطة.
-            </p>
+    <>
+      <Card className="overflow-hidden flex flex-col border border-slate-200/90 shadow-xs bg-white rounded-2xl">
+        {/* Table Content */}
+        <div className="overflow-x-auto min-h-[300px]">
+          {patients.length === 0 ? (
+            <div className="text-center py-16 px-4 space-y-3">
+              <div className="w-14 h-14 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400 mx-auto">
+                <User className="w-7 h-7" />
+              </div>
+              <h3 className="text-base font-bold text-slate-900">لا يوجد مرضى مطابقين للبحث</h3>
+              <p className="text-xs text-slate-600 max-w-sm mx-auto leading-relaxed">
+                تأكد من صحة رقم الهاتف، البريد، أو كود المريض، أو جرب إزالة الفلاتر النشطة.
+              </p>
+            </div>
+          ) : (
+            <Table>
+              <TableHeader className="bg-slate-100/90 border-b border-slate-200">
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="text-right py-4 pr-6 pl-4 text-slate-900 font-extrabold text-xs uppercase tracking-wider">
+                    المريض
+                  </TableHead>
+                  <TableHead className="text-right py-4 px-4 text-slate-900 font-extrabold text-xs uppercase tracking-wider">
+                    بيانات التواصل
+                  </TableHead>
+                  <TableHead className="text-right py-4 px-4 text-slate-900 font-extrabold text-xs uppercase tracking-wider">
+                    باقة الاشتراك
+                  </TableHead>
+                  <TableHead className="text-right py-4 px-4 text-slate-900 font-extrabold text-xs uppercase tracking-wider">
+                    الحالة
+                  </TableHead>
+                  <TableHead className="text-right py-4 px-4 text-slate-900 font-extrabold text-xs uppercase tracking-wider">
+                    تاريخ التسجيل
+                  </TableHead>
+                  <TableHead className="text-left py-4 pl-6 pr-4 text-slate-900 font-extrabold text-xs uppercase tracking-wider">
+                    إجراءات
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody className="divide-y divide-slate-100 font-sans">
+                {patients.map((patient) => {
+                  const tier = patient.custom_subscription_tier || 'free';
+                  const isActive = (patient.status || 'Active').toLowerCase() === 'active';
+
+                  return (
+                    <TableRow
+                      key={patient.name}
+                      className="hover:bg-emerald-50/20 transition-colors group cursor-pointer"
+                      onClick={() =>
+                        router.push(`/admin/patients/${encodeURIComponent(patient.name)}`)
+                      }
+                    >
+                      {/* Patient Name & ID */}
+                      <TableCell className="py-4.5 pr-6 pl-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-50 to-teal-100 border border-emerald-200/90 flex items-center justify-center text-emerald-800 font-bold group-hover:from-emerald-600 group-hover:to-teal-700 group-hover:text-white group-hover:border-emerald-600 transition-all shadow-2xs shrink-0">
+                            <User className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <div className="font-bold text-slate-950 group-hover:text-emerald-800 transition text-sm">
+                              {patient.patient_name || patient.name}
+                            </div>
+                            <div className="text-xs text-slate-600 font-mono flex items-center gap-1.5 mt-1">
+                              <span className="bg-slate-100 text-slate-700 font-semibold px-1.5 py-0.5 rounded border border-slate-200 text-[11px]">
+                                {patient.name}
+                              </span>
+                              {patient.sex && <span className="text-slate-600 font-medium">• {patient.sex}</span>}
+                            </div>
+                          </div>
+                        </div>
+                      </TableCell>
+
+                      {/* Contact Info */}
+                      <TableCell className="py-4.5 px-4 text-xs">
+                        <div className="space-y-1.5">
+                          {patient.mobile ? (
+                            <div className="flex items-center gap-1.5 text-slate-900 font-bold font-mono">
+                              <Phone className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                              <span>{patient.mobile}</span>
+                            </div>
+                          ) : (
+                            <span className="text-slate-500 font-medium italic">بدون هاتف</span>
+                          )}
+                          {patient.email ? (
+                            <div className="flex items-center gap-1.5 text-slate-700 font-medium">
+                              <Mail className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                              <span className="truncate max-w-[200px]" title={patient.email}>
+                                {patient.email}
+                              </span>
+                            </div>
+                          ) : null}
+                        </div>
+                      </TableCell>
+
+                      {/* Subscription Tier Badge */}
+                      <TableCell className="py-4.5 px-4">
+                        {getTierBadge(tier)}
+                      </TableCell>
+
+                      {/* Status Badge */}
+                      <TableCell className="py-4.5 px-4">
+                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-bold shadow-2xs">
+                          <span
+                            className={`w-2 h-2 rounded-full ${
+                              isActive ? 'bg-emerald-600 animate-pulse' : 'bg-slate-400'
+                            }`}
+                          />
+                          <span className={isActive ? 'text-emerald-900' : 'text-slate-700'}>
+                            {isActive ? 'نشط' : patient.status || 'معطل'}
+                          </span>
+                        </div>
+                      </TableCell>
+
+                      {/* Creation Date */}
+                      <TableCell className="py-4.5 px-4 text-xs font-mono font-bold text-slate-800">
+                        <div className="flex items-center gap-1.5">
+                          <Calendar className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                          <span>
+                            {patient.creation
+                              ? new Date(patient.creation).toLocaleDateString('ar-EG')
+                              : '—'}
+                          </span>
+                        </div>
+                      </TableCell>
+
+                      {/* Actions: Slightly Larger Icon-Only Buttons with Hover Tooltips */}
+                      <TableCell className="py-4.5 pl-6 pr-4 text-left" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-end gap-2">
+                          {/* 1. Create Appointment Button */}
+                          <div className="relative group/tip">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenAppointment(patient)}
+                              className="w-10 h-10 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-300 hover:border-emerald-600 shadow-2xs transition-all flex items-center justify-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500/20 active:scale-95"
+                              aria-label={`حجز موعد للمريض ${patient.patient_name || patient.name}`}
+                              title="حجز موعد جديد للمريض"
+                            >
+                              <CalendarPlus className="w-5 h-5" />
+                            </button>
+                            {/* Sleek Tooltip on Hover */}
+                            <div className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 hidden group-hover/tip:flex flex-col items-center z-30 transition-all duration-150">
+                              <span className="whitespace-nowrap rounded-lg bg-slate-950 px-2.5 py-1 text-[11px] font-bold text-white shadow-lg">
+                                حجز موعد جديد
+                              </span>
+                              <span className="w-2 h-2 -mt-1 rotate-45 bg-slate-950"></span>
+                            </div>
+                          </div>
+
+                          {/* 2. View Profile Button */}
+                          <div className="relative group/tip">
+                            <Link
+                              href={`/admin/patients/${encodeURIComponent(patient.name)}`}
+                              className="w-10 h-10 rounded-xl bg-slate-100 hover:bg-emerald-600 text-slate-800 hover:text-white border border-slate-300 hover:border-emerald-600 shadow-2xs transition-all flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-emerald-500/20 active:scale-95"
+                              aria-label={`عرض الملف الطبي للمريض ${patient.patient_name || patient.name}`}
+                              title="عرض ملف المريض"
+                            >
+                              <Eye className="w-5 h-5" />
+                            </Link>
+                            {/* Sleek Tooltip on Hover */}
+                            <div className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 hidden group-hover/tip:flex flex-col items-center z-30 transition-all duration-150">
+                              <span className="whitespace-nowrap rounded-lg bg-slate-950 px-2.5 py-1 text-[11px] font-bold text-white shadow-lg">
+                                عرض ملف المريض
+                              </span>
+                              <span className="w-2 h-2 -mt-1 rotate-45 bg-slate-950"></span>
+                            </div>
+                          </div>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </div>
+
+        {/* Pagination Footer */}
+        <div className="border-t border-slate-200 bg-slate-50/90 px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-semibold text-slate-700">
+          <div>
+            عرض <strong className="text-slate-950 font-black">{startCount}</strong> إلى{' '}
+            <strong className="text-slate-950 font-black">{endCount}</strong> من إجمالي{' '}
+            <strong className="text-emerald-800 font-black">{total}</strong> مريض
           </div>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="text-right py-3.5 pr-6 pl-4 text-slate-700 font-semibold text-xs">المريض</TableHead>
-                <TableHead className="text-right py-3.5 px-4 text-slate-700 font-semibold text-xs">بيانات التواصل</TableHead>
-                <TableHead className="text-right py-3.5 px-4 text-slate-700 font-semibold text-xs">باقة الاشتراك</TableHead>
-                <TableHead className="text-right py-3.5 px-4 text-slate-700 font-semibold text-xs">الحالة</TableHead>
-                <TableHead className="text-right py-3.5 px-4 text-slate-700 font-semibold text-xs">تاريخ التسجيل</TableHead>
-                <TableHead className="text-left py-3.5 pl-6 pr-4 text-slate-700 font-semibold text-xs">إجراءات</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody className="divide-y divide-slate-100 font-sans">
-              {patients.map((patient) => {
-                const tier = patient.custom_subscription_tier || 'free';
-                const isActive = (patient.status || 'Active').toLowerCase() === 'active';
 
-                return (
-                  <TableRow
-                    key={patient.name}
-                    className="hover:bg-slate-50/80 transition group cursor-pointer"
-                    onClick={() =>
-                      router.push(`/admin/patients/${encodeURIComponent(patient.name)}`)
-                    }
-                  >
-                    {/* Patient Name & ID */}
-                    <TableCell className="py-4 pr-6 pl-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600 group-hover:bg-emerald-600 group-hover:text-white group-hover:border-emerald-600 transition shadow-xs shrink-0">
-                          <User className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <div className="font-bold text-slate-900 group-hover:text-emerald-700 transition">
-                            {patient.patient_name || patient.name}
-                          </div>
-                          <div className="text-xs text-slate-500 font-mono flex items-center gap-1.5 mt-0.5">
-                            <span>{patient.name}</span>
-                            {patient.sex && <span>• {patient.sex}</span>}
-                          </div>
-                        </div>
-                      </div>
-                    </TableCell>
+          <div className="flex items-center gap-2">
+            {isPending && <Loader2 className="w-4 h-4 text-emerald-600 animate-spin ml-2" />}
 
-                    {/* Contact Info */}
-                    <TableCell className="py-4 px-4 text-xs">
-                      <div className="space-y-1">
-                        {patient.mobile ? (
-                          <div className="flex items-center gap-1.5 text-slate-700 font-mono">
-                            <Phone className="w-3.5 h-3.5 text-emerald-600" />
-                            <span>{patient.mobile}</span>
-                          </div>
-                        ) : (
-                          <span className="text-slate-400">بدون هاتف</span>
-                        )}
-                        {patient.email ? (
-                          <div className="flex items-center gap-1.5 text-slate-500">
-                            <Mail className="w-3.5 h-3.5 text-slate-400" />
-                            <span className="truncate max-w-[180px]">{patient.email}</span>
-                          </div>
-                        ) : null}
-                      </div>
-                    </TableCell>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => goToPage(page - 1)}
+              disabled={page <= 0 || isPending}
+              className="gap-1 text-xs font-bold border-slate-300 text-slate-800 hover:bg-slate-200/80 shadow-2xs"
+            >
+              <ChevronRight className="w-4 h-4" />
+              <span>السابق</span>
+            </Button>
 
-                    {/* Subscription Tier Badge */}
-                    <TableCell className="py-4 px-4">
-                      {getTierBadge(tier)}
-                    </TableCell>
+            <span className="px-2 font-mono font-bold text-slate-900">
+              {page + 1} / {Math.max(1, totalPages)}
+            </span>
 
-                    {/* Status Badge */}
-                    <TableCell className="py-4 px-4">
-                      <div className="flex items-center gap-1.5">
-                        <span
-                          className={`w-2 h-2 rounded-full ${
-                            isActive ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
-                          }`}
-                        />
-                        <span className={`text-xs font-medium ${isActive ? 'text-emerald-700 font-semibold' : 'text-slate-500'}`}>
-                          {isActive ? 'نشط' : patient.status || 'معطل'}
-                        </span>
-                      </div>
-                    </TableCell>
-
-                    {/* Creation Date */}
-                    <TableCell className="py-4 px-4 text-xs text-slate-500">
-                      <div className="flex items-center gap-1.5">
-                        <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                        <span>
-                          {patient.creation
-                            ? new Date(patient.creation).toLocaleDateString('ar-EG')
-                            : '—'}
-                        </span>
-                      </div>
-                    </TableCell>
-
-                    {/* Actions */}
-                    <TableCell className="py-4 pl-6 pr-4 text-left" onClick={(e) => e.stopPropagation()}>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        asChild
-                        className="gap-1.5 text-xs hover:bg-emerald-600 hover:text-white"
-                      >
-                        <Link href={`/admin/patients/${encodeURIComponent(patient.name)}`}>
-                          <span>عرض الملف</span>
-                          <Eye className="w-3.5 h-3.5" />
-                        </Link>
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        )}
-      </div>
-
-      {/* Pagination Footer */}
-      <div className="border-t border-slate-200 bg-slate-50/80 px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-600">
-        <div>
-          عرض <strong className="text-slate-900 font-semibold">{startCount}</strong> إلى{' '}
-          <strong className="text-slate-900 font-semibold">{endCount}</strong> من إجمالي{' '}
-          <strong className="text-emerald-700 font-semibold">{total}</strong> مريض
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => goToPage(page + 1)}
+              disabled={page + 1 >= totalPages || isPending}
+              className="gap-1 text-xs font-bold border-slate-300 text-slate-800 hover:bg-slate-200/80 shadow-2xs"
+            >
+              <span>التالي</span>
+              <ChevronLeft className="w-4 h-4" />
+            </Button>
+          </div>
         </div>
+      </Card>
 
-        <div className="flex items-center gap-2">
-          {isPending && <Loader2 className="w-4 h-4 text-emerald-600 animate-spin ml-2" />}
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => goToPage(page - 1)}
-            disabled={page <= 0 || isPending}
-            className="gap-1 text-xs"
-          >
-            <ChevronRight className="w-4 h-4" />
-            <span>السابق</span>
-          </Button>
-
-          <span className="px-2 font-mono text-slate-700">
-            {page + 1} / {Math.max(1, totalPages)}
-          </span>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => goToPage(page + 1)}
-            disabled={page + 1 >= totalPages || isPending}
-            className="gap-1 text-xs"
-          >
-            <span>التالي</span>
-            <ChevronLeft className="w-4 h-4" />
-          </Button>
-        </div>
-      </div>
-    </Card>
+      {/* Appointment Booking Dialog */}
+      {defaults && (
+        <QuickAppointmentDialog
+          open={appointmentDialogOpen}
+          onOpenChange={setAppointmentDialogOpen}
+          defaults={defaults}
+          initialPatient={patientForAppointment}
+          onAppointmentBooked={() => {
+            router.refresh();
+          }}
+        />
+      )}
+    </>
   );
 }
