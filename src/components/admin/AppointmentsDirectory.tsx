@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useTransition, useMemo } from 'react';
+import React, { useState, useEffect, useTransition, useMemo } from 'react';
 import {
   Calendar,
   Clock,
@@ -18,6 +18,10 @@ import {
   UserCheck,
   UserX,
   Filter,
+  ChevronRight,
+  ChevronLeft,
+  RotateCcw,
+  Sparkles,
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from '@/components/ui/table';
@@ -30,6 +34,7 @@ import { AppointmentStatusBtn } from './AppointmentStatusBtn';
 import { getAppointmentsListAction } from '@/actions/admin';
 import type { TodayAppointmentItem } from '@/modules/admin/appointment-desk';
 import type { ClinicDefaults } from '@/modules/admin/clinic-settings';
+import { PatientSearchCombobox, type SelectedPatient } from '@/components/admin/PatientSearchCombobox';
 
 interface Props {
   initialAppointments: TodayAppointmentItem[];
@@ -44,12 +49,29 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
   const [isPending, startTransition] = useTransition();
   const [appointments, setAppointments] = useState<TodayAppointmentItem[]>(initialAppointments);
   
+  // Synchronize when initialAppointments updates from outside
+  useEffect(() => {
+    setAppointments(initialAppointments);
+  }, [initialAppointments]);
+  
   // Filter States
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedDirPatient, setSelectedDirPatient] = useState<SelectedPatient | null>(null);
   const [datePreset, setDatePreset] = useState<DatePreset>('today');
   const [customDate, setCustomDate] = useState(() => getClinicToday());
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [activeCardFilter, setActiveCardFilter] = useState<StatusFilter | null>('all');
   const [selectedDoctor, setSelectedDoctor] = useState<string>('all');
+
+  const handleCardClick = (status: StatusFilter) => {
+    if (activeCardFilter === status) {
+      setActiveCardFilter(null);
+      setStatusFilter('all');
+    } else {
+      setActiveCardFilter(status);
+      setStatusFilter(status);
+    }
+  };
 
   // Trigger search & filter fetch from server when date changes
   const fetchFilteredAppointments = (date?: string, preset: DatePreset = 'today') => {
@@ -94,6 +116,51 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
     fetchFilteredAppointments(val, 'custom');
   };
 
+  // Step date by offset (+1 for next, -1 for previous)
+  const handleStepDate = (days: number) => {
+    try {
+      const parts = customDate.split('-').map(Number);
+      const d = new Date(parts[0], parts[1] - 1, parts[2]);
+      d.setDate(d.getDate() + days);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      const nextDate = `${y}-${m}-${day}`;
+
+      setCustomDate(nextDate);
+      const todayStr = getClinicToday();
+      if (nextDate === todayStr) {
+        setDatePreset('today');
+        fetchFilteredAppointments(todayStr, 'today');
+      } else {
+        setDatePreset('custom');
+        fetchFilteredAppointments(nextDate, 'custom');
+      }
+    } catch (err) {
+      console.error('[AppointmentsDirectory] Failed to step date:', err);
+    }
+  };
+
+  // Reset all filters
+  const resetAllFilters = () => {
+    setSearchQuery('');
+    setSelectedDirPatient(null);
+    setStatusFilter('all');
+    setActiveCardFilter(null);
+    setSelectedDoctor('all');
+    setDatePreset('today');
+    const todayStr = getClinicToday();
+    setCustomDate(todayStr);
+    fetchFilteredAppointments(todayStr, 'today');
+  };
+
+  const hasActiveFilters =
+    searchQuery.trim() !== '' ||
+    statusFilter !== 'all' ||
+    activeCardFilter !== null ||
+    selectedDoctor !== 'all' ||
+    datePreset !== 'today';
+
   // Client-side filtering for fast interactive search & status filtering
   const filteredAppointments = useMemo(() => {
     return appointments.filter((appt) => {
@@ -136,145 +203,326 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
 
   return (
     <div className="space-y-6">
-      {/* ── Top KPI Bar ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
-        <div className="bg-white rounded-2xl p-4.5 border border-slate-200/90 shadow-2xs flex items-center justify-between">
-          <div className="space-y-1">
-            <div className="text-xs font-semibold text-slate-500 leading-normal">إجمالي المواعيد</div>
-            <div className="text-2xl font-bold font-mono text-slate-900 leading-none">{totalCount}</div>
+      {/* ── Top Interactive KPI Cards Ribbon (5 Cards In One Row, Number Before Text) ── */}
+      <div className="grid grid-cols-5 gap-2 sm:gap-2.5 md:gap-3 w-full">
+        {/* KPI 1: Total Appointments */}
+        <button
+          type="button"
+          onClick={() => handleCardClick('all')}
+          className={cn(
+            'group relative text-right rounded-xl p-2 sm:p-2.5 transition-all duration-200 cursor-pointer overflow-hidden border min-w-0 flex flex-col justify-between',
+            activeCardFilter === 'all'
+              ? 'active-golden-flare bg-gradient-to-b from-amber-50/80 via-white to-white'
+              : 'bg-white hover:bg-slate-50/90 border-slate-200/90 shadow-2xs hover:shadow-xs hover:-translate-y-0.5'
+          )}
+        >
+          <div className="flex items-center justify-between gap-1 w-full">
+            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform shadow-2xs">
+              <CalendarDays className="w-3.5 h-3.5 text-slate-700" />
+            </div>
+            {activeCardFilter === 'all' ? (
+              <span className="inline-flex items-center gap-1 text-[9px] sm:text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-500 text-white shadow-xs shrink-0 ring-1 ring-amber-300">
+                <Sparkles className="w-2 h-2 text-white animate-pulse" />
+                <span>الكل ✓</span>
+              </span>
+            ) : (
+              <span className="text-[9px] sm:text-[10px] font-semibold text-slate-400 bg-slate-100/80 px-1.5 py-0.2 rounded truncate">
+                الكل
+              </span>
+            )}
           </div>
-          <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
-            <CalendarDays className="w-5 h-5" />
+          {/* Number BEFORE Text on the SAME Line with slightly larger typography */}
+          <div className="flex items-baseline gap-2 mt-2 min-w-0">
+            <span className="text-xl sm:text-2xl lg:text-3xl font-black font-mono text-slate-900 leading-none shrink-0">
+              {totalCount}
+            </span>
+            <span className="text-xs sm:text-sm lg:text-[14px] font-extrabold text-slate-800 truncate">
+              إجمالي المواعيد
+            </span>
           </div>
-        </div>
+        </button>
 
-        <div className="bg-emerald-50/70 rounded-2xl p-4.5 border border-emerald-200/80 shadow-2xs flex items-center justify-between">
-          <div className="space-y-1">
-            <div className="text-xs font-semibold text-emerald-800 leading-normal">تم الحضور (بالعيادة)</div>
-            <div className="text-2xl font-bold font-mono text-emerald-950 leading-none">{checkedInCount}</div>
+        {/* KPI 2: Checked In (At Clinic) */}
+        <button
+          type="button"
+          onClick={() => handleCardClick('Checked In')}
+          className={cn(
+            'group relative text-right rounded-xl p-2 sm:p-2.5 transition-all duration-200 cursor-pointer overflow-hidden border min-w-0 flex flex-col justify-between',
+            activeCardFilter === 'Checked In'
+              ? 'active-golden-flare bg-gradient-to-b from-amber-50/80 via-emerald-50/20 to-white'
+              : 'bg-emerald-50/40 hover:bg-emerald-50/70 border-emerald-200/80 shadow-2xs hover:shadow-xs hover:-translate-y-0.5'
+          )}
+        >
+          <div className="flex items-center justify-between gap-1 w-full">
+            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-2xs group-hover:scale-105 transition-transform">
+              <UserCheck className="w-3.5 h-3.5" />
+            </div>
+            {activeCardFilter === 'Checked In' ? (
+              <span className="inline-flex items-center gap-1 text-[9px] sm:text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-500 text-white shadow-xs shrink-0 ring-1 ring-amber-300">
+                <Sparkles className="w-2 h-2 text-white animate-pulse" />
+                <span>نشط ✓</span>
+              </span>
+            ) : (
+              <span className="text-[9px] sm:text-[10px] font-bold font-mono px-1.5 py-0.2 rounded bg-emerald-100/90 text-emerald-800 truncate">
+                {Math.round((checkedInCount / (totalCount || 1)) * 100)}%
+              </span>
+            )}
           </div>
-          <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-            <UserCheck className="w-5 h-5" />
+          {/* Number BEFORE Text on the SAME Line with slightly larger typography */}
+          <div className="flex items-baseline gap-2 mt-2 min-w-0">
+            <span className="text-xl sm:text-2xl lg:text-3xl font-black font-mono text-emerald-950 leading-none shrink-0">
+              {checkedInCount}
+            </span>
+            <span className="text-xs sm:text-sm lg:text-[14px] font-extrabold text-emerald-900 truncate">
+              تم الحضور (بالعيادة)
+            </span>
           </div>
-        </div>
+        </button>
 
-        <div className="bg-amber-50/70 rounded-2xl p-4.5 border border-amber-200/80 shadow-2xs flex items-center justify-between">
-          <div className="space-y-1">
-            <div className="text-xs font-semibold text-amber-800 leading-normal">في الانتظار</div>
-            <div className="text-2xl font-bold font-mono text-amber-950 leading-none">{waitingCount}</div>
+        {/* KPI 3: In Waiting Room */}
+        <button
+          type="button"
+          onClick={() => handleCardClick('Scheduled')}
+          className={cn(
+            'group relative text-right rounded-xl p-2 sm:p-2.5 transition-all duration-200 cursor-pointer overflow-hidden border min-w-0 flex flex-col justify-between',
+            activeCardFilter === 'Scheduled'
+              ? 'active-golden-flare bg-gradient-to-b from-amber-50/80 via-amber-50/20 to-white'
+              : 'bg-amber-50/40 hover:bg-amber-50/70 border-amber-200/80 shadow-2xs hover:shadow-xs hover:-translate-y-0.5'
+          )}
+        >
+          <div className="flex items-center justify-between gap-1 w-full">
+            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-2xs group-hover:scale-105 transition-transform">
+              <Clock className="w-3.5 h-3.5" />
+            </div>
+            {activeCardFilter === 'Scheduled' ? (
+              <span className="inline-flex items-center gap-1 text-[9px] sm:text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-500 text-white shadow-xs shrink-0 ring-1 ring-amber-300">
+                <Sparkles className="w-2 h-2 text-white animate-pulse" />
+                <span>نشط ✓</span>
+              </span>
+            ) : (
+              <span className="text-[9px] sm:text-[10px] font-bold font-mono px-1.5 py-0.2 rounded bg-amber-100/90 text-amber-800 truncate">
+                {waitingCount} متبقي
+              </span>
+            )}
           </div>
-          <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-xs">
-            <Clock className="w-5 h-5" />
+          {/* Number BEFORE Text on the SAME Line with slightly larger typography */}
+          <div className="flex items-baseline gap-2 mt-2 min-w-0">
+            <span className="text-xl sm:text-2xl lg:text-3xl font-black font-mono text-amber-950 leading-none shrink-0">
+              {waitingCount}
+            </span>
+            <span className="text-xs sm:text-sm lg:text-[14px] font-extrabold text-amber-900 truncate">
+              في الانتظار
+            </span>
           </div>
-        </div>
+        </button>
 
-        <div className="bg-blue-50/70 rounded-2xl p-4.5 border border-blue-200/80 shadow-2xs flex items-center justify-between">
-          <div className="space-y-1">
-            <div className="text-xs font-semibold text-blue-800 leading-normal">الكشوفات المكتملة</div>
-            <div className="text-2xl font-bold font-mono text-blue-950 leading-none">{completedCount}</div>
+        {/* KPI 4: Consultations Completed */}
+        <button
+          type="button"
+          onClick={() => handleCardClick('Closed')}
+          className={cn(
+            'group relative text-right rounded-xl p-2 sm:p-2.5 transition-all duration-200 cursor-pointer overflow-hidden border min-w-0 flex flex-col justify-between',
+            activeCardFilter === 'Closed'
+              ? 'active-golden-flare bg-gradient-to-b from-amber-50/80 via-blue-50/20 to-white'
+              : 'bg-blue-50/40 hover:bg-blue-50/70 border-blue-200/80 shadow-2xs hover:shadow-xs hover:-translate-y-0.5'
+          )}
+        >
+          <div className="flex items-center justify-between gap-1 w-full">
+            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-2xs group-hover:scale-105 transition-transform">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+            </div>
+            {activeCardFilter === 'Closed' ? (
+              <span className="inline-flex items-center gap-1 text-[9px] sm:text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-500 text-white shadow-xs shrink-0 ring-1 ring-amber-300">
+                <Sparkles className="w-2 h-2 text-white animate-pulse" />
+                <span>نشط ✓</span>
+              </span>
+            ) : (
+              <span className="text-[9px] sm:text-[10px] font-bold font-mono px-1.5 py-0.2 rounded bg-blue-100/90 text-blue-800 truncate">
+                {Math.round((completedCount / (totalCount || 1)) * 100)}%
+              </span>
+            )}
           </div>
-          <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-            <CheckCircle2 className="w-5 h-5" />
+          {/* Number BEFORE Text on the SAME Line with slightly larger typography */}
+          <div className="flex items-baseline gap-2 mt-2 min-w-0">
+            <span className="text-xl sm:text-2xl lg:text-3xl font-black font-mono text-blue-950 leading-none shrink-0">
+              {completedCount}
+            </span>
+            <span className="text-xs sm:text-sm lg:text-[14px] font-extrabold text-blue-900 truncate">
+              الكشوفات المكتملة
+            </span>
           </div>
-        </div>
+        </button>
 
-        <div className="bg-rose-50/70 rounded-2xl p-4.5 border border-rose-200/80 shadow-2xs flex items-center justify-between col-span-2 sm:col-span-1">
-          <div className="space-y-1">
-            <div className="text-xs font-semibold text-rose-800 leading-normal">غياب / لم يحضر</div>
-            <div className="text-2xl font-bold font-mono text-rose-950 leading-none">{noShowCount}</div>
+        {/* KPI 5: No-Show / Absent */}
+        <button
+          type="button"
+          onClick={() => handleCardClick('No-Show')}
+          className={cn(
+            'group relative text-right rounded-xl p-2 sm:p-2.5 transition-all duration-200 cursor-pointer overflow-hidden border min-w-0 flex flex-col justify-between',
+            activeCardFilter === 'No-Show'
+              ? 'active-golden-flare bg-gradient-to-b from-amber-50/80 via-rose-50/20 to-white'
+              : 'bg-rose-50/40 hover:bg-rose-50/70 border-rose-200/80 shadow-2xs hover:shadow-xs hover:-translate-y-0.5'
+          )}
+        >
+          <div className="flex items-center justify-between gap-1 w-full">
+            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-rose-500 text-white flex items-center justify-center shrink-0 shadow-2xs group-hover:scale-105 transition-transform">
+              <UserX className="w-3.5 h-3.5" />
+            </div>
+            {activeCardFilter === 'No-Show' ? (
+              <span className="inline-flex items-center gap-1 text-[9px] sm:text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-500 text-white shadow-xs shrink-0 ring-1 ring-amber-300">
+                <Sparkles className="w-2 h-2 text-white animate-pulse" />
+                <span>نشط ✓</span>
+              </span>
+            ) : (
+              <span className="text-[9px] sm:text-[10px] font-bold font-mono px-1.5 py-0.2 rounded bg-rose-100/90 text-rose-800 truncate">
+                {noShowCount} حالة
+              </span>
+            )}
           </div>
-          <div className="w-10 h-10 rounded-xl bg-rose-500 text-white flex items-center justify-center shrink-0 shadow-xs">
-            <UserX className="w-5 h-5" />
+          {/* Number BEFORE Text on the SAME Line with slightly larger typography */}
+          <div className="flex items-baseline gap-2 mt-2 min-w-0">
+            <span className="text-xl sm:text-2xl lg:text-3xl font-black font-mono text-rose-950 leading-none shrink-0">
+              {noShowCount}
+            </span>
+            <span className="text-xs sm:text-sm lg:text-[14px] font-extrabold text-rose-900 truncate">
+              غياب / لم يحضر
+            </span>
           </div>
-        </div>
+        </button>
       </div>
 
-      {/* ── Main Filter & Search Control Center ── */}
-      <Card className="bg-white border-slate-200/90 shadow-xs">
-        <CardContent className="p-5 sm:p-6 space-y-4.5">
-          {/* Row 1: Search & Date Chips & Action */}
-          <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3.5">
-            {/* Search Input */}
-            <div className="relative flex-1 min-w-[260px]">
-              <Search className="w-4 h-4 text-slate-400 absolute right-3.5 top-3.5 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="ابحث باسم المريض، كود PAT، أو رقم الهاتف..."
-                className="w-full h-11 pr-11 pl-10 rounded-xl bg-slate-50/80 border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-all font-sans leading-normal"
-              />
-              {searchQuery && (
+      {/* ── Modern Reception Command & Filter Toolbar ── */}
+      <Card className="bg-white border-slate-200/90 shadow-xs overflow-visible relative z-20">
+        <CardContent className="p-4 sm:p-5 space-y-3.5">
+          {/* Row 1: Search, Doctor Select, Date Presets, Stepper, Date Picker, Refresh & Action */}
+          <div className="relative z-30 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+            {/* Search & Doctor Inputs */}
+            <div className="relative z-30 flex flex-1 flex-col sm:flex-row items-stretch sm:items-center gap-2.5 min-w-0">
+              {/* Search Field with Recent 5 Patients on Click */}
+              <div className="relative z-30 flex-1 min-w-[220px]">
+                <PatientSearchCombobox
+                  selectedPatient={selectedDirPatient}
+                  onSelect={(p) => {
+                    setSelectedDirPatient(p);
+                    setSearchQuery(p?.patientName || '');
+                  }}
+                  onQueryChange={(q) => {
+                    setSearchQuery(q);
+                    if (!q) setSelectedDirPatient(null);
+                  }}
+                  onClear={() => {
+                    setSelectedDirPatient(null);
+                    setSearchQuery('');
+                  }}
+                  hideLabel
+                  size="sm"
+                  placeholder="ابحث باسم المريض، كود PAT، أو رقم الهاتف..."
+                  showSelectedBadge={false}
+                  allowCreate={false}
+                />
+              </div>
+
+              {/* Doctor Dropdown */}
+              <div className="relative shrink-0 sm:w-52">
+                <Stethoscope className="w-4 h-4 text-emerald-600 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <select
+                  value={selectedDoctor}
+                  onChange={(e) => setSelectedDoctor(e.target.value)}
+                  className="w-full h-10 pr-9 pl-3 rounded-xl border border-slate-200 bg-slate-50/90 hover:bg-white focus:bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-all cursor-pointer leading-normal"
+                >
+                  <option value="all">جميع الأطباء والمستشارين</option>
+                  {defaults.activePractitioners.map((doc) => (
+                    <option key={doc.id} value={doc.id}>
+                      {doc.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Date Navigator & Actions */}
+            <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap justify-between sm:justify-end">
+              {/* Date Presets Segmented Pills */}
+              <div className="flex items-center bg-slate-100/90 p-1 rounded-xl border border-slate-200/70 shadow-2xs">
                 <button
                   type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="absolute left-3.5 top-3.5 text-slate-400 hover:text-slate-600 transition-colors"
+                  onClick={() => handleDatePreset('today')}
+                  className={cn(
+                    'px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer',
+                    datePreset === 'today'
+                      ? 'bg-white text-emerald-900 shadow-2xs ring-1 ring-slate-200/50'
+                      : 'text-slate-600 hover:text-slate-900'
+                  )}
                 >
-                  <X className="w-4 h-4" />
+                  اليوم
                 </button>
-              )}
-            </div>
+                <button
+                  type="button"
+                  onClick={() => handleDatePreset('tomorrow')}
+                  className={cn(
+                    'px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer',
+                    datePreset === 'tomorrow'
+                      ? 'bg-white text-emerald-900 shadow-2xs ring-1 ring-slate-200/50'
+                      : 'text-slate-600 hover:text-slate-900'
+                  )}
+                >
+                  غداً
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDatePreset('week')}
+                  className={cn(
+                    'px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer',
+                    datePreset === 'week'
+                      ? 'bg-white text-emerald-900 shadow-2xs ring-1 ring-slate-200/50'
+                      : 'text-slate-600 hover:text-slate-900'
+                  )}
+                >
+                  الأسبوع
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDatePreset('all')}
+                  className={cn(
+                    'px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer',
+                    datePreset === 'all'
+                      ? 'bg-white text-emerald-900 shadow-2xs ring-1 ring-slate-200/50'
+                      : 'text-slate-600 hover:text-slate-900'
+                  )}
+                >
+                  الكل
+                </button>
+              </div>
 
-            {/* Date Preset Buttons */}
-            <div className="flex items-center gap-1.5 flex-wrap bg-slate-100/80 p-1.5 rounded-xl border border-slate-200/60">
-              <button
-                type="button"
-                onClick={() => handleDatePreset('today')}
-                className={cn(
-                  'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all leading-normal',
-                  datePreset === 'today'
-                    ? 'bg-white text-emerald-800 shadow-2xs font-bold'
-                    : 'text-slate-600 hover:text-slate-900'
-                )}
-              >
-                اليوم
-              </button>
-              <button
-                type="button"
-                onClick={() => handleDatePreset('tomorrow')}
-                className={cn(
-                  'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all leading-normal',
-                  datePreset === 'tomorrow'
-                    ? 'bg-white text-emerald-800 shadow-2xs font-bold'
-                    : 'text-slate-600 hover:text-slate-900'
-                )}
-              >
-                غداً
-              </button>
-              <button
-                type="button"
-                onClick={() => handleDatePreset('week')}
-                className={cn(
-                  'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all leading-normal',
-                  datePreset === 'week'
-                    ? 'bg-white text-emerald-800 shadow-2xs font-bold'
-                    : 'text-slate-600 hover:text-slate-900'
-                )}
-              >
-                هذا الأسبوع
-              </button>
-              <button
-                type="button"
-                onClick={() => handleDatePreset('all')}
-                className={cn(
-                  'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all leading-normal',
-                  datePreset === 'all'
-                    ? 'bg-white text-emerald-800 shadow-2xs font-bold'
-                    : 'text-slate-600 hover:text-slate-900'
-                )}
-              >
-                كل التواريخ
-              </button>
-            </div>
+              {/* Day Stepper & Custom Date Input */}
+              <div className="flex items-center gap-0.5 bg-slate-50 border border-slate-200 rounded-xl p-0.5">
+                <button
+                  type="button"
+                  onClick={() => handleStepDate(1)}
+                  className="w-8 h-9 rounded-lg hover:bg-white flex items-center justify-center text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+                  title="اليوم التالي (+1)"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
 
-            {/* Custom Date Input */}
-            <div className="flex items-center gap-2">
-              <input
-                type="date"
-                value={customDate}
-                onChange={handleCustomDateChange}
-                className="h-11 px-3.5 rounded-xl border border-slate-200 bg-white text-xs font-mono text-slate-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-500"
-              />
+                <div className="relative flex items-center px-1">
+                  <input
+                    type="date"
+                    value={customDate}
+                    onChange={handleCustomDateChange}
+                    className="h-8 w-[118px] bg-transparent text-xs font-mono font-bold text-slate-800 focus:outline-none cursor-pointer text-center"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => handleStepDate(-1)}
+                  className="w-8 h-9 rounded-lg hover:bg-white flex items-center justify-center text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+                  title="اليوم السابق (-1)"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+              </div>
 
               {/* Refresh Button */}
               <Button
@@ -282,11 +530,11 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                 size="sm"
                 onClick={() => fetchFilteredAppointments(customDate, datePreset)}
                 disabled={isPending}
-                className="h-11 px-3.5 rounded-xl text-slate-700 gap-2 font-medium"
-                title="تحديث القائمة"
+                className="h-10 px-3 rounded-xl border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold gap-1.5 shadow-2xs cursor-pointer shrink-0"
+                title="تحديث البيانات"
               >
-                <RefreshCw className={cn('w-4 h-4', isPending && 'animate-spin text-emerald-600')} />
-                <span className="hidden sm:inline text-xs leading-normal">تحديث</span>
+                <RefreshCw className={cn('w-4 h-4 text-emerald-600', isPending && 'animate-spin')} />
+                <span className="hidden xl:inline text-xs">تحديث</span>
               </Button>
 
               {/* New Appointment CTA */}
@@ -295,61 +543,80 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                   variant="default"
                   size="sm"
                   onClick={onBookNewClick}
-                  className="h-11 px-4.5 rounded-xl text-xs font-bold gap-2 shadow-xs transition-all"
+                  className="h-10 px-3.5 rounded-xl text-xs font-bold gap-1.5 shadow-xs bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer shrink-0"
                 >
                   <Plus className="w-4 h-4" />
-                  <span className="leading-normal">حجز موعد جديد</span>
+                  <span>حجز موعد</span>
                 </Button>
               )}
             </div>
           </div>
 
-          {/* Row 2: Status Chips & Doctor Dropdown */}
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pt-4.5 border-t border-slate-100">
-            {/* Status Filter Tabs */}
-            <div className="flex items-center gap-2.5 flex-wrap text-xs">
-              <span className="text-slate-600 font-bold text-xs ms-1">الحالة:</span>
+          {/* Row 2: Status Filter Chips & Active Filters Summary */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
+            {/* Quick Status Filter Chips */}
+            <div className="flex items-center gap-1.5 flex-wrap text-xs">
+              <span className="text-slate-500 font-bold text-xs ms-1 flex items-center gap-1">
+                <Filter className="w-3.5 h-3.5 text-slate-400" />
+                <span>الحالة:</span>
+              </span>
               {(
                 [
-                  { key: 'all', label: 'الكل' },
-                  { key: 'Scheduled', label: 'في الانتظار' },
-                  { key: 'Checked In', label: 'تم الحضور' },
-                  { key: 'Closed', label: 'مكتمل' },
-                  { key: 'No-Show', label: 'لم يحضر' },
-                  { key: 'Cancelled', label: 'ملغي' },
+                  { key: 'all', label: 'الكل', count: totalCount },
+                  { key: 'Scheduled', label: 'في الانتظار', count: waitingCount },
+                  { key: 'Checked In', label: 'تم الحضور', count: checkedInCount },
+                  { key: 'Closed', label: 'مكتمل', count: completedCount },
+                  { key: 'No-Show', label: 'لم يحضر', count: noShowCount },
+                  { key: 'Cancelled', label: 'ملغي', count: cancelledCount },
                 ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setStatusFilter(tab.key)}
-                  className={cn(
-                    'px-3 py-1.5 rounded-lg transition-all text-xs font-medium leading-normal',
-                    statusFilter === tab.key
-                      ? 'bg-slate-900 text-white font-bold shadow-2xs'
-                      : 'bg-slate-100/80 text-slate-600 hover:bg-slate-200/80'
-                  )}
-                >
-                  {tab.label}
-                </button>
-              ))}
+              ).map((tab) => {
+                const isSelected = statusFilter === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter(tab.key);
+                      setActiveCardFilter(tab.key === 'all' ? null : tab.key);
+                    }}
+                    className={cn(
+                      'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer',
+                      isSelected
+                        ? 'bg-slate-900 text-white shadow-xs font-bold border border-amber-400/80 ring-1 ring-amber-400/50'
+                        : 'bg-slate-100/80 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900'
+                    )}
+                  >
+                    <span>{tab.label}</span>
+                    <span
+                      className={cn(
+                        'px-1.5 py-0.2 rounded text-[10px] font-mono',
+                        isSelected ? 'bg-amber-400/20 text-amber-300 font-bold border border-amber-400/40' : 'bg-slate-200/80 text-slate-600'
+                      )}
+                    >
+                      {tab.count}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
-            {/* Doctor Filter Select */}
-            <div className="flex items-center gap-2.5 text-xs w-full sm:w-auto">
-              <span className="text-slate-600 font-bold text-xs shrink-0">الطبيب:</span>
-              <select
-                value={selectedDoctor}
-                onChange={(e) => setSelectedDoctor(e.target.value)}
-                className="h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-emerald-600 transition-colors cursor-pointer leading-normal font-medium"
-              >
-                <option value="all">جميع الأطباء والمستشارين</option>
-                {defaults.activePractitioners.map((doc) => (
-                  <option key={doc.id} value={doc.id}>
-                    {doc.name}
-                  </option>
-                ))}
-              </select>
+            {/* Active Filters Clear Button & Live Count */}
+            <div className="flex items-center gap-2 self-end sm:self-auto">
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={resetAllFilters}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100/80 border border-rose-200/60 transition-colors cursor-pointer"
+                  title="إلغاء جميع الفلاتر والبحث"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>إعادة ضبط</span>
+                </button>
+              )}
+
+              <span className="text-xs font-mono font-semibold text-slate-500 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200/60">
+                {filteredAppointments.length} من {totalCount}
+              </span>
             </div>
           </div>
         </CardContent>
