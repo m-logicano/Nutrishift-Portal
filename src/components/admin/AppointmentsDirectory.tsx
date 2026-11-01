@@ -553,7 +553,7 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
           </div>
 
           {/* Row 2: Status Filter Chips & Active Filters Summary */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
+          <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
             {/* Quick Status Filter Chips */}
             <div className="flex items-center gap-1.5 flex-wrap text-xs">
               <span className="text-slate-500 font-bold text-xs ms-1 flex items-center gap-1">

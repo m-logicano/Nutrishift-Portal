@@ -21,13 +21,13 @@ import { DailyShiftCloseoutView } from './DailyShiftCloseoutView';
 import { ReceiptPrintModal } from './ReceiptPrintModal';
 import { IssueRefundDialog } from './IssueRefundDialog';
 import { getFinancialOverviewAction, getSalesInvoicesListAction, getDailyShiftSummaryAction } from '@/actions/admin';
-import type {
-  FinancialOverviewMetrics,
-  SalesInvoiceRecord,
-  ShiftCloseoutSummary,
-  ReceiptData,
+import {
+  type FinancialOverviewMetrics,
+  type SalesInvoiceRecord,
+  type ShiftCloseoutSummary,
+  type ReceiptData,
+  compileReceiptData,
 } from '@/modules/admin/financial-types';
-import { compileReceiptData } from '@/modules/admin/financial';
 
 interface Props {
   initialMetrics: FinancialOverviewMetrics;
