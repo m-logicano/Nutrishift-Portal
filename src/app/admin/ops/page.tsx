@@ -102,7 +102,7 @@ export default async function AdminOpsPage() {
           <CardHeader className="flex flex-row items-center justify-between border-b border-slate-100 pb-3">
             <div className="flex items-center gap-2">
               <Bell className="w-5 h-5 text-emerald-600" />
-              <CardTitle className="text-base text-slate-900">طابور الإشعارات (Notifications)</CardTitle>
+              <CardTitle className="text-base text-slate-900">إرسال الإشعارات (Notifications Queue)</CardTitle>
             </div>
             <Badge variant="default" className="text-xs">
               BullMQ Active
@@ -140,7 +140,7 @@ export default async function AdminOpsPage() {
           <CardHeader className="flex flex-row items-center justify-between border-b border-slate-100 pb-3">
             <div className="flex items-center gap-2">
               <CreditCard className="w-5 h-5 text-amber-600" />
-              <CardTitle className="text-base text-slate-900">طابور معالجة المدفوعات (Payments)</CardTitle>
+              <CardTitle className="text-base text-slate-900">معالجة المدفوعات (Payments Queue)</CardTitle>
             </div>
             <Badge variant="gold" className="text-xs">
               BullMQ Active

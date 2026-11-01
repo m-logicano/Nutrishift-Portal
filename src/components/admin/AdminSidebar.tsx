@@ -14,9 +14,12 @@ import {
   ExternalLink,
   ChevronRight,
   ChevronLeft,
+  BellRing,
+  Receipt,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
+import { cn } from '@/lib/utils';
 
 export interface AdminSidebarProps {
   staffRole?: string;
@@ -101,10 +104,23 @@ export function AdminSidebar({
           color: 'text-teal-600',
         },
         {
+          href: '/admin/queue',
+          label: 'شاشة انتظار المرضى',
+          icon: BellRing,
+          color: 'text-amber-600',
+          badge: 'مباشر',
+        },
+        {
           href: '/admin/patients',
           label: 'سجل المرضى والمشتركين',
           icon: Users,
           color: 'text-emerald-700',
+        },
+        {
+          href: '/admin/financial',
+          label: 'الشؤون المالية والخزينة',
+          icon: Receipt,
+          color: 'text-purple-600',
         },
       ],
     },
@@ -140,7 +156,7 @@ export function AdminSidebar({
           : []),
         {
           href: '/admin/ops',
-          label: 'حالة الطوابير والخوادم',
+          label: 'حالة العمليات والخوادم',
           icon: Activity,
           color: 'text-cyan-600',
           badge: 'نشط',
@@ -301,7 +317,10 @@ export function AdminSidebar({
                     {!isCollapsed && item.badge && (
                       <Badge
                         variant={item.badge === 'مدير' ? 'gold' : 'default'}
-                        className="text-[10px] px-2 py-0.5 font-bold shrink-0 mr-auto"
+                        className={cn(
+                          'text-[10px] px-2 py-0.5 font-bold shrink-0 mr-auto',
+                          item.badge === 'مباشر' && 'bg-amber-100 text-amber-800 border-amber-300'
+                        )}
                       >
                         {item.badge}
                       </Badge>

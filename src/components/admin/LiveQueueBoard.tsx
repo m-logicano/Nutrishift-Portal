@@ -1,0 +1,1122 @@
+'use client';
+
+import React, { useState, useTransition, useMemo, useCallback } from 'react';
+import Link from 'next/link';
+import {
+  Stethoscope,
+  Clock,
+  CheckCircle2,
+  UserX,
+  Users,
+  RefreshCw,
+  BellRing,
+  Loader2,
+  ListOrdered,
+  CalendarCheck2,
+  Building2,
+  Sparkles,
+  Search,
+  X,
+  RotateCcw,
+  CalendarDays,
+  UserCheck,
+  ArrowRight,
+  ArrowDownToLine,
+  UserPlus,
+  AlertCircle,
+} from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import * as Dialog from '@radix-ui/react-dialog';
+import { cn } from '@/lib/utils';
+import { getClinicToday } from '@/lib/timezone';
+import { updateAppointmentStatusAction, getAppointmentsListAction } from '@/actions/admin';
+import type { TodayAppointmentItem } from '@/modules/admin/appointment-desk';
+import type { PractitionerConfig, ClinicDefaults } from '@/modules/admin/clinic-settings';
+import { PatientSearchCombobox, type SelectedPatient } from '@/components/admin/PatientSearchCombobox';
+
+interface Props {
+  initialAppointments: TodayAppointmentItem[];
+  activePractitioners: PractitionerConfig[];
+  defaults?: ClinicDefaults;
+}
+
+// ─── Compact Patient Queue Card ───────────────────────────────────────────────
+
+interface QueueCardProps {
+  appt: TodayAppointmentItem;
+  rank: number;
+  isFirst: boolean;
+  onAdmit: (id: string) => void;
+  onFinish: (id: string) => void;
+  onNoShow: (id: string) => void;
+  isPending: boolean;
+  actionTarget: string | null;
+}
+
+function QueueCard({
+  appt,
+  rank,
+  isFirst,
+  onAdmit,
+  onFinish,
+  onNoShow,
+  isPending,
+  actionTarget,
+}: QueueCardProps) {
+  const isActing = isPending && actionTarget === appt.id;
+  const isWaiting = appt.status === 'Scheduled' || appt.status === 'Open';
+  const isCheckedIn = appt.status === 'Checked In';
+
+  return (
+    <div
+      className={cn(
+        'group relative rounded-xl border p-3 transition-all duration-200 overflow-hidden',
+        isFirst && isWaiting
+          ? 'bg-amber-50/70 border-amber-300 ring-2 ring-amber-300/50 shadow-2xs'
+          : isCheckedIn
+          ? 'bg-emerald-50/70 border-emerald-300 ring-2 ring-emerald-300/50 shadow-2xs'
+          : 'bg-white hover:bg-slate-50/80 border-slate-200/90 shadow-2xs'
+      )}
+    >
+      {/* Top Banner for Up Next or In Exam */}
+      {isFirst && isWaiting && (
+        <div className="flex items-center justify-between pb-2 mb-2.5 border-b border-amber-200/70">
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-amber-900 bg-amber-100/90 px-2 py-0.5 rounded-full border border-amber-300/70 shadow-2xs">
+            <BellRing className="w-2.5 h-2.5 text-amber-600 animate-bounce" />
+            <span>الدور القادم الآن (Up Next)</span>
+          </span>
+          <span className="text-[10px] font-semibold text-amber-700 font-mono">جاهز للدخول</span>
+        </div>
+      )}
+
+      {isCheckedIn && (
+        <div className="flex items-center justify-between pb-2 mb-2.5 border-b border-emerald-200/70">
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-emerald-900 bg-emerald-100/90 px-2 py-0.5 rounded-full border border-emerald-300/70 shadow-2xs">
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-600"></span>
+            </span>
+            <span>جلسة كشف نشطة</span>
+          </span>
+          <span className="text-[10px] font-semibold text-emerald-700 font-mono">داخل الغرفة</span>
+        </div>
+      )}
+
+      <div className="flex items-center gap-3">
+        {/* Compact Queue Token */}
+        <div
+          className={cn(
+            'w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center font-mono font-extrabold text-xs sm:text-sm shrink-0 border shadow-2xs',
+            isCheckedIn
+              ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs ring-1 ring-emerald-300'
+              : isFirst && isWaiting
+              ? 'bg-amber-500 text-white border-amber-500 shadow-2xs ring-1 ring-amber-300'
+              : 'bg-slate-100 text-slate-800 border-slate-200'
+          )}
+        >
+          #{rank}
+        </div>
+
+        {/* Patient Details */}
+        <div className="flex-1 min-w-0">
+          <div className="font-bold text-xs sm:text-sm text-slate-900 leading-snug truncate">
+            {appt.patientName}
+          </div>
+          <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+            <span className="text-[10px] font-mono font-semibold text-slate-500 bg-slate-100 px-1.5 py-0.2 rounded">
+              {appt.patientId}
+            </span>
+            {appt.appointmentTime && (
+              <span className="text-[10px] text-slate-600 font-mono flex items-center gap-1">
+                <Clock className="w-2.5 h-2.5 text-slate-400" />
+                <span>{appt.appointmentTime.slice(0, 5)}</span>
+              </span>
+            )}
+            {appt.practitionerName && (
+              <span className="text-[10px] text-emerald-800/90 font-medium truncate max-w-[120px]">
+                د. {appt.practitionerName.replace(/^دكتور\s*|^د\.\s*/, '')}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Action Buttons */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {isWaiting ? (
+            <>
+              <Button
+                size="sm"
+                onClick={() => onAdmit(appt.id)}
+                disabled={isActing}
+                className="h-8 px-2.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs cursor-pointer gap-1"
+                title="إدخال المريض إلى غرفة الكشف"
+              >
+                {isActing ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <UserCheck className="w-3.5 h-3.5" />
+                )}
+                <span>إدخال</span>
+              </Button>
+
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => onNoShow(appt.id)}
+                disabled={isActing}
+                className="h-8 px-2 rounded-lg text-xs font-medium text-rose-600 hover:text-rose-700 hover:bg-rose-50 cursor-pointer"
+                title="تسجيل غياب المريض"
+              >
+                <UserX className="w-3.5 h-3.5" />
+              </Button>
+            </>
+          ) : isCheckedIn ? (
+            <Button
+              size="sm"
+              onClick={() => onFinish(appt.id)}
+              disabled={isActing}
+              className="h-8 px-2.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-2xs cursor-pointer gap-1"
+              title="إنهاء الكشف وتسجيل خروج المريض"
+            >
+              {isActing ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <CheckCircle2 className="w-3.5 h-3.5" />
+              )}
+              <span>إنهاء</span>
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Main Live Queue Board Component ──────────────────────────────────────────
+
+export function LiveQueueBoard({ initialAppointments, activePractitioners, defaults }: Props) {
+  const [appointments, setAppointments] = useState<TodayAppointmentItem[]>(initialAppointments);
+  const [selectedPractitioner, setSelectedPractitioner] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedQueuePatient, setSelectedQueuePatient] = useState<SelectedPatient | null>(null);
+  const [activeFilter, setActiveFilter] = useState<'all' | 'inExam' | 'waiting' | 'completed' | 'noShows' | null>('all');
+  const [completedTab, setCompletedTab] = useState<'completed' | 'noShows' | 'cancelled'>('completed');
+  const [isPending, startTransition] = useTransition();
+  const [actionTarget, setActionTarget] = useState<string | null>(null);
+
+  // Late Arrival Resolution Modal state
+  const [lateArrivalAppt, setLateArrivalAppt] = useState<TodayAppointmentItem | null>(null);
+
+  // ── Refresh ────────────────────────────────────────────────────────────────
+  const refresh = useCallback(() => {
+    startTransition(async () => {
+      const res = await getAppointmentsListAction({ date: getClinicToday() });
+      if (res.success) setAppointments(res.appointments);
+    });
+  }, []);
+
+  // ── Status Action (with optional queue position for late arrival) ────────────
+  const act = useCallback(
+    (
+      id: string,
+      newStatus: 'Checked In' | 'Closed' | 'Cancelled' | 'No-Show' | 'Scheduled',
+      positionInQueue?: number
+    ) => {
+      setActionTarget(id);
+      startTransition(async () => {
+        await updateAppointmentStatusAction(id, newStatus, positionInQueue);
+        // Optimistic local update
+        setAppointments((prev) =>
+          prev.map((a) => {
+            if (a.id === id) {
+              return {
+                ...a,
+                status: newStatus,
+                ...(positionInQueue !== undefined ? { queueSequence: positionInQueue } : {}),
+              };
+            }
+            return a;
+          })
+        );
+        setActionTarget(null);
+        setLateArrivalAppt(null);
+      });
+    },
+    []
+  );
+
+  // ── Derived slices ──────────────────────────────────────────────────────────
+  const filtered = useMemo(() => {
+    return appointments.filter((a) => {
+      // Practitioner filter
+      if (selectedPractitioner !== 'all') {
+        if (
+          a.practitionerId !== selectedPractitioner &&
+          !a.practitionerName.includes(selectedPractitioner)
+        ) {
+          return false;
+        }
+      }
+
+      // Search query
+      if (searchQuery.trim()) {
+        const q = searchQuery.trim().toLowerCase();
+        const matchesName = a.patientName.toLowerCase().includes(q);
+        const matchesId = a.patientId.toLowerCase().includes(q);
+        const matchesApptId = a.id.toLowerCase().includes(q);
+        if (!matchesName && !matchesId && !matchesApptId) return false;
+      }
+
+      return true;
+    });
+  }, [appointments, selectedPractitioner, searchQuery]);
+
+  const inExam = useMemo(() => filtered.filter((a) => a.status === 'Checked In'), [filtered]);
+
+  const waiting = useMemo(
+    () =>
+      filtered
+        .filter((a) => a.status === 'Scheduled' || a.status === 'Open')
+        .sort((a, b) => (a.queueSequence ?? 999) - (b.queueSequence ?? 999)),
+    [filtered]
+  );
+
+  const completed = useMemo(() => filtered.filter((a) => a.status === 'Closed'), [filtered]);
+  const noShows = useMemo(() => filtered.filter((a) => a.status === 'No-Show'), [filtered]);
+  const cancelled = useMemo(() => filtered.filter((a) => a.status === 'Cancelled'), [filtered]);
+
+  const totalToday = filtered.length;
+  const remaining = waiting.length + inExam.length;
+
+  // Maximum sequence currently in waiting or queue
+  const maxQueueSeq = useMemo(() => {
+    return Math.max(0, ...appointments.map((a) => a.queueSequence || 0));
+  }, [appointments]);
+
+  const todayDateFormatted = (() => {
+    try {
+      const todayStr = getClinicToday();
+      const parts = todayStr.split('-').map(Number);
+      const d = new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0);
+      return new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      }).format(d);
+    } catch {
+      return '';
+    }
+  })();
+
+  const handleFilterClick = (filter: 'all' | 'inExam' | 'waiting' | 'completed' | 'noShows') => {
+    setActiveFilter((prev) => {
+      const next = prev === filter ? null : filter;
+      if (next === 'completed') setCompletedTab('completed');
+      if (next === 'noShows') setCompletedTab('noShows');
+      return next;
+    });
+  };
+
+  // ── Render ─────────────────────────────────────────────────────────────────
+  return (
+    <div className="space-y-5">
+      {/* ── Executive Clinical Header ── */}
+      <div className="relative overflow-hidden rounded-2xl border border-slate-200/90 bg-gradient-to-l from-amber-50/40 via-white to-slate-50/60 p-4 sm:p-5 shadow-xs">
+        {/* Ambient background glows */}
+        <div className="absolute -left-10 -top-10 h-32 w-32 rounded-full bg-amber-500/5 blur-2xl pointer-events-none" />
+        <div className="absolute -right-10 -bottom-10 h-32 w-32 rounded-full bg-emerald-500/5 blur-2xl pointer-events-none" />
+
+        {/* Top Status Meta Strip */}
+        <div className="relative flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-slate-100">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Live Queue Pulse Badge */}
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-[11px] font-bold shadow-2xs">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-600"></span>
+              </span>
+              <span>قائمة الانتظار المباشرة (Live Waiting List)</span>
+            </div>
+
+            {/* Branch Badge */}
+            {defaults?.defaultClinicBranch && (
+              <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-slate-200/80 text-slate-700 text-[11px] font-medium shadow-2xs">
+                <Building2 className="w-3 h-3 text-emerald-600" />
+                <span>الفرع: <strong className="font-bold text-slate-900">{defaults.defaultClinicBranch}</strong></span>
+              </div>
+            )}
+
+            {/* Working Hours */}
+            {defaults?.workingHoursStart && defaults?.workingHoursEnd && (
+              <div className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-slate-200/80 text-slate-700 text-[11px] font-medium shadow-2xs">
+                <Clock className="w-3 h-3 text-amber-600" />
+                <span>الدوام: <span className="font-mono text-emerald-800 font-bold">{defaults.workingHoursStart} – {defaults.workingHoursEnd}</span></span>
+              </div>
+            )}
+          </div>
+
+          {/* Today Arabic Date */}
+          {todayDateFormatted && (
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50/70 border border-amber-200/80 text-amber-900 text-[11px] font-semibold shadow-2xs">
+              <CalendarDays className="w-3 h-3 text-amber-700" />
+              <span>{todayDateFormatted}</span>
+            </div>
+          )}
+        </div>
+
+        {/* Title & Quick Controls Row */}
+        <div className="relative pt-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-amber-500 via-amber-600 to-emerald-700 text-white flex items-center justify-center shadow-2xs shrink-0 ring-3 ring-amber-50">
+              <BellRing className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
+                <span>شاشة انتظار المرضى (Customers Waiting List)</span>
+              </h1>
+              <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                متابعة حية للمرضى في غرفة الكشف، صالة الانتظار، والنداء الفوري لفرع{' '}
+                <strong className="text-slate-800 font-semibold">{defaults?.defaultClinicBranch || 'NutriShift Clinic'}</strong>
+              </p>
+            </div>
+          </div>
+
+          {/* Quick Actions & Navigation */}
+          <div className="flex items-center gap-2 self-start md:self-auto flex-wrap">
+            <Button
+              variant="outline"
+              size="sm"
+              asChild
+              className="h-9 px-3 rounded-xl text-xs font-semibold text-slate-700 border-slate-200 bg-white hover:bg-slate-50 gap-1.5 shadow-2xs"
+            >
+              <Link href="/admin/appointments">
+                <CalendarCheck2 className="w-3.5 h-3.5 text-emerald-600" />
+                <span>مكتب الاستقبال</span>
+              </Link>
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={refresh}
+              disabled={isPending}
+              className="h-9 px-3 rounded-xl text-xs font-bold text-slate-700 border-slate-200 bg-white hover:bg-slate-50 gap-1.5 shadow-2xs cursor-pointer"
+              title="تحديث قائمة الانتظار"
+            >
+              <RefreshCw className={cn('w-3.5 h-3.5 text-emerald-600', isPending && 'animate-spin')} />
+              <span>تحديث</span>
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Top Interactive KPI Cards Ribbon (5 Cards In One Row, Label & Number in Same Line) ── */}
+      <div className="grid grid-cols-5 gap-2 sm:gap-2.5 md:gap-3 w-full">
+        {/* KPI 1: Total Queue */}
+        <button
+          type="button"
+          onClick={() => handleFilterClick('all')}
+          className={cn(
+            'group relative text-right rounded-xl p-2 sm:p-2.5 transition-all duration-200 cursor-pointer overflow-hidden border min-w-0 flex flex-col justify-between',
+            activeFilter === 'all'
+              ? 'active-golden-flare bg-gradient-to-b from-amber-50/80 via-white to-white'
+              : 'bg-white hover:bg-slate-50/90 border-slate-200/90 shadow-2xs hover:shadow-xs hover:-translate-y-0.5'
+          )}
+        >
+          <div className="flex items-center justify-between gap-1 w-full">
+            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform shadow-2xs">
+              <CalendarCheck2 className="w-3.5 h-3.5 text-slate-700" />
+            </div>
+            {activeFilter === 'all' ? (
+              <span className="inline-flex items-center gap-1 text-[9px] sm:text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-500 text-white shadow-xs shrink-0 ring-1 ring-amber-300">
+                <Sparkles className="w-2 h-2 text-white animate-pulse" />
+                <span>نشط ✓</span>
+              </span>
+            ) : (
+              <span className="text-[9px] sm:text-[10px] font-semibold text-slate-400 bg-slate-100/80 px-1.5 py-0.2 rounded truncate">
+                اليوم
+              </span>
+            )}
+          </div>
+          {/* Number BEFORE Text on the SAME Line with slightly larger typography */}
+          <div className="flex items-baseline gap-2 mt-2 min-w-0">
+            <span className="text-xl sm:text-2xl lg:text-3xl font-black font-mono text-slate-900 leading-none shrink-0">
+              {totalToday}
+            </span>
+            <span className="text-xs sm:text-sm lg:text-[14px] font-extrabold text-slate-700 truncate">
+              اجمالي المنتظرين
+            </span>
+          </div>
+        </button>
+
+        {/* KPI 2: In Exam Room */}
+        <button
+          type="button"
+          onClick={() => handleFilterClick('inExam')}
+          className={cn(
+            'group relative text-right rounded-xl p-2 sm:p-2.5 transition-all duration-200 cursor-pointer overflow-hidden border min-w-0 flex flex-col justify-between',
+            activeFilter === 'inExam'
+              ? 'active-golden-flare bg-gradient-to-b from-amber-50/80 via-emerald-50/20 to-white'
+              : 'bg-emerald-50/40 hover:bg-emerald-50/70 border-emerald-200/80 shadow-2xs hover:shadow-xs hover:-translate-y-0.5'
+          )}
+        >
+          <div className="flex items-center justify-between gap-1 w-full">
+            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-2xs group-hover:scale-105 transition-transform">
+              <Stethoscope className="w-3.5 h-3.5" />
+            </div>
+            {activeFilter === 'inExam' ? (
+              <span className="inline-flex items-center gap-1 text-[9px] sm:text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-500 text-white shadow-xs shrink-0 ring-1 ring-amber-300">
+                <Sparkles className="w-2 h-2 text-white animate-pulse" />
+                <span>نشط ✓</span>
+              </span>
+            ) : (
+              <span className="text-[9px] sm:text-[10px] font-mono font-bold px-1.5 py-0.2 rounded bg-emerald-100/90 text-emerald-800 truncate">
+                {inExam.length} بالداخل
+              </span>
+            )}
+          </div>
+          {/* Number BEFORE Text on the SAME Line with slightly larger typography */}
+          <div className="flex items-baseline gap-2 mt-2 min-w-0">
+            <span className="text-xl sm:text-2xl lg:text-3xl font-black font-mono text-emerald-950 leading-none shrink-0">
+              {inExam.length}
+            </span>
+            <span className="text-xs sm:text-sm lg:text-[14px] font-extrabold text-emerald-900 truncate">
+              في الكشف الآن
+            </span>
+          </div>
+        </button>
+
+        {/* KPI 3: Waiting Count */}
+        <button
+          type="button"
+          onClick={() => handleFilterClick('waiting')}
+          className={cn(
+            'group relative text-right rounded-xl p-2 sm:p-2.5 transition-all duration-200 cursor-pointer overflow-hidden border min-w-0 flex flex-col justify-between',
+            activeFilter === 'waiting'
+              ? 'active-golden-flare bg-gradient-to-b from-amber-50/80 via-amber-50/20 to-white'
+              : 'bg-amber-50/40 hover:bg-amber-50/70 border-amber-200/80 shadow-2xs hover:shadow-xs hover:-translate-y-0.5'
+          )}
+        >
+          <div className="flex items-center justify-between gap-1 w-full">
+            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-2xs group-hover:scale-105 transition-transform">
+              <Users className="w-3.5 h-3.5" />
+            </div>
+            {activeFilter === 'waiting' ? (
+              <span className="inline-flex items-center gap-1 text-[9px] sm:text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-500 text-white shadow-xs shrink-0 ring-1 ring-amber-300">
+                <Sparkles className="w-2 h-2 text-white animate-pulse" />
+                <span>نشط ✓</span>
+              </span>
+            ) : (
+              <span className="text-[9px] sm:text-[10px] font-mono font-bold px-1.5 py-0.2 rounded bg-amber-100/90 text-amber-800 truncate">
+                {waiting.length} منتظر
+              </span>
+            )}
+          </div>
+          {/* Number BEFORE Text on the SAME Line with slightly larger typography */}
+          <div className="flex items-baseline gap-2 mt-2 min-w-0">
+            <span className="text-xl sm:text-2xl lg:text-3xl font-black font-mono text-amber-950 leading-none shrink-0">
+              {waiting.length}
+            </span>
+            <span className="text-xs sm:text-sm lg:text-[14px] font-extrabold text-amber-900 truncate">
+              عدد المنتظرين
+            </span>
+          </div>
+        </button>
+
+        {/* KPI 4: Completed Consultations */}
+        <button
+          type="button"
+          onClick={() => handleFilterClick('completed')}
+          className={cn(
+            'group relative text-right rounded-xl p-2 sm:p-2.5 transition-all duration-200 cursor-pointer overflow-hidden border min-w-0 flex flex-col justify-between',
+            activeFilter === 'completed'
+              ? 'active-golden-flare bg-gradient-to-b from-amber-50/80 via-blue-50/20 to-white'
+              : 'bg-blue-50/40 hover:bg-blue-50/70 border-blue-200/80 shadow-2xs hover:shadow-xs hover:-translate-y-0.5'
+          )}
+        >
+          <div className="flex items-center justify-between gap-1 w-full">
+            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-2xs group-hover:scale-105 transition-transform">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+            </div>
+            {activeFilter === 'completed' ? (
+              <span className="inline-flex items-center gap-1 text-[9px] sm:text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-500 text-white shadow-xs shrink-0 ring-1 ring-amber-300">
+                <Sparkles className="w-2 h-2 text-white animate-pulse" />
+                <span>نشط ✓</span>
+              </span>
+            ) : (
+              <span className="text-[9px] sm:text-[10px] font-mono font-bold px-1.5 py-0.2 rounded bg-blue-100/90 text-blue-800 truncate">
+                {Math.round((completed.length / (totalToday || 1)) * 100)}%
+              </span>
+            )}
+          </div>
+          {/* Number BEFORE Text on the SAME Line with slightly larger typography */}
+          <div className="flex items-baseline gap-2 mt-2 min-w-0">
+            <span className="text-xl sm:text-2xl lg:text-3xl font-black font-mono text-blue-950 leading-none shrink-0">
+              {completed.length}
+            </span>
+            <span className="text-xs sm:text-sm lg:text-[14px] font-extrabold text-blue-900 truncate">
+              تم الكشف
+            </span>
+          </div>
+        </button>
+
+        {/* KPI 5: Absent / No-Show */}
+        <button
+          type="button"
+          onClick={() => handleFilterClick('noShows')}
+          className={cn(
+            'group relative text-right rounded-xl p-2 sm:p-2.5 transition-all duration-200 cursor-pointer overflow-hidden border min-w-0 flex flex-col justify-between',
+            activeFilter === 'noShows'
+              ? 'active-golden-flare bg-gradient-to-b from-amber-50/80 via-rose-50/20 to-white'
+              : 'bg-rose-50/40 hover:bg-rose-50/70 border-rose-200/80 shadow-2xs hover:shadow-xs hover:-translate-y-0.5'
+          )}
+        >
+          <div className="flex items-center justify-between gap-1 w-full">
+            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-rose-500 text-white flex items-center justify-center shrink-0 shadow-2xs group-hover:scale-105 transition-transform">
+              <UserX className="w-3.5 h-3.5" />
+            </div>
+            {activeFilter === 'noShows' ? (
+              <span className="inline-flex items-center gap-1 text-[9px] sm:text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-500 text-white shadow-xs shrink-0 ring-1 ring-amber-300">
+                <Sparkles className="w-2 h-2 text-white animate-pulse" />
+                <span>نشط ✓</span>
+              </span>
+            ) : (
+              <span className="text-[9px] sm:text-[10px] font-mono font-bold px-1.5 py-0.2 rounded bg-rose-100/90 text-rose-800 truncate">
+                {noShows.length} حالة
+              </span>
+            )}
+          </div>
+          {/* Number BEFORE Text on the SAME Line with slightly larger typography */}
+          <div className="flex items-baseline gap-2 mt-2 min-w-0">
+            <span className="text-xl sm:text-2xl lg:text-3xl font-black font-mono text-rose-950 leading-none shrink-0">
+              {noShows.length}
+            </span>
+            <span className="text-xs sm:text-sm lg:text-[14px] font-extrabold text-rose-900 truncate">
+              الغياب (لم يحضروا)
+            </span>
+          </div>
+        </button>
+      </div>
+
+      {/* ── Compact Search & Filter Bar ── */}
+      <div className="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+        <div className="flex flex-1 flex-col sm:flex-row items-stretch sm:items-center gap-2 min-w-0">
+          {/* Quick Search with Recent 5 Patients on Click */}
+          <div className="flex-1 min-w-[220px]">
+            <PatientSearchCombobox
+              selectedPatient={selectedQueuePatient}
+              onSelect={(p) => {
+                setSelectedQueuePatient(p);
+                setSearchQuery(p?.patientName || '');
+              }}
+              onQueryChange={(q) => {
+                setSearchQuery(q);
+                if (!q) setSelectedQueuePatient(null);
+              }}
+              onClear={() => {
+                setSelectedQueuePatient(null);
+                setSearchQuery('');
+              }}
+              hideLabel
+              size="sm"
+              placeholder="ابحث باسم المريض في قائمة الانتظار أو كود PAT..."
+              showSelectedBadge={false}
+              allowCreate={false}
+            />
+          </div>
+
+          {/* Practitioner Filter */}
+          {activePractitioners.length > 1 && (
+            <div className="relative shrink-0 sm:w-48">
+              <Stethoscope className="w-3.5 h-3.5 text-emerald-600 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <select
+                value={selectedPractitioner}
+                onChange={(e) => setSelectedPractitioner(e.target.value)}
+                className="w-full h-9 pr-8 pl-3 rounded-lg border border-slate-200 bg-slate-50/90 hover:bg-white focus:bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-emerald-600 transition-all cursor-pointer appearance-none"
+              >
+                <option value="all">جميع الأطباء المناوبين</option>
+                {activePractitioners.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+
+        {/* Reset & Remaining Counter */}
+        <div className="flex items-center gap-2 self-end sm:self-auto flex-wrap">
+          {(activeFilter !== null || searchQuery.trim() !== '' || selectedPractitioner !== 'all') && (
+            <button
+              type="button"
+              onClick={() => {
+                setActiveFilter(null);
+                setSearchQuery('');
+                setSelectedQueuePatient(null);
+                setSelectedPractitioner('all');
+              }}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100/80 border border-rose-200/60 transition-colors cursor-pointer"
+              title="إعادة ضبط الفلاتر"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>إعادة ضبط</span>
+            </button>
+          )}
+
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 bg-slate-100/90 px-2.5 py-1 rounded-lg border border-slate-200/80">
+            <ListOrdered className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+            <span>
+              متبقٍ في الانتظار:{' '}
+              <strong className="font-mono text-slate-900 font-bold">{remaining}</strong>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Vertically Stacked Queue Sections (Below Each Other) ── */}
+      <div className="flex flex-col gap-4 sm:gap-5 w-full">
+        {/* ── Member 1: Currently In Exam (غرفة الكشف الطبي) ── */}
+        <div
+          className={cn(
+            'rounded-2xl border bg-white shadow-xs overflow-hidden flex flex-col transition-all duration-200',
+            activeFilter === 'inExam'
+              ? 'border-emerald-400 ring-2 ring-emerald-300/60 shadow-md'
+              : 'border-slate-200/90'
+          )}
+        >
+          {/* Integrated Clinical Header Bar */}
+          <div className="bg-gradient-to-l from-emerald-50/70 via-slate-50/50 to-white px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="relative flex h-2.5 w-2.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-600"></span>
+              </span>
+              <div className="w-6 h-6 rounded-md bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+                <Stethoscope className="w-3.5 h-3.5" />
+              </div>
+              <h2 className="text-xs sm:text-sm font-extrabold text-slate-900">
+                في الكشف الطبي الآن
+              </h2>
+            </div>
+            <Badge
+              variant="outline"
+              className="text-xs font-mono font-bold bg-emerald-100/80 text-emerald-900 border-emerald-300 shadow-2xs"
+            >
+              {inExam.length}
+            </Badge>
+          </div>
+
+          {/* Cards Container */}
+          <div className="p-3 sm:p-4 bg-slate-50/25 flex-1">
+            {inExam.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-200 bg-white/70 p-6 text-center flex flex-col items-center justify-center space-y-2">
+                <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-1">
+                  <Stethoscope className="w-5 h-5" />
+                </div>
+                <h3 className="text-xs font-bold text-slate-700">لا يوجد مريض مع الطبيب حالياً</h3>
+                <p className="text-[11px] text-slate-400 max-w-[240px] mx-auto leading-relaxed">
+                  اضغط على زر &quot;إدخال&quot; أمام المريض التالي في قائمة الانتظار أدناه.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                {inExam.map((appt, idx) => (
+                  <QueueCard
+                    key={appt.id}
+                    appt={appt}
+                    rank={appt.queueSequence ?? idx + 1}
+                    isFirst={false}
+                    onAdmit={(id) => act(id, 'Checked In')}
+                    onFinish={(id) => act(id, 'Closed')}
+                    onNoShow={(id) => act(id, 'No-Show')}
+                    isPending={isPending}
+                    actionTarget={actionTarget}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* ── Member 2: Waiting List (قائمة الانتظار - Customers Waiting List) ── */}
+        <div
+          className={cn(
+            'rounded-2xl border bg-white shadow-xs overflow-hidden flex flex-col transition-all duration-200',
+            activeFilter === 'waiting'
+              ? 'border-amber-400 ring-2 ring-amber-300/60 shadow-md'
+              : 'border-slate-200/90'
+          )}
+        >
+          {/* Integrated Waiting Header Bar */}
+          <div className="bg-gradient-to-l from-amber-50/70 via-slate-50/50 to-white px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0" />
+              <div className="w-6 h-6 rounded-md bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+                <Users className="w-3.5 h-3.5" />
+              </div>
+              <h2 className="text-xs sm:text-sm font-extrabold text-slate-900">
+                قائمة الانتظار (Customers Waiting List)
+              </h2>
+            </div>
+            <Badge
+              variant="outline"
+              className="text-xs font-mono font-bold bg-amber-100/80 text-amber-900 border-amber-300 shadow-2xs"
+            >
+              {waiting.length}
+            </Badge>
+          </div>
+
+          {/* Cards Container */}
+          <div className="p-3 sm:p-4 bg-slate-50/25 flex-1">
+            {waiting.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-200 bg-white/70 p-6 text-center flex flex-col items-center justify-center space-y-2">
+                <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-1">
+                  <Users className="w-5 h-5" />
+                </div>
+                <h3 className="text-xs font-bold text-slate-700">قائمة الانتظار فارغة</h3>
+                <p className="text-[11px] text-slate-400 max-w-[240px] mx-auto leading-relaxed">
+                  جميع المرضى تم إدخالهم أو انتهت مواعيدهم لليوم.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                {waiting.map((appt, idx) => (
+                  <QueueCard
+                    key={appt.id}
+                    appt={appt}
+                    rank={appt.queueSequence ?? idx + 1}
+                    isFirst={idx === 0}
+                    onAdmit={(id) => act(id, 'Checked In')}
+                    onFinish={(id) => act(id, 'Closed')}
+                    onNoShow={(id) => act(id, 'No-Show')}
+                    isPending={isPending}
+                    actionTarget={actionTarget}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* ── Member 3: Archive (سجل الحالات اليوم: تم الكشف / الغياب) ── */}
+        <div
+          className={cn(
+            'rounded-2xl border bg-white shadow-xs overflow-hidden flex flex-col transition-all duration-200',
+            activeFilter === 'completed' || activeFilter === 'noShows'
+              ? 'border-blue-400 ring-2 ring-blue-300/60 shadow-md'
+              : 'border-slate-200/90'
+          )}
+        >
+          {/* Integrated Sub-Tabs Header Bar */}
+          <div className="bg-gradient-to-l from-slate-100/70 via-slate-50/50 to-white px-3 sm:px-4 py-2.5 border-b border-slate-100 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1 bg-slate-100/90 p-1 rounded-xl border border-slate-200/70 shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setCompletedTab('completed')}
+                className={cn(
+                  'flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer',
+                  completedTab === 'completed'
+                    ? 'bg-white text-blue-900 shadow-2xs ring-1 ring-slate-200/60'
+                    : 'text-slate-600 hover:text-slate-900'
+                )}
+              >
+                <span>تم الكشف</span>
+                <span className="font-mono text-[10px] px-1.5 py-0.2 rounded-md bg-blue-100 text-blue-800">
+                  {completed.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setCompletedTab('noShows')}
+                className={cn(
+                  'flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer',
+                  completedTab === 'noShows'
+                    ? 'bg-white text-rose-900 shadow-2xs ring-1 ring-slate-200/60'
+                    : 'text-slate-600 hover:text-slate-900'
+                )}
+              >
+                <span>لم يحضروا</span>
+                <span className="font-mono text-[10px] px-1.5 py-0.2 rounded-md bg-rose-100 text-rose-800">
+                  {noShows.length}
+                </span>
+              </button>
+
+              {cancelled.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setCompletedTab('cancelled')}
+                  className={cn(
+                    'flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer',
+                    completedTab === 'cancelled'
+                      ? 'bg-white text-slate-900 shadow-2xs ring-1 ring-slate-200/60'
+                      : 'text-slate-600 hover:text-slate-900'
+                  )}
+                >
+                  <span>ملغي</span>
+                  <span className="font-mono text-[10px] px-1.5 py-0.2 rounded-md bg-slate-200 text-slate-700">
+                    {cancelled.length}
+                  </span>
+                </button>
+              )}
+            </div>
+
+            <Badge variant="outline" className="text-[11px] font-medium text-slate-500 bg-white shadow-2xs">
+              سجل اليوم
+            </Badge>
+          </div>
+
+          {/* Cards Container */}
+          <div className="p-3 sm:p-4 bg-slate-50/25 flex-1">
+            {/* Tab 1: Completed Consultations */}
+            {completedTab === 'completed' && (
+              <>
+                {completed.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-slate-200 bg-white/70 p-6 text-center flex flex-col items-center justify-center space-y-2">
+                    <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-1">
+                      <CheckCircle2 className="w-5 h-5" />
+                    </div>
+                    <h3 className="text-xs font-bold text-slate-700">لا توجد كشوفات مكتملة بعد</h3>
+                    <p className="text-[11px] text-slate-400 max-w-[240px] mx-auto leading-relaxed">
+                      عند إنهاء الكشف مع أي مريض ستظهر بياناته وسجل مغادرته هنا.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                    {completed.map((appt, idx) => (
+                      <div
+                        key={appt.id}
+                        className="rounded-xl border border-blue-100 bg-white hover:bg-blue-50/40 p-2.5 flex items-center gap-2.5 transition-colors shadow-2xs"
+                      >
+                        <span className="w-8 h-8 rounded-lg bg-blue-50 text-blue-800 font-mono font-bold text-xs flex items-center justify-center shrink-0 border border-blue-200">
+                          #{appt.queueSequence ?? idx + 1}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="font-bold text-xs text-slate-900 truncate">
+                            {appt.patientName}
+                          </div>
+                          <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-slate-500 font-mono">
+                            <span>{appt.patientId}</span>
+                            {appt.appointmentTime && <span>· {appt.appointmentTime.slice(0, 5)}</span>}
+                          </div>
+                        </div>
+                        <div className="w-6 h-6 rounded-md bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 shadow-2xs">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* Tab 2: Absent / No-Show with Late Arrival Re-entry flow */}
+            {completedTab === 'noShows' && (
+              <>
+                {noShows.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-slate-200 bg-white/70 p-6 text-center flex flex-col items-center justify-center space-y-2">
+                    <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-1">
+                      <UserX className="w-5 h-5" />
+                    </div>
+                    <h3 className="text-xs font-bold text-slate-700">لا توجد حالات غياب</h3>
+                    <p className="text-[11px] text-slate-400 max-w-[240px] mx-auto leading-relaxed">
+                      سجل الحضور ممتاز اليوم، لم يتم تسجيل أي حالة غياب.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                    {noShows.map((appt, idx) => (
+                      <div
+                        key={appt.id}
+                        className="group rounded-xl border border-rose-200 bg-white hover:bg-rose-50/30 p-2.5 flex items-center gap-2.5 transition-colors shadow-2xs"
+                      >
+                        <span className="w-8 h-8 rounded-lg bg-rose-50 text-rose-800 font-mono font-bold text-xs flex items-center justify-center shrink-0 border border-rose-200">
+                          #{appt.queueSequence ?? idx + 1}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="font-bold text-xs text-slate-900 truncate">
+                            {appt.patientName}
+                          </div>
+                          <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-slate-500 font-mono">
+                            <span>{appt.patientId}</span>
+                            <span className="text-rose-600 font-bold">· لم يحضر</span>
+                          </div>
+                        </div>
+
+                        {/* Trigger Late Arrival Re-entry Modal */}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setLateArrivalAppt(appt)}
+                          disabled={isPending}
+                          className="h-7 px-2.5 rounded-lg text-[11px] font-bold text-amber-900 border-amber-300 bg-amber-50 hover:bg-amber-100 shrink-0 gap-1 cursor-pointer shadow-2xs"
+                          title="حضر المريض متأخراً — خيارات إعادته لقائمة الانتظار"
+                        >
+                          <UserPlus className="w-3 h-3 text-amber-700" />
+                          <span>حضر الآن</span>
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* Tab 3: Cancelled Appointments */}
+            {completedTab === 'cancelled' && (
+              <>
+                {cancelled.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-slate-200 bg-white/70 p-6 text-center flex flex-col items-center justify-center space-y-2">
+                    <h3 className="text-xs font-bold text-slate-700">لا توجد حجوزات ملغاة</h3>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                    {cancelled.map((appt, idx) => (
+                      <div
+                        key={appt.id}
+                        className="rounded-xl border border-slate-200 bg-white p-2.5 flex items-center gap-2.5 shadow-2xs"
+                      >
+                        <span className="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 font-mono font-bold text-xs flex items-center justify-center shrink-0">
+                          #{appt.queueSequence ?? idx + 1}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="font-semibold text-xs text-slate-600 truncate line-through">
+                            {appt.patientName}
+                          </div>
+                          <div className="text-[10px] text-slate-400 font-mono">{appt.patientId} · ملغي</div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* ── Late Arrival Re-Entry Dialog (خيار إعادة المريض المتأخر لقائمة الانتظار) ── */}
+      <Dialog.Root
+        open={Boolean(lateArrivalAppt)}
+        onOpenChange={(isOpen: boolean) => {
+          if (!isOpen) setLateArrivalAppt(null);
+        }}
+      >
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-50 transition-opacity" />
+          <Dialog.Content
+            className="fixed left-[50%] top-[50%] z-50 translate-x-[-50%] translate-y-[-50%] w-full max-w-md p-5 rounded-2xl bg-white shadow-2xl border border-slate-200/90 duration-200 outline-none"
+            dir="rtl"
+          >
+            <div className="text-right space-y-1">
+              <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center mb-1">
+                <UserPlus className="w-5 h-5" />
+              </div>
+              <Dialog.Title className="text-base font-extrabold text-slate-900">
+                إعادة المريض إلى قائمة الانتظار
+              </Dialog.Title>
+              <Dialog.Description className="text-xs text-slate-500">
+                حضر المريض بعد تسجيله كـ &quot;لم يحضر&quot;. اختر طريقة إعادة إدراجه في قائمة انتظار اليوم:
+              </Dialog.Description>
+            </div>
+
+            {lateArrivalAppt && (
+              <div className="space-y-4 pt-3">
+                {/* Patient info recap box */}
+                <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3 space-y-1 text-right">
+                  <div className="font-bold text-sm text-slate-900">
+                    {lateArrivalAppt.patientName}
+                  </div>
+                  <div className="flex items-center gap-2 text-xs text-slate-500 font-mono">
+                    <span>{lateArrivalAppt.patientId}</span>
+                    {lateArrivalAppt.appointmentTime && (
+                      <span>· الموعد الأصلي: {lateArrivalAppt.appointmentTime.slice(0, 5)}</span>
+                    )}
+                    {lateArrivalAppt.queueSequence && (
+                      <span className="text-amber-700 font-bold">· الترتيب السابق: #{lateArrivalAppt.queueSequence}</span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Resolution Option 1: Retain Original Slot */}
+                <button
+                  type="button"
+                  onClick={() => act(lateArrivalAppt.id, 'Scheduled')}
+                  disabled={isPending}
+                  className="w-full text-right p-3 rounded-xl border border-slate-200 hover:border-amber-400 hover:bg-amber-50/40 transition-all cursor-pointer flex items-start gap-3 group"
+                >
+                  <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center shrink-0 group-hover:bg-amber-500 group-hover:text-white transition-colors">
+                    <ArrowRight className="w-4 h-4" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-bold text-xs sm:text-sm text-slate-900 group-hover:text-amber-950">
+                      1. استعادة دوره الأصلي في قائمة الانتظار
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                      إذا كان موعده لم يفت بعد أو ترغب في إعادته بترتيبه الزمني المعتاد
+                    </p>
+                  </div>
+                </button>
+
+                {/* Resolution Option 2: Move to End of Waiting List */}
+                <button
+                  type="button"
+                  onClick={() => act(lateArrivalAppt.id, 'Scheduled', maxQueueSeq + 1)}
+                  disabled={isPending}
+                  className="w-full text-right p-3 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 transition-all cursor-pointer flex items-start gap-3 group"
+                >
+                  <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+                    <ArrowDownToLine className="w-4 h-4" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-bold text-xs sm:text-sm text-slate-900 group-hover:text-emerald-950">
+                      2. وضعه في نهاية قائمة الانتظار
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                      وضعه في نهاية الدور بعد جميع المرضى المنتظرين حالياً بالعيادة (رقم #{maxQueueSeq + 1})
+                    </p>
+                  </div>
+                </button>
+
+                {/* Resolution Option 3: Immediate Direct Admit */}
+                <button
+                  type="button"
+                  onClick={() => act(lateArrivalAppt.id, 'Checked In')}
+                  disabled={isPending}
+                  className="w-full text-right p-3 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/40 transition-all cursor-pointer flex items-start gap-3 group"
+                >
+                  <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-800 flex items-center justify-center shrink-0 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                    <Stethoscope className="w-4 h-4" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-bold text-xs sm:text-sm text-slate-900 group-hover:text-blue-950">
+                      3. إدخال فوري للغرفة مع الطبيب الآن
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                      إذا كان الطبيب مستعداً لاستقباله مباشرة في غرفة الكشف دون انتظار
+                    </p>
+                  </div>
+                </button>
+
+                <div className="pt-1 flex justify-end">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setLateArrivalAppt(null)}
+                    className="text-xs text-slate-500 hover:text-slate-700"
+                  >
+                    إلغاء
+                  </Button>
+                </div>
+              </div>
+            )}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </div>
+  );
+}

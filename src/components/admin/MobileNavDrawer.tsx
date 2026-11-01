@@ -15,6 +15,8 @@ import {
   ShieldCheck,
   ExternalLink,
   LogOut,
+  BellRing,
+  Receipt,
 } from 'lucide-react';
 import { NavLink } from './NavLink';
 import { Badge } from '@/components/ui/badge';
@@ -107,9 +109,19 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                 <span>مكتب الاستقبال والحجوزات</span>
               </NavLink>
 
+              <NavLink href="/admin/queue" onClick={() => setOpen(false)}>
+                <BellRing className="w-4 h-4 text-amber-500" />
+                <span>شاشة انتظار المرضى</span>
+              </NavLink>
+
               <NavLink href="/admin/patients" onClick={() => setOpen(false)}>
                 <Users className="w-4 h-4 text-emerald-600" />
                 <span>سجل المرضى والملفات</span>
+              </NavLink>
+
+              <NavLink href="/admin/financial" onClick={() => setOpen(false)}>
+                <Receipt className="w-4 h-4 text-purple-600" />
+                <span>الشؤون المالية والخزينة</span>
               </NavLink>
 
               <NavLink href="/admin/documents" onClick={() => setOpen(false)}>
