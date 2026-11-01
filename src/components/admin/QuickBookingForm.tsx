@@ -26,6 +26,7 @@ import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import { PatientSearchCombobox, type SelectedPatient } from './PatientSearchCombobox';
 import { QuickPatientCreateDialog } from './QuickPatientCreateDialog';
 import { ReceptionSlotGrid, formatSlotTime } from './ReceptionSlotGrid';
+import { BookingSuccessView, type BookingSuccessData } from './BookingSuccessView';
 
 interface Props {
   defaults: ClinicDefaults;
@@ -66,14 +67,7 @@ export function QuickBookingForm({
   const [prefillName, setPrefillName] = useState('');
 
   // Submission Status
-  const [result, setResult] = useState<{
-    appointmentId: string;
-    queueToken?: number;
-    serviceName: string;
-    paidAmount?: number;
-    currency: string;
-    scheduledTime?: string;
-  } | null>(null);
+  const [result, setResult] = useState<BookingSuccessData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Selected Service Item
@@ -140,10 +134,23 @@ export function QuickBookingForm({
         setResult({
           appointmentId: res.appointmentId,
           queueToken: res.queueToken,
+          patientId: selectedPatient.patientId,
+          patientName: selectedPatient.patientName,
+          patientPhone: selectedPatient.phone,
+          patientEmail: selectedPatient.email,
+          practitionerId,
+          practitionerName: selectedDoctor?.name || practitionerId,
+          practitionerSpecialty: selectedDoctor?.specialty,
+          serviceId: selectedCatalogItemId,
           serviceName: res.serviceName || selectedItem?.item_name || (t.reception?.defaultServiceName ?? 'كشف عيادة'),
+          durationMinutes: selectedItem?.duration_minutes ?? defaults.defaultAppointmentDurationMinutes,
+          serviceType: selectedItem?.service_type,
+          appointmentDate: selectedDate,
+          scheduledTime: res.scheduledTime || selectedSlot,
           paidAmount: res.paidAmount,
-          currency: res.currency,
-          scheduledTime: res.scheduledTime,
+          currency: res.currency || 'EGP',
+          notes: notes?.trim() ? notes.trim() : undefined,
+          branch: defaults.defaultClinicBranch,
         });
         // Reset form inputs for next booking
         setSelectedPatient(null);
@@ -177,83 +184,20 @@ export function QuickBookingForm({
       ? practitionerFilteredItems
       : practitionerFilteredItems.filter((i) => i.service_type === categoryFilter);
 
+  // If an appointment was just booked, show the dedicated full-size voucher screen ALONE (no form hanging below)
+  if (result) {
+    return (
+      <BookingSuccessView
+        booking={result}
+        defaults={defaults}
+        onViewDirectory={handleViewDirectory}
+        onBookAnother={resetAll}
+      />
+    );
+  }
+
   return (
     <div className="space-y-6">
-      {/* ── Success Celebration Card ── */}
-      {result && (
-        <Card className="bg-emerald-50/90 border-emerald-300 shadow-sm overflow-hidden">
-          <CardContent className="p-6 space-y-5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-xs">
-                  <CheckCircle className="w-6 h-6" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-base text-emerald-950">
-                    {t.reception?.bookingSuccessTitle ?? 'تم تسجيل وتأكيد الحجز بنجاح!'}
-                  </h3>
-                  <p className="text-xs text-emerald-800">
-                    {t.reception?.bookingSuccessSubtitle ?? 'تم إنشاء الحجز وربطه في ERPNext تلقائياً مع تحديث كشف اليوم'}
-                  </p>
-                </div>
-              </div>
-
-              {result.queueToken ? (
-                <div className="text-center px-4 py-2 rounded-xl bg-white border border-emerald-300 shadow-2xs">
-                  <div className="text-[10px] text-slate-500 font-semibold uppercase">
-                    {t.reception?.queueNumber ?? 'رقم الدور (Queue)'}
-                  </div>
-                  <div className="text-2xl font-bold font-mono text-emerald-700">#{result.queueToken}</div>
-                </div>
-              ) : null}
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 rounded-xl bg-white/80 border border-emerald-200 text-xs">
-              <div>
-                <span className="text-slate-500 block mb-0.5">{t.reception?.appointmentCode ?? 'كود الموعد:'}</span>
-                <span className="font-mono font-bold text-slate-800">{result.appointmentId}</span>
-              </div>
-              <div>
-                <span className="text-slate-500 block mb-0.5">{t.reception?.service ?? 'الخدمة:'}</span>
-                <span className="font-semibold text-slate-900">{result.serviceName}</span>
-              </div>
-              <div>
-                <span className="text-slate-500 block mb-0.5">{t.reception?.dateTime ?? 'التوقيت والتاريخ:'}</span>
-                <span className="font-mono font-bold text-emerald-900">{result.scheduledTime || (t.reception?.today ?? 'اليوم')}</span>
-              </div>
-              <div>
-                <span className="text-slate-500 block mb-0.5">{t.reception?.recordedFee ?? 'الرسوم المسجلة:'}</span>
-                <span className="font-mono font-bold text-emerald-700">
-                  {result.paidAmount !== undefined ? `${result.paidAmount} ${result.currency}` : (t.reception?.perCatalog ?? 'حسب التسعيرة')}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3 pt-2">
-              {handleViewDirectory && (
-                <Button
-                  type="button"
-                  variant="default"
-                  onClick={handleViewDirectory}
-                  className="text-xs h-10 px-5 gap-2 shadow-xs"
-                >
-                  <CalendarDays className="w-4 h-4" />
-                  <span>{t.reception?.viewInSchedule ?? 'عرض في جدول المواعيد'}</span>
-                </Button>
-              )}
-              <Button
-                type="button"
-                variant="outline"
-                onClick={resetAll}
-                className="text-xs h-10 px-4 bg-white hover:bg-slate-50"
-              >
-                {t.reception?.bookAnother ?? 'تسجيل موعد آخر +'}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
       {/* ── Error Banner ── */}
       {error && (
         <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-xs text-red-900 flex items-start gap-2.5">
@@ -319,6 +263,7 @@ export function QuickBookingForm({
                 selectedPatient={selectedPatient}
                 onSelect={handlePatientSelect}
                 onCreateNew={handleCreateNew}
+                showSelectedBadge={false}
               />
 
               {selectedPatient && (
