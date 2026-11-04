@@ -25,6 +25,7 @@ const DeskAppointmentDocSchema = AppointmentDocSchema.extend({
   ref_sales_invoice: z.string().optional().nullable(),
   custom_check_in_timestamp: z.string().optional().nullable(),
   custom_confirmation_status: z.string().optional().nullable(),
+  custom_clinical_status: z.string().optional().nullable(),
 });
 
 export interface TodayAppointmentItem {
@@ -36,6 +37,7 @@ export interface TodayAppointmentItem {
   appointmentDate: string;
   appointmentTime: string;
   status: string;
+  clinicalStatus?: string;
   queueSequence?: number;
   checkInTimestamp?: string;
   confirmationStatus?: ConfirmationStatus;
@@ -90,6 +92,14 @@ export async function getAppointmentsList(filters?: AppointmentFilters): Promise
   if (filters?.status && filters.status !== 'all') {
     if (filters.status === 'Scheduled') {
       conditions.push(['status', 'in', ['Scheduled', 'Open']]);
+    } else if (filters.status === 'In Examination') {
+      conditions.push(['status', '=', 'Checked In']);
+      conditions.push(['custom_clinical_status', '=', 'In Examination']);
+    } else if (filters.status === 'Checked In') {
+      conditions.push(['status', '=', 'Checked In']);
+      conditions.push(['custom_clinical_status', 'in', ['Waiting', null, '']]);
+    } else if (filters.status === 'No-Show') {
+      conditions.push(['status', '=', 'No Show']);
     } else {
       conditions.push(['status', '=', filters.status]);
     }
