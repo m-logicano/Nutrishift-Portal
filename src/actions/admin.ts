@@ -370,7 +370,13 @@ export async function updateAppointmentStatusAction(
         AppointmentDocSchema,
         { revalidate: 0 }
       );
-      fromStatus = doc.status === 'No Show' ? 'No-Show' : (doc.status || 'Scheduled');
+      if (doc.status === 'Checked In' && doc.custom_clinical_status === 'In Examination') {
+        fromStatus = 'In Examination';
+      } else if (doc.status === 'No Show') {
+        fromStatus = 'No-Show';
+      } else {
+        fromStatus = doc.status || 'Scheduled';
+      }
     }
 
     const validation = validateAppointmentTransition(fromStatus, newStatus);

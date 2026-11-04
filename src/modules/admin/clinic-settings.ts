@@ -54,20 +54,39 @@ export const CatalogConfigSchema = z.object({
 export type CatalogConfig = z.infer<typeof CatalogConfigSchema>;
 
 export const ClinicDefaultsSchema = z.object({
-  // Appointment presets
+  // --- Branch & Facility Level Settings ---
+  /** Fallback duration for services that do not define an explicit duration in the catalog */
   defaultAppointmentDurationMinutes: z.number().default(30),
+  /** Default appointment service category */
   defaultAppointmentType: z.string().default('Nutrition Consultation'),
+  /** Branch / Facility Name (ERPNext Branch) */
   defaultClinicBranch: z.string().default('NutriShift Main Clinic'),
+  /**
+   * Organization / Company Base Currency
+   * @note Synced with ERPNext Company Document via CompanyAccountingGateway
+   */
   defaultCurrency: z.string().default('EGP'),
+  /**
+   * @deprecated DOCTOR-LEVEL PARAMETER.
+   * Appointment buffers are now configured per-doctor via DoctorCustomization.buffer_minutes
+   * and evaluated directly in get-available-slots.action.ts.
+   */
   bufferMinutes: z.number().int().min(0).max(120).default(0),
 
-  // Working schedule
+  // --- Facility Operating Schedule (Doors Open / Close) ---
+  /** Days the physical facility is open */
   workingDays: z.array(z.number()).default([0, 1, 2, 3, 4]), // Sunday=0, Thursday=4
+  /** Physical facility doors opening time (outer boundary for doctor shifts) */
   workingHoursStart: z.string().default('09:00'),
+  /** Physical facility doors closing time (outer boundary for doctor shifts) */
   workingHoursEnd: z.string().default('21:00'),
   slotIntervalMinutes: z.number().default(30),
 
-  // Practitioners
+  // --- Doctor Master Data Fallback ---
+  /**
+   * @deprecated MASTER DATA.
+   * Roster should resolve dynamically from ERPNext Healthcare Practitioner DocType.
+   */
   activePractitioners: z.array(PractitionerConfigSchema).default([
     {
       id: 'Mahmoud Mostafa',
@@ -94,7 +113,11 @@ export const ClinicDefaultsSchema = z.object({
   defaultCountry: z.string().default('Egypt'),
   defaultCustomerGroup: z.string().default('Commercial'),
 
-  // Fee Presets for Receptionist
+  // --- Pricing Fallback ---
+  /**
+   * @deprecated CONFLICTING LEGACY PRICING.
+   * Pricing is mastered dynamically in CatalogService (item standard rate) and DoctorCustomization.service_overrides.
+   */
   consultationFees: z
     .object({
       initialEGP: z.number().default(500),
