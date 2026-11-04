@@ -5,6 +5,11 @@ import { erpnext } from '@/lib/erpnext/client';
 import { getClinicDefaults, type ClinicDefaults } from '@/modules/admin/clinic-settings';
 import { CatalogItem, CatalogItemSchema, PractitionerOverride, PractitionerOverrideSchema } from './types';
 
+export {
+  normalizeERPNextItem,
+  normalizeERPNextItemToCatalogService,
+} from './infrastructure/erpnext-catalog.gateway';
+
 const ERPItemDocSchema = z.object({
   name: z.string(),
   item_code: z.string(),
@@ -149,7 +154,6 @@ export const getCatalogItems = unstable_cache(
 
     const items = filteredDocs.map(doc => {
       const rate = doc.standard_rate ?? 0;
-      const code = (doc.item_code || doc.name).toLowerCase();
 
       // Resolve service_type gracefully
       const resolvedType = resolveServiceType(doc.item_code, doc.custom_service_type);
