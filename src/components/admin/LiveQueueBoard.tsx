@@ -332,8 +332,11 @@ export function LiveQueueBoard({
     ) => {
       setActionTarget(id);
       setActionErrorNotice(null);
+      const targetAppt = appointments.find((a) => a.id === id);
+      const currentStatus = targetAppt?.status;
+
       startTransition(async () => {
-        const res = await updateAppointmentStatusAction(id, newStatus, positionInQueue);
+        const res = await updateAppointmentStatusAction(id, newStatus, positionInQueue, currentStatus);
         if (res.success) {
           // Optimistic local update
           setAppointments((prev) =>
@@ -355,7 +358,7 @@ export function LiveQueueBoard({
         setLateArrivalAppt(null);
       });
     },
-    []
+    [appointments]
   );
 
   // ── Derived slices ──────────────────────────────────────────────────────────

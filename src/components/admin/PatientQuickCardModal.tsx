@@ -101,7 +101,12 @@ export function PatientQuickCardModal({
     setError(null);
     startStatusTransition(async () => {
       try {
-        const res = await updateAppointmentStatusAction(currentApptId, newStatus);
+        const res = await updateAppointmentStatusAction(
+          currentApptId,
+          newStatus,
+          undefined,
+          data?.currentAppointment?.status
+        );
         if (res.success) {
           const statusArabicMap: Record<string, string> = {
             'Scheduled': 'مجدول بالانتظار',
