@@ -83,6 +83,7 @@ export const AppointmentDocSchema = z.object({
   encounter_time: z.string().optional(),
   practitioner_name: z.string().optional().nullable(),
   status: z.string().default('Open'),
+  custom_clinical_status: z.string().optional().nullable(),
   google_meet_link: z.string().optional().nullable(),
   clinical_notes: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),
