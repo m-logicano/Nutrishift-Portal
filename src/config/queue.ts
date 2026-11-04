@@ -1,0 +1,130 @@
+/**
+ * Centralized Queue & Redis Configuration
+ * Strictly adheres to Rule §2 (No Hardcoded Values)
+ */
+
+export const QUEUE_CONFIG = {
+  /**
+   * Redis TTLs in seconds for appointment booking and queue state management
+   */
+  redisTtl: {
+    /** Slot reservation lock (NX lock) duration in seconds */
+    slotHoldSeconds: Number(process.env.SLOT_HOLD_TTL_SECONDS) || 90,
+    /** Cached LiveQueueEntry[] snapshot duration in seconds */
+    queueStateSeconds: Number(process.env.QUEUE_STATE_TTL_SECONDS) || 60,
+    /** Doctor delay minutes cache duration in seconds */
+    doctorDelaySeconds: Number(process.env.DOCTOR_DELAY_TTL_SECONDS) || 300,
+    /** Alert deduplication window in seconds (6 hours) */
+    alertDedupSeconds: Number(process.env.ALERT_DEDUP_TTL_SECONDS) || 21_600,
+  },
+
+  /**
+   * Queue sorting sentinels and defaults
+   */
+  sorting: {
+    /** Sentinel value for appointments without an explicit position_in_queue */
+    unrankedTieBreakerIndex: 9999,
+  },
+
+  /**
+   * Severity thresholds for waiting durations in minutes
+   */
+  thresholds: {
+    normalWaitMinutes: 15,
+    moderateWaitMinutes: 30,
+  },
+
+  /**
+   * Standard localized Arabic labels for queue telemetry, dual tabs, admission guard, and audit
+   */
+  labels: {
+    // Telemetry & Turn Status
+    arrivalTime: 'وقت الحضور',
+    elapsedWait: 'مدة الانتظار',
+    inExamination: 'داخل الكشف',
+    upNext: 'الدور القادم',
+    waiting: 'في الانتظار',
+    consultationDuration: 'مدة الكشف',
+    ongoingConsultation: 'مستمر منذ',
+    originalScheduledSlot: 'الموعد الأصلي',
+    delay: 'التأخير',
+    delayedBy: 'تأخير',
+    updatedAppointment: 'الموعد المحدث',
+    projectedTime: 'الموعد المتوقع',
+    slotAfterDelay: 'الموعد بعد تأخير الطبيب',
+    calculatedExpectedActualSlotTime: 'موعد الدخول المتوقع',
+    examinationStartTime: 'وقت بدء الكشف',
+    examinationEndTime: 'وقت انتهاء الكشف',
+    actualConsultationDuration: 'مدة الكشف الفعلية',
+    minuteSuffix: 'دقيقة',
+    readyToEnter: 'جاهز للدخول',
+
+    // Dual-Tab Queue Headers (User Choice)
+    tabMainWaiting: 'الانتظار الرئيسي',
+    tabReEntryWaiting: 'انتظار إعادة الدخول',
+    emptyMainWaitingTitle: 'قائمة الانتظار فارغة',
+    emptyMainWaitingDesc: 'لا يوجد مرضى في صالة الانتظار حالياً.',
+    emptyReEntryWaitingTitle: 'لا يوجد مرضى بانتظار إعادة الدخول',
+    emptyReEntryWaitingDesc: 'لا توجد حالات عائدة من الكشف بانتظار إعادة الدخول حالياً.',
+
+    // Admission Guard Modal (Double Admission Warning)
+    confirmDuplicateAdmitTitle: 'تنبيه: مريض داخل غرفة الكشف',
+    confirmDuplicateAdmitOccupiedBy: 'غرفة الكشف مشغولة حالياً بالمريض:',
+    confirmDuplicateAdmitPrompt: 'هل أنت متأكد من رغبتك في إدخال هذا المريض أيضاً إلى غرفة الكشف الآن؟ هذا الإجراء غير اعتيادي.',
+    confirmAdmitButton: 'نعم، تأكيد الإدخال',
+    cancelButton: 'إلغاء',
+
+    // Return to Waiting from Examination Room
+    returnToWaitingTooltip: 'إرجاع إلى صالة الانتظار (استكمال أوراق أو فحوصات ثم إعادة الدخول)',
+    returnToWaitingButton: 'إرجاع للانتظار',
+    returnedFromExamBadge: 'عائد من الكشف',
+    returnedFromExamSubtitle: 'بانتظار استكمال الكشف',
+
+    // Audit Trail Modal
+    auditTrailTitle: 'سجل حجز الموعد والتدقيق (سجل العمليات)',
+    bookingCreationDateTime: 'تاريخ وتوقيت إجراء الحجز الفعلي (Booking Creation)',
+    scheduledSlot: 'الموعد المحدد الأصلي',
+    bookingSequenceToken: 'رقم تذكرة الحجز (Token)',
+    actualCheckIn: 'وقت تسجيل الحضور الفعلي',
+    arrivalVariance: 'فارق الحضور عن الموعد',
+    arrivedLate: 'حضر متأخراً',
+    arrivedEarly: 'حضر مبكراً',
+    onTime: 'في الموعد تماماً',
+    highConfidenceWindow: 'نطاق التأكيد عالي الدقة',
+    readyForTriage: 'جاهز للدخول قريباً',
+    onTimeStatus: 'في الموعد',
+    delayedStatus: 'تأخير',
+    calculatedDelay: 'التأخير التراكمي',
+  },
+
+  /**
+   * Adaptive Pacing & Doctor Delay Mathematical Bounds
+   */
+  bounds: {
+    minDurationMinutes: 5,
+    maxDurationMinutes: 120,
+    minWindowRank: 1,
+    maxWindowRank: 20,
+    defaultSmoothingWeight: 0.7,
+    defaultTurnaroundBufferMinutes: 2,
+    defaultDelayThresholdMinutes: 10,
+    defaultProjectionWindowRank: 4,
+    minCompletedSamplesForPacing: 2,
+    maxPacingDurationMinutes: 90,
+  },
+
+  /**
+   * Redis key pattern prefixes
+   */
+  keyPrefixes: {
+    slotHold: 'slot-hold',
+    bookingSeq: 'booking-seq',
+    queueState: 'queue-state',
+    doctorDelay: 'doctor-delay',
+    doctorPacing: 'doctor-pacing',
+    alertDedup: 'alert-dedup',
+  },
+} as const;
+
+export type QueueConfig = typeof QUEUE_CONFIG;
+export const QUEUE_TIMING_BOUNDS = QUEUE_CONFIG.bounds;

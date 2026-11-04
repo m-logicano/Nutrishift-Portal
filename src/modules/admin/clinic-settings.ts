@@ -6,6 +6,7 @@ import { redis } from '@/lib/redis/client';
 import { logAudit } from '@/lib/audit/logger';
 import { CommissionRuleSchema } from './domain/accruals/accrual-types';
 import { CompositePackageSchema, DoctorCustomizationSchema } from '../catalog/domain/catalog.types';
+import { QUEUE_TIMING_BOUNDS } from '@/config/queue';
 
 export const PractitionerConfigSchema = z.object({
   id: z.string(),
@@ -15,6 +16,68 @@ export const PractitionerConfigSchema = z.object({
 });
 
 export type PractitionerConfig = z.infer<typeof PractitionerConfigSchema>;
+
+export const QueueWaitThresholdsSchema = z.object({
+  normalMinutes: z.number().int().min(1).max(180).default(15),
+  moderateMinutes: z.number().int().min(1).max(240).default(30),
+});
+
+export type QueueWaitThresholds = z.infer<typeof QueueWaitThresholdsSchema>;
+
+export const QueueTimingSettingsSchema = z.object({
+  /** Rank threshold below which high-confidence projected slot time is displayed and alerted (default: 4) */
+  projectionWindowRank: z
+    .number()
+    .int()
+    .min(QUEUE_TIMING_BOUNDS.minWindowRank)
+    .max(QUEUE_TIMING_BOUNDS.maxWindowRank)
+    .default(QUEUE_TIMING_BOUNDS.defaultProjectionWindowRank),
+
+  /** Delay variance in minutes required before showing an alert badge (default: 10m) */
+  delayThresholdMinutes: z
+    .number()
+    .int()
+    .min(1)
+    .max(QUEUE_TIMING_BOUNDS.maxDurationMinutes)
+    .default(QUEUE_TIMING_BOUNDS.defaultDelayThresholdMinutes),
+
+  /** Inter-appointment turnaround buffer inserted between consultations (default: 2m) */
+  turnaroundBufferMinutes: z
+    .number()
+    .int()
+    .min(0)
+    .max(30)
+    .default(QUEUE_TIMING_BOUNDS.defaultTurnaroundBufferMinutes),
+
+  /** Flag to toggle adaptive pacing factor calculation vs flat nominal durations */
+  enableAdaptivePacing: z.boolean().default(true),
+
+  /** Minimum completed consultations required today before pacing multiplier activates */
+  minCompletedSamplesForPacing: z
+    .number()
+    .int()
+    .min(1)
+    .max(10)
+    .default(QUEUE_TIMING_BOUNDS.minCompletedSamplesForPacing),
+
+  /** Outlier duration ceiling in minutes (default: 90m) */
+  maxPacingDurationMinutes: z
+    .number()
+    .int()
+    .min(30)
+    .max(180)
+    .default(QUEUE_TIMING_BOUNDS.maxPacingDurationMinutes),
+
+  /** Outlier duration floor in minutes (default: 5m) */
+  minPacingDurationMinutes: z
+    .number()
+    .int()
+    .min(QUEUE_TIMING_BOUNDS.minDurationMinutes)
+    .max(30)
+    .default(QUEUE_TIMING_BOUNDS.minDurationMinutes),
+});
+
+export type QueueTimingSettings = z.infer<typeof QueueTimingSettingsSchema>;
 
 export const CatalogConfigSchema = z.object({
   allowedItemGroups: z.array(z.string()).default([
@@ -170,6 +233,12 @@ export const ClinicDefaultsSchema = z.object({
 
   // Structured Practitioner Customizations: { [practitionerId]: DoctorCustomization }
   practitionerCustomizations: z.record(z.string(), DoctorCustomizationSchema).default({}),
+
+  // Live Queue Elapsed Wait Severity Thresholds (Dynamic Config)
+  queueWaitThresholds: QueueWaitThresholdsSchema.default(() => QueueWaitThresholdsSchema.parse({})),
+
+  // Live Queue Timing & Adaptive Doctor Delay Telemetry (Dynamic Config)
+  queueTimingSettings: QueueTimingSettingsSchema.default(() => QueueTimingSettingsSchema.parse({})),
 });
 
 export type ClinicDefaults = z.infer<typeof ClinicDefaultsSchema>;

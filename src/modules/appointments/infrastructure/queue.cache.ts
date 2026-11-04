@@ -1,5 +1,7 @@
 import { redis } from '@/lib/redis/client';
 import { getClinicEndOfDayTTL } from '@/lib/timezone';
+import { QUEUE_CONFIG } from '@/config/queue';
+import { APPOINTMENTS_CONFIG } from '@/config/appointments';
 
 /**
  * Key patterns:
@@ -23,11 +25,11 @@ export async function acquireSlotHold(
   practitionerId: string,
   date: string,
   startTime: string, // 'HH:mm'
-  ttlSeconds = 90,
+  ttlSeconds: number = QUEUE_CONFIG.redisTtl.slotHoldSeconds,
   holderId?: string,
-  durationMinutes = 30
+  durationMinutes: number = APPOINTMENTS_CONFIG.defaults.durationMinutes
 ): Promise<boolean> {
-  const key = `slot-hold:${practitionerId}:${date}:${startTime}`;
+  const key = `${QUEUE_CONFIG.keyPrefixes.slotHold}:${practitionerId}:${date}:${startTime}`;
   const expiry = Date.now() + ttlSeconds * 1000;
   const [h, m] = startTime.split(':').map(Number);
   const startMinutes = (h || 0) * 60 + (m || 0);
@@ -74,7 +76,7 @@ export async function releaseSlotHold(
   startTime: string,
   holderId?: string
 ): Promise<void> {
-  const key = `slot-hold:${practitionerId}:${date}:${startTime}`;
+  const key = `${QUEUE_CONFIG.keyPrefixes.slotHold}:${practitionerId}:${date}:${startTime}`;
   try {
     if (holderId) {
       const existingRaw = await redis.get(key);
@@ -102,7 +104,7 @@ export async function getActiveHolds(
   practitionerId: string,
   date: string
 ): Promise<Map<string, number>> {
-  const pattern = `slot-hold:${practitionerId}:${date}:*`;
+  const pattern = `${QUEUE_CONFIG.keyPrefixes.slotHold}:${practitionerId}:${date}:*`;
   const heldSlots = new Map<string, number>();
   let cursor = '0';
 
@@ -143,7 +145,7 @@ export async function getActiveHoldIntervals(
   practitionerId: string,
   date: string
 ): Promise<HoldInterval[]> {
-  const pattern = `slot-hold:${practitionerId}:${date}:*`;
+  const pattern = `${QUEUE_CONFIG.keyPrefixes.slotHold}:${practitionerId}:${date}:*`;
   const intervals: HoldInterval[] = [];
   let cursor = '0';
 
@@ -166,7 +168,7 @@ export async function getActiveHoldIntervals(
                 const defaultStart = (h || 0) * 60 + (m || 0);
                 intervals.push({
                   startMinutes: typeof parsed.startMinutes === 'number' ? parsed.startMinutes : defaultStart,
-                  endMinutes: typeof parsed.endMinutes === 'number' ? parsed.endMinutes : defaultStart + 30,
+                  endMinutes: typeof parsed.endMinutes === 'number' ? parsed.endMinutes : defaultStart + APPOINTMENTS_CONFIG.defaults.durationMinutes,
                   expiresAt: expiry,
                   holderId: parsed.holderId || 'unknown',
                   time: timePart,
@@ -179,7 +181,7 @@ export async function getActiveHoldIntervals(
                 const defaultStart = (h || 0) * 60 + (m || 0);
                 intervals.push({
                   startMinutes: defaultStart,
-                  endMinutes: defaultStart + 30,
+                  endMinutes: defaultStart + APPOINTMENTS_CONFIG.defaults.durationMinutes,
                   expiresAt: expiry,
                   holderId: 'unknown',
                   time: timePart,
@@ -202,7 +204,7 @@ export async function nextBookingSequence(
   practitionerId: string,
   date: string
 ): Promise<number> {
-  const key = `booking-seq:${practitionerId}:${date}`;
+  const key = `${QUEUE_CONFIG.keyPrefixes.bookingSeq}:${practitionerId}:${date}`;
   try {
     const seq = await redis.incr(key);
 
@@ -225,9 +227,9 @@ export async function writeQueueStateCache(
   date: string,
   entries: unknown[]
 ): Promise<void> {
-  const key = `queue-state:${practitionerId}:${date}`;
+  const key = `${QUEUE_CONFIG.keyPrefixes.queueState}:${practitionerId}:${date}`;
   try {
-    await redis.setex(key, 60, JSON.stringify(entries));
+    await redis.setex(key, QUEUE_CONFIG.redisTtl.queueStateSeconds, JSON.stringify(entries));
   } catch (err) {
     console.warn('[Queue Cache] Failed to write queue state to Redis:', err);
   }
@@ -238,12 +240,95 @@ export async function readQueueStateCache<T = unknown>(
   practitionerId: string,
   date: string
 ): Promise<T[] | null> {
-  const key = `queue-state:${practitionerId}:${date}`;
+  const key = `${QUEUE_CONFIG.keyPrefixes.queueState}:${practitionerId}:${date}`;
   try {
     const raw = await redis.get(key);
     if (!raw) return null;
     return JSON.parse(raw) as T[];
   } catch {
     return null;
+  }
+}
+
+/** Writes doctor delay cache (minutes late). */
+export async function writeDoctorDelayCache(
+  practitionerId: string,
+  date: string,
+  delayMinutes: number
+): Promise<void> {
+  const key = `${QUEUE_CONFIG.keyPrefixes.doctorDelay}:${practitionerId}:${date}`;
+  try {
+    await redis.setex(key, QUEUE_CONFIG.redisTtl.doctorDelaySeconds, String(delayMinutes));
+  } catch (err) {
+    console.warn('[Queue Cache] Failed to write doctor delay to Redis:', err);
+  }
+}
+
+/** Reads doctor delay cache (null if not found). */
+export async function readDoctorDelayCache(
+  practitionerId: string,
+  date: string
+): Promise<number | null> {
+  const key = `${QUEUE_CONFIG.keyPrefixes.doctorDelay}:${practitionerId}:${date}`;
+  try {
+    const raw = await redis.get(key);
+    if (!raw) return null;
+    const val = Number(raw);
+    return isNaN(val) ? null : val;
+  } catch {
+    return null;
+  }
+}
+
+export const getDoctorDelayCache = readDoctorDelayCache;
+export const setDoctorDelayCache = writeDoctorDelayCache;
+
+/** Writes doctor pacing telemetry cache. */
+export async function setDoctorPacingCache(
+  practitionerId: string,
+  date: string,
+  pacingMultiplier: number
+): Promise<void> {
+  const key = `${QUEUE_CONFIG.keyPrefixes.doctorPacing}:${practitionerId}:${date}`;
+  try {
+    await redis.setex(key, QUEUE_CONFIG.redisTtl.doctorDelaySeconds, String(pacingMultiplier));
+  } catch (err) {
+    console.warn('[Queue Cache] Failed to write doctor pacing to Redis:', err);
+  }
+}
+
+export const writeDoctorPacingCache = setDoctorPacingCache;
+
+/** Reads doctor pacing telemetry cache (null if not found). */
+export async function getDoctorPacingCache(
+  practitionerId: string,
+  date: string
+): Promise<number | null> {
+  const key = `${QUEUE_CONFIG.keyPrefixes.doctorPacing}:${practitionerId}:${date}`;
+  try {
+    const raw = await redis.get(key);
+    if (!raw) return null;
+    const val = Number(raw);
+    return isNaN(val) ? null : val;
+  } catch {
+    return null;
+  }
+}
+
+export const readDoctorPacingCache = getDoctorPacingCache;
+
+/** Records an alert deduplication guard. Returns true if recorded, false if duplicate. */
+export async function recordAlertDedup(
+  appointmentId: string,
+  alertType: string,
+  rank: number | string
+): Promise<boolean> {
+  const key = `${QUEUE_CONFIG.keyPrefixes.alertDedup}:${appointmentId}:${alertType}:${rank}`;
+  try {
+    const res = await redis.set(key, '1', 'EX', QUEUE_CONFIG.redisTtl.alertDedupSeconds, 'NX');
+    return res === 'OK';
+  } catch (err) {
+    console.warn('[Queue Cache] Failed to record alert dedup to Redis:', err);
+    return false;
   }
 }

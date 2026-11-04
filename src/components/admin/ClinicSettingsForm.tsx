@@ -16,6 +16,8 @@ import {
   Stethoscope,
   Building2,
   ArrowLeft,
+  Timer,
+  Sparkles,
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -36,17 +38,49 @@ export function ClinicSettingsForm({ initialDefaults }: Props) {
   const [hoursStart, setHoursStart] = useState(initialDefaults.workingHoursStart);
   const [hoursEnd, setHoursEnd] = useState(initialDefaults.workingHoursEnd);
 
+  // Queue Timing & Adaptive Doctor Delay Telemetry Settings
+  const [projectionWindowRank, setProjectionWindowRank] = useState(
+    initialDefaults.queueTimingSettings?.projectionWindowRank ?? 4
+  );
+  const [delayThresholdMinutes, setDelayThresholdMinutes] = useState(
+    initialDefaults.queueTimingSettings?.delayThresholdMinutes ?? 10
+  );
+  const [turnaroundBufferMinutes, setTurnaroundBufferMinutes] = useState(
+    initialDefaults.queueTimingSettings?.turnaroundBufferMinutes ?? 2
+  );
+  const [enableAdaptivePacing, setEnableAdaptivePacing] = useState(
+    initialDefaults.queueTimingSettings?.enableAdaptivePacing ?? true
+  );
+  const [minCompletedSamplesForPacing, setMinCompletedSamplesForPacing] = useState(
+    initialDefaults.queueTimingSettings?.minCompletedSamplesForPacing ?? 2
+  );
+  const [maxPacingDurationMinutes, setMaxPacingDurationMinutes] = useState(
+    initialDefaults.queueTimingSettings?.maxPacingDurationMinutes ?? 90
+  );
+  const [minPacingDurationMinutes, setMinPacingDurationMinutes] = useState(
+    initialDefaults.queueTimingSettings?.minPacingDurationMinutes ?? 5
+  );
+
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
 
     startTransition(async () => {
-      // Save strictly branch & facility level parameters without overwriting doctor or catalog parameters
+      // Save strictly branch, facility, and queue timing parameters without overwriting doctor or catalog parameters
       const res = await updateClinicDefaultsAction({
         defaultClinicBranch: branch,
         defaultAppointmentDurationMinutes: Number(duration),
         workingHoursStart: hoursStart,
         workingHoursEnd: hoursEnd,
+        queueTimingSettings: {
+          projectionWindowRank: Number(projectionWindowRank),
+          delayThresholdMinutes: Number(delayThresholdMinutes),
+          turnaroundBufferMinutes: Number(turnaroundBufferMinutes),
+          enableAdaptivePacing: Boolean(enableAdaptivePacing),
+          minCompletedSamplesForPacing: Number(minCompletedSamplesForPacing),
+          maxPacingDurationMinutes: Number(maxPacingDurationMinutes),
+          minPacingDurationMinutes: Number(minPacingDurationMinutes),
+        },
       });
 
       if (res.success) {
@@ -170,7 +204,155 @@ export function ClinicSettingsForm({ initialDefaults }: Props) {
         </CardContent>
       </Card>
 
-      {/* 2. Unified Pricing Notice Card (Replaces obsolete static consultation fees) */}
+      {/* 2. Queue Timing & Adaptive Doctor Delay Telemetry Settings */}
+      <Card>
+        <CardHeader className="border-b border-slate-100 pb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <CardTitle className="text-lg text-slate-900 flex items-center gap-2">
+              <Timer className="w-5 h-5 text-emerald-600" />
+              <span>إعدادات طابور الانتظار وتوقيتات تأخير الأطباء والتنبؤ الذكي</span>
+            </CardTitle>
+            <Badge variant="outline" className="text-emerald-700 bg-emerald-50 border-emerald-200 text-xs w-fit">
+              <Sparkles className="w-3 h-3 ml-1 text-emerald-600" />
+              Adaptive Telemetry Engine
+            </Badge>
+          </div>
+          <CardDescription className="text-xs text-slate-500 mt-1">
+            ضبط معايير حساب الموعد المتوقع، نطاق التأكيد عالي الدقة (4th in queue)، ووتيرة كشف الطبيب التكيفية.
+          </CardDescription>
+        </CardHeader>
+
+        <CardContent className="pt-6 space-y-6">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-700">
+                نطاق التأكيد عالي الدقة (الترتيب في الطابور)
+              </label>
+              <Input
+                type="number"
+                required
+                min={1}
+                max={20}
+                value={projectionWindowRank}
+                onChange={(e) => setProjectionWindowRank(Number(e.target.value))}
+              />
+              <p className="text-[11px] text-slate-400">
+                الترتيب الذي تُعرض فيه بطاقة الموعد المتوقع المؤكد (افتراضياً: 4).
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-700">
+                حد تنبيه التأخير (بالدقائق)
+              </label>
+              <Input
+                type="number"
+                required
+                min={1}
+                max={120}
+                value={delayThresholdMinutes}
+                onChange={(e) => setDelayThresholdMinutes(Number(e.target.value))}
+              />
+              <p className="text-[11px] text-slate-400">
+                الحد الأدنى للتأخير لإظهار شارة التنبيه في بطاقات الطابور (افتراضياً: 10 د).
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-700">
+                الفارق الزمني بين المراجعين (Turnaround Buffer بالدقائق)
+              </label>
+              <Input
+                type="number"
+                required
+                min={0}
+                max={30}
+                value={turnaroundBufferMinutes}
+                onChange={(e) => setTurnaroundBufferMinutes(Number(e.target.value))}
+              />
+              <p className="text-[11px] text-slate-400">
+                الوقت الإضافي الممنوح بين الكشوفات لتهيئة الغرفة والتعقيم (افتراضياً: 2 د).
+              </p>
+            </div>
+          </div>
+
+          <div className="border-t border-slate-100 pt-4 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h4 className="text-xs font-bold text-slate-800">
+                  حساب وتيرة الكشف التكيفية (Adaptive Pacing Multiplier)
+                </h4>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  تعديل المدد التقديرية آلياً بناءً على سرعة الطبيب الفعلية في الكشوفات السابقة اليوم.
+                </p>
+              </div>
+              <label className="relative inline-flex items-center cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={enableAdaptivePacing}
+                  onChange={(e) => setEnableAdaptivePacing(e.target.checked)}
+                  className="sr-only peer"
+                />
+                <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+              </label>
+            </div>
+
+            {enableAdaptivePacing && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 bg-slate-50/70 p-3.5 rounded-xl border border-slate-200/80">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-700">
+                    الحد الأدنى لعدد الكشوفات لتفعيل الوتيرة
+                  </label>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={10}
+                    value={minCompletedSamplesForPacing}
+                    onChange={(e) => setMinCompletedSamplesForPacing(Number(e.target.value))}
+                  />
+                  <p className="text-[11px] text-slate-400">
+                    عدد الكشوفات المكتملة لبدء التقدير الذكي (افتراضياً: 2).
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-700">
+                    الحد الأدنى لتقدير الكشف (بالدقائق)
+                  </label>
+                  <Input
+                    type="number"
+                    min={5}
+                    max={30}
+                    value={minPacingDurationMinutes}
+                    onChange={(e) => setMinPacingDurationMinutes(Number(e.target.value))}
+                  />
+                  <p className="text-[11px] text-slate-400">
+                    استبعاد أخطاء الإغلاق السريع الشاذة (افتراضياً: 5 د).
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-700">
+                    الحد الأقصى لتقدير الكشف (بالدقائق)
+                  </label>
+                  <Input
+                    type="number"
+                    min={30}
+                    max={180}
+                    value={maxPacingDurationMinutes}
+                    onChange={(e) => setMaxPacingDurationMinutes(Number(e.target.value))}
+                  />
+                  <p className="text-[11px] text-slate-400">
+                    عزل الكشوفات الشاذة شديدة الطول (افتراضياً: 90 د).
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* 3. Unified Pricing Notice Card (Replaces obsolete static consultation fees) */}
       <Card className="border-purple-200 bg-purple-50/20">
         <CardHeader className="pb-3 border-b border-purple-100/60">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -202,7 +384,7 @@ export function ClinicSettingsForm({ initialDefaults }: Props) {
         </CardContent>
       </Card>
 
-      {/* 3. Practitioners Roster Notice Card (Replaces static toggle array) */}
+      {/* 4. Practitioners Roster Notice Card (Replaces static toggle array) */}
       <Card className="border-teal-200 bg-teal-50/20">
         <CardHeader className="pb-3 border-b border-teal-100/60">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useTransition, useMemo, useCallback, useEffect } from 'react';
+import React, { useState, useTransition, useMemo, useCallback, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import {
   Stethoscope,
@@ -10,246 +10,79 @@ import {
   Users,
   RefreshCw,
   BellRing,
-  Loader2,
   ListOrdered,
   CalendarCheck2,
   Building2,
   Sparkles,
-  Search,
   X,
   RotateCcw,
   CalendarDays,
-  UserCheck,
-  ArrowRight,
   ArrowDownToLine,
   UserPlus,
   AlertCircle,
+  LayoutGrid,
+  Rows3,
+  Ticket,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import * as Dialog from '@radix-ui/react-dialog';
 import { cn } from '@/lib/utils';
-import { getClinicToday } from '@/lib/timezone';
+import { getClinicToday, getClinicNowMinutes } from '@/lib/timezone';
 import { formatTime12h, formatTimeRange12h } from '@/lib/formatters/time';
 import { updateAppointmentStatusAction, getAppointmentsListAction, updateConfirmationStatusAction } from '@/actions/admin';
 import type { TodayAppointmentItem } from '@/modules/admin/appointment-desk';
 import type { PractitionerConfig, ClinicDefaults } from '@/modules/admin/clinic-settings';
 import type { ConfirmationStatus } from '@/modules/appointments/domain/appointment.types';
+import { QUEUE_CONFIG } from '@/config/queue';
 import { PatientSearchCombobox, type SelectedPatient } from '@/components/admin/PatientSearchCombobox';
 import { PatientQuickCardModal } from './PatientQuickCardModal';
 import { ShiftMetricsCockpit } from './ShiftMetricsCockpit';
 import { computeShiftMetrics } from '@/modules/admin/shift-metrics';
+import { QueuePatientCard } from './queue/QueuePatientCard';
+import { QueueRowStripCard } from './queue/QueueRowStripCard';
+import { QueueSplitTicketCard } from './queue/QueueSplitTicketCard';
+import {
+  batchComputeQueueTimings,
+  computeQueueCardTiming,
+  timeStringToMinutes,
+  timestampToMinutes,
+  type CompletedVisit,
+} from '@/modules/appointments/domain/queue-card-timing';
+
+export type QueueViewLayout = 'bento' | 'row' | 'ticket';
+export const QUEUE_VIEW_STORAGE_KEY = 'nutrishift_queue_view_layout';
+
+const subscribeLayout = (callback: () => void) => {
+  if (typeof window === 'undefined') return () => {};
+  window.addEventListener('storage', callback);
+  window.addEventListener('queue-layout-change', callback);
+  return () => {
+    window.removeEventListener('storage', callback);
+    window.removeEventListener('queue-layout-change', callback);
+  };
+};
+
+const getLayoutSnapshot = (): QueueViewLayout => {
+  if (typeof window === 'undefined') return 'bento';
+  try {
+    const saved = localStorage.getItem(QUEUE_VIEW_STORAGE_KEY) as QueueViewLayout | null;
+    if (saved === 'bento' || saved === 'row' || saved === 'ticket') {
+      return saved;
+    }
+  } catch {
+    // Ignore localStorage errors
+  }
+  return 'bento';
+};
+
+const getLayoutServerSnapshot = (): QueueViewLayout => 'bento';
 
 interface Props {
   initialAppointments: TodayAppointmentItem[];
   activePractitioners: PractitionerConfig[];
   defaults?: ClinicDefaults;
   loggedInPractitionerId?: string;
-}
-
-// ─── Compact Patient Queue Card ───────────────────────────────────────────────
-
-interface QueueCardProps {
-  appt: TodayAppointmentItem;
-  rank: number;
-  isFirst: boolean;
-  onAdmit: (id: string) => void;
-  onFinish: (id: string) => void;
-  onNoShow: (id: string) => void;
-  onPatientClick?: (patientId: string, appointmentId: string) => void;
-  onConfirmationToggle?: (id: string, currentStatus: ConfirmationStatus) => void;
-  canManageConfirmation?: boolean;
-  isPending: boolean;
-  actionTarget: string | null;
-}
-
-function QueueCard({
-  appt,
-  rank,
-  isFirst,
-  onAdmit,
-  onFinish,
-  onNoShow,
-  onPatientClick,
-  onConfirmationToggle,
-  canManageConfirmation = true,
-  isPending,
-  actionTarget,
-}: QueueCardProps) {
-  const isActing = isPending && actionTarget === appt.id;
-  const isWaiting = appt.status === 'Checked In';
-  const isInExamination = appt.status === 'In Examination';
-
-  return (
-    <div
-      className={cn(
-        'group relative rounded-xl border p-3 transition-all duration-200 overflow-hidden',
-        isFirst && isWaiting
-          ? 'bg-amber-50/70 border-amber-300 ring-2 ring-amber-300/50 shadow-2xs'
-          : isInExamination
-          ? 'bg-emerald-50/70 border-emerald-300 ring-2 ring-emerald-300/50 shadow-2xs'
-          : 'bg-white hover:bg-slate-50/80 border-slate-200/90 shadow-2xs'
-      )}
-    >
-      {/* Top Banner for Up Next or In Exam */}
-      {isFirst && isWaiting && (
-        <div className="flex items-center justify-between pb-2 mb-2.5 border-b border-amber-200/70">
-          <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-amber-900 bg-amber-100/90 px-2 py-0.5 rounded-full border border-amber-300/70 shadow-2xs">
-            <BellRing className="w-2.5 h-2.5 text-amber-600 animate-bounce" />
-            <span>الدور القادم الآن (Up Next)</span>
-          </span>
-          <span className="text-[10px] font-semibold text-amber-700 font-mono">جاهز للدخول</span>
-        </div>
-      )}
-
-      {isInExamination && (
-        <div className="flex items-center justify-between pb-2 mb-2.5 border-b border-emerald-200/70">
-          <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-emerald-900 bg-emerald-100/90 px-2 py-0.5 rounded-full border border-emerald-300/70 shadow-2xs">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-600"></span>
-            </span>
-            <span>جلسة كشف نشطة</span>
-          </span>
-          <span className="text-[10px] font-semibold text-emerald-700 font-mono">داخل الغرفة</span>
-        </div>
-      )}
-
-      <div className="flex items-center gap-3">
-        {/* Compact Queue Token */}
-        <div
-          className={cn(
-            'w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center font-mono font-extrabold text-xs sm:text-sm shrink-0 border shadow-2xs',
-            isInExamination
-              ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs ring-1 ring-emerald-300'
-              : isFirst && isWaiting
-              ? 'bg-amber-500 text-white border-amber-500 shadow-2xs ring-1 ring-amber-300'
-              : 'bg-slate-100 text-slate-800 border-slate-200'
-          )}
-        >
-          #{rank}
-        </div>
-
-        {/* Patient Details */}
-        <div className="flex-1 min-w-0">
-          <button
-            type="button"
-            onClick={() => onPatientClick?.(appt.patientId, appt.id)}
-            className="font-bold text-xs sm:text-sm text-slate-900 leading-snug truncate text-right hover:text-emerald-700 hover:underline cursor-pointer transition-colors block w-full focus:outline-none focus:ring-1 focus:ring-emerald-500 rounded"
-            aria-label={`عرض بطاقة المريض: ${appt.patientName}`}
-          >
-            {appt.patientName}
-          </button>
-          <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-            <span className="text-[10px] font-mono font-semibold text-slate-500 bg-slate-100 px-1.5 py-0.2 rounded">
-              {appt.patientId}
-            </span>
-            {appt.appointmentTime && (
-              <span className="text-[10px] text-slate-600 font-mono flex items-center gap-1">
-                <Clock className="w-2.5 h-2.5 text-slate-400" />
-                <span>{formatTime12h(appt.appointmentTime, { locale: 'ar' })}</span>
-              </span>
-            )}
-            {appt.practitionerName && (
-              <span className="text-[10px] text-emerald-800/90 font-medium truncate max-w-[120px]">
-                د. {appt.practitionerName.replace(/^دكتور\s*|^د\.\s*/, '')}
-              </span>
-            )}
-            {/* Confirmation status badge */}
-            {canManageConfirmation ? (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onConfirmationToggle?.(appt.id, appt.confirmationStatus || 'Unconfirmed');
-                }}
-                className={cn(
-                  'text-[10px] font-semibold px-1.5 py-0.2 rounded border transition-all cursor-pointer',
-                  appt.confirmationStatus === 'Confirmed'
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
-                    : appt.confirmationStatus === 'Declined'
-                    ? 'bg-rose-50 text-rose-800 border-rose-300 hover:bg-rose-100'
-                    : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'
-                )}
-                title="اضغط لتغيير حالة التأكيد (مؤكد / اعتذر / غير مؤكد)"
-              >
-                {appt.confirmationStatus === 'Confirmed'
-                  ? 'مؤكد ✓'
-                  : appt.confirmationStatus === 'Declined'
-                  ? 'اعتذر'
-                  : 'غير مؤكد'}
-              </button>
-            ) : (
-              <span
-                className={cn(
-                  'text-[10px] font-semibold px-1.5 py-0.2 rounded border',
-                  appt.confirmationStatus === 'Confirmed'
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                    : appt.confirmationStatus === 'Declined'
-                    ? 'bg-rose-50 text-rose-800 border-rose-300'
-                    : 'bg-slate-100 text-slate-600 border-slate-200'
-                )}
-              >
-                {appt.confirmationStatus === 'Confirmed'
-                  ? 'مؤكد ✓'
-                  : appt.confirmationStatus === 'Declined'
-                  ? 'اعتذر'
-                  : 'غير مؤكد'}
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Action Buttons */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          {isWaiting ? (
-            <>
-              <Button
-                size="sm"
-                onClick={() => onAdmit(appt.id)}
-                disabled={isActing}
-                className="h-8 px-2.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs cursor-pointer gap-1"
-                title="إدخال المريض إلى غرفة الكشف"
-              >
-                {isActing ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <UserCheck className="w-3.5 h-3.5" />
-                )}
-                <span>إدخال</span>
-              </Button>
-
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => onNoShow(appt.id)}
-                disabled={isActing}
-                className="h-8 px-2 rounded-lg text-xs font-medium text-rose-600 hover:text-rose-700 hover:bg-rose-50 cursor-pointer"
-                title="تسجيل غياب المريض"
-              >
-                <UserX className="w-3.5 h-3.5" />
-              </Button>
-            </>
-          ) : isInExamination ? (
-            <Button
-              size="sm"
-              onClick={() => onFinish(appt.id)}
-              disabled={isActing}
-              className="h-8 px-2.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-2xs cursor-pointer gap-1"
-              title="إنهاء الكشف وتسجيل خروج المريض"
-            >
-              {isActing ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <CheckCircle2 className="w-3.5 h-3.5" />
-              )}
-              <span>إنهاء</span>
-            </Button>
-          ) : null}
-        </div>
-      </div>
-    </div>
-  );
 }
 
 // ─── Main Live Queue Board Component ──────────────────────────────────────────
@@ -268,15 +101,31 @@ export function LiveQueueBoard({
   const [selectedQueuePatient, setSelectedQueuePatient] = useState<SelectedPatient | null>(null);
   const [activeFilter, setActiveFilter] = useState<'all' | 'inExam' | 'waiting' | 'completed' | 'noShows' | null>('all');
   const [completedTab, setCompletedTab] = useState<'completed' | 'noShows' | 'cancelled'>('completed');
+  const [waitingTab, setWaitingTab] = useState<'main' | 'reEntry'>('main');
+  const [pendingAdmitAppt, setPendingAdmitAppt] = useState<TodayAppointmentItem | null>(null);
   const [isPending, startTransition] = useTransition();
   const [actionTarget, setActionTarget] = useState<string | null>(null);
 
+  // Layout View Switcher state (Bento Grid, Longitudinal Rows, Split Tickets)
+  const layoutMode = useSyncExternalStore(subscribeLayout, getLayoutSnapshot, getLayoutServerSnapshot);
+
+  const handleLayoutChange = useCallback((mode: QueueViewLayout) => {
+    try {
+      localStorage.setItem(QUEUE_VIEW_STORAGE_KEY, mode);
+      window.dispatchEvent(new Event('queue-layout-change'));
+    } catch {
+      // Ignore localStorage errors
+    }
+  }, []);
+
   // Auto-lock practitioner view when loggedInPractitionerId is provided
-  useEffect(() => {
+  const [prevLoggedInId, setPrevLoggedInId] = useState(loggedInPractitionerId);
+  if (loggedInPractitionerId !== prevLoggedInId) {
+    setPrevLoggedInId(loggedInPractitionerId);
     if (loggedInPractitionerId) {
       setSelectedPractitioner(loggedInPractitionerId);
     }
-  }, [loggedInPractitionerId]);
+  }
 
   // Late Arrival Resolution Modal state
   const [lateArrivalAppt, setLateArrivalAppt] = useState<TodayAppointmentItem | null>(null);
@@ -319,7 +168,11 @@ export function LiveQueueBoard({
   const refresh = useCallback(() => {
     startTransition(async () => {
       const res = await getAppointmentsListAction({ date: getClinicToday() });
-      if (res.success) setAppointments(res.appointments);
+      if (res.success) {
+        setAppointments(res.appointments);
+      } else if (res.error) {
+        setActionErrorNotice(res.error);
+      }
     });
   }, []);
 
@@ -394,30 +247,176 @@ export function LiveQueueBoard({
       filtered
         .filter((a) => a.status === 'Checked In')
         .sort((a, b) => {
-          // Primary sort: scheduled appointment_time ASC
-          const timeCompare = (a.appointmentTime || '').localeCompare(b.appointmentTime || '');
-          if (timeCompare !== 0) return timeCompare;
-          // Tie-breaker: check-in timestamp (earlier physical arrival = lower rank)
+          // Primary sort: physical check-in arrival time (earlier checkInTimestamp = higher priority / served first)
           const aTs = a.checkInTimestamp || '';
           const bTs = b.checkInTimestamp || '';
-          if (aTs && bTs) return aTs.localeCompare(bTs);
-          // Fallback: queue sequence
+          if (aTs && bTs) {
+            const cmp = aTs.localeCompare(bTs);
+            if (cmp !== 0) return cmp;
+          } else if (aTs && !bTs) {
+            return -1;
+          } else if (!aTs && bTs) {
+            return 1;
+          }
+
+          // Secondary sort: scheduled appointment time in numeric minutes (eliminates non-padded string comparison bug)
+          const minA = timeStringToMinutes(a.appointmentTime);
+          const minB = timeStringToMinutes(b.appointmentTime);
+          if (minA !== minB) return minA - minB;
+
+          // Fallback tie-breaker: booking sequence
           return (a.queueSequence ?? 999) - (b.queueSequence ?? 999);
         }),
     [filtered]
+  );
+
+  const initialWaiting = useMemo(
+    () => waiting.filter((a) => a.clinicalStatus !== 'Returned'),
+    [waiting]
+  );
+
+  const reEntryWaiting = useMemo(
+    () => waiting.filter((a) => a.clinicalStatus === 'Returned'),
+    [waiting]
+  );
+
+  const displayedWaiting = waitingTab === 'main' ? initialWaiting : reEntryWaiting;
+
+  // Intercept admit to exam room if room already has active occupant(s)
+  const handleRequestAdmit = useCallback(
+    (appt: TodayAppointmentItem) => {
+      if (inExam.length > 0) {
+        setPendingAdmitAppt(appt);
+      } else {
+        act(appt.id, 'In Examination');
+      }
+    },
+    [inExam.length, act]
+  );
+
+  const handleConfirmAdmit = useCallback(() => {
+    if (pendingAdmitAppt) {
+      act(pendingAdmitAppt.id, 'In Examination');
+      setPendingAdmitAppt(null);
+    }
+  }, [pendingAdmitAppt, act]);
+
+  // Return patient from examination room to waiting room
+  const handleReturnToWaiting = useCallback(
+    (id: string) => {
+      setActionTarget(id);
+      setActionErrorNotice(null);
+      const targetAppt = appointments.find((a) => a.id === id);
+      const currentStatus = targetAppt?.status;
+
+      startTransition(async () => {
+        const res = await updateAppointmentStatusAction(
+          id,
+          'Checked In',
+          undefined,
+          currentStatus,
+          'Returned'
+        );
+        if (res.success) {
+          setAppointments((prev) =>
+            prev.map((a) => {
+              if (a.id === id) {
+                return {
+                  ...a,
+                  status: 'Checked In',
+                  clinicalStatus: 'Returned',
+                };
+              }
+              return a;
+            })
+          );
+        } else {
+          setActionErrorNotice(res.error || 'فشل إرجاع المريض إلى قائمة الانتظار.');
+        }
+        setActionTarget(null);
+      });
+    },
+    [appointments]
   );
 
   const completed = useMemo(() => filtered.filter((a) => a.status === 'Closed'), [filtered]);
   const noShows = useMemo(() => filtered.filter((a) => a.status === 'No-Show'), [filtered]);
   const cancelled = useMemo(() => filtered.filter((a) => a.status === 'Cancelled'), [filtered]);
 
+  const completedVisitsToday: CompletedVisit[] = useMemo(() => {
+    return completed.map((a) => {
+      const scheduledDuration =
+        a.duration && a.duration > 0
+          ? a.duration
+          : (defaults?.defaultAppointmentDurationMinutes ?? 30);
+
+      let actualDuration = scheduledDuration;
+      if (a.examinationStartTime && a.examinationEndTime) {
+        const startMin = timestampToMinutes(a.examinationStartTime);
+        const endMin = timestampToMinutes(a.examinationEndTime);
+        if (startMin !== null && endMin !== null && endMin > startMin) {
+          actualDuration = endMin - startMin;
+        }
+      }
+
+      return {
+        id: a.id,
+        scheduledDurationMinutes: scheduledDuration,
+        actualDurationMinutes: actualDuration,
+        completedAt: a.examinationEndTime ?? undefined,
+      };
+    });
+  }, [completed, defaults?.defaultAppointmentDurationMinutes]);
+
   const totalToday = filtered.length;
   const remaining = waiting.length + inExam.length;
 
-  // Maximum sequence currently in waiting or queue
-  const maxQueueSeq = useMemo(() => {
-    return Math.max(0, ...appointments.map((a) => a.queueSequence || 0));
-  }, [appointments]);
+  const nowMinutes = useMemo(() => getClinicNowMinutes(), []);
+
+  const activeExamExpectedFinishMinutes = useMemo(() => {
+    if (inExam.length === 0) return null;
+    const first = inExam[0];
+    const dur = first.duration && first.duration > 0 ? first.duration : (defaults?.defaultAppointmentDurationMinutes ?? 30);
+    const startMin = first.checkInTimestamp ? (timestampToMinutes(first.checkInTimestamp) ?? timeStringToMinutes(first.appointmentTime)) : timeStringToMinutes(first.appointmentTime);
+    return startMin + dur;
+  }, [inExam, defaults?.defaultAppointmentDurationMinutes]);
+
+  const waitingTimings = useMemo(() => {
+    return batchComputeQueueTimings(waiting, {
+      nowMinutes,
+      defaultDurationMinutes: defaults?.defaultAppointmentDurationMinutes ?? 30,
+      inExamExpectedFinishMinutes: activeExamExpectedFinishMinutes,
+      queueWaitThresholds: defaults?.queueWaitThresholds,
+      queueTimingSettings: defaults?.queueTimingSettings,
+      completedVisitsToday,
+    });
+  }, [
+    waiting,
+    nowMinutes,
+    defaults?.defaultAppointmentDurationMinutes,
+    defaults?.queueWaitThresholds,
+    defaults?.queueTimingSettings,
+    activeExamExpectedFinishMinutes,
+    completedVisitsToday,
+  ]);
+
+  const inExamTimings = useMemo(() => {
+    return batchComputeQueueTimings(inExam, {
+      nowMinutes,
+      defaultDurationMinutes: defaults?.defaultAppointmentDurationMinutes ?? 30,
+      inExamExpectedFinishMinutes: null,
+      queueWaitThresholds: defaults?.queueWaitThresholds,
+      queueTimingSettings: defaults?.queueTimingSettings,
+      completedVisitsToday,
+    });
+  }, [
+    inExam,
+    nowMinutes,
+    defaults?.defaultAppointmentDurationMinutes,
+    defaults?.queueWaitThresholds,
+    defaults?.queueTimingSettings,
+    completedVisitsToday,
+  ]);
 
   const todayDateFormatted = (() => {
     try {
@@ -458,6 +457,20 @@ export function LiveQueueBoard({
     });
   };
 
+  const CardComponent =
+    layoutMode === 'row'
+      ? QueueRowStripCard
+      : layoutMode === 'ticket'
+      ? QueueSplitTicketCard
+      : QueuePatientCard;
+
+  const queueContainerClass =
+    layoutMode === 'row'
+      ? 'flex flex-col gap-2.5'
+      : layoutMode === 'ticket'
+      ? 'grid grid-cols-1 xl:grid-cols-2 gap-3'
+      : 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5';
+
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
     <div className="space-y-5">
@@ -476,7 +489,7 @@ export function LiveQueueBoard({
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-600"></span>
               </span>
-              <span>قائمة الانتظار المباشرة (Live Waiting List)</span>
+              <span>قائمة الانتظار المباشرة</span>
             </div>
 
             {/* Branch Badge */}
@@ -512,9 +525,63 @@ export function LiveQueueBoard({
               <BellRing className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-                <span>شاشة انتظار المرضى (Customers Waiting List)</span>
-              </h1>
+              <div className="flex items-center gap-3 flex-wrap">
+                <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
+                  <span>شاشة انتظار المرضى</span>
+                </h1>
+
+                {/* Fast Layout Switcher */}
+                <div
+                  className="inline-flex items-center gap-1 p-0.5 bg-slate-100/90 rounded-xl border border-slate-200/80 shadow-2xs"
+                  role="group"
+                  aria-label="تغيير نمط عرض كروت الانتظار"
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleLayoutChange('bento')}
+                    className={cn(
+                      'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer',
+                      layoutMode === 'bento'
+                        ? 'bg-white text-emerald-950 shadow-2xs ring-1 ring-slate-200/80'
+                        : 'text-slate-600 hover:text-slate-900'
+                    )}
+                    title="عرض كرت الشبكة (Bento Grid)"
+                  >
+                    <LayoutGrid className="w-3.5 h-3.5 text-emerald-600" />
+                    <span className="hidden sm:inline">شبكة</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleLayoutChange('row')}
+                    className={cn(
+                      'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer',
+                      layoutMode === 'row'
+                        ? 'bg-white text-blue-950 shadow-2xs ring-1 ring-slate-200/80'
+                        : 'text-slate-600 hover:text-slate-900'
+                    )}
+                    title="عرض شريط طولي (Flight Board)"
+                  >
+                    <Rows3 className="w-3.5 h-3.5 text-blue-600" />
+                    <span className="hidden sm:inline">شريط طولي</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleLayoutChange('ticket')}
+                    className={cn(
+                      'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer',
+                      layoutMode === 'ticket'
+                        ? 'bg-white text-amber-950 shadow-2xs ring-1 ring-slate-200/80'
+                        : 'text-slate-600 hover:text-slate-900'
+                    )}
+                    title="عرض تذكرة طبية مقسمة (Boarding Pass)"
+                  >
+                    <Ticket className="w-3.5 h-3.5 text-amber-600" />
+                    <span className="hidden sm:inline">تذكرة</span>
+                  </button>
+                </div>
+              </div>
               <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
                 متابعة حية للمرضى في غرفة الكشف، صالة الانتظار، والنداء الفوري لفرع{' '}
                 <strong className="text-slate-800 font-semibold">{defaults?.defaultClinicBranch || 'NutriShift Clinic'}</strong>
@@ -871,23 +938,38 @@ export function LiveQueueBoard({
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
-                {inExam.map((appt, idx) => (
-                  <QueueCard
-                    key={appt.id}
-                    appt={appt}
-                    rank={appt.queueSequence ?? idx + 1}
-                    isFirst={false}
-                    onAdmit={(id) => act(id, 'In Examination')}
-                    onFinish={(id) => act(id, 'Closed')}
-                    onNoShow={(id) => act(id, 'No-Show')}
-                    onPatientClick={(pid, aid) => setQuickCardPatient({ patientId: pid, appointmentId: aid })}
-                    onConfirmationToggle={handleConfirmationToggle}
-                    canManageConfirmation={canManageConfirmation}
-                    isPending={isPending}
-                    actionTarget={actionTarget}
-                  />
-                ))}
+              <div className={queueContainerClass}>
+                {inExam.map((appt, idx) => {
+                  const timing =
+                    inExamTimings.get(appt.id) ||
+                    computeQueueCardTiming({
+                      appointment: appt,
+                      rank: idx + 1,
+                      nowMinutes,
+                      defaultDurationMinutes: defaults?.defaultAppointmentDurationMinutes ?? 30,
+                      inExamExpectedFinishMinutes: null,
+                      previousProjectedFinishMinutes: null,
+                    });
+
+                  return (
+                    <CardComponent
+                      key={appt.id}
+                      appt={appt}
+                      rank={idx + 1}
+                      isFirst={false}
+                      timing={timing}
+                      onAdmit={() => handleRequestAdmit(appt)}
+                      onFinish={(id) => act(id, 'Closed')}
+                      onNoShow={(id) => act(id, 'No-Show')}
+                      onReturnToWaiting={handleReturnToWaiting}
+                      onPatientClick={(pid, aid) => setQuickCardPatient({ patientId: pid, appointmentId: aid })}
+                      onConfirmationToggle={handleConfirmationToggle}
+                      canManageConfirmation={canManageConfirmation}
+                      isPending={isPending}
+                      actionTarget={actionTarget}
+                    />
+                  );
+                })}
               </div>
             )}
           </div>
@@ -902,55 +984,117 @@ export function LiveQueueBoard({
               : 'border-slate-200/90'
           )}
         >
-          {/* Integrated Waiting Header Bar */}
-          <div className="bg-gradient-to-l from-amber-50/70 via-slate-50/50 to-white px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+          {/* Integrated Waiting Header Bar with Dual Sub-Tabs in the SAME Row */}
+          <div className="bg-gradient-to-l from-amber-50/70 via-slate-50/50 to-white px-3 sm:px-4 py-2.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0" />
               <div className="w-6 h-6 rounded-md bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
                 <Users className="w-3.5 h-3.5" />
               </div>
               <h2 className="text-xs sm:text-sm font-extrabold text-slate-900">
-                قائمة الانتظار (Customers Waiting List)
+                قائمة الانتظار
               </h2>
             </div>
-            <Badge
-              variant="outline"
-              className="text-xs font-mono font-bold bg-amber-100/80 text-amber-900 border-amber-300 shadow-2xs"
-            >
-              {waiting.length}
-            </Badge>
+
+            {/* Dual Sub-Tabs in the SAME header row (User Choice) */}
+            <div className="flex items-center gap-1 bg-slate-100/90 p-1 rounded-xl border border-slate-200/80 shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setWaitingTab('main')}
+                className={cn(
+                  'inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer',
+                  waitingTab === 'main'
+                    ? 'bg-white text-amber-950 shadow-2xs ring-1 ring-slate-200/80'
+                    : 'text-slate-600 hover:text-slate-900'
+                )}
+              >
+                <span>{QUEUE_CONFIG.labels.tabMainWaiting}</span>
+                <span
+                  className={cn(
+                    'text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full',
+                    waitingTab === 'main'
+                      ? 'bg-amber-100 text-amber-900'
+                      : 'bg-slate-200/70 text-slate-600'
+                  )}
+                >
+                  {initialWaiting.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setWaitingTab('reEntry')}
+                className={cn(
+                  'inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer',
+                  waitingTab === 'reEntry'
+                    ? 'bg-white text-purple-950 shadow-2xs ring-1 ring-purple-200/80'
+                    : 'text-slate-600 hover:text-slate-900'
+                )}
+              >
+                <RotateCcw className={cn('w-3 h-3', waitingTab === 'reEntry' ? 'text-purple-600' : 'text-slate-400')} />
+                <span>{QUEUE_CONFIG.labels.tabReEntryWaiting}</span>
+                <span
+                  className={cn(
+                    'text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full',
+                    waitingTab === 'reEntry'
+                      ? 'bg-purple-100 text-purple-900'
+                      : 'bg-slate-200/70 text-slate-600'
+                  )}
+                >
+                  {reEntryWaiting.length}
+                </span>
+              </button>
+            </div>
           </div>
 
           {/* Cards Container */}
           <div className="p-3 sm:p-4 bg-slate-50/25 flex-1">
-            {waiting.length === 0 ? (
+            {displayedWaiting.length === 0 ? (
               <div className="rounded-xl border border-dashed border-slate-200 bg-white/70 p-6 text-center flex flex-col items-center justify-center space-y-2">
                 <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-1">
-                  <Users className="w-5 h-5" />
+                  {waitingTab === 'main' ? <Users className="w-5 h-5" /> : <RotateCcw className="w-5 h-5" />}
                 </div>
-                <h3 className="text-xs font-bold text-slate-700">قائمة الانتظار فارغة</h3>
-                <p className="text-[11px] text-slate-400 max-w-[240px] mx-auto leading-relaxed">
-                  جميع المرضى تم إدخالهم أو انتهت مواعيدهم لليوم.
+                <h3 className="text-xs font-bold text-slate-700">
+                  {waitingTab === 'main' ? QUEUE_CONFIG.labels.emptyMainWaitingTitle : QUEUE_CONFIG.labels.emptyReEntryWaitingTitle}
+                </h3>
+                <p className="text-[11px] text-slate-400 max-w-[280px] mx-auto leading-relaxed">
+                  {waitingTab === 'main' ? QUEUE_CONFIG.labels.emptyMainWaitingDesc : QUEUE_CONFIG.labels.emptyReEntryWaitingDesc}
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
-                {waiting.map((appt, idx) => (
-                  <QueueCard
-                    key={appt.id}
-                    appt={appt}
-                    rank={appt.queueSequence ?? idx + 1}
-                    isFirst={idx === 0}
-                    onAdmit={(id) => act(id, 'In Examination')}
-                    onFinish={(id) => act(id, 'Closed')}
-                    onNoShow={(id) => act(id, 'No-Show')}
-                    onPatientClick={(pid, aid) => setQuickCardPatient({ patientId: pid, appointmentId: aid })}
-                    onConfirmationToggle={handleConfirmationToggle}
-                    canManageConfirmation={canManageConfirmation}
-                    isPending={isPending}
-                    actionTarget={actionTarget}
-                  />
-                ))}
+              <div className={queueContainerClass}>
+                {displayedWaiting.map((appt, idx) => {
+                  const timing =
+                    waitingTimings.get(appt.id) ||
+                    computeQueueCardTiming({
+                      appointment: appt,
+                      rank: idx + 1,
+                      nowMinutes,
+                      defaultDurationMinutes: defaults?.defaultAppointmentDurationMinutes ?? 30,
+                      inExamExpectedFinishMinutes: activeExamExpectedFinishMinutes,
+                      previousProjectedFinishMinutes: null,
+                      thresholds: defaults?.queueWaitThresholds,
+                    });
+
+                  return (
+                    <CardComponent
+                      key={appt.id}
+                      appt={appt}
+                      rank={idx + 1}
+                      isFirst={waitingTab === 'main' && idx === 0}
+                      timing={timing}
+                      onAdmit={() => handleRequestAdmit(appt)}
+                      onFinish={(id) => act(id, 'Closed')}
+                      onNoShow={(id) => act(id, 'No-Show')}
+                      onReturnToWaiting={handleReturnToWaiting}
+                      onPatientClick={(pid, aid) => setQuickCardPatient({ patientId: pid, appointmentId: aid })}
+                      onConfirmationToggle={handleConfirmationToggle}
+                      canManageConfirmation={canManageConfirmation}
+                      isPending={isPending}
+                      actionTarget={actionTarget}
+                    />
+                  );
+                })}
               </div>
             )}
           </div>
@@ -1047,7 +1191,7 @@ export function LiveQueueBoard({
                         className="rounded-xl border border-blue-100 bg-white hover:bg-blue-50/40 p-2.5 flex items-center gap-2.5 transition-colors shadow-2xs"
                       >
                         <span className="w-8 h-8 rounded-lg bg-blue-50 text-blue-800 font-mono font-bold text-xs flex items-center justify-center shrink-0 border border-blue-200">
-                          #{appt.queueSequence ?? idx + 1}
+                          #{idx + 1}
                         </span>
                         <div className="min-w-0 flex-1">
                           <button
@@ -1094,7 +1238,7 @@ export function LiveQueueBoard({
                         className="group rounded-xl border border-rose-200 bg-white hover:bg-rose-50/30 p-2.5 flex items-center gap-2.5 transition-colors shadow-2xs"
                       >
                         <span className="w-8 h-8 rounded-lg bg-rose-50 text-rose-800 font-mono font-bold text-xs flex items-center justify-center shrink-0 border border-rose-200">
-                          #{appt.queueSequence ?? idx + 1}
+                          #{idx + 1}
                         </span>
                         <div className="min-w-0 flex-1">
                           <button
@@ -1145,7 +1289,7 @@ export function LiveQueueBoard({
                         className="rounded-xl border border-slate-200 bg-white p-2.5 flex items-center gap-2.5 shadow-2xs"
                       >
                         <span className="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 font-mono font-bold text-xs flex items-center justify-center shrink-0">
-                          #{appt.queueSequence ?? idx + 1}
+                          #{idx + 1}
                         </span>
                         <div className="min-w-0 flex-1">
                           <div className="font-semibold text-xs text-slate-600 truncate line-through">
@@ -1206,30 +1350,10 @@ export function LiveQueueBoard({
                   </div>
                 </div>
 
-                {/* Resolution Option 1: Retain Original Slot */}
+                {/* Resolution Option 1: Re-Admit to Waiting List (Checked In with Current Arrival Time) */}
                 <button
                   type="button"
-                  onClick={() => act(lateArrivalAppt.id, 'Scheduled')}
-                  disabled={isPending}
-                  className="w-full text-right p-3 rounded-xl border border-slate-200 hover:border-amber-400 hover:bg-amber-50/40 transition-all cursor-pointer flex items-start gap-3 group"
-                >
-                  <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center shrink-0 group-hover:bg-amber-500 group-hover:text-white transition-colors">
-                    <ArrowRight className="w-4 h-4" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="font-bold text-xs sm:text-sm text-slate-900 group-hover:text-amber-950">
-                      1. استعادة دوره الأصلي في قائمة الانتظار
-                    </div>
-                    <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
-                      إذا كان موعده لم يفت بعد أو ترغب في إعادته بترتيبه الزمني المعتاد
-                    </p>
-                  </div>
-                </button>
-
-                {/* Resolution Option 2: Move to End of Waiting List */}
-                <button
-                  type="button"
-                  onClick={() => act(lateArrivalAppt.id, 'Scheduled', maxQueueSeq + 1)}
+                  onClick={() => act(lateArrivalAppt.id, 'Checked In')}
                   disabled={isPending}
                   className="w-full text-right p-3 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 transition-all cursor-pointer flex items-start gap-3 group"
                 >
@@ -1238,15 +1362,15 @@ export function LiveQueueBoard({
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="font-bold text-xs sm:text-sm text-slate-900 group-hover:text-emerald-950">
-                      2. وضعه في نهاية قائمة الانتظار
+                      1. تسجيل حضوره الآن وإضافته لقائمة الانتظار
                     </div>
                     <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
-                      وضعه في نهاية الدور بعد جميع المرضى المنتظرين حالياً بالعيادة (رقم #{maxQueueSeq + 1})
+                      يسجل وصوله الفعلي بالعيادة في الوقت الحالي ويضعه تلقائياً في دوره الطبيعي بقائمة الانتظار
                     </p>
                   </div>
                 </button>
 
-                {/* Resolution Option 3: Immediate Direct Admit */}
+                {/* Resolution Option 2: Immediate Direct Admit */}
                 <button
                   type="button"
                   onClick={() => act(lateArrivalAppt.id, 'In Examination')}
@@ -1258,10 +1382,10 @@ export function LiveQueueBoard({
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="font-bold text-xs sm:text-sm text-slate-900 group-hover:text-blue-950">
-                      3. إدخال فوري للغرفة مع الطبيب الآن
+                      2. إدخال فوري ومباشر لغرفة الكشف
                     </div>
                     <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
-                      إذا كان الطبيب مستعداً لاستقباله مباشرة في غرفة الكشف دون انتظار
+                      إدخال المريض فوراً لغرفة الطبيب إذا كانت الغرفة متاحة أو في الحالات الطارئة
                     </p>
                   </div>
                 </button>
@@ -1279,6 +1403,72 @@ export function LiveQueueBoard({
                 </div>
               </div>
             )}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      {/* ── Admission Guard Confirmation Modal (Double Admission Warning) ── */}
+      <Dialog.Root
+        open={!!pendingAdmitAppt}
+        onOpenChange={(open) => {
+          if (!open) setPendingAdmitAppt(null);
+        }}
+      >
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs transition-opacity animate-in fade-in" />
+          <Dialog.Content className="fixed left-[50%] top-[50%] z-50 w-[95vw] max-w-md translate-x-[-50%] translate-y-[-50%] rounded-2xl bg-white p-5 sm:p-6 shadow-xl border border-slate-200 focus:outline-none text-right animate-in fade-in zoom-in-95">
+            <div className="flex items-start gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0 border border-amber-200">
+                <AlertCircle className="w-5 h-5 text-amber-600 animate-pulse" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <Dialog.Title className="text-base font-extrabold text-slate-900">
+                  {QUEUE_CONFIG.labels.confirmDuplicateAdmitTitle}
+                </Dialog.Title>
+                <Dialog.Description className="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                  {QUEUE_CONFIG.labels.confirmDuplicateAdmitOccupiedBy}{' '}
+                  <strong className="text-slate-900 font-bold">
+                    {inExam.map((p) => p.patientName).join('، ')}
+                  </strong>
+                  .
+                </Dialog.Description>
+              </div>
+            </div>
+
+            <div className="mt-3.5 p-3 rounded-xl bg-amber-50/80 border border-amber-200/80 text-xs text-amber-950 leading-relaxed">
+              {QUEUE_CONFIG.labels.confirmDuplicateAdmitPrompt}
+              <div className="mt-1.5 font-semibold text-slate-800">
+                المريض المراد إدخاله:{' '}
+                <span className="font-bold text-emerald-800">
+                  {pendingAdmitAppt?.patientName} (#{pendingAdmitAppt?.patientId})
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-5 flex items-center justify-end gap-2.5">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setPendingAdmitAppt(null)}
+                className="h-9 px-4 rounded-xl text-xs font-semibold text-slate-700 border-slate-200 bg-white hover:bg-slate-50 cursor-pointer"
+              >
+                {QUEUE_CONFIG.labels.cancelButton}
+              </Button>
+
+              <Button
+                type="button"
+                onClick={handleConfirmAdmit}
+                disabled={isPending}
+                className="h-9 px-4 rounded-xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 shadow-2xs cursor-pointer gap-1.5"
+              >
+                {isPending ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                )}
+                <span>{QUEUE_CONFIG.labels.confirmAdmitButton}</span>
+              </Button>
+            </div>
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
