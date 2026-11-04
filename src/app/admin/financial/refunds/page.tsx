@@ -1,0 +1,35 @@
+import React from 'react';
+import { requireStaff } from '@/lib/auth/guards';
+import { getClinicDefaults } from '@/modules/admin/clinic-settings';
+import { getRefundCreditNotesList } from '@/modules/admin/financial-refunds';
+import { RefundsLedgerView } from '@/components/admin/financial/views/RefundsLedgerView';
+
+export const metadata = {
+  title: 'سجل المرتجعات والإشعارات الدائنة | نيوتري شيفت',
+  description: 'متابعة فواتير الإرجاع واسترداد المبالغ الصادرة للمرضى',
+};
+
+interface Props {
+  searchParams?: Promise<{
+    search?: string;
+  }>;
+}
+
+export default async function FinancialRefundsPage({ searchParams }: Props) {
+  await requireStaff('admin', 'receptionist');
+  const defaults = await getClinicDefaults();
+  const resolvedParams = searchParams ? await searchParams : undefined;
+
+  const data = await getRefundCreditNotesList({
+    searchQuery: resolvedParams?.search?.trim() || undefined,
+    limit: 100,
+  });
+
+  return (
+    <RefundsLedgerView
+      branchName={defaults.defaultClinicBranch}
+      initialRecords={data.records}
+      initialTotalRefundAmount={data.totalRefundAmount}
+    />
+  );
+}

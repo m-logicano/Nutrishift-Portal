@@ -28,6 +28,7 @@ import {
   TableCell,
 } from '@/components/ui/table';
 import { closeDailyShiftAction } from '@/actions/admin';
+import { formatTime12h } from '@/lib/formatters/time';
 import type { ShiftCloseoutSummary } from '@/modules/admin/financial-types';
 
 interface Props {
@@ -101,7 +102,7 @@ export function DailyShiftCloseoutView({
               <div className="text-sm font-bold">تم إغلاق واعتماد هذه الوردية بنجاح</div>
               <div className="text-xs text-emerald-700 mt-0.5">
                 أغلقت بواسطة: {summary.closedBy || staffName} في{' '}
-                {summary.closedAt ? new Date(summary.closedAt).toLocaleTimeString('ar-EG') : ''}
+                {summary.closedAt ? formatTime12h(summary.closedAt, { locale: 'ar' }) : ''}
               </div>
             </div>
           </div>
