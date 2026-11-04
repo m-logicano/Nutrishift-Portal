@@ -9,6 +9,7 @@ import {
   Stethoscope,
   DollarSign,
   Layers,
+  Clock,
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -50,6 +51,18 @@ export function PractitionerPreferencesView({
     allowed_package_ids: [],
     service_overrides: {},
     package_overrides: {},
+    buffer_minutes: 0,
+  };
+
+  const handleBufferMinutesChange = (val: number) => {
+    const safeVal = isNaN(val) ? 0 : Math.max(0, Math.min(120, val));
+    setCustomizations((prev) => ({
+      ...prev,
+      [selectedPractitionerId]: {
+        ...currentCustomization,
+        buffer_minutes: safeVal,
+      },
+    }));
   };
 
   const handleToggleService = (serviceId: string) => {
@@ -200,6 +213,37 @@ export function PractitionerPreferencesView({
           <span>{feedback.message}</span>
         </div>
       )}
+
+      {/* Doctor Schedule Buffer Setting */}
+      <Card className="border-slate-200 shadow-xs">
+        <CardHeader className="border-b border-slate-100 pb-3">
+          <CardTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <Clock className="w-4 h-4 text-purple-600" />
+            <span>وقت الفاصل / الاستراحة بين الكشوفات ({activeDoctor?.name})</span>
+          </CardTitle>
+          <CardDescription className="text-xs text-slate-500">
+            الوقت الاحتياطي المخصص بين كل موعد والآخر في جدول هذا الطبيب لمنع تداخل الكشوفات أو إعطاء وقت لتدوين الملاحظات.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="pt-4">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4 max-w-md">
+            <div className="space-y-1.5 flex-1">
+              <label className="text-xs font-semibold text-slate-700">الفاصل الزمني (Buffer بالدقائق)</label>
+              <Input
+                type="number"
+                min={0}
+                max={120}
+                value={currentCustomization.buffer_minutes ?? 0}
+                onChange={(e) => handleBufferMinutesChange(Number(e.target.value))}
+                className="w-full text-sm font-medium"
+              />
+            </div>
+            <div className="text-xs text-slate-500 sm:pt-6">
+              <span>{currentCustomization.buffer_minutes ? `${currentCustomization.buffer_minutes} دقيقة راحة بين كل كشف` : 'بدون فاصل (كشوفات متتالية مباشرة)'}</span>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Allowed Services Tag Selector */}
       <Card className="border-slate-200 shadow-xs">

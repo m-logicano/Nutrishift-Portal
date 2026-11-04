@@ -14,6 +14,11 @@ export const AppointmentStatusSchema = z.enum([
 ]);
 export type AppointmentStatus = z.infer<typeof AppointmentStatusSchema>;
 
+/** Tracks physical clinical room location inside the clinic premises. */
+export const CLINICAL_STATUSES = ['Waiting', 'In Examination', 'Completed'] as const;
+export const ClinicalStatusSchema = z.enum(CLINICAL_STATUSES);
+export type ClinicalStatus = z.infer<typeof ClinicalStatusSchema>;
+
 /** Tracks whether the patient has confirmed attendance for their appointment. */
 export const CONFIRMATION_STATUSES = ['Unconfirmed', 'Confirmed', 'Declined'] as const;
 export const ConfirmationStatusSchema = z.enum(CONFIRMATION_STATUSES);
@@ -76,6 +81,115 @@ export const canAdmitToConsultation = canAdmitToExamination;
 
 export function canCloseAppointment(status: string): boolean {
   return CLOSABLE_STATUSES.includes(status as AppointmentStatus);
+}
+
+export interface TransitionValidationResult {
+  allowed: boolean;
+  errorReason?: string;
+}
+
+/**
+ * Validates whether an appointment can transition from `fromStatus` to `toStatus`.
+ * Enforces clinic state machine:
+ * Scheduled/Open -> Checked In -> In Examination -> Closed.
+ * Also permits reverting to earlier active states if needed, but blocks invalid skips and terminal state edits.
+ */
+export function validateAppointmentTransition(
+  fromStatus: string,
+  toStatus: AppointmentStatus
+): TransitionValidationResult {
+  if (fromStatus === toStatus) {
+    return { allowed: true };
+  }
+
+  if (fromStatus === 'Closed') {
+    return {
+      allowed: false,
+      errorReason: 'لا يمكن تعديل حالة موعد مكتمل ومغلق بالفعل.',
+    };
+  }
+
+  if (fromStatus === 'Cancelled') {
+    return {
+      allowed: false,
+      errorReason: 'لا يمكن تعديل حالة موعد ملغي مسبقاً.',
+    };
+  }
+
+  switch (toStatus) {
+    case 'Checked In': {
+      if (!canCheckInAppointment(fromStatus) && fromStatus !== 'In Examination') {
+        return {
+          allowed: false,
+          errorReason: 'لا يمكن تسجيل الحضور لموعد غير مجدول أو ملغي.',
+        };
+      }
+      return { allowed: true };
+    }
+
+    case 'In Examination': {
+      if (!canAdmitToExamination(fromStatus)) {
+        return {
+          allowed: false,
+          errorReason: 'يجب تسجيل حضور المريض بالعيادة أولاً قبل إدخاله لغرفة الكشف.',
+        };
+      }
+      return { allowed: true };
+    }
+
+    case 'Closed': {
+      if (!canCloseAppointment(fromStatus)) {
+        return {
+          allowed: false,
+          errorReason: 'لا يمكن إنهاء الكشف قبل إدخال المريض لغرفة الكشف أولاً.',
+        };
+      }
+      return { allowed: true };
+    }
+
+    case 'Cancelled': {
+      if (!canCancelAppointment(fromStatus) && fromStatus !== 'Checked In') {
+        return {
+          allowed: false,
+          errorReason: 'لا يمكن إلغاء الموعد في حالته الحالية.',
+        };
+      }
+      return { allowed: true };
+    }
+
+    case 'No-Show': {
+      if (!canMarkNoShow(fromStatus)) {
+        return {
+          allowed: false,
+          errorReason: 'لا يمكن تسجيل غياب لموعد مكتمل أو ملغي.',
+        };
+      }
+      return { allowed: true };
+    }
+
+    case 'Scheduled': {
+      if (fromStatus === 'Checked In' || fromStatus === 'Open') {
+        return { allowed: true };
+      }
+      return {
+        allowed: false,
+        errorReason: 'لا يمكن إعادة الموعد لحالة الانتظار من حالته الحالية.',
+      };
+    }
+
+    case 'Rescheduled': {
+      if (!canRescheduleAppointment(fromStatus)) {
+        return {
+          allowed: false,
+          errorReason: 'لا يمكن إعادة جدولة موعد بعد دخوله المسار السريري.',
+        };
+      }
+      return { allowed: true };
+    }
+
+    default:
+      return { allowed: true };
+  }
 }
 
 export const EncounterStatusSchema = z.enum(['Open', 'Closed']);

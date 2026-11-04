@@ -69,6 +69,7 @@ export const DoctorCustomizationSchema = z.object({
   allowed_package_ids: z.array(z.string()).default([]), // Empty array = all packages offered
   service_overrides: z.record(z.string(), DoctorServiceOverrideSchema).default({}),
   package_overrides: z.record(z.string(), DoctorPackageOverrideSchema).default({}),
+  buffer_minutes: z.number().int().min(0).max(120).default(0),
 });
 
 export type DoctorCustomization = z.infer<typeof DoctorCustomizationSchema>;

@@ -35,7 +35,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | Choosing patterns | [`.agents/rules/code-patterns.md`](.agents/rules/code-patterns.md) | Before designing components, hooks, or API calls |
 | Anything touching auth, patient data, ERPNext keys | [`.agents/rules/security.md`](.agents/rules/security.md) | All security-sensitive work |
 | Stack, folder layout, integrations | [`.agents/rules/project-context.md`](.agents/rules/project-context.md) | Architecture decisions, new file creation |
-| Architecture mistakes & anti-patterns | [`.agents/rules/architectural-errors-log.md`](.agents/rules/architectural-errors-log.md) | Before designing multi-view features, data fetching, or folder structure |
+| Architecture mistakes & anti-patterns | [`.agents/rules/architectural-errors-log.md`](.agents/rules/architectural-errors-log.md) | Before designing multi-view features, data fetching, folder structure, **or reviewing/planning any refactor of misplaced code** |
 
 ---
 
@@ -78,6 +78,12 @@ Never use in-page tabs (`?tab=...`) for distinct domain entities or separate led
 ### 🔴 Clean Code
 `strict: true`. No `any`. Functions ≤20 lines. Max nesting depth 3. No commented-out code.
 → Full rules: `engineering-principles.md §6–7`
+
+### 🔴 No "Dependency Shield" in Architectural Refactors
+When fixing misplaced code, **never use existing consumers as a reason to keep the wrong placement**.
+A consumer that reads from the wrong location is itself wrong and must be fixed as part of the same refactor.
+Relabeling misplaced parameters or adding comments is not a fix — it is concealment.
+→ Full rules: `architectural-errors-log.md #002` (Rules 5–8)
 
 ---
 
