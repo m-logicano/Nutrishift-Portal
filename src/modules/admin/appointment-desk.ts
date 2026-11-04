@@ -118,7 +118,7 @@ export async function getAppointmentsList(filters?: AppointmentFilters): Promise
     let records: DeskAppointmentDoc[];
     try {
       records = await erpnext.get<DeskAppointmentDoc[]>(
-        `/api/resource/Patient Appointment?${filterQuery}fields=["name","patient","patient_name","appointment_date","appointment_time","practitioner","practitioner_name","status","notes","position_in_queue","paid_amount","billing_item","appointment_type","duration","custom_fee_gross","custom_discount_amount","custom_net_amount","custom_payment_status","custom_payment_mode","ref_sales_invoice","custom_check_in_timestamp","custom_confirmation_status"]&order_by=appointment_date desc, appointment_time asc&limit_page_length=100`,
+        `/api/resource/Patient Appointment?${filterQuery}fields=["name","patient","patient_name","appointment_date","appointment_time","practitioner","practitioner_name","status","notes","position_in_queue","paid_amount","billing_item","appointment_type","duration","custom_fee_gross","custom_discount_amount","custom_net_amount","custom_payment_status","custom_payment_mode","ref_sales_invoice","custom_check_in_timestamp","custom_confirmation_status","custom_clinical_status"]&order_by=appointment_date desc, appointment_time asc&limit_page_length=100`,
         listSchema,
         {
           revalidate: 30,
@@ -178,7 +178,10 @@ export async function getAppointmentsList(filters?: AppointmentFilters): Promise
         practitionerName: rec.practitioner_name || 'طبيب استشاري',
         appointmentDate: rec.appointment_date || '',
         appointmentTime: rec.appointment_time || '',
-        status: rec.status === 'No Show' ? 'No-Show' : (rec.status || 'Open'),
+        status: (rec.status === 'Checked In' && rec.custom_clinical_status === 'In Examination')
+          ? 'In Examination'
+          : (rec.status === 'No Show' ? 'No-Show' : (rec.status || 'Open')),
+        clinicalStatus: rec.custom_clinical_status ?? undefined,
         queueSequence: rec.position_in_queue ?? undefined,
         checkInTimestamp: rec.custom_check_in_timestamp ?? undefined,
         confirmationStatus,
@@ -223,14 +226,33 @@ export async function updateAppointmentStatus(
 ): Promise<boolean> {
   try {
     const extraFields: Record<string, unknown> = {};
-    if (newStatus === 'Checked In') {
-      extraFields.custom_check_in_timestamp = new Date().toISOString();
-    }
     if (positionInQueue !== undefined) {
       extraFields.position_in_queue = positionInQueue;
     }
 
-    const erpStatus = newStatus === 'No-Show' ? 'No Show' : newStatus;
+    let erpStatus: string;
+    if (newStatus === 'In Examination') {
+      // ERPNext Patient Appointment standard status doesn't accept 'In Examination'.
+      // Maintain standard status as 'Checked In' and record room presence in custom_clinical_status.
+      erpStatus = 'Checked In';
+      extraFields.custom_clinical_status = 'In Examination';
+    } else if (newStatus === 'Checked In') {
+      erpStatus = 'Checked In';
+      extraFields.custom_clinical_status = 'Waiting';
+      extraFields.custom_check_in_timestamp = new Date().toISOString();
+    } else if (newStatus === 'Closed') {
+      erpStatus = 'Closed';
+      extraFields.custom_clinical_status = 'Completed';
+    } else if (newStatus === 'No-Show') {
+      erpStatus = 'No Show';
+      extraFields.custom_clinical_status = null;
+    } else if (newStatus === 'Cancelled') {
+      erpStatus = 'Cancelled';
+      extraFields.custom_clinical_status = null;
+    } else {
+      erpStatus = 'Scheduled';
+      extraFields.custom_clinical_status = null;
+    }
 
     await erpnext.put(
       `/api/resource/Patient Appointment/${encodeURIComponent(appointmentId)}`,
