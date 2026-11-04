@@ -94,15 +94,24 @@ export function PatientQuickCardModal({
   }, [open, patientId, appointmentId]);
 
   // Queue status transition handlers
-  const handleQueueStatusChange = (newStatus: 'Checked In' | 'Closed' | 'Cancelled' | 'No-Show' | 'Scheduled') => {
+  const handleQueueStatusChange = (newStatus: 'Checked In' | 'In Examination' | 'Closed' | 'Cancelled' | 'No-Show' | 'Scheduled') => {
     const currentApptId = appointmentId || data?.currentAppointment?.id;
     if (!currentApptId) return;
 
+    setError(null);
     startStatusTransition(async () => {
       try {
         const res = await updateAppointmentStatusAction(currentApptId, newStatus);
         if (res.success) {
-          setStatusNotice(`تم تحديث حالة الموعد إلى: ${newStatus}`);
+          const statusArabicMap: Record<string, string> = {
+            'Scheduled': 'مجدول بالانتظار',
+            'Checked In': 'حاضر بالعيادة',
+            'In Examination': 'داخل غرفة الكشف',
+            'Closed': 'مكتمل (تم إنهاء الكشف)',
+            'No-Show': 'غياب (لم يحضر)',
+            'Cancelled': 'ملغي',
+          };
+          setStatusNotice(`تم تحديث حالة الموعد إلى: ${statusArabicMap[newStatus] || newStatus}`);
           if (data?.currentAppointment) {
             setData({
               ...data,
@@ -368,54 +377,110 @@ export function PatientQuickCardModal({
 
                         {/* Clinical Queue Action Controllers (Part B) */}
                         <div className="pt-2 border-t border-slate-200/80 space-y-1.5">
-                          <label className="text-[11px] font-bold text-slate-700 block">إجراءات المسار السريري والدور:</label>
+                          <div className="flex items-center justify-between">
+                            <label className="text-[11px] font-bold text-slate-700 block">إجراءات المسار السريري والدور:</label>
+                            <span className="text-[11px] font-semibold text-slate-500">
+                              الحالة الحالية: <span className="font-bold text-slate-800">{currentAppt.status}</span>
+                            </span>
+                          </div>
                           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            {/* Stage 1: Reception Check-In */}
                             <Button
                               type="button"
                               size="sm"
-                              disabled={isUpdatingStatus || currentAppt.status === 'Checked In'}
+                              disabled={isUpdatingStatus || currentAppt.status === 'Checked In' || currentAppt.status === 'In Examination' || currentAppt.status === 'Closed'}
                               onClick={() => handleQueueStatusChange('Checked In')}
-                              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs gap-1 h-9 font-semibold"
+                              className={cn(
+                                "text-xs gap-1 h-9 font-semibold",
+                                currentAppt.status === 'Scheduled' || currentAppt.status === 'Open'
+                                  ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+                                  : "bg-slate-100 text-slate-400 border border-slate-200"
+                              )}
+                              title="تسجيل حضور المريض في صالة الانتظار"
                             >
                               <UserCheck className="w-3.5 h-3.5" />
+                              <span>تسجيل الحضور</span>
+                            </Button>
+
+                            {/* Stage 2: Admit to Examination Room */}
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={isUpdatingStatus || currentAppt.status !== 'Checked In'}
+                              onClick={() => handleQueueStatusChange('In Examination')}
+                              className={cn(
+                                "text-xs gap-1 h-9 font-semibold",
+                                currentAppt.status === 'Checked In'
+                                  ? "bg-blue-600 hover:bg-blue-700 text-white shadow-xs"
+                                  : "border-slate-200 text-slate-400 bg-slate-50"
+                              )}
+                              variant={currentAppt.status === 'Checked In' ? 'default' : 'outline'}
+                              title="إدخال المريض إلى غرفة الكشف مع الطبيب"
+                            >
+                              <Stethoscope className="w-3.5 h-3.5" />
                               <span>إدخال للكشف</span>
                             </Button>
 
+                            {/* Stage 3: Finish Examination */}
                             <Button
                               type="button"
                               size="sm"
-                              disabled={isUpdatingStatus || currentAppt.status === 'Closed'}
+                              disabled={isUpdatingStatus || currentAppt.status !== 'In Examination'}
                               onClick={() => handleQueueStatusChange('Closed')}
-                              variant="outline"
-                              className="border-slate-300 hover:bg-slate-100 text-slate-800 text-xs gap-1 h-9 font-semibold"
+                              variant={currentAppt.status === 'In Examination' ? 'default' : 'outline'}
+                              className={cn(
+                                "text-xs gap-1 h-9 font-semibold",
+                                currentAppt.status === 'In Examination'
+                                  ? "bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs"
+                                  : "border-slate-200 text-slate-400 bg-slate-50"
+                              )}
+                              title="إنهاء الكشف وإغلاق الموعد"
                             >
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                              <CheckCircle2 className="w-3.5 h-3.5" />
                               <span>إنهاء الكشف</span>
                             </Button>
 
-                            <Button
-                              type="button"
-                              size="sm"
-                              disabled={isUpdatingStatus || currentAppt.status === 'No-Show'}
-                              onClick={() => handleQueueStatusChange('No-Show')}
-                              variant="outline"
-                              className="border-rose-200 text-rose-700 hover:bg-rose-50 text-xs gap-1 h-9 font-semibold"
-                            >
-                              <UserX className="w-3.5 h-3.5" />
-                              <span>تسجيل غياب</span>
-                            </Button>
-
-                            <Button
-                              type="button"
-                              size="sm"
-                              disabled={isUpdatingStatus || currentAppt.status === 'Scheduled'}
-                              onClick={() => handleQueueStatusChange('Scheduled')}
-                              variant="outline"
-                              className="border-amber-200 text-amber-800 hover:bg-amber-50 text-xs gap-1 h-9 font-semibold"
-                            >
-                              <RotateCcw className="w-3.5 h-3.5" />
-                              <span>إعادة للانتظار</span>
-                            </Button>
+                            {/* Revert / No-Show Dropdown or Button */}
+                            {currentAppt.status === 'In Examination' ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={isUpdatingStatus}
+                                onClick={() => handleQueueStatusChange('Checked In')}
+                                variant="outline"
+                                className="border-amber-200 text-amber-800 hover:bg-amber-50 text-xs gap-1 h-9 font-semibold"
+                                title="إعادة المريض إلى صالة الانتظار"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5 text-amber-600" />
+                                <span>إعادة للانتظار</span>
+                              </Button>
+                            ) : currentAppt.status === 'Checked In' ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={isUpdatingStatus}
+                                onClick={() => handleQueueStatusChange('Scheduled')}
+                                variant="outline"
+                                className="border-amber-200 text-amber-800 hover:bg-amber-50 text-xs gap-1 h-9 font-semibold"
+                                title="إلغاء الحضور وإعادة الموعد لمجدول"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5 text-amber-600" />
+                                <span>إلغاء الحضور</span>
+                              </Button>
+                            ) : (
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={isUpdatingStatus || currentAppt.status === 'No-Show' || currentAppt.status === 'Closed'}
+                                onClick={() => handleQueueStatusChange('No-Show')}
+                                variant="outline"
+                                className="border-rose-200 text-rose-700 hover:bg-rose-50 text-xs gap-1 h-9 font-semibold"
+                                title="تسجيل غياب المريض"
+                              >
+                                <UserX className="w-3.5 h-3.5 text-rose-600" />
+                                <span>تسجيل غياب</span>
+                              </Button>
+                            )}
                           </div>
                         </div>
                       </div>

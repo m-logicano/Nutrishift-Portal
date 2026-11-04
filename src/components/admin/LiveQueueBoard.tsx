@@ -282,6 +282,7 @@ export function LiveQueueBoard({
   const [lateArrivalAppt, setLateArrivalAppt] = useState<TodayAppointmentItem | null>(null);
   // Quick Card Modal state
   const [quickCardPatient, setQuickCardPatient] = useState<{ patientId: string; appointmentId: string } | null>(null);
+  const [actionErrorNotice, setActionErrorNotice] = useState<string | null>(null);
 
   const canManageConfirmation = !loggedInPractitionerId;
 
@@ -303,10 +304,11 @@ export function LiveQueueBoard({
       startTransition(async () => {
         const res = await updateConfirmationStatusAction(id, nextStatus);
         if (!res.success) {
-          // Rollback on failure
+          // Rollback on failure (Rule §1: Fail Loud)
           setAppointments((prev) =>
             prev.map((a) => (a.id === id ? { ...a, confirmationStatus: currentStatus } : a))
           );
+          setActionErrorNotice(res.error || 'فشل تحديث حالة تأكيد الموعد.');
         }
       });
     },
@@ -329,21 +331,26 @@ export function LiveQueueBoard({
       positionInQueue?: number
     ) => {
       setActionTarget(id);
+      setActionErrorNotice(null);
       startTransition(async () => {
-        await updateAppointmentStatusAction(id, newStatus, positionInQueue);
-        // Optimistic local update
-        setAppointments((prev) =>
-          prev.map((a) => {
-            if (a.id === id) {
-              return {
-                ...a,
-                status: newStatus,
-                ...(positionInQueue !== undefined ? { queueSequence: positionInQueue } : {}),
-              };
-            }
-            return a;
-          })
-        );
+        const res = await updateAppointmentStatusAction(id, newStatus, positionInQueue);
+        if (res.success) {
+          // Optimistic local update
+          setAppointments((prev) =>
+            prev.map((a) => {
+              if (a.id === id) {
+                return {
+                  ...a,
+                  status: newStatus,
+                  ...(positionInQueue !== undefined ? { queueSequence: positionInQueue } : {}),
+                };
+              }
+              return a;
+            })
+          );
+        } else {
+          setActionErrorNotice(res.error || 'فشل تحديث حالة الموعد في قائمة الانتظار.');
+        }
         setActionTarget(null);
         setLateArrivalAppt(null);
       });
@@ -1281,6 +1288,22 @@ export function LiveQueueBoard({
         appointmentId={quickCardPatient?.appointmentId || null}
         onStatusUpdated={refresh}
       />
+
+      {/* Action Error Toast / Banner (Rule §1: Fail Loud) */}
+      {actionErrorNotice && (
+        <div className="fixed bottom-5 left-5 z-50 rounded-xl bg-rose-600 text-white p-3.5 shadow-lg flex items-center gap-2.5 text-xs font-bold animate-in fade-in slide-in-from-bottom-3 max-w-md">
+          <AlertCircle className="w-4 h-4 text-white shrink-0" />
+          <span className="flex-1">{actionErrorNotice}</span>
+          <button
+            type="button"
+            onClick={() => setActionErrorNotice(null)}
+            className="hover:opacity-80 cursor-pointer p-0.5 text-white/90"
+            title="إغلاق"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

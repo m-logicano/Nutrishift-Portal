@@ -74,6 +74,7 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
   // In-place payment dialog modal
   const [payingAppointment, setPayingAppointment] = useState<TodayAppointmentItem | null>(null);
   const [paymentSuccessNotice, setPaymentSuccessNotice] = useState<string | null>(null);
+  const [statusErrorNotice, setStatusErrorNotice] = useState<string | null>(null);
 
   const handleCardClick = (status: StatusFilter) => {
     if (activeCardFilter === status) {
@@ -880,6 +881,7 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                                 prev.map((a) => (a.id === appt.id ? { ...a, status: newStatus } : a))
                               );
                             }}
+                            onError={(err) => setStatusErrorNotice(err)}
                           />
                         </TableCell>
                       </TableRow>
@@ -897,6 +899,22 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
         <div className="fixed bottom-5 left-5 z-50 rounded-xl bg-emerald-600 text-white p-3.5 shadow-lg flex items-center gap-2 text-xs font-bold animate-in fade-in slide-in-from-bottom-3">
           <CheckCircle2 className="w-4 h-4 text-white shrink-0" />
           <span>{paymentSuccessNotice}</span>
+        </div>
+      )}
+
+      {/* Status Error Toast / Banner (Rule §1: Fail Loud) */}
+      {statusErrorNotice && (
+        <div className="fixed bottom-5 left-5 z-50 rounded-xl bg-rose-600 text-white p-3.5 shadow-lg flex items-center gap-2.5 text-xs font-bold animate-in fade-in slide-in-from-bottom-3 max-w-md">
+          <AlertCircle className="w-4 h-4 text-white shrink-0" />
+          <span className="flex-1">{statusErrorNotice}</span>
+          <button
+            type="button"
+            onClick={() => setStatusErrorNotice(null)}
+            className="hover:opacity-80 cursor-pointer p-0.5 text-white/90"
+            title="إغلاق"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
       )}
 

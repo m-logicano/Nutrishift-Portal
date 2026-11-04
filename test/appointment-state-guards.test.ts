@@ -6,6 +6,7 @@ import {
   canRescheduleAppointment,
   canMarkNoShow,
   canAdmitToConsultation,
+  validateAppointmentTransition,
   CANCELLABLE_STATUSES,
   CHECK_IN_STATUSES,
   CLOSABLE_STATUSES,
@@ -103,6 +104,99 @@ describe('Appointment Lifecycle State Machine & Domain Guards', () => {
     it('blocks marking Closed or Cancelled as No-Show', () => {
       expect(canMarkNoShow('Closed')).toBe(false);
       expect(canMarkNoShow('Cancelled')).toBe(false);
+    });
+  });
+
+  describe('Sequential Examination Lifecycle Progression', () => {
+    it('validates the complete canonical flow: Scheduled -> Checked In -> In Examination -> Closed', () => {
+      let currentStatus: AppointmentStatus = 'Scheduled';
+
+      // Step 1: Reception Check-In
+      expect(canCheckInAppointment(currentStatus)).toBe(true);
+      currentStatus = 'Checked In';
+
+      // Step 2: Admit to Examination Room
+      expect(canAdmitToConsultation(currentStatus)).toBe(true);
+      expect(canCloseAppointment(currentStatus)).toBe(false); // cannot close directly before examination
+      currentStatus = 'In Examination';
+
+      // Step 3: Complete Examination
+      expect(canCloseAppointment(currentStatus)).toBe(true);
+      currentStatus = 'Closed';
+
+      // Terminal state
+      expect(canCheckInAppointment(currentStatus)).toBe(false);
+      expect(canAdmitToConsultation(currentStatus)).toBe(false);
+      expect(canCloseAppointment(currentStatus)).toBe(false);
+      expect(canCancelAppointment(currentStatus)).toBe(false);
+    });
+
+    it('blocks illegal transition skips', () => {
+      // Skipping reception check-in directly to examination
+      expect(canAdmitToConsultation('Scheduled')).toBe(false);
+      expect(canAdmitToConsultation('Open')).toBe(false);
+
+      // Skipping examination directly to closed from Scheduled
+      expect(canCloseAppointment('Scheduled')).toBe(false);
+      expect(canCloseAppointment('Open')).toBe(false);
+
+      // Closing cancelled appointments
+      expect(canCloseAppointment('Cancelled')).toBe(false);
+    });
+  });
+
+  describe('validateAppointmentTransition', () => {
+    it('allows valid progressive transitions: Scheduled -> Checked In -> In Examination -> Closed', () => {
+      const step1 = validateAppointmentTransition('Scheduled', 'Checked In');
+      expect(step1.allowed).toBe(true);
+
+      const step2 = validateAppointmentTransition('Checked In', 'In Examination');
+      expect(step2.allowed).toBe(true);
+
+      const step3 = validateAppointmentTransition('In Examination', 'Closed');
+      expect(step3.allowed).toBe(true);
+    });
+
+    it('blocks invalid forward skips with actionable Arabic error messages', () => {
+      // Direct jump: Scheduled -> In Examination
+      const skipCheckIn = validateAppointmentTransition('Scheduled', 'In Examination');
+      expect(skipCheckIn.allowed).toBe(false);
+      expect(skipCheckIn.errorReason).toBe('يجب تسجيل حضور المريض بالعيادة أولاً قبل إدخاله لغرفة الكشف.');
+
+      // Direct jump: Scheduled -> Closed
+      const skipToClosed = validateAppointmentTransition('Scheduled', 'Closed');
+      expect(skipToClosed.allowed).toBe(false);
+      expect(skipToClosed.errorReason).toBe('لا يمكن إنهاء الكشف قبل إدخال المريض لغرفة الكشف أولاً.');
+
+      // Direct jump: Checked In -> Closed without doctor examination
+      const checkedInToClosed = validateAppointmentTransition('Checked In', 'Closed');
+      expect(checkedInToClosed.allowed).toBe(false);
+      expect(checkedInToClosed.errorReason).toBe('لا يمكن إنهاء الكشف قبل إدخال المريض لغرفة الكشف أولاً.');
+    });
+
+    it('allows valid recovery / revert transitions', () => {
+      // In Examination back to Checked In (e.g. consultation paused or patient waiting outside)
+      const revertToCheckedIn = validateAppointmentTransition('In Examination', 'Checked In');
+      expect(revertToCheckedIn.allowed).toBe(true);
+
+      // Checked In back to Scheduled (reception mistake)
+      const revertToScheduled = validateAppointmentTransition('Checked In', 'Scheduled');
+      expect(revertToScheduled.allowed).toBe(true);
+    });
+
+    it('blocks modifications to terminal statuses (Closed and Cancelled)', () => {
+      const editClosed = validateAppointmentTransition('Closed', 'Scheduled');
+      expect(editClosed.allowed).toBe(false);
+      expect(editClosed.errorReason).toBe('لا يمكن تعديل حالة موعد مكتمل ومغلق بالفعل.');
+
+      const editCancelled = validateAppointmentTransition('Cancelled', 'Checked In');
+      expect(editCancelled.allowed).toBe(false);
+      expect(editCancelled.errorReason).toBe('لا يمكن تعديل حالة موعد ملغي مسبقاً.');
+    });
+
+    it('allows no-op transitions when target equals current', () => {
+      expect(validateAppointmentTransition('Scheduled', 'Scheduled').allowed).toBe(true);
+      expect(validateAppointmentTransition('Checked In', 'Checked In').allowed).toBe(true);
     });
   });
 });

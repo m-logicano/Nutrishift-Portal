@@ -168,7 +168,7 @@ export async function getAppointmentsList(filters?: AppointmentFilters): Promise
         practitionerName: rec.practitioner_name || 'طبيب استشاري',
         appointmentDate: rec.appointment_date || '',
         appointmentTime: rec.appointment_time || '',
-        status: rec.status || 'Open',
+        status: rec.status === 'No Show' ? 'No-Show' : (rec.status || 'Open'),
         queueSequence: rec.position_in_queue ?? undefined,
         checkInTimestamp: rec.custom_check_in_timestamp ?? undefined,
         confirmationStatus,
@@ -220,10 +220,12 @@ export async function updateAppointmentStatus(
       extraFields.position_in_queue = positionInQueue;
     }
 
+    const erpStatus = newStatus === 'No-Show' ? 'No Show' : newStatus;
+
     await erpnext.put(
       `/api/resource/Patient Appointment/${encodeURIComponent(appointmentId)}`,
       z.any(),
-      { status: newStatus, ...extraFields }
+      { status: erpStatus, ...extraFields }
     );
 
     revalidateTag('doctype-appointment', { expire: 0 });
@@ -238,8 +240,14 @@ export async function updateAppointmentStatus(
     });
 
     return true;
-  } catch (err) {
+  } catch (err: unknown) {
     console.error(`[Appointment Desk] Failed to update status for ${appointmentId}:`, err);
-    throw new Error('Failed to update appointment status.');
+    let detail = 'تعذر تحديث حالة الموعد في ERPNext.';
+    if (err instanceof Error) {
+      detail = err.message;
+    } else if (typeof err === 'string') {
+      detail = err;
+    }
+    throw new Error(detail);
   }
 }

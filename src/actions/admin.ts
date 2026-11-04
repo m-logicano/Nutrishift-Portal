@@ -10,6 +10,7 @@ import {
 import {
   type ConfirmationStatus,
   CONFIRMATION_STATUSES,
+  validateAppointmentTransition,
 } from '@/modules/appointments/domain/appointment.types';
 import {
   uploadVaultDocument,
@@ -29,7 +30,7 @@ import { bookAppointment } from '@/modules/appointments/application/book-appoint
 import { cancelAppointment } from '@/modules/appointments/application/cancel-appointment.action';
 import { rescheduleAppointment } from '@/modules/appointments/application/reschedule-appointment.action';
 import { syncMemberWithERPNext, getPatientProfile, getPatientInvoices } from '@/lib/erpnext/services';
-import { CreateWalkInPatientInputSchema, type CreateWalkInPatientInput } from '@/lib/erpnext/types';
+import { CreateWalkInPatientInputSchema, type CreateWalkInPatientInput, AppointmentDocSchema, type AppointmentDoc } from '@/lib/erpnext/types';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import {
   getFinancialOverview,
@@ -347,11 +348,39 @@ export async function getInsurancePayorsAction() {
 export async function updateAppointmentStatusAction(
   appointmentId: string,
   newStatus: 'Checked In' | 'In Examination' | 'Closed' | 'Cancelled' | 'No-Show' | 'Scheduled',
-  positionInQueue?: number
-) {
+  positionInQueue?: number,
+  currentStatus?: string
+): Promise<{ success: boolean; error?: string }> {
   const staff = await requireStaff('admin', 'receptionist');
 
+  if (!appointmentId || typeof appointmentId !== 'string' || !appointmentId.trim()) {
+    return { success: false, error: 'معرّف الموعد مطلوب وغير صحيح.' };
+  }
+
+  const validStatuses = ['Checked In', 'In Examination', 'Closed', 'Cancelled', 'No-Show', 'Scheduled'];
+  if (!validStatuses.includes(newStatus)) {
+    return { success: false, error: `حالة الموعد غير صالحة: ${newStatus}` };
+  }
+
   try {
+    let fromStatus = currentStatus;
+    if (!fromStatus) {
+      const doc = await erpnext.get<AppointmentDoc>(
+        `/api/resource/Patient Appointment/${encodeURIComponent(appointmentId)}`,
+        AppointmentDocSchema,
+        { revalidate: 0 }
+      );
+      fromStatus = doc.status === 'No Show' ? 'No-Show' : (doc.status || 'Scheduled');
+    }
+
+    const validation = validateAppointmentTransition(fromStatus, newStatus);
+    if (!validation.allowed) {
+      return {
+        success: false,
+        error: validation.errorReason || `لا يمكن تغيير الحالة من ${fromStatus} إلى ${newStatus}.`,
+      };
+    }
+
     await updateAppointmentStatus(appointmentId, newStatus, {
       email: staff.email,
       role: staff.staffRole,
@@ -366,7 +395,7 @@ export async function updateAppointmentStatusAction(
     console.error('[Status Update Action Error]:', err);
     return {
       success: false,
-      error: err instanceof Error ? err.message : 'فشل تحديث حالة الموعد.',
+      error: err instanceof Error ? err.message : 'فشل تحديث حالة الموعد في النظام.',
     };
   }
 }
