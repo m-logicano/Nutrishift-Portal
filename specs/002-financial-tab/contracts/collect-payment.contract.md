@@ -14,9 +14,12 @@ export interface CollectPaymentRequest {
   appointmentId: string;                 // e.g. "APT-2026-00042"
   patientId: string;                     // e.g. "PAT-00012"
   amount: number;                        // Collected payment amount in EGP (must be > 0)
-  paymentMode: 'Cash' | 'Card' | 'Vodafone Cash' | 'InstaPay' | 'Bank Transfer' | 'Insurance';
+  paymentMode: 'Cash' | 'Credit Card' | 'Card' | 'Vodafone Cash' | 'InstaPay' | 'Bank Transfer' | 'Insurance' | 'Package';
   referenceNumber?: string;              // Optional POS receipt code or InstaPay transaction ref
   notes?: string;                        // Optional receptionist notes
+  insuranceCompany?: string;
+  insurancePolicyNo?: string;
+  copayAmount?: number;
 }
 ```
 
@@ -28,14 +31,19 @@ export const CollectPaymentRequestSchema = z.object({
   amount: z.number().positive('مبلغ التحصيل يجب أن يكون أكبر من صفر'),
   paymentMode: z.enum([
     'Cash',
+    'Credit Card',
     'Card',
     'Vodafone Cash',
     'InstaPay',
     'Bank Transfer',
     'Insurance',
+    'Package',
   ]),
   referenceNumber: z.string().max(100).optional(),
   notes: z.string().max(250).optional(),
+  insuranceCompany: z.string().optional(),
+  insurancePolicyNo: z.string().optional(),
+  copayAmount: z.number().optional(),
 });
 ```
 
@@ -72,7 +80,7 @@ export interface CollectPaymentErrorResponse {
 ## 3. Execution Flow & Side Effects
 
 1. **Auth Guard**: Verify actor has `admin` or `receptionist` role.
-2. **Idempotency**: Acquire Redis lock `lock:payment:${appointmentId}` with 10s TTL.
+2. **Idempotency**: Acquire Redis lock `payment:${appointmentId}:${amount}:${paymentMode}` with 10s TTL.
 3. **Fetch Appointment**: Retrieve current appointment and associated customer from ERPNext.
 4. **Sales Invoice Guarantee**: Ensure Sales Invoice exists in ERPNext; create if not already generated.
 5. **Payment Entry Post**: Post `Payment Entry` (docstatus=1) to ERPNext.

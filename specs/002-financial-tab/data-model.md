@@ -12,7 +12,8 @@
 ```typescript
 export type PaymentMode =
   | 'Cash'               // نقدي
-  | 'Card'               // بطاقة بنكية / POS
+  | 'Credit Card'        // فيزا / ماستركارد / POS
+  | 'Card'               // فيزا / ماستركارد (alias)
   | 'Vodafone Cash'      // فودافون كاش
   | 'InstaPay'           // إنستاباي
   | 'Bank Transfer'      // تحويل بنكي
@@ -35,6 +36,8 @@ Stored directly on `Patient Appointment` or calculated from snapshot fields:
 
 ```typescript
 export interface AppointmentFinancialSnapshot {
+  billingItemCode?: string;              // ERPNext Item Code (e.g. consult_general, inbody_test)
+  billingItemName?: string;              // Human readable service item name
   serviceFeeGross: number;               // Base price (standard rate or practitioner override)
   discountType: 'none' | 'percent' | 'fixed';
   discountValue: number;                 // e.g. 10 (%) or 50 (EGP)
@@ -48,6 +51,9 @@ export interface AppointmentFinancialSnapshot {
   salesInvoiceId?: string;               // Linked ERPNext Sales Invoice (e.g. ACC-SINV-2026-00012)
   paymentEntryId?: string;               // Linked ERPNext Payment Entry (e.g. ACC-PAY-2026-00008)
   referenceNo?: string;                  // POS terminal code or InstaPay reference
+  insuranceCompany?: string;             // Insurance provider name
+  insurancePolicyNo?: string;            // Patient policy / member ID
+  copayAmount?: number;                  // Patient direct co-payment share
   collectedAt?: string;                  // ISO 8601 string
   collectedBy?: string;                  // Staff email who collected the payment
 }
@@ -65,11 +71,13 @@ export const CollectAppointmentPaymentSchema = z.object({
   amount: z.number().positive('مبلغ التحصيل يجب أن يكون أكبر من صفر'),
   paymentMode: z.enum([
     'Cash',
+    'Credit Card',
     'Card',
     'Vodafone Cash',
     'InstaPay',
     'Bank Transfer',
     'Insurance',
+    'Package',
   ]),
   referenceNumber: z.string().max(100).optional(),
   notes: z.string().max(250).optional(),

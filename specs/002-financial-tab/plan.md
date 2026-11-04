@@ -6,6 +6,24 @@
 
 ---
 
+## Deployment Prerequisites
+
+> [!CAUTION]
+> The following ERPNext schema customizations **must exist** in the target ERPNext instance before any code that writes financial data is executed. These are not code tasks — they are ERPNext admin-level customizations via **Customize Form** on the `Patient Appointment` doctype.
+
+| Field Name | Field Type | Options / Notes |
+|------------|-----------|-----------------|
+| `custom_fee_gross` | Currency | Base service fee before discount |
+| `custom_discount_amount` | Currency | Discount applied (fixed EGP amount) |
+| `custom_net_amount` | Currency | `gross - discount`; Net amount due |
+| `custom_payment_status` | Select | `Paid, Partially Paid, Unpaid, Insurance, Free` |
+| `custom_payment_mode` | Select | `Cash, Credit Card / POS, Vodafone Cash / InstaPay, Bank Transfer, Insurance` |
+| `ref_sales_invoice` | Link → Sales Invoice | ERPNext Sales Invoice name linked to this appointment |
+
+> Document verified/created fields in `specs/002-financial-tab/erpnext-customizations.md` before implementation begins. This is **Task T000** in the task list.
+
+---
+
 ## Summary
 
 Integrates comprehensive financial controls across the Nutrishift reception and queue workflows:
@@ -25,7 +43,16 @@ Integrates comprehensive financial controls across the Nutrishift reception and 
 **Project Type**: Healthcare Clinical Reception & Queue Management Web Application  
 **Performance Goals**: <100ms for Queue Patient Card opening; <500ms for Payment Entry submission  
 **Constraints**: Zero duplicate payment records (Redis idempotency); zero regression on existing appointment tests; double-entry accounting integrity in ERPNext  
-**Scale/Scope**: 4 primary views (`QuickBookingForm`, `QuickAppointmentDialog`, `AppointmentsDirectory`, `LiveQueueBoard`) + 2 new reusable components (`FinancialPaymentControl`, `PatientQuickCardModal`) + 2 server actions  
+**Scale/Scope**: 4 primary views (`QuickBookingForm`, `QuickAppointmentDialog`, `AppointmentsDirectory`, `LiveQueueBoard`) + 2 new reusable components (`FinancialPaymentControl`, `PatientQuickCardModal`) + 2 server actions
+
+**`FinancialPaymentControl` Dual-Mode Contract**:
+The component accepts a `mode: 'creation' | 'collection'` prop that changes its behavior:
+- **`creation` mode** (used in `QuickBookingForm`, `QuickAppointmentDialog`): Renders inline as a form section; outputs values via `onChange` callback; does NOT call any server action itself; validation is optional (receptionist can defer payment).
+- **`collection` mode** (used in `AppointmentsDirectory` drawer, `PatientQuickCardModal`): Renders as a self-contained payment form; calls `collectAppointmentPaymentAction` on submit; paid amount is required; shows existing invoice balance as pre-fill.
+- Insurance sub-section renders conditionally when `paymentMode === 'Insurance'` in either mode, capturing `insuranceCompany`, `copayAmount`, and `claimReference`.
+
+**`getPatientQuickCardDataAction` Concurrency Requirement**:
+This action must fetch 3 ERPNext resources (Patient profile, active appointment, invoice history) in parallel using `Promise.all([...])` to stay within the 100ms SC-002 target. Serial calls would average 90–180ms. This is a hard implementation constraint, not a suggestion.  
 
 ---
 

@@ -1,0 +1,187 @@
+# Engineering Principles
+
+> **Scope**: Core non-negotiable engineering rules applied to every line of code in this project.
+> These are the highest-priority rules. Violating them is never acceptable without explicit written authorization.
+
+---
+
+## 1. Fail Loud — Never Silent Fallbacks
+
+**Never** absorb errors silently. Every unexpected state must surface immediately and visibly.
+
+### Rules
+- **No silent `catch` blocks.** If you catch, you must either recover fully (with a log) or re-throw.
+- **No default fallback values that mask bugs.** `|| 'unknown'`, `?? []`, `?? 0` are forbidden when the absent value indicates a real problem.
+- **Crash early in development.** Prefer a thrown error over a graceful degradation that hides the root cause.
+- **Log with context.** Every error log must include: what failed, where (file + function), why (error message), and what data was involved.
+- **Use discriminated unions, not nullable optionals**, to make impossible states unrepresentable.
+
+### Pattern: Loud Error
+```typescript
+// ❌ Silent fallback — hides bugs
+const name = patient?.name ?? 'Unknown';
+
+// ✅ Loud failure — surfaces bugs immediately
+if (!patient?.name) {
+  throw new Error(`[PatientCard] Patient name is missing. patientId=${patient?.id}`);
+}
+const name = patient.name;
+```
+
+### Pattern: Typed Result (for expected failures only)
+```typescript
+type Result<T, E = Error> = { ok: true; data: T } | { ok: false; error: E };
+
+// Only use Result<T> for known, recoverable failure paths (e.g. API not found).
+// Never use Result<T> to swallow unexpected errors.
+```
+
+---
+
+## 2. No Hardcoded Values — Dynamic, Scalable, Structured
+
+**Never** embed magic strings, magic numbers, URLs, timeouts, limits, or labels directly in code.
+
+### Rules
+- All environment-specific values → `.env` / `process.env`
+- All domain constants → `/src/config/` or `/src/constants/`
+- All UI labels, messages, error strings → `/src/copy/` or i18n keys
+- All numeric thresholds (timeouts, limits, retries) → named constants with explanatory comments
+- All API endpoints → a centralized API route registry
+
+### Pattern: Constants File
+```typescript
+// src/config/api.ts
+export const API_CONFIG = {
+  ERPNext: {
+    baseUrl: process.env.ERPNEXT_BASE_URL!,
+    timeout: 10_000, // ms — ERPNext can be slow on first request
+  },
+  pagination: {
+    defaultPageSize: 20,
+    maxPageSize: 100,
+  },
+} as const;
+```
+
+### Pattern: Error Messages
+```typescript
+// src/copy/errors.ts
+export const ERROR_MESSAGES = {
+  patient: {
+    notFound: (id: string) => `Patient with ID "${id}" was not found.`,
+    loadFailed: 'Failed to load patient data. Please try again.',
+  },
+} as const;
+```
+
+---
+
+## 3. Plan Before Act
+
+**Never** write code without a documented plan for anything beyond a trivial single-line fix.
+
+### Rules
+- For any feature, refactor, or bug fix affecting >2 files: write a brief plan first.
+- Plans must include: **What** changes, **Why**, **Which files**, **Risk / side-effects**.
+- State the plan explicitly before touching code (in the chat response or in a `plan.md`).
+- Do not begin implementation until the plan is acknowledged.
+- If discovery during implementation reveals the plan is wrong, **stop and re-plan** — do not silently deviate.
+
+---
+
+## 4. No Backward Compatibility Without Authorization
+
+**Never** add compatibility shims, deprecated code paths, or legacy support without explicit written approval.
+
+### Rules
+- If a breaking change is needed: **ask first**, implement after approval.
+- Never add `@deprecated` and keep the old path simultaneously without authorization.
+- Never keep both old and new implementations "just in case" — remove the old one.
+- Migration is the caller's responsibility; this codebase does not carry dead weight.
+- If you discover existing backward-compat code during a task, flag it — do not silently keep it.
+
+---
+
+## 5. SOLID Principles — Mandatory
+
+Every module, class, service, and hook must respect SOLID.
+
+### Single Responsibility
+- One file / class / function = one reason to change.
+- If you need to say "and" to describe what a function does → split it.
+
+### Open / Closed
+- Extend behavior via composition, configuration, or polymorphism — not by modifying existing stable code.
+- Prefer strategy pattern and dependency injection over `if/else` chains.
+
+### Liskov Substitution
+- Any subtype must be drop-in replaceable for its parent.
+- If a method narrows the contract (throws more, returns less) → redesign.
+
+### Interface Segregation
+- Prefer many small, focused interfaces over one fat interface.
+- Clients must not depend on methods they do not use.
+
+### Dependency Inversion
+- Depend on abstractions (interfaces/types), not concrete implementations.
+- Inject dependencies — never `import` a concrete service directly into a consumer.
+
+```typescript
+// ❌ Tight coupling
+import { ERPNextClient } from '@/lib/erpnext/client';
+
+// ✅ Depend on interface
+interface PatientRepository {
+  findById(id: string): Promise<Patient>;
+}
+```
+
+---
+
+## 6. Clean Code Standards
+
+- **Names are documentation.** Variable, function, class, and file names must be unambiguous.
+- **No abbreviations** unless universally standard (`id`, `url`, `api`, `dto`).
+- **Functions ≤ 20 lines** — extract if longer.
+- **Max nesting depth: 3** — use early returns, guard clauses.
+- **No commented-out code** — delete it; git history preserves it.
+- **Every exported function/type has a JSDoc comment** for non-obvious behavior.
+- **Co-locate tests** — `foo.ts` → `foo.test.ts` in the same directory.
+- **No `any`** — ever. Use `unknown` + type narrowing.
+
+---
+
+## 7. Type Safety is Non-Negotiable
+
+- `strict: true` in `tsconfig.json` — no exceptions.
+- All API responses validated with **Zod** at the boundary before use.
+- Never trust external data (ERPNext, user input, env vars) until validated.
+- Use `satisfies` and `as const` to tighten inference; avoid `as` casts.
+
+```typescript
+// ❌ Trust without validation
+const patient = await fetchPatient(id) as Patient;
+
+// ✅ Validate at boundary
+const rawData = await fetchPatient(id);
+const patient = PatientSchema.parse(rawData); // throws if invalid
+```
+
+---
+
+## 8. View/Component Taxonomy & Nested Routing Boundaries
+
+### The "Same Data Object" Tab Test
+- **When to use query tabs (`?tab=...`):** ONLY when all tabs operate on the *exact same pre-fetched data object* (e.g., viewing different sections of a single patient's file: General Info vs Medical History).
+- **When to use Nested Sub-routes (`/parent/child`):** Whenever views represent distinct domain entities, sub-ledgers (Invoices vs Payments vs Refunds), different database tables, or need independent URLs for bookmarking and side-by-side multi-window comparison.
+
+### Component vs View Separation
+- `src/components/` is **strictly for reusable, presentational UI widgets** (tables, form controls, modals, badge components, metric cards).
+- Full screens, dashboards, or sub-ledgers belong in `app/` routes or `views/` directories.
+- Never place full-page screens inside `src/components/...` directly.
+
+### No Presentation Leaks in File Naming
+- Domain files, views, and components must be named after **what they are**, not **how they are rendered**.
+- ❌ **Forbidden**: `PaymentsTab.tsx`, `InvoicesTab.tsx`, `PatientAccordionItem.tsx`, `BillingModalContent.tsx`.
+- ✅ **Required**: `PaymentsLedgerView.tsx`, `InvoicesLedgerView.tsx`, `PatientSummaryCard.tsx`, `BillingForm.tsx`.
