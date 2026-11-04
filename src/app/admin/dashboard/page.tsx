@@ -170,10 +170,12 @@ export default async function AdminDashboardPage() {
               {defaults.defaultClinicBranch}
             </div>
             <div className="flex items-center gap-2 mt-1">
-              <Badge variant="gold" className="text-[10px]">
-                {defaults.consultationFees.initialEGP} {defaults.defaultCurrency}
+              <Badge variant="outline" className="text-[10px] text-purple-700 bg-purple-50 border-purple-200">
+                مقر العيادة
               </Badge>
-              <span className="text-xs text-slate-500">كشف أولي</span>
+              <span className="text-xs text-slate-500 font-mono">
+                {defaults.workingHoursStart} - {defaults.workingHoursEnd}
+              </span>
             </div>
           </CardContent>
         </Card>
