@@ -8,9 +8,83 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-## Reference Codebases Policy
-> mdiprove-local is strictly our reference and inspiration codebase, not where project deliverables belong.
-> I will never make edits or additions to mdiprove-local again. It will remain strictly read-only.
+---
 
-## Communication Language Policy
-> ALWAYS reply in English. Under NO circumstances should you reply in Arabic or any other language unless the user explicitly requests it. All responses, plans, architectural discussions, explanations, and reviews MUST be written entirely in English.
+# AGENTS.md — Orchestrator
+
+> This file is the **entry point** for all agent rules.
+> It contains only global, non-negotiable directives.
+> Detailed rules live in `.agents/rules/` and are referenced by context below.
+> **Always read the relevant subfile before acting.**
+
+---
+
+## Communication
+
+- **Always reply in English.** Arabic or any other language only if the user explicitly requests it.
+- Reference codebase `mdiprove-local` is **read-only**. Never edit it. See `.agents/rules/project-context.md`.
+
+---
+
+## Rule Index — Read Before Acting
+
+| Context | File | When to Read |
+|---|---|---|
+| Starting any task | [`.agents/rules/workflow.md`](.agents/rules/workflow.md) | **Always — first thing** |
+| Writing any code | [`.agents/rules/engineering-principles.md`](.agents/rules/engineering-principles.md) | Every implementation task |
+| Choosing patterns | [`.agents/rules/code-patterns.md`](.agents/rules/code-patterns.md) | Before designing components, hooks, or API calls |
+| Anything touching auth, patient data, ERPNext keys | [`.agents/rules/security.md`](.agents/rules/security.md) | All security-sensitive work |
+| Stack, folder layout, integrations | [`.agents/rules/project-context.md`](.agents/rules/project-context.md) | Architecture decisions, new file creation |
+| Architecture mistakes & anti-patterns | [`.agents/rules/architectural-errors-log.md`](.agents/rules/architectural-errors-log.md) | Before designing multi-view features, data fetching, or folder structure |
+
+---
+
+## Non-Negotiable Rules (Summary)
+
+These apply everywhere, always. Full details in the subfiles above.
+
+### 🔴 Fail Loud
+Never use silent fallbacks. Every error must surface immediately.
+`null ?? 'default'` that masks a real bug is forbidden.
+→ Full rules: `engineering-principles.md §1`
+
+### 🔴 No Hardcoded Values
+No magic strings, URLs, timeouts, or limits inline in code.
+Everything goes in `src/config/` or `src/copy/`.
+→ Full rules: `engineering-principles.md §2`
+
+### 🔴 Plan Before Act
+State a plan before writing code for anything touching more than one file.
+Wait for acknowledgment. Do not deviate silently.
+→ Full rules: `workflow.md §Plan`
+
+### 🔴 No Backward Compatibility Without Authorization
+Breaking changes require explicit written approval before implementation.
+Ask first — always.
+→ Full rules: `engineering-principles.md §4`
+
+### 🔴 SOLID Principles
+Every module respects Single Responsibility, Open/Closed, Liskov, Interface Segregation, Dependency Inversion.
+→ Full rules: `engineering-principles.md §5`
+
+### 🔴 Nested Routes Over Query Tabs for Independent Views
+Never use in-page tabs (`?tab=...`) for distinct domain entities or separate ledgers (Invoices vs Payments vs Refunds). Use Next.js App Router Nested Routes (`/invoices`, `/payments`, etc.) so views can be bookmarked, opened side-by-side, and streamed via Server Components without overfetching. Tabs are only permitted when views share the exact same pre-fetched data object.
+→ Full rules: `engineering-principles.md §8` and `architectural-errors-log.md #001`
+
+### 🔴 Components vs Views Separation & No Presentation-Coupled Names
+`src/components/` is strictly for reusable UI widgets (tables, cards, dialogs, buttons). Full-screen views belong in route folders or `views/`. Never name files after visual presentation mechanisms (no `*Tab.tsx`, `*AccordionItem.tsx`). Name by business domain (e.g., `PaymentsLedgerView.tsx`).
+→ Full rules: `engineering-principles.md §8`
+
+### 🔴 Clean Code
+`strict: true`. No `any`. Functions ≤20 lines. Max nesting depth 3. No commented-out code.
+→ Full rules: `engineering-principles.md §6–7`
+
+---
+
+## Verification Gate
+
+Before declaring any task complete, run:
+```bash
+pnpm lint && pnpm type-check && pnpm test && pnpm build
+```
+All must pass. No exceptions.

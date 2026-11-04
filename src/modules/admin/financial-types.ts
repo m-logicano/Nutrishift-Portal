@@ -1,6 +1,43 @@
 import { z } from 'zod';
 
 /**
+ * Financial Hub Sub-Tabs
+ */
+export const FINANCIAL_HUB_TABS = {
+  INVOICES: 'invoices',
+  PAYMENTS: 'payments',
+  REFUNDS: 'refunds',
+  CLOSEOUT: 'closeout',
+  INSURANCE: 'insurance',
+  ACCRUALS: 'accruals',
+} as const;
+
+export type FinancialHubTab = typeof FINANCIAL_HUB_TABS[keyof typeof FINANCIAL_HUB_TABS];
+
+export const DEFAULT_FINANCIAL_TAB: FinancialHubTab = FINANCIAL_HUB_TABS.INVOICES;
+
+/**
+ * Payments Ledger Filter Options
+ */
+export interface PaymentsLedgerFilters {
+  startDate?: string;
+  endDate?: string;
+  modeOfPayment?: string;
+  searchQuery?: string;
+  limit?: number;
+}
+
+/**
+ * Refunds Ledger Filter Options
+ */
+export interface RefundsLedgerFilters {
+  startDate?: string;
+  endDate?: string;
+  searchQuery?: string;
+  limit?: number;
+}
+
+/**
  * Top-level KPI metrics summary for the Financial Hub.
  */
 export interface FinancialOverviewMetrics {
@@ -35,17 +72,17 @@ export type SalesInvoiceItem = z.infer<typeof SalesInvoiceItemSchema>;
  */
 export const SalesInvoiceRecordSchema = z.object({
   name: z.string(), // e.g. ACC-SINV-2026-00123
-  customer: z.string(),
+  customer: z.string().nullish().transform((v) => v ?? ''),
   customer_name: z.string().optional().nullable(),
   patient: z.string().optional().nullable(),
   patient_name: z.string().optional().nullable(),
-  posting_date: z.string(), // YYYY-MM-DD
+  posting_date: z.string().nullish().transform((v) => v ?? ''), // YYYY-MM-DD
   due_date: z.string().optional().nullable(),
-  grand_total: z.number(),
-  outstanding_amount: z.number().default(0),
-  status: z.string().default('Unpaid'), // 'Paid' | 'Unpaid' | 'Overdue' | 'Partly Paid' | 'Return' | 'Draft' | 'Cancelled'
-  currency: z.string().default('EGP'),
-  docstatus: z.number().int().default(1),
+  grand_total: z.number().nullish().transform((v) => v ?? 0),
+  outstanding_amount: z.number().nullish().transform((v) => v ?? 0),
+  status: z.string().nullish().transform((v) => v ?? 'Unpaid'), // 'Paid' | 'Unpaid' | 'Overdue' | 'Partly Paid' | 'Return' | 'Draft' | 'Cancelled'
+  currency: z.string().nullish().transform((v) => v ?? 'EGP'),
+  docstatus: z.number().int().nullish().transform((v) => v ?? 1),
   items: z.array(SalesInvoiceItemSchema).optional().default([]),
   remarks: z.string().optional().nullable(),
 });
@@ -57,17 +94,20 @@ export type SalesInvoiceRecord = z.infer<typeof SalesInvoiceRecordSchema>;
  */
 export const PaymentEntryRecordSchema = z.object({
   name: z.string(), // e.g. ACC-PAY-2026-00456
-  payment_type: z.string().default('Receive'),
-  party_type: z.string().default('Customer'),
-  party: z.string(),
+  payment_type: z.string().nullish().transform((v) => v ?? 'Receive'),
+  party_type: z.string().nullish().transform((v) => v ?? 'Customer'),
+  party: z.string().nullish().transform((v) => v ?? ''),
   party_name: z.string().optional().nullable(),
-  paid_amount: z.number(),
-  received_amount: z.number(),
-  mode_of_payment: z.string().default('Cash'), // 'Cash' | 'Credit Card' | 'Bank Transfer' | 'Insurance' | 'Other'
+  paid_amount: z.number().nullish().transform((v) => v ?? 0),
+  received_amount: z.number().nullish().transform((v) => v ?? 0),
+  mode_of_payment: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? 'Cash'), // 'Cash' | 'Credit Card' | 'Bank Transfer' | 'Insurance' | 'Other'
   reference_no: z.string().optional().nullable(), // POS transaction authorization, InstaPay ref, etc.
   reference_date: z.string().optional().nullable(),
-  posting_date: z.string(),
-  docstatus: z.number().int().default(1),
+  posting_date: z.string().nullish().transform((v) => v ?? ''),
+  docstatus: z.number().int().nullish().transform((v) => v ?? 1),
   remarks: z.string().optional().nullable(),
 });
 

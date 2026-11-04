@@ -57,6 +57,40 @@ export async function recordPayment(req: RecordPaymentRequest): Promise<RecordPa
   };
 }
 
+import { companyAccountingGateway } from './infrastructure/company-accounting.gateway';
+import type { CompanyAccountingProfile } from './domain/accounting.types';
+
+/**
+ * Resolves the appropriate ERPNext Income Account based on the service/product item code and dynamic company profile.
+ * Zero hardcoded suffixes.
+ */
+export function resolveIncomeAccount(itemCode?: string, profile?: CompanyAccountingProfile): string {
+  return companyAccountingGateway.resolveIncomeAccount(itemCode, profile);
+}
+
+/**
+ * Resolves Portal payment mode to valid ERPNext Mode of Payment document name.
+ */
+export function resolveModeOfPayment(mode?: string): string {
+  switch (mode) {
+    case 'Cash':
+      return 'Cash';
+    case 'Card':
+    case 'Credit Card':
+      return 'Credit Card';
+    case 'Vodafone Cash':
+      return 'Vodafone Cash';
+    case 'InstaPay':
+      return 'InstaPay';
+    case 'Bank Transfer':
+      return 'Wire Transfer';
+    case 'Stripe':
+      return 'Stripe';
+    default:
+      return 'Cash';
+  }
+}
+
 /**
  * Synchronizes subscription tier to ERPNext Patient profile.
  */

@@ -10,6 +10,7 @@ describe('Admin Clinic Defaults & JSON Config', () => {
     const parsed = ClinicDefaultsSchema.parse({});
 
     expect(parsed.defaultAppointmentDurationMinutes).toBe(30);
+    expect(parsed.bufferMinutes).toBe(0);
     expect(parsed.defaultClinicBranch).toBe('NutriShift Main Clinic');
     expect(parsed.defaultCurrency).toBe('EGP');
     expect(parsed.workingHoursStart).toBe('09:00');
@@ -25,6 +26,7 @@ describe('Admin Clinic Defaults & JSON Config', () => {
     const customConfig = {
       defaultClinicBranch: 'NutriShift Sheikh Zayed',
       defaultAppointmentDurationMinutes: 45,
+      bufferMinutes: 15,
       consultationFees: {
         initialEGP: 600,
         followUpEGP: 400,
@@ -39,6 +41,7 @@ describe('Admin Clinic Defaults & JSON Config', () => {
 
     expect(merged.defaultClinicBranch).toBe('NutriShift Sheikh Zayed');
     expect(merged.defaultAppointmentDurationMinutes).toBe(45);
+    expect(merged.bufferMinutes).toBe(15);
     expect(merged.consultationFees.initialEGP).toBe(600);
     // Unmodified defaults must be preserved
     expect(merged.defaultCurrency).toBe('EGP');

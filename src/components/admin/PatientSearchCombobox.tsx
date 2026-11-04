@@ -480,7 +480,10 @@ export function PatientSearchCombobox({
         {isOpen && !disabled && (
           <div
             ref={dropdownRef}
-            className="absolute z-50 mt-1.5 w-full bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden animate-in fade-in-50 duration-150"
+            className={cn(
+              'absolute z-50 mt-1.5 min-w-full sm:min-w-[300px] bg-white border border-slate-200 rounded-xl shadow-2xl overflow-hidden animate-in fade-in-50 duration-150',
+              isRtl ? 'right-0' : 'left-0'
+            )}
           >
             {/* Mode Header */}
             {!isSearchMode ? (

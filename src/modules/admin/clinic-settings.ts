@@ -4,6 +4,8 @@ import { revalidateTag } from 'next/cache';
 import { erpnext } from '@/lib/erpnext/client';
 import { redis } from '@/lib/redis/client';
 import { logAudit } from '@/lib/audit/logger';
+import { CommissionRuleSchema, CommissionRule } from './domain/accruals/accrual-types';
+import { CompositePackageSchema, DoctorCustomizationSchema } from '../catalog/domain/catalog.types';
 
 export const PractitionerConfigSchema = z.object({
   id: z.string(),
@@ -57,6 +59,7 @@ export const ClinicDefaultsSchema = z.object({
   defaultAppointmentType: z.string().default('Nutrition Consultation'),
   defaultClinicBranch: z.string().default('NutriShift Main Clinic'),
   defaultCurrency: z.string().default('EGP'),
+  bufferMinutes: z.number().int().min(0).max(120).default(0),
 
   // Working schedule
   workingDays: z.array(z.number()).default([0, 1, 2, 3, 4]), // Sunday=0, Thursday=4
@@ -135,6 +138,15 @@ export const ClinicDefaultsSchema = z.object({
       )
     )
     .default({}),
+
+  // Practitioner Commission Rules: { [practitionerId]: CommissionRule }
+  practitionerCommissionRules: z.record(z.string(), CommissionRuleSchema).default({}),
+
+  // Composite Packages: { [packageId]: CompositePackage }
+  compositePackages: z.record(z.string(), CompositePackageSchema).default({}),
+
+  // Structured Practitioner Customizations: { [practitionerId]: DoctorCustomization }
+  practitionerCustomizations: z.record(z.string(), DoctorCustomizationSchema).default({}),
 });
 
 export type ClinicDefaults = z.infer<typeof ClinicDefaultsSchema>;

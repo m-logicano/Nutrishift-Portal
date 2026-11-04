@@ -67,3 +67,21 @@ export class ServiceConfigurationError extends Error {
   }
 }
 
+
+export class CatalogError extends Error {
+  constructor(public readonly itemId: string, reason: string) {
+    super(`[CatalogError] Service or Package '${itemId}': ${reason}`);
+    this.name = 'CatalogError';
+  }
+}
+
+export class PackageEntitlementError extends Error {
+  constructor(
+    public readonly entitlementId: string,
+    public readonly serviceId: string,
+    reason: string
+  ) {
+    super(`[PackageEntitlementError] Entitlement '${entitlementId}' for service '${serviceId}': ${reason}`);
+    this.name = 'PackageEntitlementError';
+  }
+}

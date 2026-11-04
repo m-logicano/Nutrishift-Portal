@@ -118,10 +118,12 @@ export async function bookAppointmentAction(data: unknown): Promise<
     const confirmation = await bookAppointment(
       {
         practitionerId: parsed.data.practitionerId,
+        services: parsed.data.services || (parsed.data.itemId ? [{ service_id: parsed.data.itemId, quantity: 1, is_primary: true }] : undefined),
         catalogItemId: parsed.data.itemId,
         appointmentDate: parsed.data.date,
         slotStartTime: parsed.data.startTime,
         currency: parsed.data.currency,
+        packageSubscriptionId: parsed.data.packageSubscriptionId,
         notes: parsed.data.notes,
       },
       session.email
@@ -133,7 +135,11 @@ export async function bookAppointmentAction(data: unknown): Promise<
       patientName: confirmation.patientName || session.name || 'عزيزي العميل',
       practitionerId: confirmation.practitionerId || parsed.data.practitionerId,
       practitionerName: confirmation.practitionerName || parsed.data.practitionerId,
-      itemId: confirmation.itemId || parsed.data.itemId,
+      itemId:
+        confirmation.itemId ||
+        parsed.data.itemId ||
+        parsed.data.services?.[0]?.service_id ||
+        'unknown',
       serviceName: confirmation.serviceName || 'جلسة عيادة',
       appointmentDate: confirmation.appointmentDate || parsed.data.date,
       appointmentTime: confirmation.scheduledStartTime,

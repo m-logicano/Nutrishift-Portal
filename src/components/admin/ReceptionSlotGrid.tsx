@@ -9,39 +9,32 @@ import { formatWorkingWindows } from '@/modules/appointments/domain/schedule-for
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import { cn } from '@/lib/utils';
 import { getClinicToday } from '@/lib/timezone';
+import { formatSlotTime } from '@/lib/formatters/time';
+
+export { formatSlotTime };
 
 interface Props {
   practitionerId: string;
-  durationMinutes: number;
+  durationMinutes?: number;
+  requiredDurationMinutes?: number;
   selectedDate: string;
   onDateChange: (date: string) => void;
   selectedSlot: string | null; // HH:mm
   onSlotSelect: (slot: string | null) => void;
 }
 
-export function formatSlotTime(isoOrHHmm: string, locale: string = 'ar'): string {
-  // accepts "YYYY-MM-DDTHH:mm:ss" or "HH:mm"
-  const timePart = isoOrHHmm.includes('T')
-    ? isoOrHHmm.split('T')[1]?.slice(0, 5) ?? isoOrHHmm
-    : isoOrHHmm.slice(0, 5);
-  const [h, m] = timePart.split(':').map(Number);
-  const hours = h ?? 0;
-  const minutes = String(m ?? 0).padStart(2, '0');
-  const isAr = locale.startsWith('ar') || ['sa', 'eg', 'ae', 'ar'].includes(locale);
-  const period = isAr ? (hours < 12 ? 'ص' : 'م') : (hours < 12 ? 'AM' : 'PM');
-  const displayH = hours % 12 || 12;
-  return `${displayH}:${minutes} ${period}`;
-}
-
 export function ReceptionSlotGrid({
   practitionerId,
   durationMinutes,
+  requiredDurationMinutes,
   selectedDate,
   onDateChange,
   selectedSlot,
   onSlotSelect,
 }: Props) {
   const { t, locale } = useSafeLocale();
+  const effectiveDuration = requiredDurationMinutes ?? durationMinutes ?? 30;
+
   const [slots, setSlots] = useState<Slot[]>([]);
   const [workingWindows, setWorkingWindows] = useState<WorkingWindow[]>([]);
   const [isDayOff, setIsDayOff] = useState<boolean>(false);
@@ -52,12 +45,21 @@ export function ReceptionSlotGrid({
 
   const today = getClinicToday();
 
+  const [reloadToken, setReloadToken] = useState(0);
+
   const loadSlots = useCallback(() => {
+    setReloadToken((prev) => prev + 1);
+  }, []);
+
+  useEffect(() => {
     if (!practitionerId || !selectedDate) return;
-    setError(null);
-    setLoading(true);
+
+    let isMounted = true;
     startTransition(async () => {
-      const res = await getAvailableSlotsAction(practitionerId, selectedDate, durationMinutes, locale);
+      setLoading(true);
+      setError(null);
+      const res = await getAvailableSlotsAction(practitionerId, selectedDate, effectiveDuration, locale);
+      if (!isMounted) return;
       if (res.success) {
         setSlots(res.slots);
         setWorkingWindows(res.workingWindows ?? []);
@@ -72,14 +74,13 @@ export function ReceptionSlotGrid({
       }
       setLoading(false);
     });
-  }, [practitionerId, selectedDate, durationMinutes, locale, t.reception?.failedToLoadSlots]);
 
-  useEffect(() => {
-    loadSlots();
-    // Reset selected slot on practitioner/date/duration change
     onSlotSelect(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [practitionerId, selectedDate, durationMinutes]);
+
+    return () => {
+      isMounted = false;
+    };
+  }, [practitionerId, selectedDate, effectiveDuration, locale, reloadToken, t.reception?.failedToLoadSlots, onSlotSelect]);
 
   const handleSlotClick = (slot: Slot) => {
     if (!slot.isAvailable) return;
@@ -140,7 +141,7 @@ export function ReceptionSlotGrid({
         <div className="flex items-center gap-2">
           <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
           <span className="text-xs font-bold text-slate-800 leading-normal">
-            {t.reception?.availableSlots ?? 'الأوقات المتاحة'}
+            {t.reception?.availableSlots ?? 'الأوقات المتاحة'} ({effectiveDuration} دقيقة متصلة)
           </span>
         </div>
         <button
@@ -200,7 +201,7 @@ export function ReceptionSlotGrid({
                 ? slot.startTime.split('T')[1]?.slice(0, 5) ?? ''
                 : slot.startTime.slice(0, 5);
               const isSelected = timeHHmm === selectedSlot;
-              const isHeld = !slot.isAvailable && !!slot.holdExpiresAt;
+              const isHeld = !slot.isAvailable && !slot.holdExpiresAt;
               const isBooked = !slot.isAvailable && !slot.holdExpiresAt;
 
               return (
@@ -230,7 +231,7 @@ export function ReceptionSlotGrid({
                     'text-[10px] font-sans font-normal mt-0.5',
                     isSelected ? 'text-emerald-100' : isHeld ? 'text-amber-600' : 'text-slate-500'
                   )}>
-                    {locale === 'en' ? `${durationMinutes}m` : `د${durationMinutes}`}
+                    {locale === 'en' ? `${effectiveDuration}m` : `د${effectiveDuration}`}
                   </span>
                 </button>
               );

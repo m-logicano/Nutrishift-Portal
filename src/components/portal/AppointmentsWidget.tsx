@@ -22,6 +22,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import * as Dialog from '@radix-ui/react-dialog';
+import { formatTime12h } from '@/lib/formatters/time';
 
 interface AppointmentsWidgetProps {
   appointments: Appointment[];
@@ -191,7 +192,7 @@ export function AppointmentsWidget({
         ),
       ]);
       setActionSuccess(
-        `تمت إعادة جدولة الموعد بنجاح إلى تاريخ ${res.newDate} في تمام ${res.newSlotStartTime}`
+        `تمت إعادة جدولة الموعد بنجاح إلى تاريخ ${res.newDate} في تمام ${formatTime12h(res.newSlotStartTime, { locale: 'ar' })}`
       );
       setReschedulingApt(null);
     } else {
@@ -291,7 +292,7 @@ export function AppointmentsWidget({
                     <div className="flex items-center gap-2">
                       <Clock className="w-3.5 h-3.5 text-slate-400" />
                       <span>
-                        {apt.appointmentTime} ({apt.durationMinutes} دقيقة)
+                        {formatTime12h(apt.appointmentTime, { locale: 'ar' })} ({apt.durationMinutes} دقيقة)
                       </span>
                     </div>
                   </div>
@@ -366,7 +367,7 @@ export function AppointmentsWidget({
                     <span>•</span>
                     <span className="flex items-center gap-1">
                       <Clock className="w-3.5 h-3.5 text-slate-500" />
-                      {apt.appointmentTime}
+                      {formatTime12h(apt.appointmentTime, { locale: 'ar' })}
                     </span>
                   </div>
                 </div>
@@ -477,7 +478,7 @@ export function AppointmentsWidget({
                 <div className="p-3 bg-slate-800/60 rounded-xl border border-slate-700/50 text-xs text-slate-300">
                   <span className="text-slate-400">الموعد الحالي: </span>
                   <span className="font-semibold text-[#C59B48]">
-                    {reschedulingApt.appointmentDate} في تمام {reschedulingApt.appointmentTime}
+                    {reschedulingApt.appointmentDate} في تمام {formatTime12h(reschedulingApt.appointmentTime, { locale: 'ar' })}
                   </span>
                   <div className="text-slate-400 mt-1">الخدمة: {reschedulingApt.serviceName}</div>
                 </div>
@@ -540,7 +541,7 @@ export function AppointmentsWidget({
                                 : 'bg-slate-900/40 text-slate-600 border border-slate-800/40 cursor-not-allowed'
                             }`}
                           >
-                            {timeStr}
+                            {formatTime12h(slot.startTime, { locale: 'ar' })}
                           </button>
                         );
                       })}

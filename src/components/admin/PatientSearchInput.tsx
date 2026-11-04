@@ -44,11 +44,11 @@ export function PatientSearchInput() {
   const hasActiveFilters = Boolean(currentSearch || currentTier !== 'all' || currentStatus !== 'all');
 
   return (
-    <Card className="bg-white border border-slate-200/90 shadow-xs rounded-2xl">
+    <Card className="bg-white border border-slate-200/90 shadow-xs rounded-2xl relative z-30 overflow-visible">
       <CardContent className="p-4 lg:p-5">
         <div className="flex flex-col md:flex-row items-center gap-3">
           {/* Search Input Box with Recent 5 Patients on Click */}
-          <div className="relative flex-1 w-full">
+          <div className="relative z-30 flex-1 w-full">
             <PatientSearchCombobox
               onSelect={(p) => updateParam('search', p?.patientName || '')}
               onSubmitQuery={(q) => updateParam('search', q)}

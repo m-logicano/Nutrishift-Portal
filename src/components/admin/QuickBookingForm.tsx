@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useTransition, useCallback } from 'react';
+import React, { useState, useEffect, useTransition, useCallback, useMemo } from 'react';
 import {
   Stethoscope,
   CheckCircle,
@@ -9,9 +9,11 @@ import {
   Tag,
   ChevronDown,
   Clock,
-  CalendarDays,
   Sparkles,
   FileText,
+  Layers,
+  Plus,
+  Check,
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -20,13 +22,18 @@ import { cn } from '@/lib/utils';
 import { getClinicToday } from '@/lib/timezone';
 import type { ClinicDefaults } from '@/modules/admin/clinic-settings';
 import type { CatalogItem } from '@/modules/catalog/types';
-import { getCatalogItemsAction } from '@/actions/catalog';
+import type { PatientPackageEntitlement } from '@/modules/catalog/domain/catalog.types';
+import type { BookingServiceLine } from '@/modules/appointments/domain/appointment.types';
+import { getCatalogItemsAction, getPatientPackageEntitlementsAction } from '@/actions/catalog';
 import { receptionBookAppointmentAction } from '@/actions/admin';
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import { PatientSearchCombobox, type SelectedPatient } from './PatientSearchCombobox';
 import { QuickPatientCreateDialog } from './QuickPatientCreateDialog';
-import { ReceptionSlotGrid, formatSlotTime } from './ReceptionSlotGrid';
+import { ReceptionSlotGrid } from './ReceptionSlotGrid';
+import { formatTime12h } from '@/lib/formatters/time';
 import { BookingSuccessView, type BookingSuccessData } from './BookingSuccessView';
+import { FinancialPaymentControl } from './FinancialPaymentControl';
+import type { AppointmentFinancialSnapshot } from '@/modules/billing/types';
 
 interface Props {
   defaults: ClinicDefaults;
@@ -42,18 +49,23 @@ export function QuickBookingForm({
   onSwitchToDirectory,
 }: Props) {
   const { t, locale } = useSafeLocale();
-  const practitionerServices = propPractitionerServices || defaults.practitionerServices || {};
+  const practitionerServices = useMemo(
+    () => propPractitionerServices || defaults.practitionerServices || {},
+    [propPractitionerServices, defaults.practitionerServices]
+  );
   const [isPending, startTransition] = useTransition();
   const handleViewDirectory = onSwitchToDirectory || onViewDirectory;
 
   // Wizard States
   const [selectedPatient, setSelectedPatient] = useState<SelectedPatient | null>(null);
+  const [patientEntitlements, setPatientEntitlements] = useState<PatientPackageEntitlement[]>([]);
+  const [usePackage, setUsePackage] = useState(false);
   const [practitionerId, setPractitionerId] = useState<string>(() => {
     return defaults.activePractitioners[0]?.id || 'dr-mahmoud-mostafa';
   });
   const [catalogItems, setCatalogItems] = useState<CatalogItem[]>([]);
-  const [catalogLoading, setCatalogLoading] = useState(false);
   const [selectedCatalogItemId, setSelectedCatalogItemId] = useState<string | null>(null);
+  const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([]);
   const [selectedDate, setSelectedDate] = useState(() => getClinicToday());
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   const handleSlotSelect = useCallback((slot: string | null) => {
@@ -65,6 +77,7 @@ export function QuickBookingForm({
   // Quick Patient Create Dialog Modal
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [prefillName, setPrefillName] = useState('');
+  const [financialSnapshot, setFinancialSnapshot] = useState<AppointmentFinancialSnapshot | null>(null);
 
   // Submission Status
   const [result, setResult] = useState<BookingSuccessData | null>(null);
@@ -74,6 +87,34 @@ export function QuickBookingForm({
   const selectedItem = catalogItems.find((i) => i.id === selectedCatalogItemId);
   const selectedDoctor = defaults.activePractitioners.find((p) => p.id === practitionerId);
 
+  // Multi-service construction
+  const primaryServiceLine: BookingServiceLine | null = selectedItem
+    ? { service_id: selectedItem.id, quantity: 1, is_primary: true }
+    : null;
+
+  const addonLines: BookingServiceLine[] = selectedAddonIds
+    .filter((id) => id !== selectedCatalogItemId)
+    .map((id) => ({ service_id: id, quantity: 1, is_primary: false }));
+
+  const allServiceLines: BookingServiceLine[] = primaryServiceLine
+    ? [primaryServiceLine, ...addonLines]
+    : [];
+
+  const totalDurationMinutes =
+    allServiceLines.reduce((sum, line) => {
+      const srv = catalogItems.find((i) => i.id === line.service_id);
+      return sum + (srv ? srv.duration_minutes * line.quantity : 0);
+    }, 0) || (selectedItem?.duration_minutes ?? defaults.defaultAppointmentDurationMinutes);
+
+  const totalGrossFee =
+    allServiceLines.reduce((sum, line) => {
+      const srv = catalogItems.find((i) => i.id === line.service_id);
+      return sum + (srv ? srv.standard_rate_egp * line.quantity : 0);
+    }, 0) || (selectedItem?.standard_rate_egp ?? 500);
+
+  const activeEntitlement = patientEntitlements.find((e) => e.status === 'active');
+  const effectiveFee = usePackage && activeEntitlement ? 0 : totalGrossFee;
+
   // Step completions
   const canProceedFromService = !!selectedPatient && !!practitionerId && !!selectedCatalogItemId;
   const canSubmit = canProceedFromService && !!selectedSlot;
@@ -81,9 +122,10 @@ export function QuickBookingForm({
   // Fetch approved clinical items for selected doctor
   useEffect(() => {
     if (!practitionerId) return;
-    setCatalogLoading(true);
+    let isMounted = true;
     startTransition(async () => {
       const res = await getCatalogItemsAction();
+      if (!isMounted) return;
       if (res.success) {
         setCatalogItems(res.items);
         const allowed = practitionerServices[practitionerId];
@@ -94,12 +136,33 @@ export function QuickBookingForm({
         const first = available.find((i) => i.service_type === 'consultation') || available[0];
         if (first) setSelectedCatalogItemId(first.id);
       }
-      setCatalogLoading(false);
     });
-  }, [practitionerId]);
+    return () => {
+      isMounted = false;
+    };
+  }, [practitionerId, practitionerServices]);
+
+  // Load patient package entitlements when patient changes
+  useEffect(() => {
+    if (!selectedPatient?.patientId) return;
+    let isMounted = true;
+    getPatientPackageEntitlementsAction(selectedPatient.patientId).then((ents) => {
+      if (!isMounted) return;
+      const active = ents.filter((e) => e.status === 'active');
+      setPatientEntitlements(active);
+      setUsePackage(active.length > 0);
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, [selectedPatient?.patientId]);
 
   const handlePatientSelect = (p: SelectedPatient | null) => {
     setSelectedPatient(p);
+    if (!p) {
+      setPatientEntitlements([]);
+      setUsePackage(false);
+    }
   };
 
   const handleCreateNew = () => {
@@ -124,10 +187,13 @@ export function QuickBookingForm({
         patientEmail: selectedPatient.email,
         practitionerId,
         catalogItemId: selectedCatalogItemId,
+        services: allServiceLines,
+        packageSubscriptionId: usePackage && activeEntitlement ? activeEntitlement.id : undefined,
         appointmentDate: selectedDate,
         slotStartTime: selectedSlot,
         currency: 'EGP',
         notes: notes?.trim() ? notes.trim() : undefined,
+        financialSnapshot: financialSnapshot || undefined,
       });
 
       if (res.success) {
@@ -143,18 +209,20 @@ export function QuickBookingForm({
           practitionerSpecialty: selectedDoctor?.specialty,
           serviceId: selectedCatalogItemId,
           serviceName: res.serviceName || selectedItem?.item_name || (t.reception?.defaultServiceName ?? 'كشف عيادة'),
-          durationMinutes: selectedItem?.duration_minutes ?? defaults.defaultAppointmentDurationMinutes,
+          durationMinutes: totalDurationMinutes,
           serviceType: selectedItem?.service_type,
           appointmentDate: selectedDate,
           scheduledTime: res.scheduledTime || selectedSlot,
-          paidAmount: res.paidAmount,
+          paidAmount: effectiveFee,
           currency: res.currency || 'EGP',
           notes: notes?.trim() ? notes.trim() : undefined,
           branch: defaults.defaultClinicBranch,
+          financialSnapshot: res.financialSnapshot || financialSnapshot || undefined,
         });
         // Reset form inputs for next booking
         setSelectedPatient(null);
         setSelectedSlot(null);
+        setSelectedAddonIds([]);
         setNotes('');
         setSelectedDate(getClinicToday());
       } else {
@@ -168,6 +236,7 @@ export function QuickBookingForm({
     setError(null);
     setSelectedPatient(null);
     setSelectedSlot(null);
+    setSelectedAddonIds([]);
     setNotes('');
     setSelectedDate(getClinicToday());
   };
@@ -184,7 +253,7 @@ export function QuickBookingForm({
       ? practitionerFilteredItems
       : practitionerFilteredItems.filter((i) => i.service_type === categoryFilter);
 
-  // If an appointment was just booked, show the dedicated full-size voucher screen ALONE (no form hanging below)
+  // If an appointment was just booked, show the dedicated full-size voucher screen ALONE
   if (result) {
     return (
       <BookingSuccessView
@@ -223,7 +292,7 @@ export function QuickBookingForm({
               </CardDescription>
             </div>
             <Badge variant="gold" className="text-xs font-mono px-3.5 py-1.5 w-fit shadow-2xs self-start sm:self-auto">
-              {t.reception?.defaultDurationPrefix ?? 'مدة الكشف الافتراضية:'} {defaults.defaultAppointmentDurationMinutes} {t.reception?.minutesUnit ?? 'دقيقة'}
+              إجمالي المدة: {totalDurationMinutes} دقيقة
             </Badge>
           </div>
         </CardHeader>
@@ -283,6 +352,36 @@ export function QuickBookingForm({
                   </button>
                 </div>
               )}
+
+              {/* Active Package Entitlement Banner (T033) */}
+              {activeEntitlement && (
+                <div className="p-3.5 rounded-xl border border-purple-200 bg-purple-50/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs mt-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">
+                      <Layers className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="font-bold text-purple-950 flex items-center gap-2">
+                        <span>باقة نشطة للمريض: {activeEntitlement.package_name}</span>
+                        <Badge className="bg-emerald-600 text-white text-[10px] py-0">سارية</Badge>
+                      </div>
+                      <div className="text-[11px] text-purple-700 mt-0.5 font-mono">
+                        رصيد الجلسات: {Object.entries(activeEntitlement.remaining_quotas).map(([k, v]) => `${k}: ${v}`).join(' · ')}
+                      </div>
+                    </div>
+                  </div>
+
+                  <label className="flex items-center gap-2 cursor-pointer font-bold text-purple-900 bg-white px-3 py-1.5 rounded-xl border border-purple-200 shadow-2xs self-start sm:self-auto shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={usePackage}
+                      onChange={(e) => setUsePackage(e.target.checked)}
+                      className="rounded text-purple-600 focus:ring-purple-500"
+                    />
+                    <span>خصم من رصيد الباقة (0 ج.م)</span>
+                  </label>
+                </div>
+              )}
             </div>
 
             {/* ── STEP 2: Doctor & Service Catalog ── */}
@@ -338,7 +437,7 @@ export function QuickBookingForm({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-1">
                   <label className="text-xs font-bold text-slate-800 flex items-center gap-2 leading-normal">
                     <Tag className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>{t.reception?.serviceTypeLabel ?? 'نوع الخدمة السريرية *'}</span>
+                    <span>الخدمة الرئيسية للكشف *</span>
                   </label>
 
                   {/* Category Filter Chips */}
@@ -394,7 +493,7 @@ export function QuickBookingForm({
                   </div>
                 </div>
 
-                {catalogLoading || isPending ? (
+                {isPending ? (
                   <div className="h-28 rounded-xl border border-dashed border-slate-200 bg-white flex items-center justify-center text-xs text-slate-500 gap-2 mt-2">
                     <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
                     <span>{t.reception?.loadingServices ?? 'جاري تحميل الخدمات السريرية المعتمدة...'}</span>
@@ -461,6 +560,52 @@ export function QuickBookingForm({
                     })}
                   </div>
                 )}
+
+                {/* Multi-Service Add-ons (T027) */}
+                <div className="pt-4 border-t border-slate-200/80 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-slate-800 flex items-center gap-2">
+                      <Plus className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span>إضافة خدمات إضافية أو مساعدة (Add-ons):</span>
+                    </label>
+                    <span className="text-[11px] text-slate-500">
+                      إجمالي المدة: <strong className="text-emerald-700 font-bold">{totalDurationMinutes} دقيقة</strong>
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {catalogItems
+                      .filter((i) => i.id !== selectedCatalogItemId && i.is_active)
+                      .map((addon) => {
+                        const isAdded = selectedAddonIds.includes(addon.id);
+                        return (
+                          <button
+                            key={addon.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedAddonIds((prev) =>
+                                prev.includes(addon.id)
+                                  ? prev.filter((id) => id !== addon.id)
+                                  : [...prev, addon.id]
+                              );
+                            }}
+                            className={cn(
+                              'px-3 py-1.5 rounded-xl text-xs font-medium border transition-all flex items-center gap-1.5',
+                              isAdded
+                                ? 'bg-purple-100 text-purple-900 border-purple-300 shadow-2xs font-bold'
+                                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                            )}
+                          >
+                            <span>{addon.item_name}</span>
+                            <span className="text-[10px] text-slate-500 font-mono">
+                              ({addon.duration_minutes === 0 ? '0 د' : `${addon.duration_minutes}د`} · +{addon.standard_rate_egp} ج.م)
+                            </span>
+                            {isAdded && <Check className="w-3.5 h-3.5 text-purple-700 shrink-0" />}
+                          </button>
+                        );
+                      })}
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -490,7 +635,7 @@ export function QuickBookingForm({
 
               <ReceptionSlotGrid
                 practitionerId={practitionerId}
-                durationMinutes={selectedItem?.duration_minutes ?? defaults.defaultAppointmentDurationMinutes}
+                requiredDurationMinutes={totalDurationMinutes}
                 selectedDate={selectedDate}
                 onDateChange={setSelectedDate}
                 selectedSlot={selectedSlot}
@@ -498,7 +643,18 @@ export function QuickBookingForm({
               />
             </div>
 
-            {/* ── STEP 4: Optional Notes ── */}
+            {/* ── STEP 4: Financial & Payment Control ── */}
+            {selectedItem && (
+              <div className="space-y-2">
+                <FinancialPaymentControl
+                  mode="creation"
+                  serviceFeeGross={effectiveFee}
+                  onChange={setFinancialSnapshot}
+                />
+              </div>
+            )}
+
+            {/* ── STEP 5: Optional Notes ── */}
             <div className="p-5 sm:p-6 rounded-2xl border border-slate-200/90 bg-slate-50/40 space-y-3">
               <label className="text-xs font-bold text-slate-800 flex items-center gap-2 mb-2 leading-normal">
                 <FileText className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -540,13 +696,17 @@ export function QuickBookingForm({
                   <div>
                     <span className="text-slate-500 block mb-1.5 leading-normal">{t.reception?.summaryDateTime ?? 'الموعد والتاريخ:'}</span>
                     <span className="font-bold text-emerald-900 font-mono leading-normal">
-                      {selectedDate} · {selectedSlot ? formatSlotTime(selectedSlot, locale) : ''}
+                      {selectedDate} · {selectedSlot ? formatTime12h(selectedSlot, { locale }) : ''} ({totalDurationMinutes} د)
                     </span>
                   </div>
                   <div>
                     <span className="text-slate-500 block mb-1.5 leading-normal">{t.reception?.summaryFee ?? 'الرسوم المستحقة:'}</span>
                     <span className="font-mono font-bold text-emerald-800 text-sm leading-normal">
-                      {selectedItem.standard_rate_egp} EGP
+                      {usePackage && activeEntitlement ? (
+                        <span className="text-purple-700 font-bold">0 EGP (مغطى بالباقة)</span>
+                      ) : (
+                        `${effectiveFee} EGP`
+                      )}
                     </span>
                   </div>
                 </div>

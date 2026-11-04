@@ -10,6 +10,7 @@ import { resolveEffectiveDuration } from '../domain/duration-resolver';
 import { formatWorkingWindows } from '../domain/schedule-formatter';
 import { getCatalogItems, getPractitionerOverrides } from '@/modules/catalog/service';
 import { getClinicToday, getClinicNowMinutes } from '@/lib/timezone';
+import { getClinicDefaults } from '@/modules/admin/clinic-settings';
 
 const GetSlotsInputSchema = z
   .object({
@@ -78,7 +79,8 @@ export async function getAvailableSlots(rawInput: unknown): Promise<GetAvailable
   }
 
   // 3. Gather booked intervals + active holds
-  const [bookedIntervals, activeHolds, activeHoldIntervals] = await Promise.all([
+  const [defaults, bookedIntervals, activeHolds, activeHoldIntervals] = await Promise.all([
+    getClinicDefaults(),
     getBookedIntervals(input.practitionerId, appointmentDate),
     getActiveHolds(input.practitionerId, appointmentDate),
     getActiveHoldIntervals(input.practitionerId, appointmentDate),
@@ -96,7 +98,7 @@ export async function getAvailableSlots(rawInput: unknown): Promise<GetAvailable
     nowMinutes,
     {
       heldIntervals: activeHoldIntervals,
-      bufferMinutes: 0,
+      bufferMinutes: defaults.bufferMinutes ?? 0,
       rasterMinutes: 15,
       leadTimeMinutes: 30,
     }

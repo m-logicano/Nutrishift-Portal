@@ -15,7 +15,7 @@ describe('syncMemberWithERPNext Patient Creation Logic', () => {
       if (path.includes('Customer')) {
         return { name: 'CUST-001', customer_name: body.customer_name } as any;
       }
-      if (path.includes('Patient')) {
+      if (path === '/api/resource/Patient' || path.endsWith('/Patient')) {
         capturedPatientPayload = body;
         return {
           name: 'PAT-00100',
@@ -55,7 +55,7 @@ describe('syncMemberWithERPNext Patient Creation Logic', () => {
       if (path.includes('Customer')) {
         return { name: 'CUST-002', customer_name: body.customer_name } as any;
       }
-      if (path.includes('Patient')) {
+      if (path === '/api/resource/Patient' || path.endsWith('/Patient')) {
         capturedPatientPayload = body;
         return {
           name: 'PAT-00101',

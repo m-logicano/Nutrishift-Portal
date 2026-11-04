@@ -4,6 +4,7 @@ import { erpnext } from '@/lib/erpnext/client';
 import { redis } from '@/lib/redis/client';
 import { logAudit } from '@/lib/audit/logger';
 import { getClinicToday } from '@/lib/timezone';
+import { companyAccountingGateway } from '@/modules/billing/infrastructure/company-accounting.gateway';
 import {
   FinancialOverviewMetrics,
   SalesInvoiceRecord,
@@ -11,7 +12,6 @@ import {
   PaymentEntryRecord,
   PaymentEntryRecordSchema,
   ShiftCloseoutSummary,
-  ReceiptData,
 } from './financial-types';
 
 const SalesInvoiceListSchema = z.array(SalesInvoiceRecordSchema);
@@ -21,16 +21,20 @@ const PaymentEntryListSchema = z.array(PaymentEntryRecordSchema);
  * Calculates high-level KPI overview metrics for the Financial Hub.
  */
 export async function getFinancialOverview(
-  branch?: string
+  _branch?: string
 ): Promise<FinancialOverviewMetrics> {
+  void _branch;
   const today = getClinicToday();
   const currentMonthStart = `${today.substring(0, 7)}-01`;
 
   try {
+    const companyProfile = await companyAccountingGateway.getActiveCompanyProfile();
+
     // 1. Fetch Today's Submitted Payment Entries
     const todayPaymentsFilters: (string | number)[][] = [
       ['docstatus', '=', 1],
       ['posting_date', '=', today],
+      ['company', '=', companyProfile.companyName],
     ];
 
     const todayPayments = await erpnext
@@ -51,6 +55,7 @@ export async function getFinancialOverview(
       ['docstatus', '=', 1],
       ['posting_date', '>=', currentMonthStart],
       ['is_return', '=', 0],
+      ['company', '=', companyProfile.companyName],
     ];
 
     const mtdInvoices = await erpnext
@@ -71,6 +76,7 @@ export async function getFinancialOverview(
       ['docstatus', '=', 1],
       ['posting_date', '>=', currentMonthStart],
       ['is_return', '=', 1],
+      ['company', '=', companyProfile.companyName],
     ];
 
     const mtdCreditNotes = await erpnext
@@ -168,7 +174,11 @@ export async function getSalesInvoicesList(filters?: {
   limit?: number;
 }): Promise<SalesInvoiceRecord[]> {
   const limit = Math.min(filters?.limit ?? 50, 100);
-  const queryFilters: (string | number)[][] = [['docstatus', '=', 1]];
+  const companyProfile = await companyAccountingGateway.getActiveCompanyProfile();
+  const queryFilters: (string | number)[][] = [
+    ['docstatus', '=', 1],
+    ['company', '=', companyProfile.companyName],
+  ];
 
   if (filters?.status && filters.status !== 'All') {
     if (filters.status === 'Return') {
@@ -254,15 +264,18 @@ export async function getDailyShiftSummary(
   }
 
   // Calculate live shift summary from ERPNext
+  const companyProfile = await companyAccountingGateway.getActiveCompanyProfile();
   const paymentsFilters: (string | number)[][] = [
     ['docstatus', '=', 1],
     ['posting_date', '=', targetDate],
+    ['company', '=', companyProfile.companyName],
   ];
 
   const creditNotesFilters: (string | number)[][] = [
     ['docstatus', '=', 1],
     ['posting_date', '=', targetDate],
     ['is_return', '=', 1],
+    ['company', '=', companyProfile.companyName],
   ];
 
   try {

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useTransition, useMemo, useCallback } from 'react';
+import React, { useState, useTransition, useMemo, useCallback, useEffect } from 'react';
 import Link from 'next/link';
 import {
   Stethoscope,
@@ -30,15 +30,21 @@ import { Button } from '@/components/ui/button';
 import * as Dialog from '@radix-ui/react-dialog';
 import { cn } from '@/lib/utils';
 import { getClinicToday } from '@/lib/timezone';
-import { updateAppointmentStatusAction, getAppointmentsListAction } from '@/actions/admin';
+import { formatTime12h, formatTimeRange12h } from '@/lib/formatters/time';
+import { updateAppointmentStatusAction, getAppointmentsListAction, updateConfirmationStatusAction } from '@/actions/admin';
 import type { TodayAppointmentItem } from '@/modules/admin/appointment-desk';
 import type { PractitionerConfig, ClinicDefaults } from '@/modules/admin/clinic-settings';
+import type { ConfirmationStatus } from '@/modules/appointments/domain/appointment.types';
 import { PatientSearchCombobox, type SelectedPatient } from '@/components/admin/PatientSearchCombobox';
+import { PatientQuickCardModal } from './PatientQuickCardModal';
+import { ShiftMetricsCockpit } from './ShiftMetricsCockpit';
+import { computeShiftMetrics } from '@/modules/admin/shift-metrics';
 
 interface Props {
   initialAppointments: TodayAppointmentItem[];
   activePractitioners: PractitionerConfig[];
   defaults?: ClinicDefaults;
+  loggedInPractitionerId?: string;
 }
 
 // ─── Compact Patient Queue Card ───────────────────────────────────────────────
@@ -50,6 +56,9 @@ interface QueueCardProps {
   onAdmit: (id: string) => void;
   onFinish: (id: string) => void;
   onNoShow: (id: string) => void;
+  onPatientClick?: (patientId: string, appointmentId: string) => void;
+  onConfirmationToggle?: (id: string, currentStatus: ConfirmationStatus) => void;
+  canManageConfirmation?: boolean;
   isPending: boolean;
   actionTarget: string | null;
 }
@@ -61,12 +70,15 @@ function QueueCard({
   onAdmit,
   onFinish,
   onNoShow,
+  onPatientClick,
+  onConfirmationToggle,
+  canManageConfirmation = true,
   isPending,
   actionTarget,
 }: QueueCardProps) {
   const isActing = isPending && actionTarget === appt.id;
-  const isWaiting = appt.status === 'Scheduled' || appt.status === 'Open';
-  const isCheckedIn = appt.status === 'Checked In';
+  const isWaiting = appt.status === 'Checked In';
+  const isInExamination = appt.status === 'In Examination';
 
   return (
     <div
@@ -74,7 +86,7 @@ function QueueCard({
         'group relative rounded-xl border p-3 transition-all duration-200 overflow-hidden',
         isFirst && isWaiting
           ? 'bg-amber-50/70 border-amber-300 ring-2 ring-amber-300/50 shadow-2xs'
-          : isCheckedIn
+          : isInExamination
           ? 'bg-emerald-50/70 border-emerald-300 ring-2 ring-emerald-300/50 shadow-2xs'
           : 'bg-white hover:bg-slate-50/80 border-slate-200/90 shadow-2xs'
       )}
@@ -90,7 +102,7 @@ function QueueCard({
         </div>
       )}
 
-      {isCheckedIn && (
+      {isInExamination && (
         <div className="flex items-center justify-between pb-2 mb-2.5 border-b border-emerald-200/70">
           <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-emerald-900 bg-emerald-100/90 px-2 py-0.5 rounded-full border border-emerald-300/70 shadow-2xs">
             <span className="relative flex h-2 w-2">
@@ -108,7 +120,7 @@ function QueueCard({
         <div
           className={cn(
             'w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center font-mono font-extrabold text-xs sm:text-sm shrink-0 border shadow-2xs',
-            isCheckedIn
+            isInExamination
               ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs ring-1 ring-emerald-300'
               : isFirst && isWaiting
               ? 'bg-amber-500 text-white border-amber-500 shadow-2xs ring-1 ring-amber-300'
@@ -120,9 +132,14 @@ function QueueCard({
 
         {/* Patient Details */}
         <div className="flex-1 min-w-0">
-          <div className="font-bold text-xs sm:text-sm text-slate-900 leading-snug truncate">
+          <button
+            type="button"
+            onClick={() => onPatientClick?.(appt.patientId, appt.id)}
+            className="font-bold text-xs sm:text-sm text-slate-900 leading-snug truncate text-right hover:text-emerald-700 hover:underline cursor-pointer transition-colors block w-full focus:outline-none focus:ring-1 focus:ring-emerald-500 rounded"
+            aria-label={`عرض بطاقة المريض: ${appt.patientName}`}
+          >
             {appt.patientName}
-          </div>
+          </button>
           <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
             <span className="text-[10px] font-mono font-semibold text-slate-500 bg-slate-100 px-1.5 py-0.2 rounded">
               {appt.patientId}
@@ -130,12 +147,54 @@ function QueueCard({
             {appt.appointmentTime && (
               <span className="text-[10px] text-slate-600 font-mono flex items-center gap-1">
                 <Clock className="w-2.5 h-2.5 text-slate-400" />
-                <span>{appt.appointmentTime.slice(0, 5)}</span>
+                <span>{formatTime12h(appt.appointmentTime, { locale: 'ar' })}</span>
               </span>
             )}
             {appt.practitionerName && (
               <span className="text-[10px] text-emerald-800/90 font-medium truncate max-w-[120px]">
                 د. {appt.practitionerName.replace(/^دكتور\s*|^د\.\s*/, '')}
+              </span>
+            )}
+            {/* Confirmation status badge */}
+            {canManageConfirmation ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onConfirmationToggle?.(appt.id, appt.confirmationStatus || 'Unconfirmed');
+                }}
+                className={cn(
+                  'text-[10px] font-semibold px-1.5 py-0.2 rounded border transition-all cursor-pointer',
+                  appt.confirmationStatus === 'Confirmed'
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
+                    : appt.confirmationStatus === 'Declined'
+                    ? 'bg-rose-50 text-rose-800 border-rose-300 hover:bg-rose-100'
+                    : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'
+                )}
+                title="اضغط لتغيير حالة التأكيد (مؤكد / اعتذر / غير مؤكد)"
+              >
+                {appt.confirmationStatus === 'Confirmed'
+                  ? 'مؤكد ✓'
+                  : appt.confirmationStatus === 'Declined'
+                  ? 'اعتذر'
+                  : 'غير مؤكد'}
+              </button>
+            ) : (
+              <span
+                className={cn(
+                  'text-[10px] font-semibold px-1.5 py-0.2 rounded border',
+                  appt.confirmationStatus === 'Confirmed'
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                    : appt.confirmationStatus === 'Declined'
+                    ? 'bg-rose-50 text-rose-800 border-rose-300'
+                    : 'bg-slate-100 text-slate-600 border-slate-200'
+                )}
+              >
+                {appt.confirmationStatus === 'Confirmed'
+                  ? 'مؤكد ✓'
+                  : appt.confirmationStatus === 'Declined'
+                  ? 'اعتذر'
+                  : 'غير مؤكد'}
               </span>
             )}
           </div>
@@ -171,7 +230,7 @@ function QueueCard({
                 <UserX className="w-3.5 h-3.5" />
               </Button>
             </>
-          ) : isCheckedIn ? (
+          ) : isInExamination ? (
             <Button
               size="sm"
               onClick={() => onFinish(appt.id)}
@@ -195,9 +254,16 @@ function QueueCard({
 
 // ─── Main Live Queue Board Component ──────────────────────────────────────────
 
-export function LiveQueueBoard({ initialAppointments, activePractitioners, defaults }: Props) {
+export function LiveQueueBoard({
+  initialAppointments,
+  activePractitioners,
+  defaults,
+  loggedInPractitionerId,
+}: Props) {
   const [appointments, setAppointments] = useState<TodayAppointmentItem[]>(initialAppointments);
-  const [selectedPractitioner, setSelectedPractitioner] = useState<string>('all');
+  const [selectedPractitioner, setSelectedPractitioner] = useState<string>(
+    loggedInPractitionerId || 'all'
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedQueuePatient, setSelectedQueuePatient] = useState<SelectedPatient | null>(null);
   const [activeFilter, setActiveFilter] = useState<'all' | 'inExam' | 'waiting' | 'completed' | 'noShows' | null>('all');
@@ -205,8 +271,47 @@ export function LiveQueueBoard({ initialAppointments, activePractitioners, defau
   const [isPending, startTransition] = useTransition();
   const [actionTarget, setActionTarget] = useState<string | null>(null);
 
+  // Auto-lock practitioner view when loggedInPractitionerId is provided
+  useEffect(() => {
+    if (loggedInPractitionerId) {
+      setSelectedPractitioner(loggedInPractitionerId);
+    }
+  }, [loggedInPractitionerId]);
+
   // Late Arrival Resolution Modal state
   const [lateArrivalAppt, setLateArrivalAppt] = useState<TodayAppointmentItem | null>(null);
+  // Quick Card Modal state
+  const [quickCardPatient, setQuickCardPatient] = useState<{ patientId: string; appointmentId: string } | null>(null);
+
+  const canManageConfirmation = !loggedInPractitionerId;
+
+  // ── Confirmation Status Toggle ─────────────────────────────────────────────
+  const handleConfirmationToggle = useCallback(
+    (id: string, currentStatus: ConfirmationStatus) => {
+      const nextStatus: ConfirmationStatus =
+        currentStatus === 'Confirmed'
+          ? 'Declined'
+          : currentStatus === 'Declined'
+          ? 'Unconfirmed'
+          : 'Confirmed';
+
+      // Optimistic local update
+      setAppointments((prev) =>
+        prev.map((a) => (a.id === id ? { ...a, confirmationStatus: nextStatus } : a))
+      );
+
+      startTransition(async () => {
+        const res = await updateConfirmationStatusAction(id, nextStatus);
+        if (!res.success) {
+          // Rollback on failure
+          setAppointments((prev) =>
+            prev.map((a) => (a.id === id ? { ...a, confirmationStatus: currentStatus } : a))
+          );
+        }
+      });
+    },
+    []
+  );
 
   // ── Refresh ────────────────────────────────────────────────────────────────
   const refresh = useCallback(() => {
@@ -220,7 +325,7 @@ export function LiveQueueBoard({ initialAppointments, activePractitioners, defau
   const act = useCallback(
     (
       id: string,
-      newStatus: 'Checked In' | 'Closed' | 'Cancelled' | 'No-Show' | 'Scheduled',
+      newStatus: 'Checked In' | 'In Examination' | 'Closed' | 'Cancelled' | 'No-Show' | 'Scheduled',
       positionInQueue?: number
     ) => {
       setActionTarget(id);
@@ -272,13 +377,23 @@ export function LiveQueueBoard({ initialAppointments, activePractitioners, defau
     });
   }, [appointments, selectedPractitioner, searchQuery]);
 
-  const inExam = useMemo(() => filtered.filter((a) => a.status === 'Checked In'), [filtered]);
+  const inExam = useMemo(() => filtered.filter((a) => a.status === 'In Examination'), [filtered]);
 
   const waiting = useMemo(
     () =>
       filtered
-        .filter((a) => a.status === 'Scheduled' || a.status === 'Open')
-        .sort((a, b) => (a.queueSequence ?? 999) - (b.queueSequence ?? 999)),
+        .filter((a) => a.status === 'Checked In')
+        .sort((a, b) => {
+          // Primary sort: scheduled appointment_time ASC
+          const timeCompare = (a.appointmentTime || '').localeCompare(b.appointmentTime || '');
+          if (timeCompare !== 0) return timeCompare;
+          // Tie-breaker: check-in timestamp (earlier physical arrival = lower rank)
+          const aTs = a.checkInTimestamp || '';
+          const bTs = b.checkInTimestamp || '';
+          if (aTs && bTs) return aTs.localeCompare(bTs);
+          // Fallback: queue sequence
+          return (a.queueSequence ?? 999) - (b.queueSequence ?? 999);
+        }),
     [filtered]
   );
 
@@ -309,6 +424,20 @@ export function LiveQueueBoard({ initialAppointments, activePractitioners, defau
       return '';
     }
   })();
+
+  const shiftMetrics = useMemo(() => {
+    return computeShiftMetrics(
+      appointments,
+      selectedPractitioner,
+      defaults?.defaultAppointmentDurationMinutes ?? 30
+    );
+  }, [appointments, selectedPractitioner, defaults?.defaultAppointmentDurationMinutes]);
+
+  const currentPractitionerName = useMemo(() => {
+    if (selectedPractitioner === 'all') return undefined;
+    const found = activePractitioners.find((p) => p.id === selectedPractitioner);
+    return found ? found.name : selectedPractitioner;
+  }, [selectedPractitioner, activePractitioners]);
 
   const handleFilterClick = (filter: 'all' | 'inExam' | 'waiting' | 'completed' | 'noShows') => {
     setActiveFilter((prev) => {
@@ -352,7 +481,7 @@ export function LiveQueueBoard({ initialAppointments, activePractitioners, defau
             {defaults?.workingHoursStart && defaults?.workingHoursEnd && (
               <div className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-slate-200/80 text-slate-700 text-[11px] font-medium shadow-2xs">
                 <Clock className="w-3 h-3 text-amber-600" />
-                <span>الدوام: <span className="font-mono text-emerald-800 font-bold">{defaults.workingHoursStart} – {defaults.workingHoursEnd}</span></span>
+                <span>الدوام: <span className="font-mono text-emerald-800 font-bold">{formatTimeRange12h(defaults.workingHoursStart, defaults.workingHoursEnd, { locale: 'ar' })}</span></span>
               </div>
             )}
           </div>
@@ -411,6 +540,14 @@ export function LiveQueueBoard({ initialAppointments, activePractitioners, defau
           </div>
         </div>
       </div>
+
+      {/* ── Doctor's Shift Cockpit (Shown when doctor is selected or auto-locked) ── */}
+      {(selectedPractitioner !== 'all' || Boolean(loggedInPractitionerId)) && (
+        <ShiftMetricsCockpit
+          metrics={shiftMetrics}
+          practitionerName={currentPractitionerName}
+        />
+      )}
 
       {/* ── Top Interactive KPI Cards Ribbon (5 Cards In One Row, Label & Number in Same Line) ── */}
       <div className="grid grid-cols-5 gap-2 sm:gap-2.5 md:gap-3 w-full">
@@ -601,10 +738,10 @@ export function LiveQueueBoard({ initialAppointments, activePractitioners, defau
       </div>
 
       {/* ── Compact Search & Filter Bar ── */}
-      <div className="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-        <div className="flex flex-1 flex-col sm:flex-row items-stretch sm:items-center gap-2 min-w-0">
+      <div className="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 relative z-30 overflow-visible">
+        <div className="relative z-30 flex flex-1 flex-col sm:flex-row items-stretch sm:items-center gap-2 min-w-0">
           {/* Quick Search with Recent 5 Patients on Click */}
-          <div className="flex-1 min-w-[220px]">
+          <div className="relative z-30 flex-1 min-w-[220px]">
             <PatientSearchCombobox
               selectedPatient={selectedQueuePatient}
               onSelect={(p) => {
@@ -628,7 +765,7 @@ export function LiveQueueBoard({ initialAppointments, activePractitioners, defau
           </div>
 
           {/* Practitioner Filter */}
-          {activePractitioners.length > 1 && (
+          {!loggedInPractitionerId && activePractitioners.length > 1 && (
             <div className="relative shrink-0 sm:w-48">
               <Stethoscope className="w-3.5 h-3.5 text-emerald-600 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <select
@@ -649,14 +786,16 @@ export function LiveQueueBoard({ initialAppointments, activePractitioners, defau
 
         {/* Reset & Remaining Counter */}
         <div className="flex items-center gap-2 self-end sm:self-auto flex-wrap">
-          {(activeFilter !== null || searchQuery.trim() !== '' || selectedPractitioner !== 'all') && (
+          {(activeFilter !== null || searchQuery.trim() !== '' || (!loggedInPractitionerId && selectedPractitioner !== 'all')) && (
             <button
               type="button"
               onClick={() => {
                 setActiveFilter(null);
                 setSearchQuery('');
                 setSelectedQueuePatient(null);
-                setSelectedPractitioner('all');
+                if (!loggedInPractitionerId) {
+                  setSelectedPractitioner('all');
+                }
               }}
               className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100/80 border border-rose-200/60 transition-colors cursor-pointer"
               title="إعادة ضبط الفلاتر"
@@ -729,9 +868,12 @@ export function LiveQueueBoard({ initialAppointments, activePractitioners, defau
                     appt={appt}
                     rank={appt.queueSequence ?? idx + 1}
                     isFirst={false}
-                    onAdmit={(id) => act(id, 'Checked In')}
+                    onAdmit={(id) => act(id, 'In Examination')}
                     onFinish={(id) => act(id, 'Closed')}
                     onNoShow={(id) => act(id, 'No-Show')}
+                    onPatientClick={(pid, aid) => setQuickCardPatient({ patientId: pid, appointmentId: aid })}
+                    onConfirmationToggle={handleConfirmationToggle}
+                    canManageConfirmation={canManageConfirmation}
                     isPending={isPending}
                     actionTarget={actionTarget}
                   />
@@ -789,9 +931,12 @@ export function LiveQueueBoard({ initialAppointments, activePractitioners, defau
                     appt={appt}
                     rank={appt.queueSequence ?? idx + 1}
                     isFirst={idx === 0}
-                    onAdmit={(id) => act(id, 'Checked In')}
+                    onAdmit={(id) => act(id, 'In Examination')}
                     onFinish={(id) => act(id, 'Closed')}
                     onNoShow={(id) => act(id, 'No-Show')}
+                    onPatientClick={(pid, aid) => setQuickCardPatient({ patientId: pid, appointmentId: aid })}
+                    onConfirmationToggle={handleConfirmationToggle}
+                    canManageConfirmation={canManageConfirmation}
                     isPending={isPending}
                     actionTarget={actionTarget}
                   />
@@ -895,12 +1040,17 @@ export function LiveQueueBoard({ initialAppointments, activePractitioners, defau
                           #{appt.queueSequence ?? idx + 1}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <div className="font-bold text-xs text-slate-900 truncate">
+                          <button
+                            type="button"
+                            onClick={() => setQuickCardPatient({ patientId: appt.patientId, appointmentId: appt.id })}
+                            className="font-bold text-xs text-slate-900 truncate text-right hover:text-emerald-700 hover:underline cursor-pointer transition-colors block w-full focus:outline-none focus:ring-1 focus:ring-emerald-500 rounded"
+                            aria-label={`عرض بطاقة المريض: ${appt.patientName}`}
+                          >
                             {appt.patientName}
-                          </div>
+                          </button>
                           <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-slate-500 font-mono">
                             <span>{appt.patientId}</span>
-                            {appt.appointmentTime && <span>· {appt.appointmentTime.slice(0, 5)}</span>}
+                            {appt.appointmentTime && <span>· {formatTime12h(appt.appointmentTime, { locale: 'ar' })}</span>}
                           </div>
                         </div>
                         <div className="w-6 h-6 rounded-md bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0 shadow-2xs">
@@ -937,9 +1087,14 @@ export function LiveQueueBoard({ initialAppointments, activePractitioners, defau
                           #{appt.queueSequence ?? idx + 1}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <div className="font-bold text-xs text-slate-900 truncate">
+                          <button
+                            type="button"
+                            onClick={() => setQuickCardPatient({ patientId: appt.patientId, appointmentId: appt.id })}
+                            className="font-bold text-xs text-slate-900 truncate text-right hover:text-emerald-700 hover:underline cursor-pointer transition-colors block w-full focus:outline-none focus:ring-1 focus:ring-emerald-500 rounded"
+                            aria-label={`عرض بطاقة المريض: ${appt.patientName}`}
+                          >
                             {appt.patientName}
-                          </div>
+                          </button>
                           <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-slate-500 font-mono">
                             <span>{appt.patientId}</span>
                             <span className="text-rose-600 font-bold">· لم يحضر</span>
@@ -1033,7 +1188,7 @@ export function LiveQueueBoard({ initialAppointments, activePractitioners, defau
                   <div className="flex items-center gap-2 text-xs text-slate-500 font-mono">
                     <span>{lateArrivalAppt.patientId}</span>
                     {lateArrivalAppt.appointmentTime && (
-                      <span>· الموعد الأصلي: {lateArrivalAppt.appointmentTime.slice(0, 5)}</span>
+                      <span>· الموعد الأصلي: {formatTime12h(lateArrivalAppt.appointmentTime, { locale: 'ar' })}</span>
                     )}
                     {lateArrivalAppt.queueSequence && (
                       <span className="text-amber-700 font-bold">· الترتيب السابق: #{lateArrivalAppt.queueSequence}</span>
@@ -1084,7 +1239,7 @@ export function LiveQueueBoard({ initialAppointments, activePractitioners, defau
                 {/* Resolution Option 3: Immediate Direct Admit */}
                 <button
                   type="button"
-                  onClick={() => act(lateArrivalAppt.id, 'Checked In')}
+                  onClick={() => act(lateArrivalAppt.id, 'In Examination')}
                   disabled={isPending}
                   className="w-full text-right p-3 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/40 transition-all cursor-pointer flex items-start gap-3 group"
                 >
@@ -1117,6 +1272,15 @@ export function LiveQueueBoard({ initialAppointments, activePractitioners, defau
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
+
+      {/* Patient Quick Card Modal with Financial & Clinical Controls */}
+      <PatientQuickCardModal
+        open={!!quickCardPatient}
+        onOpenChange={(open) => !open && setQuickCardPatient(null)}
+        patientId={quickCardPatient?.patientId || null}
+        appointmentId={quickCardPatient?.appointmentId || null}
+        onStatusUpdated={refresh}
+      />
     </div>
   );
 }

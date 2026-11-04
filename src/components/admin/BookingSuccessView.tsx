@@ -29,12 +29,14 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
-import { ReceptionSlotGrid, formatSlotTime } from './ReceptionSlotGrid';
+import { ReceptionSlotGrid } from './ReceptionSlotGrid';
+import { formatTime12h } from '@/lib/formatters/time';
 import {
   receptionCancelAppointmentAction,
   receptionRescheduleAppointmentAction,
 } from '@/actions/admin';
 import type { ClinicDefaults } from '@/modules/admin/clinic-settings';
+import type { AppointmentFinancialSnapshot } from '@/modules/billing/types';
 
 export interface BookingSuccessData {
   appointmentId: string;
@@ -56,6 +58,7 @@ export interface BookingSuccessData {
   currency: string;
   notes?: string;
   branch: string;
+  financialSnapshot?: AppointmentFinancialSnapshot;
 }
 
 interface Props {
@@ -226,7 +229,7 @@ export function BookingSuccessView({
           <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 max-w-md mx-auto text-xs text-slate-700 space-y-1.5 font-mono">
             <div>كود الموعد: <strong className="text-slate-950">{booking.appointmentId}</strong></div>
             <div>المريض: <strong className="text-slate-950">{booking.patientName}</strong></div>
-            <div>التاريخ والتوقيت: <strong className="text-slate-950">{booking.appointmentDate} ({booking.scheduledTime})</strong></div>
+            <div>التاريخ والتوقيت: <strong className="text-slate-950">{booking.appointmentDate} ({booking.scheduledTime ? formatTime12h(booking.scheduledTime, { locale }) : ''})</strong></div>
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
@@ -430,7 +433,7 @@ export function BookingSuccessView({
                     </div>
                     <div className="text-xs font-bold text-emerald-900 mt-1 flex items-center gap-1 font-mono">
                       <Clock className="w-3.5 h-3.5 text-emerald-700" />
-                      <span>{booking.scheduledTime ? formatSlotTime(booking.scheduledTime, locale) : 'اليوم'} ({booking.scheduledTime})</span>
+                      <span>{booking.scheduledTime ? formatTime12h(booking.scheduledTime, { locale }) : 'اليوم'}</span>
                     </div>
                   </div>
                 </div>
@@ -478,6 +481,68 @@ export function BookingSuccessView({
                   <p className="text-amber-950 leading-relaxed font-sans pr-5 text-xs">
                     {booking.notes}
                   </p>
+                </div>
+              )}
+
+              {/* ── Financial Voucher Breakdown Receipt (FR-009) ── */}
+              {booking.financialSnapshot && (
+                <div className="p-4 rounded-xl bg-slate-50 border-2 border-dashed border-emerald-300 space-y-3 print:border-solid print:border-slate-400">
+                  <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-xs text-slate-800">إيصال المعاملة المالية (سند قبض)</span>
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          'text-[10px] font-bold px-2 py-0.2',
+                          booking.financialSnapshot.paymentStatus === 'Paid' && 'border-emerald-500 bg-emerald-50 text-emerald-800',
+                          booking.financialSnapshot.paymentStatus === 'Partially Paid' && 'border-blue-500 bg-blue-50 text-blue-800',
+                          booking.financialSnapshot.paymentStatus === 'Unpaid' && 'border-amber-500 bg-amber-50 text-amber-800',
+                          booking.financialSnapshot.paymentStatus === 'Insurance' && 'border-indigo-500 bg-indigo-50 text-indigo-800',
+                          booking.financialSnapshot.paymentStatus === 'Free' && 'border-purple-500 bg-purple-50 text-purple-800'
+                        )}
+                      >
+                        {booking.financialSnapshot.paymentStatus === 'Paid' && 'مسدد بالكامل'}
+                        {booking.financialSnapshot.paymentStatus === 'Partially Paid' && 'سداد جزئي'}
+                        {booking.financialSnapshot.paymentStatus === 'Unpaid' && 'مستحق في الاستقبال'}
+                        {booking.financialSnapshot.paymentStatus === 'Insurance' && 'تأمين صحي'}
+                        {booking.financialSnapshot.paymentStatus === 'Free' && 'مجاني (إعادة كشف)'}
+                      </Badge>
+                    </div>
+
+                    {booking.financialSnapshot.paymentMode && (
+                      <span className="text-[11px] font-semibold text-slate-600">
+                        طريقة الدفع: {booking.financialSnapshot.paymentMode}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs font-mono">
+                    <div className="p-2 bg-white rounded-lg border border-slate-200">
+                      <span className="block text-[10px] text-slate-500 font-sans">الرسوم الأصلية</span>
+                      <strong className="text-slate-900">{booking.financialSnapshot.serviceFeeGross} ج.م</strong>
+                    </div>
+
+                    <div className="p-2 bg-white rounded-lg border border-slate-200">
+                      <span className="block text-[10px] text-slate-500 font-sans">الخصم المطبق</span>
+                      <strong className="text-rose-600">-{booking.financialSnapshot.discountAmount} ج.م</strong>
+                    </div>
+
+                    <div className="p-2 bg-white rounded-lg border border-slate-200">
+                      <span className="block text-[10px] text-slate-500 font-sans">الصافي المستحق</span>
+                      <strong className="text-emerald-700">{booking.financialSnapshot.netAmount} ج.م</strong>
+                    </div>
+
+                    <div className="p-2 bg-white rounded-lg border border-slate-200">
+                      <span className="block text-[10px] text-slate-500 font-sans">المسدد نقداً / إلكترونياً</span>
+                      <strong className="text-slate-900">{booking.financialSnapshot.paidAmount} ج.م</strong>
+                    </div>
+                  </div>
+
+                  {booking.financialSnapshot.referenceNo && (
+                    <div className="text-[11px] text-slate-500 font-mono text-left rtl:text-right">
+                      مرجع العملية / رقم إيصال POS: <strong>{booking.financialSnapshot.referenceNo}</strong>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -599,7 +664,7 @@ export function BookingSuccessView({
                 <div>
                   <span className="text-slate-500 block mb-0.5">الموعد الحالي:</span>
                   <span className="font-bold font-mono text-slate-900">
-                    {booking.appointmentDate} · {booking.scheduledTime ? formatSlotTime(booking.scheduledTime, locale) : ''}
+                    {booking.appointmentDate} · {booking.scheduledTime ? formatTime12h(booking.scheduledTime, { locale }) : ''}
                   </span>
                 </div>
                 <div>

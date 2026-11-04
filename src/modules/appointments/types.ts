@@ -54,12 +54,30 @@ export const EncounterSchema = z.object({
 });
 export type Encounter = z.infer<typeof EncounterSchema>;
 
-export const BookingInputSchema = z.object({
-  practitionerId: z.string().min(1),
-  itemId: z.string().min(1),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), // YYYY-MM-DD
-  startTime: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/), // HH:mm or HH:mm:ss
-  currency: z.enum(['EGP', 'USD']).default('EGP'),
-  notes: z.string().max(500).optional(),
-});
+export const BookingInputSchema = z
+  .object({
+    practitionerId: z.string().min(1),
+    itemId: z.string().min(1).optional(),
+    services: z
+      .array(
+        z.object({
+          service_id: z.string().min(1),
+          quantity: z.number().int().positive().default(1),
+          is_primary: z.boolean().default(false),
+        })
+      )
+      .min(1)
+      .optional(),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), // YYYY-MM-DD
+    startTime: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/), // HH:mm or HH:mm:ss
+    currency: z.enum(['EGP', 'USD']).default('EGP'),
+    packageSubscriptionId: z.string().optional(),
+    notes: z.string().max(500).optional(),
+  })
+  .refine(
+    (data) => (data.services && data.services.length > 0) || Boolean(data.itemId),
+    {
+      message: 'Either services or itemId must be provided',
+    }
+  );
 export type BookingInput = z.infer<typeof BookingInputSchema>;

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useTransition, useMemo } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
 import {
   Calendar,
   Clock,
@@ -22,6 +23,8 @@ import {
   ChevronLeft,
   RotateCcw,
   Sparkles,
+  Coins,
+  Receipt,
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from '@/components/ui/table';
@@ -30,11 +33,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { getClinicToday } from '@/lib/timezone';
+import { formatTime12h } from '@/lib/formatters/time';
 import { AppointmentStatusBtn } from './AppointmentStatusBtn';
 import { getAppointmentsListAction } from '@/actions/admin';
 import type { TodayAppointmentItem } from '@/modules/admin/appointment-desk';
 import type { ClinicDefaults } from '@/modules/admin/clinic-settings';
 import { PatientSearchCombobox, type SelectedPatient } from '@/components/admin/PatientSearchCombobox';
+import { FinancialPaymentControl } from './FinancialPaymentControl';
+import type { FinancialPaymentStatus, AppointmentFinancialSnapshot } from '@/modules/billing/types';
 
 interface Props {
   initialAppointments: TodayAppointmentItem[];
@@ -44,6 +50,7 @@ interface Props {
 
 type DatePreset = 'today' | 'tomorrow' | 'week' | 'all' | 'custom';
 type StatusFilter = 'all' | 'Scheduled' | 'Checked In' | 'Closed' | 'Cancelled' | 'No-Show';
+type PaymentFilter = 'all' | 'Paid' | 'Unpaid' | 'Partially Paid' | 'Insurance' | 'Free';
 
 export function AppointmentsDirectory({ initialAppointments, defaults, onBookNewClick }: Props) {
   const [isPending, startTransition] = useTransition();
@@ -62,6 +69,11 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [activeCardFilter, setActiveCardFilter] = useState<StatusFilter | null>('all');
   const [selectedDoctor, setSelectedDoctor] = useState<string>('all');
+  const [paymentFilter, setPaymentFilter] = useState<PaymentFilter>('all');
+
+  // In-place payment dialog modal
+  const [payingAppointment, setPayingAppointment] = useState<TodayAppointmentItem | null>(null);
+  const [paymentSuccessNotice, setPaymentSuccessNotice] = useState<string | null>(null);
 
   const handleCardClick = (status: StatusFilter) => {
     if (activeCardFilter === status) {
@@ -148,6 +160,7 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
     setStatusFilter('all');
     setActiveCardFilter(null);
     setSelectedDoctor('all');
+    setPaymentFilter('all');
     setDatePreset('today');
     const todayStr = getClinicToday();
     setCustomDate(todayStr);
@@ -159,6 +172,7 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
     statusFilter !== 'all' ||
     activeCardFilter !== null ||
     selectedDoctor !== 'all' ||
+    paymentFilter !== 'all' ||
     datePreset !== 'today';
 
   // Client-side filtering for fast interactive search & status filtering
@@ -189,9 +203,18 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
         }
       }
 
+      // 4. Financial Payment Status Filter
+      if (paymentFilter !== 'all') {
+        if (paymentFilter === 'Unpaid') {
+          if (appt.paymentStatus !== 'Unpaid' && appt.paymentStatus !== undefined) return false;
+        } else if (appt.paymentStatus !== paymentFilter) {
+          return false;
+        }
+      }
+
       return true;
     });
-  }, [appointments, searchQuery, statusFilter, selectedDoctor]);
+  }, [appointments, searchQuery, statusFilter, selectedDoctor, paymentFilter]);
 
   // Live KPI counts
   const totalCount = appointments.length;
@@ -619,6 +642,41 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
               </span>
             </div>
           </div>
+
+          {/* Row 3: Financial Payment Filter Tabs */}
+          <div className="flex items-center gap-1.5 flex-wrap text-xs pt-2.5 border-t border-slate-100/80">
+            <span className="text-slate-500 font-bold text-xs ms-1 flex items-center gap-1">
+              <Coins className="w-3.5 h-3.5 text-emerald-600" />
+              <span>حالة السداد:</span>
+            </span>
+            {(
+              [
+                { key: 'all', label: 'الكل' },
+                { key: 'Paid', label: 'مسدد بالكامل' },
+                { key: 'Unpaid', label: 'مستحق السداد' },
+                { key: 'Partially Paid', label: 'سداد جزئي' },
+                { key: 'Insurance', label: 'تأمين طبي' },
+                { key: 'Free', label: 'مجاني' },
+              ] as const
+            ).map((tab) => {
+              const isSelected = paymentFilter === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setPaymentFilter(tab.key)}
+                  className={cn(
+                    'px-2.5 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer',
+                    isSelected
+                      ? 'bg-emerald-700 text-white font-bold shadow-2xs'
+                      : 'bg-slate-100/70 text-slate-600 hover:bg-slate-200/70'
+                  )}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
         </CardContent>
       </Card>
 
@@ -685,6 +743,7 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                 <TableBody className="divide-y divide-slate-100">
                   {filteredAppointments.map((appt) => {
                     const isCheckedIn = appt.status === 'Checked In';
+                    const isInExamination = appt.status === 'In Examination';
                     const isClosed = appt.status === 'Closed';
                     const isNoShow = appt.status === 'No-Show';
                     const isCancelled = appt.status === 'Cancelled';
@@ -694,7 +753,8 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                         key={appt.id}
                         className={cn(
                           'hover:bg-slate-50/80 transition-colors',
-                          isCheckedIn && 'bg-emerald-50/30'
+                          isInExamination && 'bg-blue-50/30',
+                          isCheckedIn && 'bg-amber-50/20'
                         )}
                       >
                         {/* Queue Token */}
@@ -720,7 +780,7 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                         <TableCell className="py-4.5 px-4">
                           <div className="flex items-center gap-1.5 font-mono text-emerald-800 font-bold text-xs leading-normal">
                             <Clock className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                            <span>{appt.appointmentTime || '--:--'}</span>
+                            <span>{formatTime12h(appt.appointmentTime, { locale: 'ar', fallback: '--:--' })}</span>
                           </div>
                           <div className="text-xs text-slate-500 font-mono mt-1 leading-normal">
                             {appt.appointmentDate}
@@ -740,29 +800,61 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                           <div className="text-xs font-semibold text-slate-900 leading-snug">
                             {appt.billingItem || appt.appointmentType || 'كشف عيادة'}
                           </div>
-                          <div className="text-xs font-mono font-bold text-emerald-700 mt-1 leading-normal">
-                            {appt.paidAmount !== undefined ? `${appt.paidAmount} EGP` : '—'}
+                          <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                            <Badge
+                              variant="outline"
+                              onClick={() => setPayingAppointment(appt)}
+                              className={cn(
+                                'font-mono text-[10px] font-bold px-2 py-0.5 cursor-pointer transition-transform hover:scale-105',
+                                appt.paymentStatus === 'Paid' && 'border-emerald-500 bg-emerald-50 text-emerald-800',
+                                appt.paymentStatus === 'Partially Paid' && 'border-blue-500 bg-blue-50 text-blue-800',
+                                (appt.paymentStatus === 'Unpaid' || !appt.paymentStatus) && 'border-amber-500 bg-amber-50 text-amber-800',
+                                appt.paymentStatus === 'Insurance' && 'border-indigo-500 bg-indigo-50 text-indigo-800',
+                                appt.paymentStatus === 'Free' && 'border-purple-500 bg-purple-50 text-purple-800'
+                              )}
+                              title="اضغط لتفاصيل وسداد الرسوم"
+                            >
+                              {appt.paymentStatus === 'Paid' && 'مدفوع ✓'}
+                              {appt.paymentStatus === 'Partially Paid' && `جزئي (${appt.paidAmount || 0} ج.م)`}
+                              {(appt.paymentStatus === 'Unpaid' || !appt.paymentStatus) && 'مستحق السداد'}
+                              {appt.paymentStatus === 'Insurance' && 'تأمين طبي'}
+                              {appt.paymentStatus === 'Free' && 'مجاني'}
+                            </Badge>
+                            {appt.paymentStatus !== 'Paid' && appt.paymentStatus !== 'Free' && (
+                              <button
+                                type="button"
+                                onClick={() => setPayingAppointment(appt)}
+                                className="p-1 rounded-md text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors cursor-pointer"
+                                title="تحصيل الرسوم الآن"
+                                aria-label={`تحصيل رسوم الموعد للمريض ${appt.patientName}`}
+                              >
+                                <Coins className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                           </div>
                         </TableCell>
 
                         {/* Status Badge */}
                         <TableCell className="py-4.5 px-4">
                           <Badge
-                            variant={isCheckedIn ? 'default' : isClosed ? 'secondary' : 'outline'}
+                            variant={isInExamination ? 'default' : isCheckedIn ? 'secondary' : 'outline'}
                             className={cn(
                               'text-xs font-semibold px-3 py-1 rounded-lg shadow-2xs leading-normal',
-                              isCheckedIn && 'bg-emerald-600 text-white border-transparent',
+                              isInExamination && 'bg-blue-600 text-white border-transparent',
+                              isCheckedIn && 'bg-amber-100 text-amber-900 border-amber-300',
                               isClosed && 'bg-slate-100 text-slate-700 border-slate-300',
                               (appt.status === 'Scheduled' || appt.status === 'Open') &&
-                                'bg-amber-50 text-amber-800 border-amber-300',
+                                'bg-slate-50 text-slate-700 border-slate-200',
                               isNoShow && 'bg-rose-50 text-rose-800 border-rose-300',
                               isCancelled && 'bg-red-50 text-red-700 border-red-300'
                             )}
                           >
-                            {isCheckedIn
-                              ? 'تم الحضور'
+                            {isInExamination
+                              ? 'في الكشف الآن'
+                              : isCheckedIn
+                              ? 'في صالة الانتظار'
                               : appt.status === 'Scheduled' || appt.status === 'Open'
-                              ? 'في الانتظار'
+                              ? 'مجدول'
                               : isClosed
                               ? 'مكتمل'
                               : isNoShow
@@ -783,6 +875,11 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                           <AppointmentStatusBtn
                             appointmentId={appt.id}
                             currentStatus={appt.status}
+                            onStatusChange={(newStatus) => {
+                              setAppointments((prev) =>
+                                prev.map((a) => (a.id === appt.id ? { ...a, status: newStatus } : a))
+                              );
+                            }}
                           />
                         </TableCell>
                       </TableRow>
@@ -794,6 +891,58 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
           )}
         </CardContent>
       </Card>
+
+      {/* Payment Success Toast / Banner */}
+      {paymentSuccessNotice && (
+        <div className="fixed bottom-5 left-5 z-50 rounded-xl bg-emerald-600 text-white p-3.5 shadow-lg flex items-center gap-2 text-xs font-bold animate-in fade-in slide-in-from-bottom-3">
+          <CheckCircle2 className="w-4 h-4 text-white shrink-0" />
+          <span>{paymentSuccessNotice}</span>
+        </div>
+      )}
+
+      {/* In-Place Payment Collection Modal */}
+      <Dialog.Root open={!!payingAppointment} onOpenChange={(open) => !open && setPayingAppointment(null)}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs" />
+          <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-full max-w-lg -translate-x-1/2 -translate-y-1/2 p-4 focus:outline-none">
+            {payingAppointment && (
+              <FinancialPaymentControl
+                mode="collection"
+                serviceFeeGross={payingAppointment.grossFee ?? payingAppointment.netAmount ?? 500}
+                initialSnapshot={{
+                  serviceFeeGross: payingAppointment.grossFee ?? payingAppointment.netAmount ?? 500,
+                  discountAmount: payingAppointment.discountAmount ?? 0,
+                  netAmount: payingAppointment.netAmount ?? payingAppointment.grossFee ?? 500,
+                  paidAmount: payingAppointment.paidAmount ?? 0,
+                  paymentStatus: payingAppointment.paymentStatus,
+                }}
+                appointmentId={payingAppointment.id}
+                patientId={payingAppointment.patientId}
+                patientName={payingAppointment.patientName}
+                onCancel={() => setPayingAppointment(null)}
+                onPaymentSuccess={(receipt) => {
+                  setAppointments((prev) =>
+                    prev.map((a) =>
+                      a.id === payingAppointment.id
+                        ? {
+                            ...a,
+                            paidAmount: receipt.paidAmount,
+                            paymentStatus: receipt.paymentStatus,
+                            paymentMode: receipt.paymentMode,
+                          }
+                        : a
+                    )
+                  );
+                  const pName = payingAppointment.patientName;
+                  setPayingAppointment(null);
+                  setPaymentSuccessNotice(`تم تسجيل تحصيل ${receipt.paidAmount} ج.م بنجاح للمريض ${pName}`);
+                  setTimeout(() => setPaymentSuccessNotice(null), 5000);
+                }}
+              />
+            )}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </div>
   );
 }

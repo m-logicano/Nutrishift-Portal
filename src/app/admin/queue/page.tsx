@@ -5,12 +5,26 @@ import { getTodayAppointments } from '@/modules/admin/appointment-desk';
 import { LiveQueueBoard } from '@/components/admin/LiveQueueBoard';
 
 export default async function LiveQueuePage() {
-  await requireStaff('admin', 'receptionist');
+  const staff = await requireStaff('admin', 'receptionist', 'dietitian');
 
   const [defaults, appointments] = await Promise.all([
     getClinicDefaults(),
     getTodayAppointments(),
   ]);
+
+  const loggedInPractitionerId =
+    staff.staffRole === 'dietitian'
+      ? defaults.activePractitioners.find((p) => {
+          const normSession = staff.name?.toLowerCase().trim() || '';
+          const normId = p.id.toLowerCase().trim();
+          const normName = p.name.toLowerCase().trim();
+          return (
+            normId === normSession ||
+            normName === normSession ||
+            (normSession && normName.includes(normSession))
+          );
+        })?.id
+      : undefined;
 
   return (
     <Suspense
@@ -24,6 +38,7 @@ export default async function LiveQueuePage() {
         initialAppointments={appointments}
         activePractitioners={defaults.activePractitioners}
         defaults={defaults}
+        loggedInPractitionerId={loggedInPractitionerId}
       />
     </Suspense>
   );

@@ -22,6 +22,9 @@ describe('Quick Patient Registration Types & Schemas', () => {
     const fullInput: CreateWalkInPatientInput = {
       patientName: 'مريم محمود',
       phone: '01123456789',
+      phoneCountry: 'eg',
+      country: 'Egypt',
+      countryCode: 'EG',
       email: 'mariam@example.com',
       sex: 'Female',
       age: 28,

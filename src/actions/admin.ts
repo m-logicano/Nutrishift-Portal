@@ -8,6 +8,10 @@ import {
   type TodayAppointmentItem,
 } from '@/modules/admin/appointment-desk';
 import {
+  type ConfirmationStatus,
+  CONFIRMATION_STATUSES,
+} from '@/modules/appointments/domain/appointment.types';
+import {
   uploadVaultDocument,
   approveVaultDocument,
 } from '@/modules/admin/document-vault';
@@ -24,7 +28,7 @@ import {
 import { bookAppointment } from '@/modules/appointments/application/book-appointment.action';
 import { cancelAppointment } from '@/modules/appointments/application/cancel-appointment.action';
 import { rescheduleAppointment } from '@/modules/appointments/application/reschedule-appointment.action';
-import { syncMemberWithERPNext, getPatientProfile } from '@/lib/erpnext/services';
+import { syncMemberWithERPNext, getPatientProfile, getPatientInvoices } from '@/lib/erpnext/services';
 import { CreateWalkInPatientInputSchema, type CreateWalkInPatientInput } from '@/lib/erpnext/types';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import {
@@ -42,6 +46,17 @@ import {
   type ShiftCloseoutSummary,
   type ReceiptData,
 } from '@/modules/admin/financial-types';
+import {
+  CollectAppointmentPaymentSchema,
+  type CollectAppointmentPaymentInput,
+  type PatientQuickCardData,
+  type AppointmentFinancialSnapshot,
+  type FinancialPaymentStatus,
+  type PaymentMode,
+} from '@/modules/billing/types';
+import { calculateAppointmentFinancials } from '@/modules/billing/financial-calculator';
+import { resolveModeOfPayment } from '@/modules/billing/service';
+import { companyAccountingGateway } from '@/modules/billing/infrastructure/company-accounting.gateway';
 import { z } from 'zod';
 import { issueRefund } from '@/modules/billing/refund';
 import { acquireIdempotencyLock } from '@/lib/redis/idempotency';
@@ -51,18 +66,24 @@ import { logAudit } from '@/lib/audit/logger';
 /**
  * Receptionist Booking Input (new clean-architecture schema)
  */
+import type { BookingServiceLine } from '@/modules/appointments/domain/appointment.types';
+
 export interface ReceptionBookingInput {
   /** Resolved ERPNext patient ID (PAT-XXXXX) */
   patientId: string;
   patientName: string;
   patientEmail: string;
   practitionerId: string;
-  /** Service catalog item ID */
-  catalogItemId: string;
+  /** Service catalog item ID (for single service legacy compatibility) */
+  catalogItemId?: string;
+  /** Multi-service lines */
+  services?: BookingServiceLine[];
   appointmentDate: string; // YYYY-MM-DD
   slotStartTime: string;   // HH:mm
   currency?: 'EGP' | 'USD';
+  packageSubscriptionId?: string;
   notes?: string;
+  financialSnapshot?: AppointmentFinancialSnapshot;
 }
 
 /**
@@ -95,15 +116,58 @@ export async function receptionBookAppointmentAction(data: ReceptionBookingInput
       {
         practitionerId: data.practitionerId,
         catalogItemId: data.catalogItemId,
+        services: data.services,
         appointmentDate: data.appointmentDate,
         slotStartTime: data.slotStartTime,
         currency: data.currency ?? 'EGP',
+        packageSubscriptionId: data.packageSubscriptionId,
         notes: cleanNotes,
         // Pass resolved patientId so bookAppointment skips email lookup
         patientId: data.patientId,
       },
       resolvedEmail
     );
+
+    // If financial snapshot provided from front-desk wizard, persist to ERPNext
+    let paymentWarning: string | undefined = undefined;
+    if (data.financialSnapshot) {
+      try {
+        const snap = data.financialSnapshot;
+        await erpnext.put(
+          `/api/resource/Patient Appointment/${encodeURIComponent(confirmation.appointmentId)}`,
+          z.any(),
+          {
+            custom_fee_gross: snap.serviceFeeGross,
+            custom_discount_amount: snap.discountAmount,
+            custom_net_amount: snap.netAmount,
+            custom_payment_status: snap.paymentStatus,
+            custom_payment_mode: snap.paymentMode,
+            paid_amount: snap.paidAmount,
+          }
+        );
+
+        if (snap.paidAmount > 0 && snap.paymentMode) {
+          const payRes = await collectAppointmentPaymentAction({
+            appointmentId: confirmation.appointmentId,
+            patientId: data.patientId,
+            amount: snap.paidAmount,
+            paymentMode: snap.paymentMode,
+            referenceNumber: snap.referenceNo,
+            insuranceCompany: snap.insuranceCompany,
+            insurancePolicyNo: snap.insurancePolicyNo,
+            copayAmount: snap.copayAmount,
+          });
+          if (!payRes.success) {
+            console.error('[receptionBookAppointmentAction] Payment collection error:', payRes.error);
+            paymentWarning = payRes.error;
+          }
+        }
+      } catch (finErr: unknown) {
+        const errorMsg = finErr instanceof Error ? finErr.message : 'فشل تسجيل المعاملة المالية في ERPNext';
+        console.error('[receptionBookAppointmentAction] Failed to persist initial financial snapshot:', finErr);
+        paymentWarning = errorMsg;
+      }
+    }
 
     revalidatePath('/admin/appointments');
     revalidatePath('/admin/dashboard');
@@ -114,9 +178,13 @@ export async function receptionBookAppointmentAction(data: ReceptionBookingInput
       patientId: confirmation.patientId,
       queueToken: confirmation.bookingSequenceNumber,
       serviceName: confirmation.serviceName,
-      paidAmount: confirmation.priceSnapshot.applied_amount,
-      currency: confirmation.priceSnapshot.currency,
+      paidAmount: data.financialSnapshot?.paidAmount ?? confirmation.priceSnapshot?.applied_amount ?? confirmation.multiServicePriceSnapshot?.total_amount_egp ?? 0,
+      currency:
+        confirmation.priceSnapshot?.currency ??
+        (confirmation.multiServicePriceSnapshot ? (data.currency ?? 'EGP') : 'EGP'),
       scheduledTime: confirmation.scheduledStartTime,
+      financialSnapshot: data.financialSnapshot,
+      paymentWarning,
     };
   } catch (err: unknown) {
     console.error('[Reception Book Action Error]:', err);
@@ -219,7 +287,11 @@ export async function createWalkInPatientAction(input: CreateWalkInPatientInput)
       email: resolvedEmail,
       name: validated.patientName,
       phone: validated.phone,
-      country: validated.governorate || 'Egypt',
+      country: validated.country || 'Egypt',
+      countryCode: validated.countryCode || 'EG',
+      governorate: validated.governorate || undefined,
+      city: validated.city || undefined,
+      address: validated.address || undefined,
       sex: validated.sex,
       dob: validated.dob,
       custom_insurance_company: validated.insuranceCompany,
@@ -256,13 +328,25 @@ export async function createWalkInPatientAction(input: CreateWalkInPatientInput)
   }
 }
 
+/**
+ * Server Action: Retrieve system-supported insurance payors and plans
+ */
+export async function getInsurancePayorsAction() {
+  await requireStaff('admin', 'receptionist');
+  const { SYSTEM_INSURANCE_PAYORS } = await import('@/lib/insurance/system-insurances');
+  return {
+    success: true as const,
+    payors: SYSTEM_INSURANCE_PAYORS,
+  };
+}
+
 
 /**
  * Server Action: 1-Click Check-in or Appointment Status Update
  */
 export async function updateAppointmentStatusAction(
   appointmentId: string,
-  newStatus: 'Checked In' | 'Closed' | 'Cancelled' | 'No-Show' | 'Scheduled',
+  newStatus: 'Checked In' | 'In Examination' | 'Closed' | 'Cancelled' | 'No-Show' | 'Scheduled',
   positionInQueue?: number
 ) {
   const staff = await requireStaff('admin', 'receptionist');
@@ -283,6 +367,56 @@ export async function updateAppointmentStatusAction(
     return {
       success: false,
       error: err instanceof Error ? err.message : 'فشل تحديث حالة الموعد.',
+    };
+  }
+}
+
+/**
+ * Server Action: Update Appointment Confirmation Status (Reception / Admin)
+ */
+export async function updateConfirmationStatusAction(
+  appointmentId: string,
+  newStatus: ConfirmationStatus
+): Promise<{ success: true } | { success: false; error: string }> {
+  if (!appointmentId || !appointmentId.trim()) {
+    return { success: false, error: 'معرف الموعد مطلوب' };
+  }
+
+  if (!CONFIRMATION_STATUSES.includes(newStatus)) {
+    return { success: false, error: 'حالة التأكيد غير صالحة' };
+  }
+
+  const staff = await requireStaff('admin', 'receptionist');
+
+  try {
+    await erpnext.put(
+      `/api/resource/Patient Appointment/${encodeURIComponent(appointmentId)}`,
+      z.any(),
+      {
+        custom_confirmation_status: newStatus,
+      }
+    );
+
+    revalidateTag('doctype-appointment', { expire: 0 });
+    revalidatePath('/admin/appointments');
+    revalidatePath('/admin/queue');
+    revalidatePath('/admin/dashboard');
+
+    await logAudit({
+      actor: staff.email,
+      actorRole: staff.staffRole || 'receptionist',
+      action: 'appointment.confirmation_updated',
+      targetType: 'Patient Appointment',
+      targetId: appointmentId,
+      metadata: { newStatus },
+    });
+
+    return { success: true };
+  } catch (err: unknown) {
+    console.error('[Confirmation Status Action Error]:', err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'فشل تحديث حالة تأكيد الموعد.',
     };
   }
 }
@@ -837,4 +971,368 @@ export async function issueInvoiceRefundAction(input: {
     };
   }
 }
+
+/**
+ * Server Action: Collect Payment for a specific Appointment
+ * Used by AppointmentsDirectory and PatientQuickCardModal
+ */
+export async function collectAppointmentPaymentAction(
+  rawInput: CollectAppointmentPaymentInput
+): Promise<{
+  success: boolean;
+  receipt?: AppointmentFinancialSnapshot;
+  salesInvoiceName?: string;
+  paymentEntryId?: string;
+  error?: string;
+}> {
+  const staff = await requireStaff('admin', 'receptionist');
+
+  let input: CollectAppointmentPaymentInput;
+  try {
+    input = CollectAppointmentPaymentSchema.parse(rawInput);
+  } catch (valErr: any) {
+    return {
+      success: false,
+      error: valErr?.errors?.[0]?.message || 'بيانات عملية التحصيل غير صحيحة.',
+    };
+  }
+
+  // Idempotency lock via Redis
+  const lockKey = `payment:appointment:${input.appointmentId}:${Math.round(input.amount * 100)}:${input.paymentMode}`;
+  const isNew = await acquireIdempotencyLock(lockKey, 15);
+  if (!isNew) {
+    return {
+      success: false,
+      error: 'جاري معالجة عملية سداد أخرى لهذا الموعد. يرجى الانتظار.',
+    };
+  }
+
+  try {
+    // 1. Fetch current appointment details from ERPNext
+    let apptDoc: any = null;
+    try {
+      apptDoc = await erpnext.get<any>(
+        `/api/resource/Patient Appointment/${encodeURIComponent(input.appointmentId)}`,
+        z.any()
+      );
+    } catch (fetchErr) {
+      console.warn('[collectAppointmentPaymentAction] Could not fetch appointment doc:', fetchErr);
+    }
+
+    // 2. Resolve customer ID & active dynamic accounting profile
+    const companyProfile = await companyAccountingGateway.getActiveCompanyProfile();
+    let customerId = input.patientId;
+    try {
+      const profile = await getPatientProfile(input.patientId);
+      if (profile?.customer) {
+        customerId = profile.customer;
+      }
+    } catch {
+      // fallback to input.patientId
+    }
+
+    const today = new Date().toISOString().split('T')[0];
+    const grossFee = Number(apptDoc?.custom_fee_gross ?? input.amount);
+    const discountAmount = Number(apptDoc?.custom_discount_amount ?? 0);
+    const netFee = Number(apptDoc?.custom_net_amount ?? (grossFee - discountAmount));
+
+    // 3. Ensure linked Sales Invoice exists (100% dynamic company, cost center, and accounts)
+    let salesInvoiceName = apptDoc?.ref_sales_invoice;
+    if (!salesInvoiceName) {
+      const incomeAccount = companyAccountingGateway.resolveIncomeAccount(
+        apptDoc?.billing_item,
+        companyProfile
+      );
+      const invRes = await erpnext.post<{ name: string }>(
+        '/api/resource/Sales Invoice',
+        z.object({ name: z.string() }),
+        {
+          company: companyProfile.companyName,
+          cost_center: companyProfile.defaultCostCenter,
+          customer: customerId,
+          patient: input.patientId,
+          posting_date: today,
+          due_date: today,
+          currency: companyProfile.defaultCurrency,
+          items: [
+            {
+              item_code: apptDoc?.billing_item || undefined,
+              item_name: apptDoc?.billing_item || 'كشف استشاري',
+              income_account: incomeAccount,
+              cost_center: companyProfile.defaultCostCenter,
+              qty: 1,
+              rate: netFee,
+              amount: netFee,
+            },
+          ],
+          docstatus: 1,
+        }
+      );
+      salesInvoiceName = invRes.name;
+    }
+
+    // 4. Create submitted ERPNext Payment Entry (docstatus = 1)
+    const paidToAccount = companyAccountingGateway.resolvePaymentAccount(
+      input.paymentMode,
+      companyProfile
+    );
+    const paymentPayload: Record<string, any> = {
+      doctype: 'Payment Entry',
+      payment_type: 'Receive',
+      party_type: 'Customer',
+      party: customerId,
+      company: companyProfile.companyName,
+      cost_center: companyProfile.defaultCostCenter,
+      paid_amount: input.amount,
+      received_amount: input.amount,
+      target_exchange_rate: 1.0,
+      source_exchange_rate: 1.0,
+      paid_to: paidToAccount,
+      paid_to_account_currency: companyProfile.defaultCurrency,
+      paid_from_account_currency: companyProfile.defaultCurrency,
+      mode_of_payment: resolveModeOfPayment(input.paymentMode),
+      reference_no: input.referenceNumber || `RCPT-${Date.now().toString().slice(-6)}`,
+      reference_date: today,
+      docstatus: 1,
+      remarks: `Appointment ${input.appointmentId} collected by ${staff.name || staff.email}. ${input.notes || ''}`.trim(),
+    };
+
+    if (salesInvoiceName) {
+      paymentPayload.references = [
+        {
+          reference_doctype: 'Sales Invoice',
+          reference_name: salesInvoiceName,
+          total_amount: netFee,
+          allocated_amount: input.amount,
+        },
+      ];
+    }
+
+    const paymentRes = await erpnext.post<{ name: string }>(
+      '/api/resource/Payment Entry',
+      z.object({ name: z.string() }),
+      paymentPayload
+    );
+
+    // 5. Update appointment doc in ERPNext (invoiced = 1, ref_sales_invoice, paid_amount)
+    const prevPaid = Number(apptDoc?.paid_amount || 0);
+    const newPaid = prevPaid + input.amount;
+    let newStatus: FinancialPaymentStatus = 'Paid';
+
+    if (input.paymentMode === 'Insurance') {
+      newStatus = newPaid >= netFee ? 'Paid' : 'Insurance';
+    } else if (newPaid >= netFee) {
+      newStatus = 'Paid';
+    } else {
+      newStatus = 'Partially Paid';
+    }
+
+    const updateFields: Record<string, any> = {
+      paid_amount: newPaid,
+      custom_payment_status: newStatus,
+      custom_payment_mode: input.paymentMode,
+      invoiced: 1,
+      company: companyProfile.companyName,
+    };
+    if (salesInvoiceName) {
+      updateFields.ref_sales_invoice = salesInvoiceName;
+    }
+
+    await erpnext.put(
+      `/api/resource/Patient Appointment/${encodeURIComponent(input.appointmentId)}`,
+      z.any(),
+      updateFields
+    );
+
+    // 6. Audit logging
+    await logAudit({
+      actor: staff.email,
+      actorRole: staff.staffRole || 'receptionist',
+      action: 'appointment.payment_collected',
+      targetType: 'Patient Appointment',
+      targetId: input.appointmentId,
+      metadata: {
+        amount: input.amount,
+        paymentMode: input.paymentMode,
+        paymentEntryId: paymentRes.name,
+        salesInvoiceName,
+        newPaid,
+        newStatus,
+      },
+    });
+
+    revalidateTag('doctype-appointment', { expire: 0 });
+    revalidateTag('doctype-sales_invoice', { expire: 0 });
+    revalidatePath('/admin/appointments');
+    revalidatePath('/admin/queue');
+    revalidatePath('/admin/dashboard');
+
+    const receipt: AppointmentFinancialSnapshot = {
+      serviceFeeGross: grossFee,
+      discountType: discountAmount > 0 ? 'fixed' : 'none',
+      discountValue: discountAmount,
+      discountAmount,
+      netAmount: netFee,
+      paidAmount: newPaid,
+      remainingBalance: Math.max(0, netFee - newPaid),
+      currency: 'EGP',
+      paymentStatus: newStatus,
+      paymentMode: input.paymentMode,
+      salesInvoiceId: salesInvoiceName,
+      paymentEntryId: paymentRes.name,
+      referenceNo: input.referenceNumber,
+      insuranceCompany: input.insuranceCompany,
+      insurancePolicyNo: input.insurancePolicyNo,
+      copayAmount: input.copayAmount,
+      collectedAt: new Date().toISOString(),
+      collectedBy: staff.name || staff.email,
+    };
+
+    return {
+      success: true,
+      receipt,
+      salesInvoiceName,
+      paymentEntryId: paymentRes.name,
+    };
+  } catch (err: any) {
+    console.error('[collectAppointmentPaymentAction] Payment recording error:', err);
+    return {
+      success: false,
+      error: err.message || 'فشل تسجيل التحصيل في ERPNext. يرجى المحاولة مرة أخرى.',
+    };
+  }
+}
+
+/**
+ * Server Action: Get Patient Quick Card Data for Queue View
+ * Mandatory: Fetches patient profile, appointment, and invoices concurrently via Promise.all
+ */
+export async function getPatientQuickCardDataAction(input: {
+  patientId: string;
+  appointmentId?: string;
+}): Promise<{
+  success: boolean;
+  data?: PatientQuickCardData;
+  error?: string;
+}> {
+  await requireStaff('admin', 'receptionist', 'dietitian');
+
+  try {
+    const { patientId, appointmentId } = input;
+    if (!patientId) {
+      throw new Error('معرّف المريض مطلوب');
+    }
+
+    // Hard requirement: All 3 requests execute concurrently
+    const [patientProfile, appointmentDoc, patientInvoices] = await Promise.all([
+      getPatientProfile(patientId),
+      appointmentId
+        ? erpnext.get<any>(
+            `/api/resource/Patient Appointment/${encodeURIComponent(appointmentId)}`,
+            z.any()
+          ).catch((err) => {
+            console.warn(`[QuickCard] Appointment fetch error for ${appointmentId}:`, err);
+            return null;
+          })
+        : null,
+      getPatientInvoices(patientId).catch(() => []),
+    ]);
+
+    if (!patientProfile) {
+      throw new Error(`تعذر العثور على ملف المريض: ${patientId}`);
+    }
+
+    let age: number | undefined = undefined;
+    if (patientProfile.dob) {
+      const birthYear = new Date(patientProfile.dob).getFullYear();
+      if (!isNaN(birthYear)) {
+        age = new Date().getFullYear() - birthYear;
+      }
+    }
+
+    let currentAppointment: PatientQuickCardData['currentAppointment'] = undefined;
+    if (appointmentDoc) {
+      const gross = appointmentDoc.custom_fee_gross ?? appointmentDoc.paid_amount ?? 500;
+      const discount = appointmentDoc.custom_discount_amount ?? 0;
+      const net = appointmentDoc.custom_net_amount ?? (gross - discount);
+      const paid = appointmentDoc.paid_amount ?? 0;
+
+      const financialSnap = calculateAppointmentFinancials({
+        serviceFeeGross: gross,
+        discountType: discount > 0 ? 'fixed' : 'none',
+        discountValue: discount,
+        paidAmount: paid,
+        paymentMode: appointmentDoc.custom_payment_mode as PaymentMode | undefined,
+        salesInvoiceId: appointmentDoc.ref_sales_invoice || undefined,
+        insuranceCompany: patientProfile.custom_insurance_company || undefined,
+        insurancePolicyNo: patientProfile.custom_insurance_policy_no || undefined,
+      });
+
+      currentAppointment = {
+        id: appointmentDoc.name,
+        date: appointmentDoc.appointment_date || '',
+        time: appointmentDoc.appointment_time || '',
+        status: appointmentDoc.status || 'Scheduled',
+        queueSequence: appointmentDoc.position_in_queue ?? undefined,
+        practitionerId: appointmentDoc.practitioner || undefined,
+        practitionerName: appointmentDoc.practitioner_name || 'طبيب استشاري',
+        serviceName: appointmentDoc.billing_item || 'كشف استشاري',
+        durationMinutes: appointmentDoc.duration || 30,
+        notes: appointmentDoc.notes || undefined,
+        financial: financialSnap,
+      };
+    }
+
+    let totalSpendEGP = 0;
+    let outstandingBalanceEGP = 0;
+    const recentInvoices = (patientInvoices || []).slice(0, 5).map((inv) => {
+      const grandTotal = Number(inv.grand_total || 0);
+      const outstanding = Number(inv.outstanding_amount || 0);
+      totalSpendEGP += grandTotal;
+      outstandingBalanceEGP += outstanding;
+      return {
+        name: inv.name,
+        postingDate: inv.posting_date || '',
+        grandTotal,
+        outstandingAmount: outstanding,
+        status: inv.status || 'Draft',
+      };
+    });
+
+    const cardData: PatientQuickCardData = {
+      patientId: patientProfile.name,
+      patientName: patientProfile.patient_name || patientProfile.name,
+      phone: patientProfile.mobile || undefined,
+      email: patientProfile.email || undefined,
+      sex: (patientProfile.sex as 'Male' | 'Female' | 'Other') || 'Other',
+      dob: patientProfile.dob || undefined,
+      age,
+      country: patientProfile.country || 'مصر',
+      subscriptionTier: patientProfile.custom_subscription_tier || 'free',
+      insuranceCompany: patientProfile.custom_insurance_company || undefined,
+      insurancePolicyNo: patientProfile.custom_insurance_policy_no || undefined,
+      insurancePlan: patientProfile.custom_insurance_plan || undefined,
+      currentAppointment,
+      lifetimeStats: {
+        totalAppointmentsCount: (patientInvoices || []).length,
+        totalSpendEGP,
+        outstandingBalanceEGP,
+        hasOutstandingDebt: outstandingBalanceEGP > 0,
+        recentInvoices,
+      },
+    };
+
+    return {
+      success: true,
+      data: cardData,
+    };
+  } catch (err: any) {
+    console.error('[getPatientQuickCardDataAction] Error:', err);
+    return {
+      success: false,
+      error: err.message || 'تعذر جلب بطاقة المريض.',
+    };
+  }
+}
+
 

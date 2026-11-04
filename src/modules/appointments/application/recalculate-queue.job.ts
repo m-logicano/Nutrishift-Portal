@@ -25,7 +25,7 @@ export async function recalculateWaitingRanks(
   const filters = JSON.stringify([
     ['practitioner', '=', practitionerId],
     ['appointment_date', '=', date],
-    ['status', 'not in', ['Cancelled', 'Closed']],
+    ['status', 'not in', ['Cancelled', 'Closed', 'In Examination']],
   ]);
 
   const records = await erpnext.get(

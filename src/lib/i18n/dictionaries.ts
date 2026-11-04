@@ -418,7 +418,25 @@ export interface PortalTranslations {
     navLabel: string;
     tabOverview: string;
     tabInvoices: string;
+    tabPayments: string;
+    tabRefunds: string;
     tabShiftCloseout: string;
+    tabInsurance: string;
+    tabAccruals: string;
+    paymentsLedgerTitle: string;
+    refundsTitle: string;
+    insuranceTitle: string;
+    accrualsTitle: string;
+    comingSoonAccrualsTitle: string;
+    comingSoonAccrualsDesc: string;
+    accrualsSubTitle?: string;
+    doctorShare?: string;
+    clinicMargin?: string;
+    effectiveSplitRate?: string;
+    settlePeriod?: string;
+    settlementSuccess?: string;
+    settledStatus?: string;
+    pendingStatus?: string;
     todayCollections: string;
     unpaidInvoices: string;
     mtdRevenue: string;
@@ -915,7 +933,25 @@ const saTranslations: PortalTranslations = {
     navLabel: 'الشؤون المالية والخزينة',
     tabOverview: 'المؤشرات العامة والفواتير',
     tabInvoices: 'سجل الفواتير والمقبوضات',
+    tabPayments: 'سجل المقبوضات والمدفوعات',
+    tabRefunds: 'المرتجعات والإشعارات الدائنة',
     tabShiftCloseout: 'الخزينة وتقفيل الوردية',
+    tabInsurance: 'فواتير ومطالبات التأمين',
+    tabAccruals: 'مستحقات الأطباء والعمولات',
+    paymentsLedgerTitle: 'سجل المقبوضات وسندات القبض',
+    refundsTitle: 'المرتجعات والإشعارات الدائنة',
+    insuranceTitle: 'فواتير ومطالبات التأمين الطبي',
+    accrualsTitle: 'مستحقات ونسب الأطباء',
+    comingSoonAccrualsTitle: 'نظام مستحقات وعمولات الأطباء (قريباً)',
+    comingSoonAccrualsDesc: 'جاري ربط العقود ونسب الأطباء والرواتب مع ERPNext للمرحلة الثانية.',
+    accrualsSubTitle: 'متابعة مستحقات وعمولات الأطباء والممارسين الصحيين ونسب العيادة ومطابقة التحصيلات النقدية',
+    doctorShare: 'مستحقات الطبيب',
+    clinicMargin: 'عائد العيادة المتبقي',
+    effectiveSplitRate: 'متوسط نسبة الأطباء',
+    settlePeriod: 'تسوية المستحقات',
+    settlementSuccess: 'تم تسجيل قيد صرف المستحقات في ERPNext بنجاح',
+    settledStatus: 'تمت التسوية',
+    pendingStatus: 'قيد الصرف',
     todayCollections: 'مقبوضات اليوم',
     unpaidInvoices: 'فواتير غير مسددة',
     mtdRevenue: 'مبيعات الشهر',
@@ -1302,7 +1338,7 @@ const egTranslations: PortalTranslations = {
     quoteAuthor: '— دكاترة واستشاريي نيوتري شيفت',
   },
   reception: {
-    deskTitle: 'مكتب الاستقبال وإدارة المواعيد',
+    deskTitle: 'المواعيد و الحجوزات',
     deskSubtitle: 'متابعة حضور ومواعيد النهاردة، والبحث، وحجز المواعيد الفورية لفرع',
     tabDirectory: 'جدول ومواعيد النهاردة',
     tabBooking: 'حجز ميعاد جديد',
@@ -1412,7 +1448,25 @@ const egTranslations: PortalTranslations = {
     navLabel: 'الشؤون المالية والخزينة',
     tabOverview: 'المؤشرات العامة والفواتير',
     tabInvoices: 'سجل الفواتير والمقبوضات',
+    tabPayments: 'سجل المقبوضات والمدفوعات',
+    tabRefunds: 'المرتجعات والإشعارات الدائنة',
     tabShiftCloseout: 'الخزينة وتقفيل الوردية',
+    tabInsurance: 'فواتير ومطالبات التأمين',
+    tabAccruals: 'مستحقات الأطباء والعمولات',
+    paymentsLedgerTitle: 'سجل المقبوضات وسندات القبض',
+    refundsTitle: 'المرتجعات والإشعارات الدائنة',
+    insuranceTitle: 'فواتير ومطالبات التأمين الطبي',
+    accrualsTitle: 'مستحقات ونسب الأطباء',
+    comingSoonAccrualsTitle: 'نظام مستحقات وعمولات الأطباء (قريباً)',
+    comingSoonAccrualsDesc: 'جاري ربط العقود ونسب الأطباء والرواتب مع ERPNext للمرحلة الثانية.',
+    accrualsSubTitle: 'متابعة مستحقات وعمولات الأطباء والممارسين الصحيين ونسب العيادة ومطابقة التحصيلات النقدية',
+    doctorShare: 'مستحقات الطبيب',
+    clinicMargin: 'عائد العيادة المتبقي',
+    effectiveSplitRate: 'متوسط نسبة الأطباء',
+    settlePeriod: 'تسوية المستحقات',
+    settlementSuccess: 'تم تسجيل قيد صرف المستحقات في ERPNext بنجاح',
+    settledStatus: 'تمت التسوية',
+    pendingStatus: 'قيد الصرف',
     todayCollections: 'مقبوضات اليوم',
     unpaidInvoices: 'فواتير غير مسددة',
     mtdRevenue: 'مبيعات الشهر',
@@ -2078,7 +2132,25 @@ const enTranslations: PortalTranslations = {
     navLabel: 'Financial & Cashier Hub',
     tabOverview: 'Overview & Invoices',
     tabInvoices: 'Invoices & Collections',
+    tabPayments: 'Payments Ledger',
+    tabRefunds: 'Refunds & Credit Notes',
     tabShiftCloseout: 'Daily Cash Drawer & Shift Closeout',
+    tabInsurance: 'Insurance & Claims',
+    tabAccruals: 'Doctor Accruals',
+    paymentsLedgerTitle: 'Payments Ledger & Vouchers',
+    refundsTitle: 'Refunds & Credit Notes',
+    insuranceTitle: 'Insurance Invoices & Claims',
+    accrualsTitle: 'Doctor Accruals & Commissions',
+    comingSoonAccrualsTitle: 'Doctor Accruals & Compensation (Coming Soon)',
+    comingSoonAccrualsDesc: 'Integration with ERPNext Doctor Contracts, commissions, and payroll is scheduled for Phase 2.',
+    accrualsSubTitle: 'Track doctor commission splits, clinic margin, and cash-realized settlements',
+    doctorShare: 'Doctor Share',
+    clinicMargin: 'Clinic Margin',
+    effectiveSplitRate: 'Avg Commission %',
+    settlePeriod: 'Settle Period',
+    settlementSuccess: 'Practitioner settlement disbursement posted to ERPNext successfully',
+    settledStatus: 'Settled',
+    pendingStatus: 'Pending',
     todayCollections: "Today's Collections",
     unpaidInvoices: 'Unpaid Invoices',
     mtdRevenue: 'MTD Revenue',

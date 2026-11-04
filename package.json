@@ -10,7 +10,8 @@
         "test": "vitest run",
         "audit": "better-npm-audit audit --level moderate",
         "worker": "tsx --watch src/lib/queue/workers.ts",
-        "worker:prod": "tsx src/lib/queue/workers.ts"
+        "worker:prod": "tsx src/lib/queue/workers.ts",
+        "type-check": "tsc --noEmit"
     },
     "dependencies": {
         "@google/genai": "^2.31.0",

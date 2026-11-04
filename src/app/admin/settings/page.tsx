@@ -4,8 +4,7 @@ import { getClinicDefaults } from '@/modules/admin/clinic-settings';
 import { getCatalogItems } from '@/modules/catalog/service';
 import { ClinicSettingsForm } from '@/components/admin/ClinicSettingsForm';
 import { CatalogConfigPanel } from '@/components/admin/settings/CatalogConfigPanel';
-import { PractitionerServicesPanel } from '@/components/admin/settings/PractitionerServicesPanel';
-import { PractitionerPricingPanel } from '@/components/admin/settings/PractitionerPricingPanel';
+import { PractitionerCommissionPanel } from '@/components/admin/settings/PractitionerCommissionPanel';
 import { Sliders, Code2 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -47,21 +46,14 @@ export default async function AdminSettingsPage() {
         initialFxRate={defaults.fxRateEgpToUsd}
       />
 
-      {/* 3. Practitioner -> Service Mapping Panel */}
-      <PractitionerServicesPanel
-        practitioners={defaults.activePractitioners}
-        initialMap={defaults.practitionerServices || {}}
-        availableItems={catalogItems}
-      />
-
-      {/* 4. Practitioner Price & Duration Overrides Panel */}
-      <PractitionerPricingPanel
+      {/* 3. Practitioner Commission Contracts Panel */}
+      <PractitionerCommissionPanel
         practitioners={defaults.activePractitioners}
         catalogItems={catalogItems}
-        initialPricing={defaults.practitionerPricing || {}}
+        initialRules={defaults.practitionerCommissionRules || {}}
       />
 
-      {/* 5. Raw JSON Config Viewer (Read-only reference) */}
+      {/* 4. Raw JSON Config Viewer (Read-only reference) */}
       <Card>
         <CardHeader className="border-b border-slate-100 pb-3">
           <CardTitle className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-2">

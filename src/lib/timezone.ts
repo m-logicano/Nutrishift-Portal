@@ -85,3 +85,16 @@ export function getClinicEndOfDayTTL(
   const diffSeconds = Math.floor((midnight.getTime() - fromDate.getTime()) / 1000);
   return Math.max(diffSeconds, floorSeconds);
 }
+
+
+// Re-export presentation time formatting utilities
+export {
+  formatTime12h,
+  formatTimeRange12h,
+  formatSlotTime,
+  isArabicLocale,
+  parseTimeParts,
+  type TimeFormatOptions,
+  type TimeRangeFormatOptions,
+  type ParsedTimeParts,
+} from './formatters/time';

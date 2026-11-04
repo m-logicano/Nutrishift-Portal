@@ -14,6 +14,7 @@ import { resolvePatientByIdentifier } from '@/lib/erpnext/services';
 import { getCatalogItems, getPractitionerOverrides } from '@/modules/catalog/service';
 import { captureSnapshot, computeEffectivePrice } from '@/modules/catalog/pricing';
 import { releaseSlotLease } from './slots';
+import { formatTime12h } from '@/lib/formatters/time';
 import type { BookingInput, Appointment } from './types';
 import { revalidateTag } from 'next/cache';
 import { z } from 'zod';
@@ -127,7 +128,7 @@ export async function createAppointment(
         patientName: patient.patient_name || 'عزيزي العميل',
         serviceName: item.item_name,
         date: input.date,
-        startTime: input.startTime,
+        startTime: formatTime12h(input.startTime, { locale: 'ar' }),
         price: `${snapshot.applied_amount} ${snapshot.currency}`,
         queueToken: queueToken.toString(),
       },

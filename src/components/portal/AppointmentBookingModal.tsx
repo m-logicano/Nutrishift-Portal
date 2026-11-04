@@ -13,6 +13,7 @@ import {
   bookAppointmentAction,
 } from '@/actions/appointments';
 import { getClinicToday } from '@/lib/timezone';
+import { formatTime12h } from '@/lib/formatters/time';
 
 interface AppointmentBookingModalProps {
   isOpen: boolean;
@@ -344,7 +345,7 @@ export function AppointmentBookingModal({
                           });
 
                           const renderSlot = (s: Slot) => {
-                            const timeLabel = s.startTime.split('T')[1].slice(0, 5);
+                            const timeLabel = formatTime12h(s.startTime, { locale: 'ar' });
                             const isSelected = selectedSlot?.startTime === s.startTime;
                             const isHeldByOther = !s.isAvailable && s.holdExpiresAt && s.holdExpiresAt > Date.now();
 
@@ -414,7 +415,7 @@ export function AppointmentBookingModal({
 
                   {leasedSlotTime && (
                     <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[11px] flex items-center justify-between">
-                      <span>تم حجز الموعد ({leasedSlotTime}) مؤقتاً لمدة دقيقتين لإتمام الحجز</span>
+                      <span>تم حجز الموعد ({formatTime12h(leasedSlotTime, { locale: 'ar' })}) مؤقتاً لمدة دقيقتين لإتمام الحجز</span>
                       <Clock className="w-3.5 h-3.5" />
                     </div>
                   )}
@@ -453,7 +454,7 @@ export function AppointmentBookingModal({
                     <div className="flex justify-between border-b border-slate-800 pb-2">
                       <span className="text-slate-400">الوقت:</span>
                       <span className="font-mono text-slate-200">
-                        {selectedSlot?.startTime.split('T')[1].slice(0, 5)} ({selectedService?.duration_minutes} دقيقة)
+                        {formatTime12h(selectedSlot?.startTime, { locale: 'ar' })} ({selectedService?.duration_minutes} دقيقة)
                       </span>
                     </div>
                     <div className="flex justify-between pt-1 text-sm font-bold">

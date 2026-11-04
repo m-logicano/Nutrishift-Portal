@@ -17,6 +17,7 @@ import { getClinicDefaults } from '@/modules/admin/clinic-settings';
 import { getNotificationQueue, getAppointmentQueue } from '@/lib/queue/client';
 import { logAudit } from '@/lib/audit/logger';
 import { SlotUnavailableError } from '@/lib/errors';
+import { formatTime12h } from '@/lib/formatters/time';
 
 const RescheduleInputSchema = z.object({
   appointmentId: z.string().min(1),
@@ -207,7 +208,7 @@ export async function rescheduleAppointment(
           patientName: oldAppointment.patient_name || 'عزيزي العميل',
           serviceName: 'تعديل موعد استشارة',
           date: input.newDate,
-          startTime: newSlotStartTime,
+          startTime: formatTime12h(newSlotStartTime, { locale: 'ar' }),
           durationMinutes: durationMinutes.toString(),
           bookingSequenceNumber: bookingSequenceNumber.toString(),
         },

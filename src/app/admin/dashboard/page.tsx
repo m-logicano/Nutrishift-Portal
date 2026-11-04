@@ -5,6 +5,7 @@ import { getTodayAppointments } from '@/modules/admin/appointment-desk';
 import { listVaultDocuments } from '@/modules/admin/document-vault';
 import { getClinicDefaults } from '@/modules/admin/clinic-settings';
 import { AppointmentStatusBtn } from '@/components/admin/AppointmentStatusBtn';
+import { formatTime12h } from '@/lib/formatters/time';
 import { ApproveDocumentBtn } from '@/components/admin/ApproveDocumentBtn';
 import {
   CalendarDays,
@@ -238,7 +239,7 @@ export default async function AdminDashboardPage() {
                         <div className="flex items-center gap-3 text-xs text-slate-500">
                           <span className="flex items-center gap-1 font-mono text-emerald-700 font-medium">
                             <Clock className="w-3.5 h-3.5 text-emerald-600" />
-                            {appt.appointmentTime || '--:--'}
+                            {formatTime12h(appt.appointmentTime, { locale: 'ar', fallback: '--:--' })}
                           </span>
                           <span>•</span>
                           <span>{appt.practitionerName}</span>

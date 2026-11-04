@@ -3,11 +3,11 @@
 import React, { useState, useTransition } from 'react';
 import { updateClinicDefaultsAction } from '@/actions/admin';
 import type { ClinicDefaults } from '@/modules/admin/clinic-settings';
-import { Sliders, Save, CheckCircle, AlertCircle, Loader2, Hospital, Clock, Coins, UserCheck } from 'lucide-react';
+import { Save, CheckCircle, AlertCircle, Loader2, Hospital, Clock, Coins, UserCheck } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+
 
 interface Props {
   initialDefaults: ClinicDefaults;
@@ -20,6 +20,7 @@ export function ClinicSettingsForm({ initialDefaults }: Props) {
   const [branch, setBranch] = useState(initialDefaults.defaultClinicBranch);
   const [duration, setDuration] = useState(initialDefaults.defaultAppointmentDurationMinutes);
   const [currency, setCurrency] = useState(initialDefaults.defaultCurrency);
+  const [bufferMinutes, setBufferMinutes] = useState(initialDefaults.bufferMinutes ?? 0);
   const [hoursStart, setHoursStart] = useState(initialDefaults.workingHoursStart);
   const [hoursEnd, setHoursEnd] = useState(initialDefaults.workingHoursEnd);
 
@@ -38,6 +39,7 @@ export function ClinicSettingsForm({ initialDefaults }: Props) {
         defaultClinicBranch: branch,
         defaultAppointmentDurationMinutes: Number(duration),
         defaultCurrency: currency,
+        bufferMinutes: Number(bufferMinutes),
         workingHoursStart: hoursStart,
         workingHoursEnd: hoursEnd,
         consultationFees: {
@@ -96,7 +98,7 @@ export function ClinicSettingsForm({ initialDefaults }: Props) {
         </CardHeader>
 
         <CardContent className="pt-6 space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-slate-700">اسم الفرع المعتمد</label>
               <Input
@@ -126,6 +128,18 @@ export function ClinicSettingsForm({ initialDefaults }: Props) {
                 required
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-700">وقت الفاصل / الاستراحة (Buffer بالدقائق)</label>
+              <Input
+                type="number"
+                required
+                min={0}
+                max={120}
+                value={bufferMinutes}
+                onChange={(e) => setBufferMinutes(Number(e.target.value))}
               />
             </div>
           </div>

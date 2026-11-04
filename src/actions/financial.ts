@@ -1,0 +1,318 @@
+'use server';
+
+import { z } from 'zod';
+import { requireStaff } from '@/lib/auth/guards';
+import {
+  getPaymentEntriesList,
+  type PaymentEntriesListResult,
+} from '@/modules/admin/financial-payments';
+import {
+  getRefundCreditNotesList,
+  type RefundCreditNotesListResult,
+} from '@/modules/admin/financial-refunds';
+import type {
+  PaymentsLedgerFilters,
+  RefundsLedgerFilters,
+} from '@/modules/admin/financial-types';
+import { erpnext } from '@/lib/erpnext/client';
+import { companyAccountingGateway } from '@/modules/billing/infrastructure/company-accounting.gateway';
+import { resolveModeOfPayment } from '@/modules/billing/service';
+import { getPatientProfile } from '@/lib/erpnext/services';
+import { revalidatePath, revalidateTag } from 'next/cache';
+
+const PaymentsLedgerFiltersSchema = z.object({
+  startDate: z.string().optional(),
+  endDate: z.string().optional(),
+  modeOfPayment: z.string().optional(),
+  searchQuery: z.string().optional(),
+  limit: z.number().int().positive().max(500).optional(),
+}).optional();
+
+const RefundsLedgerFiltersSchema = z.object({
+  startDate: z.string().optional(),
+  endDate: z.string().optional(),
+  searchQuery: z.string().optional(),
+  limit: z.number().int().positive().max(500).optional(),
+}).optional();
+
+export interface GetPaymentEntriesActionResult {
+  success: boolean;
+  data?: PaymentEntriesListResult;
+  error?: string;
+}
+
+export interface GetRefundCreditNotesActionResult {
+  success: boolean;
+  data?: RefundCreditNotesListResult;
+  error?: string;
+}
+
+/**
+ * Server Action: Retrieve ERPNext Credit Notes / Returns list for the Refunds tab.
+ */
+export async function getRefundCreditNotesAction(
+  rawFilters?: RefundsLedgerFilters
+): Promise<GetRefundCreditNotesActionResult> {
+  try {
+    await requireStaff('admin', 'receptionist');
+
+    const parsedFilters = RefundsLedgerFiltersSchema.parse(rawFilters);
+    const result = await getRefundCreditNotesList(parsedFilters);
+
+    return {
+      success: true,
+      data: result,
+    };
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : 'خطأ غير متوقع أثناء استرجاع سجل المرتجعات';
+    console.error('[Financial Action] getRefundCreditNotesAction failed:', error);
+    return {
+      success: false,
+      error: msg,
+    };
+  }
+}
+
+/**
+ * Server Action: Retrieve ERPNext Payment Entries list for the Payments Ledger tab.
+ */
+export async function getPaymentEntriesAction(
+  rawFilters?: PaymentsLedgerFilters
+): Promise<GetPaymentEntriesActionResult> {
+  try {
+    await requireStaff('admin', 'receptionist');
+
+    const parsedFilters = PaymentsLedgerFiltersSchema.parse(rawFilters);
+    const result = await getPaymentEntriesList(parsedFilters);
+
+    return {
+      success: true,
+      data: result,
+    };
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : 'خطأ غير متوقع أثناء استرجاع سجل المقبوضات';
+    console.error('[Financial Action] getPaymentEntriesAction failed:', error);
+    return {
+      success: false,
+      error: msg,
+    };
+  }
+}
+
+/**
+ * Server Action: Invoices an unbilled appointment retroactively in ERPNext.
+ * Creates submitted Sales Invoice and optional Payment Entry if already paid.
+ */
+export async function invoiceUnbilledAppointmentAction(appointmentId: string): Promise<{
+  success: boolean;
+  salesInvoiceName?: string;
+  paymentEntryName?: string;
+  alreadyInvoiced?: boolean;
+  error?: string;
+}> {
+  await requireStaff('admin', 'receptionist');
+
+  if (!appointmentId || typeof appointmentId !== 'string') {
+    return { success: false, error: 'معرّف الموعد غير صحيح' };
+  }
+
+  try {
+    // 1. Fetch appointment from ERPNext
+    const apptDoc = await erpnext.get<Record<string, unknown>>(
+      `/api/resource/Patient Appointment/${encodeURIComponent(appointmentId)}`,
+      z.record(z.string(), z.unknown())
+    );
+
+    if (apptDoc.ref_sales_invoice || apptDoc.invoiced === 1) {
+      return {
+        success: true,
+        salesInvoiceName: String(apptDoc.ref_sales_invoice || ''),
+        alreadyInvoiced: true,
+      };
+    }
+
+    // 2. Fetch dynamic company accounting profile
+    const companyProfile = await companyAccountingGateway.getActiveCompanyProfile();
+
+    // 3. Resolve customer
+    const patientName = String(apptDoc.patient || '');
+    let customerId = patientName;
+    try {
+      const patientProfile = await getPatientProfile(patientName);
+      if (patientProfile?.customer) {
+        customerId = patientProfile.customer;
+      }
+    } catch {
+      // fallback
+    }
+
+    const postingDate = String(apptDoc.appointment_date || new Date().toISOString().split('T')[0]);
+    const grossFee = Number(apptDoc.custom_fee_gross ?? apptDoc.paid_amount ?? 200);
+    const discountAmount = Number(apptDoc.custom_discount_amount ?? 0);
+    const netFee = Number(apptDoc.custom_net_amount ?? (grossFee - discountAmount));
+    const paidAmount = Number(apptDoc.paid_amount ?? 0);
+    const billingItem = apptDoc.billing_item ? String(apptDoc.billing_item) : undefined;
+
+    const incomeAccount = companyAccountingGateway.resolveIncomeAccount(
+      billingItem,
+      companyProfile
+    );
+
+    // 4. Create submitted Sales Invoice
+    const invRes = await erpnext.post<{ name: string }>(
+      '/api/resource/Sales Invoice',
+      z.object({ name: z.string() }),
+      {
+        company: companyProfile.companyName,
+        cost_center: companyProfile.defaultCostCenter,
+        customer: customerId,
+        patient: patientName,
+        posting_date: postingDate,
+        due_date: postingDate,
+        currency: companyProfile.defaultCurrency,
+        items: [
+          {
+            item_code: billingItem,
+            item_name: billingItem || 'كشف استشاري',
+            income_account: incomeAccount,
+            cost_center: companyProfile.defaultCostCenter,
+            qty: 1,
+            rate: netFee > 0 ? netFee : 200,
+            amount: netFee > 0 ? netFee : 200,
+          },
+        ],
+        docstatus: 1,
+      }
+    );
+
+    const salesInvoiceName = invRes.name;
+    let paymentEntryName: string | undefined = undefined;
+
+    // 5. If appointment was already marked as Paid, create submitted Payment Entry
+    if (paidAmount > 0) {
+      const paymentMode = String(apptDoc.custom_payment_mode || 'Cash');
+      const paidToAccount = companyAccountingGateway.resolvePaymentAccount(
+        paymentMode,
+        companyProfile
+      );
+
+      const paymentRes = await erpnext.post<{ name: string }>(
+        '/api/resource/Payment Entry',
+        z.object({ name: z.string() }),
+        {
+          doctype: 'Payment Entry',
+          payment_type: 'Receive',
+          party_type: 'Customer',
+          party: customerId,
+          company: companyProfile.companyName,
+          cost_center: companyProfile.defaultCostCenter,
+          paid_amount: paidAmount,
+          received_amount: paidAmount,
+          target_exchange_rate: 1.0,
+          source_exchange_rate: 1.0,
+          paid_to: paidToAccount,
+          paid_to_account_currency: companyProfile.defaultCurrency,
+          paid_from_account_currency: companyProfile.defaultCurrency,
+          mode_of_payment: resolveModeOfPayment(paymentMode),
+          reference_no: `INV-${salesInvoiceName}`,
+          reference_date: postingDate,
+          docstatus: 1,
+          references: [
+            {
+              reference_doctype: 'Sales Invoice',
+              reference_name: salesInvoiceName,
+              total_amount: netFee > 0 ? netFee : 200,
+              allocated_amount: paidAmount,
+            },
+          ],
+        }
+      );
+      paymentEntryName = paymentRes.name;
+    }
+
+    // 6. Update appointment doc
+    await erpnext.put(
+      `/api/resource/Patient Appointment/${encodeURIComponent(appointmentId)}`,
+      z.record(z.string(), z.unknown()),
+      {
+        invoiced: 1,
+        ref_sales_invoice: salesInvoiceName,
+      }
+    );
+
+    revalidateTag('doctype-appointment', { expire: 0 });
+    revalidateTag('doctype-sales_invoice', { expire: 0 });
+    revalidatePath('/admin/financial/invoices');
+    revalidatePath('/admin/appointments');
+
+    return {
+      success: true,
+      salesInvoiceName,
+      paymentEntryName,
+    };
+  } catch (err: unknown) {
+    const errorMsg = err instanceof Error ? err.message : 'فشل إصدار الفاتورة للموعد في ERPNext';
+    console.error(`[invoiceUnbilledAppointmentAction] Failed for ${appointmentId}:`, err);
+    return {
+      success: false,
+      error: errorMsg,
+    };
+  }
+}
+
+/**
+ * Server Action: Batch invoices all unbilled appointments in ERPNext.
+ */
+export async function batchInvoiceUnbilledAppointmentsAction(): Promise<{
+  success: boolean;
+  totalProcessed: number;
+  invoicedCount: number;
+  failedCount: number;
+  details: Array<{ appointmentId: string; status: 'invoiced' | 'skipped' | 'failed'; invoice?: string; error?: string }>;
+}> {
+  await requireStaff('admin');
+
+  try {
+    const unbilledAppointments = await erpnext.get<Array<{ name: string }>>(
+      `/api/resource/Patient Appointment?filters=[["invoiced","=",0],["docstatus","<",2]]&fields=["name"]&limit_page_length=50`,
+      z.array(z.object({ name: z.string() }))
+    );
+
+    const details: Array<{ appointmentId: string; status: 'invoiced' | 'skipped' | 'failed'; invoice?: string; error?: string }> = [];
+    let invoicedCount = 0;
+    let failedCount = 0;
+
+    for (const appt of unbilledAppointments) {
+      const res = await invoiceUnbilledAppointmentAction(appt.name);
+      if (res.success) {
+        if (res.alreadyInvoiced) {
+          details.push({ appointmentId: appt.name, status: 'skipped', invoice: res.salesInvoiceName });
+        } else {
+          invoicedCount++;
+          details.push({ appointmentId: appt.name, status: 'invoiced', invoice: res.salesInvoiceName });
+        }
+      } else {
+        failedCount++;
+        details.push({ appointmentId: appt.name, status: 'failed', error: res.error });
+      }
+    }
+
+    return {
+      success: true,
+      totalProcessed: unbilledAppointments.length,
+      invoicedCount,
+      failedCount,
+      details,
+    };
+  } catch (err: unknown) {
+    const errorMsg = err instanceof Error ? err.message : 'فشل إصدار الفواتير المجمعة';
+    console.error('[batchInvoiceUnbilledAppointmentsAction] Error:', err);
+    return {
+      success: false,
+      totalProcessed: 0,
+      invoicedCount: 0,
+      failedCount: 0,
+      details: [{ appointmentId: 'ALL', status: 'failed', error: errorMsg }],
+    };
+  }
+}

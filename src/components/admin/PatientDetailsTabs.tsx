@@ -22,6 +22,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { formatTime12h } from '@/lib/formatters/time';
 import {
   Table,
   TableHeader,
@@ -131,7 +132,7 @@ export function PatientDetailsTabs({
                       <div className="flex items-center gap-3 text-xs text-slate-500">
                         <span className="flex items-center gap-1 text-emerald-700 font-medium">
                           <Clock className="w-3.5 h-3.5 text-emerald-600" />
-                          {appt.appointment_time || appt.encounter_time || '—'}
+                          {formatTime12h(appt.appointment_time || appt.encounter_time, { locale: 'ar' })}
                         </span>
                         <span>•</span>
                         <span>{appt.practitioner_name || 'طبيب استشاري'}</span>

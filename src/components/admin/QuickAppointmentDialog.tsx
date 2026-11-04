@@ -35,9 +35,12 @@ import {
 } from '@/actions/admin';
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import { PatientSearchCombobox, type SelectedPatient } from './PatientSearchCombobox';
-import { ReceptionSlotGrid, formatSlotTime } from './ReceptionSlotGrid';
+import { ReceptionSlotGrid } from './ReceptionSlotGrid';
+import { formatTime12h } from '@/lib/formatters/time';
 import { validateEgyptianPhone } from './QuickPatientCreateDialog';
 import type { BookingSuccessData } from './BookingSuccessView';
+import { FinancialPaymentControl } from './FinancialPaymentControl';
+import type { AppointmentFinancialSnapshot } from '@/modules/billing/types';
 
 interface Props {
   open: boolean;
@@ -83,6 +86,7 @@ export function QuickAppointmentDialog({
   const [selectedDate, setSelectedDate] = useState(() => getClinicToday());
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   const [notes, setNotes] = useState('');
+  const [financialSnapshot, setFinancialSnapshot] = useState<AppointmentFinancialSnapshot | null>(null);
 
   // Status & Success States
   const [result, setResult] = useState<BookingSuccessData | null>(null);
@@ -164,6 +168,9 @@ export function QuickAppointmentDialog({
         patientName: newPatientName.trim(),
         phone: newPhoneValidation.normalized,
         sex: newPatientSex,
+        phoneCountry: 'eg',
+        country: 'Egypt',
+        countryCode: 'EG',
       });
 
       if (res.success) {
@@ -200,6 +207,7 @@ export function QuickAppointmentDialog({
         slotStartTime: selectedSlot,
         currency: 'EGP',
         notes: notes?.trim() ? notes.trim() : undefined,
+        financialSnapshot: financialSnapshot || undefined,
       });
 
       if (res.success) {
@@ -223,6 +231,7 @@ export function QuickAppointmentDialog({
           currency: res.currency || 'EGP',
           notes: notes?.trim() ? notes.trim() : undefined,
           branch: defaults.defaultClinicBranch,
+          financialSnapshot: res.financialSnapshot || financialSnapshot || undefined,
         };
 
         setResult(successData);
@@ -238,6 +247,7 @@ export function QuickAppointmentDialog({
     setError(null);
     setSelectedPatient(null);
     setSelectedSlot(null);
+    setFinancialSnapshot(null);
     setNotes('');
     setPatientMode('existing');
     setSelectedDate(getClinicToday());
@@ -329,7 +339,7 @@ export function QuickAppointmentDialog({
                     <div>
                       <span className="text-slate-500 block text-[11px]">الموعد:</span>
                       <span className="font-bold text-emerald-900 font-mono">
-                        {result.appointmentDate} · {formatSlotTime(result.scheduledTime, locale)}
+                        {result.appointmentDate} · {formatTime12h(result.scheduledTime, { locale })}
                       </span>
                     </div>
                     <div>
@@ -664,7 +674,19 @@ export function QuickAppointmentDialog({
                   />
                 </div>
 
-                {/* ── STEP 4: OPTIONAL NOTES ── */}
+                {/* ── STEP 4: FINANCIAL & PAYMENT CONTROL ── */}
+                {selectedItem && (
+                  <div className="space-y-1">
+                    <FinancialPaymentControl
+                      mode="creation"
+                      serviceFeeGross={selectedItem.standard_rate_egp || 500}
+                      onChange={setFinancialSnapshot}
+                      compact={true}
+                    />
+                  </div>
+                )}
+
+                {/* ── STEP 5: OPTIONAL NOTES ── */}
                 <div className="space-y-1">
                   <label className="text-[11px] font-semibold text-slate-600">ملاحظات الزيارة (اختياري)</label>
                   <Input

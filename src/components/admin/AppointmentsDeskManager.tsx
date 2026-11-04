@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { getAppointmentsListAction } from '@/actions/admin';
 import { getClinicToday } from '@/lib/timezone';
+import { formatTimeRange12h } from '@/lib/formatters/time';
 import type { ClinicDefaults } from '@/modules/admin/clinic-settings';
 import type { TodayAppointmentItem } from '@/modules/admin/appointment-desk';
 import type { BookingSuccessData } from './BookingSuccessView';
@@ -29,7 +30,7 @@ interface Props {
 }
 
 export function AppointmentsDeskManager({ defaults, initialAppointments }: Props) {
-  const { t } = useSafeLocale();
+  const { t, locale } = useSafeLocale();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -114,7 +115,7 @@ export function AppointmentsDeskManager({ defaults, initialAppointments }: Props
             {/* Shift / Hours */}
             <div className="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-slate-200/80 text-slate-700 text-[11px] font-medium shadow-2xs">
               <Clock className="w-3.5 h-3.5 text-amber-600" />
-              <span>الدوام: <span className="font-mono text-emerald-800 font-bold">{defaults.workingHoursStart} – {defaults.workingHoursEnd}</span></span>
+              <span>الدوام: <span className="font-mono text-emerald-800 font-bold">{formatTimeRange12h(defaults.workingHoursStart, defaults.workingHoursEnd, { locale })}</span></span>
               <span className="text-slate-400 font-normal">({defaults.defaultAppointmentDurationMinutes} دقيقة/كشف)</span>
             </div>
           </div>
@@ -136,7 +137,7 @@ export function AppointmentsDeskManager({ defaults, initialAppointments }: Props
             </div>
             <div>
               <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-                <span>{t.reception?.deskTitle ?? 'مكتب الاستقبال وإدارة المواعيد'}</span>
+                <span>{t.reception?.deskTitle ?? 'المواعيد و الحجوزات'}</span>
               </h1>
               <p className="text-xs sm:text-sm text-slate-500 mt-1 leading-relaxed">
                 {t.reception?.deskSubtitle ?? 'متابعة حضور ومواعيد اليوم، الفلترة المتقدمة، وحجز المواعيد الفورية لفرع'}{' '}

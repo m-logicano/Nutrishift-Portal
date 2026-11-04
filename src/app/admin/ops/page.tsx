@@ -3,6 +3,7 @@ import { requireStaff } from '@/lib/auth/guards';
 import { getNotificationQueue, getPaymentProcessingQueue } from '@/lib/queue/client';
 import { getRecentAuditLogs } from '@/lib/audit/logger';
 import { redis } from '@/lib/redis/client';
+import { formatTime12h } from '@/lib/formatters/time';
 import { Activity, Bell, CreditCard, History, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -47,7 +48,7 @@ export default async function AdminOpsPage() {
       const stalenessSec = Math.round((Date.now() - beatDate.getTime()) / 1000);
       workerStatus = {
         isAlive: stalenessSec < 120,
-        lastBeatStr: beatDate.toLocaleTimeString('ar-EG'),
+        lastBeatStr: formatTime12h(beatDate, { locale: 'ar', showSeconds: true }),
         stalenessSeconds: stalenessSec,
       };
     }
@@ -208,7 +209,7 @@ export default async function AdminOpsPage() {
                   {auditLogs.map((log, index) => (
                     <TableRow key={index} className="hover:bg-slate-50 transition">
                       <TableCell className="py-2.5 pr-4 text-slate-500 text-xs">
-                        {new Date(log.timestamp).toLocaleTimeString('ar-EG')}
+                        {formatTime12h(log.timestamp, { locale: 'ar', showSeconds: true })}
                       </TableCell>
                       <TableCell className="py-2.5 text-slate-900 font-sans text-xs">{log.actor}</TableCell>
                       <TableCell className="py-2.5">

@@ -16,6 +16,7 @@ import {
   ChevronLeft,
   BellRing,
   Receipt,
+  Package2,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
@@ -27,6 +28,11 @@ export interface AdminSidebarProps {
   staffEmail?: string;
 }
 
+interface NavSubItem {
+  href: string;
+  label: string;
+}
+
 interface NavItem {
   href: string;
   label: string;
@@ -34,6 +40,7 @@ interface NavItem {
   color: string;
   badge?: string;
   adminOnly?: boolean;
+  subItems?: NavSubItem[];
 }
 
 interface NavGroup {
@@ -116,11 +123,26 @@ export function AdminSidebar({
           icon: Users,
           color: 'text-emerald-700',
         },
+      ],
+    },
+    {
+      id: 'financial-hub',
+      title: 'الشؤون المالية والخزينة',
+      accentColor: 'bg-purple-500',
+      items: [
         {
           href: '/admin/financial',
-          label: 'الشؤون المالية والخزينة',
+          label: 'مركز الإيرادات والخزينة',
           icon: Receipt,
           color: 'text-purple-600',
+          subItems: [
+            { href: '/admin/financial/invoices', label: 'سجل الفواتير' },
+            { href: '/admin/financial/payments', label: 'سجل المقبوضات' },
+            { href: '/admin/financial/refunds', label: 'المرتجعات' },
+            { href: '/admin/financial/closeout', label: 'تقفيل الوردية' },
+            { href: '/admin/financial/insurance', label: 'التأمين الطبي' },
+            { href: '/admin/financial/accruals', label: 'مستحقات الأطباء' },
+          ],
         },
       ],
     },
@@ -134,6 +156,24 @@ export function AdminSidebar({
           label: 'خزينة الخطط والمستندات',
           icon: FileText,
           color: 'text-amber-600',
+        },
+      ],
+    },
+    {
+      id: 'catalog-hub',
+      title: 'كتالوج الخدمات والباقات',
+      accentColor: 'bg-purple-500',
+      items: [
+        {
+          href: '/admin/catalog',
+          label: 'كتالوج الخدمات والباقات',
+          icon: Package2,
+          color: 'text-purple-600',
+          subItems: [
+            { href: '/admin/catalog/services', label: 'الخدمات الإكلينيكية' },
+            { href: '/admin/catalog/packages', label: 'الباقات العلاجية' },
+            { href: '/admin/catalog/practitioners', label: 'تخصيصات الأطباء' },
+          ],
         },
       ],
     },
@@ -285,47 +325,62 @@ export function AdminSidebar({
                 const IconComponent = item.icon;
 
                 return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    title={isCollapsed ? item.label : undefined}
-                    aria-label={item.label}
-                    className={`flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all group relative ${
-                      isActive
-                        ? 'bg-gradient-to-l from-emerald-500/10 via-emerald-500/5 to-transparent text-emerald-950 font-bold shadow-2xs border-r-[3px] border-emerald-600'
-                        : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900'
-                    } ${isCollapsed ? 'justify-center px-0' : ''}`}
-                  >
-                    <div
-                      className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                  <React.Fragment key={item.href}>
+                    <Link
+                      href={item.href}
+                      title={isCollapsed ? item.label : undefined}
+                      aria-label={item.label}
+                      className={`flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all group relative ${
                         isActive
-                          ? 'bg-emerald-600 text-white shadow-xs'
-                          : 'bg-slate-100/90 group-hover:bg-emerald-50 group-hover:text-emerald-700 text-slate-500'
-                      }`}
+                          ? 'bg-gradient-to-l from-emerald-500/10 via-emerald-500/5 to-transparent text-emerald-950 font-bold shadow-2xs border-r-[3px] border-emerald-600'
+                          : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900'
+                      } ${isCollapsed ? 'justify-center px-0' : ''}`}
                     >
-                      <IconComponent
-                        className={`w-3.5 h-3.5 transition-transform group-hover:scale-110 ${
-                          isActive ? 'text-white' : item.color
+                      <div
+                        className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                          isActive
+                            ? 'bg-emerald-600 text-white shadow-xs'
+                            : 'bg-slate-100/90 group-hover:bg-emerald-50 group-hover:text-emerald-700 text-slate-500'
                         }`}
-                      />
-                    </div>
-
-                    {!isCollapsed && (
-                      <span className="truncate flex-1 text-right">{item.label}</span>
-                    )}
-
-                    {!isCollapsed && item.badge && (
-                      <Badge
-                        variant={item.badge === 'مدير' ? 'gold' : 'default'}
-                        className={cn(
-                          'text-[10px] px-2 py-0.5 font-bold shrink-0 mr-auto',
-                          item.badge === 'مباشر' && 'bg-amber-100 text-amber-800 border-amber-300'
-                        )}
                       >
-                        {item.badge}
-                      </Badge>
+                        <IconComponent
+                          className={`w-3.5 h-3.5 transition-transform group-hover:scale-110 ${
+                            isActive ? 'text-white' : item.color
+                          }`}
+                        />
+                      </div>
+
+                      {!isCollapsed && (
+                        <span className="truncate flex-1 text-right">{item.label}</span>
+                      )}
+
+                      {!isCollapsed && item.badge && (
+                        <Badge
+                          variant={item.badge === 'مدير' ? 'gold' : 'default'}
+                          className={cn(
+                            'text-[10px] px-2 py-0.5 font-bold shrink-0 mr-auto',
+                            item.badge === 'مباشر' && 'bg-amber-100 text-amber-800 border-amber-300'
+                          )}
+                        >
+                          {item.badge}
+                        </Badge>
+                      )}
+                    </Link>
+
+                    {!isCollapsed && isActive && item.subItems && (
+                      <div className="mr-8 ml-2 my-1 space-y-1 border-r border-slate-200 pr-2">
+                        {item.subItems.map((sub) => (
+                          <Link
+                            key={sub.href}
+                            href={sub.href}
+                            className="block px-2.5 py-1 text-[11px] font-medium text-slate-500 hover:text-emerald-700 hover:bg-slate-100/60 rounded-lg transition"
+                          >
+                            {sub.label}
+                          </Link>
+                        ))}
+                      </div>
                     )}
-                  </Link>
+                  </React.Fragment>
                 );
               })}
             </div>

@@ -119,10 +119,56 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                 <span>سجل المرضى والملفات</span>
               </NavLink>
 
-              <NavLink href="/admin/financial" onClick={() => setOpen(false)}>
-                <Receipt className="w-4 h-4 text-purple-600" />
-                <span>الشؤون المالية والخزينة</span>
-              </NavLink>
+              <div className="flex flex-col">
+                <NavLink href="/admin/financial" onClick={() => setOpen(false)}>
+                  <Receipt className="w-4 h-4 text-purple-600" />
+                  <span>الشؤون المالية والخزينة</span>
+                </NavLink>
+                <div className="mr-6 my-1 space-y-1 border-r border-slate-200 pr-2">
+                  <Link
+                    href="/admin/financial/invoices"
+                    onClick={() => setOpen(false)}
+                    className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
+                  >
+                    • سجل الفواتير والمقبوضات
+                  </Link>
+                  <Link
+                    href="/admin/financial/payments"
+                    onClick={() => setOpen(false)}
+                    className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
+                  >
+                    • سجل المقبوضات
+                  </Link>
+                  <Link
+                    href="/admin/financial/refunds"
+                    onClick={() => setOpen(false)}
+                    className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
+                  >
+                    • المرتجعات
+                  </Link>
+                  <Link
+                    href="/admin/financial/closeout"
+                    onClick={() => setOpen(false)}
+                    className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
+                  >
+                    • تقفيل الوردية
+                  </Link>
+                  <Link
+                    href="/admin/financial/insurance"
+                    onClick={() => setOpen(false)}
+                    className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
+                  >
+                    • التأمين الطبي
+                  </Link>
+                  <Link
+                    href="/admin/financial/accruals"
+                    onClick={() => setOpen(false)}
+                    className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
+                  >
+                    • مستحقات الأطباء
+                  </Link>
+                </div>
+              </div>
 
               <NavLink href="/admin/documents" onClick={() => setOpen(false)}>
                 <FileText className="w-4 h-4 text-amber-600" />

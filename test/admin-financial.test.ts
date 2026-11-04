@@ -63,6 +63,31 @@ describe('Financial Hub & Cashier Desk — Unit & Domain Tests', () => {
       }
     });
 
+    it('gracefully handles ERPNext Payment Entry with null mode_of_payment and defaults to Cash', () => {
+      const erpPaymentWithNulls = {
+        name: 'ACC-PAY-2026-00005',
+        payment_type: 'Receive',
+        party_type: 'Customer',
+        party: 'West View Software Ltd.',
+        party_name: 'West View Software Ltd.',
+        paid_amount: 32000,
+        received_amount: 32000,
+        mode_of_payment: null,
+        reference_no: 'ACC-SINV-2026-00004',
+        reference_date: '2026-09-21',
+        posting_date: '2026-11-26',
+        docstatus: 1,
+        remarks: 'Direct bank adjustment',
+      };
+
+      const result = PaymentEntryRecordSchema.safeParse(erpPaymentWithNulls);
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.mode_of_payment).toBe('Cash');
+        expect(result.data.paid_amount).toBe(32000);
+      }
+    });
+
     it('validates front-desk payment input schema', () => {
       const validPaymentInput = {
         invoiceId: 'ACC-SINV-2026-0001',

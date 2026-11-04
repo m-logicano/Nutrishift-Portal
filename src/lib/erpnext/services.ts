@@ -23,6 +23,7 @@ import {
 } from './types';
 import { computeClinicalMetrics } from '@/modules/clinical/formulas';
 import { UserRole } from '@/lib/auth/types';
+import { ensurePatientInsurancePolicy } from './insurance';
 
 /**
  * Normalizes a phone number for ERPNext search (strips +, spaces, leading country code)
@@ -542,6 +543,10 @@ export async function syncMemberWithERPNext(data: {
   name?: string;
   phone?: string;
   country?: string;
+  countryCode?: string;
+  governorate?: string | null;
+  city?: string | null;
+  address?: string | null;
   sex?: 'Male' | 'Female' | 'Other';
   dob?: string | null;
   custom_insurance_company?: string | null;
@@ -634,6 +639,51 @@ export async function syncMemberWithERPNext(data: {
   }
 
   // 4. Resolve User Role
+  // 4. Sync Address in ERPNext if provided
+  if (patient && (data.address || data.city || data.governorate)) {
+    try {
+      await erpnext.post(
+        '/api/resource/Address',
+        z.any(),
+        {
+          address_title: `${cleanName} - Home`,
+          address_type: 'Personal',
+          address_line1: data.address || data.city || data.governorate || 'Home Address',
+          city: data.city || undefined,
+          state: data.governorate || undefined,
+          country: normalizedCountryName,
+          phone: cleanPhone || undefined,
+          is_primary_address: 1,
+          links: [
+            { link_doctype: 'Patient', link_name: patient.name },
+            ...(customer ? [{ link_doctype: 'Customer', link_name: customer.name }] : []),
+          ],
+        }
+      );
+    } catch (addrErr) {
+      console.warn('[ERPNext Services] Address creation notice:', addrErr);
+    }
+  }
+
+  // 5. Sync Patient Insurance Policy in ERPNext if provided
+  if (patient && data.custom_insurance_company && data.custom_insurance_policy_no) {
+    try {
+      await ensurePatientInsurancePolicy({
+        patientId: patient.name,
+        patientName: cleanName,
+        mobile: cleanPhone,
+        sex: resolvedSex,
+        dob: data.dob || undefined,
+        insurancePayor: data.custom_insurance_company,
+        insurancePlan: data.custom_insurance_plan || undefined,
+        policyNumber: data.custom_insurance_policy_no,
+        policyExpiry: data.custom_insurance_expiry || undefined,
+      });
+    } catch (insErr) {
+      console.warn('[ERPNext Services] Insurance Policy sync notice:', insErr);
+    }
+  }
+
   let role: UserRole = 'free';
   if (patient?.custom_subscription_tier) {
     const tier = patient.custom_subscription_tier.toLowerCase();
@@ -656,6 +706,10 @@ export async function createERPNextUserWithPassword(data: {
   password: string;
   phone?: string;
   country?: string;
+  countryCode?: string;
+  governorate?: string | null;
+  city?: string | null;
+  address?: string | null;
 }): Promise<{
   success: boolean;
   customer: CustomerDoc | null;
