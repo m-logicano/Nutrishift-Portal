@@ -12,13 +12,11 @@ import {
   Clock,
   User,
   FileCheck2,
-  AlertCircle,
   PlusCircle,
   FileText,
   Sliders,
   ChevronLeft,
   Hospital,
-  Sparkles,
   CheckCircle2,
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';

@@ -16,7 +16,6 @@ import {
   Stethoscope,
   Building2,
   ArrowLeft,
-  Sparkles,
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';

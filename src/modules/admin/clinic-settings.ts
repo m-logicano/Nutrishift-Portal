@@ -4,7 +4,7 @@ import { revalidateTag } from 'next/cache';
 import { erpnext } from '@/lib/erpnext/client';
 import { redis } from '@/lib/redis/client';
 import { logAudit } from '@/lib/audit/logger';
-import { CommissionRuleSchema, CommissionRule } from './domain/accruals/accrual-types';
+import { CommissionRuleSchema } from './domain/accruals/accrual-types';
 import { CompositePackageSchema, DoctorCustomizationSchema } from '../catalog/domain/catalog.types';
 
 export const PractitionerConfigSchema = z.object({
