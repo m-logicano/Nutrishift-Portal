@@ -18,10 +18,20 @@ import {
   UserX,
   RotateCcw,
   Layers,
+  Clock,
+  Calendar,
+  Ticket,
+  History,
+  Copy,
+  Check,
+  Printer,
+  ChevronLeft,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
+import { formatTime12h } from '@/lib/formatters/time';
+import { timeStringToMinutes, timestampToMinutes } from '@/modules/appointments/domain/queue-card-timing';
 import type { PatientQuickCardData, AppointmentFinancialSnapshot } from '@/modules/billing/types';
 import type {
   CompositePackage,
@@ -34,6 +44,7 @@ import {
 } from '@/actions/catalog';
 import { IssuePackageModal } from './catalog/IssuePackageModal';
 import { FinancialPaymentControl } from './FinancialPaymentControl';
+import { PATIENT_QUICK_CARD_CONFIG } from '@/config/patient-quick-card';
 import Link from 'next/link';
 
 interface Props {
@@ -60,6 +71,7 @@ export function PatientQuickCardModal({
   const [isUpdatingStatus, startStatusTransition] = useTransition();
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'overview' | 'financial'>('overview');
+  const [copiedId, setCopiedId] = useState(false);
 
   // Fetch data on open
   useEffect(() => {
@@ -80,7 +92,7 @@ export function PatientQuickCardModal({
       if (cardRes.success && cardRes.data) {
         setData(cardRes.data);
       } else {
-        setError(cardRes.error || 'تعذر تحميل بيانات المريض.');
+        setError(cardRes.error || PATIENT_QUICK_CARD_CONFIG.copy.defaultErrorText);
       }
       setEntitlements(entRes);
       if (pkgRes.success) {
@@ -93,8 +105,21 @@ export function PatientQuickCardModal({
     };
   }, [open, patientId, appointmentId]);
 
+  // Handle 1-click copy patient ID
+  const handleCopyPatientId = (idToCopy: string) => {
+    navigator.clipboard.writeText(idToCopy);
+    setCopiedId(true);
+    setStatusNotice(PATIENT_QUICK_CARD_CONFIG.copy.copiedPatientIdNotice);
+    setTimeout(() => {
+      setCopiedId(false);
+      setStatusNotice(null);
+    }, 2500);
+  };
+
   // Queue status transition handlers
-  const handleQueueStatusChange = (newStatus: 'Checked In' | 'In Examination' | 'Closed' | 'Cancelled' | 'No-Show' | 'Scheduled') => {
+  const handleQueueStatusChange = (
+    newStatus: 'Checked In' | 'In Examination' | 'Closed' | 'Cancelled' | 'No-Show' | 'Scheduled'
+  ) => {
     const currentApptId = appointmentId || data?.currentAppointment?.id;
     if (!currentApptId) return;
 
@@ -108,15 +133,9 @@ export function PatientQuickCardModal({
           data?.currentAppointment?.status
         );
         if (res.success) {
-          const statusArabicMap: Record<string, string> = {
-            'Scheduled': 'مجدول بالانتظار',
-            'Checked In': 'حاضر بالعيادة',
-            'In Examination': 'داخل غرفة الكشف',
-            'Closed': 'مكتمل (تم إنهاء الكشف)',
-            'No-Show': 'غياب (لم يحضر)',
-            'Cancelled': 'ملغي',
-          };
-          setStatusNotice(`تم تحديث حالة الموعد إلى: ${statusArabicMap[newStatus] || newStatus}`);
+          const statusText =
+            PATIENT_QUICK_CARD_CONFIG.statusMap[newStatus]?.label || newStatus;
+          setStatusNotice(`تم تحديث حالة الموعد إلى: ${statusText}`);
           if (data?.currentAppointment) {
             setData({
               ...data,
@@ -129,10 +148,14 @@ export function PatientQuickCardModal({
           onStatusUpdated?.();
           setTimeout(() => setStatusNotice(null), 4000);
         } else {
-          setError(res.error || 'فشل تحديث الحالة.');
+          setError(res.error || PATIENT_QUICK_CARD_CONFIG.copy.statusUpdateError);
         }
       } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : 'حدث خطأ غير متوقع أثناء تحديث الحالة.');
+        setError(
+          err instanceof Error
+            ? err.message
+            : PATIENT_QUICK_CARD_CONFIG.copy.unexpectedError
+        );
       }
     });
   };
@@ -149,8 +172,15 @@ export function PatientQuickCardModal({
         lifetimeStats: {
           ...data.lifetimeStats,
           totalSpendEGP: data.lifetimeStats.totalSpendEGP + receipt.paidAmount,
-          outstandingBalanceEGP: Math.max(0, data.lifetimeStats.outstandingBalanceEGP - receipt.paidAmount),
-          hasOutstandingDebt: Math.max(0, data.lifetimeStats.outstandingBalanceEGP - receipt.paidAmount) > 0,
+          outstandingBalanceEGP: Math.max(
+            0,
+            data.lifetimeStats.outstandingBalanceEGP - receipt.paidAmount
+          ),
+          hasOutstandingDebt:
+            Math.max(
+              0,
+              data.lifetimeStats.outstandingBalanceEGP - receipt.paidAmount
+            ) > 0,
         },
       });
       setStatusNotice(`تم تسجيل تحصيل ${receipt.paidAmount} ج.م بنجاح!`);
@@ -166,480 +196,825 @@ export function PatientQuickCardModal({
   // Normalize Egyptian phone for WhatsApp link
   const rawPhone = data?.phone || '';
   const cleanPhone = rawPhone.replace(/[^0-9]/g, '');
-  const waNumber = cleanPhone.startsWith('0') ? `2${cleanPhone}` : cleanPhone.startsWith('20') ? cleanPhone : `20${cleanPhone}`;
+  const waNumber = cleanPhone.startsWith('0')
+    ? `2${cleanPhone}`
+    : cleanPhone.startsWith('20')
+    ? cleanPhone
+    : `20${cleanPhone}`;
   const whatsappUrl = cleanPhone ? `https://wa.me/${waNumber}` : null;
+
+  const currentStatusConfig =
+    currentAppt?.status && currentAppt.status in PATIENT_QUICK_CARD_CONFIG.statusMap
+      ? PATIENT_QUICK_CARD_CONFIG.statusMap[
+          currentAppt.status as keyof typeof PATIENT_QUICK_CARD_CONFIG.statusMap
+        ]
+      : null;
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs animate-in fade-in" />
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" />
         <Dialog.Content
-          className="fixed left-1/2 top-1/2 z-50 w-full max-w-2xl -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white p-0 shadow-2xl border border-slate-200 overflow-hidden focus:outline-none max-h-[92vh] flex flex-col animate-in zoom-in-95"
+          className={cn(
+            'fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 rounded-3xl bg-white p-0 shadow-2xl border border-slate-200/90 overflow-hidden focus:outline-none flex flex-col animate-in zoom-in-95 duration-200',
+            PATIENT_QUICK_CARD_CONFIG.layout.modalMaxWidth,
+            PATIENT_QUICK_CARD_CONFIG.layout.modalMaxHeight
+          )}
           dir="rtl"
         >
-          {/* Header Banner */}
-          <div className="relative bg-gradient-to-r from-emerald-800 via-emerald-700 to-teal-800 p-5 text-white shrink-0">
+          {/* ========================================================================= */}
+          {/* 1. EXECUTIVE LUXURY HEADER (Phase 3: US1)                                  */}
+          {/* ========================================================================= */}
+          <div className="relative bg-gradient-to-r from-emerald-950 via-teal-900 to-slate-900 p-6 sm:p-7 text-white shrink-0 border-b border-white/10">
+            {/* Close Button */}
             <Dialog.Close asChild>
               <button
                 type="button"
-                className="absolute left-4 top-4 p-1.5 rounded-full text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-                aria-label="إغلاق بطاقة المريض"
+                className="absolute left-5 top-5 p-2 rounded-full text-white/70 hover:text-white hover:bg-white/15 transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                aria-label={PATIENT_QUICK_CARD_CONFIG.copy.closeAriaLabel}
               >
                 <X className="w-5 h-5" />
               </button>
             </Dialog.Close>
 
             {isPending ? (
-              <div className="flex items-center gap-3 py-3">
-                <Loader2 className="w-6 h-6 animate-spin text-white/80" />
-                <span className="text-sm font-semibold">جاري فتح بطاقة المريض والتحقق من الحسابات...</span>
+              <div className="flex items-center gap-3 py-4">
+                <Loader2 className="w-7 h-7 animate-spin text-emerald-400" />
+                <span className="text-sm font-bold text-emerald-100">
+                  {PATIENT_QUICK_CARD_CONFIG.copy.loadingText}
+                </span>
               </div>
             ) : data ? (
-              <div className="space-y-3 pt-1">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center font-bold text-lg text-white shadow-inner shrink-0">
-                      {data.patientName ? data.patientName.charAt(0) : <User className="w-6 h-6" />}
+              <div className="space-y-4 pt-1">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+                  {/* Monogram Avatar & Patient Credentials */}
+                  <div className="flex items-center gap-4">
+                    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 border-2 border-white/20 flex items-center justify-center font-black text-2xl text-white shadow-xl shrink-0 ring-4 ring-emerald-500/20">
+                      {data.patientName ? data.patientName.charAt(0) : <User className="w-7 h-7" />}
                     </div>
-                    <div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2.5 flex-wrap">
+                        <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
                           {data.patientName}
                         </h2>
-                        <Badge className="bg-amber-400 text-slate-950 font-bold text-[10px] px-2 uppercase shadow-xs">
-                          {data.subscriptionTier}
+                        <Badge className="bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 font-black text-xs px-2.5 py-0.5 rounded-full shadow-xs uppercase">
+                          ⭐ {data.subscriptionTier}
                         </Badge>
+                        {currentStatusConfig && (
+                          <Badge
+                            className={cn(
+                              'text-xs px-2.5 py-0.5 rounded-full font-bold shadow-2xs border',
+                              currentStatusConfig.badgeClass
+                            )}
+                          >
+                            {currentStatusConfig.label}
+                          </Badge>
+                        )}
                       </div>
-                      <div className="flex items-center gap-2 text-xs text-emerald-100 font-mono mt-0.5">
-                        <span>{data.patientId}</span>
+
+                      {/* Monospace ERP ID & Demographics Pill Strip */}
+                      <div className="flex items-center gap-2 text-xs text-emerald-100 font-medium flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => handleCopyPatientId(data.patientId)}
+                          className="inline-flex items-center gap-1.5 font-mono text-xs bg-white/10 hover:bg-white/20 text-emerald-100 px-2.5 py-0.5 rounded-md border border-white/15 transition-all cursor-pointer shadow-2xs"
+                          title={PATIENT_QUICK_CARD_CONFIG.copy.copyIdTitle}
+                        >
+                          <span>{data.patientId}</span>
+                          {copiedId ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-300 animate-in zoom-in" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5 text-emerald-200" />
+                          )}
+                        </button>
                         {data.age && <span>· {data.age} سنة</span>}
                         {data.sex && <span>· {data.sex === 'Female' ? 'أنثى' : 'ذكر'}</span>}
+                        {data.phone && (
+                          <span className="inline-flex items-center gap-1 font-mono text-emerald-200">
+                            <Phone className="w-3 h-3" />
+                            <span>{data.phone}</span>
+                          </span>
+                        )}
+                        {data.insuranceCompany && (
+                          <span className="inline-flex items-center gap-1 bg-white/10 px-2.5 py-0.5 rounded-md text-emerald-200 border border-white/10">
+                            <ShieldCheck className="w-3.5 h-3.5 text-emerald-300" />
+                            <span>تأمين: {data.insuranceCompany}</span>
+                            {data.insurancePolicyNo && (
+                              <span className="font-mono">({data.insurancePolicyNo})</span>
+                            )}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
 
-                  {/* WhatsApp Quick Action & Profile Link */}
-                  <div className="flex items-center gap-2">
+                  {/* Quick Actions Cluster */}
+                  <div className="flex items-center gap-2.5 shrink-0 self-end sm:self-center">
                     {whatsappUrl && (
                       <a
                         href={whatsappUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold transition-all shadow-xs"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold transition-all shadow-md hover:scale-105 cursor-pointer"
                       >
-                        <MessageCircle className="w-3.5 h-3.5" />
-                        <span>واتساب</span>
+                        <MessageCircle className="w-4 h-4" />
+                        <span>{PATIENT_QUICK_CARD_CONFIG.copy.actions.whatsApp}</span>
                       </a>
                     )}
                     <Link
                       href={`/admin/patients/${encodeURIComponent(data.patientId)}`}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition-all border border-white/20"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition-all border border-white/20 shadow-xs cursor-pointer"
                     >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      <span>الملف الطبي</span>
+                      <ExternalLink className="w-4 h-4" />
+                      <span>{PATIENT_QUICK_CARD_CONFIG.copy.actions.fullMedicalRecord}</span>
                     </Link>
                   </div>
-                </div>
-
-                {/* Insurance & Contact Bar */}
-                <div className="flex items-center gap-2 flex-wrap text-xs pt-1 border-t border-white/15 text-emerald-50">
-                  {data.phone && (
-                    <div className="flex items-center gap-1 font-mono">
-                      <Phone className="w-3 h-3 text-emerald-200" />
-                      <span>{data.phone}</span>
-                    </div>
-                  )}
-                  {data.insuranceCompany && (
-                    <div className="flex items-center gap-1 bg-white/10 px-2 py-0.5 rounded-md border border-white/10">
-                      <ShieldCheck className="w-3 h-3 text-emerald-200" />
-                      <span>تأمين: {data.insuranceCompany}</span>
-                      {data.insurancePolicyNo && <span className="font-mono">({data.insurancePolicyNo})</span>}
-                    </div>
-                  )}
                 </div>
               </div>
             ) : null}
           </div>
 
-          {/* Toast Notice */}
+          {/* ========================================================================= */}
+          {/* NOTICES: STATUS & ERROR TOASTS                                             */}
+          {/* ========================================================================= */}
           {statusNotice && (
-            <div className="bg-emerald-50 border-b border-emerald-200 px-4 py-2 text-xs font-bold text-emerald-900 flex items-center gap-2">
+            <div className="bg-emerald-50 border-b border-emerald-200 px-6 py-2.5 text-xs font-bold text-emerald-900 flex items-center gap-2 animate-in slide-in-from-top-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
               <span>{statusNotice}</span>
             </div>
           )}
 
-          {/* Error Notice */}
           {error && (
-            <div className="bg-rose-50 border-b border-rose-200 px-4 py-2.5 text-xs font-semibold text-rose-900 flex items-center gap-2">
+            <div className="bg-rose-50 border-b border-rose-200 px-6 py-3 text-xs font-semibold text-rose-900 flex items-center gap-2 animate-in slide-in-from-top-2">
               <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
               <span>{error}</span>
             </div>
           )}
 
-          {/* Tab Navigation */}
-          <div className="flex items-center border-b border-slate-200 px-5 pt-2 bg-slate-50 shrink-0">
-            <button
-              type="button"
-              onClick={() => setActiveTab('overview')}
-              className={cn(
-                'px-4 py-2 text-xs font-bold transition-all border-b-2 cursor-pointer flex items-center gap-1.5',
-                activeTab === 'overview'
-                  ? 'border-emerald-600 text-emerald-900 bg-white rounded-t-lg'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
-              )}
-            >
-              <Stethoscope className="w-3.5 h-3.5 text-emerald-600" />
-              <span>إجراءات الكشف والعيادة</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('financial')}
-              className={cn(
-                'px-4 py-2 text-xs font-bold transition-all border-b-2 cursor-pointer flex items-center gap-1.5',
-                activeTab === 'financial'
-                  ? 'border-emerald-600 text-emerald-900 bg-white rounded-t-lg'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
-              )}
-            >
-              <Coins className="w-3.5 h-3.5 text-emerald-600" />
-              <span>المعاملات المالية والتحصيل</span>
-              {financial && !isPaid && (
-                <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-              )}
-            </button>
+          {/* ========================================================================= */}
+          {/* 2. TAB NAVIGATION BAR (Phase 2: T004)                                      */}
+          {/* ========================================================================= */}
+          <div className="bg-slate-50 border-b border-slate-200/90 px-6 pt-3 flex items-center justify-between shrink-0">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveTab('overview')}
+                className={cn(
+                  'px-5 py-2.5 text-xs font-extrabold transition-all border-b-2 cursor-pointer flex items-center gap-2',
+                  activeTab === 'overview'
+                    ? 'border-emerald-600 text-emerald-950 bg-white rounded-t-xl shadow-2xs'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                )}
+              >
+                <Stethoscope className="w-4 h-4 text-emerald-600" />
+                <span>{PATIENT_QUICK_CARD_CONFIG.copy.tabs.overview}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('financial')}
+                className={cn(
+                  'px-5 py-2.5 text-xs font-extrabold transition-all border-b-2 cursor-pointer flex items-center gap-2',
+                  activeTab === 'financial'
+                    ? 'border-emerald-600 text-emerald-950 bg-white rounded-t-xl shadow-2xs'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                )}
+              >
+                <Coins className="w-4 h-4 text-emerald-600" />
+                <span>{PATIENT_QUICK_CARD_CONFIG.copy.tabs.financial}</span>
+                {financial && !isPaid && (
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse" />
+                )}
+              </button>
+            </div>
+            <span className="text-xs font-bold text-slate-400 font-mono hidden sm:inline">
+              Nutrishift Clinical Suite v2.0
+            </span>
           </div>
 
-          {/* Modal Content Body */}
-          <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          {/* ========================================================================= */}
+          {/* 3. MODAL CONTENT BODY: BENTO GRID (Phase 4: US2)                           */}
+          {/* ========================================================================= */}
+          <div className="flex-1 overflow-y-auto bg-slate-50/40">
             {isPending ? (
-              <div className="space-y-3 py-6 animate-pulse">
-                <div className="h-20 bg-slate-100 rounded-xl" />
-                <div className="h-32 bg-slate-100 rounded-xl" />
+              <div className="space-y-4 p-8 animate-pulse">
+                <div className="h-32 bg-slate-100 rounded-2xl" />
+                <div className="h-48 bg-slate-100 rounded-2xl" />
               </div>
             ) : data ? (
               <>
-                {/* Outstanding Debt Alert Banner (Part D) */}
-                {data.lifetimeStats?.hasOutstandingDebt && (
-                  <div className="rounded-xl border border-amber-300 bg-amber-50/90 p-3.5 flex items-start gap-3 text-amber-950">
-                    <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-                    <div className="text-xs space-y-0.5">
-                      <div className="font-bold">تنبيه مديونية سابقة مستحقة على المريض!</div>
-                      <div>
-                        يوجد رصيد متبقي غير مسدد في سجل الفواتير السابقة بقيمة{' '}
-                        <strong className="font-mono font-bold text-amber-900 text-sm">
-                          {data.lifetimeStats.outstandingBalanceEGP} ج.م
-                        </strong>
-                        . يرجى التنسيق مع موظف الخزينة لتحصيل الرسوم السابقة.
-                      </div>
-                    </div>
-                  </div>
-                )}
-
+                {/* ── TAB 1: CLINICAL OVERVIEW BENTO GRID ── */}
                 {activeTab === 'overview' && (
-                  <div className="space-y-4">
-                    {/* Active Appointment Status Bar */}
-                    {currentAppt ? (
-                      <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-3">
-                        <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-slate-800">بيانات الكشف بالعيادة</span>
-                            {currentAppt.queueSequence && (
-                              <Badge className="bg-emerald-600 font-mono text-xs font-bold text-white">
-                                دور #{currentAppt.queueSequence}
+                  <div className="p-6 sm:p-7 grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    
+                    {/* LEFT / MAIN COLUMN (7 COLS): Active Encounter, Stepper, Audit Trail */}
+                    <div className="lg:col-span-7 space-y-5">
+                      
+                      {/* Active Encounter & Status Stepper Card */}
+                      {currentAppt ? (
+                        <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs space-y-4">
+                          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                            <div className="flex items-center gap-2">
+                              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                              <h3 className="text-sm font-extrabold text-slate-900">
+                                {PATIENT_QUICK_CARD_CONFIG.copy.encounter.cardTitle}
+                              </h3>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              {currentAppt.queueSequence && (
+                                <Badge className="bg-emerald-100 text-emerald-900 font-mono font-black text-xs px-2.5 py-1">
+                                  {PATIENT_QUICK_CARD_CONFIG.copy.encounter.tokenBadge(
+                                    currentAppt.queueSequence
+                                  )}
+                                </Badge>
+                              )}
+                              <Badge
+                                variant="outline"
+                                className={cn(
+                                  'text-xs font-bold font-mono px-3 py-1',
+                                  currentStatusConfig?.badgeClass
+                                )}
+                              >
+                                {currentStatusConfig?.label || currentAppt.status}
                               </Badge>
-                            )}
+                            </div>
                           </div>
-                          <Badge
-                            variant="outline"
-                            className={cn(
-                              'text-xs font-bold font-mono',
-                              currentAppt.status === 'Checked In' && 'bg-emerald-100 text-emerald-900 border-emerald-300',
-                              (currentAppt.status === 'Scheduled' || currentAppt.status === 'Open') && 'bg-amber-100 text-amber-900 border-amber-300',
-                              currentAppt.status === 'Closed' && 'bg-slate-200 text-slate-800'
-                            )}
-                          >
-                            {currentAppt.status === 'Checked In' ? 'بالعيادة (تم الحضور)' : currentAppt.status === 'Closed' ? 'مكتمل' : 'في الانتظار'}
-                          </Badge>
-                        </div>
 
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
-                          <div>
-                            <span className="text-slate-500 block text-[11px]">الطبيب المعالج:</span>
-                            <span className="font-bold text-slate-900">{currentAppt.practitionerName}</span>
+                          {/* Doctor & Service Details */}
+                          <div className="grid grid-cols-2 gap-3 text-xs bg-slate-50/80 p-3.5 rounded-xl border border-slate-100">
+                            <div>
+                              <span className="text-slate-500 block mb-0.5">
+                                {PATIENT_QUICK_CARD_CONFIG.copy.encounter.doctorLabel}
+                              </span>
+                              <span className="font-extrabold text-slate-900 text-sm">
+                                {currentAppt.practitionerName}
+                              </span>
+                            </div>
+                            <div>
+                              <span className="text-slate-500 block mb-0.5">
+                                {PATIENT_QUICK_CARD_CONFIG.copy.encounter.serviceLabel}
+                              </span>
+                              <span className="font-extrabold text-slate-900 text-sm">
+                                {currentAppt.serviceName}
+                              </span>
+                            </div>
                           </div>
-                          <div>
-                            <span className="text-slate-500 block text-[11px]">الخدمة:</span>
-                            <span className="font-bold text-slate-900">{currentAppt.serviceName}</span>
-                          </div>
-                          <div>
-                            <span className="text-slate-500 block text-[11px]">الموعد المحدد:</span>
-                            <span className="font-mono font-bold text-emerald-800">
-                              {currentAppt.date} · {currentAppt.time.slice(0, 5)}
-                            </span>
-                          </div>
-                        </div>
 
-                        {/* Clinical Queue Action Controllers (Part B) */}
-                        <div className="pt-2 border-t border-slate-200/80 space-y-1.5">
-                          <div className="flex items-center justify-between">
-                            <label className="text-[11px] font-bold text-slate-700 block">إجراءات المسار السريري والدور:</label>
-                            <span className="text-[11px] font-semibold text-slate-500">
-                              الحالة الحالية: <span className="font-bold text-slate-800">{currentAppt.status}</span>
-                            </span>
-                          </div>
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                            {/* Stage 1: Reception Check-In */}
-                            <Button
-                              type="button"
-                              size="sm"
-                              disabled={isUpdatingStatus || currentAppt.status === 'Checked In' || currentAppt.status === 'In Examination' || currentAppt.status === 'Closed'}
-                              onClick={() => handleQueueStatusChange('Checked In')}
-                              className={cn(
-                                "text-xs gap-1 h-9 font-semibold",
-                                currentAppt.status === 'Scheduled' || currentAppt.status === 'Open'
-                                  ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
-                                  : "bg-slate-100 text-slate-400 border border-slate-200"
-                              )}
-                              title="تسجيل حضور المريض في صالة الانتظار"
-                            >
-                              <UserCheck className="w-3.5 h-3.5" />
-                              <span>تسجيل الحضور</span>
-                            </Button>
+                          {/* Tactile Clinical Progression Stepper (T010) */}
+                          <div className="space-y-2 pt-1">
+                            <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+                              <span>{PATIENT_QUICK_CARD_CONFIG.copy.stepper.title}</span>
+                              <span className="text-emerald-700 font-extrabold">
+                                {currentStatusConfig?.label || currentAppt.status}
+                              </span>
+                            </div>
 
-                            {/* Stage 2: Admit to Examination Room */}
-                            <Button
-                              type="button"
-                              size="sm"
-                              disabled={isUpdatingStatus || currentAppt.status !== 'Checked In'}
-                              onClick={() => handleQueueStatusChange('In Examination')}
-                              className={cn(
-                                "text-xs gap-1 h-9 font-semibold",
-                                currentAppt.status === 'Checked In'
-                                  ? "bg-blue-600 hover:bg-blue-700 text-white shadow-xs"
-                                  : "border-slate-200 text-slate-400 bg-slate-50"
-                              )}
-                              variant={currentAppt.status === 'Checked In' ? 'default' : 'outline'}
-                              title="إدخال المريض إلى غرفة الكشف مع الطبيب"
-                            >
-                              <Stethoscope className="w-3.5 h-3.5" />
-                              <span>إدخال للكشف</span>
-                            </Button>
-
-                            {/* Stage 3: Finish Examination */}
-                            <Button
-                              type="button"
-                              size="sm"
-                              disabled={isUpdatingStatus || currentAppt.status !== 'In Examination'}
-                              onClick={() => handleQueueStatusChange('Closed')}
-                              variant={currentAppt.status === 'In Examination' ? 'default' : 'outline'}
-                              className={cn(
-                                "text-xs gap-1 h-9 font-semibold",
-                                currentAppt.status === 'In Examination'
-                                  ? "bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs"
-                                  : "border-slate-200 text-slate-400 bg-slate-50"
-                              )}
-                              title="إنهاء الكشف وإغلاق الموعد"
-                            >
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                              <span>إنهاء الكشف</span>
-                            </Button>
-
-                            {/* Revert / No-Show Dropdown or Button */}
-                            {currentAppt.status === 'In Examination' ? (
+                            <div className="grid grid-cols-3 gap-2.5">
+                              {/* Stage 1: Reception Check-In */}
                               <Button
                                 type="button"
                                 size="sm"
-                                disabled={isUpdatingStatus}
+                                disabled={
+                                  isUpdatingStatus ||
+                                  currentAppt.status === 'Checked In' ||
+                                  currentAppt.status === 'In Examination' ||
+                                  currentAppt.status === 'Closed'
+                                }
                                 onClick={() => handleQueueStatusChange('Checked In')}
-                                variant="outline"
-                                className="border-amber-200 text-amber-800 hover:bg-amber-50 text-xs gap-1 h-9 font-semibold"
-                                title="إعادة المريض إلى صالة الانتظار"
+                                className={cn(
+                                  'h-11 px-3 rounded-xl text-xs font-extrabold gap-1.5 transition-all shadow-xs',
+                                  currentAppt.status === 'Scheduled' || currentAppt.status === 'Open'
+                                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/20 hover:scale-102 cursor-pointer'
+                                    : 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
+                                )}
+                                title={PATIENT_QUICK_CARD_CONFIG.copy.stepper.tooltips.checkIn}
                               >
-                                <RotateCcw className="w-3.5 h-3.5 text-amber-600" />
-                                <span>إعادة للانتظار</span>
+                                {isUpdatingStatus ? (
+                                  <Loader2 className="w-4 h-4 animate-spin" />
+                                ) : (
+                                  <UserCheck className="w-4 h-4" />
+                                )}
+                                <span>
+                                  {currentAppt.status === 'Checked In' ||
+                                  currentAppt.status === 'In Examination' ||
+                                  currentAppt.status === 'Closed'
+                                    ? PATIENT_QUICK_CARD_CONFIG.copy.stepper.btnCheckInDone
+                                    : PATIENT_QUICK_CARD_CONFIG.copy.stepper.btnCheckIn}
+                                </span>
                               </Button>
-                            ) : currentAppt.status === 'Checked In' ? (
+
+                              {/* Stage 2: Admit to Examination */}
                               <Button
                                 type="button"
                                 size="sm"
-                                disabled={isUpdatingStatus}
-                                onClick={() => handleQueueStatusChange('Scheduled')}
-                                variant="outline"
-                                className="border-amber-200 text-amber-800 hover:bg-amber-50 text-xs gap-1 h-9 font-semibold"
-                                title="إلغاء الحضور وإعادة الموعد لمجدول"
+                                disabled={isUpdatingStatus || currentAppt.status !== 'Checked In'}
+                                onClick={() => handleQueueStatusChange('In Examination')}
+                                className={cn(
+                                  'h-11 px-3 rounded-xl text-xs font-black gap-1.5 transition-all shadow-xs',
+                                  currentAppt.status === 'Checked In'
+                                    ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/20 hover:scale-102 cursor-pointer ring-2 ring-blue-300'
+                                    : 'border-slate-200 text-slate-400 bg-slate-50 cursor-not-allowed'
+                                )}
+                                variant={currentAppt.status === 'Checked In' ? 'default' : 'outline'}
+                                title={PATIENT_QUICK_CARD_CONFIG.copy.stepper.tooltips.admit}
                               >
-                                <RotateCcw className="w-3.5 h-3.5 text-amber-600" />
-                                <span>إلغاء الحضور</span>
+                                {isUpdatingStatus ? (
+                                  <Loader2 className="w-4 h-4 animate-spin" />
+                                ) : (
+                                  <Stethoscope className="w-4 h-4" />
+                                )}
+                                <span>{PATIENT_QUICK_CARD_CONFIG.copy.stepper.btnAdmit}</span>
                               </Button>
-                            ) : (
+
+                              {/* Stage 3: Finish Examination */}
                               <Button
                                 type="button"
                                 size="sm"
-                                disabled={isUpdatingStatus || currentAppt.status === 'No-Show' || currentAppt.status === 'Closed'}
-                                onClick={() => handleQueueStatusChange('No-Show')}
-                                variant="outline"
-                                className="border-rose-200 text-rose-700 hover:bg-rose-50 text-xs gap-1 h-9 font-semibold"
-                                title="تسجيل غياب المريض"
+                                disabled={isUpdatingStatus || currentAppt.status !== 'In Examination'}
+                                onClick={() => handleQueueStatusChange('Closed')}
+                                variant={currentAppt.status === 'In Examination' ? 'default' : 'outline'}
+                                className={cn(
+                                  'h-11 px-3 rounded-xl text-xs font-black gap-1.5 transition-all shadow-xs',
+                                  currentAppt.status === 'In Examination'
+                                    ? 'bg-emerald-700 hover:bg-emerald-800 text-white shadow-md shadow-emerald-700/20 hover:scale-102 cursor-pointer ring-2 ring-emerald-300'
+                                    : 'border-slate-200 text-slate-400 bg-slate-50 cursor-not-allowed'
+                                )}
+                                title={PATIENT_QUICK_CARD_CONFIG.copy.stepper.tooltips.finish}
                               >
-                                <UserX className="w-3.5 h-3.5 text-rose-600" />
-                                <span>تسجيل غياب</span>
+                                {isUpdatingStatus ? (
+                                  <Loader2 className="w-4 h-4 animate-spin" />
+                                ) : (
+                                  <CheckCircle2 className="w-4 h-4" />
+                                )}
+                                <span>{PATIENT_QUICK_CARD_CONFIG.copy.stepper.btnFinish}</span>
                               </Button>
-                            )}
+                            </div>
+
+                            {/* Secondary Actions: Revert & No-Show */}
+                            <div className="flex items-center justify-between pt-1">
+                              {currentAppt.status === 'In Examination' ? (
+                                <button
+                                  type="button"
+                                  disabled={isUpdatingStatus}
+                                  onClick={() => handleQueueStatusChange('Checked In')}
+                                  className="text-xs text-amber-700 hover:text-amber-800 font-bold flex items-center gap-1 hover:underline cursor-pointer"
+                                  title={PATIENT_QUICK_CARD_CONFIG.copy.stepper.tooltips.revertWait}
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                  <span>{PATIENT_QUICK_CARD_CONFIG.copy.stepper.btnRevertWait}</span>
+                                </button>
+                              ) : currentAppt.status === 'Checked In' ? (
+                                <button
+                                  type="button"
+                                  disabled={isUpdatingStatus}
+                                  onClick={() => handleQueueStatusChange('Scheduled')}
+                                  className="text-xs text-amber-700 hover:text-amber-800 font-bold flex items-center gap-1 hover:underline cursor-pointer"
+                                  title={PATIENT_QUICK_CARD_CONFIG.copy.stepper.tooltips.cancelCheckIn}
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                  <span>{PATIENT_QUICK_CARD_CONFIG.copy.stepper.btnCancelCheckIn}</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={
+                                    isUpdatingStatus ||
+                                    currentAppt.status === 'No-Show' ||
+                                    currentAppt.status === 'Closed'
+                                  }
+                                  onClick={() => handleQueueStatusChange('No-Show')}
+                                  className="text-xs text-rose-600 hover:text-rose-700 font-bold flex items-center gap-1 hover:underline cursor-pointer"
+                                  title={PATIENT_QUICK_CARD_CONFIG.copy.stepper.tooltips.noShow}
+                                >
+                                  <UserX className="w-3.5 h-3.5" />
+                                  <span>{PATIENT_QUICK_CARD_CONFIG.copy.stepper.btnNoShow}</span>
+                                </button>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 text-center text-xs text-slate-500">
-                        لا يوجد موعد كشف نشط مسجل لهذا المريض اليوم.
-                      </div>
-                    )}
-
-                    {/* Active Packages & Entitlements Section (T031) */}
-                    <div className="rounded-xl border border-purple-200 bg-purple-50/50 p-4 space-y-3">
-                      <div className="flex items-center justify-between border-b border-purple-100 pb-2">
-                        <div className="flex items-center gap-2">
-                          <Layers className="w-4 h-4 text-purple-600" />
-                          <span className="text-xs font-bold text-purple-950">
-                            الباقات العلاجية المشترك بها ({entitlements.filter((e) => e.status === 'active').length})
-                          </span>
-                        </div>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setIssuePackageModalOpen(true)}
-                          className="text-xs h-7 border-purple-300 text-purple-800 hover:bg-purple-100 bg-white gap-1"
-                        >
-                          <Layers className="w-3.5 h-3.5 text-purple-600" />
-                          <span>إصدار باقة للمريض</span>
-                        </Button>
-                      </div>
-
-                      {entitlements.length === 0 ? (
-                        <div className="text-center py-2 text-xs text-slate-500">
-                          لا توجد باقات علاجية سارية لهذا المريض.
                         </div>
                       ) : (
-                        <div className="space-y-2">
-                          {entitlements.map((ent) => (
-                            <div
-                              key={ent.id}
-                              className="p-2.5 rounded-lg bg-white border border-purple-100 flex flex-col gap-1.5 text-xs"
-                            >
-                              <div className="flex items-center justify-between">
-                                <span className="font-bold text-slate-900">{ent.package_name}</span>
-                                <Badge
-                                  variant="outline"
+                        <div className="p-6 rounded-2xl border border-slate-200 bg-white text-center text-xs text-slate-500 font-semibold shadow-xs">
+                          {PATIENT_QUICK_CARD_CONFIG.copy.encounter.noActiveEncounter}
+                        </div>
+                      )}
+
+                      {/* Booking Audit Trail Card (T011) */}
+                      {currentAppt && (
+                        <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs space-y-3">
+                          <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                            <div className="flex items-center gap-2">
+                              <History className="w-4 h-4 text-blue-600 shrink-0" />
+                              <h3 className="text-xs font-black text-slate-900">
+                                {PATIENT_QUICK_CARD_CONFIG.copy.auditTrail.cardTitle}
+                              </h3>
+                            </div>
+                            <span className="text-[11px] font-mono text-slate-400">
+                              {PATIENT_QUICK_CARD_CONFIG.copy.auditTrail.bookingIdLabel} {currentAppt.id}
+                            </span>
+                          </div>
+
+                          {/* Booking Creation Date & Time (Internal Audit Parameter) */}
+                          <div className="p-3 bg-blue-50/70 rounded-xl border border-blue-100">
+                            <div className="flex items-center justify-between text-[11px] text-blue-900 font-bold mb-1">
+                              <span className="flex items-center gap-1.5">
+                                <History className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                                <span>تاريخ وتوقيت إنشاء الحجز بالسيستم:</span>
+                              </span>
+                              <span className="text-[10px] text-blue-600 font-semibold bg-blue-100 px-2 py-0.5 rounded">
+                                باراميتر تدقيق داخلي (Audit Trail)
+                              </span>
+                            </div>
+                            <span className="font-mono font-bold text-blue-950 text-xs">
+                              {currentAppt.bookingCreationDateTime || 'غير مسجل في النظام'}
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                            <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                              <span className="text-slate-500 block text-[11px] mb-1 flex items-center gap-1">
+                                <Calendar className="w-3 h-3 text-slate-400" />
+                                <span>{PATIENT_QUICK_CARD_CONFIG.copy.auditTrail.scheduledDateLabel}</span>
+                              </span>
+                              <span className="font-mono font-black text-slate-800 text-xs">
+                                {currentAppt.date}
+                              </span>
+                            </div>
+
+                            <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                              <span className="text-slate-500 block text-[11px] mb-1 flex items-center gap-1">
+                                <Clock className="w-3 h-3 text-slate-400" />
+                                <span>{PATIENT_QUICK_CARD_CONFIG.copy.auditTrail.scheduledTimeLabel}</span>
+                              </span>
+                              <span className="font-mono font-black text-slate-900 text-xs">
+                                {formatTime12h(currentAppt.time, { locale: 'ar' })}
+                              </span>
+                            </div>
+
+                            <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                              <span className="text-slate-500 block text-[11px] mb-1 flex items-center gap-1">
+                                <UserCheck className="w-3 h-3 text-slate-400" />
+                                <span>{PATIENT_QUICK_CARD_CONFIG.copy.auditTrail.actualArrivalLabel}</span>
+                              </span>
+                              <span className="font-mono font-black text-emerald-800 text-xs">
+                                {currentAppt.checkInTimestamp
+                                  ? formatTime12h(currentAppt.checkInTimestamp, { locale: 'ar' })
+                                  : PATIENT_QUICK_CARD_CONFIG.copy.auditTrail.notCheckedInYet}
+                              </span>
+                            </div>
+
+                            <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                              <span className="text-slate-500 block text-[11px] mb-1 flex items-center gap-1">
+                                <Ticket className="w-3 h-3 text-slate-400" />
+                                <span>{PATIENT_QUICK_CARD_CONFIG.copy.auditTrail.tokenSequenceLabel}</span>
+                              </span>
+                              <span className="font-mono font-black text-blue-900 text-xs">
+                                {currentAppt.queueSequence ? `#${currentAppt.queueSequence}` : '—'}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Arrival Variance relative to slot */}
+                          {currentAppt.checkInTimestamp && (() => {
+                            const schedMin = timeStringToMinutes(currentAppt.time);
+                            const checkMin = timestampToMinutes(currentAppt.checkInTimestamp);
+                            if (checkMin === null) return null;
+                            const diff = checkMin - schedMin;
+                            return (
+                              <div className="text-xs bg-slate-50 px-3 py-2 rounded-xl border border-slate-200/80 flex items-center justify-between">
+                                <span className="font-bold text-slate-600">
+                                  {PATIENT_QUICK_CARD_CONFIG.copy.auditTrail.varianceLabel}
+                                </span>
+                                <span
                                   className={cn(
-                                    'text-[10px]',
-                                    ent.status === 'active'
-                                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                      : 'bg-slate-100 text-slate-500'
+                                    'font-black font-mono px-2 py-0.5 rounded-md',
+                                    diff > 15
+                                      ? 'text-rose-800 bg-rose-50 border border-rose-200'
+                                      : diff > 0
+                                      ? 'text-amber-800 bg-amber-50 border border-amber-200'
+                                      : 'text-emerald-800 bg-emerald-50 border border-emerald-200'
                                   )}
                                 >
-                                  {ent.status === 'active' ? `سارية حتى ${ent.expires_at}` : ent.status}
-                                </Badge>
+                                  {diff > 0
+                                    ? PATIENT_QUICK_CARD_CONFIG.copy.auditTrail.late(diff)
+                                    : diff < 0
+                                    ? PATIENT_QUICK_CARD_CONFIG.copy.auditTrail.early(diff)
+                                    : PATIENT_QUICK_CARD_CONFIG.copy.auditTrail.onTime}
+                                </span>
                               </div>
-                              <div className="flex flex-wrap gap-1.5 pt-1">
-                                {Object.entries(ent.remaining_quotas).map(([srvId, qty]) => (
-                                  <span
-                                    key={srvId}
-                                    className="px-2 py-0.5 rounded-md bg-purple-50 text-purple-900 border border-purple-200 text-[11px] font-mono"
-                                  >
-                                    {srvId}: {qty} / {ent.initial_quotas[srvId] || qty} متبقية
-                                  </span>
-                                ))}
+                            );
+                          })()}
+
+                          {/* Examination Consultation Timestamps */}
+                          {(currentAppt.examinationStartTime || currentAppt.examinationEndTime) && (
+                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs bg-emerald-50/60 p-3.5 rounded-xl border border-emerald-200">
+                              <div>
+                                <span className="text-[11px] text-emerald-800 font-semibold block mb-1 flex items-center gap-1">
+                                  <Stethoscope className="w-3 h-3 text-emerald-600" />
+                                  <span>وقت بدء الكشف:</span>
+                                </span>
+                                <span className="font-mono font-extrabold text-emerald-950 text-xs">
+                                  {currentAppt.examinationStartTime ? formatTime12h(currentAppt.examinationStartTime, { locale: 'ar' }) : '—'}
+                                </span>
                               </div>
+                              <div>
+                                <span className="text-[11px] text-emerald-800 font-semibold block mb-1 flex items-center gap-1">
+                                  <Clock className="w-3 h-3 text-emerald-600" />
+                                  <span>وقت انتهاء الكشف:</span>
+                                </span>
+                                <span className="font-mono font-extrabold text-emerald-950 text-xs">
+                                  {currentAppt.examinationEndTime ? formatTime12h(currentAppt.examinationEndTime, { locale: 'ar' }) : 'جلسة كشف نشطة حالياً'}
+                                </span>
+                              </div>
+                              {currentAppt.examinationStartTime && currentAppt.examinationEndTime && (() => {
+                                const startMin = timestampToMinutes(currentAppt.examinationStartTime);
+                                const endMin = timestampToMinutes(currentAppt.examinationEndTime);
+                                if (startMin === null || endMin === null) return null;
+                                const dur = Math.max(0, endMin - startMin);
+                                return (
+                                  <div className="col-span-2 sm:col-span-1">
+                                    <span className="text-[11px] text-emerald-800 font-semibold block mb-1">
+                                      مدة الكشف الفعلية:
+                                    </span>
+                                    <span className="font-mono font-black text-emerald-900 bg-emerald-100 px-2 py-0.5 rounded border border-emerald-300 inline-block text-xs">
+                                      {dur} دقيقة
+                                    </span>
+                                  </div>
+                                );
+                              })()}
                             </div>
-                          ))}
+                          )}
                         </div>
                       )}
                     </div>
 
-                    {/* Lifetime Quick Metrics Bar (Part D) */}
-                    <div className="grid grid-cols-3 gap-2.5 text-center">
-                      <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                        <span className="text-[11px] text-slate-500 block mb-0.5">عدد المواعيد الكلية</span>
-                        <span className="text-base font-bold font-mono text-slate-900">
-                          {data.lifetimeStats?.totalAppointmentsCount || 0}
-                        </span>
+                    {/* RIGHT / SECONDARY COLUMN (5 COLS): Fees, Debt Alert, Packages, Lifetime */}
+                    <div className="lg:col-span-5 space-y-5">
+                      
+                      {/* Visit Fee & Payment Status Card */}
+                      {currentAppt && (
+                        <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs space-y-3.5">
+                          <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                            <h3 className="text-xs font-black text-slate-900 flex items-center gap-1.5">
+                              <Coins className="w-4 h-4 text-emerald-600" />
+                              <span>{PATIENT_QUICK_CARD_CONFIG.copy.financialStation.currentFeeTitle}</span>
+                            </h3>
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                'text-xs font-bold font-mono px-2.5 py-0.5',
+                                isPaid
+                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                                  : 'bg-amber-50 text-amber-800 border-amber-300'
+                              )}
+                            >
+                              {isPaid
+                                ? PATIENT_QUICK_CARD_CONFIG.copy.financialStation.feePaid
+                                : PATIENT_QUICK_CARD_CONFIG.copy.financialStation.feeUnpaid}
+                            </Badge>
+                          </div>
+
+                          <div className="flex items-baseline justify-between p-3.5 bg-emerald-50/60 rounded-xl border border-emerald-100">
+                            <div>
+                              <span className="text-xs text-slate-600 block">
+                                {PATIENT_QUICK_CARD_CONFIG.copy.financialStation.feeAmountLabel}
+                              </span>
+                              <span className="text-xl font-black font-mono text-emerald-950">
+                                {financial?.serviceFeeGross || 500} {PATIENT_QUICK_CARD_CONFIG.copy.financialStation.currencyUnit}
+                              </span>
+                            </div>
+                            {isPaid ? (
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab('financial')}
+                                className="px-3 py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-800 text-xs font-bold hover:bg-emerald-50 transition-colors shadow-2xs flex items-center gap-1 cursor-pointer"
+                              >
+                                <Printer className="w-3.5 h-3.5" />
+                                <span>{PATIENT_QUICK_CARD_CONFIG.copy.financialStation.printReceipt}</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab('financial')}
+                                className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition-colors shadow-xs flex items-center gap-1 cursor-pointer"
+                              >
+                                <span>تحصيل الرسوم</span>
+                                <ChevronLeft className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Outstanding Debt Alert Banner (if debt > 0) */}
+                      {data.lifetimeStats?.hasOutstandingDebt && (
+                        <div className="rounded-2xl border border-amber-300 bg-amber-50/90 p-4 flex items-start gap-3 text-amber-950 shadow-xs">
+                          <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                          <div className="text-xs space-y-1">
+                            <div className="font-black text-amber-900">
+                              {PATIENT_QUICK_CARD_CONFIG.copy.financialStation.debtAlertTitle}
+                            </div>
+                            <div className="text-slate-700">
+                              {PATIENT_QUICK_CARD_CONFIG.copy.financialStation.debtAlertBody(
+                                data.lifetimeStats.outstandingBalanceEGP
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Active Packages & Entitlements Section (T012) */}
+                      <div className="bg-white rounded-2xl border border-purple-200/90 p-5 shadow-xs space-y-3.5 bg-gradient-to-br from-white to-purple-50/30">
+                        <div className="flex items-center justify-between border-b border-purple-100 pb-2.5">
+                          <div className="flex items-center gap-1.5">
+                            <Layers className="w-4 h-4 text-purple-600 shrink-0" />
+                            <h3 className="text-xs font-black text-purple-950">
+                              {PATIENT_QUICK_CARD_CONFIG.copy.packages.cardTitle(
+                                entitlements.filter((e) => e.status === 'active').length
+                              )}
+                            </h3>
+                          </div>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setIssuePackageModalOpen(true)}
+                            className="text-xs h-8 border-purple-300 text-purple-800 hover:bg-purple-100 bg-white gap-1 font-bold cursor-pointer shadow-2xs"
+                          >
+                            <Layers className="w-3.5 h-3.5 text-purple-600" />
+                            <span>{PATIENT_QUICK_CARD_CONFIG.copy.packages.btnIssue}</span>
+                          </Button>
+                        </div>
+
+                        {entitlements.length === 0 ? (
+                          <div className="text-center py-3 text-xs text-slate-500 font-semibold">
+                            {PATIENT_QUICK_CARD_CONFIG.copy.packages.noPackages}
+                          </div>
+                        ) : (
+                          <div className="space-y-2">
+                            {entitlements.map((ent) => (
+                              <div
+                                key={ent.id}
+                                className="p-3 rounded-xl bg-white border border-purple-100 shadow-2xs space-y-2 text-xs"
+                              >
+                                <div className="flex items-center justify-between">
+                                  <span className="font-black text-slate-900">
+                                    {ent.package_name}
+                                  </span>
+                                  <Badge
+                                    variant="outline"
+                                    className={cn(
+                                      'text-[10px] font-mono',
+                                      ent.status === 'active'
+                                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                        : 'bg-slate-100 text-slate-500'
+                                    )}
+                                  >
+                                    {ent.status === 'active'
+                                      ? PATIENT_QUICK_CARD_CONFIG.copy.packages.expiresOn(
+                                          ent.expires_at
+                                        )
+                                      : ent.status}
+                                  </Badge>
+                                </div>
+                                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                                  {Object.entries(ent.remaining_quotas).map(([srvId, qty]) => (
+                                    <span
+                                      key={srvId}
+                                      className="px-2 py-0.5 rounded-md bg-purple-50 text-purple-900 border border-purple-200 text-[11px] font-mono font-bold"
+                                    >
+                                      {PATIENT_QUICK_CARD_CONFIG.copy.packages.quotaRemaining(
+                                        srvId,
+                                        qty,
+                                        ent.initial_quotas[srvId] || qty
+                                      )}
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                      <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                        <span className="text-[11px] text-slate-500 block mb-0.5">إجمالي الإنفاق التراكمي</span>
-                        <span className="text-base font-bold font-mono text-emerald-800">
-                          {data.lifetimeStats?.totalSpendEGP || 0} ج.م
+
+                      {/* Lifetime Quick Metrics Triad (T012) */}
+                      <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-xs">
+                        <span className="text-[11px] font-bold text-slate-400 block mb-2.5">
+                          {PATIENT_QUICK_CARD_CONFIG.copy.financialStation.lifetimeTitle}
                         </span>
+                        <div className="grid grid-cols-3 gap-2 text-center">
+                          <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-100">
+                            <span className="text-[11px] text-slate-500 block mb-0.5">
+                              {PATIENT_QUICK_CARD_CONFIG.copy.financialStation.totalAppointments}
+                            </span>
+                            <span className="text-base font-black font-mono text-slate-900">
+                              {data.lifetimeStats?.totalAppointmentsCount || 0}
+                            </span>
+                          </div>
+                          <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-100">
+                            <span className="text-[11px] text-slate-500 block mb-0.5">
+                              {PATIENT_QUICK_CARD_CONFIG.copy.financialStation.totalSpend}
+                            </span>
+                            <span className="text-base font-black font-mono text-emerald-800">
+                              {data.lifetimeStats?.totalSpendEGP || 0}{' '}
+                              {PATIENT_QUICK_CARD_CONFIG.copy.financialStation.currencyUnit}
+                            </span>
+                          </div>
+                          <div className="p-2.5 bg-slate-50 rounded-xl border border-slate-100">
+                            <span className="text-[11px] text-slate-500 block mb-0.5">
+                              {PATIENT_QUICK_CARD_CONFIG.copy.financialStation.outstandingBalance}
+                            </span>
+                            <span
+                              className={cn(
+                                'text-base font-black font-mono',
+                                (data.lifetimeStats?.outstandingBalanceEGP || 0) > 0
+                                  ? 'text-amber-700'
+                                  : 'text-slate-700'
+                              )}
+                            >
+                              {data.lifetimeStats?.outstandingBalanceEGP || 0}{' '}
+                              {PATIENT_QUICK_CARD_CONFIG.copy.financialStation.currencyUnit}
+                            </span>
+                          </div>
+                        </div>
                       </div>
-                      <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                        <span className="text-[11px] text-slate-500 block mb-0.5">الرصيد المستحق</span>
-                        <span
-                          className={cn(
-                            'text-base font-bold font-mono',
-                            (data.lifetimeStats?.outstandingBalanceEGP || 0) > 0 ? 'text-amber-700' : 'text-slate-700'
-                          )}
-                        >
-                          {data.lifetimeStats?.outstandingBalanceEGP || 0} ج.م
-                        </span>
-                      </div>
+
                     </div>
                   </div>
                 )}
 
+                {/* ── TAB 2: FINANCIAL COLLECTION & INVOICE LEDGER (Phase 5: US3) ── */}
                 {activeTab === 'financial' && (
-                  <div className="space-y-4">
-                    {/* Part C: Financial Collection Subform */}
+                  <div className="p-6 sm:p-7 space-y-6">
+                    {/* Financial Collection Subform */}
                     {currentAppt ? (
-                      <FinancialPaymentControl
-                        mode="collection"
-                        serviceFeeGross={financial?.serviceFeeGross || 500}
-                        initialSnapshot={financial}
-                        appointmentId={currentAppt.id}
-                        patientId={data.patientId}
-                        patientName={data.patientName}
-                        onPaymentSuccess={handlePaymentSuccess}
-                      />
+                      <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs">
+                        <FinancialPaymentControl
+                          mode="collection"
+                          serviceFeeGross={financial?.serviceFeeGross || 500}
+                          initialSnapshot={financial}
+                          appointmentId={currentAppt.id}
+                          patientId={data.patientId}
+                          patientName={data.patientName}
+                          onPaymentSuccess={handlePaymentSuccess}
+                        />
+                      </div>
                     ) : (
-                      <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 text-center text-xs text-slate-500">
-                        لا يوجد كشف محدد لتسجيل التحصيل المباشر عليه.
+                      <div className="p-6 rounded-2xl border border-slate-200 bg-white text-center text-xs text-slate-500 font-semibold shadow-xs">
+                        {PATIENT_QUICK_CARD_CONFIG.copy.financialTab.noEncounterPayment}
                       </div>
                     )}
 
-                    {/* Recent Invoices List (Part D) */}
-                    {data.lifetimeStats?.recentInvoices && data.lifetimeStats.recentInvoices.length > 0 && (
-                      <div className="space-y-2 pt-2 border-t border-slate-200">
-                        <span className="text-xs font-bold text-slate-800 block">آخر الفواتير المسجلة في ERPNext:</span>
-                        <div className="space-y-1.5">
-                          {data.lifetimeStats.recentInvoices.map((inv) => (
-                            <div
-                              key={inv.name}
-                              className="p-2.5 rounded-lg border border-slate-200 bg-white flex items-center justify-between text-xs"
-                            >
-                              <div className="space-y-0.5">
-                                <div className="font-mono font-bold text-slate-900">{inv.name}</div>
-                                <div className="text-[10px] text-slate-500">{inv.postingDate}</div>
-                              </div>
-                              <div className="text-left font-mono">
-                                <div className="font-bold text-slate-900">{inv.grandTotal} ج.م</div>
-                                {inv.outstandingAmount > 0 ? (
-                                  <div className="text-[10px] text-amber-700 font-bold">
-                                    متبقي: {inv.outstandingAmount} ج.م
+                    {/* Recent Invoices List (T014) */}
+                    {data.lifetimeStats?.recentInvoices &&
+                      data.lifetimeStats.recentInvoices.length > 0 && (
+                        <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs space-y-3">
+                          <span className="text-xs font-black text-slate-900 block">
+                            {PATIENT_QUICK_CARD_CONFIG.copy.financialTab.recentInvoicesTitle}
+                          </span>
+                          <div className="space-y-2">
+                            {data.lifetimeStats.recentInvoices.map((inv) => (
+                              <div
+                                key={inv.name}
+                                className="p-3 rounded-xl border border-slate-100 bg-slate-50/50 flex items-center justify-between text-xs hover:bg-slate-50 transition-colors"
+                              >
+                                <div className="space-y-0.5">
+                                  <div className="font-mono font-bold text-slate-900">
+                                    {inv.name}
                                   </div>
-                                ) : (
-                                  <div className="text-[10px] text-emerald-700 font-bold">مسدد بالكامل ✓</div>
-                                )}
+                                  <div className="text-[10px] text-slate-500">
+                                    {inv.postingDate}
+                                  </div>
+                                </div>
+                                <div className="text-left font-mono">
+                                  <div className="font-black text-slate-900">
+                                    {inv.grandTotal}{' '}
+                                    {PATIENT_QUICK_CARD_CONFIG.copy.financialStation.currencyUnit}
+                                  </div>
+                                  {inv.outstandingAmount > 0 ? (
+                                    <div className="text-[11px] text-amber-700 font-bold">
+                                      {PATIENT_QUICK_CARD_CONFIG.copy.financialTab.invoiceRemaining(
+                                        inv.outstandingAmount
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <div className="text-[11px] text-emerald-700 font-bold">
+                                      {PATIENT_QUICK_CARD_CONFIG.copy.financialTab.invoicePaid}
+                                    </div>
+                                  )}
+                                </div>
                               </div>
-                            </div>
-                          ))}
+                            ))}
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      )}
                   </div>
                 )}
               </>
             ) : null}
           </div>
 
+          {/* Issue Package Modal Integration */}
           {data && (
             <IssuePackageModal
               open={issuePackageModalOpen}
@@ -649,7 +1024,9 @@ export function PatientQuickCardModal({
               packages={packages}
               onIssued={(newEnt) => {
                 setEntitlements((prev) => [...prev, newEnt]);
-                setStatusNotice(`تم إصدار وتفعيل باقة '${newEnt.package_name}' للمريض بنجاح!`);
+                setStatusNotice(
+                  `تم إصدار وتفعيل باقة '${newEnt.package_name}' للمريض بنجاح!`
+                );
               }}
             />
           )}
