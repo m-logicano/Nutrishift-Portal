@@ -1,4 +1,5 @@
 import { Queue, type ConnectionOptions } from 'bullmq';
+import { COMMUNICATION_QUEUES, COMMUNICATION_CONFIG } from '@/config/communications';
 
 function getQueueConnection(): ConnectionOptions {
   if (process.env.REDIS_URL) {
@@ -34,6 +35,10 @@ const globalForQueues = globalThis as unknown as {
   notificationQueue?: Queue;
   paymentProcessingQueue?: Queue;
   appointmentQueue?: Queue;
+  commImmediateQueue?: Queue;
+  commStandardQueue?: Queue;
+  commBatchQueue?: Queue;
+  commDlq?: Queue;
 };
 
 export function getAppointmentQueue(): Queue {
@@ -90,6 +95,73 @@ export function getPaymentProcessingQueue(): Queue {
   return globalForQueues.paymentProcessingQueue;
 }
 
+export function getCommImmediateQueue(): Queue {
+  if (!globalForQueues.commImmediateQueue) {
+    globalForQueues.commImmediateQueue = new Queue(COMMUNICATION_QUEUES.immediate, {
+      connection: queueConnection,
+      defaultJobOptions: {
+        attempts: COMMUNICATION_CONFIG.retry.maxAttempts,
+        backoff: {
+          type: COMMUNICATION_CONFIG.retry.backoffType,
+          delay: 3000,
+        },
+        removeOnComplete: { count: COMMUNICATION_CONFIG.retention.completedJobsCount },
+        removeOnFail: { count: COMMUNICATION_CONFIG.retention.failedJobsCount },
+      },
+    });
+  }
+  return globalForQueues.commImmediateQueue;
+}
+
+export function getCommStandardQueue(): Queue {
+  if (!globalForQueues.commStandardQueue) {
+    globalForQueues.commStandardQueue = new Queue(COMMUNICATION_QUEUES.standard, {
+      connection: queueConnection,
+      defaultJobOptions: {
+        attempts: COMMUNICATION_CONFIG.retry.maxAttempts,
+        backoff: {
+          type: COMMUNICATION_CONFIG.retry.backoffType,
+          delay: COMMUNICATION_CONFIG.retry.initialDelayMs,
+        },
+        removeOnComplete: { count: COMMUNICATION_CONFIG.retention.completedJobsCount },
+        removeOnFail: { count: COMMUNICATION_CONFIG.retention.failedJobsCount },
+      },
+    });
+  }
+  return globalForQueues.commStandardQueue;
+}
+
+export function getCommBatchQueue(): Queue {
+  if (!globalForQueues.commBatchQueue) {
+    globalForQueues.commBatchQueue = new Queue(COMMUNICATION_QUEUES.batch, {
+      connection: queueConnection,
+      defaultJobOptions: {
+        attempts: 3,
+        backoff: {
+          type: 'exponential',
+          delay: 10000,
+        },
+        removeOnComplete: { count: COMMUNICATION_CONFIG.retention.completedJobsCount },
+        removeOnFail: { count: COMMUNICATION_CONFIG.retention.failedJobsCount },
+      },
+    });
+  }
+  return globalForQueues.commBatchQueue;
+}
+
+export function getCommDlq(): Queue {
+  if (!globalForQueues.commDlq) {
+    globalForQueues.commDlq = new Queue(COMMUNICATION_QUEUES.dlq, {
+      connection: queueConnection,
+      defaultJobOptions: {
+        removeOnComplete: false,
+        removeOnFail: false,
+      },
+    });
+  }
+  return globalForQueues.commDlq;
+}
+
 /**
  * Lazy proxy exports so BullMQ does not attempt TCP connect during Next.js static builds
  */
@@ -112,6 +184,38 @@ export const paymentProcessingQueue = new Proxy({} as Queue, {
 export const appointmentQueue = new Proxy({} as Queue, {
   get(_target, prop) {
     const q = getAppointmentQueue();
+    const val = (q as unknown as Record<string, unknown>)[prop as string];
+    return typeof val === 'function' ? (val as (...args: unknown[]) => unknown).bind(q) : val;
+  },
+});
+
+export const commImmediateQueue = new Proxy({} as Queue, {
+  get(_target, prop) {
+    const q = getCommImmediateQueue();
+    const val = (q as unknown as Record<string, unknown>)[prop as string];
+    return typeof val === 'function' ? (val as (...args: unknown[]) => unknown).bind(q) : val;
+  },
+});
+
+export const commStandardQueue = new Proxy({} as Queue, {
+  get(_target, prop) {
+    const q = getCommStandardQueue();
+    const val = (q as unknown as Record<string, unknown>)[prop as string];
+    return typeof val === 'function' ? (val as (...args: unknown[]) => unknown).bind(q) : val;
+  },
+});
+
+export const commBatchQueue = new Proxy({} as Queue, {
+  get(_target, prop) {
+    const q = getCommBatchQueue();
+    const val = (q as unknown as Record<string, unknown>)[prop as string];
+    return typeof val === 'function' ? (val as (...args: unknown[]) => unknown).bind(q) : val;
+  },
+});
+
+export const commDlq = new Proxy({} as Queue, {
+  get(_target, prop) {
+    const q = getCommDlq();
     const val = (q as unknown as Record<string, unknown>)[prop as string];
     return typeof val === 'function' ? (val as (...args: unknown[]) => unknown).bind(q) : val;
   },
