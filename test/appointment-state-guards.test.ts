@@ -7,13 +7,11 @@ import {
   canMarkNoShow,
   canAdmitToConsultation,
   validateAppointmentTransition,
-  CANCELLABLE_STATUSES,
-  CHECK_IN_STATUSES,
-  CLOSABLE_STATUSES,
   ACTIVE_STATUSES,
-  ADMITTABLE_STATUSES,
   type AppointmentStatus,
 } from '../src/modules/appointments/domain/appointment.types';
+import { formatClinicDateTime, MARIADB_DATETIME_REGEX } from '../src/lib/timezone';
+import { ErpAppointmentUpdatePayloadSchema } from '../specs/010-appointment-lifecycle-fix/contracts/appointment-lifecycle.contract';
 
 describe('Appointment Lifecycle State Machine & Domain Guards', () => {
   describe('canCancelAppointment', () => {
@@ -197,6 +195,45 @@ describe('Appointment Lifecycle State Machine & Domain Guards', () => {
     it('allows no-op transitions when target equals current', () => {
       expect(validateAppointmentTransition('Scheduled', 'Scheduled').allowed).toBe(true);
       expect(validateAppointmentTransition('Checked In', 'Checked In').allowed).toBe(true);
+    });
+  });
+
+  describe('MariaDB ERPNext Datetime & Dual-Field Payload Invariants', () => {
+    it('formats clinic datetime strictly as YYYY-MM-DD HH:mm:ss without ISO "T" or "Z"', () => {
+      const formatted = formatClinicDateTime(new Date('2026-11-04T01:37:54.462Z'));
+      expect(formatted).toMatch(MARIADB_DATETIME_REGEX);
+      expect(formatted).not.toContain('T');
+      expect(formatted).not.toContain('Z');
+      expect(formatted).toHaveLength(19);
+    });
+
+    it('validates check-in payload passes ErpAppointmentUpdatePayloadSchema', () => {
+      const checkInPayload = {
+        status: 'Checked In',
+        custom_clinical_status: 'Waiting',
+        custom_check_in_timestamp: formatClinicDateTime(),
+      };
+      const result = ErpAppointmentUpdatePayloadSchema.safeParse(checkInPayload);
+      expect(result.success).toBe(true);
+    });
+
+    it('validates examination admission payload maintains standard status and updates custom_clinical_status', () => {
+      const inExamPayload = {
+        status: 'Checked In',
+        custom_clinical_status: 'In Examination',
+      };
+      const result = ErpAppointmentUpdatePayloadSchema.safeParse(inExamPayload);
+      expect(result.success).toBe(true);
+    });
+
+    it('rejects ISO-8601 timestamps containing "T" or "Z" in ErpAppointmentUpdatePayloadSchema', () => {
+      const invalidPayload = {
+        status: 'Checked In',
+        custom_clinical_status: 'Waiting',
+        custom_check_in_timestamp: '2026-11-04T01:37:54.462Z',
+      };
+      const result = ErpAppointmentUpdatePayloadSchema.safeParse(invalidPayload);
+      expect(result.success).toBe(false);
     });
   });
 });

@@ -12,19 +12,19 @@ if (!res.success) {
 ```
 **Finding**: When `res.success` is false, `res.error` is ignored. The button optimistically changed and immediately reverted back without giving the user feedback. This violates the core system rule: **Fail Loud**.
 
-### ERPNext DocType Status Field Constraint
+### ERPNext DocType Status Field Constraint & Dual-Field Strategy
 In standard Frappe Healthcare, `Patient Appointment` has a Select field with:
 `Scheduled\nOpen\nConfirmed\nChecked In\nChecked Out\nClosed\nCancelled\nNo Show`.
 When Nutrishift sends `status: 'In Examination'`, Frappe's `validate_select` throws:
 `Value In Examination is not in options`.
-**Solution**:
-1. Add a Property Setter in Frappe:
-   - `DocType`: `Property Setter`
-   - `doc_type`: `Patient Appointment`
-   - `field_name`: `status`
-   - `property`: `options`
-   - `value`: `Scheduled\nOpen\nConfirmed\nChecked In\nIn Examination\nChecked Out\nClosed\nCancelled\nNo Show`
-2. In `updateAppointmentStatus`: If Frappe still throws a validation error on `In Examination`, map or propagate the exact ERPNext response message loudly rather than throwing a generic error.
+- **Evaluated Alternative (Property Setter)**: Extending `status` options via Property Setter risks breaking Frappe Healthcare's internal appointment status handlers, encounter creation flows, and standard reports.
+- **Chosen Solution (Dual-Field Mapping)**: Keep standard ERPNext `status = 'Checked In'` and record examination room presence via custom field `custom_clinical_status` (`Waiting\nIn Examination\nCompleted`) created by `scripts/erpnext-finance/05-create-clinical-status-custom-field.js`. This guarantees full upstream compatibility.
+
+### MariaDB Datetime Formatting Constraint (Error 1292)
+- **Problem**: Passing `new Date().toISOString()` (`'2026-11-04T01:37:54.462Z'`) to MariaDB `DATETIME` columns (`custom_check_in_timestamp`) fails with:
+  `MySQLdb.OperationalError: (1292, "Incorrect datetime value: '2026-11-04T01:37:54.462Z' for column ... custom_check_in_timestamp")`
+  because MySQL/MariaDB in `STRICT_TRANS_TABLES` mode rejects ISO-8601 literals with `'T'`, millisecond fractions, and `'Z'`.
+- **Solution**: MariaDB `DATETIME` requires `YYYY-MM-DD HH:mm:ss`. Use `formatClinicDateTime()` in `src/lib/timezone.ts`, which anchors to `Africa/Cairo` (clinic local time) and produces clean 19-char SQL datetime strings.
 
 ### Semantic Inconsistency in `PatientQuickCardModal.tsx`
 `PatientQuickCardModal.tsx` had:

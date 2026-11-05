@@ -51,7 +51,7 @@ const FIELD_TO_SYNC = {
   fieldname: 'custom_clinical_status',
   label: 'Clinical Status',
   fieldtype: 'Select',
-  options: 'Waiting\nIn Examination\nCompleted',
+  options: 'Waiting\nIn Examination\nCompleted\nReturned',
   insert_after: 'custom_confirmation_status',
   in_list_view: 1,
   allow_on_submit: 1,

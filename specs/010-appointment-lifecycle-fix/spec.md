@@ -36,8 +36,10 @@ In the clinic reception and doctor queue views, transitioning appointment status
 
 1. **Rule §1 (Fail Loud) Compliance**:
    - When an appointment status transition fails, the error message **must surface visibly** to the user via toast/banner notification. Never silently revert.
-2. **ERPNext Schema Harmonization**:
-   - Register `'In Examination'` in ERPNext `Patient Appointment` DocType `status` options via an idempotent customization script, ensuring ERPNext accepts the status update natively.
+2. **ERPNext Dual-Field Harmonization**:
+   - Standard Frappe Healthcare restricts `Patient Appointment.status` to standard values (`Scheduled`, `Checked In`, `Closed`, etc.).
+   - Use a dedicated custom field `custom_clinical_status` (`Waiting`, `In Examination`, `Completed`) created via `scripts/erpnext-finance/05-create-clinical-status-custom-field.js` while maintaining standard `status = 'Checked In'` during examination. This preserves native ERPNext healthcare invariants without throwing validation errors.
+   - MariaDB `DATETIME` fields (including `custom_check_in_timestamp`) must strictly follow the `YYYY-MM-DD HH:mm:ss` format anchored in clinic timezone (`Africa/Cairo`).
 3. **Unified Component Semantics**:
    - Harmonize `AppointmentStatusBtn.tsx`, `PatientQuickCardModal.tsx`, and `LiveQueueBoard.tsx` with unified state guards and action labels:
      - **Stage 1 (Scheduled/Open)**: `تسجيل الحضور` -> transitions to `Checked In`.
@@ -70,9 +72,9 @@ As a receptionist or doctor, I want consistent buttons and labels across the App
 
 ---
 
-### User Story 3 - ERPNext DocType Status Customization & Migration (Priority: P1)
+### User Story 3 - ERPNext Dual-Field Customization & Persistence (Priority: P1)
 
-As a developer/system administrator, I want ERPNext to natively accept `In Examination` on `Patient Appointment`, so that ERPNext and Nutrishift Portal share an identical status state machine.
+As a developer/system administrator, I want ERPNext to persist clinic room statuses via `custom_clinical_status` and enforce MariaDB-compliant datetime formats, so that ERPNext and Nutrishift Portal stay synchronized without schema or SQL exceptions.
 
-- **AC 3.1**: Script `scripts/erpnext-finance/05-update-appointment-status-options.js` updates `DocType/Patient Appointment` `status` field options to include `In Examination`.
-- **AC 3.2**: In `src/modules/admin/appointment-desk.ts`, `updateAppointmentStatus` safely sends `In Examination` to ERPNext and invalidates cache tags.
+- **AC 3.1**: Script `scripts/erpnext-finance/05-create-clinical-status-custom-field.js` creates `custom_clinical_status` (`Waiting\nIn Examination\nCompleted`) on `Patient Appointment`.
+- **AC 3.2**: In `src/modules/admin/appointment-desk.ts`, `updateAppointmentStatus` safely maps `In Examination` to `{ status: 'Checked In', custom_clinical_status: 'In Examination' }` and records `custom_check_in_timestamp` in `YYYY-MM-DD HH:mm:ss` format.

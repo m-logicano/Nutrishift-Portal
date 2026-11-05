@@ -127,6 +127,20 @@ const FIELDS_TO_SYNC = [
     default: 'Unconfirmed',
     insert_after: 'custom_check_in_timestamp',
   },
+  {
+    dt: 'Patient Appointment',
+    fieldname: 'custom_examination_start_time',
+    label: 'Examination Start Time',
+    fieldtype: 'Datetime',
+    insert_after: 'custom_confirmation_status',
+  },
+  {
+    dt: 'Patient Appointment',
+    fieldname: 'custom_examination_end_time',
+    label: 'Examination End Time',
+    fieldtype: 'Datetime',
+    insert_after: 'custom_examination_start_time',
+  },
 ];
 
 async function run() {

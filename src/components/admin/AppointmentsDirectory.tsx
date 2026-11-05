@@ -1,20 +1,15 @@
 'use client';
 
-import React, { useState, useEffect, useTransition, useMemo } from 'react';
+import React, { useState, useTransition, useMemo } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
-  Calendar,
   Clock,
-  User,
-  Phone,
-  Search,
   CheckCircle2,
   AlertCircle,
   Plus,
   RefreshCw,
   X,
   Stethoscope,
-  Ticket,
   CalendarDays,
   UserCheck,
   UserX,
@@ -24,13 +19,11 @@ import {
   RotateCcw,
   Sparkles,
   Coins,
-  Receipt,
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { getClinicToday } from '@/lib/timezone';
 import { formatTime12h } from '@/lib/formatters/time';
@@ -40,7 +33,6 @@ import type { TodayAppointmentItem } from '@/modules/admin/appointment-desk';
 import type { ClinicDefaults } from '@/modules/admin/clinic-settings';
 import { PatientSearchCombobox, type SelectedPatient } from '@/components/admin/PatientSearchCombobox';
 import { FinancialPaymentControl } from './FinancialPaymentControl';
-import type { FinancialPaymentStatus, AppointmentFinancialSnapshot } from '@/modules/billing/types';
 
 interface Props {
   initialAppointments: TodayAppointmentItem[];
@@ -55,11 +47,13 @@ type PaymentFilter = 'all' | 'Paid' | 'Unpaid' | 'Partially Paid' | 'Insurance' 
 export function AppointmentsDirectory({ initialAppointments, defaults, onBookNewClick }: Props) {
   const [isPending, startTransition] = useTransition();
   const [appointments, setAppointments] = useState<TodayAppointmentItem[]>(initialAppointments);
-  
+  const [prevInitial, setPrevInitial] = useState(initialAppointments);
+
   // Synchronize when initialAppointments updates from outside
-  useEffect(() => {
+  if (initialAppointments !== prevInitial) {
+    setPrevInitial(initialAppointments);
     setAppointments(initialAppointments);
-  }, [initialAppointments]);
+  }
   
   // Filter States
   const [searchQuery, setSearchQuery] = useState('');
@@ -109,6 +103,9 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
       const res = await getAppointmentsListAction(filterParam);
       if (res.success) {
         setAppointments(res.appointments);
+        setStatusErrorNotice(null);
+      } else {
+        setStatusErrorNotice(res.error || 'فشل تحميل قائمة المواعيد من الخادم.');
       }
     });
   };

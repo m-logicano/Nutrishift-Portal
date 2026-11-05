@@ -15,7 +15,7 @@ export const AppointmentStatusSchema = z.enum([
 export type AppointmentStatus = z.infer<typeof AppointmentStatusSchema>;
 
 /** Tracks physical clinical room location inside the clinic premises. */
-export const CLINICAL_STATUSES = ['Waiting', 'In Examination', 'Completed'] as const;
+export const CLINICAL_STATUSES = ['Waiting', 'In Examination', 'Completed', 'Returned'] as const;
 export const ClinicalStatusSchema = z.enum(CLINICAL_STATUSES);
 export type ClinicalStatus = z.infer<typeof ClinicalStatusSchema>;
 
@@ -56,6 +56,12 @@ export const ACTIVE_STATUSES: readonly AppointmentStatus[] = [
   'Checked In',
   'In Examination',
 ] as const;
+
+/** Terminal statuses for which no further clinical actions or slot occupies apply */
+export const TERMINAL_STATUSES: readonly AppointmentStatus[] = ['Closed', 'Cancelled'] as const;
+
+/** Unattended statuses eligible for attendance verification or check-in checks */
+export const UNATTENDED_STATUSES: readonly AppointmentStatus[] = ['Scheduled', 'Open'] as const;
 
 export function canCancelAppointment(status: string): boolean {
   return CANCELLABLE_STATUSES.includes(status as AppointmentStatus);

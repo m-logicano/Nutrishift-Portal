@@ -101,6 +101,10 @@ export interface PatientQuickCardData {
     time: string;
     status: 'Scheduled' | 'Checked In' | 'Closed' | 'Cancelled' | 'No-Show' | 'Open' | string;
     queueSequence?: number;
+    checkInTimestamp?: string;
+    bookingCreationDateTime?: string;
+    examinationStartTime?: string;
+    examinationEndTime?: string;
     practitionerId?: string;
     practitionerName: string;
     serviceName: string;

@@ -92,6 +92,6 @@ export async function dispatchMessage(payload: DispatchMessagePayload): Promise<
     }
 
     default:
-      throw new Error(`Unsupported communication channel: ${(payload as any).channel}`);
+      throw new Error(`Unsupported communication channel: ${String((payload as { channel?: unknown }).channel)}`);
   }
 }

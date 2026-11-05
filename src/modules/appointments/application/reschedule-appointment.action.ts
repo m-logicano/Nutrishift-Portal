@@ -18,6 +18,7 @@ import { getNotificationQueue, getAppointmentQueue } from '@/lib/queue/client';
 import { logAudit } from '@/lib/audit/logger';
 import { SlotUnavailableError } from '@/lib/errors';
 import { formatTime12h } from '@/lib/formatters/time';
+import { QUEUE_CONFIG } from '@/config/queue';
 
 const RescheduleInputSchema = z.object({
   appointmentId: z.string().min(1),
@@ -105,7 +106,7 @@ export async function rescheduleAppointment(
     practitionerId,
     input.newDate,
     newSlotStartTime,
-    90,
+    QUEUE_CONFIG.redisTtl.slotHoldSeconds,
     patientEmail
   );
   if (!acquired) {

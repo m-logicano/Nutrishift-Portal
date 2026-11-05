@@ -7,7 +7,7 @@
 2. Locate a `Scheduled` appointment.
 3. Click `تسجيل الحضور` -> changes to `Checked In` (Waiting Room).
 4. Click `إدخال للكشف` -> changes to `In Examination` (Doctor Room).
-5. Click `إنهاء الكشف` -> changes to `مكتمل` (Closed badge).
+5. Click `إنهاء الكشف` -> changes to `مغلق` (Closed badge).
 
 ### Scenario 2: Fail Loud Verification
 1. Disconnect network or trigger invalid status transition.

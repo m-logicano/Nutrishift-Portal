@@ -69,11 +69,15 @@ src/
 │       ├── AppointmentStatusBtn.tsx                # UPDATED: Loud toast error surfacing, prevent silent rollback
 │       └── PatientQuickCardModal.tsx               # UPDATED: Harmonize labels (تسجيل الحضور vs إدخال للكشف vs إنهاء)
 ├── lib/
+│   ├── timezone.ts                                 # UPDATED: Add formatClinicDateTime() producing YYYY-MM-DD HH:mm:ss
 │   └── erpnext/
 │       └── types.ts                                # UPDATED: Include custom_clinical_status in DeskAppointmentDocSchema
 └── modules/
-    └── admin/
-        └── appointment-desk.ts                     # UPDATED: Read & write custom_clinical_status with fallback
+    ├── admin/
+    │   └── appointment-desk.ts                     # UPDATED: Read & write custom_clinical_status, send safe MariaDB datetime
+    └── appointments/
+        └── domain/
+            └── appointment.types.ts                # UPDATED: Add ClinicalStatus and transition guards
 ```
 
 ---
@@ -97,7 +101,7 @@ src/
    }
    ```
 4. In `updateAppointmentStatus`:
-   - When `newStatus === 'Checked In'`: send `{ status: 'Checked In', custom_clinical_status: 'Waiting', custom_check_in_timestamp: new Date().toISOString() }`.
+   - When `newStatus === 'Checked In'`: send `{ status: 'Checked In', custom_clinical_status: 'Waiting', custom_check_in_timestamp: formatClinicDateTime() }`. **CRITICAL**: MariaDB `DATETIME` rejects ISO-8601 strings (causing MySQL error 1292). Must strictly be `YYYY-MM-DD HH:mm:ss` anchored to `Africa/Cairo`.
    - When `newStatus === 'In Examination'`: send `{ status: 'Checked In', custom_clinical_status: 'In Examination' }`.
    - When `newStatus === 'Closed'`: send `{ status: 'Closed', custom_clinical_status: 'Completed' }`.
    - When `newStatus === 'No-Show'`: send `{ status: 'No Show', custom_clinical_status: null }`.

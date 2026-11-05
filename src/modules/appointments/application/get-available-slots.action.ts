@@ -11,6 +11,7 @@ import { formatWorkingWindows } from '../domain/schedule-formatter';
 import { getCatalogItems, getPractitionerOverrides } from '@/modules/catalog/service';
 import { getClinicToday, getClinicNowMinutes } from '@/lib/timezone';
 import { getDoctorCustomizationsFromCache } from '@/modules/catalog/infrastructure/redis-catalog.repo';
+import { APPOINTMENTS_CONFIG } from '@/config/appointments';
 
 const GetSlotsInputSchema = z
   .object({
@@ -40,7 +41,7 @@ export async function getAvailableSlots(rawInput: unknown): Promise<GetAvailable
   const appointmentDate = input.appointmentDate || input.date!;
 
   // 1. Resolve duration
-  let durationMinutes = input.durationMinutes || 30;
+  let durationMinutes = input.durationMinutes || APPOINTMENTS_CONFIG.defaults.durationMinutes;
 
   if (input.catalogItemId) {
     const catalog = await getCatalogItems();

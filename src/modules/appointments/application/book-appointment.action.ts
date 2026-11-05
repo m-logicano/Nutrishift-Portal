@@ -28,6 +28,7 @@ import { getNotificationQueue, getAppointmentQueue } from '@/lib/queue/client';
 import { logAudit } from '@/lib/audit/logger';
 import { SlotUnavailableError, PackageEntitlementError, CatalogError } from '@/lib/errors';
 import { getClinicDefaults } from '@/modules/admin/clinic-settings';
+import { QUEUE_CONFIG } from '@/config/queue';
 import { companyAccountingGateway } from '@/modules/billing/infrastructure/company-accounting.gateway';
 import { formatTime12h } from '@/lib/formatters/time';
 import {
@@ -171,12 +172,12 @@ export async function bookAppointment(
     );
   }
 
-  // 6. Acquire Slot Hold (Redis NX — 90s TTL, re-entrant for current patient)
+  // 6. Acquire Slot Hold (Redis NX — configured TTL, re-entrant for current patient)
   const acquired = await acquireSlotHold(
     input.practitionerId,
     appointmentDate,
     slotStartTime,
-    90,
+    QUEUE_CONFIG.redisTtl.slotHoldSeconds,
     patientEmail
   );
   if (!acquired) {

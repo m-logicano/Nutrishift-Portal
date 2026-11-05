@@ -15,7 +15,7 @@ description: "Task list for feature 010-appointment-lifecycle-fix"
 
 - [X] T001 Create synchronization script `scripts/erpnext-finance/05-create-clinical-status-custom-field.js` to ensure `custom_clinical_status` (`Waiting\nIn Examination\nCompleted`) exists on `Patient Appointment`.
 - [X] T002 [P] Update domain types and schemas in `src/modules/appointments/domain/appointment.types.ts` and `src/lib/erpnext/types.ts` to include `custom_clinical_status` and `ClinicalStatus`.
-- [X] T003 [P] Add unit test suite in `test/appointment-state-guards.test.ts` validating lifecycle guards, dual-field mapping logic, and state transition invariants.
+- [X] T003 [P] Add unit test suite in `test/appointment-state-guards.test.ts` validating lifecycle guards, dual-field mapping logic, and MariaDB DATETIME regex format for ERPNext payload timestamps.
 
 ---
 
@@ -26,7 +26,7 @@ description: "Task list for feature 010-appointment-lifecycle-fix"
 **⚠️ CRITICAL**: Must complete before frontend UI wiring to prevent ERPNext schema rejections.
 
 - [X] T004 Update `getAppointmentsList` and `DeskAppointmentDocSchema` in `src/modules/admin/appointment-desk.ts` to query `custom_clinical_status` and map `In Examination` when `rec.status === 'Checked In' && rec.custom_clinical_status === 'In Examination'`.
-- [X] T005 Update `updateAppointmentStatus` in `src/modules/admin/appointment-desk.ts` to implement dual-field payload mapping: send `{ status: 'Checked In', custom_clinical_status: 'In Examination' }` when admitting to exam room, and `{ status: 'Closed', custom_clinical_status: 'Completed' }` on completion.
+- [X] T005 Update `updateAppointmentStatus` in `src/modules/admin/appointment-desk.ts` to implement dual-field payload mapping: send `{ status: 'Checked In', custom_clinical_status: 'Waiting', custom_check_in_timestamp: formatClinicDateTime() }` (strictly `YYYY-MM-DD HH:mm:ss` for MariaDB) on check-in, `{ status: 'Checked In', custom_clinical_status: 'In Examination' }` when admitting to exam room, and `{ status: 'Closed', custom_clinical_status: 'Completed' }` on completion.
 
 ---
 

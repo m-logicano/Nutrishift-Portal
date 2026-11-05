@@ -349,7 +349,8 @@ export async function updateAppointmentStatusAction(
   appointmentId: string,
   newStatus: 'Checked In' | 'In Examination' | 'Closed' | 'Cancelled' | 'No-Show' | 'Scheduled',
   positionInQueue?: number,
-  currentStatus?: string
+  currentStatus?: string,
+  clinicalStatus?: string
 ): Promise<{ success: boolean; error?: string }> {
   const staff = await requireStaff('admin', 'receptionist');
 
@@ -390,7 +391,7 @@ export async function updateAppointmentStatusAction(
     await updateAppointmentStatus(appointmentId, newStatus, {
       email: staff.email,
       role: staff.staffRole,
-    }, positionInQueue);
+    }, positionInQueue, clinicalStatus);
 
     revalidatePath('/admin/appointments');
     revalidatePath('/admin/queue');
@@ -399,9 +400,21 @@ export async function updateAppointmentStatusAction(
     return { success: true };
   } catch (err: unknown) {
     console.error('[Status Update Action Error]:', err);
+    let message = 'فشل تحديث حالة الموعد في النظام.';
+    if (err instanceof Error) {
+      if (err.message.includes('1292') || err.message.includes('Incorrect datetime value')) {
+        message = 'خطأ في تنسيق تاريخ ووقت الحضور أثناء المزامنة مع ERPNext.';
+      } else if (err.message.includes('Value In Examination is not in options') || err.message.includes('ValidationError')) {
+        message = 'خطأ في توافق حالة الموعد مع نظام ERPNext الطبي.';
+      } else if (err.message.includes('ECONNREFUSED') || err.message.includes('ETIMEDOUT') || err.message.includes('fetch failed')) {
+        message = 'تعذر الاتصال بخادم ERPNext، يرجى التحقق من اتصال الشبكة.';
+      } else {
+        message = err.message;
+      }
+    }
     return {
       success: false,
-      error: err instanceof Error ? err.message : 'فشل تحديث حالة الموعد في النظام.',
+      error: message,
     };
   }
 }
@@ -470,11 +483,24 @@ export async function getAppointmentsListAction(filters?: AppointmentFilters): P
     const appointments = await getAppointmentsList(filters);
     return { success: true, appointments };
   } catch (err: unknown) {
-    console.error('[Get Appointments List Action Error]:', err);
+    const rawError = err instanceof Error ? err.message : String(err);
+    console.error('[Get Appointments List Action Error]:', {
+      error: rawError,
+      stack: err instanceof Error ? err.stack : undefined,
+      filters,
+    });
+
+    let userFacingMessage = 'فشل تحميل قائمة المواعيد من الخادم.';
+    if (rawError.includes('OperationalError') || rawError.includes('MySQLdb') || rawError.includes('1292')) {
+      userFacingMessage = 'خطأ في استعلام قاعدة بيانات العيادة (ERPNext MariaDB). يرجى مراجعة الدعم الفني.';
+    } else if (rawError.includes('ECONNREFUSED') || rawError.includes('fetch failed')) {
+      userFacingMessage = 'تعذر الاتصال بخادم ERPNext. تأكد من عمل الخادم وشبكة الاتصال.';
+    }
+
     return {
       success: false,
       appointments: [],
-      error: err instanceof Error ? err.message : 'فشل تحميل قائمة المواعيد.',
+      error: userFacingMessage,
     };
   }
 }
@@ -1309,6 +1335,10 @@ export async function getPatientQuickCardDataAction(input: {
         time: appointmentDoc.appointment_time || '',
         status: appointmentDoc.status || 'Scheduled',
         queueSequence: appointmentDoc.position_in_queue ?? undefined,
+        checkInTimestamp: appointmentDoc.custom_check_in_timestamp || undefined,
+        bookingCreationDateTime: appointmentDoc.creation || undefined,
+        examinationStartTime: appointmentDoc.custom_examination_start_time || undefined,
+        examinationEndTime: appointmentDoc.custom_examination_end_time || undefined,
         practitionerId: appointmentDoc.practitioner || undefined,
         practitionerName: appointmentDoc.practitioner_name || 'طبيب استشاري',
         serviceName: appointmentDoc.billing_item || 'كشف استشاري',

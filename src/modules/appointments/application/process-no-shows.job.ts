@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { erpnext } from '@/lib/erpnext/client';
 import { revalidateTag } from 'next/cache';
 import { getClinicToday } from '@/lib/timezone';
-import { canMarkNoShow } from '../domain/appointment.types';
+import { canMarkNoShow, NO_SHOW_ELIGIBLE_STATUSES } from '../domain/appointment.types';
+import { APPOINTMENTS_CONFIG } from '@/config/appointments';
 import { logAudit } from '@/lib/audit/logger';
 import { getNotificationQueue, getAppointmentQueue } from '@/lib/queue/client';
 
@@ -41,14 +42,14 @@ export async function processEndOfDayNoShows(
   // 1. Fetch unattended appointments for the date
   const filters = JSON.stringify([
     ['appointment_date', '=', date],
-    ['status', 'in', ['Scheduled', 'Checked In']],
+    ['status', 'in', [...NO_SHOW_ELIGIBLE_STATUSES]],
   ]);
 
   const candidates = await erpnext.get(
     `/api/resource/Patient Appointment` +
       `?filters=${encodeURIComponent(filters)}` +
       `&fields=["name","patient","patient_name","practitioner","appointment_date","appointment_time","status"]` +
-      `&limit_page_length=200`,
+      `&limit_page_length=${APPOINTMENTS_CONFIG.pagination.defaultBatchPageSize}`,
     z.array(CandidateAppointmentSchema),
     { revalidate: 0 }
   );
