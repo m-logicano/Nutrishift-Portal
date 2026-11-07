@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ['geoip-lite'],
+  experimental: {
+    cpus: 4,
+  },
   /* config options here */
   images: {
     remotePatterns: [
