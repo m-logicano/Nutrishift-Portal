@@ -12,6 +12,7 @@ export interface CreateInAppNotificationInput {
   id?: string;
   tenantId: string;
   recipientUserId: string;
+  broadcastId?: string | null;
   category: NotificationCategory;
   priority?: NotificationPriority;
   title: string;
@@ -46,6 +47,7 @@ class InAppNotificationRepository {
       id: String(row.id),
       tenant_id: String(row.tenant_id),
       recipient_user_id: String(row.recipient_user_id),
+      broadcast_id: row.broadcast_id ? String(row.broadcast_id) : null,
       category: row.category,
       priority: row.priority || 'normal',
       title: String(row.title),
@@ -70,6 +72,7 @@ class InAppNotificationRepository {
       id,
       tenant_id: input.tenantId,
       recipient_user_id: input.recipientUserId,
+      broadcast_id: input.broadcastId || null,
       category: input.category,
       priority: input.priority || 'normal',
       title: input.title.trim(),
@@ -85,15 +88,16 @@ class InAppNotificationRepository {
     if (pool) {
       const sql = `
         INSERT INTO in_app_notifications (
-          id, tenant_id, recipient_user_id, category, priority,
+          id, tenant_id, recipient_user_id, broadcast_id, category, priority,
           title, message, action_url, metadata_json, read_at,
           dismissed_at, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `;
       const params = [
         record.id,
         record.tenant_id,
         record.recipient_user_id,
+        record.broadcast_id ?? null,
         record.category,
         record.priority,
         record.title,
@@ -109,6 +113,71 @@ class InAppNotificationRepository {
 
     this.inMemoryStore.set(id, record);
     return record;
+  }
+
+  async createBatch(inputs: CreateInAppNotificationInput[]): Promise<InAppNotificationEntity[]> {
+    if (inputs.length === 0) return [];
+
+    const now = formatMariaDbDateTime(new Date());
+    const records: InAppNotificationEntity[] = inputs.map((input) => {
+      const id = input.id || crypto.randomUUID();
+      return InAppNotificationEntitySchema.parse({
+        id,
+        tenant_id: input.tenantId,
+        recipient_user_id: input.recipientUserId,
+        broadcast_id: input.broadcastId || null,
+        category: input.category,
+        priority: input.priority || 'normal',
+        title: input.title.trim(),
+        message: input.message.trim(),
+        action_url: input.actionUrl || null,
+        metadata_json: input.metadataJson || null,
+        read_at: null,
+        dismissed_at: null,
+        created_at: now,
+      });
+    });
+
+    const pool = getMariaDbPool();
+    if (pool) {
+      const CHUNK_SIZE = 250;
+      for (let i = 0; i < records.length; i += CHUNK_SIZE) {
+        const chunk = records.slice(i, i + CHUNK_SIZE);
+        const placeholders = chunk.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ');
+        const sql = `
+          INSERT INTO in_app_notifications (
+            id, tenant_id, recipient_user_id, broadcast_id, category, priority,
+            title, message, action_url, metadata_json, read_at,
+            dismissed_at, created_at
+          ) VALUES ${placeholders}
+        `;
+        const flatParams: (string | null)[] = [];
+        for (const rec of chunk) {
+          flatParams.push(
+            rec.id,
+            rec.tenant_id,
+            rec.recipient_user_id,
+            rec.broadcast_id ?? null,
+            rec.category,
+            rec.priority,
+            rec.title,
+            rec.message,
+            rec.action_url ?? null,
+            rec.metadata_json ? JSON.stringify(rec.metadata_json) : null,
+            rec.read_at ?? null,
+            rec.dismissed_at ?? null,
+            rec.created_at
+          );
+        }
+        await pool.execute(sql, flatParams);
+      }
+    }
+
+    for (const record of records) {
+      this.inMemoryStore.set(record.id, record);
+    }
+
+    return records;
   }
 
   async getFeed(

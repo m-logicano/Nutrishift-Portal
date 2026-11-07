@@ -6,6 +6,17 @@
 
 export type ChannelType = 'in_app' | 'email' | 'sms' | 'whatsapp' | 'push';
 
+export interface MessageAttachmentPayload {
+  filename: string;
+  mimeType: 'application/pdf' | 'image/png' | 'image/jpeg' | 'image/webp' | string;
+  /** Binary buffer or base64 encoded string */
+  content: string | Buffer;
+  /** Optional public URL if already hosted on CDN/S3 */
+  url?: string;
+  /** Optional caption for WhatsApp documents/images */
+  caption?: string;
+}
+
 export interface ChannelDispatchPayload {
   messageId: string;
   tenantId: string;
@@ -16,6 +27,7 @@ export interface ChannelDispatchPayload {
   templateKey?: string;
   templateVariables?: Record<string, string>;
   mediaUrls?: string[];
+  attachments?: MessageAttachmentPayload[];
   idempotencyKey: string;
 }
 

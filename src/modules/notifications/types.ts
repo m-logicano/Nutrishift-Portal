@@ -16,7 +16,11 @@ export interface NotificationPayload {
   channel: NotificationChannel;
   type: NotificationType;
   to: string; // Destination email, phone number (+20/966/etc.), or WhatsApp target
+  tenantId?: string;
+  recipientId?: string;
   patientId?: string;
+  correlationId?: string;
+  priority?: NotificationPriority;
   subject?: string; // Applicable for email
   body?: string; // Direct text body (optional if templateData is provided)
   templateData?: Record<string, string>;

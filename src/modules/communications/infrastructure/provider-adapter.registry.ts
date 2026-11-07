@@ -1,7 +1,7 @@
 import type {
   IChannelAdapter,
   ChannelType,
-} from '../../../../specs/017-omnichannel-notifications/contracts/channel-adapter.contract';
+} from '../domain/contracts/channel-adapter';
 
 export class ProviderAdapterRegistry {
   private adapters: Map<string, IChannelAdapter> = new Map();
@@ -48,9 +48,11 @@ export const providerAdapterRegistry = new ProviderAdapterRegistry();
 import { metaWhatsAppAdapter } from './adapters/meta-whatsapp.adapter';
 import { twilioSmsAdapter, twilioWhatsAppAdapter } from './adapters/twilio.adapter';
 import { resendEmailAdapter, customSmtpAdapter } from './adapters/email.adapter';
+import { genericHttpSmsAdapter } from './adapters/generic-http.adapter';
 
 providerAdapterRegistry.registerAdapter(metaWhatsAppAdapter);
 providerAdapterRegistry.registerAdapter(twilioSmsAdapter);
 providerAdapterRegistry.registerAdapter(twilioWhatsAppAdapter);
 providerAdapterRegistry.registerAdapter(resendEmailAdapter);
 providerAdapterRegistry.registerAdapter(customSmtpAdapter);
+providerAdapterRegistry.registerAdapter(genericHttpSmsAdapter);

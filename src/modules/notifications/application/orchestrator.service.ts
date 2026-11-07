@@ -3,7 +3,7 @@ import type {
   NotificationEvent,
   OrchestrationResult,
 } from '../../../../specs/017-omnichannel-notifications/contracts/notification-orchestrator.contract';
-import type { ICommunicationService } from '../../../../specs/017-omnichannel-notifications/contracts/communication-service.contract';
+import type { ICommunicationService } from '@/modules/communications/domain/contracts/communication-service';
 import type { ChannelType } from '../../../../specs/017-omnichannel-notifications/contracts/channel-adapter.contract';
 import { inAppFeedService } from './in-app-feed.service';
 import { userPreferenceRepo } from '../infrastructure/user-preference.repo';

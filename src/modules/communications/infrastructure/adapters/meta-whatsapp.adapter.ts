@@ -3,8 +3,13 @@ import type {
   ChannelDispatchPayload,
   ChannelDispatchResponse,
   ChannelHealthCheckResult,
-} from '../../../../../specs/017-omnichannel-notifications/contracts/channel-adapter.contract';
+} from '../../domain/contracts/channel-adapter';
 import type { MetaWhatsAppConfig } from '../../domain/provider-account.types';
+import {
+  validateAttachment,
+  uploadToMetaMedia,
+  type ValidatedAttachment,
+} from '@/lib/media/attachment-uploader';
 
 export class MetaWhatsAppAdapter implements IChannelAdapter<MetaWhatsAppConfig> {
   readonly channelType = 'whatsapp' as const;
@@ -16,7 +21,18 @@ export class MetaWhatsAppAdapter implements IChannelAdapter<MetaWhatsAppConfig> 
   ): Promise<ChannelDispatchResponse> {
     const url = `https://graph.facebook.com/${config.apiVersion}/${config.phoneNumberId}/messages`;
 
-    // Construct request body (either template-based or direct text)
+    // Process primary attachment if provided
+    let primaryAttachment: ValidatedAttachment | null = null;
+    let uploadedMediaId: string | null = null;
+
+    if (payload.attachments && payload.attachments.length > 0) {
+      primaryAttachment = validateAttachment(payload.attachments[0], 'whatsapp');
+      if (primaryAttachment.buffer && primaryAttachment.buffer.length > 0) {
+        uploadedMediaId = await uploadToMetaMedia(config, primaryAttachment);
+      }
+    }
+
+    // Construct request body (template-based, document/media, or direct text)
     const requestBody: Record<string, unknown> = {
       messaging_product: 'whatsapp',
       recipient_type: 'individual',
@@ -25,21 +41,64 @@ export class MetaWhatsAppAdapter implements IChannelAdapter<MetaWhatsAppConfig> 
 
     if (payload.templateKey) {
       requestBody.type = 'template';
+      const components: Array<Record<string, unknown>> = [];
+
+      // If attachment exists, attach as template header component
+      if (primaryAttachment) {
+        const isDoc = primaryAttachment.mimeType === 'application/pdf';
+        const mediaObj = uploadedMediaId
+          ? { id: uploadedMediaId, ...(isDoc ? { filename: primaryAttachment.filename } : {}) }
+          : { link: primaryAttachment.url, ...(isDoc ? { filename: primaryAttachment.filename } : {}) };
+
+        components.push({
+          type: 'header',
+          parameters: [
+            {
+              type: isDoc ? 'document' : 'image',
+              [isDoc ? 'document' : 'image']: mediaObj,
+            },
+          ],
+        });
+      }
+
+      if (payload.templateVariables) {
+        components.push({
+          type: 'body',
+          parameters: Object.entries(payload.templateVariables).map(([, val]) => ({
+            type: 'text',
+            text: String(val),
+          })),
+        });
+      }
+
       requestBody.template = {
         name: payload.templateKey,
         language: { code: 'ar' },
-        components: payload.templateVariables
-          ? [
-              {
-                type: 'body',
-                parameters: Object.entries(payload.templateVariables).map(([, val]) => ({
-                  type: 'text',
-                  text: String(val),
-                })),
-              },
-            ]
-          : [],
+        components,
       };
+    } else if (primaryAttachment) {
+      // Document or Media message
+      const isDoc = primaryAttachment.mimeType === 'application/pdf';
+      const mediaKey = isDoc ? 'document' : 'image';
+      requestBody.type = mediaKey;
+
+      const mediaPayload: Record<string, unknown> = {};
+      if (uploadedMediaId) {
+        mediaPayload.id = uploadedMediaId;
+      } else if (primaryAttachment.url) {
+        mediaPayload.link = primaryAttachment.url;
+      }
+
+      if (isDoc) {
+        mediaPayload.filename = primaryAttachment.filename;
+      }
+
+      const captionText = primaryAttachment.caption || payload.body;
+      if (captionText) {
+        mediaPayload.caption = captionText;
+      }
+
+      requestBody[mediaKey] = mediaPayload;
     } else {
       requestBody.type = 'text';
       requestBody.text = { preview_url: false, body: payload.body };

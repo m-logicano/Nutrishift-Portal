@@ -1,15 +1,17 @@
 import crypto from 'node:crypto';
+import * as Sentry from '@sentry/nextjs';
 import type {
   ICommunicationService,
   SendMessageRequest,
   SendMessageResponse,
   CreateCampaignRequest,
   CampaignSummaryResponse,
-} from '../../../../specs/017-omnichannel-notifications/contracts/communication-service.contract';
-import type { ChannelDispatchPayload } from '../../../../specs/017-omnichannel-notifications/contracts/channel-adapter.contract';
+} from '../domain/contracts/communication-service';
+import type { ChannelDispatchPayload } from '../domain/contracts/channel-adapter';
 import { providerVaultService } from './provider-vault.service';
 import { providerAdapterRegistry } from '../infrastructure/provider-adapter.registry';
 import { communicationMessageRepo } from '../infrastructure/communication-message.repo';
+import { resolveEscalationPolicy, type CommunicationChannel } from '@/config/communications';
 
 export class CommunicationService implements ICommunicationService {
   /**
@@ -19,17 +21,19 @@ export class CommunicationService implements ICommunicationService {
   async sendMessage(request: SendMessageRequest): Promise<SendMessageResponse> {
     const messageId = crypto.randomUUID();
 
-    // 1. Hierarchical account resolution: Doctor BYOK -> Clinic Tenant -> Platform Default
+    // 1. Hierarchical account resolution: Doctor BYOK -> Branch -> Clinic Tenant -> Platform Default
     const resolved = await providerVaultService.resolveAccount({
       channel: request.channel,
       tenantId: request.tenantId,
+      branchId: request.branchId,
       userId: request.authorUserId,
     });
 
-    // 2. Audit log entry: record message intention
+    // 2. Audit log entry: record message intention with fallback reason if escalated
     await communicationMessageRepo.create({
       id: messageId,
       tenantId: request.tenantId,
+      branchId: request.branchId || null,
       correlationId: request.correlationId || null,
       sourceModule: request.sourceModule,
       recipientId: request.recipientId,
@@ -37,7 +41,9 @@ export class CommunicationService implements ICommunicationService {
       providerAccountId: resolved.accountId,
       providerType: resolved.providerType,
       destination: request.destination,
+      body: request.body || null,
       status: 'queued',
+      errorMessage: request.fallbackReason ? `[FALLBACK] ${request.fallbackReason}` : null,
     });
 
     // 3. Resolve adapter from registry
@@ -56,6 +62,7 @@ export class CommunicationService implements ICommunicationService {
       templateKey: request.templateKey,
       templateVariables: request.templateVariables,
       mediaUrls: request.mediaUrls,
+      attachments: request.attachments,
       idempotencyKey: request.idempotencyKey || `idem-${messageId}`,
     };
 
@@ -79,9 +86,11 @@ export class CommunicationService implements ICommunicationService {
         providerType: resolved.providerType,
         providerAccountId: resolved.accountId,
         dispatchedAt: dispatchResult.dispatchedAt,
+        isFallback: request.isFallbackAttempt ?? false,
+        fallbackFromMessageId: request.fallbackFromMessageId,
       };
     } catch (err) {
-      // Fail Loud: Log error to audit trail and rethrow for caller/queue retry
+      // Fail Loud: Log error to audit trail
       const errMsg = (err as Error).message;
       await communicationMessageRepo.updateStatus(messageId, {
         status: 'failed',
@@ -89,6 +98,63 @@ export class CommunicationService implements ICommunicationService {
         errorMessage: errMsg,
       });
 
+      // 6. Rule-Governed Non-Silent Fallback Matrix (Priority 5)
+      const allowFallback = request.allowFallback !== false && !request.isFallbackAttempt;
+      const escalationPolicy = allowFallback
+        ? resolveEscalationPolicy(
+            request.channel as CommunicationChannel,
+            request.sourceModule,
+            request.priority ?? 5
+          )
+        : null;
+
+      if (escalationPolicy) {
+        // Trigger Sentry Alert on Escalation
+        Sentry.captureMessage(
+          `[Communications Fallback] Primary channel "${request.channel}" failed for tenant "${request.tenantId}". Escalating to "${escalationPolicy.fallbackChannel}".`,
+          {
+            level: 'warning',
+            tags: {
+              subsystem: 'communications',
+              policy: escalationPolicy.id,
+              primaryChannel: request.channel,
+              fallbackChannel: escalationPolicy.fallbackChannel,
+              tenantId: request.tenantId,
+              sourceModule: request.sourceModule,
+            },
+            extra: {
+              primaryMessageId: messageId,
+              destination: request.destination,
+              primaryError: errMsg,
+            },
+          }
+        );
+
+        // Execute secondary dispatch with correlation linking
+        const fallbackRequest: SendMessageRequest = {
+          ...request,
+          channel: escalationPolicy.fallbackChannel,
+          correlationId: request.correlationId || messageId,
+          idempotencyKey: `fallback-${messageId}`,
+          // Strip HSM template or binary attachment if migrating to SMS
+          ...(escalationPolicy.fallbackChannel === 'sms'
+            ? { templateKey: undefined, templateVariables: undefined, attachments: undefined }
+            : {}),
+          isFallbackAttempt: true,
+          fallbackFromMessageId: messageId,
+          fallbackReason: `Primary channel "${request.channel}" failed: ${errMsg}`,
+        };
+
+        const fallbackResult = await this.sendMessage(fallbackRequest);
+
+        return {
+          ...fallbackResult,
+          isFallback: true,
+          fallbackFromMessageId: messageId,
+        };
+      }
+
+      // No policy applies or fallback forbidden: throw loudly with full context
       throw new Error(
         `Communication Dispatch Failed [${request.channel}:${resolved.providerType}] to "${request.destination}": ${errMsg}`
       );

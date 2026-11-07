@@ -2,7 +2,7 @@ import { Worker, type Job } from 'bullmq';
 import { queueConnection, getCommDlq } from '@/lib/queue/client';
 import { COMMUNICATION_QUEUES } from '@/config/communications';
 import { communicationService } from '../application/communication.service';
-import type { SendMessageRequest } from '../../../../specs/017-omnichannel-notifications/contracts/communication-service.contract';
+import type { SendMessageRequest } from '../domain/contracts/communication-service';
 
 export function createCommunicationWorker(
   queueName: string = COMMUNICATION_QUEUES.standard,

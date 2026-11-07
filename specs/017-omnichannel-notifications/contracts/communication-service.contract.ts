@@ -4,7 +4,7 @@
  * Consumed independently by Campaigns, Direct Messaging/Chat, Billing, Auth, and Notifications.
  */
 
-import type { ChannelType } from './channel-adapter.contract';
+import type { ChannelType, MessageAttachmentPayload } from './channel-adapter.contract';
 
 export interface SendMessageRequest {
   tenantId: string;
@@ -22,8 +22,17 @@ export interface SendMessageRequest {
   templateKey?: string;
   templateVariables?: Record<string, string>;
   mediaUrls?: string[];
+  attachments?: MessageAttachmentPayload[];
   priority?: 1 | 5 | 10; // 1 = Immediate/High, 5 = Standard, 10 = Low/Batch
   idempotencyKey?: string;
+  /** Whether to allow rule-governed escalation fallback if primary channel fails. Defaults to true. */
+  allowFallback?: boolean;
+  /** Internal flag preventing infinite recursion in fallback matrix */
+  isFallbackAttempt?: boolean;
+  /** Originating failed message ID if this is an escalated attempt */
+  fallbackFromMessageId?: string;
+  /** Explanation reason for fallback trigger */
+  fallbackReason?: string;
 }
 
 export interface SendMessageResponse {
@@ -33,6 +42,10 @@ export interface SendMessageResponse {
   providerType: string;
   providerAccountId: string;
   dispatchedAt: Date;
+  /** Indicates whether this delivery was fulfilled via an escalation fallback channel */
+  isFallback?: boolean;
+  /** Originating failed message ID if this was fulfilled via fallback */
+  fallbackFromMessageId?: string;
 }
 
 export interface CreateCampaignRequest {

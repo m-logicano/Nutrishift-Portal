@@ -1,14 +1,16 @@
 'use client';
 
 import React, { useState } from 'react';
-import { X, Send, Megaphone, MessageSquare, Mail, Smartphone } from 'lucide-react';
+import { X, Send, Megaphone, MessageSquare, Mail, Smartphone, FileText, Sparkles } from 'lucide-react';
 import { createAndScheduleCampaignAction } from '@/actions/campaigns';
+import type { WhatsAppHsmTemplate } from '@/modules/communications/domain/whatsapp-template.types';
 
 interface CampaignComposerModalProps {
   isOpen: boolean;
   onClose: () => void;
   tenantId: string;
   onCreated?: (campaignId: string) => void;
+  availableTemplates?: WhatsAppHsmTemplate[];
 }
 
 export const CampaignComposerModal: React.FC<CampaignComposerModalProps> = ({
@@ -16,15 +18,48 @@ export const CampaignComposerModal: React.FC<CampaignComposerModalProps> = ({
   onClose,
   tenantId,
   onCreated,
+  availableTemplates = [],
 }) => {
   const [name, setName] = useState('');
   const [channel, setChannel] = useState<'whatsapp' | 'sms' | 'email'>('whatsapp');
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>(
+    availableTemplates[0]?.id || ''
+  );
+  const [templateVariables, setTemplateVariables] = useState<Record<string, string>>({});
   const [body, setBody] = useState('');
   const [recipientsText, setRecipientsText] = useState('+201000000001, +201000000002');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   if (!isOpen) return null;
+
+  const currentTemplate = availableTemplates.find((t) => t.id === selectedTemplateId);
+
+  const handleTemplateChange = (templateId: string) => {
+    setSelectedTemplateId(templateId);
+    const tmpl = availableTemplates.find((t) => t.id === templateId);
+    if (tmpl) {
+      setBody(tmpl.bodyText);
+      const initialVars: Record<string, string> = {};
+      for (const v of tmpl.extractedVariables) {
+        initialVars[v] = '';
+      }
+      setTemplateVariables(initialVars);
+    }
+  };
+
+  const handleVariableChange = (key: string, value: string) => {
+    const updated = { ...templateVariables, [key]: value };
+    setTemplateVariables(updated);
+
+    if (currentTemplate) {
+      let interpolated = currentTemplate.bodyText;
+      for (const [k, v] of Object.entries(updated)) {
+        interpolated = interpolated.replace(new RegExp(`\\{\\{${k}\\}\\}`, 'g'), v || `{{${k}}}`);
+      }
+      setBody(interpolated);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,7 +80,7 @@ export const CampaignComposerModal: React.FC<CampaignComposerModalProps> = ({
         tenantId,
         name,
         channel,
-        templateId: 'tpl_default',
+        templateId: selectedTemplateId || 'tpl_custom',
         messageBody: body,
         recipients: recipientList,
       });
@@ -63,7 +98,7 @@ export const CampaignComposerModal: React.FC<CampaignComposerModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="w-full max-w-xl bg-background rounded-2xl shadow-2xl border border-border p-6 animate-in zoom-in-95 duration-200">
+      <div className="w-full max-w-xl bg-background rounded-2xl shadow-2xl border border-border p-6 animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between pb-4 border-b border-border">
           <div className="flex items-center gap-2">
             <Megaphone className="w-5 h-5 text-primary" />
@@ -126,6 +161,52 @@ export const CampaignComposerModal: React.FC<CampaignComposerModalProps> = ({
             </div>
           </div>
 
+          {channel === 'whatsapp' && availableTemplates.length > 0 && (
+            <div className="p-3.5 rounded-xl border border-border bg-muted/30 space-y-3">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                <FileText className="w-4 h-4 text-primary" />
+                <span>قوالب واتساب المعتمدة من ميتا (Meta HSM)</span>
+              </div>
+
+              <select
+                value={selectedTemplateId}
+                onChange={(e) => handleTemplateChange(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm font-medium"
+              >
+                {availableTemplates.map((tmpl) => (
+                  <option key={tmpl.id} value={tmpl.id}>
+                    {tmpl.name} ({tmpl.category} - {tmpl.language.toUpperCase()})
+                  </option>
+                ))}
+              </select>
+
+              {currentTemplate && currentTemplate.extractedVariables.length > 0 && (
+                <div className="space-y-2 pt-2 border-t border-border">
+                  <div className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                    <span>متغيرات القالب الديناميكية:</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {currentTemplate.extractedVariables.map((v) => (
+                      <div key={v}>
+                        <label className="text-[11px] font-medium text-muted-foreground block mb-0.5">
+                          متغير {`{{${v}}}`}
+                        </label>
+                        <input
+                          type="text"
+                          value={templateVariables[v] || ''}
+                          onChange={(e) => handleVariableChange(v, e.target.value)}
+                          placeholder={`قيمة المتغير {{${v}}}`}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-border bg-background text-xs"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           <div>
             <label className="text-xs font-semibold text-muted-foreground block mb-1">
               أرقام / عناوين المستلمين (مفصولة بفواصل)
@@ -140,7 +221,9 @@ export const CampaignComposerModal: React.FC<CampaignComposerModalProps> = ({
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-muted-foreground block mb-1">نص الرسالة</label>
+            <label className="text-xs font-semibold text-muted-foreground block mb-1">
+              {channel === 'whatsapp' && currentTemplate ? 'معاينة نص الرسالة' : 'نص الرسالة'}
+            </label>
             <textarea
               rows={4}
               required

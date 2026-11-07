@@ -184,11 +184,11 @@
 
 **Purpose**: Automate discovery, schema validation, and dynamic variable mapping for approved Meta WhatsApp Business templates directly from Meta Graph API.
 
-- [ ] T060 [P] Create WhatsApp HSM template domain models and Zod validation schemas in `src/modules/communications/domain/whatsapp-template.types.ts`
-- [ ] T061 Implement `WhatsAppTemplateService` with Meta Graph API client, Redis caching (1h TTL), and variable extractor in `src/modules/communications/application/whatsapp-template.service.ts`
-- [ ] T062 Create `getWhatsAppTemplatesAction` server action with BYOK account decryption in `src/actions/campaigns.ts`
-- [ ] T063 Enhance `CampaignComposerModal.tsx` to dynamically render approved template dropdown, message preview, and variable parameter inputs
-- [ ] T064 [P] Add unit tests for template parsing, variable extraction, and cache invalidation in `test/modules/communications/whatsapp-template.test.ts`
+- [X] T060 [P] Create WhatsApp HSM template domain models and Zod validation schemas in `src/modules/communications/domain/whatsapp-template.types.ts`
+- [X] T061 Implement `WhatsAppTemplateService` with Meta Graph API client, Redis caching (1h TTL), and variable extractor in `src/modules/communications/application/whatsapp-template.service.ts`
+- [X] T062 Create `getWhatsAppTemplatesAction` server action with BYOK account decryption in `src/actions/campaigns.ts`
+- [X] T063 Enhance `CampaignComposerModal.tsx` to dynamically render approved template dropdown, message preview, and variable parameter inputs
+- [X] T064 [P] Add unit tests for template parsing, variable extraction, and cache invalidation in `test/modules/communications/whatsapp-template.test.ts`
 
 ---
 
@@ -196,12 +196,12 @@
 
 **Purpose**: Real-time conversational messaging console for clinic doctors and receptionists to view incoming patient replies and dispatch replies.
 
-- [ ] T065 [P] Create conversational chat contracts and types in `specs/017-omnichannel-notifications/contracts/chat-service.contract.ts`
-- [ ] T066 Enhance inbound webhooks to publish `COMMUNICATION_INBOUND_RECEIVED` to `notificationSseBroker` in `src/app/api/webhooks/communications/[provider]/route.ts`
-- [ ] T067 Implement conversational chat server actions (`getConversationsAction`, `getConversationThreadAction`, `sendChatMessageAction`) in `src/actions/communications.ts`
-- [ ] T068 [P] Build reusable `ChatConversationList.tsx` and `ChatMessageThread.tsx` components in `src/components/communications/`
-- [ ] T069 Build `DoctorPatientChatView.tsx` and register App Router nested route in `src/app/(dashboard)/admin/communications/chat/page.tsx`
-- [ ] T070 [P] Add unit and component integration tests for conversational threading and incoming webhook dispatch in `test/modules/communications/chat-view.test.ts`
+- [X] T065 [P] Create conversational chat contracts and types in `specs/017-omnichannel-notifications/contracts/chat-service.contract.ts`
+- [X] T066 Enhance inbound webhooks to publish `COMMUNICATION_INBOUND_RECEIVED` to `notificationSseBroker` in `src/app/api/webhooks/communications/[provider]/route.ts`
+- [X] T067 Implement conversational chat server actions (`getConversationsAction`, `getConversationThreadAction`, `sendChatMessageAction`) in `src/actions/communications.ts`
+- [X] T068 [P] Build reusable `ChatConversationList.tsx` and `ChatMessageThread.tsx` components in `src/components/communications/`
+- [X] T069 Build `DoctorPatientChatView.tsx` and register App Router nested route in `src/app/(dashboard)/admin/communications/chat/page.tsx`
+- [X] T070 [P] Add unit and component integration tests for conversational threading and incoming webhook dispatch in `test/modules/communications/chat-view.test.ts`
 
 ---
 
@@ -209,10 +209,10 @@
 
 **Purpose**: Support binary document attachments (personalized diet meal plan PDFs, lab scan summaries, billing receipts) across WhatsApp and Email.
 
-- [ ] T071 [P] Implement `attachment-uploader.ts` with strict MIME and size validation in `src/lib/media/attachment-uploader.ts`
-- [ ] T072 Update `meta-whatsapp.adapter.ts` to support document/media binary uploads and dispatch
-- [ ] T073 Update `email.adapter.ts` to support base64 buffer attachments in Resend and SMTP transports
-- [ ] T074 [P] Add integration tests verifying attachment validation, Base64 conversion, and mock vendor upload in `test/modules/communications/media-attachment.test.ts`
+- [X] T071 [P] Implement `attachment-uploader.ts` with strict MIME and size validation in `src/lib/media/attachment-uploader.ts`
+- [X] T072 Update `meta-whatsapp.adapter.ts` to support document/media binary uploads and dispatch
+- [X] T073 Update `email.adapter.ts` to support base64 buffer attachments in Resend and SMTP transports
+- [X] T074 [P] Add integration tests verifying attachment validation, Base64 conversion, and mock vendor upload in `test/modules/communications/media-attachment.test.ts`
 
 ---
 
@@ -220,10 +220,10 @@
 
 **Purpose**: Pre-authorized, policy-governed channel escalation chains (e.g. WhatsApp ➔ SMS after timeout) with full audit logging and Sentry alerts.
 
-- [ ] T075 [P] Define `ESCALATION_POLICIES` and schema validation in `src/config/communications.ts`
-- [ ] T076 Implement fallback dispatcher in `src/modules/communications/application/communication.service.ts` with explicit `fallback_reason` audit logging
-- [ ] T077 [P] Create integration test verifying that primary failure is preserved, secondary dispatch occurs, and Sentry alert fires in `test/modules/communications/fallback-matrix.test.ts`
-- [ ] T078 Run full verification gate: `pnpm lint && pnpm type-check && pnpm test && pnpm build`
+- [X] T075 [P] Define `ESCALATION_POLICIES` and schema validation in `src/config/communications.ts`
+- [X] T076 Implement fallback dispatcher in `src/modules/communications/application/communication.service.ts` with explicit `fallback_reason` audit logging
+- [X] T077 [P] Create integration test verifying that primary failure is preserved, secondary dispatch occurs, and Sentry alert fires in `test/modules/communications/fallback-matrix.test.ts`
+- [X] T078 Run full verification gate: `pnpm lint && pnpm type-check && pnpm test && pnpm build`
 
 
 ---

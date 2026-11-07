@@ -13,6 +13,14 @@ An independent, enterprise-grade multi-channel delivery engine for Nutrishift Po
 - **Supported Channels**: WhatsApp (Meta Cloud API, Twilio), SMS (Twilio, Infobip, Unifonic), Email (Resend, Custom SMTP), Web Push.
 - **Fail Loud & DLQ**: Deliveries retry exponentially with BullMQ; exhausted jobs land in Dead Letter Queue with Sentry alerting.
 
+## Console Navigation & Views (`/admin/communications`)
+
+The Communications Hub is exposed under the admin console with dedicated sub-routes:
+- `/admin/communications/chat`: Live Omnichannel Chat Center (unified WhatsApp/SMS/Email inbox).
+- `/admin/communications/campaigns`: Outbound Marketing & Broadcast Campaigns ledger.
+- `/admin/communications/logs`: Real-time Delivery Audit & Webhook Logs.
+- `/admin/communications/providers`: BYOK Provider Credential Vault & Health Diagnostics.
+
 ## Usage
 
 ```typescript

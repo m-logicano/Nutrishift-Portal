@@ -3,7 +3,7 @@ import type {
   ChannelDispatchPayload,
   ChannelDispatchResponse,
   ChannelHealthCheckResult,
-} from '../../../../../specs/017-omnichannel-notifications/contracts/channel-adapter.contract';
+} from '../../domain/contracts/channel-adapter';
 import type { TwilioConfig } from '../../domain/provider-account.types';
 
 abstract class BaseTwilioAdapter {

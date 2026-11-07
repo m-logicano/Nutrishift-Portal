@@ -25,4 +25,16 @@ export interface InAppFeedSummaryDTO {
 export type InAppStreamEvent =
   | { type: 'NOTIFICATION_RECEIVED'; data: InAppNotificationDTO }
   | { type: 'UNREAD_COUNT_CHANGED'; count: number }
-  | { type: 'HEARTBEAT'; timestamp: number };
+  | { type: 'HEARTBEAT'; timestamp: number }
+  | {
+      type: 'COMMUNICATION_INBOUND_RECEIVED';
+      data: {
+        id: string;
+        patientId: string;
+        patientName?: string;
+        senderPhone: string;
+        channel: 'whatsapp' | 'sms';
+        body: string;
+        timestamp: string;
+      };
+    };

@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { providerAccountRepo } from '@/modules/communications/infrastructure/provider-account.repo';
 import { communicationMessageRepo } from '@/modules/communications/infrastructure/communication-message.repo';
 import { communicationService } from '@/modules/communications/application/communication.service';
+import { notificationPayloadToSendRequest } from '@/lib/queue/workers';
+import type { NotificationPayload } from '@/modules/notifications/types';
 
 const TEST_VAULT_KEY = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 
@@ -102,5 +104,73 @@ describe('Standalone CommunicationService Integration', () => {
     } finally {
       globalThis.fetch = originalFetch;
     }
+  });
+
+  it('processes NotificationPayload from BullMQ worker through communicationService.sendMessage', async () => {
+    // Setup platform default provider
+    await providerAccountRepo.saveAccount({
+      tenantId: null,
+      channel: 'email',
+      providerType: 'smtp',
+      accountName: 'Platform SMTP',
+      senderIdentity: 'no-reply@nutrishift.com',
+      unencryptedConfig: {
+        host: 'smtp.nutrishift.com',
+        port: 587,
+        secure: true,
+        auth: { user: 'user', pass: 'pass' },
+        fromEmail: 'no-reply@nutrishift.com',
+        fromName: 'Nutrishift',
+      },
+      isDefault: true,
+    });
+
+    const payload: NotificationPayload = {
+      type: 'appointment_reminder',
+      channel: 'email',
+      to: 'patient@example.com',
+      recipientId: 'pat_bullmq_1',
+      correlationId: 'job_12345',
+    };
+
+    const request = notificationPayloadToSendRequest(
+      payload,
+      'Your Appointment is Confirmed',
+      'Please arrive 10 minutes early.'
+    );
+
+    const result = await communicationService.sendMessage(request);
+
+    expect(result.status).toBe('dispatched');
+    expect(result.channel).toBe('email');
+    expect(result.providerType).toBe('smtp');
+
+    const audit = await communicationMessageRepo.findByCorrelationId('job_12345');
+    expect(audit.length).toBe(1);
+    expect(audit[0].recipient_id).toBe('pat_bullmq_1');
+    expect(audit[0].status).toBe('dispatched');
+    expect(audit[0].body).toBe('Please arrive 10 minutes early.');
+    expect(audit[0].error_message).toBeNull();
+  });
+
+  it('verifies communicationMessageRepo.create writes to body and keeps error_message null on success', async () => {
+    const record = await communicationMessageRepo.create({
+      tenantId: 'nutrishift',
+      sourceModule: 'marketing',
+      recipientId: 'pat_test_999',
+      channel: 'sms',
+      providerType: 'twilio_sms',
+      destination: '+201011112222',
+      body: 'Your nutrition tip for today is ready!',
+      status: 'dispatched',
+    });
+
+    expect(record.body).toBe('Your nutrition tip for today is ready!');
+    expect(record.error_message).toBeNull();
+
+    const fetched = await communicationMessageRepo.findById(record.id);
+    expect(fetched).not.toBeNull();
+    expect(fetched?.body).toBe('Your nutrition tip for today is ready!');
+    expect(fetched?.error_message).toBeNull();
   });
 });

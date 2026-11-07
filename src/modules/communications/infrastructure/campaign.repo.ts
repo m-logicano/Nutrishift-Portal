@@ -92,6 +92,22 @@ class CampaignRepository {
     return record;
   }
 
+  async listCampaigns(tenantId: string): Promise<CommunicationCampaignEntity[]> {
+    const pool = getMariaDbPool();
+    if (pool) {
+      const sql = `
+        SELECT * FROM communication_campaigns 
+        WHERE tenant_id = ? 
+        ORDER BY created_at DESC
+      `;
+      const [rows] = await pool.query<RowDataPacket[]>(sql, [tenantId]);
+      return rows.map((r) => this.mapRowToCampaign(r as Record<string, unknown>));
+    }
+    return Array.from(this.campaigns.values())
+      .filter((c) => c.tenant_id === tenantId)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  }
+
   async addRecipients(
     campaignId: string,
     targets: Array<{ recipientId: string; destination: string }>

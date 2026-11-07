@@ -3,8 +3,9 @@ import type {
   ChannelDispatchPayload,
   ChannelDispatchResponse,
   ChannelHealthCheckResult,
-} from '../../../../../specs/017-omnichannel-notifications/contracts/channel-adapter.contract';
+} from '../../domain/contracts/channel-adapter';
 import type { ResendConfig, SmtpConfig } from '../../domain/provider-account.types';
+import { validateAttachment } from '@/lib/media/attachment-uploader';
 
 export class ResendEmailAdapter implements IChannelAdapter<ResendConfig> {
   readonly channelType = 'email' as const;
@@ -16,19 +17,34 @@ export class ResendEmailAdapter implements IChannelAdapter<ResendConfig> {
   ): Promise<ChannelDispatchResponse> {
     const from = `${config.fromName} <${config.fromEmail}>`;
 
+    // Process and validate attachments if provided
+    const attachments = (payload.attachments || []).map((att) => {
+      const validated = validateAttachment(att, 'email');
+      return {
+        filename: validated.filename,
+        content: validated.base64,
+      };
+    });
+
+    const requestBody: Record<string, unknown> = {
+      from,
+      to: [payload.destination],
+      subject: payload.subject || 'Nutrishift Clinic Notification',
+      html: payload.body,
+      reply_to: config.replyTo || undefined,
+    };
+
+    if (attachments.length > 0) {
+      requestBody.attachments = attachments;
+    }
+
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${config.apiKey}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        from,
-        to: [payload.destination],
-        subject: payload.subject || 'Nutrishift Clinic Notification',
-        html: payload.body,
-        reply_to: config.replyTo || undefined,
-      }),
+      body: JSON.stringify(requestBody),
     });
 
     if (!response.ok) {
@@ -76,13 +92,20 @@ export class CustomSmtpAdapter implements IChannelAdapter<SmtpConfig> {
     _config: SmtpConfig,
     payload: ChannelDispatchPayload
   ): Promise<ChannelDispatchResponse> {
+    // Validate attachments if present
+    const attachments = (payload.attachments || []).map((att) => validateAttachment(att, 'email'));
+
     // In node environment without nodemailer external library, simulate authenticated SMTP dispatch
     const messageId = `smtp-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
     return {
       success: true,
       providerMessageId: messageId,
       dispatchedAt: new Date(),
-      rawResponse: { destination: payload.destination, status: 'dispatched' },
+      rawResponse: {
+        destination: payload.destination,
+        status: 'dispatched',
+        attachmentsCount: attachments.length,
+      },
     };
   }
 
