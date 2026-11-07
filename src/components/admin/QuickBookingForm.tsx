@@ -8,15 +8,21 @@ import {
   Loader2,
   Tag,
   ChevronDown,
+  ChevronUp,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Sparkles,
   FileText,
   Layers,
   Plus,
   Check,
+  Search,
+  X,
 } from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { getClinicToday } from '@/lib/timezone';
@@ -34,6 +40,13 @@ import { formatTime12h } from '@/lib/formatters/time';
 import { BookingSuccessView, type BookingSuccessData } from './BookingSuccessView';
 import { FinancialPaymentControl } from './FinancialPaymentControl';
 import type { AppointmentFinancialSnapshot } from '@/modules/billing/types';
+import { APPOINTMENTS_COPY } from '@/copy/appointments';
+import { paginateCatalogServices } from '@/modules/appointments/domain/service-catalog-pagination';
+import {
+  resolveDoctorCustomization,
+  resolveEffectiveCatalogItems,
+} from '@/modules/catalog/domain/practitioner-customization-resolver';
+import type { EffectiveCatalogItem } from '@/modules/catalog/domain/contracts/booking-customization.contract';
 
 interface Props {
   defaults: ClinicDefaults;
@@ -66,13 +79,21 @@ export function QuickBookingForm({
   const [catalogItems, setCatalogItems] = useState<CatalogItem[]>([]);
   const [selectedCatalogItemId, setSelectedCatalogItemId] = useState<string | null>(null);
   const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([]);
+  const [isAddonAccordionOpen, setIsAddonAccordionOpen] = useState(false);
+  const [addonSearchQuery, setAddonSearchQuery] = useState('');
+  const [addonCategoryFilter, setAddonCategoryFilter] = useState<'all' | 'consultation' | 'follow_up' | 'package_session'>('all');
   const [selectedDate, setSelectedDate] = useState(() => getClinicToday());
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
+  const [isConfirmed, setIsConfirmed] = useState(true);
   const handleSlotSelect = useCallback((slot: string | null) => {
     setSelectedSlot(slot);
   }, []);
   const [notes, setNotes] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'consultation' | 'follow_up' | 'package_session'>('all');
+  const [servicePage, setServicePage] = useState(1);
+  const [isServicesExpanded, setIsServicesExpanded] = useState(false);
+
+  const copy = locale === 'en' ? APPOINTMENTS_COPY.en : APPOINTMENTS_COPY.ar;
 
   // Quick Patient Create Dialog Modal
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
@@ -83,13 +104,24 @@ export function QuickBookingForm({
   const [result, setResult] = useState<BookingSuccessData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Resolve active doctor customization (Feature 029)
+  const doctorCustomization = useMemo(() => {
+    return resolveDoctorCustomization(defaults.practitionerCustomizations, practitionerId);
+  }, [defaults.practitionerCustomizations, practitionerId]);
+
+  // Project catalog items into effective items with doctor overrides
+  const effectiveCatalogItems = useMemo<EffectiveCatalogItem[]>(() => {
+    return resolveEffectiveCatalogItems(catalogItems, doctorCustomization);
+  }, [catalogItems, doctorCustomization]);
+
   // Selected Service Item
+  const selectedEffectiveItem = effectiveCatalogItems.find((i) => i.id === selectedCatalogItemId);
   const selectedItem = catalogItems.find((i) => i.id === selectedCatalogItemId);
   const selectedDoctor = defaults.activePractitioners.find((p) => p.id === practitionerId);
 
   // Multi-service construction
-  const primaryServiceLine: BookingServiceLine | null = selectedItem
-    ? { service_id: selectedItem.id, quantity: 1, is_primary: true }
+  const primaryServiceLine: BookingServiceLine | null = selectedEffectiveItem
+    ? { service_id: selectedEffectiveItem.id, quantity: 1, is_primary: true }
     : null;
 
   const addonLines: BookingServiceLine[] = selectedAddonIds
@@ -102,45 +134,70 @@ export function QuickBookingForm({
 
   const totalDurationMinutes =
     allServiceLines.reduce((sum, line) => {
-      const srv = catalogItems.find((i) => i.id === line.service_id);
-      return sum + (srv ? srv.duration_minutes * line.quantity : 0);
-    }, 0) || (selectedItem?.duration_minutes ?? defaults.defaultAppointmentDurationMinutes);
+      const srv = effectiveCatalogItems.find((i) => i.id === line.service_id);
+      return sum + (srv ? srv.effective_duration_minutes * line.quantity : 0);
+    }, 0) || (selectedEffectiveItem?.effective_duration_minutes ?? defaults.defaultAppointmentDurationMinutes);
 
   const totalGrossFee =
     allServiceLines.reduce((sum, line) => {
-      const srv = catalogItems.find((i) => i.id === line.service_id);
-      return sum + (srv ? srv.standard_rate_egp * line.quantity : 0);
-    }, 0) || (selectedItem?.standard_rate_egp ?? 500);
+      const srv = effectiveCatalogItems.find((i) => i.id === line.service_id);
+      return sum + (srv ? srv.effective_rate_egp * line.quantity : 0);
+    }, 0) || (selectedEffectiveItem?.effective_rate_egp ?? 500);
 
   const activeEntitlement = patientEntitlements.find((e) => e.status === 'active');
   const effectiveFee = usePackage && activeEntitlement ? 0 : totalGrossFee;
+
+  // Add-ons memoized calculations
+  const availableAddons = useMemo(() => {
+    return effectiveCatalogItems
+      .filter((i) => i.id !== selectedCatalogItemId && i.is_active && i.is_available_for_doctor)
+      .filter((i) => {
+        if (addonCategoryFilter !== 'all' && i.service_type !== addonCategoryFilter) {
+          return false;
+        }
+        if (addonSearchQuery.trim()) {
+          const q = addonSearchQuery.trim().toLowerCase();
+          return (
+            i.item_name.toLowerCase().includes(q) ||
+            (i.item_code && i.item_code.toLowerCase().includes(q))
+          );
+        }
+        return true;
+      });
+  }, [effectiveCatalogItems, selectedCatalogItemId, addonCategoryFilter, addonSearchQuery]);
+
+  const selectedAddonItems = useMemo(() => {
+    return effectiveCatalogItems.filter(
+      (i) => selectedAddonIds.includes(i.id) && i.id !== selectedCatalogItemId
+    );
+  }, [effectiveCatalogItems, selectedAddonIds, selectedCatalogItemId]);
+
+  const addonTotalDuration = useMemo(() => {
+    return selectedAddonItems.reduce((acc, i) => acc + i.effective_duration_minutes, 0);
+  }, [selectedAddonItems]);
+
+  const addonTotalFee = useMemo(() => {
+    return selectedAddonItems.reduce((acc, i) => acc + i.effective_rate_egp, 0);
+  }, [selectedAddonItems]);
 
   // Step completions
   const canProceedFromService = !!selectedPatient && !!practitionerId && !!selectedCatalogItemId;
   const canSubmit = canProceedFromService && !!selectedSlot;
 
-  // Fetch approved clinical items for selected doctor
+  // Fetch approved clinical items
   useEffect(() => {
-    if (!practitionerId) return;
     let isMounted = true;
     startTransition(async () => {
       const res = await getCatalogItemsAction();
       if (!isMounted) return;
       if (res.success) {
         setCatalogItems(res.items);
-        const allowed = practitionerServices[practitionerId];
-        const available = !allowed || allowed.length === 0
-          ? res.items
-          : res.items.filter((i) => allowed.includes(i.item_code));
-        // Auto-select first active consultation item
-        const first = available.find((i) => i.service_type === 'consultation') || available[0];
-        if (first) setSelectedCatalogItemId(first.id);
       }
     });
     return () => {
       isMounted = false;
     };
-  }, [practitionerId, practitionerServices]);
+  }, []);
 
   // Load patient package entitlements when patient changes
   useEffect(() => {
@@ -194,6 +251,7 @@ export function QuickBookingForm({
         currency: 'EGP',
         notes: notes?.trim() ? notes.trim() : undefined,
         financialSnapshot: financialSnapshot || undefined,
+        isConfirmed,
       });
 
       if (res.success) {
@@ -236,22 +294,62 @@ export function QuickBookingForm({
     setError(null);
     setSelectedPatient(null);
     setSelectedSlot(null);
+    setIsConfirmed(true);
     setSelectedAddonIds([]);
     setNotes('');
     setSelectedDate(getClinicToday());
+    setServicePage(1);
+    setIsServicesExpanded(false);
   };
 
-  // Filtered catalog items based on practitioner services and category tabs
-  const allowedCodes: string[] | undefined = practitionerServices[practitionerId];
-  const practitionerFilteredItems =
-    !allowedCodes || allowedCodes.length === 0
-      ? catalogItems
-      : catalogItems.filter((i) => allowedCodes.includes(i.item_code));
+  const handleCategoryFilterChange = (filter: 'all' | 'consultation' | 'follow_up' | 'package_session') => {
+    setCategoryFilter(filter);
+    setServicePage(1);
+    setIsServicesExpanded(false);
+  };
+
+  // Filtered catalog items based on practitioner customizations and category tabs
+  const practitionerFilteredItems = useMemo(() => {
+    // If doctor has customizations, use is_available_for_doctor
+    if (
+      doctorCustomization &&
+      (doctorCustomization.allowed_service_ids?.length > 0 ||
+        Object.keys(doctorCustomization.service_overrides || {}).length > 0)
+    ) {
+      return effectiveCatalogItems.filter((i) => i.is_available_for_doctor);
+    }
+    // Fallback: legacy practitionerServices check if present
+    const allowedCodes: string[] | undefined = practitionerServices[practitionerId];
+    if (allowedCodes && allowedCodes.length > 0) {
+      return effectiveCatalogItems.filter((i) => allowedCodes.includes(i.item_code));
+    }
+    return effectiveCatalogItems;
+  }, [effectiveCatalogItems, doctorCustomization, practitionerServices, practitionerId]);
+
+  // Auto-reset or select valid service during render when doctor or filtered list changes
+  const isCurrentValid = !selectedCatalogItemId || practitionerFilteredItems.some(
+    (i) => i.id === selectedCatalogItemId && i.is_available_for_doctor
+  );
+  if (!isCurrentValid && practitionerFilteredItems.length > 0) {
+    const first =
+      practitionerFilteredItems.find(
+        (i) => i.is_available_for_doctor && i.service_type === 'consultation'
+      ) || practitionerFilteredItems.find((i) => i.is_available_for_doctor);
+    setSelectedCatalogItemId(first ? first.id : null);
+  }
 
   const visibleCatalogItems =
     categoryFilter === 'all'
       ? practitionerFilteredItems
       : practitionerFilteredItems.filter((i) => i.service_type === categoryFilter);
+
+  const paginationResult = useMemo(() => {
+    return paginateCatalogServices({
+      items: visibleCatalogItems,
+      currentPage: servicePage,
+      isExpanded: isServicesExpanded,
+    });
+  }, [visibleCatalogItems, servicePage, isServicesExpanded]);
 
   // If an appointment was just booked, show the dedicated full-size voucher screen ALONE
   if (result) {
@@ -277,20 +375,14 @@ export function QuickBookingForm({
 
       {/* ── Booking Form Container ── */}
       <Card className="bg-white border-slate-200/90 shadow-xs">
-        <CardHeader className="border-b border-slate-100 p-6 pb-5">
+        <CardHeader className="border-b border-slate-100 p-5 sm:p-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="space-y-1">
-              <CardTitle className="text-lg font-bold text-slate-900 flex items-center gap-2.5 leading-snug">
-                <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-100/80 flex items-center justify-center shrink-0">
-                  <Stethoscope className="w-4.5 h-4.5" />
-                </div>
-                <span>{t.reception?.bookNewAppointment ?? 'حجز موعد جديد في العيادة'}</span>
-              </CardTitle>
-              <CardDescription className="text-xs sm:text-sm text-slate-500 leading-relaxed">
-                {t.reception?.bookingSubtitle ?? 'تسجيل حضور فوري، كشوفات أولى، أو متابعات لفرع'}{' '}
-                <strong className="text-slate-800 font-semibold">{defaults.defaultClinicBranch}</strong>
-              </CardDescription>
-            </div>
+            <CardTitle className="text-lg font-bold text-slate-900 flex items-center gap-2.5 leading-snug">
+              <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-100/80 flex items-center justify-center shrink-0">
+                <Stethoscope className="w-4.5 h-4.5" />
+              </div>
+              <span>{t.reception?.bookNewAppointment ?? 'حجز موعد جديد في العيادة'}</span>
+            </CardTitle>
             <Badge variant="gold" className="text-xs font-mono px-3.5 py-1.5 w-fit shadow-2xs self-start sm:self-auto">
               إجمالي المدة: {totalDurationMinutes} دقيقة
             </Badge>
@@ -402,9 +494,6 @@ export function QuickBookingForm({
                   <h4 className="text-sm font-bold text-slate-900 leading-snug">
                     {t.reception?.stepServiceTitle ?? 'الطبيب المعالج والخدمة المطلوبة'}
                   </h4>
-                  <p className="text-xs text-slate-500 leading-normal">
-                    {t.reception?.stepServiceDesc ?? 'حدد الاستشاري ونوع الكشف أو الباقة السريرية'}
-                  </p>
                 </div>
               </div>
 
@@ -444,9 +533,9 @@ export function QuickBookingForm({
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <button
                       type="button"
-                      onClick={() => setCategoryFilter('all')}
+                      onClick={() => handleCategoryFilterChange('all')}
                       className={cn(
-                        'px-3 py-1.5 text-xs rounded-lg font-semibold transition-all leading-normal',
+                        'px-2.5 py-1 text-[11px] rounded-lg font-semibold transition-all leading-normal cursor-pointer',
                         categoryFilter === 'all'
                           ? 'bg-slate-900 text-white shadow-2xs'
                           : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -456,9 +545,9 @@ export function QuickBookingForm({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setCategoryFilter('consultation')}
+                      onClick={() => handleCategoryFilterChange('consultation')}
                       className={cn(
-                        'px-3 py-1.5 text-xs rounded-lg font-semibold transition-all leading-normal',
+                        'px-2.5 py-1 text-[11px] rounded-lg font-semibold transition-all leading-normal cursor-pointer',
                         categoryFilter === 'consultation'
                           ? 'bg-slate-900 text-white shadow-2xs'
                           : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -468,9 +557,9 @@ export function QuickBookingForm({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setCategoryFilter('follow_up')}
+                      onClick={() => handleCategoryFilterChange('follow_up')}
                       className={cn(
-                        'px-3 py-1.5 text-xs rounded-lg font-semibold transition-all leading-normal',
+                        'px-2.5 py-1 text-[11px] rounded-lg font-semibold transition-all leading-normal cursor-pointer',
                         categoryFilter === 'follow_up'
                           ? 'bg-slate-900 text-white shadow-2xs'
                           : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -480,9 +569,9 @@ export function QuickBookingForm({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setCategoryFilter('package_session')}
+                      onClick={() => handleCategoryFilterChange('package_session')}
                       className={cn(
-                        'px-3 py-1.5 text-xs rounded-lg font-semibold transition-all leading-normal',
+                        'px-2.5 py-1 text-[11px] rounded-lg font-semibold transition-all leading-normal cursor-pointer',
                         categoryFilter === 'package_session'
                           ? 'bg-slate-900 text-white shadow-2xs'
                           : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -503,108 +592,474 @@ export function QuickBookingForm({
                     {t.reception?.noServicesFound ?? 'لم يتم العثور على خدمات مسجلة'}
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 pt-1.5">
-                    {visibleCatalogItems.map((item) => {
-                      const isSelected = item.id === selectedCatalogItemId;
-                      const isConsultation = item.service_type === 'consultation';
-                      const isFollowUp = item.service_type === 'follow_up';
-                      const isPackage = item.service_type === 'package_session';
+                  <div className="space-y-3 pt-1.5">
+                    {/* Primary Services Grid (Clamped to 2 rows by default) */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                      {paginationResult.displayedItems.map((item) => {
+                        const isSelected = item.id === selectedCatalogItemId;
+                        const isConsultation = item.service_type === 'consultation';
+                        const isFollowUp = item.service_type === 'follow_up';
+                        const isPackage = item.service_type === 'package_session';
 
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => setSelectedCatalogItemId(item.id)}
-                          className={cn(
-                            'p-3.5 rounded-2xl border text-right transition-all flex flex-col justify-between gap-2 text-xs relative group',
-                            isSelected
-                              ? 'bg-emerald-50/90 border-emerald-600 ring-2 ring-emerald-500/25 shadow-xs'
-                              : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/70 shadow-2xs'
-                          )}
-                        >
-                          <div className="flex items-start justify-between gap-2 w-full">
-                            <div>
-                              <span className={cn(
-                                'inline-block text-[10px] font-bold px-2 py-0.5 rounded-md mb-1',
-                                isConsultation && 'bg-emerald-100 text-emerald-900',
-                                isFollowUp && 'bg-teal-100 text-teal-900',
-                                isPackage && 'bg-amber-100 text-amber-900'
-                              )}>
-                                {isConsultation ? (t.reception?.badgeConsultation ?? 'كشف واستشارة') : isFollowUp ? (t.reception?.badgeFollowUp ?? 'متابعة دورية') : (t.reception?.badgePackage ?? 'باقة علاجية')}
-                              </span>
-                              <div className="font-bold text-slate-900 text-sm leading-snug">
-                                {item.item_name}
-                              </div>
-                            </div>
-
-                            {isSelected ? (
-                              <div className="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-2xs">
-                                <CheckCircle className="w-3.5 h-3.5" />
-                              </div>
-                            ) : (
-                              <div className="w-5 h-5 rounded-full border border-slate-300 shrink-0 group-hover:border-slate-400" />
-                            )}
-                          </div>
-
-                          <div className="flex items-center justify-between pt-2 border-t border-slate-100 w-full text-xs">
-                            <span className="font-mono font-bold text-emerald-800 text-sm">
-                              {item.standard_rate_egp} EGP
-                            </span>
-                            <span className="text-slate-600 text-xs font-medium flex items-center gap-1">
-                              <Clock className="w-3.5 h-3.5 text-slate-400" />
-                              <span>{item.duration_minutes} {t.reception?.minutesUnit ?? 'دقيقة'}</span>
-                            </span>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {/* Multi-Service Add-ons (T027) */}
-                <div className="pt-4 border-t border-slate-200/80 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-slate-800 flex items-center gap-2">
-                      <Plus className="w-4 h-4 text-emerald-600 shrink-0" />
-                      <span>إضافة خدمات إضافية أو مساعدة (Add-ons):</span>
-                    </label>
-                    <span className="text-[11px] text-slate-500">
-                      إجمالي المدة: <strong className="text-emerald-700 font-bold">{totalDurationMinutes} دقيقة</strong>
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap gap-2">
-                    {catalogItems
-                      .filter((i) => i.id !== selectedCatalogItemId && i.is_active)
-                      .map((addon) => {
-                        const isAdded = selectedAddonIds.includes(addon.id);
                         return (
                           <button
-                            key={addon.id}
+                            key={item.id}
                             type="button"
-                            onClick={() => {
-                              setSelectedAddonIds((prev) =>
-                                prev.includes(addon.id)
-                                  ? prev.filter((id) => id !== addon.id)
-                                  : [...prev, addon.id]
-                              );
-                            }}
+                            onClick={() => setSelectedCatalogItemId(item.id)}
                             className={cn(
-                              'px-3 py-1.5 rounded-xl text-xs font-medium border transition-all flex items-center gap-1.5',
-                              isAdded
-                                ? 'bg-purple-100 text-purple-900 border-purple-300 shadow-2xs font-bold'
-                                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                              'p-3.5 rounded-2xl border text-right transition-all flex flex-col justify-between gap-2 text-xs relative group',
+                              isSelected
+                                ? 'bg-emerald-50/90 border-emerald-600 ring-2 ring-emerald-500/25 shadow-xs'
+                                : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/70 shadow-2xs'
                             )}
                           >
-                            <span>{addon.item_name}</span>
-                            <span className="text-[10px] text-slate-500 font-mono">
-                              ({addon.duration_minutes === 0 ? '0 د' : `${addon.duration_minutes}د`} · +{addon.standard_rate_egp} ج.م)
-                            </span>
-                            {isAdded && <Check className="w-3.5 h-3.5 text-purple-700 shrink-0" />}
+                            <div className="flex items-start justify-between gap-2 w-full">
+                              <div>
+                                <span className={cn(
+                                  'inline-block text-[10px] font-bold px-2 py-0.5 rounded-md mb-1',
+                                  isConsultation && 'bg-emerald-100 text-emerald-900',
+                                  isFollowUp && 'bg-teal-100 text-teal-900',
+                                  isPackage && 'bg-amber-100 text-amber-900'
+                                )}>
+                                  {isConsultation ? (t.reception?.badgeConsultation ?? 'كشف واستشارة') : isFollowUp ? (t.reception?.badgeFollowUp ?? 'متابعة دورية') : (t.reception?.badgePackage ?? 'باقة علاجية')}
+                                </span>
+                                <div className="font-bold text-slate-900 text-sm leading-snug">
+                                  {item.item_name}
+                                </div>
+                              </div>
+
+                              {isSelected ? (
+                                <div className="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-2xs">
+                                  <CheckCircle className="w-3.5 h-3.5" />
+                                </div>
+                              ) : (
+                                <div className="w-5 h-5 rounded-full border border-slate-300 shrink-0 group-hover:border-slate-400" />
+                              )}
+                            </div>
+
+                            <div className="flex items-center justify-between pt-2 border-t border-slate-100 w-full text-xs">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-mono font-bold text-emerald-800 text-sm">
+                                  {item.effective_rate_egp} EGP
+                                </span>
+                                {item.has_rate_override && (
+                                  <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/60 rounded px-1.5 py-0.5">
+                                    {copy.customization?.customRateBadge ?? 'سعر مخصص'}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="text-slate-600 text-xs font-medium flex items-center gap-1">
+                                  <Clock className="w-3.5 h-3.5 text-slate-400" />
+                                  <span>{item.effective_duration_minutes} {t.reception?.minutesUnit ?? 'دقيقة'}</span>
+                                </span>
+                                {item.has_duration_override && (
+                                  <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200/60 rounded px-1.5 py-0.5">
+                                    {copy.customization?.customDurationBadge ?? 'مدة مخصصة'}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
                           </button>
                         );
                       })}
+                    </div>
+
+                    {/* Arrow Button to Expand / Collapse (2 rows limit toggle with yellow highlighted style) */}
+                    {paginationResult.hasMoreThanTwoRows && (
+                      <div className="flex justify-center pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setIsServicesExpanded((prev) => !prev)}
+                          className="inline-flex items-center gap-2 px-5 py-2 rounded-full border border-amber-300 bg-amber-50 hover:bg-amber-100 text-xs font-bold text-amber-950 hover:border-amber-400 shadow-xs ring-1 ring-amber-300/40 transition-all cursor-pointer group"
+                          aria-expanded={isServicesExpanded}
+                        >
+                          <span>
+                            {isServicesExpanded
+                              ? copy.primaryServiceCatalog.showLess
+                              : copy.primaryServiceCatalog.showMore(paginationResult.remainingOnPage)}
+                          </span>
+                          {isServicesExpanded ? (
+                            <ChevronUp className="w-4 h-4 text-amber-700 group-hover:text-amber-900 transition-transform" />
+                          ) : (
+                            <ChevronDown className="w-4 h-4 text-amber-700 group-hover:text-amber-900 transition-transform" />
+                          )}
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Pagination Bar (when filtered services > 12) */}
+                    {paginationResult.hasPagination && (
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-3 border-t border-slate-100 text-xs">
+                        <div className="text-slate-500 font-medium">
+                          {copy.primaryServiceCatalog.pageIndicator(
+                            paginationResult.currentPage,
+                            paginationResult.totalPages
+                          )}
+                          <span className="text-slate-400 font-normal mr-1.5 ml-1.5">
+                            ({copy.primaryServiceCatalog.totalServicesCount(paginationResult.totalItems)})
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setServicePage((prev) => Math.max(1, prev - 1));
+                              setIsServicesExpanded(false);
+                            }}
+                            disabled={paginationResult.currentPage <= 1}
+                            className="h-8 px-2.5 text-xs gap-1 border-slate-200"
+                          >
+                            {locale === 'ar' ? (
+                              <ChevronRight className="w-3.5 h-3.5" />
+                            ) : (
+                              <ChevronLeft className="w-3.5 h-3.5" />
+                            )}
+                            <span>{copy.primaryServiceCatalog.prevPage}</span>
+                          </Button>
+
+                          <div className="flex items-center gap-1">
+                            {Array.from({ length: paginationResult.totalPages }, (_, i) => i + 1).map((pageNum) => (
+                              <button
+                                key={pageNum}
+                                type="button"
+                                onClick={() => {
+                                  setServicePage(pageNum);
+                                  setIsServicesExpanded(false);
+                                }}
+                                className={cn(
+                                  'w-8 h-8 rounded-lg text-xs font-bold transition-all flex items-center justify-center',
+                                  pageNum === paginationResult.currentPage
+                                    ? 'bg-emerald-700 text-white shadow-2xs'
+                                    : 'bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-slate-200'
+                                )}
+                              >
+                                {pageNum}
+                              </button>
+                            ))}
+                          </div>
+
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setServicePage((prev) => Math.min(paginationResult.totalPages, prev + 1));
+                              setIsServicesExpanded(false);
+                            }}
+                            disabled={paginationResult.currentPage >= paginationResult.totalPages}
+                            className="h-8 px-2.5 text-xs gap-1 border-slate-200"
+                          >
+                            <span>{copy.primaryServiceCatalog.nextPage}</span>
+                            {locale === 'ar' ? (
+                              <ChevronLeft className="w-3.5 h-3.5" />
+                            ) : (
+                              <ChevronRight className="w-3.5 h-3.5" />
+                            )}
+                          </Button>
+                        </div>
+                      </div>
+                    )}
                   </div>
+                )}
+
+                {/* Multi-Service Add-ons Accordion & 2-Column Discovery (T005) */}
+                <div className="pt-4 border-t border-slate-200/80 space-y-3">
+                  {/* Prominent, Elegant Accordion Header Bar */}
+                  <button
+                    type="button"
+                    onClick={() => setIsAddonAccordionOpen((prev) => !prev)}
+                    className={cn(
+                      'w-full p-4 rounded-2xl border-2 transition-all flex items-center justify-between gap-3 text-right cursor-pointer select-none shadow-xs group',
+                      isAddonAccordionOpen
+                        ? 'bg-gradient-to-r from-purple-700 via-indigo-700 to-purple-800 text-white border-purple-700 shadow-md ring-2 ring-purple-400/30'
+                        : selectedAddonIds.length > 0
+                          ? 'bg-purple-50/90 text-purple-950 border-purple-300 hover:bg-purple-100/90 hover:border-purple-400'
+                          : 'bg-violet-50/70 text-violet-950 border-violet-200/90 hover:bg-violet-100/80 hover:border-violet-300 ring-1 ring-violet-200/50 shadow-xs'
+                    )}
+                    aria-expanded={isAddonAccordionOpen}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div
+                        className={cn(
+                          'w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-200 shadow-2xs',
+                          isAddonAccordionOpen
+                            ? 'bg-white/20 text-white rotate-45'
+                            : selectedAddonIds.length > 0
+                              ? 'bg-purple-200 text-purple-900'
+                              : 'bg-violet-100 text-violet-700 group-hover:bg-violet-200/80'
+                        )}
+                      >
+                        <Plus className="w-5 h-5 stroke-[2.5]" />
+                      </div>
+
+                      <div className="space-y-0.5 text-right">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm sm:text-base font-extrabold tracking-tight">
+                            {copy.addons.accordionTitle}
+                          </span>
+                          {selectedAddonIds.length > 0 && (
+                            <span
+                              className={cn(
+                                'text-xs font-mono px-2.5 py-0.5 rounded-full font-black shadow-xs',
+                                isAddonAccordionOpen
+                                  ? 'bg-amber-300 text-slate-950 border border-amber-400/90'
+                                  : 'bg-purple-700 text-white border border-purple-600'
+                              )}
+                            >
+                              {selectedAddonIds.length} مختارة
+                            </span>
+                          )}
+                        </div>
+                        <p
+                          className={cn(
+                            'text-xs',
+                            isAddonAccordionOpen
+                              ? 'text-purple-100'
+                              : selectedAddonIds.length > 0
+                                ? 'text-purple-700 font-semibold font-mono'
+                                : 'text-violet-700/80 font-medium'
+                          )}
+                        >
+                          {selectedAddonIds.length > 0
+                            ? `إجمالي مضاف: +${addonTotalDuration} دقيقة · +${addonTotalFee} ج.م`
+                            : 'اضغط هنا لاستعراض وإضافة خدمات أو تحاليل وفحوصات إضافية للكشف'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div
+                      className={cn(
+                        'w-8 h-8 rounded-xl flex items-center justify-center transition-transform duration-200 shrink-0',
+                        isAddonAccordionOpen
+                          ? 'rotate-180 bg-white/20 text-white'
+                          : selectedAddonIds.length > 0
+                            ? 'bg-slate-100 text-slate-500 group-hover:bg-purple-100 group-hover:text-purple-700'
+                            : 'bg-violet-100 text-violet-700 group-hover:bg-violet-200/80'
+                      )}
+                    >
+                      <ChevronDown className="w-4 h-4" />
+                    </div>
+                  </button>
+
+                  {/* Accordion Content: 2-Column Discovery & Selection Panel */}
+                  {isAddonAccordionOpen && (
+                    <div className="pt-1 space-y-3">
+                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                        {/* ── COLUMN 1: Search, Filter & Catalog Selection (~40% / 5 cols) ── */}
+                        <div className="lg:col-span-5 space-y-3 p-4 rounded-2xl border border-slate-200/90 bg-white shadow-2xs">
+                          <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                            <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                              <Layers className="w-3.5 h-3.5 text-emerald-600" />
+                              <span>{copy.addons.availableTitle}</span>
+                            </span>
+                            <span className="text-[11px] text-slate-500 font-mono">
+                              {availableAddons.length} خدمة
+                            </span>
+                          </div>
+
+                          {/* Search Bar */}
+                          <div className="relative">
+                            <Search className="w-3.5 h-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                            <Input
+                              value={addonSearchQuery}
+                              onChange={(e) => setAddonSearchQuery(e.target.value)}
+                              placeholder={copy.addons.searchPlaceholder}
+                              className="h-9 pr-9 pl-3 text-xs bg-slate-50/70 border-slate-200 focus:bg-white"
+                            />
+                          </div>
+
+                          {/* Category Filter Pills */}
+                          <div className="flex items-center gap-1 flex-wrap">
+                            {(
+                              [
+                                { key: 'all', label: copy.addons.filterAll },
+                                { key: 'consultation', label: copy.addons.filterConsultation },
+                                { key: 'follow_up', label: copy.addons.filterFollowUp },
+                                { key: 'package_session', label: copy.addons.filterPackages },
+                              ] as const
+                            ).map((filter) => (
+                              <button
+                                key={filter.key}
+                                type="button"
+                                onClick={() => setAddonCategoryFilter(filter.key)}
+                                className={cn(
+                                  'px-2 py-0.5 rounded-lg text-[10px] font-semibold border transition-all cursor-pointer',
+                                  addonCategoryFilter === filter.key
+                                    ? 'bg-slate-800 text-white border-slate-800'
+                                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                                )}
+                              >
+                                {filter.label}
+                              </button>
+                            ))}
+                          </div>
+
+                          {/* Available Items List */}
+                          <div className="max-h-64 overflow-y-auto space-y-1.5 pr-0.5" dir="rtl">
+                            {availableAddons.length === 0 ? (
+                              <div className="text-center py-6 text-xs text-slate-400">
+                                لا توجد خدمات مطابقة للبحث
+                              </div>
+                            ) : (
+                              availableAddons.map((addon) => {
+                                const isAdded = selectedAddonIds.includes(addon.id);
+                                return (
+                                  <button
+                                    key={addon.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedAddonIds((prev) =>
+                                        prev.includes(addon.id)
+                                          ? prev.filter((id) => id !== addon.id)
+                                          : [...prev, addon.id]
+                                      );
+                                    }}
+                                    className={cn(
+                                      'w-full p-2.5 rounded-xl border text-right transition-all flex items-center justify-between gap-2 cursor-pointer',
+                                      isAdded
+                                        ? 'bg-purple-50/90 border-purple-300 ring-1 ring-purple-300/40 text-purple-950 font-bold'
+                                        : 'bg-white border-slate-200/80 hover:bg-slate-50 text-slate-800 font-medium'
+                                    )}
+                                  >
+                                    <div className="space-y-1 min-w-0 flex-1">
+                                      <div className="flex items-center gap-1.5">
+                                        <span className="text-[13px] font-bold truncate">{addon.item_name}</span>
+                                        {isAdded && <Check className="w-3.5 h-3.5 text-purple-700 shrink-0" />}
+                                      </div>
+                                      <div className="text-xs text-slate-600 font-mono flex items-center gap-2 pt-0.5">
+                                        <span className="font-semibold text-slate-700">
+                                          {addon.effective_duration_minutes === 0 ? '0 دقيقة' : `${addon.effective_duration_minutes} دقيقة`}
+                                        </span>
+                                        <span className="text-slate-300">·</span>
+                                        <span className="text-emerald-800 font-black text-xs sm:text-sm bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200/90 shadow-2xs">
+                                          +{addon.effective_rate_egp} ج.م
+                                        </span>
+                                      </div>
+                                    </div>
+                                    <div
+                                      className={cn(
+                                        'w-6 h-6 rounded-lg flex items-center justify-center shrink-0 text-xs border transition-colors',
+                                        isAdded
+                                          ? 'bg-purple-600 text-white border-purple-600'
+                                          : 'bg-slate-100 text-slate-400 border-slate-200 hover:text-slate-600'
+                                      )}
+                                    >
+                                      {isAdded ? '✓' : '+'}
+                                    </div>
+                                  </button>
+                                );
+                              })
+                            )}
+                          </div>
+                        </div>
+
+                        {/* ── COLUMN 2: Selected Add-ons Review (~60% / 7 cols) ── */}
+                        <div className="lg:col-span-7 space-y-3 p-4 rounded-2xl border border-purple-100 bg-purple-50/30 shadow-2xs">
+                          <div className="flex items-center justify-between pb-2 border-b border-purple-100">
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-bold text-slate-800">
+                                {copy.addons.selectedTitle}
+                              </span>
+                              <span className="text-xs font-mono font-bold text-purple-700">
+                                ({selectedAddonItems.length})
+                              </span>
+                            </div>
+
+                            {selectedAddonIds.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => setSelectedAddonIds([])}
+                                className="text-[11px] font-semibold text-rose-600 hover:text-rose-700 transition-colors flex items-center gap-1 cursor-pointer"
+                              >
+                                <X className="w-3 h-3" />
+                                <span>{copy.addons.clearAll}</span>
+                              </button>
+                            )}
+                          </div>
+
+                          {/* Selected List or Empty State */}
+                          {selectedAddonItems.length === 0 ? (
+                            <div className="p-6 rounded-xl border border-dashed border-purple-200/80 bg-white/60 text-center space-y-1.5">
+                              <Layers className="w-8 h-8 text-purple-300 mx-auto" />
+                              <h5 className="text-xs font-bold text-slate-700">
+                                {copy.addons.selectedEmpty}
+                              </h5>
+                              <p className="text-[11px] text-slate-500 max-w-sm mx-auto leading-relaxed">
+                                {copy.addons.selectedEmptyDesc}
+                              </p>
+                            </div>
+                          ) : (
+                            <div className="space-y-2 max-h-64 overflow-y-auto pr-0.5">
+                              {selectedAddonItems.map((item) => (
+                                <div
+                                  key={item.id}
+                                  className="p-3 rounded-xl border border-purple-200/80 bg-white shadow-2xs flex items-center justify-between gap-3 text-right"
+                                >
+                                  <div className="space-y-1 min-w-0 flex-1">
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-[13px] font-bold text-slate-900 truncate">
+                                        {item.item_name}
+                                      </span>
+                                      <Badge
+                                        variant="outline"
+                                        className="text-[10px] px-2 py-0 text-purple-700 border-purple-200 bg-purple-50 shrink-0 font-bold"
+                                      >
+                                        إضافي
+                                      </Badge>
+                                    </div>
+                                    <div className="flex items-center gap-2.5 text-xs text-slate-600 font-mono pt-0.5">
+                                      <span className="flex items-center gap-1 font-semibold text-slate-700">
+                                        <Clock className="w-3.5 h-3.5 text-slate-400" />
+                                        <span>{item.effective_duration_minutes} دقيقة</span>
+                                      </span>
+                                      <span className="text-slate-300">·</span>
+                                      <span className="text-emerald-800 font-black text-xs sm:text-sm bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200/90 shadow-2xs">
+                                        +{item.effective_rate_egp} ج.م
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setSelectedAddonIds((prev) =>
+                                        prev.filter((id) => id !== item.id)
+                                      )
+                                    }
+                                    className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0 cursor-pointer"
+                                    title="حذف هذه الخدمة الإضافية"
+                                    aria-label="حذف"
+                                  >
+                                    <X className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              ))}
+
+                              {/* Impact Summary Footer */}
+                              <div className="pt-3 mt-3 border-t-2 border-purple-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-gradient-to-r from-purple-100/90 to-indigo-50/90 p-3.5 rounded-2xl border border-purple-200 shadow-2xs">
+                                <span className="text-sm sm:text-base font-extrabold text-purple-950 flex items-center gap-2">
+                                  <Layers className="w-4.5 h-4.5 text-purple-700 shrink-0" />
+                                  <span>إجمالي الإضافات:</span>
+                                </span>
+                                <div className="flex items-center gap-2.5 font-mono">
+                                  <span className="text-sm font-black text-purple-950 bg-white px-3 py-1 rounded-lg border border-purple-300 shadow-2xs">
+                                    +{addonTotalDuration} دقيقة مدة
+                                  </span>
+                                  <span className="text-sm font-black text-emerald-800 bg-emerald-50 px-3 py-1 rounded-lg border border-emerald-300 shadow-2xs">
+                                    +{addonTotalFee} ج.م رسوم
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -627,9 +1082,6 @@ export function QuickBookingForm({
                   <h4 className="text-sm font-bold text-slate-900 leading-snug">
                     {t.reception?.stepSlotTitle ?? 'اختيار التاريخ والموعد المتاح'}
                   </h4>
-                  <p className="text-xs text-slate-500 leading-normal">
-                    {t.reception?.stepSlotDesc ?? 'حدد اليوم وموعد الحضور في العيادة'}
-                  </p>
                 </div>
               </div>
 
@@ -671,39 +1123,115 @@ export function QuickBookingForm({
               />
             </div>
 
-            {/* ── Invoice Summary Card ── */}
+            {/* ── STEP 6: DELIBERATE CONFIRMATION STATUS SELECTOR ── */}
+            <div className="space-y-2">
+              <label className="text-sm font-bold text-slate-800 block">
+                {copy.confirmationSelector.label}
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setIsConfirmed(true)}
+                  className={cn(
+                    'p-4 rounded-2xl border text-right transition-all flex flex-col gap-1.5 cursor-pointer select-none',
+                    isConfirmed
+                      ? 'bg-emerald-50/80 border-emerald-400 ring-2 ring-emerald-500/20 shadow-xs'
+                      : 'bg-white border-slate-200 hover:bg-slate-50 opacity-75'
+                  )}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className={cn('text-sm font-black', isConfirmed ? 'text-emerald-900' : 'text-slate-700')}>
+                      {copy.confirmationSelector.confirmedOptionTitle}
+                    </span>
+                    <span className={cn('text-sm font-bold', isConfirmed ? 'text-emerald-600' : 'text-slate-400')}>
+                      ✓
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
+                    {copy.confirmationSelector.confirmedOptionDesc}
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsConfirmed(false)}
+                  className={cn(
+                    'p-4 rounded-2xl border text-right transition-all flex flex-col gap-1.5 cursor-pointer select-none',
+                    !isConfirmed
+                      ? 'bg-amber-50/80 border-amber-400 ring-2 ring-amber-500/20 shadow-xs'
+                      : 'bg-white border-slate-200 hover:bg-slate-50 opacity-75'
+                  )}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className={cn('text-sm font-black', !isConfirmed ? 'text-amber-900' : 'text-slate-700')}>
+                      {copy.confirmationSelector.pendingOptionTitle}
+                    </span>
+                    <span className={cn('text-sm font-bold', !isConfirmed ? 'text-amber-600' : 'text-slate-400')}>
+                      ⏳
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
+                    {copy.confirmationSelector.pendingOptionDesc}
+                  </p>
+                </button>
+              </div>
+            </div>
+
+            {/* ── Invoice Summary Card (Modern Highlighted Design) ── */}
             {canSubmit && selectedItem && (
-              <div className="p-5 rounded-2xl bg-emerald-50/80 border border-emerald-200/90 space-y-3.5">
-                <div className="flex items-center justify-between pb-2.5 border-b border-emerald-200/60">
-                  <span className="text-xs font-bold text-emerald-950 flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>{t.reception?.summaryTitle ?? 'ملخص الحجز والتأكيد الفوري'}</span>
-                  </span>
-                  <Badge variant="default" className="text-xs bg-emerald-700">
+              <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-850 to-emerald-950 p-5 sm:p-6 text-white border border-emerald-500/30 shadow-lg space-y-4">
+                {/* Subtle Top Glowing Bar */}
+                <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-emerald-400 via-teal-300 to-emerald-500" />
+
+                <div className="flex items-center justify-between pb-3 border-b border-white/10">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 flex items-center justify-center shrink-0">
+                      <Sparkles className="w-4.5 h-4.5 text-emerald-400" />
+                    </div>
+                    <span className="text-sm sm:text-base font-extrabold tracking-tight text-white">
+                      {t.reception?.summaryTitle ?? 'ملخص الحجز والتأكيد الفوري'}
+                    </span>
+                  </div>
+                  <span className="text-xs font-bold px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 shadow-xs">
                     {t.reception?.badgeReady ?? 'جاهز للتسجيل'}
-                  </Badge>
+                  </span>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                  <div>
-                    <span className="text-slate-500 block mb-1.5 leading-normal">{t.reception?.summaryPatient ?? 'المريض:'}</span>
-                    <span className="font-bold text-slate-900 leading-snug">{selectedPatient?.patientName}</span>
+                  <div className="p-3 rounded-xl bg-white/5 border border-white/10 backdrop-blur-xs">
+                    <span className="text-slate-400 block mb-1 text-[11px] font-medium leading-normal">
+                      {t.reception?.summaryPatient ?? 'المريض:'}
+                    </span>
+                    <span className="font-bold text-white text-sm leading-snug truncate block">
+                      {selectedPatient?.patientName}
+                    </span>
                   </div>
-                  <div>
-                    <span className="text-slate-500 block mb-1.5 leading-normal">{t.reception?.summaryDoctor ?? 'الطبيب:'}</span>
-                    <span className="font-bold text-slate-900 leading-snug">{selectedDoctor?.name}</span>
+
+                  <div className="p-3 rounded-xl bg-white/5 border border-white/10 backdrop-blur-xs">
+                    <span className="text-slate-400 block mb-1 text-[11px] font-medium leading-normal">
+                      {t.reception?.summaryDoctor ?? 'الطبيب:'}
+                    </span>
+                    <span className="font-bold text-white text-sm leading-snug truncate block">
+                      {selectedDoctor?.name}
+                    </span>
                   </div>
-                  <div>
-                    <span className="text-slate-500 block mb-1.5 leading-normal">{t.reception?.summaryDateTime ?? 'الموعد والتاريخ:'}</span>
-                    <span className="font-bold text-emerald-900 font-mono leading-normal">
+
+                  <div className="p-3 rounded-xl bg-white/5 border border-white/10 backdrop-blur-xs">
+                    <span className="text-slate-400 block mb-1 text-[11px] font-medium leading-normal">
+                      {t.reception?.summaryDateTime ?? 'الموعد والتاريخ:'}
+                    </span>
+                    <span className="font-bold text-emerald-300 font-mono text-xs sm:text-sm leading-normal block">
                       {selectedDate} · {selectedSlot ? formatTime12h(selectedSlot, { locale }) : ''} ({totalDurationMinutes} د)
                     </span>
                   </div>
-                  <div>
-                    <span className="text-slate-500 block mb-1.5 leading-normal">{t.reception?.summaryFee ?? 'الرسوم المستحقة:'}</span>
-                    <span className="font-mono font-bold text-emerald-800 text-sm leading-normal">
+
+                  <div className="p-3 rounded-xl bg-emerald-950/60 border border-emerald-500/30 backdrop-blur-xs">
+                    <span className="text-emerald-300/80 block mb-1 text-[11px] font-medium leading-normal">
+                      {t.reception?.summaryFee ?? 'الرسوم المستحقة:'}
+                    </span>
+                    <span className="font-mono font-black text-emerald-400 text-sm sm:text-base leading-normal block">
                       {usePackage && activeEntitlement ? (
-                        <span className="text-purple-700 font-bold">0 EGP (مغطى بالباقة)</span>
+                        <span className="text-purple-300 font-bold">0 EGP (مغطى بالباقة)</span>
                       ) : (
                         `${effectiveFee} EGP`
                       )}
@@ -723,7 +1251,7 @@ export function QuickBookingForm({
               {isPending ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>{t.reception?.submittingBooking ?? 'جاري تسجيل وتثبيت الحجز في ERPNext...'}</span>
+                  <span>جاري تأكيد وتسجيل الحجز...</span>
                 </>
               ) : (
                 <span>{t.reception?.confirmBookingBtn ?? 'تأكيد وتسجيل الحجز'}</span>

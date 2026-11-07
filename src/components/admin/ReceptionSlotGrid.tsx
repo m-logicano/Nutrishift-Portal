@@ -10,6 +10,8 @@ import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import { cn } from '@/lib/utils';
 import { getClinicToday } from '@/lib/timezone';
 import { formatSlotTime } from '@/lib/formatters/time';
+import { APPOINTMENTS_COPY } from '@/copy/appointments';
+import { SlotConflictPopover } from './SlotConflictPopover';
 
 export { formatSlotTime };
 
@@ -21,6 +23,24 @@ interface Props {
   onDateChange: (date: string) => void;
   selectedSlot: string | null; // HH:mm
   onSlotSelect: (slot: string | null) => void;
+  isPublic?: boolean;
+  fetchSlotsAction?: (
+    practitionerId: string,
+    date: string,
+    durationMinutes: number,
+    locale: string
+  ) => Promise<
+    | {
+        success: true;
+        slots: Slot[];
+        workingWindows?: WorkingWindow[];
+        isDayOff: boolean;
+        scheduleSummary?: string;
+        totalSlots?: number;
+        availableSlotsCount?: number;
+      }
+    | { success: false; error: string }
+  >;
 }
 
 export function ReceptionSlotGrid({
@@ -31,9 +51,13 @@ export function ReceptionSlotGrid({
   onDateChange,
   selectedSlot,
   onSlotSelect,
+  isPublic = false,
+  fetchSlotsAction,
 }: Props) {
   const { t, locale } = useSafeLocale();
   const effectiveDuration = requiredDurationMinutes ?? durationMinutes ?? 30;
+  const isAr = locale.startsWith('ar');
+  const dict = isAr ? APPOINTMENTS_COPY.ar.slots : APPOINTMENTS_COPY.en.slots;
 
   const [slots, setSlots] = useState<Slot[]>([]);
   const [workingWindows, setWorkingWindows] = useState<WorkingWindow[]>([]);
@@ -44,7 +68,6 @@ export function ReceptionSlotGrid({
   const [isPending, startTransition] = useTransition();
 
   const today = getClinicToday();
-
   const [reloadToken, setReloadToken] = useState(0);
 
   const loadSlots = useCallback(() => {
@@ -58,7 +81,8 @@ export function ReceptionSlotGrid({
     startTransition(async () => {
       setLoading(true);
       setError(null);
-      const res = await getAvailableSlotsAction(practitionerId, selectedDate, effectiveDuration, locale);
+      const slotFetcher = fetchSlotsAction || getAvailableSlotsAction;
+      const res = await slotFetcher(practitionerId, selectedDate, effectiveDuration, locale);
       if (!isMounted) return;
       if (res.success) {
         setSlots(res.slots);
@@ -91,6 +115,8 @@ export function ReceptionSlotGrid({
   };
 
   const isLoading = loading || isPending;
+  const totalSlotsCount = slots.length;
+  const availableSlotsCount = slots.filter((s) => s.isAvailable).length;
 
   return (
     <div className="space-y-6 pt-1.5">
@@ -129,20 +155,27 @@ export function ReceptionSlotGrid({
             ) : (
               <span className="text-amber-700 font-sans font-normal text-xs flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-amber-500 inline-block shrink-0" />
-                {t.reception?.noWorkingHours ?? (locale === 'en' ? 'No working hours on this day' : 'لا يوجد دوام مسجل في هذا اليوم')}
+                {dict.schedule.offDuty}
               </span>
             )}
           </div>
         </div>
       </div>
 
-      {/* Slot grid header */}
-      <div className="pt-5 mt-4 border-t border-slate-200/80 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-          <span className="text-xs font-bold text-slate-800 leading-normal">
-            {t.reception?.availableSlots ?? 'الأوقات المتاحة'} ({effectiveDuration} دقيقة متصلة)
-          </span>
+      {/* Slot grid header with capacity counter */}
+      <div className="pt-5 mt-4 border-t border-slate-200/80 flex items-center justify-between flex-wrap gap-2">
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            <span className="text-xs font-bold text-slate-800 leading-normal">
+              {t.reception?.availableSlots ?? 'الأوقات المتاحة'} ({effectiveDuration} {isAr ? 'دقيقة' : 'min'})
+            </span>
+          </div>
+          {totalSlotsCount > 0 && (
+            <span className="text-[11px] font-mono font-bold text-emerald-800 bg-emerald-100/80 border border-emerald-300 px-2.5 py-0.5 rounded-full shadow-2xs">
+              {dict.capacity.pill(availableSlotsCount, totalSlotsCount)}
+            </span>
+          )}
         </div>
         <button
           type="button"
@@ -170,16 +203,36 @@ export function ReceptionSlotGrid({
       ) : slots.length === 0 ? (
         <div className="min-h-[88px] p-5 flex items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-xs text-slate-500 text-center leading-relaxed font-medium mt-2">
           {isDayOff
-            ? (t.reception?.doctorOffDay ?? (locale === 'en' ? 'No slots available (Practitioner off duty)' : 'لا توجد أوقات متاحة (اليوم عطلة للطبيب المختار)'))
+            ? dict.schedule.offDuty
             : (t.reception?.noSlotsAvailable ?? (locale === 'en' ? 'No slots available on this day for the selected practitioner' : 'لا توجد أوقات متاحة في هذا اليوم للطبيب المختار'))}
         </div>
       ) : (
         <div className="space-y-3.5 mt-2">
-          {/* Legend */}
-          <div className="flex items-center gap-3.5 text-xs text-slate-500 pt-1 pb-1">
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded bg-emerald-400 inline-block" />{t.reception?.available ?? 'متاح'}</span>
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded bg-amber-300 inline-block" />{t.reception?.held ?? 'محجوز مؤقتاً'}</span>
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded bg-slate-200 inline-block" />{t.reception?.unavailable ?? 'غير متاح'}</span>
+          {/* Legacy HMS Color Legend */}
+          <div className="flex items-center gap-3.5 text-xs text-slate-600 pt-1 pb-1 flex-wrap font-medium">
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded bg-emerald-500 inline-block" />
+              {dict.legend.available}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded bg-[#fdd663] border border-amber-400 inline-block" />
+              {dict.legend.pending}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded bg-[#f6c2be] border border-rose-400 inline-block" />
+              {dict.legend.reserved}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span
+                className="w-3.5 h-2.5 rounded inline-block border border-amber-300"
+                style={{ background: 'linear-gradient(to right, #fce8e6 50%, #ecfdf5 50%)' }}
+              />
+              {dict.legend.partiallyReserved}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded bg-amber-500 inline-block" />
+              {dict.legend.held}
+            </span>
           </div>
 
           {(() => {
@@ -201,39 +254,100 @@ export function ReceptionSlotGrid({
                 ? slot.startTime.split('T')[1]?.slice(0, 5) ?? ''
                 : slot.startTime.slice(0, 5);
               const isSelected = timeHHmm === selectedSlot;
-              const isHeld = !slot.isAvailable && !slot.holdExpiresAt;
-              const isBooked = !slot.isAvailable && !slot.holdExpiresAt;
+
+              const isHeld = slot.status === 'held' || Boolean(slot.isHeld);
+              const isPending = slot.status === 'pending';
+              const isReserved = slot.status === 'reserved';
+              const isPartial = slot.status === 'partially_reserved';
+              const isClickable = slot.isAvailable || (isPartial && slot.canAccommodate);
+
+              // Two-tone gradient for partial slots
+              const isConfirmedConflict = slot.hasConfirmedConflict || slot.conflicts?.some((c) => c.isConfirmed);
+              const reservedColor = isConfirmedConflict ? '#fce8e6' : '#fef7e0';
+              const freeColor = '#ecfdf5';
+              const pct = slot.reservedPercentage && slot.reservedPercentage > 0
+                ? slot.reservedPercentage
+                : slot.reservedMinutes
+                ? Math.min(Math.round((slot.reservedMinutes / effectiveDuration) * 100), 100)
+                : 50;
+
+              const gradientStyle = isPartial
+                ? {
+                    background: `linear-gradient(to right, ${reservedColor} ${pct}%, ${freeColor} ${pct}%)`,
+                  }
+                : undefined;
 
               return (
-                <button
+                <SlotConflictPopover
                   key={slot.startTime}
-                  type="button"
-                  disabled={!slot.isAvailable}
-                  onClick={() => handleSlotClick(slot)}
-                  title={
-                    isHeld ? (t.reception?.held ?? 'محجوز مؤقتاً') :
-                    isBooked ? (t.reception?.alreadyBooked ?? 'مشغول بالفعل') :
-                    `${t.reception?.bookAtTime ?? 'حجز عند'} ${formatSlotTime(timeHHmm, locale)}`
-                  }
-                  className={cn(
-                    'min-h-[50px] py-1.5 px-2 flex flex-col items-center justify-center rounded-xl text-xs font-mono font-semibold transition-all border',
-                    isSelected
-                      ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm ring-2 ring-emerald-400/40'
-                      : slot.isAvailable
-                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100 hover:border-emerald-400 cursor-pointer'
-                      : isHeld
-                      ? 'bg-amber-50 text-amber-700 border-amber-200 cursor-not-allowed opacity-70'
-                      : 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
-                  )}
+                  slot={slot}
+                  effectiveDuration={effectiveDuration}
+                  locale={locale}
+                  isPublic={isPublic}
                 >
-                  <span>{formatSlotTime(timeHHmm, locale)}</span>
-                  <span className={cn(
-                    'text-[10px] font-sans font-normal mt-0.5',
-                    isSelected ? 'text-emerald-100' : isHeld ? 'text-amber-600' : 'text-slate-500'
-                  )}>
-                    {locale === 'en' ? `${effectiveDuration}m` : `د${effectiveDuration}`}
-                  </span>
-                </button>
+                  <button
+                    type="button"
+                    aria-disabled={!isClickable}
+                    onClick={() => {
+                      if (isClickable) handleSlotClick(slot);
+                    }}
+                    style={gradientStyle}
+                    className={cn(
+                      'min-h-[50px] py-1.5 px-2 flex flex-col items-center justify-center rounded-xl text-xs font-mono font-semibold transition-all border relative overflow-hidden',
+                      isSelected
+                        ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm ring-2 ring-emerald-400/40'
+                        : isClickable && !isPartial
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100 hover:border-emerald-400 cursor-pointer'
+                        : isClickable && isPartial
+                        ? 'text-emerald-950 border-amber-300 hover:border-emerald-500 cursor-pointer shadow-2xs'
+                        : isPartial && !slot.canAccommodate
+                        ? 'text-slate-800 border-rose-300/80 cursor-not-allowed opacity-85 hover:border-rose-400'
+                        : isHeld
+                        ? 'bg-amber-50 text-amber-700 border-amber-200 cursor-not-allowed opacity-80'
+                        : isPending
+                        ? 'bg-[#fef7e0] text-[#ea8600] border-[#fdd663] cursor-not-allowed opacity-85 hover:border-amber-400'
+                        : isReserved
+                        ? 'bg-[#fce8e6] text-[#c5221f] border-[#f6c2be] cursor-not-allowed opacity-85 hover:border-rose-400'
+                        : 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed opacity-75'
+                    )}
+                  >
+                    <span>{formatSlotTime(timeHHmm, locale)}</span>
+                    <div className="flex items-center gap-1 mt-0.5">
+                      <span
+                        className={cn(
+                          'text-[10px] font-sans font-medium',
+                          isSelected
+                            ? 'text-emerald-100'
+                            : isHeld
+                            ? 'text-amber-700 font-semibold'
+                            : isPending
+                            ? 'text-amber-800 font-semibold'
+                            : isReserved
+                            ? 'text-rose-700 font-semibold'
+                            : isPartial
+                            ? 'text-slate-800 font-bold'
+                            : isClickable
+                            ? 'text-emerald-700'
+                            : 'text-slate-500'
+                        )}
+                      >
+                        {isSelected
+                          ? (locale === 'en' ? 'Selected' : 'تم الاختيار')
+                          : isPartial
+                          ? (slot.reservedMinutes ? `${slot.reservedMinutes}m` : (locale === 'en' ? 'Partial' : 'جزئي'))
+                          : isClickable
+                          ? (locale === 'en' ? `${effectiveDuration}m` : `د${effectiveDuration}`)
+                          : isHeld
+                          ? (locale === 'en' ? 'Held' : 'محجوز')
+                          : isPending
+                          ? (locale === 'en' ? 'Pending' : 'قيد التأكيد')
+                          : isReserved
+                          ? (locale === 'en' ? 'Booked' : 'مشغول')
+                          : (locale === 'en' ? 'Unavailable' : 'غير متاح')}
+                      </span>
+                    </div>
+                  </button>
+                </SlotConflictPopover>
               );
             };
 
@@ -244,7 +358,7 @@ export function ReceptionSlotGrid({
                     <div className="flex items-center justify-between text-xs font-bold text-slate-700 border-b border-slate-200/80 pb-1.5">
                       <span>{locale === 'en' ? 'Morning Slots (Before 1:00 PM)' : 'الفترة الصباحية (قبل 1:00 م)'}</span>
                       <span className="text-[11px] font-mono font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/60">
-                        {morningSlots.filter(s => s.isAvailable).length} {locale === 'en' ? 'available' : 'متاح'}
+                        {morningSlots.filter((s) => s.isAvailable).length} {locale === 'en' ? 'available' : 'متاح'}
                       </span>
                     </div>
                     <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5">
@@ -258,7 +372,7 @@ export function ReceptionSlotGrid({
                     <div className="flex items-center justify-between text-xs font-bold text-slate-700 border-b border-slate-200/80 pb-1.5">
                       <span>{locale === 'en' ? 'Evening Slots (After 1:00 PM)' : 'الفترة المسائية (بعد 1:00 م)'}</span>
                       <span className="text-[11px] font-mono font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/60">
-                        {eveningSlots.filter(s => s.isAvailable).length} {locale === 'en' ? 'available' : 'متاح'}
+                        {eveningSlots.filter((s) => s.isAvailable).length} {locale === 'en' ? 'available' : 'متاح'}
                       </span>
                     </div>
                     <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5">

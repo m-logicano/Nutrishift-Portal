@@ -70,7 +70,6 @@ interface Props {
 
 export function BookingSuccessView({
   booking: initialBooking,
-  defaults,
   onViewDirectory,
   onBookAnother,
 }: Props) {
@@ -135,7 +134,7 @@ export function BookingSuccessView({
         setRescheduleOpen(false);
         setActionNotice({
           type: 'success',
-          message: 'تمت إعادة جدولة الموعد بنجاح وتحديث السجل في ERPNext!',
+          message: 'تمت إعادة جدولة الموعد بنجاح وتحديث السجل!',
         });
       } else {
         setActionNotice({
@@ -216,7 +215,7 @@ export function BookingSuccessView({
 
           <div className="space-y-1.5 max-w-lg mx-auto">
             <Badge variant="outline" className="border-red-300 bg-red-50 text-red-800 text-[11px] px-3 py-0.5 font-bold">
-              تم إلغاء الموعد في ERPNext
+              تم إلغاء الموعد
             </Badge>
             <h2 className="text-xl sm:text-2xl font-bold text-slate-900">
               تم إلغاء الحجز بنجاح
@@ -273,7 +272,7 @@ export function BookingSuccessView({
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-950 border border-emerald-300">
                       <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
-                      <span>مؤكد ومُزامن في ERPNext</span>
+                      <span>حجز مؤكد</span>
                     </span>
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
                       <Building2 className="w-3 h-3 text-slate-500" />
@@ -284,9 +283,6 @@ export function BookingSuccessView({
                   <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight leading-snug">
                     {t.reception?.bookingSuccessTitle ?? 'تم تسجيل وتأكيد الحجز بنجاح!'}
                   </h1>
-                  <p className="text-xs sm:text-sm text-slate-600 max-w-xl leading-relaxed">
-                    {t.reception?.bookingSuccessSubtitle ?? 'تم إصدار تذكرة الحجز وإدراج المريض بقائمة الكشف اليومي وربطه بالسجل الطبي بالعيادة.'}
-                  </p>
                 </div>
               </div>
 
@@ -319,7 +315,7 @@ export function BookingSuccessView({
                 </div>
                 <div>
                   <div className="text-[11px] text-slate-400 font-medium">
-                    {t.reception?.appointmentCode ?? 'كود الحجز المرجعي (ERPNext):'}
+                    كود الحجز المرجعي:
                   </div>
                   <div className="flex items-center gap-2.5 mt-0.5">
                     <span className="font-mono text-sm sm:text-base font-bold text-emerald-300 tracking-wide">
@@ -695,7 +691,7 @@ export function BookingSuccessView({
               {/* Optional Reason Input */}
               <div className="space-y-1.5 pt-1">
                 <label className="text-xs font-semibold text-slate-700">
-                  سبب إعادة الجدولة (يسجل في ملف الموعد بـ ERPNext):
+                  سبب إعادة الجدولة (يسجل في ملف الموعد):
                 </label>
                 <input
                   type="text"
@@ -729,7 +725,7 @@ export function BookingSuccessView({
                 {isRescheduling ? (
                   <>
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>جاري التحديث في ERPNext...</span>
+                    <span>جاري تحديث الموعد...</span>
                   </>
                 ) : (
                   <span>تأكيد الموعد الجديد</span>
@@ -779,7 +775,7 @@ export function BookingSuccessView({
             <div className="p-5 sm:p-6 space-y-4">
               <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-950 leading-relaxed font-medium">
                 <strong className="text-red-900 font-bold block mb-0.5">تنبيه لموظف الاستقبال:</strong>
-                سيتم إلغاء هذا الموعد فوراً في ERPNext وحذفه من قائمة الانتظار، وإتاحة فترة الكشف للمرضى الآخرين.
+                سيتم إلغاء هذا الموعد فوراً وحذفه من قائمة الانتظار، وإتاحة فترة الكشف للمرضى الآخرين.
               </div>
 
               <div className="space-y-2.5">
@@ -867,7 +863,7 @@ export function BookingSuccessView({
                 {isCancelling ? (
                   <>
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>جاري الإلغاء في ERPNext...</span>
+                    <span>جاري إلغاء الموعد...</span>
                   </>
                 ) : (
                   <span>نعم، تأكيد إلغاء الموعد الآن</span>

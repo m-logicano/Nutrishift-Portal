@@ -1,25 +1,15 @@
 'use client';
 
-import React, { useState, useEffect, useTransition, useCallback } from 'react';
+import React, { useState, useEffect, useTransition, useMemo } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
   CalendarPlus,
   X,
-  User,
-  Stethoscope,
-  Clock,
-  Sparkles,
   CheckCircle2,
   AlertCircle,
   Loader2,
-  Phone,
-  Tag,
   ChevronDown,
-  UserPlus,
-  Search,
   Ticket,
-  Printer,
-  Calendar,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -41,6 +31,12 @@ import { validateEgyptianPhone } from './QuickPatientCreateDialog';
 import type { BookingSuccessData } from './BookingSuccessView';
 import { FinancialPaymentControl } from './FinancialPaymentControl';
 import type { AppointmentFinancialSnapshot } from '@/modules/billing/types';
+import { APPOINTMENTS_COPY } from '@/copy/appointments';
+import {
+  resolveDoctorCustomization,
+  resolveEffectiveCatalogItems,
+} from '@/modules/catalog/domain/practitioner-customization-resolver';
+import type { EffectiveCatalogItem } from '@/modules/catalog/domain/contracts/booking-customization.contract';
 
 interface Props {
   open: boolean;
@@ -49,6 +45,8 @@ interface Props {
   practitionerServices?: Record<string, string[]>;
   onAppointmentBooked?: (booking: BookingSuccessData) => void;
   initialPatient?: SelectedPatient | null;
+  initialDate?: string;
+  initialPractitionerId?: string;
 }
 
 export function QuickAppointmentDialog({
@@ -58,9 +56,14 @@ export function QuickAppointmentDialog({
   practitionerServices: propPractitionerServices,
   onAppointmentBooked,
   initialPatient = null,
+  initialDate,
+  initialPractitionerId,
 }: Props) {
-  const { t, locale } = useSafeLocale();
-  const practitionerServices = propPractitionerServices || defaults.practitionerServices || {};
+  const { locale } = useSafeLocale();
+  const practitionerServices = useMemo(
+    () => propPractitionerServices || defaults.practitionerServices || {},
+    [propPractitionerServices, defaults.practitionerServices]
+  );
   const [isPending, startTransition] = useTransition();
 
   // Patient State
@@ -75,18 +78,21 @@ export function QuickAppointmentDialog({
 
   // Appointment Configuration
   const [practitionerId, setPractitionerId] = useState<string>(() => {
-    return defaults.activePractitioners[0]?.id || 'dr-mahmoud-mostafa';
+    return initialPractitionerId || defaults.activePractitioners[0]?.id || 'dr-mahmoud-mostafa';
   });
   const [catalogItems, setCatalogItems] = useState<CatalogItem[]>([]);
-  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [catalogLoading, startCatalogTransition] = useTransition();
   const [selectedCatalogItemId, setSelectedCatalogItemId] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'consultation' | 'follow_up' | 'package_session'>('all');
 
   // Date & Slot Selection
-  const [selectedDate, setSelectedDate] = useState(() => getClinicToday());
+  const [selectedDate, setSelectedDate] = useState(() => initialDate || getClinicToday());
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
+  const [isConfirmed, setIsConfirmed] = useState(true);
   const [notes, setNotes] = useState('');
   const [financialSnapshot, setFinancialSnapshot] = useState<AppointmentFinancialSnapshot | null>(null);
+
+  const copy = locale === 'en' ? APPOINTMENTS_COPY.en : APPOINTMENTS_COPY.ar;
 
   // Status & Success States
   const [result, setResult] = useState<BookingSuccessData | null>(null);
@@ -97,21 +103,34 @@ export function QuickAppointmentDialog({
   const isInlinePatientValid =
     newPatientName.trim().length >= 2 && newPhoneValidation.isValid;
 
+  // Resolve active doctor customization (Feature 029)
+  const doctorCustomization = useMemo(() => {
+    return resolveDoctorCustomization(defaults.practitionerCustomizations, practitionerId);
+  }, [defaults.practitionerCustomizations, practitionerId]);
+
+  // Project catalog items into effective items with doctor overrides
+  const effectiveCatalogItems = useMemo<EffectiveCatalogItem[]>(() => {
+    return resolveEffectiveCatalogItems(catalogItems, doctorCustomization);
+  }, [catalogItems, doctorCustomization]);
+
   // Selected Entities
+  const selectedEffectiveItem = effectiveCatalogItems.find((i) => i.id === selectedCatalogItemId);
   const selectedItem = catalogItems.find((i) => i.id === selectedCatalogItemId);
   const selectedDoctor = defaults.activePractitioners.find((p) => p.id === practitionerId);
 
-  // Synchronize initialPatient if provided
-  useEffect(() => {
+  // Synchronize initialPatient if changed from prop
+  const [prevInitial, setPrevInitial] = useState(initialPatient);
+  if (initialPatient !== prevInitial) {
+    setPrevInitial(initialPatient);
     if (initialPatient) {
       setSelectedPatient(initialPatient);
       setPatientMode('existing');
     }
-  }, [initialPatient]);
+  }
 
-  // Reset when dialog opens
-  useEffect(() => {
-    if (open) {
+  // Handle open state transition cleanly
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (nextOpen) {
       setError(null);
       setResult(null);
       if (!initialPatient) {
@@ -123,36 +142,64 @@ export function QuickAppointmentDialog({
       setNewPatientSex('Female');
       setSelectedSlot(null);
       setNotes('');
-      setSelectedDate(getClinicToday());
+      setSelectedDate(initialDate || getClinicToday());
+      if (initialPractitionerId) {
+        setPractitionerId(initialPractitionerId);
+      }
     }
-  }, [open, initialPatient]);
+    onOpenChange(nextOpen);
+  };
 
-  // Fetch catalog items when practitionerId changes
   useEffect(() => {
-    if (!practitionerId) return;
-    setCatalogLoading(true);
-    startTransition(async () => {
+    if (open) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (initialDate) setSelectedDate(initialDate);
+      if (initialPractitionerId) setPractitionerId(initialPractitionerId);
+    }
+  }, [open, initialDate, initialPractitionerId]);
+
+  // Fetch approved catalog items
+  useEffect(() => {
+    let isMounted = true;
+    startCatalogTransition(async () => {
       const res = await getCatalogItemsAction();
+      if (!isMounted) return;
       if (res.success) {
         setCatalogItems(res.items);
-        const allowed = practitionerServices[practitionerId];
-        const available =
-          !allowed || allowed.length === 0
-            ? res.items
-            : res.items.filter((i) => allowed.includes(i.item_code));
-        const first = available.find((i) => i.service_type === 'consultation') || available[0];
-        if (first) setSelectedCatalogItemId(first.id);
       }
-      setCatalogLoading(false);
     });
-  }, [practitionerId]);
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
-  // Filter catalog items
-  const allowedCodes: string[] | undefined = practitionerServices[practitionerId];
-  const practitionerFilteredItems =
-    !allowedCodes || allowedCodes.length === 0
-      ? catalogItems
-      : catalogItems.filter((i) => allowedCodes.includes(i.item_code));
+  // Filter catalog items based on practitioner customizations
+  const practitionerFilteredItems = useMemo(() => {
+    if (
+      doctorCustomization &&
+      (doctorCustomization.allowed_service_ids?.length > 0 ||
+        Object.keys(doctorCustomization.service_overrides || {}).length > 0)
+    ) {
+      return effectiveCatalogItems.filter((i) => i.is_available_for_doctor);
+    }
+    const allowedCodes: string[] | undefined = practitionerServices[practitionerId];
+    if (allowedCodes && allowedCodes.length > 0) {
+      return effectiveCatalogItems.filter((i) => allowedCodes.includes(i.item_code));
+    }
+    return effectiveCatalogItems;
+  }, [effectiveCatalogItems, doctorCustomization, practitionerServices, practitionerId]);
+
+  // Auto-reset or select valid service during render when doctor or filtered list changes
+  const isCurrentValid = !selectedCatalogItemId || practitionerFilteredItems.some(
+    (i) => i.id === selectedCatalogItemId && i.is_available_for_doctor
+  );
+  if (!isCurrentValid && practitionerFilteredItems.length > 0) {
+    const first =
+      practitionerFilteredItems.find(
+        (i) => i.is_available_for_doctor && i.service_type === 'consultation'
+      ) || practitionerFilteredItems.find((i) => i.is_available_for_doctor);
+    setSelectedCatalogItemId(first ? first.id : null);
+  }
 
   const visibleCatalogItems =
     categoryFilter === 'all'
@@ -208,6 +255,7 @@ export function QuickAppointmentDialog({
         currency: 'EGP',
         notes: notes?.trim() ? notes.trim() : undefined,
         financialSnapshot: financialSnapshot || undefined,
+        isConfirmed,
       });
 
       if (res.success) {
@@ -222,8 +270,8 @@ export function QuickAppointmentDialog({
           practitionerName: selectedDoctor?.name || practitionerId,
           practitionerSpecialty: selectedDoctor?.specialty,
           serviceId: selectedCatalogItemId,
-          serviceName: res.serviceName || selectedItem?.item_name || 'كشف عيادة',
-          durationMinutes: selectedItem?.duration_minutes ?? defaults.defaultAppointmentDurationMinutes,
+          serviceName: res.serviceName || selectedEffectiveItem?.item_name || selectedItem?.item_name || 'كشف عيادة',
+          durationMinutes: selectedEffectiveItem?.effective_duration_minutes ?? defaults.defaultAppointmentDurationMinutes,
           serviceType: selectedItem?.service_type,
           appointmentDate: selectedDate,
           scheduledTime: res.scheduledTime || selectedSlot,
@@ -247,6 +295,7 @@ export function QuickAppointmentDialog({
     setError(null);
     setSelectedPatient(null);
     setSelectedSlot(null);
+    setIsConfirmed(true);
     setFinancialSnapshot(null);
     setNotes('');
     setPatientMode('existing');
@@ -256,7 +305,7 @@ export function QuickAppointmentDialog({
   const canProceed = !!selectedPatient && !!practitionerId && !!selectedCatalogItemId && !!selectedSlot;
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog.Root open={open} onOpenChange={handleOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 bg-slate-950/40 backdrop-blur-sm z-50 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
         <Dialog.Content
@@ -274,7 +323,7 @@ export function QuickAppointmentDialog({
                   حجز موعد سريع (Quick Appointment)
                 </Dialog.Title>
                 <Dialog.Description className="text-xs text-slate-500 mt-0.5">
-                  حجز فوري لفرع {defaults.defaultClinicBranch} وتثبيته مباشرة بـ ERPNext
+                  حجز فوري لفرع {defaults.defaultClinicBranch}
                 </Dialog.Description>
               </div>
             </div>
@@ -309,7 +358,7 @@ export function QuickAppointmentDialog({
                 <div>
                   <h3 className="text-lg font-bold text-slate-900">تم تسجيل وتثبيت الحجز بنجاح!</h3>
                   <p className="text-xs text-slate-500 mt-1">
-                    تم إنشاء الموعد في ERPNext وإصدار رقم الدور للمريض
+                    تم تسجيل الحجز بنجاح وإصدار رقم الدور للمريض
                   </p>
                 </div>
 
@@ -635,13 +684,25 @@ export function QuickAppointmentDialog({
                           >
                             <div className="min-w-0 pr-1">
                               <div className="truncate text-xs font-semibold">{item.item_name}</div>
-                              <div className="text-[10px] text-slate-500 font-mono mt-0.5">
-                                {item.duration_minutes} دقيقة
+                              <div className="text-[10px] text-slate-500 font-mono mt-0.5 flex items-center gap-1.5">
+                                <span>{item.effective_duration_minutes} دقيقة</span>
+                                {item.has_duration_override && (
+                                  <span className="text-[9px] font-semibold text-amber-700 bg-amber-50 border border-amber-200/60 rounded px-1 py-0">
+                                    {copy.customization?.customDurationBadge ?? 'مخصص'}
+                                  </span>
+                                )}
                               </div>
                             </div>
-                            <span className="font-mono font-bold text-emerald-800 text-xs shrink-0">
-                              {item.standard_rate_egp} EGP
-                            </span>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span className="font-mono font-bold text-emerald-800 text-xs">
+                                {item.effective_rate_egp} EGP
+                              </span>
+                              {item.has_rate_override && (
+                                <span className="text-[9px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/60 rounded px-1 py-0">
+                                  {copy.customization?.customRateBadge ?? 'مخصص'}
+                                </span>
+                              )}
+                            </div>
                           </button>
                         );
                       })}
@@ -666,7 +727,7 @@ export function QuickAppointmentDialog({
 
                   <ReceptionSlotGrid
                     practitionerId={practitionerId}
-                    durationMinutes={selectedItem?.duration_minutes ?? defaults.defaultAppointmentDurationMinutes}
+                    durationMinutes={selectedEffectiveItem?.effective_duration_minutes ?? defaults.defaultAppointmentDurationMinutes}
                     selectedDate={selectedDate}
                     onDateChange={setSelectedDate}
                     selectedSlot={selectedSlot}
@@ -679,7 +740,7 @@ export function QuickAppointmentDialog({
                   <div className="space-y-1">
                     <FinancialPaymentControl
                       mode="creation"
-                      serviceFeeGross={selectedItem.standard_rate_egp || 500}
+                      serviceFeeGross={selectedEffectiveItem?.effective_rate_egp || selectedItem.standard_rate_egp || 500}
                       onChange={setFinancialSnapshot}
                       compact={true}
                     />
@@ -698,6 +759,60 @@ export function QuickAppointmentDialog({
                     dir="rtl"
                   />
                 </div>
+
+                {/* ── STEP 6: DELIBERATE CONFIRMATION STATUS SELECTOR ── */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-800 block">
+                    {copy.confirmationSelector.label}
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsConfirmed(true)}
+                      className={cn(
+                        'p-2.5 rounded-xl border text-right transition-all flex flex-col gap-1 cursor-pointer select-none',
+                        isConfirmed
+                          ? 'bg-emerald-50/80 border-emerald-400 ring-2 ring-emerald-500/20 shadow-xs'
+                          : 'bg-white border-slate-200 hover:bg-slate-50 opacity-75'
+                      )}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className={cn('text-xs font-black', isConfirmed ? 'text-emerald-900' : 'text-slate-700')}>
+                          {copy.confirmationSelector.confirmedOptionTitle}
+                        </span>
+                        <span className={cn('text-xs font-bold', isConfirmed ? 'text-emerald-600' : 'text-slate-400')}>
+                          ✓
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-slate-500 line-clamp-2 leading-tight">
+                        {copy.confirmationSelector.confirmedOptionDesc}
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsConfirmed(false)}
+                      className={cn(
+                        'p-2.5 rounded-xl border text-right transition-all flex flex-col gap-1 cursor-pointer select-none',
+                        !isConfirmed
+                          ? 'bg-amber-50/80 border-amber-400 ring-2 ring-amber-500/20 shadow-xs'
+                          : 'bg-white border-slate-200 hover:bg-slate-50 opacity-75'
+                      )}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className={cn('text-xs font-black', !isConfirmed ? 'text-amber-900' : 'text-slate-700')}>
+                          {copy.confirmationSelector.pendingOptionTitle}
+                        </span>
+                        <span className={cn('text-xs font-bold', !isConfirmed ? 'text-amber-600' : 'text-slate-400')}>
+                          ⏳
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-slate-500 line-clamp-2 leading-tight">
+                        {copy.confirmationSelector.pendingOptionDesc}
+                      </p>
+                    </button>
+                  </div>
+                </div>
               </div>
             )}
           </div>
@@ -709,11 +824,11 @@ export function QuickAppointmentDialog({
                 {selectedItem ? (
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-emerald-950 font-mono text-sm">
-                      {selectedItem.standard_rate_egp} EGP
+                      {selectedEffectiveItem?.effective_rate_egp ?? selectedItem.standard_rate_egp} EGP
                     </span>
                     <span className="text-slate-400">·</span>
                     <span className="text-slate-600 text-[11px]">
-                      {selectedItem.duration_minutes} دقيقة
+                      {selectedEffectiveItem?.effective_duration_minutes ?? selectedItem.duration_minutes} دقيقة
                     </span>
                   </div>
                 ) : (
