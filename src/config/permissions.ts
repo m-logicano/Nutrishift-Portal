@@ -1,0 +1,341 @@
+/**
+ * Central Permissions & Role Policy Catalog
+ * Location: src/config/permissions.ts
+ *
+ * Strict single source of truth for all system capabilities, domains, and risk levels.
+ */
+
+export const PERMISSION_DOMAINS = ['clinical', 'financial', 'catalog', 'admin'] as const;
+export type PermissionDomain = (typeof PERMISSION_DOMAINS)[number];
+
+export const PERMISSION_RISK_LEVELS = ['standard', 'operational', 'critical'] as const;
+export type PermissionRiskLevel = (typeof PERMISSION_RISK_LEVELS)[number];
+
+export const PERMISSION_KEYS = [
+  // Clinical Domain
+  'clinical:appointments:read',
+  'clinical:appointments:create',
+  'clinical:appointments:reschedule',
+  'clinical:appointments:cancel',
+  'clinical:queue:call',
+  'clinical:queue:manage',
+  'clinical:medical_records:read',
+  'clinical:medical_records:write',
+  'clinical:medical_records:export',
+
+  // Financial Domain
+  'financial:invoices:read',
+  'financial:invoices:create',
+  'financial:payments:collect',
+  'financial:refunds:execute',
+  'financial:closeout:submit',
+  'financial:closeout:audit',
+  'financial:accruals:view',
+  'financial:reports:export',
+
+  // Catalog Domain
+  'catalog:services:read',
+  'catalog:services:manage',
+  'catalog:packages:manage',
+  'catalog:practitioners:customize',
+
+  // Administration Domain
+  'admin:settings:general',
+  'admin:settings:privileges',
+  'admin:settings:staff_roles',
+  'admin:settings:audit_logs',
+  'admin:ops:telemetry',
+  'admin:impersonation:assume',
+] as const;
+
+export type PermissionKey = (typeof PERMISSION_KEYS)[number];
+
+export interface PermissionDefinition {
+  key: PermissionKey;
+  domain: PermissionDomain;
+  resource: string;
+  action: string;
+  risk: PermissionRiskLevel;
+}
+
+export const PERMISSION_DEFINITIONS: Record<PermissionKey, PermissionDefinition> = {
+  // Clinical
+  'clinical:appointments:read': {
+    key: 'clinical:appointments:read',
+    domain: 'clinical',
+    resource: 'appointments',
+    action: 'read',
+    risk: 'standard',
+  },
+  'clinical:appointments:create': {
+    key: 'clinical:appointments:create',
+    domain: 'clinical',
+    resource: 'appointments',
+    action: 'create',
+    risk: 'operational',
+  },
+  'clinical:appointments:reschedule': {
+    key: 'clinical:appointments:reschedule',
+    domain: 'clinical',
+    resource: 'appointments',
+    action: 'reschedule',
+    risk: 'operational',
+  },
+  'clinical:appointments:cancel': {
+    key: 'clinical:appointments:cancel',
+    domain: 'clinical',
+    resource: 'appointments',
+    action: 'cancel',
+    risk: 'operational',
+  },
+  'clinical:queue:call': {
+    key: 'clinical:queue:call',
+    domain: 'clinical',
+    resource: 'queue',
+    action: 'call',
+    risk: 'operational',
+  },
+  'clinical:queue:manage': {
+    key: 'clinical:queue:manage',
+    domain: 'clinical',
+    resource: 'queue',
+    action: 'manage',
+    risk: 'operational',
+  },
+  'clinical:medical_records:read': {
+    key: 'clinical:medical_records:read',
+    domain: 'clinical',
+    resource: 'medical_records',
+    action: 'read',
+    risk: 'standard',
+  },
+  'clinical:medical_records:write': {
+    key: 'clinical:medical_records:write',
+    domain: 'clinical',
+    resource: 'medical_records',
+    action: 'write',
+    risk: 'operational',
+  },
+  'clinical:medical_records:export': {
+    key: 'clinical:medical_records:export',
+    domain: 'clinical',
+    resource: 'medical_records',
+    action: 'export',
+    risk: 'critical',
+  },
+
+  // Financial
+  'financial:invoices:read': {
+    key: 'financial:invoices:read',
+    domain: 'financial',
+    resource: 'invoices',
+    action: 'read',
+    risk: 'standard',
+  },
+  'financial:invoices:create': {
+    key: 'financial:invoices:create',
+    domain: 'financial',
+    resource: 'invoices',
+    action: 'create',
+    risk: 'operational',
+  },
+  'financial:payments:collect': {
+    key: 'financial:payments:collect',
+    domain: 'financial',
+    resource: 'payments',
+    action: 'collect',
+    risk: 'operational',
+  },
+  'financial:refunds:execute': {
+    key: 'financial:refunds:execute',
+    domain: 'financial',
+    resource: 'refunds',
+    action: 'execute',
+    risk: 'critical',
+  },
+  'financial:closeout:submit': {
+    key: 'financial:closeout:submit',
+    domain: 'financial',
+    resource: 'closeout',
+    action: 'submit',
+    risk: 'operational',
+  },
+  'financial:closeout:audit': {
+    key: 'financial:closeout:audit',
+    domain: 'financial',
+    resource: 'closeout',
+    action: 'audit',
+    risk: 'critical',
+  },
+  'financial:accruals:view': {
+    key: 'financial:accruals:view',
+    domain: 'financial',
+    resource: 'accruals',
+    action: 'view',
+    risk: 'standard',
+  },
+  'financial:reports:export': {
+    key: 'financial:reports:export',
+    domain: 'financial',
+    resource: 'reports',
+    action: 'export',
+    risk: 'critical',
+  },
+
+  // Catalog
+  'catalog:services:read': {
+    key: 'catalog:services:read',
+    domain: 'catalog',
+    resource: 'services',
+    action: 'read',
+    risk: 'standard',
+  },
+  'catalog:services:manage': {
+    key: 'catalog:services:manage',
+    domain: 'catalog',
+    resource: 'services',
+    action: 'manage',
+    risk: 'critical',
+  },
+  'catalog:packages:manage': {
+    key: 'catalog:packages:manage',
+    domain: 'catalog',
+    resource: 'packages',
+    action: 'manage',
+    risk: 'critical',
+  },
+  'catalog:practitioners:customize': {
+    key: 'catalog:practitioners:customize',
+    domain: 'catalog',
+    resource: 'practitioners',
+    action: 'customize',
+    risk: 'critical',
+  },
+
+  // Administration
+  'admin:settings:general': {
+    key: 'admin:settings:general',
+    domain: 'admin',
+    resource: 'settings',
+    action: 'general',
+    risk: 'critical',
+  },
+  'admin:settings:privileges': {
+    key: 'admin:settings:privileges',
+    domain: 'admin',
+    resource: 'settings',
+    action: 'privileges',
+    risk: 'critical',
+  },
+  'admin:settings:staff_roles': {
+    key: 'admin:settings:staff_roles',
+    domain: 'admin',
+    resource: 'settings',
+    action: 'staff_roles',
+    risk: 'critical',
+  },
+  'admin:settings:audit_logs': {
+    key: 'admin:settings:audit_logs',
+    domain: 'admin',
+    resource: 'settings',
+    action: 'audit_logs',
+    risk: 'standard',
+  },
+  'admin:ops:telemetry': {
+    key: 'admin:ops:telemetry',
+    domain: 'admin',
+    resource: 'ops',
+    action: 'telemetry',
+    risk: 'standard',
+  },
+  'admin:impersonation:assume': {
+    key: 'admin:impersonation:assume',
+    domain: 'admin',
+    resource: 'impersonation',
+    action: 'assume',
+    risk: 'critical',
+  },
+};
+
+/**
+ * Default base permissions for standard clinic roles.
+ */
+export const DEFAULT_ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
+  admin: [...PERMISSION_KEYS],
+  clinic_manager: [
+    'clinical:appointments:read',
+    'clinical:appointments:create',
+    'clinical:appointments:reschedule',
+    'clinical:appointments:cancel',
+    'clinical:queue:call',
+    'clinical:queue:manage',
+    'clinical:medical_records:read',
+    'clinical:medical_records:write',
+    'financial:invoices:read',
+    'financial:invoices:create',
+    'financial:payments:collect',
+    'financial:refunds:execute',
+    'financial:closeout:submit',
+    'financial:closeout:audit',
+    'financial:accruals:view',
+    'financial:reports:export',
+    'catalog:services:read',
+    'catalog:services:manage',
+    'catalog:packages:manage',
+    'catalog:practitioners:customize',
+    'admin:settings:general',
+    'admin:settings:staff_roles',
+    'admin:settings:audit_logs',
+    'admin:ops:telemetry',
+  ],
+  dietitian: [
+    'clinical:appointments:read',
+    'clinical:appointments:reschedule',
+    'clinical:queue:call',
+    'clinical:medical_records:read',
+    'clinical:medical_records:write',
+    'catalog:services:read',
+  ],
+  receptionist: [
+    'clinical:appointments:read',
+    'clinical:appointments:create',
+    'clinical:appointments:reschedule',
+    'clinical:appointments:cancel',
+    'clinical:queue:call',
+    'clinical:queue:manage',
+    'clinical:medical_records:read',
+    'financial:invoices:read',
+    'financial:invoices:create',
+    'financial:payments:collect',
+    'financial:closeout:submit',
+    'catalog:services:read',
+  ],
+  nurse: [
+    'clinical:appointments:read',
+    'clinical:queue:call',
+    'clinical:queue:manage',
+    'clinical:medical_records:read',
+    'clinical:medical_records:write',
+  ],
+  accountant: [
+    'financial:invoices:read',
+    'financial:invoices:create',
+    'financial:payments:collect',
+    'financial:refunds:execute',
+    'financial:closeout:submit',
+    'financial:closeout:audit',
+    'financial:accruals:view',
+    'financial:reports:export',
+    'catalog:services:read',
+  ],
+};
+
+/**
+ * Immutable actions that cannot be performed while in impersonation mode.
+ */
+export const RESTRICTED_IMPERSONATION_PERMISSIONS: PermissionKey[] = [
+  'admin:settings:privileges',
+  'admin:settings:staff_roles',
+  'admin:impersonation:assume',
+  'financial:closeout:audit',
+];
