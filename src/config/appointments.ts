@@ -49,6 +49,14 @@ export const APPOINTMENTS_CONFIG = {
     /** Fallback patient salutation in Arabic */
     patientSalutationAr: 'عزيزي العميل',
   },
+
+  /**
+   * Application routes related to appointments
+   */
+  routes: {
+    /** Public self-service booking wizard route */
+    publicBooking: '/book',
+  },
 } as const;
 
 export type AppointmentsConfig = typeof APPOINTMENTS_CONFIG;

@@ -1,0 +1,106 @@
+import { describe, it, expect } from 'vitest';
+import {
+  PublicBookingInputSchema,
+  normalizeEgyptianPhone,
+} from '../../../src/modules/appointments/domain/public-booking.validator';
+
+describe('US2: Public Booking Input Validation & Normalization', () => {
+  describe('PublicBookingInputSchema', () => {
+    it('accepts valid Egyptian mobile numbers in various standard formats', () => {
+      const validCases = [
+        '01012345678',
+        '01112345678',
+        '01212345678',
+        '01512345678',
+        '+201012345678',
+        '201112345678',
+      ];
+
+      for (const phone of validCases) {
+        const result = PublicBookingInputSchema.safeParse({
+          patientName: 'سارة أحمد',
+          phone,
+          practitionerId: 'dr-mahmoud-mostafa',
+          catalogItemId: 'srv-consultation',
+          appointmentDate: '2026-11-15',
+          slotStartTime: '11:00',
+        });
+        expect(result.success, `Phone ${phone} should be valid`).toBe(true);
+      }
+    });
+
+    it('rejects invalid or non-Egyptian mobile numbers', () => {
+      const invalidPhones = [
+        '01312345678', // Invalid network prefix
+        '0223456789',  // Cairo landline
+        '010123456',   // Too short
+        '0101234567890', // Too long
+        'abcdefghijk',
+      ];
+
+      for (const phone of invalidPhones) {
+        const result = PublicBookingInputSchema.safeParse({
+          patientName: 'سارة أحمد',
+          phone,
+          practitionerId: 'dr-mahmoud-mostafa',
+          catalogItemId: 'srv-consultation',
+          appointmentDate: '2026-11-15',
+          slotStartTime: '11:00',
+        });
+        expect(result.success, `Phone ${phone} should fail`).toBe(false);
+      }
+    });
+
+    it('validates minimum and maximum name length', () => {
+      const shortName = PublicBookingInputSchema.safeParse({
+        patientName: 'أ',
+        phone: '01012345678',
+        practitionerId: 'dr-mahmoud-mostafa',
+        catalogItemId: 'srv-consultation',
+        appointmentDate: '2026-11-15',
+        slotStartTime: '11:00',
+      });
+      expect(shortName.success).toBe(false);
+
+      const validName = PublicBookingInputSchema.safeParse({
+        patientName: 'أحمد علي',
+        phone: '01012345678',
+        practitionerId: 'dr-mahmoud-mostafa',
+        catalogItemId: 'srv-consultation',
+        appointmentDate: '2026-11-15',
+        slotStartTime: '11:00',
+      });
+      expect(validName.success).toBe(true);
+    });
+
+    it('defaults sex to Female if not specified', () => {
+      const parsed = PublicBookingInputSchema.parse({
+        patientName: 'منى كامل',
+        phone: '01012345678',
+        practitionerId: 'dr-mahmoud-mostafa',
+        catalogItemId: 'srv-consultation',
+        appointmentDate: '2026-11-15',
+        slotStartTime: '11:00',
+      });
+      expect(parsed.sex).toBe('Female');
+    });
+  });
+
+  describe('normalizeEgyptianPhone', () => {
+    it('normalizes international format +2010... to local 010...', () => {
+      expect(normalizeEgyptianPhone('+201012345678')).toBe('01012345678');
+    });
+
+    it('normalizes country code without plus 2011... to local 011...', () => {
+      expect(normalizeEgyptianPhone('201112345678')).toBe('01112345678');
+    });
+
+    it('keeps local 012... as 012...', () => {
+      expect(normalizeEgyptianPhone('01212345678')).toBe('01212345678');
+    });
+
+    it('prepends leading 0 when missing', () => {
+      expect(normalizeEgyptianPhone('1512345678')).toBe('01512345678');
+    });
+  });
+});
