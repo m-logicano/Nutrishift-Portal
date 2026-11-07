@@ -2,9 +2,8 @@ import 'server-only';
 import { z } from 'zod';
 import { erpnext } from '@/lib/erpnext/client';
 import { logAudit } from '@/lib/audit/logger';
-import { sendNotification } from '@/modules/notifications/service';
 import { revalidateTag } from 'next/cache';
-import { getPatientProfile } from '@/lib/erpnext/services';
+import { updateDocumentStatusService } from '@/modules/storage/application/document-status.service';
 
 export interface VaultDocument {
   id: string;
@@ -49,7 +48,7 @@ export async function listVaultDocuments(filters?: {
     }
 
     const files = await erpnext.get<Array<z.infer<typeof FileDocSchema>>>(
-      `/api/resource/File?filters=${encodeURIComponent(JSON.stringify(queryFilters))}&fields=["name","file_name","file_url","file_category","attached_to_name","creation"]&order_by=creation desc&limit_page_length=50`,
+      `/api/resource/File?filters=${encodeURIComponent(JSON.stringify(queryFilters))}&fields=["name","file_name","file_url","file_category","attached_to_name","creation","custom_document_status"]&order_by=creation desc&limit_page_length=50`,
       z.array(FileDocSchema),
       {
         revalidate: 60,
@@ -73,7 +72,8 @@ export async function listVaultDocuments(filters?: {
 }
 
 /**
- * Uploads/links a document to a patient in the vault.
+ * @deprecated Use uploadDocumentService in '@/modules/storage/application/upload-document.service'
+ * Uploads/links an external document URL to a patient in the vault. Enforces private storage.
  */
 export async function uploadVaultDocument(
   data: {
@@ -95,7 +95,7 @@ export async function uploadVaultDocument(
     attached_to_doctype: 'Patient',
     attached_to_name: data.patientId,
     custom_document_status: initialStatus,
-    is_private: 0,
+    is_private: 1, // Strict private storage enforcement
   };
 
   const created = await erpnext.post<{ name: string }>(
@@ -105,8 +105,12 @@ export async function uploadVaultDocument(
   );
 
   // Invalidate cache
-  revalidateTag(`patient-${data.patientId}`, { expire: 0 });
-  revalidateTag('doctype-file', { expire: 0 });
+  try {
+    revalidateTag(`patient-${data.patientId}`, { expire: 0 });
+    revalidateTag('doctype-file', { expire: 0 });
+  } catch {
+    // Non-fatal if outside request context
+  }
 
   // Log audit
   await logAudit({
@@ -123,11 +127,6 @@ export async function uploadVaultDocument(
     },
   });
 
-  // If approved immediately and is a Diet Plan, dispatch notification
-  if (initialStatus === 'approved' && category === 'Diet Plan') {
-    await dispatchDietPlanNotification(data.patientId);
-  }
-
   return {
     id: created.name,
     fileName: data.fileName,
@@ -140,6 +139,7 @@ export async function uploadVaultDocument(
 }
 
 /**
+ * @deprecated Use updateDocumentStatusService in '@/modules/storage/application/document-status.service'
  * Approves a pending document in the vault and notifies the patient.
  */
 export async function approveVaultDocument(
@@ -147,55 +147,10 @@ export async function approveVaultDocument(
   patientId: string,
   actor: { email: string; role: string }
 ): Promise<boolean> {
-  try {
-    await erpnext.put(
-      `/api/resource/File/${encodeURIComponent(documentId)}`,
-      z.any(),
-      { custom_document_status: 'approved' }
-    );
-
-    revalidateTag(`patient-${patientId}`, { expire: 0 });
-    revalidateTag('doctype-file', { expire: 0 });
-
-    await logAudit({
-      actor: actor.email,
-      actorRole: actor.role,
-      action: 'document.approve',
-      targetType: 'File',
-      targetId: documentId,
-      metadata: { patientId },
-    });
-
-    // Notify patient
-    await dispatchDietPlanNotification(patientId);
-
-    return true;
-  } catch (err) {
-    console.error(`[Document Vault] Error approving document ${documentId}:`, err);
-    throw new Error('Failed to approve document.');
-  }
-}
-
-/**
- * Internal helper to send the diet_plan_ready notification.
- */
-async function dispatchDietPlanNotification(patientId: string): Promise<void> {
-  try {
-    const patient = await getPatientProfile(patientId);
-    const targetEmail = patient?.email;
-
-    if (targetEmail) {
-      await sendNotification({
-        channel: 'email',
-        type: 'diet_plan_ready',
-        to: targetEmail,
-        patientId,
-        templateData: {
-          patientName: patient.patient_name || 'عزيزي العميل',
-        },
-      });
-    }
-  } catch (err) {
-    console.warn('[Document Vault] Notification dispatch warning:', err);
-  }
+  return updateDocumentStatusService({
+    documentId,
+    patientId,
+    status: 'approved',
+    actor,
+  });
 }

@@ -1,14 +1,16 @@
 'use client';
 
 import React, { useState, useTransition } from 'react';
-import { uploadDocumentAction } from '@/actions/admin';
-import { FileUp, CheckCircle, AlertCircle, Loader2, ChevronDown, CheckCircle2, Clock } from 'lucide-react';
+import { uploadDocumentAction } from '@/actions/storage';
+import { FileUp, CheckCircle, AlertCircle, Loader2, ChevronDown } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { PatientSearchCombobox, type SelectedPatient } from '@/components/admin/PatientSearchCombobox';
+import { FileDropzone } from '@/components/storage/FileDropzone';
+import { STORAGE_COPY } from '@/copy/storage';
+import { DocumentCategory, DocumentLifecycleStatus } from '@/modules/storage/domain/storage.types';
 
 interface Props {
   categories: string[];
@@ -20,43 +22,48 @@ export function UploadDocumentForm({ categories }: Props) {
 
   const [selectedPatient, setSelectedPatient] = useState<SelectedPatient | null>(null);
   const [patientId, setPatientId] = useState('');
-  const [fileName, setFileName] = useState('');
-  const [fileUrl, setFileUrl] = useState('');
-  const [category, setCategory] = useState(categories[0] || 'Diet Plan');
-  const [status, setStatus] = useState<'approved' | 'pending_review'>('approved');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [category, setCategory] = useState<DocumentCategory>(
+    (categories[0] as DocumentCategory) || 'Diet Plan'
+  );
+  const [status, setStatus] = useState<DocumentLifecycleStatus>('approved');
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
 
     const resolvedPatientId = selectedPatient?.patientId || patientId.trim();
-    if (!resolvedPatientId || !fileName.trim() || !fileUrl.trim()) {
-      setFeedback({ type: 'error', message: 'يرجى اختيار المريض، اسم الملف، ورابط المستند.' });
+    if (!resolvedPatientId) {
+      setFeedback({ type: 'error', message: STORAGE_COPY.ar.errors.patientRequired });
       return;
     }
 
+    if (!selectedFile) {
+      setFeedback({ type: 'error', message: STORAGE_COPY.ar.errors.noFileSelected });
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append('file', selectedFile);
+    formData.append('patientId', resolvedPatientId);
+    formData.append('category', category);
+    formData.append('status', status);
+
     startTransition(async () => {
-      const res = await uploadDocumentAction({
-        patientId: resolvedPatientId,
-        fileName: fileName.trim(),
-        fileUrl: fileUrl.trim(),
-        category,
-        status,
-      });
+      const res = await uploadDocumentAction(formData);
 
       if (res.success) {
         setFeedback({
           type: 'success',
-          message: `تم رفع وإرفاق المستند بنجاح للمريض (${resolvedPatientId}) كـ [${category}]!`,
+          message: `تم رفع وتأمين المستند بنجاح للمريض (${resolvedPatientId}) كـ [${category}]!`,
         });
         setSelectedPatient(null);
         setPatientId('');
-        setFileName('');
-        setFileUrl('');
+        setSelectedFile(null);
       } else {
         setFeedback({
           type: 'error',
-          message: res.error || 'حدث خطأ أثناء رفع المستند.',
+          message: res.error || STORAGE_COPY.ar.errors.uploadFailed,
         });
       }
     });
@@ -71,10 +78,10 @@ export function UploadDocumentForm({ categories }: Props) {
           </div>
           <div>
             <CardTitle className="text-lg text-slate-900 leading-snug">
-              إيداع / إرفاق خطة غذائية أو مستند للمريض
+              {STORAGE_COPY.ar.cardUploadTitle}
             </CardTitle>
             <CardDescription className="text-xs text-slate-500 mt-1 leading-relaxed">
-              يتم ربط الملف مباشرة بملف المريض في ERPNext وإشعار المريض إذا كانت الحالة معتمدة.
+              {STORAGE_COPY.ar.cardUploadSubtitle}
             </CardDescription>
           </div>
         </div>
@@ -99,7 +106,7 @@ export function UploadDocumentForm({ categories }: Props) {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Row 1: Patient ID & Category */}
+          {/* Row 1: Patient Selection & Category */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
               <PatientSearchCombobox
@@ -108,8 +115,8 @@ export function UploadDocumentForm({ categories }: Props) {
                   setSelectedPatient(p);
                   setPatientId(p?.patientId || '');
                 }}
-                label="المريض (اسم أو رقم الهاتف أو كود PAT) *"
-                placeholder="ابحث بالاسم أو رقم الهاتف أو PAT-XXXXX..."
+                label={STORAGE_COPY.ar.patientLabel}
+                placeholder={STORAGE_COPY.ar.patientPlaceholder}
                 required
                 allowCreate={false}
                 showSelectedBadge={true}
@@ -118,12 +125,12 @@ export function UploadDocumentForm({ categories }: Props) {
 
             <div className="space-y-2">
               <label className="block text-xs font-semibold text-slate-700 leading-normal">
-                تصنيف المستند *
+                {STORAGE_COPY.ar.categoryLabel}
               </label>
               <div className="relative">
                 <select
                   value={category}
-                  onChange={(e) => setCategory(e.target.value)}
+                  onChange={(e) => setCategory(e.target.value as DocumentCategory)}
                   className="w-full h-11 pr-3.5 pl-10 rounded-xl bg-white border border-slate-300 text-slate-900 text-sm focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-all cursor-pointer shadow-xs appearance-none font-sans"
                 >
                   {categories.map((c) => (
@@ -137,41 +144,23 @@ export function UploadDocumentForm({ categories }: Props) {
             </div>
           </div>
 
-          {/* Row 2: File Name & File URL */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-2">
-              <label className="block text-xs font-semibold text-slate-700 leading-normal">
-                اسم المستند / الخطة *
-              </label>
-              <Input
-                type="text"
-                required
-                value={fileName}
-                onChange={(e) => setFileName(e.target.value)}
-                placeholder="مثال: خطة_الكيتو_العلاجية_أسبوع_1.pdf"
-                className="h-11"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label className="block text-xs font-semibold text-slate-700 leading-normal">
-                رابط المستند (PDF / File URL) *
-              </label>
-              <Input
-                type="url"
-                required
-                value={fileUrl}
-                onChange={(e) => setFileUrl(e.target.value)}
-                placeholder="https://... أو رابط من سحابة التخزين"
-                className="h-11"
-              />
-            </div>
+          {/* Row 2: Drag and Drop File Selection */}
+          <div className="space-y-2">
+            <label className="block text-xs font-semibold text-slate-700 leading-normal">
+              ملف المستند (PDF أو صورة الفحص) *
+            </label>
+            <FileDropzone
+              selectedFile={selectedFile}
+              onFileSelect={setSelectedFile}
+              isUploading={isPending}
+              disabled={isPending}
+            />
           </div>
 
-          {/* Row 3: Status Selection as Generously Padded Medical Option Cards */}
+          {/* Row 3: Status Selection Cards */}
           <div className="space-y-2.5 pt-1">
             <label className="block text-xs font-semibold text-slate-700 leading-normal">
-              حالة الاعتماد والإشعار *
+              {STORAGE_COPY.ar.statusLabel}
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <label
@@ -191,13 +180,13 @@ export function UploadDocumentForm({ categories }: Props) {
                 />
                 <div className="space-y-1">
                   <div className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
-                    <span>اعتماد فوري</span>
+                    <span>{STORAGE_COPY.ar.statusInstantApproved}</span>
                     <Badge variant="default" className="text-[10px] px-1.5 py-0">
                       نشط للمريض
                     </Badge>
                   </div>
                   <p className="text-xs text-slate-500 font-normal leading-relaxed">
-                    يظهر للمريض فوراً على بوابته مع إرسال إشعار ترحيبي برابط الخطة.
+                    {STORAGE_COPY.ar.statusInstantApprovedDesc}
                   </p>
                 </div>
               </label>
@@ -219,36 +208,36 @@ export function UploadDocumentForm({ categories }: Props) {
                 />
                 <div className="space-y-1">
                   <div className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
-                    <span>بانتظار مراجعة الأخصائي</span>
+                    <span>{STORAGE_COPY.ar.statusPendingReview}</span>
                     <Badge variant="gold" className="text-[10px] px-1.5 py-0">
                       قيد التدقيق
                     </Badge>
                   </div>
                   <p className="text-xs text-slate-500 font-normal leading-relaxed">
-                    يُحفظ كمسودة بالخزينة لحين الاعتماد والمطابقة من الفريق الطبي.
+                    {STORAGE_COPY.ar.statusPendingReviewDesc}
                   </p>
                 </div>
               </label>
             </div>
           </div>
 
-          {/* Row 4: Submit Button with Distinct Action Divider */}
+          {/* Row 4: Action Button */}
           <div className="pt-4 border-t border-slate-100 flex items-center justify-end">
             <Button
               type="submit"
               variant="default"
-              disabled={isPending}
+              disabled={isPending || !selectedFile}
               className="gap-2.5 font-bold px-8 h-11 text-xs shadow-xs"
             >
               {isPending ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>جاري الإيداع والربط...</span>
+                  <span>{STORAGE_COPY.ar.uploadingButton}</span>
                 </>
               ) : (
                 <>
                   <FileUp className="w-4 h-4" />
-                  <span>إيداع المستند بالخزينة</span>
+                  <span>{STORAGE_COPY.ar.uploadButton}</span>
                 </>
               )}
             </Button>
