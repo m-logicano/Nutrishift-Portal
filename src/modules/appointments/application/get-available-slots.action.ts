@@ -6,11 +6,11 @@ import { getPractitionerDaySchedule, type WorkingWindow } from '../infrastructur
 import { getBookedIntervals } from '../infrastructure/appointment.repo';
 import { getActiveHolds, getActiveHoldIntervals } from '../infrastructure/queue.cache';
 import { generateAvailableSlots, type AvailableSlot } from '../domain/slot-generator';
-import { resolveEffectiveDuration } from '../domain/duration-resolver';
 import { formatWorkingWindows } from '../domain/schedule-formatter';
-import { getCatalogItems, getPractitionerOverrides } from '@/modules/catalog/service';
+import { getCatalogItems } from '@/modules/catalog/service';
 import { getClinicToday, getClinicNowMinutes } from '@/lib/timezone';
 import { getDoctorCustomizationsFromCache } from '@/modules/catalog/infrastructure/redis-catalog.repo';
+import { resolveDoctorCustomization } from '@/modules/catalog/domain/practitioner-customization-resolver';
 import { APPOINTMENTS_CONFIG } from '@/config/appointments';
 
 const GetSlotsInputSchema = z
@@ -34,30 +34,39 @@ export interface GetAvailableSlotsResult {
   workingWindows: WorkingWindow[];
   isDayOff: boolean;
   scheduleSummary: string;
+  totalSlots: number;
+  availableSlotsCount: number;
 }
 
 export async function getAvailableSlots(rawInput: unknown): Promise<GetAvailableSlotsResult> {
   const input = GetSlotsInputSchema.parse(rawInput);
   const appointmentDate = input.appointmentDate || input.date!;
 
-  // 1. Resolve duration
+  // 1. Resolve duration & doctor customizations
+  const [customizationsMap, catalog] = await Promise.all([
+    getDoctorCustomizationsFromCache(),
+    input.catalogItemId ? getCatalogItems() : Promise.resolve([]),
+  ]);
+
+  const doctorCustomization = resolveDoctorCustomization(customizationsMap, input.practitionerId);
+  const doctorBufferMinutes = doctorCustomization?.buffer_minutes ?? 0;
+
   let durationMinutes = input.durationMinutes || APPOINTMENTS_CONFIG.defaults.durationMinutes;
 
   if (input.catalogItemId) {
-    const catalog = await getCatalogItems();
     const item = catalog.find(
       (i) => i.id === input.catalogItemId || i.item_code === input.catalogItemId
     );
     if (item) {
-      let override;
-      try {
-        const overrides = await getPractitionerOverrides(input.practitionerId);
-        override = overrides.find((o) => o.item_id === item.id);
-      } catch {
-        // override fetch failure = no override
+      const override =
+        doctorCustomization?.service_overrides?.[item.id] ||
+        (item.item_code ? doctorCustomization?.service_overrides?.[item.item_code] : undefined);
+
+      if (override?.custom_duration_minutes !== undefined) {
+        durationMinutes = override.custom_duration_minutes;
+      } else {
+        durationMinutes = item.duration_minutes || APPOINTMENTS_CONFIG.defaults.durationMinutes;
       }
-      const effectiveDuration = resolveEffectiveDuration(item, override, undefined);
-      durationMinutes = effectiveDuration.durationMinutes;
     }
   }
 
@@ -76,23 +85,22 @@ export async function getAvailableSlots(rawInput: unknown): Promise<GetAvailable
       workingWindows: [],
       isDayOff: true,
       scheduleSummary,
+      totalSlots: 0,
+      availableSlotsCount: 0,
     };
   }
 
-  // 3. Gather booked intervals + active holds + doctor customization (for doctor buffer)
-  const [customizationsMap, bookedIntervals, activeHolds, activeHoldIntervals] = await Promise.all([
-    getDoctorCustomizationsFromCache(),
+  // 3. Gather booked intervals + active holds
+  const [bookedIntervals, activeHolds, activeHoldIntervals] = await Promise.all([
     getBookedIntervals(input.practitionerId, appointmentDate),
     getActiveHolds(input.practitionerId, appointmentDate),
     getActiveHoldIntervals(input.practitionerId, appointmentDate),
   ]);
 
-  const doctorCustomization = customizationsMap[input.practitionerId];
-  const doctorBufferMinutes = doctorCustomization?.buffer_minutes ?? 0;
-
   // For today: pass current time in Cairo to skip past slots
   const isToday = appointmentDate === getClinicToday();
   const nowMinutes = isToday ? getClinicNowMinutes() : undefined;
+  const activeLocale = input.locale?.startsWith('ar') ? 'ar' : 'en';
 
   const slots = generateAvailableSlots(
     workingWindows,
@@ -105,6 +113,7 @@ export async function getAvailableSlots(rawInput: unknown): Promise<GetAvailable
       bufferMinutes: doctorBufferMinutes,
       rasterMinutes: 15,
       leadTimeMinutes: 30,
+      locale: activeLocale,
     }
   );
 
@@ -116,5 +125,7 @@ export async function getAvailableSlots(rawInput: unknown): Promise<GetAvailable
     workingWindows,
     isDayOff: false,
     scheduleSummary,
+    totalSlots: slots.length,
+    availableSlotsCount: slots.filter((s) => s.isAvailable).length,
   };
 }

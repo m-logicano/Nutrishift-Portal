@@ -7,6 +7,8 @@ import {
   timeStringToMinutes,
   timestampToMinutes,
   minutesToTimeString,
+  formatHoursAndMinutes,
+  formatDelayLabel,
 } from './queue-card-timing';
 
 describe('queue-card-timing helper functions', () => {
@@ -26,6 +28,47 @@ describe('queue-card-timing helper functions', () => {
     expect(timestampToMinutes('2026-11-04 14:52:45')).toBe(14 * 60 + 52);
     expect(timestampToMinutes('2026-11-04T13:36:11')).toBe(13 * 60 + 36);
     expect(timestampToMinutes(null)).toBeNull();
+  });
+
+  it('formats hours and minutes accurately in Arabic and English', () => {
+    // Arabic (default)
+    expect(formatHoursAndMinutes(0)).toBe('0 د');
+    expect(formatHoursAndMinutes(20)).toBe('20 د');
+    expect(formatHoursAndMinutes(60)).toBe('1 س');
+    expect(formatHoursAndMinutes(80)).toBe('1 س 20 د');
+    expect(formatHoursAndMinutes(120)).toBe('2 س');
+    expect(formatHoursAndMinutes(125)).toBe('2 س 5 د');
+
+    // English
+    expect(formatHoursAndMinutes(0, { locale: 'en' })).toBe('0m');
+    expect(formatHoursAndMinutes(20, { locale: 'en' })).toBe('20m');
+    expect(formatHoursAndMinutes(60, { locale: 'en' })).toBe('1h');
+    expect(formatHoursAndMinutes(80, { locale: 'en' })).toBe('1h 20m');
+    expect(formatHoursAndMinutes(120, { locale: 'en' })).toBe('2h');
+    expect(formatHoursAndMinutes(125, { locale: 'en' })).toBe('2h 5m');
+  });
+
+  it('formats delay label with delay word for badges and without delay word for delay columns', () => {
+    // With delay word (badges in QueueSplitTicketCard, QueueTimingStrip)
+    expect(formatDelayLabel(0)).toBe('في الموعد تماماً');
+    expect(formatDelayLabel(20)).toBe('+20 د تأخير');
+    expect(formatDelayLabel(60)).toBe('+1 س تأخير');
+    expect(formatDelayLabel(80)).toBe('+1 س 20 د تأخير');
+    expect(formatDelayLabel(120)).toBe('+2 س تأخير');
+
+    // Without delay word (column of delay in QueueRowStripCard)
+    expect(formatDelayLabel(0, { includeDelayWord: false })).toBe('في الموعد تماماً');
+    expect(formatDelayLabel(20, { includeDelayWord: false })).toBe('+20 د');
+    expect(formatDelayLabel(60, { includeDelayWord: false })).toBe('+1 س');
+    expect(formatDelayLabel(80, { includeDelayWord: false })).toBe('+1 س 20 د');
+    expect(formatDelayLabel(120, { includeDelayWord: false })).toBe('+2 س');
+
+    // English locale
+    expect(formatDelayLabel(0, { locale: 'en' })).toBe('On Time');
+    expect(formatDelayLabel(20, { locale: 'en' })).toBe('+20m delay');
+    expect(formatDelayLabel(60, { locale: 'en' })).toBe('+1h delay');
+    expect(formatDelayLabel(80, { locale: 'en' })).toBe('+1h 20m delay');
+    expect(formatDelayLabel(80, { locale: 'en', includeDelayWord: false })).toBe('+1h 20m');
   });
 
   it('resolves waiting severity correctly based on default thresholds', () => {
@@ -92,7 +135,8 @@ describe('computeQueueCardTiming (Operational Telemetry & Scheduled Delay)', () 
     // Scheduled at 660, baseline finish is 740 -> delay = 740 - 660 = 80 min
     expect(timing.delayMinutes).toBe(80);
     expect(timing.delayStatus).toBe('major_delay');
-    expect(timing.delayLabel).toContain('+80 د تأخير');
+    expect(timing.delayLabel).toBe('+1 س 20 د تأخير');
+    expect(timing.delayColumnValue).toBe('+1 س 20 د');
     expect(timing.updatedSlot).toBe('12:20');
     expect(timing.elapsedWaitMinutes).toBe(75); // 720 - 645
     expect(timing.waitingSeverity).toBe('long');
@@ -363,5 +407,46 @@ describe('4th-in-Queue Confidence Window & Chained Multi-Patient Projection', ()
     expect(p5.calculated_expected_actual_slot_time_raw).toBe('12:52');
     expect(p5.delayMinutes).toBe(52);
     expect(p5.isInConfidenceWindow).toBe(false); // Rank 5 > 4
+  });
+
+  it('accurately differentiates slot_after_delay (static doctor delay shift) from expected_actual_slot (queue velocity)', () => {
+    // User scenario: appointment originally at 14:45 (2:45 PM), doctor delayed by 240 mins (4 hours)
+    // Check-in at 17:09 (5:09 PM), clinic time is now 18:45 (6:45 PM)
+    const timing = computeQueueCardTiming({
+      appointment: {
+        id: 'APT-USER-001',
+        appointmentTime: '14:45',
+        checkInTimestamp: '2026-11-05 17:09:00',
+        status: 'Checked In',
+        duration: 30,
+      },
+      rank: 1,
+      nowMinutes: 18 * 60 + 45, // 18:45 (6:45 PM)
+      defaultDurationMinutes: 30,
+      inExamExpectedFinishMinutes: null,
+      previousProjectedFinishMinutes: 19 * 60 + 15, // Preceding patient delayed queue to 19:15 (7:15 PM)
+      doctorDelayMinutes: 240, // 4 hours doctor delay
+    });
+
+    // 1. Original Scheduled Slot
+    expect(timing.originalSlot).toBe('14:45');
+    expect(timing.originalSlotFormatted).toBe('2:45 م');
+
+    // 2. Slot After Doctor Delay: 14:45 + 240m = 18:45 (6:45 PM)
+    expect(timing.slot_after_delay_raw).toBe('18:45');
+    expect(timing.slot_after_delay).toBe('6:45 م');
+    expect(timing.doctorDelayMinutes).toBe(240);
+    expect(timing.doctorDelayLabel).toBe('+4 س تأخير');
+
+    // 3. Expected Actual Slot: Pushed by queue to 19:15 (7:15 PM)
+    expect(timing.calculated_expected_actual_slot_time_raw).toBe('19:15');
+    expect(timing.calculated_expected_actual_slot_time).toBe('7:15 م');
+    expect(timing.updatedSlotFormatted).toBe('7:15 م');
+    expect(timing.queueCongestionDelayMinutes).toBe(30);
+
+    // 4. Physical Arrival and Non-Zero Live Waiting Time: 18:45 - 17:09 = 96 minutes
+    expect(timing.arrivalTimeFormatted).toBe('5:09 م');
+    expect(timing.elapsedWaitMinutes).toBe(96);
+    expect(timing.elapsedWaitLabel).toBe('مدة الانتظار: 96 دقيقة');
   });
 });

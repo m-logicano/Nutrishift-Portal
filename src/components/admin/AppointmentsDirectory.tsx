@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useTransition, useMemo } from 'react';
+import React, { useState, useTransition, useMemo, useEffect } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
   Clock,
@@ -19,8 +19,12 @@ import {
   RotateCcw,
   Sparkles,
   Coins,
+  Phone,
+  User,
+  Calendar,
+  MoreVertical,
 } from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -28,7 +32,8 @@ import { cn } from '@/lib/utils';
 import { getClinicToday } from '@/lib/timezone';
 import { formatTime12h } from '@/lib/formatters/time';
 import { AppointmentStatusBtn } from './AppointmentStatusBtn';
-import { getAppointmentsListAction } from '@/actions/admin';
+import { getAppointmentsListAction, updateAppointmentStatusAction, updateConfirmationStatusAction } from '@/actions/admin';
+import { APPOINTMENTS_COPY } from '@/copy/appointments';
 import type { TodayAppointmentItem } from '@/modules/admin/appointment-desk';
 import type { ClinicDefaults } from '@/modules/admin/clinic-settings';
 import { PatientSearchCombobox, type SelectedPatient } from '@/components/admin/PatientSearchCombobox';
@@ -38,13 +43,16 @@ interface Props {
   initialAppointments: TodayAppointmentItem[];
   defaults: ClinicDefaults;
   onBookNewClick?: () => void;
+  initialDate?: string;
 }
 
 type DatePreset = 'today' | 'tomorrow' | 'week' | 'all' | 'custom';
 type StatusFilter = 'all' | 'Scheduled' | 'Checked In' | 'Closed' | 'Cancelled' | 'No-Show';
 type PaymentFilter = 'all' | 'Paid' | 'Unpaid' | 'Partially Paid' | 'Insurance' | 'Free';
+type ConfirmationFilter = 'all' | 'Confirmed' | 'Unconfirmed';
 
-export function AppointmentsDirectory({ initialAppointments, defaults, onBookNewClick }: Props) {
+export function AppointmentsDirectory({ initialAppointments, defaults, onBookNewClick, initialDate }: Props) {
+  const copy = APPOINTMENTS_COPY.ar;
   const [isPending, startTransition] = useTransition();
   const [appointments, setAppointments] = useState<TodayAppointmentItem[]>(initialAppointments);
   const [prevInitial, setPrevInitial] = useState(initialAppointments);
@@ -58,17 +66,107 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
   // Filter States
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDirPatient, setSelectedDirPatient] = useState<SelectedPatient | null>(null);
-  const [datePreset, setDatePreset] = useState<DatePreset>('today');
-  const [customDate, setCustomDate] = useState(() => getClinicToday());
+  const [datePreset, setDatePreset] = useState<DatePreset>(initialDate ? 'custom' : 'today');
+  const [customDate, setCustomDate] = useState(() => initialDate || getClinicToday());
+  const [prevInitialDate, setPrevInitialDate] = useState(initialDate);
+
+  // Synchronize custom date filter if initialDate prop changes from outside during render
+  if (initialDate && initialDate !== prevInitialDate) {
+    setPrevInitialDate(initialDate);
+    setCustomDate(initialDate);
+    setDatePreset('custom');
+  }
+
+  // Asynchronously fetch appointments when initialDate changes
+  useEffect(() => {
+    if (!initialDate) return;
+    let isMounted = true;
+    startTransition(async () => {
+      try {
+        const res = await getAppointmentsListAction({ date: initialDate });
+        if (isMounted && res.success && res.appointments) {
+          setAppointments(res.appointments);
+        }
+      } catch (err) {
+        console.error('[AppointmentsDirectory] Failed to load appointments for initialDate:', err);
+      }
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, [initialDate]);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [activeCardFilter, setActiveCardFilter] = useState<StatusFilter | null>('all');
   const [selectedDoctor, setSelectedDoctor] = useState<string>('all');
   const [paymentFilter, setPaymentFilter] = useState<PaymentFilter>('all');
+  const [confirmationFilter, setConfirmationFilter] = useState<ConfirmationFilter>('all');
 
   // In-place payment dialog modal
   const [payingAppointment, setPayingAppointment] = useState<TodayAppointmentItem | null>(null);
   const [paymentSuccessNotice, setPaymentSuccessNotice] = useState<string | null>(null);
   const [statusErrorNotice, setStatusErrorNotice] = useState<string | null>(null);
+  const [confirmationNotice, setConfirmationNotice] = useState<string | null>(null);
+  const [actionMenuApptId, setActionMenuApptId] = useState<string | null>(null);
+
+  const handleConfirmAppointment = async (id: string) => {
+    const prev = appointments;
+    setAppointments((current) =>
+      current.map((a) => (a.id === id ? { ...a, confirmationStatus: 'Confirmed' } : a))
+    );
+    try {
+      const res = await updateConfirmationStatusAction(id, 'Confirmed');
+      if (res.success) {
+        setConfirmationNotice(copy.directoryConfirmation.confirmSuccessNotice);
+        setTimeout(() => setConfirmationNotice(null), 4000);
+      } else {
+        setAppointments(prev);
+        setStatusErrorNotice(res.error || 'فشل تأكيد الموعد');
+      }
+    } catch (e) {
+      setAppointments(prev);
+      setStatusErrorNotice(e instanceof Error ? e.message : 'فشل تأكيد الموعد');
+    }
+  };
+
+  const handleUnconfirmAppointment = async (id: string) => {
+    const prev = appointments;
+    setAppointments((current) =>
+      current.map((a) => (a.id === id ? { ...a, confirmationStatus: 'Unconfirmed' } : a))
+    );
+    try {
+      const res = await updateConfirmationStatusAction(id, 'Unconfirmed');
+      if (res.success) {
+        setConfirmationNotice(copy.directoryConfirmation.unconfirmSuccessNotice);
+        setTimeout(() => setConfirmationNotice(null), 4000);
+      } else {
+        setAppointments(prev);
+        setStatusErrorNotice(res.error || 'فشل إلغاء تأكيد الموعد');
+      }
+    } catch (e) {
+      setAppointments(prev);
+      setStatusErrorNotice(e instanceof Error ? e.message : 'فشل إلغاء تأكيد الموعد');
+    }
+  };
+
+  const handleCancelAppointment = async (id: string) => {
+    const prev = appointments;
+    setAppointments((current) =>
+      current.map((a) => (a.id === id ? { ...a, status: 'Cancelled' } : a))
+    );
+    try {
+      const res = await updateAppointmentStatusAction(id, 'Cancelled');
+      if (res.success) {
+        setConfirmationNotice(copy.directoryConfirmation.cancelSuccessNotice);
+        setTimeout(() => setConfirmationNotice(null), 4000);
+      } else {
+        setAppointments(prev);
+        setStatusErrorNotice(res.error || 'فشل إلغاء الموعد');
+      }
+    } catch (e) {
+      setAppointments(prev);
+      setStatusErrorNotice(e instanceof Error ? e.message : 'فشل إلغاء الموعد');
+    }
+  };
 
   const handleCardClick = (status: StatusFilter) => {
     if (activeCardFilter === status) {
@@ -159,6 +257,7 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
     setActiveCardFilter(null);
     setSelectedDoctor('all');
     setPaymentFilter('all');
+    setConfirmationFilter('all');
     setDatePreset('today');
     const todayStr = getClinicToday();
     setCustomDate(todayStr);
@@ -171,6 +270,7 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
     activeCardFilter !== null ||
     selectedDoctor !== 'all' ||
     paymentFilter !== 'all' ||
+    confirmationFilter !== 'all' ||
     datePreset !== 'today';
 
   // Client-side filtering for fast interactive search & status filtering
@@ -210,9 +310,16 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
         }
       }
 
+      // 5. Confirmation Filter
+      if (confirmationFilter !== 'all') {
+        const isConfirmed = appt.confirmationStatus === 'Confirmed';
+        if (confirmationFilter === 'Confirmed' && !isConfirmed) return false;
+        if (confirmationFilter === 'Unconfirmed' && isConfirmed) return false;
+      }
+
       return true;
     });
-  }, [appointments, searchQuery, statusFilter, selectedDoctor, paymentFilter]);
+  }, [appointments, searchQuery, statusFilter, selectedDoctor, paymentFilter, confirmationFilter]);
 
   // Live KPI counts
   const totalCount = appointments.length;
@@ -641,39 +748,76 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
             </div>
           </div>
 
-          {/* Row 3: Financial Payment Filter Tabs */}
-          <div className="flex items-center gap-1.5 flex-wrap text-xs pt-2.5 border-t border-slate-100/80">
-            <span className="text-slate-500 font-bold text-xs ms-1 flex items-center gap-1">
-              <Coins className="w-3.5 h-3.5 text-emerald-600" />
-              <span>حالة السداد:</span>
-            </span>
-            {(
-              [
-                { key: 'all', label: 'الكل' },
-                { key: 'Paid', label: 'مسدد بالكامل' },
-                { key: 'Unpaid', label: 'مستحق السداد' },
-                { key: 'Partially Paid', label: 'سداد جزئي' },
-                { key: 'Insurance', label: 'تأمين طبي' },
-                { key: 'Free', label: 'مجاني' },
-              ] as const
-            ).map((tab) => {
-              const isSelected = paymentFilter === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setPaymentFilter(tab.key)}
-                  className={cn(
-                    'px-2.5 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer',
-                    isSelected
-                      ? 'bg-emerald-700 text-white font-bold shadow-2xs'
-                      : 'bg-slate-100/70 text-slate-600 hover:bg-slate-200/70'
-                  )}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
+          {/* Row 3: Financial Payment & Confirmation Filter Tabs */}
+          <div className="flex items-center gap-x-5 gap-y-2 flex-wrap text-xs pt-2.5 border-t border-slate-100/80">
+            {/* Financial Payment Filter */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-slate-500 font-bold text-xs ms-1 flex items-center gap-1">
+                <Coins className="w-3.5 h-3.5 text-emerald-600" />
+                <span>حالة السداد:</span>
+              </span>
+              {(
+                [
+                  { key: 'all', label: 'الكل' },
+                  { key: 'Paid', label: 'مسدد بالكامل' },
+                  { key: 'Unpaid', label: 'مستحق السداد' },
+                  { key: 'Partially Paid', label: 'سداد جزئي' },
+                  { key: 'Insurance', label: 'تأمين طبي' },
+                  { key: 'Free', label: 'مجاني' },
+                ] as const
+              ).map((tab) => {
+                const isSelected = paymentFilter === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setPaymentFilter(tab.key)}
+                    className={cn(
+                      'px-2.5 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer',
+                      isSelected
+                        ? 'bg-emerald-700 text-white font-bold shadow-2xs'
+                        : 'bg-slate-100/70 text-slate-600 hover:bg-slate-200/70'
+                    )}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="hidden lg:block h-4 w-px bg-slate-200" aria-hidden="true" />
+
+            {/* Confirmation Status Filter */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-slate-500 font-bold text-xs ms-1 flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                <span>تأكيد الحضور:</span>
+              </span>
+              {(
+                [
+                  { key: 'all', label: copy.directoryConfirmation.filterAll },
+                  { key: 'Confirmed', label: copy.directoryConfirmation.filterConfirmed },
+                  { key: 'Unconfirmed', label: copy.directoryConfirmation.filterPending },
+                ] as const
+              ).map((tab) => {
+                const isSelected = confirmationFilter === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setConfirmationFilter(tab.key)}
+                    className={cn(
+                      'px-2.5 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer',
+                      isSelected
+                        ? 'bg-emerald-700 text-white font-bold shadow-2xs'
+                        : 'bg-slate-100/70 text-slate-600 hover:bg-slate-200/70'
+                    )}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -681,16 +825,13 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
       {/* ── Appointments Table / View ── */}
       <Card className="bg-white border-slate-200/90 shadow-xs overflow-hidden">
         <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 p-6 sm:p-7 pb-5 sm:pb-6">
-          <div className="space-y-1.5">
+          <div>
             <CardTitle className="text-lg font-bold text-slate-900 flex items-center gap-2.5 leading-snug">
               <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-100/80 flex items-center justify-center shrink-0">
                 <CalendarDays className="w-4.5 h-4.5" />
               </div>
               <span>سجل المواعيد والحجوزات</span>
             </CardTitle>
-            <CardDescription className="text-xs sm:text-sm text-slate-500 leading-relaxed max-w-xl">
-              إدارة تدفق المرضى، تحديث الحالات، ومتابعة الحضور الميداني
-            </CardDescription>
           </div>
           <Badge variant="outline" className="text-xs px-3.5 py-1.5 font-mono font-bold bg-slate-50 text-slate-700 border-slate-200/90 shadow-2xs self-start sm:self-auto">
             {filteredAppointments.length} من {totalCount} موعد
@@ -734,6 +875,7 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                     <TableHead className="py-4 px-4 text-xs font-bold text-slate-700 tracking-normal leading-normal">الطبيب المعالج</TableHead>
                     <TableHead className="py-4 px-4 text-xs font-bold text-slate-700 tracking-normal leading-normal">نوع الخدمة والرسوم</TableHead>
                     <TableHead className="py-4 px-4 text-xs font-bold text-slate-700 tracking-normal leading-normal">الحالة</TableHead>
+                    <TableHead className="py-4 px-4 text-xs font-bold text-slate-700 tracking-normal leading-normal">تأكيد الحضور</TableHead>
                     <TableHead className="py-4 px-4 text-xs font-bold text-slate-700 tracking-normal leading-normal">ملاحظات</TableHead>
                     <TableHead className="py-4 pl-6 text-left text-xs font-bold text-slate-700 tracking-normal leading-normal">الإجراء</TableHead>
                   </TableRow>
@@ -752,7 +894,8 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                         className={cn(
                           'hover:bg-slate-50/80 transition-colors',
                           isInExamination && 'bg-blue-50/30',
-                          isCheckedIn && 'bg-amber-50/20'
+                          isCheckedIn && 'bg-amber-50/20',
+                          appt.confirmationStatus === 'Unconfirmed' && !isCheckedIn && !isInExamination && 'bg-amber-50/20'
                         )}
                       >
                         {/* Queue Token */}
@@ -768,21 +911,70 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                           )}
                         </TableCell>
 
-                        {/* Patient Details */}
+                        {/* Patient Details (US4 Parity: Avatar thumbnail, Phone, Visit Subtype) */}
                         <TableCell className="py-4.5 px-4 font-medium">
-                          <div className="font-bold text-sm text-slate-900 leading-snug">{appt.patientName}</div>
-                          <div className="text-xs text-slate-500 font-mono mt-1 leading-normal">{appt.patientId}</div>
+                          <div className="flex items-center gap-3">
+                            {appt.patientImageUrl ? (
+                              /* eslint-disable-next-line @next/next/no-img-element */
+                              <img
+                                src={appt.patientImageUrl}
+                                alt={appt.patientName}
+                                className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
+                              />
+                            ) : (
+                              <div className="w-9 h-9 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200/80 flex items-center justify-center font-bold text-xs shrink-0">
+                                {appt.patientName ? appt.patientName.charAt(0) : <User className="w-4 h-4 text-emerald-700" />}
+                              </div>
+                            )}
+                            <div>
+                              <div className="font-bold text-sm text-slate-900 leading-snug">{appt.patientName}</div>
+                              <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                                <span className="text-xs text-slate-500 font-mono leading-normal">{appt.patientId}</span>
+                                {appt.patientPhone && (
+                                  <span className="flex items-center gap-1 text-[11px] font-mono text-slate-600 bg-slate-100 px-1.5 py-0.2 rounded border border-slate-200/60" dir="ltr">
+                                    <Phone className="w-2.5 h-2.5 text-slate-400" />
+                                    <span>{appt.patientPhone}</span>
+                                  </span>
+                                )}
+                              </div>
+                              {appt.visitSubtype && (
+                                <span className="inline-block mt-1 text-[10px] font-semibold px-2 py-0.2 rounded border border-emerald-300 bg-emerald-50 text-emerald-800">
+                                  {appt.visitSubtype}
+                                </span>
+                              )}
+                            </div>
+                          </div>
                         </TableCell>
 
-                        {/* Appointment Time & Date */}
+                        {/* Appointment Time & Date (US4 Parity: Scheduled, Delay adjusted, Updated Slot) */}
                         <TableCell className="py-4.5 px-4">
-                          <div className="flex items-center gap-1.5 font-mono text-emerald-800 font-bold text-xs leading-normal">
-                            <Clock className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <div className="flex items-center gap-1.5 font-mono text-emerald-800 font-bold text-base leading-normal">
+                            <Clock className="w-4 h-4 text-emerald-600 shrink-0" />
                             <span>{formatTime12h(appt.appointmentTime, { locale: 'ar', fallback: '--:--' })}</span>
                           </div>
-                          <div className="text-xs text-slate-500 font-mono mt-1 leading-normal">
+                          <div className="text-sm font-semibold text-slate-600 font-mono mt-0.5 leading-normal">
                             {appt.appointmentDate}
                           </div>
+
+                          {appt.slotAfterDelay && (
+                            <div
+                              className="inline-flex items-center gap-1 font-mono text-xs text-amber-800 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded mt-1.5 font-semibold"
+                              title="الوقت المتوقع بعد احتساب تأخير الطبيب"
+                            >
+                              <Clock className="w-3 h-3 text-amber-600 shrink-0" />
+                              <span>المتوقع: {formatTime12h(appt.slotAfterDelay, { locale: 'ar' })}</span>
+                            </div>
+                          )}
+
+                          {appt.updatedSlot && (
+                            <div
+                              className="inline-flex items-center gap-1 font-mono text-xs text-sky-800 bg-sky-50 border border-sky-200/80 px-2 py-0.5 rounded mt-1 font-semibold"
+                              title="الموعد المحدث"
+                            >
+                              <Calendar className="w-3 h-3 text-sky-600 shrink-0" />
+                              <span>المحدث: {formatTime12h(appt.updatedSlot, { locale: 'ar' })}</span>
+                            </div>
+                          )}
                         </TableCell>
 
                         {/* Doctor */}
@@ -863,6 +1055,75 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                           </Badge>
                         </TableCell>
 
+                        {/* Pre-Arrival Confirmation Status & Interactive Actions (US2) */}
+                        <TableCell className="py-4.5 px-4">
+                          {appt.confirmationStatus === 'Confirmed' ? (
+                            <div className="flex items-center gap-1.5 relative">
+                              <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-300 inline-flex items-center gap-1 shadow-2xs">
+                                <span>{copy.directoryConfirmation.statusConfirmedBadge}</span>
+                              </span>
+                              <div className="relative">
+                                <button
+                                  type="button"
+                                  onClick={() => setActionMenuApptId(actionMenuApptId === appt.id ? null : appt.id)}
+                                  className="p-1 rounded-md text-slate-500 hover:text-slate-800 hover:bg-slate-100 border border-slate-200/60 transition-colors cursor-pointer"
+                                  title="خيارات الموعد"
+                                  aria-label="خيارات الموعد"
+                                >
+                                  <MoreVertical className="w-3.5 h-3.5" />
+                                </button>
+                                {actionMenuApptId === appt.id && (
+                                  <>
+                                    <div
+                                      className="fixed inset-0 z-40"
+                                      onClick={() => setActionMenuApptId(null)}
+                                    />
+                                    <div className="absolute left-0 mt-1 w-52 rounded-xl bg-white border border-slate-200 shadow-lg py-1 z-50 text-right animate-in fade-in-50 zoom-in-95">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setActionMenuApptId(null);
+                                          handleUnconfirmAppointment(appt.id);
+                                        }}
+                                        className="w-full text-right px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-50 flex items-center gap-2 transition-colors cursor-pointer"
+                                      >
+                                        <RotateCcw className="w-3.5 h-3.5 text-amber-600" />
+                                        <span>{copy.directoryConfirmation.unconfirmActionBtn}</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setActionMenuApptId(null);
+                                          handleCancelAppointment(appt.id);
+                                        }}
+                                        className="w-full text-right px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 flex items-center gap-2 border-t border-slate-100 transition-colors cursor-pointer"
+                                      >
+                                        <X className="w-3.5 h-3.5 text-rose-600" />
+                                        <span>{copy.directoryConfirmation.cancelActionBtn}</span>
+                                      </button>
+                                    </div>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200/80">
+                                {copy.directoryConfirmation.statusPendingBadge}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleConfirmAppointment(appt.id)}
+                                className="h-7 px-2.5 rounded-lg text-xs font-bold gap-1 shadow-2xs bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer inline-flex items-center transition-all hover:scale-105 active:scale-95"
+                                title="تأكيد الحضور (هاتفياً / معرفة مسبقة)"
+                              >
+                                <CheckCircle2 className="w-3 h-3" />
+                                <span>{copy.directoryConfirmation.confirmActionBtn}</span>
+                              </button>
+                            </div>
+                          )}
+                        </TableCell>
+
                         {/* Notes */}
                         <TableCell className="py-4.5 px-4 text-slate-500 text-xs leading-relaxed max-w-[170px] truncate">
                           {appt.notes || '—'}
@@ -870,16 +1131,18 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
 
                         {/* Quick Action Button */}
                         <TableCell className="py-4.5 pl-6 text-left">
-                          <AppointmentStatusBtn
-                            appointmentId={appt.id}
-                            currentStatus={appt.status}
-                            onStatusChange={(newStatus) => {
-                              setAppointments((prev) =>
-                                prev.map((a) => (a.id === appt.id ? { ...a, status: newStatus } : a))
-                              );
-                            }}
-                            onError={(err) => setStatusErrorNotice(err)}
-                          />
+                          <div className="flex items-center gap-1.5">
+                            <AppointmentStatusBtn
+                              appointmentId={appt.id}
+                              currentStatus={appt.status}
+                              onStatusChange={(newStatus) => {
+                                setAppointments((prev) =>
+                                  prev.map((a) => (a.id === appt.id ? { ...a, status: newStatus } : a))
+                                );
+                              }}
+                              onError={(err) => setStatusErrorNotice(err)}
+                            />
+                          </div>
                         </TableCell>
                       </TableRow>
                     );
@@ -896,6 +1159,22 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
         <div className="fixed bottom-5 left-5 z-50 rounded-xl bg-emerald-600 text-white p-3.5 shadow-lg flex items-center gap-2 text-xs font-bold animate-in fade-in slide-in-from-bottom-3">
           <CheckCircle2 className="w-4 h-4 text-white shrink-0" />
           <span>{paymentSuccessNotice}</span>
+        </div>
+      )}
+
+      {/* Confirmation Success Toast / Banner */}
+      {confirmationNotice && (
+        <div className="fixed bottom-5 left-5 z-50 rounded-xl bg-emerald-600 text-white p-3.5 shadow-lg flex items-center gap-2 text-xs font-bold animate-in fade-in slide-in-from-bottom-3">
+          <CheckCircle2 className="w-4 h-4 text-white shrink-0" />
+          <span className="flex-1">{confirmationNotice}</span>
+          <button
+            type="button"
+            onClick={() => setConfirmationNotice(null)}
+            className="hover:opacity-80 cursor-pointer p-0.5 text-white/90 ms-2"
+            title="إغلاق"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
 
@@ -918,8 +1197,8 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
       {/* In-Place Payment Collection Modal */}
       <Dialog.Root open={!!payingAppointment} onOpenChange={(open) => !open && setPayingAppointment(null)}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs" />
-          <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-full max-w-lg -translate-x-1/2 -translate-y-1/2 p-4 focus:outline-none">
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs transition-all duration-200 animate-in fade-in" />
+          <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-full max-w-xl -translate-x-1/2 -translate-y-1/2 bg-white rounded-3xl shadow-2xl border border-slate-200/90 overflow-hidden focus:outline-none max-h-[92vh] flex flex-col animate-in fade-in-0 zoom-in-95 duration-200">
             {payingAppointment && (
               <FinancialPaymentControl
                 mode="collection"
@@ -934,6 +1213,8 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                 appointmentId={payingAppointment.id}
                 patientId={payingAppointment.patientId}
                 patientName={payingAppointment.patientName}
+                serviceName={payingAppointment.billingItem || payingAppointment.appointmentType || 'كشف عيادة'}
+                practitionerName={payingAppointment.practitionerName}
                 onCancel={() => setPayingAppointment(null)}
                 onPaymentSuccess={(receipt) => {
                   setAppointments((prev) =>

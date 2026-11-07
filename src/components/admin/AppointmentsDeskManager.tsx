@@ -1,28 +1,29 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import {
   CalendarDays,
   PlusCircle,
-  Building2,
   CalendarPlus,
-  Clock,
   CalendarCheck2,
-  Sparkles,
+  CalendarRange,
+  Globe,
+  ChevronDown,
 } from 'lucide-react';
 import { AppointmentsDirectory } from './AppointmentsDirectory';
+import { AppointmentsCalendarView } from './AppointmentsCalendarView';
 import { QuickBookingForm } from './QuickBookingForm';
 import { QuickAppointmentDialog } from './QuickAppointmentDialog';
+import { PublicBookingShareCard } from './PublicBookingShareCard';
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
+import { APPOINTMENTS_COPY } from '@/copy/appointments';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { getAppointmentsListAction } from '@/actions/admin';
 import { getClinicToday } from '@/lib/timezone';
-import { formatTimeRange12h } from '@/lib/formatters/time';
 import type { ClinicDefaults } from '@/modules/admin/clinic-settings';
 import type { TodayAppointmentItem } from '@/modules/admin/appointment-desk';
-import type { BookingSuccessData } from './BookingSuccessView';
 
 interface Props {
   defaults: ClinicDefaults;
@@ -35,30 +36,32 @@ export function AppointmentsDeskManager({ defaults, initialAppointments }: Props
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  // Active view tab: 'directory' or 'booking'
+  // Active view tab: 'directory' | 'calendar' | 'booking' (derived directly from URL)
   const currentTabParam = searchParams.get('tab');
-  const [activeTab, setActiveTab] = useState<'directory' | 'booking'>(
-    currentTabParam === 'booking' ? 'booking' : 'directory'
-  );
+  const activeTab: 'directory' | 'calendar' | 'booking' =
+    currentTabParam === 'booking' || currentTabParam === 'calendar' ? currentTabParam : 'directory';
 
   // Quick Appointment Modal state (accessible anywhere in the desk)
   const [quickDialogOpen, setQuickDialogOpen] = useState(false);
+  const [quickDialogDate, setQuickDialogDate] = useState<string | undefined>();
+  const [quickDialogDoctorId, setQuickDialogDoctorId] = useState<string | undefined>();
+  const [directoryTargetDate, setDirectoryTargetDate] = useState<string | undefined>();
   const [appointments, setAppointments] = useState<TodayAppointmentItem[]>(initialAppointments);
+  const [publicBookingOpen, setPublicBookingOpen] = useState(false);
+  const copy = APPOINTMENTS_COPY[locale === 'en' ? 'en' : 'ar'];
 
-  useEffect(() => {
-    if (currentTabParam === 'booking' || currentTabParam === 'directory') {
-      setActiveTab(currentTabParam);
-    }
-  }, [currentTabParam]);
-
-  const switchTab = (tab: 'directory' | 'booking') => {
-    setActiveTab(tab);
+  const switchTab = (tab: 'directory' | 'calendar' | 'booking') => {
     const params = new URLSearchParams(searchParams.toString());
     params.set('tab', tab);
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
   };
 
-  const handleAppointmentBooked = async (booking: BookingSuccessData) => {
+  const handleSwitchToDirectory = (targetDate: string) => {
+    setDirectoryTargetDate(targetDate);
+    switchTab('directory');
+  };
+
+  const handleAppointmentBooked = async () => {
     // Refresh today's appointments so directory updates immediately
     try {
       const res = await getAppointmentsListAction({ date: getClinicToday() });
@@ -70,22 +73,6 @@ export function AppointmentsDeskManager({ defaults, initialAppointments }: Props
     }
   };
 
-  const todayDateFormatted = (() => {
-    try {
-      const todayStr = getClinicToday();
-      const parts = todayStr.split('-').map(Number);
-      const d = new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0);
-      return new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      }).format(d);
-    } catch {
-      return '';
-    }
-  })();
-
   return (
     <div className="space-y-6">
       {/* ── Executive Reception Header ── */}
@@ -94,44 +81,9 @@ export function AppointmentsDeskManager({ defaults, initialAppointments }: Props
         <div className="absolute -left-10 -top-10 h-36 w-36 rounded-full bg-emerald-500/5 blur-2xl pointer-events-none" />
         <div className="absolute -right-10 -bottom-10 h-36 w-36 rounded-full bg-amber-500/5 blur-2xl pointer-events-none" />
 
-        {/* Top Meta Status Strip */}
-        <div className="relative flex flex-wrap items-center justify-between gap-2.5 pb-4 border-b border-slate-100">
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Live Indicator */}
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-[11px] font-bold shadow-2xs">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-600"></span>
-              </span>
-              <span>مكتب الاستقبال المباشر</span>
-            </div>
-
-            {/* Branch Badge */}
-            <div className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-slate-200/80 text-slate-700 text-[11px] font-medium shadow-2xs">
-              <Building2 className="w-3.5 h-3.5 text-emerald-600" />
-              <span>الفرع: <strong className="font-bold text-slate-900">{defaults.defaultClinicBranch}</strong></span>
-            </div>
-
-            {/* Shift / Hours */}
-            <div className="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-slate-200/80 text-slate-700 text-[11px] font-medium shadow-2xs">
-              <Clock className="w-3.5 h-3.5 text-amber-600" />
-              <span>الدوام: <span className="font-mono text-emerald-800 font-bold">{formatTimeRange12h(defaults.workingHoursStart, defaults.workingHoursEnd, { locale })}</span></span>
-              <span className="text-slate-400 font-normal">({defaults.defaultAppointmentDurationMinutes} دقيقة/كشف)</span>
-            </div>
-          </div>
-
-          {/* Today Arabic Date */}
-          {todayDateFormatted && (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50/70 border border-amber-200/80 text-amber-900 text-[11px] font-semibold shadow-2xs">
-              <CalendarDays className="w-3.5 h-3.5 text-amber-700" />
-              <span>{todayDateFormatted}</span>
-            </div>
-          )}
-        </div>
-
         {/* Title & View Switcher Row */}
-        <div className="relative pt-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-start sm:items-center gap-3.5">
+        <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-800 text-white flex items-center justify-center shadow-sm shrink-0 ring-4 ring-emerald-50">
               <CalendarCheck2 className="w-6 h-6" />
             </div>
@@ -139,10 +91,26 @@ export function AppointmentsDeskManager({ defaults, initialAppointments }: Props
               <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
                 <span>{t.reception?.deskTitle ?? 'المواعيد و الحجوزات'}</span>
               </h1>
-              <p className="text-xs sm:text-sm text-slate-500 mt-1 leading-relaxed">
-                {t.reception?.deskSubtitle ?? 'متابعة حضور ومواعيد اليوم، الفلترة المتقدمة، وحجز المواعيد الفورية لفرع'}{' '}
-                <strong className="text-slate-800 font-semibold">{defaults.defaultClinicBranch}</strong>
-              </p>
+              <button
+                type="button"
+                onClick={() => setPublicBookingOpen((prev) => !prev)}
+                aria-expanded={publicBookingOpen}
+                className={cn(
+                  'mt-1 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-[11px] font-bold transition-all duration-200 cursor-pointer border shadow-2xs',
+                  publicBookingOpen
+                    ? 'bg-amber-500 text-white border-amber-600 shadow-xs'
+                    : 'bg-amber-50/90 text-amber-900 border-amber-200/90 hover:bg-amber-100/90 hover:border-amber-300'
+                )}
+              >
+                <Globe className={cn('w-3 h-3', publicBookingOpen ? 'text-white' : 'text-amber-600')} />
+                <span>{copy.publicBookingShare.triggerBtn}</span>
+                <ChevronDown
+                  className={cn(
+                    'w-3 h-3 transition-transform duration-200',
+                    publicBookingOpen && 'rotate-180'
+                  )}
+                />
+              </button>
             </div>
           </div>
 
@@ -180,6 +148,20 @@ export function AppointmentsDeskManager({ defaults, initialAppointments }: Props
 
               <button
                 type="button"
+                onClick={() => switchTab('calendar')}
+                className={cn(
+                  'flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer',
+                  activeTab === 'calendar'
+                    ? 'bg-white text-emerald-950 shadow-xs ring-1 ring-slate-200/60'
+                    : 'text-slate-600 hover:text-slate-900'
+                )}
+              >
+                <CalendarRange className={cn('w-4 h-4', activeTab === 'calendar' ? 'text-emerald-600' : 'text-slate-400')} />
+                <span>التقويم وسعة الأطباء</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => switchTab('booking')}
                 className={cn(
                   'flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer',
@@ -196,12 +178,43 @@ export function AppointmentsDeskManager({ defaults, initialAppointments }: Props
         </div>
       </div>
 
+      {/* ── Public Patient Self-Booking Accordion ── */}
+      {publicBookingOpen && (
+        <div className="animate-in fade-in slide-in-from-top-2 duration-200">
+          <PublicBookingShareCard onClose={() => setPublicBookingOpen(false)} />
+        </div>
+      )}
+
       {/* ── Active View Rendering ── */}
       {activeTab === 'directory' ? (
         <AppointmentsDirectory
           initialAppointments={appointments}
           defaults={defaults}
+          initialDate={directoryTargetDate}
           onBookNewClick={() => setQuickDialogOpen(true)}
+        />
+      ) : activeTab === 'calendar' ? (
+        <AppointmentsCalendarView
+          defaults={defaults}
+          locale={locale === 'en' ? 'en' : 'ar'}
+          onSwitchToDirectory={handleSwitchToDirectory}
+          onBookNewClick={(date, doctorId) => {
+            setQuickDialogDate(date);
+            setQuickDialogDoctorId(doctorId);
+            setQuickDialogOpen(true);
+          }}
+          onStartVisit={async () => {
+            // Refresh directory and switch to directory or handle visit
+            try {
+              const res = await getAppointmentsListAction({ date: getClinicToday() });
+              if (res.success && res.appointments) {
+                setAppointments(res.appointments);
+              }
+              switchTab('directory');
+            } catch (err) {
+              console.error('Error refreshing after start visit:', err);
+            }
+          }}
         />
       ) : (
         <div className="max-w-4xl mx-auto">
@@ -216,9 +229,17 @@ export function AppointmentsDeskManager({ defaults, initialAppointments }: Props
       {/* Quick Appointment Modal */}
       <QuickAppointmentDialog
         open={quickDialogOpen}
-        onOpenChange={setQuickDialogOpen}
+        onOpenChange={(open) => {
+          setQuickDialogOpen(open);
+          if (!open) {
+            setQuickDialogDate(undefined);
+            setQuickDialogDoctorId(undefined);
+          }
+        }}
         defaults={defaults}
         practitionerServices={defaults.practitionerServices}
+        initialDate={quickDialogDate}
+        initialPractitionerId={quickDialogDoctorId}
         onAppointmentBooked={handleAppointmentBooked}
       />
     </div>

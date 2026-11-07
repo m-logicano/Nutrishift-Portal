@@ -129,11 +129,10 @@ export default async function HomePage() {
         notes: v.vital_signs_note || v.nutrition_note || '-',
       }));
 
-      const baseUrl = process.env.ERPNEXT_URL?.replace(/\/$/, '') || 'https://erpn.nutri-shift.com';
       filesData = (allFiles || []).map((f) => ({
         name: f.name,
         file_name: f.file_name,
-        file_url: f.file_url.startsWith('http') ? f.file_url : `${baseUrl}${f.file_url}`,
+        file_url: `/api/storage/files/${encodeURIComponent(f.name)}?action=view`,
         category: f.file_category === 'Diet Plan' || f.file_name.toLowerCase().includes('diet') || f.file_name.toLowerCase().includes('nutrition')
           ? 'diet_plan'
           : 'other',

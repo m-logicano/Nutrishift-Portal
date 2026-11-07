@@ -20,6 +20,11 @@ import {
   getClinicDefaults,
   updateClinicDefaults,
   ClinicDefaults,
+  ClinicProfile,
+  BookingPolicies,
+  CurrencySettings,
+  QueueTimingSettings,
+  PublicQueueDisplaySettings,
 } from '@/modules/admin/clinic-settings';
 import { searchPatients } from '@/modules/admin/patient-directory';
 import {
@@ -85,6 +90,8 @@ export interface ReceptionBookingInput {
   packageSubscriptionId?: string;
   notes?: string;
   financialSnapshot?: AppointmentFinancialSnapshot;
+  /** Receptionist confirmation status toggle: defaults to true (Confirmed) */
+  isConfirmed?: boolean;
 }
 
 /**
@@ -125,6 +132,7 @@ export async function receptionBookAppointmentAction(data: ReceptionBookingInput
         notes: cleanNotes,
         // Pass resolved patientId so bookAppointment skips email lookup
         patientId: data.patientId,
+        custom_confirmation_status: data.isConfirmed !== false ? 'Confirmed' : 'Unconfirmed',
       },
       resolvedEmail
     );
@@ -583,6 +591,250 @@ export async function updateClinicDefaultsAction(updated: Partial<ClinicDefaults
     return {
       success: false,
       error: err instanceof Error ? err.message : 'فشل حفظ إعدادات العيادة في ERPNext.',
+    };
+  }
+}
+
+/**
+ * Server Action: Update Clinic Profile & Facility Identity
+ */
+export async function updateClinicProfileAction(
+  profile: Partial<ClinicProfile>,
+  operatingHours?: { start: string; end: string; branch: string }
+) {
+  const staff = await requireStaff('admin');
+
+  try {
+    const current = await getClinicDefaults();
+    const updatePayload: Partial<ClinicDefaults> = {
+      clinicProfile: {
+        ...current.clinicProfile,
+        ...profile,
+      },
+    };
+    if (operatingHours) {
+      updatePayload.workingHoursStart = operatingHours.start;
+      updatePayload.workingHoursEnd = operatingHours.end;
+      updatePayload.defaultClinicBranch = operatingHours.branch;
+    }
+
+    const saved = await updateClinicDefaults(updatePayload, {
+      email: staff.email,
+      role: staff.staffRole,
+    });
+
+    revalidatePath('/admin/settings');
+    revalidatePath('/admin/settings/general');
+
+    return { success: true, profile: saved.clinicProfile };
+  } catch (err: unknown) {
+    console.error('[Update Clinic Profile Action Error]:', err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'فشل حفظ الملف التعريفي للعيادة.',
+    };
+  }
+}
+
+/**
+ * Server Action: Update Booking & Appointment Policies
+ */
+export async function updateBookingPoliciesAction(policies: Partial<BookingPolicies>) {
+  const staff = await requireStaff('admin');
+
+  try {
+    const current = await getClinicDefaults();
+    const updatePayload: Partial<ClinicDefaults> = {
+      bookingPolicies: {
+        ...current.bookingPolicies,
+        ...policies,
+      },
+    };
+    if (policies.defaultDurationMinutes) {
+      updatePayload.defaultAppointmentDurationMinutes = policies.defaultDurationMinutes;
+    }
+    if (policies.slotIntervalMinutes) {
+      updatePayload.slotIntervalMinutes = policies.slotIntervalMinutes;
+    }
+
+    const saved = await updateClinicDefaults(updatePayload, {
+      email: staff.email,
+      role: staff.staffRole,
+    });
+
+    revalidatePath('/admin/settings/booking-policies');
+    revalidatePath('/admin/appointments');
+
+    return { success: true, policies: saved.bookingPolicies };
+  } catch (err: unknown) {
+    console.error('[Update Booking Policies Action Error]:', err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'فشل حفظ سياسات الحجز.',
+    };
+  }
+}
+
+/**
+ * Server Action: Update Currency Settings & FX Rates
+ */
+export async function updateCurrencySettingsAction(currencySettings: Partial<CurrencySettings>) {
+  const staff = await requireStaff('admin');
+
+  try {
+    const current = await getClinicDefaults();
+    const updatePayload: Partial<ClinicDefaults> = {
+      currencySettings: {
+        ...current.currencySettings,
+        ...currencySettings,
+      },
+    };
+    if (currencySettings.fxRates?.USD) {
+      updatePayload.fxRateEgpToUsd = currencySettings.fxRates.USD;
+    }
+
+    const saved = await updateClinicDefaults(updatePayload, {
+      email: staff.email,
+      role: staff.staffRole,
+    });
+
+    revalidatePath('/admin/settings/currencies');
+    revalidatePath('/admin/financial');
+
+    return { success: true, currencySettings: saved.currencySettings };
+  } catch (err: unknown) {
+    console.error('[Update Currency Settings Action Error]:', err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'فشل حفظ إعدادات العملات وأسعار الصرف.',
+    };
+  }
+}
+
+/**
+ * Server Action: Update Queue Telemetry & TV Announcements
+ */
+export async function updateQueueDisplayAction(
+  timing: Partial<QueueTimingSettings>,
+  display: Partial<PublicQueueDisplaySettings>
+) {
+  const staff = await requireStaff('admin');
+
+  try {
+    const current = await getClinicDefaults();
+    const saved = await updateClinicDefaults(
+      {
+        queueTimingSettings: {
+          ...current.queueTimingSettings,
+          ...timing,
+        },
+        publicQueueDisplaySettings: {
+          ...current.publicQueueDisplaySettings,
+          ...display,
+        },
+      },
+      {
+        email: staff.email,
+        role: staff.staffRole,
+      }
+    );
+
+    revalidatePath('/admin/settings/queue-display');
+    revalidatePath('/admin/queue');
+    revalidatePath('/display/queue');
+
+    return {
+      success: true,
+      timing: saved.queueTimingSettings,
+      display: saved.publicQueueDisplaySettings,
+    };
+  } catch (err: unknown) {
+    console.error('[Update Queue Display Action Error]:', err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'فشل حفظ إعدادات صالة الانتظار والشاشة.',
+    };
+  }
+}
+
+/**
+ * Server Action: Re-sync Configuration from ERPNext Note & Purge Redis
+ */
+export async function resyncClinicConfigAction() {
+  await requireStaff('admin');
+
+  try {
+    const { redis } = await import('@/lib/redis/client');
+    await redis.del('clinic:defaults');
+    await redis.del('clinic:catalog-config');
+    const fresh = await getClinicDefaults();
+
+    revalidatePath('/admin/settings');
+    revalidatePath('/admin/settings/system');
+
+    return { success: true, defaults: fresh };
+  } catch (err: unknown) {
+    console.error('[Resync Clinic Config Action Error]:', err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'فشل إعادة مزامنة التكوين من ERPNext.',
+    };
+  }
+}
+
+/**
+ * Server Action: Get Integrations & Gateway Health
+ */
+export async function getIntegrationsHealthAction() {
+  await requireStaff('admin');
+
+  try {
+    const healthResults = [];
+
+    // 1. ERPNext Health
+    const erpStart = Date.now();
+    let erpStatus: 'healthy' | 'unhealthy' = 'unhealthy';
+    let erpLatency = 0;
+    try {
+      await erpnext.get('/api/method/frappe.auth.get_logged_user', z.any());
+      erpStatus = 'healthy';
+      erpLatency = Date.now() - erpStart;
+    } catch {
+      erpLatency = Date.now() - erpStart;
+    }
+    healthResults.push({
+      serviceId: 'erpnext',
+      name: 'نظام ERPNext Healthcare v15',
+      status: erpStatus,
+      latencyMs: erpLatency,
+      lastChecked: new Date().toISOString(),
+    });
+
+    // 2. Redis Health
+    const redisStart = Date.now();
+    let redisStatus: 'healthy' | 'unhealthy' = 'unhealthy';
+    let redisLatency = 0;
+    try {
+      const { redis } = await import('@/lib/redis/client');
+      const pong = await redis.ping();
+      if (pong === 'PONG') redisStatus = 'healthy';
+      redisLatency = Date.now() - redisStart;
+    } catch {
+      redisLatency = Date.now() - redisStart;
+    }
+    healthResults.push({
+      serviceId: 'redis',
+      name: 'خادم الذاكرة المؤقتة Redis (Cache & Atomic Locks)',
+      status: redisStatus,
+      latencyMs: redisLatency,
+      lastChecked: new Date().toISOString(),
+    });
+
+    return { success: true, services: healthResults };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'فشل فحص حالة الخوادم والتكاملات.',
     };
   }
 }
@@ -1195,6 +1447,9 @@ export async function collectAppointmentPaymentAction(
       invoiced: 1,
       company: companyProfile.companyName,
     };
+    if (newStatus === 'Paid') {
+      updateFields.custom_confirmation_status = 'Confirmed';
+    }
     if (salesInvoiceName) {
       updateFields.ref_sales_invoice = salesInvoiceName;
     }

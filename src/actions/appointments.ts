@@ -7,6 +7,8 @@ import { bookAppointment } from '@/modules/appointments/application/book-appoint
 import { cancelAppointment } from '@/modules/appointments/application/cancel-appointment.action';
 import { rescheduleAppointment } from '@/modules/appointments/application/reschedule-appointment.action';
 import { processEndOfDayNoShows } from '@/modules/appointments/application/process-no-shows.job';
+import { getPractitionerDayStatus } from '@/modules/appointments/application/get-day-status.action';
+import type { DayStatusMap } from '@/modules/appointments/domain/appointment.types';
 import { BookingInputSchema, type Slot, type Appointment } from '@/modules/appointments/types';
 import type { WorkingWindow } from '@/modules/appointments/infrastructure/schedule.repo';
 import { getCatalogItems } from '@/modules/catalog/service';
@@ -15,8 +17,9 @@ import type { CatalogItem } from '@/modules/catalog/types';
 export async function getAvailableSlotsAction(
   practitionerId: string,
   date: string,
-  durationMinutes: number = 30,
-  locale: string = 'ar'
+  durationMinutes?: number,
+  locale: string = 'ar',
+  catalogItemId?: string
 ): Promise<
   | {
       success: true;
@@ -24,6 +27,9 @@ export async function getAvailableSlotsAction(
       workingWindows?: WorkingWindow[];
       isDayOff: boolean;
       scheduleSummary?: string;
+      totalSlots: number;
+      availableSlotsCount: number;
+      durationMinutes?: number;
     }
   | { success: false; error: string }
 > {
@@ -34,6 +40,7 @@ export async function getAvailableSlotsAction(
       date,
       durationMinutes,
       locale,
+      catalogItemId,
     });
 
     const slots: Slot[] = result.slots.map((s) => ({
@@ -41,7 +48,15 @@ export async function getAvailableSlotsAction(
       endTime: `${date}T${s.endTime}:00`,
       practitionerId,
       isAvailable: s.isAvailable,
+      status: s.status,
+      reservedMinutes: s.reservedMinutes,
+      reservedPercentage: s.reservedPercentage,
+      conflicts: s.conflicts,
+      canAccommodate: s.canAccommodate,
+      canAccommodateReason: s.canAccommodateReason,
+      isHeld: s.isHeld,
       holdExpiresAt: s.holdExpiresAt,
+      hasConfirmedConflict: s.hasConfirmedConflict,
     }));
 
     return {
@@ -50,6 +65,9 @@ export async function getAvailableSlotsAction(
       workingWindows: result.workingWindows,
       isDayOff: result.isDayOff,
       scheduleSummary: result.scheduleSummary,
+      totalSlots: result.totalSlots,
+      availableSlotsCount: result.availableSlotsCount,
+      durationMinutes: result.durationMinutes,
     };
   } catch (err) {
     console.error('[Action getAvailableSlotsAction] Error:', err);
@@ -273,3 +291,32 @@ export async function triggerEndOfDayNoShowsAction(
     };
   }
 }
+
+export async function getPractitionerDayStatusAction(
+  practitionerId: string,
+  startDate: string,
+  endDate: string
+): Promise<
+  | { success: true; days: DayStatusMap }
+  | { success: false; error: string }
+> {
+  try {
+    await requireAuth();
+    const result = await getPractitionerDayStatus({
+      practitionerId,
+      startDate,
+      endDate,
+    });
+    return {
+      success: true,
+      days: result.days,
+    };
+  } catch (err) {
+    console.error('[Action getPractitionerDayStatusAction] Error:', err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'فشل جلب حالة التقويم اليومي',
+    };
+  }
+}
+

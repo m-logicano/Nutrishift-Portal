@@ -14,8 +14,9 @@
  * Strictly complies with Rule §1 (Fail Loud) and Rule §2 (No Hardcoded Values).
  */
 
-import { formatTime12h } from '@/lib/formatters/time';
+import { formatTime12h, isArabicLocale } from '@/lib/formatters/time';
 import { QUEUE_CONFIG, QUEUE_TIMING_BOUNDS } from '@/config/queue';
+import { getClinicNowMinutes, CLINIC_TIMEZONE } from '@/lib/timezone';
 import type { QueueTimingSettings } from '@/modules/admin/clinic-settings';
 
 export type DelayStatus = 'on_time' | 'minor_delay' | 'major_delay';
@@ -31,6 +32,16 @@ export interface CompletedVisit {
 export interface QueueWaitThresholdsInput {
   normalMinutes: number;
   moderateMinutes: number;
+}
+
+export interface FormatDelayOptions {
+  locale?: string;
+  /**
+   * Whether to include the delayedBy label ('تأخير' or 'delay').
+   * When false (for delay columns/badges with their own header), returns '+1 س 20 د'.
+   * Defaults to true.
+   */
+  includeDelayWord?: boolean;
 }
 
 export interface QueueCardTimingData {
@@ -67,11 +78,20 @@ export interface QueueCardTimingData {
   /** Raw slot after doctor delay 'HH:mm' */
   slot_after_delay_raw: string;
 
+  /** Doctor delay minutes applied to scheduled slot (>= 0) */
+  doctorDelayMinutes: number;
+
+  /** Localized label for doctor initial delay (e.g. '+4 س تأخير' or 'في الموعد تماماً') */
+  doctorDelayLabel: string;
+
   /** Calculated updated time slot based on actual progress during the day (e.g. '12:15 م') */
   calculated_expected_actual_slot_time: string;
 
   /** Raw calculated expected slot 'HH:mm' */
   calculated_expected_actual_slot_time_raw: string;
+
+  /** Delay added by preceding appointments beyond doctor initial delay */
+  queueCongestionDelayMinutes: number;
 
   /** Current calculated delay relative to schedule in minutes (>= 0) */
   delayMinutes: number;
@@ -79,8 +99,14 @@ export interface QueueCardTimingData {
   /** Delay classification category */
   delayStatus: DelayStatus;
 
-  /** Localized Arabic label for the delay (e.g., 'في الموعد' or '+15 د تأخير') */
+  /** Localized Arabic label for the delay (e.g., 'في الموعد تماماً' or '+15 د تأخير' / '+1 س 20 د تأخير') */
   delayLabel: string;
+
+  /**
+   * Localized delay amount without repeating the word 'تأخير' (e.g., '+15 د' or '+1 س 20 د').
+   * Used in delay columns and badges whose header already states 'التأخير'.
+   */
+  delayColumnValue: string;
 
   /** Projected start slot after applying delay and preceding queue appointments 'HH:mm' (alias of calculated_expected_actual_slot_time_raw) */
   updatedSlot: string;
@@ -154,16 +180,32 @@ export function minutesToTimeString(minutes: number): string {
 }
 
 /**
- * Parses timestamp string (e.g. '2026-11-04 10:20:00' or ISO) into minutes from midnight.
+ * Parses timestamp string (e.g. '2026-11-04 10:20:00', ISO UTC '2026-11-04T08:20:00Z', or bare 'HH:mm')
+ * into minutes from midnight (0–1439) in the clinic local timezone (Africa/Cairo).
  */
-export function timestampToMinutes(timestampStr?: string | null): number | null {
+export function timestampToMinutes(
+  timestampStr?: string | null,
+  timeZone: string = CLINIC_TIMEZONE
+): number | null {
   if (!timestampStr) return null;
   const trimmed = timestampStr.trim();
+  if (!trimmed) return null;
+
+  // 1. If timestamp has timezone indicator (Z or +/- offset), parse anchored to clinic local timezone
+  if (trimmed.includes('T') && (trimmed.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(trimmed))) {
+    const d = new Date(trimmed);
+    if (!Number.isNaN(d.getTime())) {
+      return getClinicNowMinutes(d, timeZone);
+    }
+  }
+
+  // 2. If timestamp is MariaDB datetime (e.g. '2026-11-04 10:20:00'), it's already in clinic local time
   const timePart = trimmed.includes(' ')
     ? trimmed.split(' ')[1]
     : trimmed.includes('T')
     ? trimmed.split('T')[1]
     : trimmed;
+
   return timeStringToMinutes(timePart);
 }
 
@@ -180,6 +222,65 @@ export function resolveWaitingSeverity(
   if (elapsedWaitMinutes <= normal) return 'normal';
   if (elapsedWaitMinutes <= moderate) return 'moderate';
   return 'long';
+}
+
+/**
+ * Formats a duration in minutes into a localized hours and minutes representation.
+ */
+export function formatHoursAndMinutes(
+  minutes: number,
+  options?: { locale?: string }
+): string {
+  const isAr = isArabicLocale(options?.locale ?? 'ar');
+  const safeMinutes = Math.max(0, Math.round(minutes));
+  const hours = Math.floor(safeMinutes / 60);
+  const remainingMinutes = safeMinutes % 60;
+
+  const hourUnit = isAr ? QUEUE_CONFIG.labels.hourAbbr : 'h';
+  const minuteUnit = isAr ? QUEUE_CONFIG.labels.minuteAbbr : 'm';
+
+  if (hours > 0 && remainingMinutes > 0) {
+    return isAr
+      ? `${hours} ${hourUnit} ${remainingMinutes} ${minuteUnit}`
+      : `${hours}${hourUnit} ${remainingMinutes}${minuteUnit}`;
+  }
+  if (hours > 0) {
+    return isAr ? `${hours} ${hourUnit}` : `${hours}${hourUnit}`;
+  }
+  return isAr ? `${remainingMinutes} ${minuteUnit}` : `${remainingMinutes}${minuteUnit}`;
+}
+
+/**
+ * Formats appointment delay minutes into a localized label.
+ *
+ * When includeDelayWord is true (default):
+ * - 0 min   -> 'في الموعد تماماً' (EN: 'On Time')
+ * - 20 min  -> '+20 د تأخير' (EN: '+20m delay')
+ * - 60 min  -> '+1 س تأخير' (EN: '+1h delay')
+ * - 80 min  -> '+1 س 20 د تأخير' (EN: '+1h 20m delay')
+ *
+ * When includeDelayWord is false (e.g. for a delay column):
+ * - 0 min   -> 'في الموعد تماماً' (EN: 'On Time')
+ * - 20 min  -> '+20 د' (EN: '+20m')
+ * - 60 min  -> '+1 س' (EN: '+1h')
+ * - 80 min  -> '+1 س 20 د' (EN: '+1h 20m')
+ */
+export function formatDelayLabel(
+  delayMinutes: number,
+  options?: FormatDelayOptions
+): string {
+  const isAr = isArabicLocale(options?.locale ?? 'ar');
+  if (delayMinutes <= 0) {
+    return isAr ? QUEUE_CONFIG.labels.onTime : 'On Time';
+  }
+
+  const amountStr = formatHoursAndMinutes(delayMinutes, options);
+  if (options?.includeDelayWord === false) {
+    return `+${amountStr}`;
+  }
+
+  const delayWord = isAr ? QUEUE_CONFIG.labels.delayedBy : 'delay';
+  return `+${amountStr} ${delayWord}`;
 }
 
 /**
@@ -229,6 +330,7 @@ export function computeQueueCardTiming(
     locale: 'ar',
     fallback: slot_after_delay_raw,
   });
+  const doctorDelayLabel = formatDelayLabel(doctorDelay, { locale: 'ar', includeDelayWord: true });
 
   // 4. calculated_expected_actual_slot_time: Live updated slot based on queue progression
   let actualExpectedMinutes = slotAfterDelayMinutes;
@@ -245,6 +347,8 @@ export function computeQueueCardTiming(
     fallback: calculated_expected_actual_slot_time_raw,
   });
 
+  const queueCongestionDelayMinutes = Math.max(0, actualExpectedMinutes - slotAfterDelayMinutes);
+
   // Aliases for backward compatibility
   const updatedSlot = calculated_expected_actual_slot_time_raw;
   const updatedSlotFormatted = calculated_expected_actual_slot_time;
@@ -258,10 +362,8 @@ export function computeQueueCardTiming(
       ? 'minor_delay'
       : 'major_delay';
 
-  const delayLabel =
-    delayMinutes === 0
-      ? QUEUE_CONFIG.labels.onTime
-      : `+${delayMinutes} د ${QUEUE_CONFIG.labels.delayedBy}`;
+  const delayLabel = formatDelayLabel(delayMinutes, { locale: 'ar', includeDelayWord: true });
+  const delayColumnValue = formatDelayLabel(delayMinutes, { locale: 'ar', includeDelayWord: false });
 
   // 5. Elapsed Waiting Time Calculation
   let elapsedWaitMinutes = 0;
@@ -305,11 +407,15 @@ export function computeQueueCardTiming(
     originalSlotFormatted,
     slot_after_delay,
     slot_after_delay_raw,
+    doctorDelayMinutes: doctorDelay,
+    doctorDelayLabel,
     calculated_expected_actual_slot_time,
     calculated_expected_actual_slot_time_raw,
+    queueCongestionDelayMinutes,
     delayMinutes,
     delayStatus,
     delayLabel,
+    delayColumnValue,
     updatedSlot,
     updatedSlotFormatted,
     estimatedRemainingWaitMinutes,

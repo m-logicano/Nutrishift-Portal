@@ -231,7 +231,7 @@ export function PatientDetailsTabs({
                       className="hover:bg-emerald-600 hover:text-white shrink-0"
                       title="تحميل / معاينة الملف"
                     >
-                      <a href={file.file_url} target="_blank" rel="noopener noreferrer">
+                      <a href={`/api/storage/files/${encodeURIComponent(file.name)}?action=view`} target="_blank" rel="noopener noreferrer">
                         <Download className="w-4 h-4" />
                       </a>
                     </Button>

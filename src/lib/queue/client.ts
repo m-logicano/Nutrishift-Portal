@@ -39,6 +39,7 @@ const globalForQueues = globalThis as unknown as {
   commStandardQueue?: Queue;
   commBatchQueue?: Queue;
   commDlq?: Queue;
+  workflowQueue?: Queue;
 };
 
 export function getAppointmentQueue(): Queue {
@@ -216,6 +217,32 @@ export const commBatchQueue = new Proxy({} as Queue, {
 export const commDlq = new Proxy({} as Queue, {
   get(_target, prop) {
     const q = getCommDlq();
+    const val = (q as unknown as Record<string, unknown>)[prop as string];
+    return typeof val === 'function' ? (val as (...args: unknown[]) => unknown).bind(q) : val;
+  },
+});
+
+export function getWorkflowQueue(): Queue {
+  if (!globalForQueues.workflowQueue) {
+    globalForQueues.workflowQueue = new Queue('workflow-step-queue', {
+      connection: queueConnection,
+      defaultJobOptions: {
+        attempts: 3,
+        backoff: {
+          type: 'exponential',
+          delay: 2000,
+        },
+        removeOnComplete: true,
+        removeOnFail: { count: 5000 },
+      },
+    });
+  }
+  return globalForQueues.workflowQueue;
+}
+
+export const workflowQueue = new Proxy({} as Queue, {
+  get(_target, prop) {
+    const q = getWorkflowQueue();
     const val = (q as unknown as Record<string, unknown>)[prop as string];
     return typeof val === 'function' ? (val as (...args: unknown[]) => unknown).bind(q) : val;
   },

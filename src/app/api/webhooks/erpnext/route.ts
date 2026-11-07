@@ -84,6 +84,16 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // Dispatch to Workflows Center event bus
+    if (doctype) {
+      try {
+        const { publishDomainEvent } = await import('@/modules/workflows/infrastructure/event-bus.listener');
+        await publishDomainEvent(`erpnext.doctype.${doctype}`, payload);
+      } catch (wfErr) {
+        console.error('[ERPNext Webhook] Failed to dispatch workflow event:', wfErr);
+      }
+    }
+
     return NextResponse.json({
       success: true,
       message: `Successfully revalidated tags for ${doctype || 'resource'} ${docname || ''}`,

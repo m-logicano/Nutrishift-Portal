@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createERPNextUserWithPassword } from '@/lib/erpnext/services';
 import { findOrCreateGhostMember } from '@/lib/ghost/admin';
+import { publishDomainEvent } from '@/modules/workflows/infrastructure/event-bus.listener';
 
 const RegisterSchema = z.object({
   name: z.string().min(2, 'الاسم يجب أن لا يقل عن حرفين'),
@@ -47,6 +48,15 @@ export async function POST(request: NextRequest) {
       labels: ['Portal-User', 'Website-Signup', country],
     }).catch((e) => console.warn('[Register Route] Ghost member provision notice:', e));
 
+    // 3. Publish domain event to Workflows Center
+    publishDomainEvent('auth.user_registered', {
+      patientId: erpResult.patient?.name || '',
+      patientName: name,
+      email,
+      phone,
+      country,
+    }).catch((e) => console.error('[Register Route] Workflow dispatch notice:', e));
+
     return NextResponse.json({
       success: true,
       message: 'تم إنشاء الحساب بنجاح',
@@ -59,7 +69,7 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     console.error('[Register API Error]:', err);
     return NextResponse.json(
-      { success: false, error: 'حدث خطأ غير متوقع أثناء معالجة الطلب' },
+      { success: false, error: 'حدث خطأ أثناء معالجة الطلب، يرجى المحاولة لاحقاً' },
       { status: 500 }
     );
   }

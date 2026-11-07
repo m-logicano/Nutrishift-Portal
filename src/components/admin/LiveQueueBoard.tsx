@@ -12,33 +12,34 @@ import {
   BellRing,
   ListOrdered,
   CalendarCheck2,
-  Building2,
   Sparkles,
   X,
   RotateCcw,
-  CalendarDays,
   ArrowDownToLine,
   UserPlus,
   AlertCircle,
   LayoutGrid,
   Rows3,
   Ticket,
+  Tv,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import * as Dialog from '@radix-ui/react-dialog';
 import { cn } from '@/lib/utils';
-import { getClinicToday, getClinicNowMinutes } from '@/lib/timezone';
-import { formatTime12h, formatTimeRange12h } from '@/lib/formatters/time';
-import { updateAppointmentStatusAction, getAppointmentsListAction, updateConfirmationStatusAction } from '@/actions/admin';
+import { getClinicToday } from '@/lib/timezone';
+import { formatTime12h } from '@/lib/formatters/time';
+import { updateAppointmentStatusAction, getAppointmentsListAction } from '@/actions/admin';
 import type { TodayAppointmentItem } from '@/modules/admin/appointment-desk';
 import type { PractitionerConfig, ClinicDefaults } from '@/modules/admin/clinic-settings';
-import type { ConfirmationStatus } from '@/modules/appointments/domain/appointment.types';
 import { QUEUE_CONFIG } from '@/config/queue';
 import { PatientSearchCombobox, type SelectedPatient } from '@/components/admin/PatientSearchCombobox';
 import { PatientQuickCardModal } from './PatientQuickCardModal';
-import { ShiftMetricsCockpit } from './ShiftMetricsCockpit';
-import { computeShiftMetrics } from '@/modules/admin/shift-metrics';
+import { DoctorDailyStatusHeader } from './DoctorDailyStatusHeader';
+import { DoctorDutyTelemetryCard } from './queue/DoctorDutyTelemetryCard';
+import { calculateShiftProgress, calculatePunctualityScore } from '@/modules/appointments/domain/doctor-duty-calculator';
+import { computeDoctorShiftTelemetry } from '@/modules/appointments/domain/doctor-shift-telemetry';
+import { useClinicClock } from '@/hooks/useClinicClock';
 import { QueuePatientCard } from './queue/QueuePatientCard';
 import { QueueRowStripCard } from './queue/QueueRowStripCard';
 import { QueueSplitTicketCard } from './queue/QueueSplitTicketCard';
@@ -83,6 +84,7 @@ interface Props {
   activePractitioners: PractitionerConfig[];
   defaults?: ClinicDefaults;
   loggedInPractitionerId?: string;
+  practitionerSchedules?: Record<string, { schedStart: string | null; schedEnd: string | null }>;
 }
 
 // ─── Main Live Queue Board Component ──────────────────────────────────────────
@@ -92,6 +94,7 @@ export function LiveQueueBoard({
   activePractitioners,
   defaults,
   loggedInPractitionerId,
+  practitionerSchedules,
 }: Props) {
   const [appointments, setAppointments] = useState<TodayAppointmentItem[]>(initialAppointments);
   const [selectedPractitioner, setSelectedPractitioner] = useState<string>(
@@ -132,37 +135,6 @@ export function LiveQueueBoard({
   // Quick Card Modal state
   const [quickCardPatient, setQuickCardPatient] = useState<{ patientId: string; appointmentId: string } | null>(null);
   const [actionErrorNotice, setActionErrorNotice] = useState<string | null>(null);
-
-  const canManageConfirmation = !loggedInPractitionerId;
-
-  // ── Confirmation Status Toggle ─────────────────────────────────────────────
-  const handleConfirmationToggle = useCallback(
-    (id: string, currentStatus: ConfirmationStatus) => {
-      const nextStatus: ConfirmationStatus =
-        currentStatus === 'Confirmed'
-          ? 'Declined'
-          : currentStatus === 'Declined'
-          ? 'Unconfirmed'
-          : 'Confirmed';
-
-      // Optimistic local update
-      setAppointments((prev) =>
-        prev.map((a) => (a.id === id ? { ...a, confirmationStatus: nextStatus } : a))
-      );
-
-      startTransition(async () => {
-        const res = await updateConfirmationStatusAction(id, nextStatus);
-        if (!res.success) {
-          // Rollback on failure (Rule §1: Fail Loud)
-          setAppointments((prev) =>
-            prev.map((a) => (a.id === id ? { ...a, confirmationStatus: currentStatus } : a))
-          );
-          setActionErrorNotice(res.error || 'فشل تحديث حالة تأكيد الموعد.');
-        }
-      });
-    },
-    []
-  );
 
   // ── Refresh ────────────────────────────────────────────────────────────────
   const refresh = useCallback(() => {
@@ -371,7 +343,8 @@ export function LiveQueueBoard({
   const totalToday = filtered.length;
   const remaining = waiting.length + inExam.length;
 
-  const nowMinutes = useMemo(() => getClinicNowMinutes(), []);
+  const clock = useClinicClock(30_000);
+  const nowMinutes = clock.nowMinutes;
 
   const activeExamExpectedFinishMinutes = useMemo(() => {
     if (inExam.length === 0) return null;
@@ -434,19 +407,104 @@ export function LiveQueueBoard({
     }
   })();
 
-  const shiftMetrics = useMemo(() => {
-    return computeShiftMetrics(
-      appointments,
-      selectedPractitioner,
-      defaults?.defaultAppointmentDurationMinutes ?? 30
-    );
-  }, [appointments, selectedPractitioner, defaults?.defaultAppointmentDurationMinutes]);
-
   const currentPractitionerName = useMemo(() => {
     if (selectedPractitioner === 'all') return undefined;
     const found = activePractitioners.find((p) => p.id === selectedPractitioner);
     return found ? found.name : selectedPractitioner;
   }, [selectedPractitioner, activePractitioners]);
+
+  const currentScheduleBounds = useMemo(() => {
+    if (selectedPractitioner === 'all' || !practitionerSchedules) {
+      return { schedStart: null, schedEnd: null };
+    }
+    return practitionerSchedules[selectedPractitioner] ?? { schedStart: null, schedEnd: null };
+  }, [selectedPractitioner, practitionerSchedules]);
+
+  const doctorShiftTelemetry = useMemo(() => {
+    return computeDoctorShiftTelemetry({
+      appointments,
+      practitionerId: selectedPractitioner,
+      practitionerName: currentPractitionerName,
+      scheduleBounds: currentScheduleBounds,
+      nowMinutes,
+      defaultDurationMinutes: defaults?.defaultAppointmentDurationMinutes ?? 30,
+    });
+  }, [
+    appointments,
+    selectedPractitioner,
+    currentPractitionerName,
+    currentScheduleBounds,
+    nowMinutes,
+    defaults?.defaultAppointmentDurationMinutes,
+  ]);
+
+  // Design B: Modular Clinical Telemetry Card mapping (No fake/hardcoded fallback data)
+  const designBTelemetry = useMemo(() => {
+    const isDelayed = doctorShiftTelemetry.doctorDelayMinutes > 0;
+    const shiftStart = doctorShiftTelemetry.schedStartFormatted || '--';
+    const shiftEnd = doctorShiftTelemetry.schedEndFormatted || '--';
+    const progress = calculateShiftProgress(
+      doctorShiftTelemetry.schedStartFormatted,
+      doctorShiftTelemetry.schedEndFormatted,
+      nowMinutes
+    );
+
+    const foundPractitioner = activePractitioners.find((p) => p.id === selectedPractitioner);
+    const specialityArabic = foundPractitioner?.specialty || '--';
+    const roomNumber = selectedPractitioner !== 'all' ? selectedPractitioner : '--';
+
+    const realPunctuality =
+      doctorShiftTelemetry.schedStartFormatted && doctorShiftTelemetry.doctorArrivalTimeFormatted
+        ? calculatePunctualityScore(
+            doctorShiftTelemetry.schedStartFormatted,
+            doctorShiftTelemetry.doctorArrivalTimeFormatted
+          )
+        : isDelayed
+        ? Math.max(50, 100 - doctorShiftTelemetry.doctorDelayMinutes * 2)
+        : 100;
+
+    return {
+      practitionerId: selectedPractitioner,
+      practitionerName: doctorShiftTelemetry.practitionerName || '--',
+      specialityArabic,
+      roomNumber,
+      status: isDelayed ? ('delayed' as const) : ('in_consultation' as const),
+      statusLabel: doctorShiftTelemetry.statusLabel,
+      shiftStart,
+      shiftEnd,
+      actualClockIn: doctorShiftTelemetry.doctorArrivalTimeFormatted || '--',
+      firstExamStartTime: doctorShiftTelemetry.firstExamStartTimeFormatted || '--',
+      doctorDelayMinutes: doctorShiftTelemetry.doctorDelayMinutes,
+      doctorDelayFormatted:
+        doctorShiftTelemetry.doctorDelayFormatted ||
+        (isDelayed
+          ? `${doctorShiftTelemetry.doctorDelayMinutes} د تأخير`
+          : doctorShiftTelemetry.doctorArrivalTimeFormatted
+          ? 'في الموعد تماماً ✓'
+          : '--'),
+      elapsedShiftMinutes: progress.elapsedMinutes,
+      totalShiftMinutes: progress.totalMinutes,
+      progressPercentage: progress.progressPercentage,
+      totalBookedCount: doctorShiftTelemetry.totalBooked,
+      completedVisitsCount: completedVisitsToday.length,
+      waitingQueueCount: waiting.length,
+      remainingCount: doctorShiftTelemetry.remainingCount,
+      punctualityPercentage: realPunctuality,
+      avgConsultationMinutes: doctorShiftTelemetry.averageVisitDurationMinutes || 0,
+      currentPatientInExam: doctorShiftTelemetry.currentPatientInExam,
+      nextPatient: doctorShiftTelemetry.nextPatient,
+      afterNextPatient: doctorShiftTelemetry.afterNextPatient,
+    };
+  }, [
+    doctorShiftTelemetry,
+    selectedPractitioner,
+    activePractitioners,
+    nowMinutes,
+    completedVisitsToday.length,
+    waiting.length,
+  ]);
+
+  const [useDesignBCard, setUseDesignBCard] = useState<boolean>(true);
 
   const handleFilterClick = (filter: 'all' | 'inExam' | 'waiting' | 'completed' | 'noShows') => {
     setActiveFilter((prev) => {
@@ -473,53 +531,38 @@ export function LiveQueueBoard({
 
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
-    <div className="space-y-5">
-      {/* ── Executive Clinical Header ── */}
+    <div className="space-y-6">
+      {/* ── 1. Doctor's Shift Status Header Cockpit (لوحة متابعة دوام الطبيب والطابور - Above Header) ── */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between text-xs px-1">
+          <span className="font-extrabold text-slate-700 flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-teal-500 animate-pulse" />
+            <span>لوحة متابعة دوام الطبيب والطابور</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setUseDesignBCard((prev) => !prev)}
+            className="text-xs font-semibold text-teal-800 hover:text-teal-950 bg-teal-50 hover:bg-teal-100 px-3 py-1 rounded-lg border border-teal-200 transition-colors cursor-pointer"
+          >
+            {useDesignBCard ? '✦ العرض الكلاسيكي' : '✦ عرض لوحة متابعة دوام الطبيب والطابور'}
+          </button>
+        </div>
+
+        {useDesignBCard ? (
+          <DoctorDutyTelemetryCard telemetry={designBTelemetry} dateText={todayDateFormatted} />
+        ) : (
+          <DoctorDailyStatusHeader telemetry={doctorShiftTelemetry} />
+        )}
+      </div>
+
+      {/* ── 2. Executive Clinical Header (شاشة انتظار المرضى) ── */}
       <div className="relative overflow-hidden rounded-2xl border border-slate-200/90 bg-gradient-to-l from-amber-50/40 via-white to-slate-50/60 p-4 sm:p-5 shadow-xs">
         {/* Ambient background glows */}
         <div className="absolute -left-10 -top-10 h-32 w-32 rounded-full bg-amber-500/5 blur-2xl pointer-events-none" />
         <div className="absolute -right-10 -bottom-10 h-32 w-32 rounded-full bg-emerald-500/5 blur-2xl pointer-events-none" />
 
-        {/* Top Status Meta Strip */}
-        <div className="relative flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-slate-100">
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Live Queue Pulse Badge */}
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-[11px] font-bold shadow-2xs">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-600"></span>
-              </span>
-              <span>قائمة الانتظار المباشرة</span>
-            </div>
-
-            {/* Branch Badge */}
-            {defaults?.defaultClinicBranch && (
-              <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-slate-200/80 text-slate-700 text-[11px] font-medium shadow-2xs">
-                <Building2 className="w-3 h-3 text-emerald-600" />
-                <span>الفرع: <strong className="font-bold text-slate-900">{defaults.defaultClinicBranch}</strong></span>
-              </div>
-            )}
-
-            {/* Working Hours */}
-            {defaults?.workingHoursStart && defaults?.workingHoursEnd && (
-              <div className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-slate-200/80 text-slate-700 text-[11px] font-medium shadow-2xs">
-                <Clock className="w-3 h-3 text-amber-600" />
-                <span>الدوام: <span className="font-mono text-emerald-800 font-bold">{formatTimeRange12h(defaults.workingHoursStart, defaults.workingHoursEnd, { locale: 'ar' })}</span></span>
-              </div>
-            )}
-          </div>
-
-          {/* Today Arabic Date */}
-          {todayDateFormatted && (
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50/70 border border-amber-200/80 text-amber-900 text-[11px] font-semibold shadow-2xs">
-              <CalendarDays className="w-3 h-3 text-amber-700" />
-              <span>{todayDateFormatted}</span>
-            </div>
-          )}
-        </div>
-
         {/* Title & Quick Controls Row */}
-        <div className="relative pt-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex items-start sm:items-center gap-3">
             <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-amber-500 via-amber-600 to-emerald-700 text-white flex items-center justify-center shadow-2xs shrink-0 ring-3 ring-amber-50">
               <BellRing className="w-5 h-5" />
@@ -582,10 +625,6 @@ export function LiveQueueBoard({
                   </button>
                 </div>
               </div>
-              <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-                متابعة حية للمرضى في غرفة الكشف، صالة الانتظار، والنداء الفوري لفرع{' '}
-                <strong className="text-slate-800 font-semibold">{defaults?.defaultClinicBranch || 'NutriShift Clinic'}</strong>
-              </p>
             </div>
           </div>
 
@@ -603,6 +642,17 @@ export function LiveQueueBoard({
               </Link>
             </Button>
 
+            <a
+              href={`/display/queue?clinic=${encodeURIComponent(selectedPractitioner)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="h-9 px-3 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500 flex items-center gap-1.5 shadow-2xs transition-colors"
+              title="فتح شاشة التلفزيون لصالة الانتظار"
+            >
+              <Tv className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">شاشة التلفزيون</span>
+            </a>
+
             <Button
               variant="outline"
               size="sm"
@@ -617,14 +667,6 @@ export function LiveQueueBoard({
           </div>
         </div>
       </div>
-
-      {/* ── Doctor's Shift Cockpit (Shown when doctor is selected or auto-locked) ── */}
-      {(selectedPractitioner !== 'all' || Boolean(loggedInPractitionerId)) && (
-        <ShiftMetricsCockpit
-          metrics={shiftMetrics}
-          practitionerName={currentPractitionerName}
-        />
-      )}
 
       {/* ── Top Interactive KPI Cards Ribbon (5 Cards In One Row, Label & Number in Same Line) ── */}
       <div className="grid grid-cols-5 gap-2 sm:gap-2.5 md:gap-3 w-full">
@@ -963,8 +1005,6 @@ export function LiveQueueBoard({
                       onNoShow={(id) => act(id, 'No-Show')}
                       onReturnToWaiting={handleReturnToWaiting}
                       onPatientClick={(pid, aid) => setQuickCardPatient({ patientId: pid, appointmentId: aid })}
-                      onConfirmationToggle={handleConfirmationToggle}
-                      canManageConfirmation={canManageConfirmation}
                       isPending={isPending}
                       actionTarget={actionTarget}
                     />
@@ -1088,8 +1128,6 @@ export function LiveQueueBoard({
                       onNoShow={(id) => act(id, 'No-Show')}
                       onReturnToWaiting={handleReturnToWaiting}
                       onPatientClick={(pid, aid) => setQuickCardPatient({ patientId: pid, appointmentId: aid })}
-                      onConfirmationToggle={handleConfirmationToggle}
-                      canManageConfirmation={canManageConfirmation}
                       isPending={isPending}
                       actionTarget={actionTarget}
                     />

@@ -5,6 +5,7 @@ import {
   getCustomerPurchasedItems,
   getRawStoreProducts,
 } from '@/lib/erpnext/services';
+import { ERPNextStorageProvider } from '@/modules/storage/infrastructure/erpnext-storage.provider';
 
 interface RouteContext {
   params: Promise<{
@@ -121,10 +122,32 @@ export async function GET(req: NextRequest, context: RouteContext) {
     );
   }
 
-  const baseUrl = process.env.ERPNEXT_URL?.replace(/\/$/, '') || 'https://erpn.nutri-shift.com';
-  const finalUrl = resolvedFileUrl.startsWith('http')
-    ? resolvedFileUrl
-    : `${baseUrl}${resolvedFileUrl}`;
+  if (resolvedFileUrl.startsWith('http')) {
+    return NextResponse.redirect(resolvedFileUrl, 307);
+  }
 
-  return NextResponse.redirect(finalUrl, 307);
+  // Stream private ERPNext file securely through server
+  try {
+    const provider = new ERPNextStorageProvider();
+    const streamResult = await provider.getStream(resolvedFileUrl);
+
+    const safeName = encodeURIComponent(`${targetProduct.item_name || itemCode}.pdf`);
+    const headers = new Headers();
+    headers.set('Content-Type', streamResult.contentType || 'application/pdf');
+    headers.set('Content-Disposition', `attachment; filename="${safeName}"; filename*=UTF-8''${safeName}`);
+    headers.set('X-Content-Type-Options', 'nosniff');
+
+    if (streamResult.contentLength) {
+      headers.set('Content-Length', streamResult.contentLength.toString());
+    }
+
+    return new Response(streamResult.stream as unknown as BodyInit, {
+      status: 200,
+      headers,
+    });
+  } catch (streamErr) {
+    console.error('[Library Access Streaming Error]:', streamErr);
+    const baseUrl = process.env.ERPNEXT_URL?.replace(/\/$/, '') || 'https://erpn.nutri-shift.com';
+    return NextResponse.redirect(`${baseUrl}${resolvedFileUrl}`, 307);
+  }
 }

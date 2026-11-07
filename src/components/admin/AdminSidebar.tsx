@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -17,6 +17,17 @@ import {
   BellRing,
   Receipt,
   Package2,
+  MessagesSquare,
+  Bell,
+  CreditCard,
+  RotateCcw,
+  Lock,
+  Shield,
+  ShieldCheck,
+  Building2,
+  UserCheck,
+  Stethoscope,
+  GitFork,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
@@ -34,6 +45,7 @@ interface NavSubItem {
 }
 
 interface NavItem {
+  id?: string;
   href: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
@@ -50,37 +62,44 @@ interface NavGroup {
   items: NavItem[];
 }
 
+const SIDEBAR_STORAGE_KEY = 'nutrishift_admin_sidebar_collapsed';
+
+const subscribeSidebar = (callback: () => void) => {
+  if (typeof window === 'undefined') return () => {};
+  window.addEventListener('storage', callback);
+  window.addEventListener('sidebar-collapse-toggle', callback);
+  return () => {
+    window.removeEventListener('storage', callback);
+    window.removeEventListener('sidebar-collapse-toggle', callback);
+  };
+};
+
+const getSidebarSnapshot = () => {
+  if (typeof window === 'undefined') return false;
+  try {
+    return localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+};
+
+const getSidebarServerSnapshot = () => false;
+
 export function AdminSidebar({
   staffRole = 'admin',
   staffName,
   staffEmail,
 }: AdminSidebarProps) {
   const pathname = usePathname();
-  const [isCollapsed, setIsCollapsed] = useState(false);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-    try {
-      const saved = localStorage.getItem('nutrishift_admin_sidebar_collapsed');
-      if (saved !== null) {
-        setIsCollapsed(saved === 'true');
-      }
-    } catch {
-      // Ignore localStorage errors in private browsing
-    }
-  }, []);
+  const isCollapsed = useSyncExternalStore(subscribeSidebar, getSidebarSnapshot, getSidebarServerSnapshot);
 
   const toggleCollapse = () => {
-    setIsCollapsed((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem('nutrishift_admin_sidebar_collapsed', String(next));
-      } catch {
-        // Ignore localStorage error
-      }
-      return next;
-    });
+    try {
+      localStorage.setItem(SIDEBAR_STORAGE_KEY, String(!isCollapsed));
+      window.dispatchEvent(new Event('sidebar-collapse-toggle'));
+    } catch {
+      // Ignore localStorage error
+    }
   };
 
   const roleLabel =
@@ -126,23 +145,109 @@ export function AdminSidebar({
       ],
     },
     {
+      id: 'communications-hub',
+      title: 'مركز التواصل',
+      accentColor: 'bg-blue-500',
+      items: [
+        {
+          id: 'notifications-hub',
+          href: '/admin/notifications',
+          label: 'الاشعارات و التنبيهات',
+          icon: Bell,
+          color: 'text-amber-600',
+          subItems: [
+            { href: '/admin/notifications', label: 'صندوق الإشعارات والوارد' },
+            { href: '/admin/notifications/broadcast', label: 'استوديو إرسال الإشعارات' },
+            { href: '/admin/notifications/sent', label: 'سجل الإشعارات المرسلة' },
+            { href: '/admin/notifications/preferences', label: 'إعدادات القنوات والتفضيلات' },
+          ],
+        },
+        {
+          href: '/admin/communications',
+          label: 'الحملات و المراسلات',
+          icon: MessagesSquare,
+          color: 'text-blue-600',
+          subItems: [
+            { href: '/admin/communications/chat', label: 'المحادثات المباشرة' },
+            { href: '/admin/communications/campaigns', label: 'الحملات والرسائل الجماعية' },
+            { href: '/admin/communications/logs', label: 'سجل الرسائل والتسليم' },
+            { href: '/admin/communications/providers', label: 'بوابات ومزودي الخدمة' },
+          ],
+        },
+        {
+          id: 'workflows-center',
+          href: '/admin/workflows',
+          label: 'مسارات العمل والأتمتة',
+          icon: GitFork,
+          color: 'text-purple-600',
+        },
+      ],
+    },
+    {
       id: 'financial-hub',
-      title: 'الشؤون المالية والخزينة',
+      title: 'مركز الإيرادات والخزينة',
+      accentColor: 'bg-emerald-600',
+      items: [
+        {
+          href: '/admin/financial/invoices',
+          label: 'سجل الفواتير',
+          icon: Receipt,
+          color: 'text-purple-600',
+        },
+        {
+          href: '/admin/financial/payments',
+          label: 'سجل المقبوضات',
+          icon: CreditCard,
+          color: 'text-emerald-600',
+        },
+        {
+          href: '/admin/financial/refunds',
+          label: 'المرتجعات',
+          icon: RotateCcw,
+          color: 'text-rose-600',
+        },
+        {
+          href: '/admin/financial/closeout',
+          label: 'تقفيل الوردية',
+          icon: Lock,
+          color: 'text-amber-600',
+        },
+        {
+          href: '/admin/financial/insurance',
+          label: 'التأمين الطبي',
+          icon: Shield,
+          color: 'text-blue-600',
+        },
+        {
+          href: '/admin/financial/accruals',
+          label: 'مستحقات الأطباء',
+          icon: UserCheck,
+          color: 'text-purple-600',
+        },
+      ],
+    },
+    {
+      id: 'catalog-hub',
+      title: 'كتالوج الخدمات والباقات',
       accentColor: 'bg-purple-500',
       items: [
         {
-          href: '/admin/financial',
-          label: 'مركز الإيرادات والخزينة',
-          icon: Receipt,
+          href: '/admin/catalog/services',
+          label: 'الخدمات الإكلينيكية',
+          icon: Stethoscope,
+          color: 'text-teal-600',
+        },
+        {
+          href: '/admin/catalog/packages',
+          label: 'الباقات العلاجية',
+          icon: Package2,
           color: 'text-purple-600',
-          subItems: [
-            { href: '/admin/financial/invoices', label: 'سجل الفواتير' },
-            { href: '/admin/financial/payments', label: 'سجل المقبوضات' },
-            { href: '/admin/financial/refunds', label: 'المرتجعات' },
-            { href: '/admin/financial/closeout', label: 'تقفيل الوردية' },
-            { href: '/admin/financial/insurance', label: 'التأمين الطبي' },
-            { href: '/admin/financial/accruals', label: 'مستحقات الأطباء' },
-          ],
+        },
+        {
+          href: '/admin/catalog/practitioners',
+          label: 'تخصيصات الأطباء',
+          icon: Sliders,
+          color: 'text-indigo-600',
         },
       ],
     },
@@ -160,37 +265,53 @@ export function AdminSidebar({
       ],
     },
     {
-      id: 'catalog-hub',
-      title: 'كتالوج الخدمات والباقات',
-      accentColor: 'bg-purple-500',
-      items: [
-        {
-          href: '/admin/catalog',
-          label: 'كتالوج الخدمات والباقات',
-          icon: Package2,
-          color: 'text-purple-600',
-          subItems: [
-            { href: '/admin/catalog/services', label: 'الخدمات الإكلينيكية' },
-            { href: '/admin/catalog/packages', label: 'الباقات العلاجية' },
-            { href: '/admin/catalog/practitioners', label: 'تخصيصات الأطباء' },
-          ],
-        },
-      ],
-    },
-    {
       id: 'system-config',
-      title: 'إدارة النظام والعمليات',
+      title: 'الإعدادات العامة والتحكم',
       accentColor: 'bg-purple-500',
       items: [
         ...(staffRole === 'admin'
           ? [
               {
-                href: '/admin/settings',
-                label: 'القيم الافتراضية للعيادة',
-                icon: Sliders,
+                id: 'settings-facility',
+                href: '/admin/settings/general',
+                label: 'إعدادات المنشأة والتشغيل',
+                icon: Building2,
                 color: 'text-purple-600',
                 adminOnly: true,
                 badge: 'مدير',
+                subItems: [
+                  { href: '/admin/settings/general', label: 'الملف التعريفي والمنشأة' },
+                  { href: '/admin/settings/queue-display', label: 'صالة الانتظار والشاشات' },
+                  { href: '/admin/settings/booking-policies', label: 'سياسات وقواعد الحجز' },
+                  { href: '/admin/settings/currencies', label: 'العملات وأسعار الصرف' },
+                ],
+              },
+              {
+                id: 'settings-staff',
+                href: '/admin/settings/privileges',
+                label: 'إدارة الطاقم والصلاحيات',
+                icon: ShieldCheck,
+                color: 'text-indigo-600',
+                adminOnly: true,
+                subItems: [
+                  { href: '/admin/settings/privileges', label: 'مصفوفة الأدوار والصلاحيات' },
+                  { href: '/admin/settings/staff', label: 'إدارة حسابات الطاقم' },
+                  { href: '/admin/staff/roster', label: 'جدول دوام الطاقم والورديات' },
+                  { href: '/admin/settings/holidays', label: 'العطلات الرسمية والإجازات' },
+                ],
+              },
+              {
+                id: 'settings-security',
+                href: '/admin/settings/audit',
+                label: 'الأمان والتكاملات والنظام',
+                icon: Shield,
+                color: 'text-rose-600',
+                adminOnly: true,
+                subItems: [
+                  { href: '/admin/settings/audit', label: 'سجل العمليات والأمان' },
+                  { href: '/admin/settings/integrations', label: 'بوابات الربط والتكاملات' },
+                  { href: '/admin/settings/system', label: 'ملف التكوين والتشخيص' },
+                ],
               },
             ]
           : []),
@@ -210,9 +331,7 @@ export function AdminSidebar({
 
   return (
     <aside
-      className={`admin-sidebar bg-white border-l border-slate-200/90 h-screen sticky top-0 flex flex-col justify-between ${
-        !mounted ? 'transition-none' : 'transition-all duration-300'
-      } z-40 select-none shadow-xs shrink-0`}
+      className="admin-sidebar bg-white border-l border-slate-200/90 h-screen sticky top-0 flex flex-col justify-between transition-all duration-300 z-40 select-none shadow-xs shrink-0"
       style={{
         width: isCollapsed ? '72px' : '260px',
         minWidth: isCollapsed ? '72px' : '260px',
@@ -321,7 +440,9 @@ export function AdminSidebar({
               {group.items.map((item) => {
                 const isActive =
                   pathname === item.href ||
-                  (item.href !== '/admin/dashboard' && pathname.startsWith(item.href + '/'));
+                  (item.href !== '/admin/dashboard' && pathname.startsWith(item.href + '/')) ||
+                  (item.href === '/admin/settings/general' && pathname === '/admin/settings') ||
+                  Boolean(item.subItems?.some((sub) => pathname === sub.href || pathname.startsWith(sub.href + '/')));
                 const IconComponent = item.icon;
 
                 return (
@@ -369,15 +490,23 @@ export function AdminSidebar({
 
                     {!isCollapsed && isActive && item.subItems && (
                       <div className="mr-8 ml-2 my-1 space-y-1 border-r border-slate-200 pr-2">
-                        {item.subItems.map((sub) => (
-                          <Link
-                            key={sub.href}
-                            href={sub.href}
-                            className="block px-2.5 py-1 text-[11px] font-medium text-slate-500 hover:text-emerald-700 hover:bg-slate-100/60 rounded-lg transition"
-                          >
-                            {sub.label}
-                          </Link>
-                        ))}
+                        {item.subItems.map((sub) => {
+                          const isSubActive = pathname === sub.href;
+                          return (
+                            <Link
+                              key={sub.href}
+                              href={sub.href}
+                              className={cn(
+                                'block px-2.5 py-1 text-[11px] font-medium rounded-lg transition',
+                                isSubActive
+                                  ? 'text-purple-700 bg-purple-50/80 font-bold border-r-2 border-purple-600 -mr-[9px] pr-2'
+                                  : 'text-slate-500 hover:text-emerald-700 hover:bg-slate-100/60'
+                              )}
+                            >
+                              {sub.label}
+                            </Link>
+                          );
+                        })}
                       </div>
                     )}
                   </React.Fragment>

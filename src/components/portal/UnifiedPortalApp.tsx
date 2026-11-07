@@ -10,6 +10,8 @@ import { MeasurementModal } from '@/components/portal/MeasurementModal';
 import { InvoiceReceiptModal } from '@/components/portal/InvoiceReceiptModal';
 import { AppointmentsWidget } from '@/components/portal/AppointmentsWidget';
 import { AppointmentBookingModal } from '@/components/portal/AppointmentBookingModal';
+import { PatientUploadDocumentModal } from '@/components/portal/PatientUploadDocumentModal';
+import { DocumentPreviewDialog, PreviewableDocument } from '@/components/admin/DocumentPreviewDialog';
 import type { Appointment, Encounter } from '@/modules/appointments/types';
 import type { PublicStoreProduct, PurchasedDigitalProduct } from '@/lib/erpnext/types';
 
@@ -103,6 +105,8 @@ export function UnifiedPortalApp({
   const [measurementModalOpen, setMeasurementModalOpen] = useState(false);
   const [receiptModalOpen, setReceiptModalOpen] = useState(false);
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
+  const [uploadDocModalOpen, setUploadDocModalOpen] = useState(false);
+  const [previewDoc, setPreviewDoc] = useState<PreviewableDocument | null>(null);
   const [portalAppointments, setPortalAppointments] = useState<Appointment[]>(appointments);
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceRecord | null>(null);
 
@@ -879,7 +883,28 @@ export function UnifiedPortalApp({
                   <div className="files-header-row" style={{ display: 'flex', flexDirection: 'column', gap: '12.5px', marginBottom: '18px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                       <h3 className="card-subtitle" style={{ margin: 0 }} data-ns-i18n="files_section_title">{t.profileTab.filesSectionTitle}</h3>
-                      <span style={{ fontSize: '12.5px', color: '#64748b', fontWeight: 600 }}>{t.profileTab.filesUpdatedBadge}</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <span style={{ fontSize: '12.5px', color: '#64748b', fontWeight: 600 }}>{t.profileTab.filesUpdatedBadge}</span>
+                        <button
+                          type="button"
+                          onClick={() => setUploadDocModalOpen(true)}
+                          style={{
+                            padding: '6px 14px',
+                            borderRadius: '8px',
+                            background: '#047857',
+                            color: '#FFFFFF',
+                            fontSize: '12px',
+                            fontWeight: 700,
+                            border: 'none',
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                          }}
+                        >
+                          <span>+ رفع فحص أو تحليل</span>
+                        </button>
+                      </div>
                     </div>
                     
                     <div className="ns-files-tabs" style={{ display: 'inline-flex', background: '#F1F5F9', padding: '4px', borderRadius: '12px', gap: '6px', width: 'fit-content', border: '1.5px solid #E2E8F0' }}>
@@ -936,7 +961,8 @@ export function UnifiedPortalApp({
                             </div>
                           </div>
                           <a
-                            href={file.file_url}
+                            href={`/api/storage/files/${encodeURIComponent(file.name)}?action=download`}
+                            download={file.file_name}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="gh-btn-accent-sm"
@@ -944,6 +970,23 @@ export function UnifiedPortalApp({
                           >
                             <span>{t.profileTab.btnDownloadPlan}</span>
                           </a>
+                          <button
+                            type="button"
+                            onClick={() => setPreviewDoc({ id: file.name, fileName: file.file_name })}
+                            style={{
+                              padding: '6px 14px',
+                              fontSize: '12.5px',
+                              fontWeight: 700,
+                              borderRadius: '8px',
+                              border: '1.5px solid #CBD5E1',
+                              background: '#FFFFFF',
+                              color: '#334155',
+                              cursor: 'pointer',
+                              marginRight: '8px'
+                            }}
+                          >
+                            معاينة
+                          </button>
                         </div>
                       ))
                     ) : (
@@ -1748,6 +1791,19 @@ export function UnifiedPortalApp({
         onClose={() => setBookingModalOpen(false)}
         onBooked={(newApt) => {
           setPortalAppointments(prev => [newApt, ...prev]);
+        }}
+      />
+      <DocumentPreviewDialog
+        isOpen={Boolean(previewDoc)}
+        onClose={() => setPreviewDoc(null)}
+        document={previewDoc}
+      />
+
+      <PatientUploadDocumentModal
+        isOpen={uploadDocModalOpen}
+        onClose={() => setUploadDocModalOpen(false)}
+        onSuccess={() => {
+          window.location.reload();
         }}
       />
     </>

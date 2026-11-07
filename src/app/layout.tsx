@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Script from 'next/script';
 import './globals.css';
 import { LocaleProvider } from '@/lib/i18n/LocaleContext';
 
@@ -24,7 +25,11 @@ export default function RootLayout({
           href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500;600;700;800;900&family=Cairo:wght@400;500;600;700;800;900&family=Zain:wght@300;400;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
           rel="stylesheet"
         />
-        <script
+      </head>
+      <body className="has-sans-title has-sans-body">
+        <Script
+          id="pre-hydration-script"
+          strategy="beforeInteractive"
           dangerouslySetInnerHTML={{
             __html: `
               // 1. Guard for window.isAuto to prevent ReferenceError
@@ -67,8 +72,6 @@ export default function RootLayout({
             `,
           }}
         />
-      </head>
-      <body className="has-sans-title has-sans-body">
         <LocaleProvider>
           {children}
         </LocaleProvider>
