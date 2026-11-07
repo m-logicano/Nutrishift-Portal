@@ -80,7 +80,56 @@ describe('Provider Vault 3-Tier Hierarchical Account Resolution', () => {
     expect(resolved.decryptedConfig.phoneNumberId).toBe('phone_sara_99');
   });
 
-  it('falls back to Clinic Shared account when Doctor has no BYOK key (Tier 2)', async () => {
+  it('resolves Branch Override account when branchId is provided and doctor has no BYOK (Tier 2)', async () => {
+    // 1. Setup Tenant Default
+    await providerAccountRepo.saveAccount({
+      tenantId: 'clinic_cairo',
+      branchId: null,
+      userId: null,
+      channel: 'sms',
+      providerType: 'twilio_sms',
+      accountName: 'Cairo HQ Default SMS',
+      senderIdentity: '+201000000001',
+      unencryptedConfig: {
+        accountSid: 'ACcairodefault123',
+        authToken: 'cairodefaultsecret',
+        fromNumber: '+201000000001',
+      },
+      isDefault: true,
+      priority: 10,
+    });
+
+    // 2. Setup Branch Override for Maadi
+    await providerAccountRepo.saveAccount({
+      tenantId: 'clinic_cairo',
+      branchId: 'branch_maadi',
+      userId: null,
+      channel: 'sms',
+      providerType: 'twilio_sms',
+      accountName: 'Cairo Maadi Branch SMS',
+      senderIdentity: '+201000000099',
+      unencryptedConfig: {
+        accountSid: 'ACmaadioverride123',
+        authToken: 'maadioverridesecret',
+        fromNumber: '+201000000099',
+      },
+      isDefault: false,
+      priority: 5,
+    });
+
+    // Resolve for branch_maadi with no doctor BYOK
+    const resolved = await providerVaultService.resolveAccount<{ accountSid: string }>({
+      channel: 'sms',
+      tenantId: 'clinic_cairo',
+      branchId: 'branch_maadi',
+    });
+
+    expect(resolved.tier).toBe('branch_override');
+    expect(resolved.senderIdentity).toBe('+201000000099');
+    expect(resolved.decryptedConfig.accountSid).toBe('ACmaadioverride123');
+  });
+
+  it('falls back to Clinic Shared account when Doctor has no BYOK key (Tier 3)', async () => {
     // Setup Clinic Shared Account
     await providerAccountRepo.saveAccount({
       tenantId: 'clinic_cairo',
@@ -110,7 +159,7 @@ describe('Provider Vault 3-Tier Hierarchical Account Resolution', () => {
     expect(resolved.decryptedConfig.accountSid).toBe('ACclinic1234567890');
   });
 
-  it('falls back to Platform Default when neither Doctor nor Clinic has an account (Tier 3)', async () => {
+  it('falls back to Platform Default when neither Doctor nor Clinic has an account (Tier 4)', async () => {
     // Setup Platform Default
     await providerAccountRepo.saveAccount({
       tenantId: null,

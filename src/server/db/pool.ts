@@ -1,4 +1,3 @@
-import 'server-only';
 import mysql, { type Pool, type PoolOptions, type RowDataPacket, type ResultSetHeader } from 'mysql2/promise';
 
 const globalForDb = globalThis as unknown as {

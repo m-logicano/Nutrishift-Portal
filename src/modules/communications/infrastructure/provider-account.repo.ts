@@ -15,12 +15,24 @@ import { getMariaDbPool } from '@/server/db/pool';
 
 export interface CreateProviderAccountInput {
   tenantId?: string | null;
+  branchId?: string | null;
   userId?: string | null;
   channel: CommunicationChannel;
   providerType: CommunicationProviderType;
   accountName: string;
   senderIdentity: string;
   unencryptedConfig: Record<string, unknown>;
+  isDefault?: boolean;
+  isEnabled?: boolean;
+  priority?: number;
+  rateLimitPerMinute?: number | null;
+}
+
+export interface UpdateProviderAccountInput {
+  id: string;
+  accountName?: string;
+  senderIdentity?: string;
+  unencryptedConfig?: Record<string, unknown>;
   isDefault?: boolean;
   isEnabled?: boolean;
   priority?: number;
@@ -42,6 +54,7 @@ class ProviderAccountRepository {
     return ProviderAccountEntitySchema.parse({
       id: String(row.id),
       tenant_id: row.tenant_id ? String(row.tenant_id) : null,
+      branch_id: row.branch_id ? String(row.branch_id) : null,
       user_id: row.user_id ? String(row.user_id) : null,
       channel: row.channel,
       provider_type: String(row.provider_type),
@@ -80,6 +93,7 @@ class ProviderAccountRepository {
     const record: ProviderAccountEntity = ProviderAccountEntitySchema.parse({
       id,
       tenant_id: input.tenantId || null,
+      branch_id: input.branchId || null,
       user_id: input.userId || null,
       channel: input.channel,
       provider_type: input.providerType,
@@ -100,11 +114,11 @@ class ProviderAccountRepository {
     if (pool) {
       const sql = `
         INSERT INTO communication_provider_accounts (
-          id, tenant_id, user_id, channel, provider_type, account_name,
+          id, tenant_id, branch_id, user_id, channel, provider_type, account_name,
           sender_identity, credentials_encrypted, is_default, is_enabled,
           priority, rate_limit_per_minute, health_status, last_health_check_at,
           created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON DUPLICATE KEY UPDATE
           account_name = VALUES(account_name),
           sender_identity = VALUES(sender_identity),
@@ -120,6 +134,7 @@ class ProviderAccountRepository {
       const params = [
         record.id,
         record.tenant_id ?? null,
+        record.branch_id ?? null,
         record.user_id ?? null,
         record.channel,
         record.provider_type,
@@ -136,10 +151,85 @@ class ProviderAccountRepository {
         record.updated_at,
       ];
       await pool.execute(sql, params);
+    } else {
+      this.inMemoryStore.set(id, record);
     }
 
-    this.inMemoryStore.set(id, record);
     return record;
+  }
+
+  /**
+   * Updates an existing provider account with optional credential rotation.
+   */
+  async updateAccount(input: UpdateProviderAccountInput): Promise<ProviderAccountEntity> {
+    const existing = await this.findById(input.id);
+    if (!existing) {
+      throw new Error(`Provider account not found with ID "${input.id}"`);
+    }
+
+    let credentialsEncrypted = existing.credentials_encrypted;
+    if (input.unencryptedConfig && Object.keys(input.unencryptedConfig).length > 0) {
+      const validatedConfig = validateProviderConfig(
+        existing.provider_type as CommunicationProviderType,
+        input.unencryptedConfig
+      );
+      credentialsEncrypted = encryptCredentials(
+        validatedConfig as object,
+        existing.tenant_id || 'system_global'
+      );
+    }
+
+    const now = formatMariaDbDateTime(new Date());
+    const updatedEntity: ProviderAccountEntity = ProviderAccountEntitySchema.parse({
+      ...existing,
+      account_name: input.accountName !== undefined ? input.accountName.trim() : existing.account_name,
+      sender_identity: input.senderIdentity !== undefined ? input.senderIdentity.trim() : existing.sender_identity,
+      credentials_encrypted: credentialsEncrypted,
+      is_default: input.isDefault !== undefined ? Boolean(input.isDefault) : existing.is_default,
+      is_enabled: input.isEnabled !== undefined ? Boolean(input.isEnabled) : existing.is_enabled,
+      priority: input.priority !== undefined ? input.priority : existing.priority,
+      rate_limit_per_minute: input.rateLimitPerMinute !== undefined ? input.rateLimitPerMinute : existing.rate_limit_per_minute,
+      updated_at: now,
+    });
+
+    const pool = getMariaDbPool();
+    if (pool) {
+      const sql = `
+        UPDATE communication_provider_accounts
+        SET account_name = ?, sender_identity = ?, credentials_encrypted = ?,
+            is_default = ?, is_enabled = ?, priority = ?, rate_limit_per_minute = ?,
+            updated_at = ?
+        WHERE id = ?
+      `;
+      const params = [
+        updatedEntity.account_name,
+        updatedEntity.sender_identity,
+        updatedEntity.credentials_encrypted,
+        updatedEntity.is_default ? 1 : 0,
+        updatedEntity.is_enabled ? 1 : 0,
+        updatedEntity.priority,
+        updatedEntity.rate_limit_per_minute ?? null,
+        updatedEntity.updated_at,
+        updatedEntity.id,
+      ];
+      await pool.execute(sql, params);
+    } else {
+      this.inMemoryStore.set(updatedEntity.id, updatedEntity);
+    }
+
+    return updatedEntity;
+  }
+
+  /**
+   * Deletes a provider account.
+   */
+  async deleteAccount(id: string): Promise<boolean> {
+    const pool = getMariaDbPool();
+    if (pool) {
+      const [result] = await pool.execute('DELETE FROM communication_provider_accounts WHERE id = ?', [id]);
+      return (result as { affectedRows?: number })?.affectedRows ? true : false;
+    }
+    return this.inMemoryStore.delete(id);
   }
 
   /**
@@ -148,7 +238,8 @@ class ProviderAccountRepository {
   async findCandidates(
     channel: CommunicationChannel,
     tenantId?: string | null,
-    userId?: string | null
+    userId?: string | null,
+    branchId?: string | null
   ): Promise<ProviderAccountEntity[]> {
     const pool = getMariaDbPool();
     if (pool) {
@@ -157,7 +248,8 @@ class ProviderAccountRepository {
         WHERE channel = ? AND is_enabled = 1
         AND (
           (? IS NOT NULL AND tenant_id = ? AND user_id = ?)
-          OR (? IS NOT NULL AND tenant_id = ? AND user_id IS NULL)
+          OR (? IS NOT NULL AND tenant_id = ? AND branch_id = ? AND user_id IS NULL)
+          OR (? IS NOT NULL AND tenant_id = ? AND branch_id IS NULL AND user_id IS NULL)
           OR (tenant_id IS NULL AND user_id IS NULL)
         )
         ORDER BY priority ASC, created_at ASC
@@ -167,6 +259,9 @@ class ProviderAccountRepository {
         userId || null,
         tenantId || null,
         userId || null,
+        branchId || null,
+        tenantId || null,
+        branchId || null,
         tenantId || null,
         tenantId || null,
       ];
@@ -187,14 +282,22 @@ class ProviderAccountRepository {
         Boolean(tenantId) &&
         record.tenant_id === tenantId;
 
-      const isTenantMatch =
+      const isBranchMatch =
+        Boolean(branchId) &&
+        record.branch_id === branchId &&
         Boolean(tenantId) &&
         record.tenant_id === tenantId &&
         !record.user_id;
 
+      const isTenantMatch =
+        Boolean(tenantId) &&
+        record.tenant_id === tenantId &&
+        !record.branch_id &&
+        !record.user_id;
+
       const isGlobalMatch = !record.tenant_id && !record.user_id;
 
-      if (isUserMatch || isTenantMatch || isGlobalMatch) {
+      if (isUserMatch || isBranchMatch || isTenantMatch || isGlobalMatch) {
         results.push(record);
       }
     }
@@ -256,6 +359,7 @@ class ProviderAccountRepository {
         return {
           id: entity.id,
           tenantId: entity.tenant_id,
+          branchId: entity.branch_id,
           userId: entity.user_id,
           channel: entity.channel,
           providerType: entity.provider_type as CommunicationProviderType,
@@ -278,6 +382,7 @@ class ProviderAccountRepository {
         list.push({
           id: r.id,
           tenantId: r.tenant_id,
+          branchId: r.branch_id,
           userId: r.user_id,
           channel: r.channel,
           providerType: r.provider_type as CommunicationProviderType,

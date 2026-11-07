@@ -1,7 +1,7 @@
 import { providerAccountRepo } from '../infrastructure/provider-account.repo';
 import { providerAdapterRegistry } from '../infrastructure/provider-adapter.registry';
 import { decryptCredentials } from '@/lib/crypto/vault';
-import type { ChannelHealthCheckResult } from '../../../../specs/017-omnichannel-notifications/contracts/channel-adapter.contract';
+import type { ChannelHealthCheckResult } from '../domain/contracts/channel-adapter';
 import type { CommunicationChannel } from '@/config/communications';
 
 export class ProviderHealthService {

@@ -25,11 +25,47 @@ export function formatMariaDbDateTime(input?: Date | string | number | null): st
 }
 
 // ============================================================================
+// Table 0: portal_tenants (SaaS Centralized Tenant Registry & Topology Decoupling)
+// ============================================================================
+export const PortalTenantEntitySchema = z.object({
+  id: z.string().min(1).max(64),
+  name: z.string().min(1).max(128),
+  slug: z.string().min(1).max(64),
+  is_active: z.boolean().default(true),
+  backend_strategy: z.enum(['single_db_company', 'database_per_tenant']).default('single_db_company'),
+  erpnext_company_name: z.string().max(140).nullable().optional(),
+  erpnext_site_url: z.string().url().max(255).nullable().optional(),
+  erpnext_api_key_encrypted: z.string().nullable().optional(),
+  erpnext_api_secret_encrypted: z.string().nullable().optional(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+export type PortalTenantEntity = z.infer<typeof PortalTenantEntitySchema>;
+
+export const PORTAL_TENANTS_TABLE_SQL = `
+CREATE TABLE IF NOT EXISTS portal_tenants (
+  id VARCHAR(64) PRIMARY KEY,
+  name VARCHAR(128) NOT NULL,
+  slug VARCHAR(64) UNIQUE NOT NULL,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  backend_strategy ENUM('single_db_company', 'database_per_tenant') NOT NULL DEFAULT 'single_db_company',
+  erpnext_company_name VARCHAR(140) NULL,
+  erpnext_site_url VARCHAR(255) NULL,
+  erpnext_api_key_encrypted TEXT NULL,
+  erpnext_api_secret_encrypted TEXT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_tenant_lookup (slug, is_active)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+`;
+
+// ============================================================================
 // Table 1: communication_provider_accounts
 // ============================================================================
 export const ProviderAccountEntitySchema = z.object({
   id: z.string().uuid(),
   tenant_id: z.string().max(64).nullable().optional(),
+  branch_id: z.string().max(64).nullable().optional(),
   user_id: z.string().max(64).nullable().optional(),
   channel: z.enum(['email', 'sms', 'whatsapp', 'push']),
   provider_type: z.string().max(32),
@@ -51,6 +87,7 @@ export const COMMUNICATION_PROVIDER_ACCOUNTS_TABLE_SQL = `
 CREATE TABLE IF NOT EXISTS communication_provider_accounts (
   id VARCHAR(36) PRIMARY KEY,
   tenant_id VARCHAR(64) NULL,
+  branch_id VARCHAR(64) NULL,
   user_id VARCHAR(64) NULL,
   channel ENUM('email', 'sms', 'whatsapp', 'push') NOT NULL,
   provider_type VARCHAR(32) NOT NULL,
@@ -66,6 +103,7 @@ CREATE TABLE IF NOT EXISTS communication_provider_accounts (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   INDEX idx_provider_resolution (channel, tenant_id, user_id, is_enabled, priority),
+  INDEX idx_provider_branch (tenant_id, branch_id, channel, is_enabled),
   INDEX idx_provider_tenant (tenant_id, is_default)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 `;
@@ -76,6 +114,7 @@ CREATE TABLE IF NOT EXISTS communication_provider_accounts (
 export const CommunicationMessageEntitySchema = z.object({
   id: z.string().uuid(),
   tenant_id: z.string().max(64),
+  branch_id: z.string().max(64).nullable().optional(),
   correlation_id: z.string().max(64).nullable().optional(),
   source_module: z.string().max(32),
   recipient_id: z.string().max(64),
@@ -83,6 +122,7 @@ export const CommunicationMessageEntitySchema = z.object({
   provider_account_id: z.string().max(36).nullable().optional(),
   provider_type: z.string().max(32),
   destination: z.string().max(255),
+  body: z.string().nullable().optional(),
   status: z.enum(['queued', 'dispatched', 'delivered', 'failed', 'bounced', 'read']),
   provider_message_id: z.string().max(128).nullable().optional(),
   error_code: z.string().max(64).nullable().optional(),
@@ -97,6 +137,7 @@ export const COMMUNICATION_MESSAGES_TABLE_SQL = `
 CREATE TABLE IF NOT EXISTS communication_messages (
   id VARCHAR(36) PRIMARY KEY,
   tenant_id VARCHAR(64) NOT NULL,
+  branch_id VARCHAR(64) NULL,
   correlation_id VARCHAR(64) NULL,
   source_module VARCHAR(32) NOT NULL,
   recipient_id VARCHAR(64) NOT NULL,
@@ -104,6 +145,7 @@ CREATE TABLE IF NOT EXISTS communication_messages (
   provider_account_id VARCHAR(36) NULL,
   provider_type VARCHAR(32) NOT NULL,
   destination VARCHAR(255) NOT NULL,
+  body TEXT NULL,
   status ENUM('queued', 'dispatched', 'delivered', 'failed', 'bounced', 'read') NOT NULL DEFAULT 'queued',
   provider_message_id VARCHAR(128) NULL,
   error_code VARCHAR(64) NULL,
@@ -113,7 +155,8 @@ CREATE TABLE IF NOT EXISTS communication_messages (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_comm_correlation (correlation_id, source_module),
   INDEX idx_comm_recipient (recipient_id, created_at),
-  INDEX idx_comm_status (status, channel)
+  INDEX idx_comm_status (status, channel),
+  INDEX idx_tenant_created (tenant_id, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 `;
 
@@ -187,6 +230,7 @@ export const InAppNotificationEntitySchema = z.object({
   id: z.string().min(1).max(64),
   tenant_id: z.string().max(64),
   recipient_user_id: z.string().max(64),
+  broadcast_id: z.string().max(36).nullable().optional(),
   category: z.enum(['appointment', 'clinical', 'billing', 'system', 'general']),
   priority: z.enum(['low', 'normal', 'high', 'urgent']),
   title: z.string().min(1).max(255),
@@ -204,6 +248,7 @@ CREATE TABLE IF NOT EXISTS in_app_notifications (
   id VARCHAR(36) PRIMARY KEY,
   tenant_id VARCHAR(64) NOT NULL,
   recipient_user_id VARCHAR(64) NOT NULL,
+  broadcast_id VARCHAR(36) NULL,
   category ENUM('appointment', 'clinical', 'billing', 'system', 'general') NOT NULL,
   priority ENUM('low', 'normal', 'high', 'urgent') NOT NULL DEFAULT 'normal',
   title VARCHAR(255) NOT NULL,
@@ -214,7 +259,8 @@ CREATE TABLE IF NOT EXISTS in_app_notifications (
   dismissed_at DATETIME NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_in_app_feed (recipient_user_id, read_at, dismissed_at, created_at),
-  INDEX idx_in_app_tenant (tenant_id, created_at)
+  INDEX idx_in_app_tenant (tenant_id, created_at),
+  INDEX idx_in_app_broadcast_id (broadcast_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 `;
 
@@ -242,5 +288,40 @@ CREATE TABLE IF NOT EXISTS user_notification_preferences (
   quiet_hours_start VARCHAR(5) NULL,
   quiet_hours_end VARCHAR(5) NULL,
   UNIQUE KEY uq_user_pref (tenant_id, user_id, category)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+`;
+
+// ============================================================================
+// Table 7: notification_broadcasts
+// ============================================================================
+export const NotificationBroadcastEntitySchema = z.object({
+  id: z.string().min(1).max(64),
+  tenant_id: z.string().max(64),
+  sender_user_id: z.string().max(128),
+  title: z.string().min(1).max(255),
+  message: z.string().min(1),
+  category: z.enum(['appointment', 'clinical', 'billing', 'system', 'general']),
+  priority: z.enum(['low', 'normal', 'high', 'urgent']),
+  action_url: z.string().max(512).nullable().optional(),
+  criteria_json: z.record(z.string(), z.unknown()).nullable().optional(),
+  total_recipients: z.number().int().default(0),
+  created_at: z.string(),
+});
+export type NotificationBroadcastEntity = z.infer<typeof NotificationBroadcastEntitySchema>;
+
+export const NOTIFICATION_BROADCASTS_TABLE_SQL = `
+CREATE TABLE IF NOT EXISTS notification_broadcasts (
+  id VARCHAR(36) PRIMARY KEY,
+  tenant_id VARCHAR(64) NOT NULL,
+  sender_user_id VARCHAR(128) NOT NULL,
+  title VARCHAR(255) NOT NULL,
+  message TEXT NOT NULL,
+  category ENUM('appointment', 'clinical', 'billing', 'system', 'general') NOT NULL DEFAULT 'general',
+  priority ENUM('low', 'normal', 'high', 'urgent') NOT NULL DEFAULT 'normal',
+  action_url VARCHAR(512) NULL,
+  criteria_json JSON NULL,
+  total_recipients INT NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_notif_broadcasts_tenant (tenant_id, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 `;

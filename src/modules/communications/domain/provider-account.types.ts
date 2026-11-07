@@ -72,9 +72,20 @@ export type UnifonicSmsConfig = z.infer<typeof UnifonicSmsConfigSchema>;
 /**
  * Unified Provider Account Representation
  */
+export const GenericHttpConfigSchema = z.object({
+  endpointUrl: z.string().url('A valid URL endpoint is required'),
+  httpMethod: z.enum(['POST_JSON', 'POST_FORM', 'GET']).default('POST_JSON'),
+  headersJson: z.string().optional().nullable(),
+  bodyTemplate: z.string().min(1, 'Body template or query pattern is required'),
+  successPattern: z.string().optional().nullable(),
+  messageIdPath: z.string().optional().nullable(),
+});
+export type GenericHttpConfig = z.infer<typeof GenericHttpConfigSchema>;
+
 export interface ProviderAccountDTO {
   id: string;
   tenantId?: string | null;
+  branchId?: string | null;
   userId?: string | null;
   channel: CommunicationChannel;
   providerType: CommunicationProviderType;
@@ -106,6 +117,8 @@ export function validateProviderConfig(
       return ResendConfigSchema.parse(config);
     case 'smtp':
       return SmtpConfigSchema.parse(config);
+    case 'generic_http_sms':
+      return GenericHttpConfigSchema.parse(config);
     case 'infobip':
       return InfobipSmsConfigSchema.parse(config);
     case 'unifonic':
