@@ -126,3 +126,38 @@ export interface PatientQuickCardData {
     }>;
   };
 }
+
+export interface PaymentPresetOption {
+  id: 'full' | 'p75' | 'p50' | 'p25' | 'zero';
+  fraction: number;
+  calculateAmount: (netAmount: number) => number;
+}
+
+export const PAYMENT_PRESET_OPTIONS: readonly PaymentPresetOption[] = [
+  {
+    id: 'full',
+    fraction: 1.0,
+    calculateAmount: (net) => Math.max(0, net),
+  },
+  {
+    id: 'p75',
+    fraction: 0.75,
+    calculateAmount: (net) => Math.max(0, Math.round(net * 0.75)),
+  },
+  {
+    id: 'p50',
+    fraction: 0.5,
+    calculateAmount: (net) => Math.max(0, Math.round(net * 0.5)),
+  },
+  {
+    id: 'p25',
+    fraction: 0.25,
+    calculateAmount: (net) => Math.max(0, Math.round(net * 0.25)),
+  },
+  {
+    id: 'zero',
+    fraction: 0,
+    calculateAmount: () => 0,
+  },
+] as const;
+
