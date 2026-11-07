@@ -18,7 +18,9 @@ import {
   ArrowLeft,
   Timer,
   Sparkles,
+  Tv,
 } from 'lucide-react';
+import { CustomizeQueueNotesModal } from '@/components/tv/CustomizeQueueNotesModal';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -31,6 +33,8 @@ interface Props {
 export function ClinicSettingsForm({ initialDefaults }: Props) {
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [isQueueNotesModalOpen, setIsQueueNotesModalOpen] = useState(false);
+  const [publicQueueSettings, setPublicQueueSettings] = useState(initialDefaults.publicQueueDisplaySettings);
 
   // Branch-level settings
   const [branch, setBranch] = useState(initialDefaults.defaultClinicBranch);
@@ -416,6 +420,47 @@ export function ClinicSettingsForm({ initialDefaults }: Props) {
         </CardContent>
       </Card>
 
+      {/* 5. Patient TV Waiting Room Display & Queue Public Notes */}
+      <Card className="border-indigo-200 bg-indigo-50/20">
+        <CardHeader className="pb-3 border-b border-indigo-100/60">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <CardTitle className="text-base text-slate-900 flex items-center gap-2">
+              <Tv className="w-5 h-5 text-indigo-600" />
+              <span>شاشة صالة الانتظار وتنبيهات العيادة العامة</span>
+            </CardTitle>
+            <Badge className="bg-indigo-100 text-indigo-800 border-indigo-200 text-xs w-fit">
+              شاشة البث الميداني والرقمي
+            </Badge>
+          </div>
+          <CardDescription className="text-xs text-slate-600 mt-1">
+            إدارة شريط التنبيهات المباشر (Marquee) وتعليمات وملاحظات صالة الانتظار العامة للمرضى والزوار.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="pt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <p className="text-xs text-slate-600 max-w-xl leading-relaxed">
+            يمكنك تخصيص عنوان التنبيهات، شريط الأخبار السفلي، وتنبيهات وملاحظات الانتظار (Visits-Queue-Public-View notes) مباشرة مع التحديث الفوري.
+          </p>
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setIsQueueNotesModalOpen(true)}
+              className="gap-1.5 border-indigo-200 text-indigo-800 hover:bg-indigo-50 shadow-2xs"
+            >
+              <span>⚙️ تخصيص التنبيهات والملاحظات</span>
+            </Button>
+            <Button variant="default" asChild size="sm" className="gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white shadow-2xs">
+              <Link href="/display/queue?clinic=all" target="_blank">
+                <Tv className="w-4 h-4" />
+                <span>فتح شاشة التلفزيون</span>
+                <ArrowLeft className="w-3.5 h-3.5 mr-0.5" />
+              </Link>
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
       {/* Save Action */}
       <div className="flex justify-end">
         <Button
@@ -437,6 +482,13 @@ export function ClinicSettingsForm({ initialDefaults }: Props) {
           )}
         </Button>
       </div>
+
+      <CustomizeQueueNotesModal
+        isOpen={isQueueNotesModalOpen}
+        onClose={() => setIsQueueNotesModalOpen(false)}
+        initialSettings={publicQueueSettings}
+        onSaved={(updated) => setPublicQueueSettings(updated)}
+      />
     </form>
   );
 }

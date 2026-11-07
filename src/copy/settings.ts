@@ -1,0 +1,332 @@
+/**
+ * Arabic Localization & Copy Dictionary for Permissions & General Settings
+ * Location: src/copy/settings.ts
+ */
+
+import type { PermissionDomain, PermissionKey, PermissionRiskLevel } from '@/config/permissions';
+
+export const DOMAIN_LABELS: Record<PermissionDomain, { title: string; description: string; icon: string }> = {
+  clinical: {
+    title: 'العمليات الإكلينيكية والعيادة',
+    description: 'المواعيد، طابور الانتظار، السجلات الطبية، وملاحظات الكشف الطبي',
+    icon: 'Stethoscope',
+  },
+  financial: {
+    title: 'الشؤون المالية والخزينة',
+    description: 'الفواتير، تحصيل المدفوعات، المرتجعات، وتقفيل الوردية اليومية',
+    icon: 'Receipt',
+  },
+  catalog: {
+    title: 'كتالوج الخدمات والباقات',
+    description: 'الخدمات العلاجية، الباقات، وتخصيصات أسعار الأطباء وعقود العمولات',
+    icon: 'Package2',
+  },
+  admin: {
+    title: 'إدارة النظام والأمان',
+    description: 'الإعدادات العامة للعيادة، مصفوفة الصلاحيات، وإدارة حسابات الطاقم',
+    icon: 'ShieldAlert',
+  },
+};
+
+export const RISK_LEVEL_LABELS: Record<PermissionRiskLevel, { label: string; badgeVariant: 'secondary' | 'gold' | 'destructive' }> = {
+  standard: {
+    label: 'قراءة / قياسي',
+    badgeVariant: 'secondary',
+  },
+  operational: {
+    label: 'إجراء تشغيلي',
+    badgeVariant: 'gold',
+  },
+  critical: {
+    label: 'حرج / مالي / أمان',
+    badgeVariant: 'destructive',
+  },
+};
+
+export const ROLE_LABELS: Record<string, { title: string; description: string }> = {
+  admin: {
+    title: 'مدير النظام (Super Admin)',
+    description: 'صلاحيات كاملة وشاملة لإدارة كافة أقسام المنظومة وحسابات الطاقم',
+  },
+  clinic_manager: {
+    title: 'مدير العيادة',
+    description: 'الإشراف على العمليات اليومية والمالية ومراجعة تقفيلات الورديات',
+  },
+  dietitian: {
+    title: 'أخصائي التغذية الإكلينيكية',
+    description: 'إجراء الكشف الطبي، كتابة الحميات والأنظمة الغذائية وطلب الفحوصات',
+  },
+  receptionist: {
+    title: 'موظف الاستقبال',
+    description: 'تسجيل المرضى، حجز المواعيد، وإصدار الفواتير وتحصيل المدفوعات',
+  },
+  nurse: {
+    title: 'طاقم التمريض',
+    description: 'أخذ القياسات الحيوية، قياسات InBody وتنظيم دخول المرضى للعيادة',
+  },
+  accountant: {
+    title: 'المحاسب المالي',
+    description: 'إدارة الخزينة، تدقيق الإيرادات والتحصيلات، ومستحقات الأطباء',
+  },
+};
+
+export const PERMISSION_COPY: Record<PermissionKey, { title: string; description: string }> = {
+  // Clinical
+  'clinical:appointments:read': {
+    title: 'عرض المواعيد وجدول الحجوزات',
+    description: 'الاطلاع على تقويم المواعيد ومكتب الاستقبال دون إمكانية التعديل',
+  },
+  'clinical:appointments:create': {
+    title: 'حجز مواعيد جديدة',
+    description: 'إنشاء حجوزات جديدة للمرضى واختيار الفترات المتاحة',
+  },
+  'clinical:appointments:reschedule': {
+    title: 'تعديل ونقل المواعيد',
+    description: 'تغيير مواعيد الحجوزات ونقلها لأطباء أو فترات أخرى',
+  },
+  'clinical:appointments:cancel': {
+    title: 'إلغاء المواعيد',
+    description: 'إلغاء مواعيد المرضى مع تسجيل سبب الإلغاء في السجل',
+  },
+  'clinical:queue:call': {
+    title: 'نداء المريض ودخوله للغرفة',
+    description: 'تحديث حالة المريض إلى قيد الكشف وتغيير رقمه في شاشة الانتظار',
+  },
+  'clinical:queue:manage': {
+    title: 'إدارة وترتيب طابور الانتظار',
+    description: 'تأجيل أو تقديم دور المريض وإدارة حالات الحضور بالعيادة',
+  },
+  'clinical:medical_records:read': {
+    title: 'الاطلاع على السجلات الطبية',
+    description: 'عرض الملاحظات السريرية، قياسات InBody، وتاريخ الزيارات السابقة',
+  },
+  'clinical:medical_records:write': {
+    title: 'تدوين الملاحظات والخطط الطبية',
+    description: 'كتابة الأنظمة الغذائية وتحديث قياسات المريض ورفع المستندات',
+  },
+  'clinical:medical_records:export': {
+    title: 'تصدير وتحميل الملفات الطبية',
+    description: 'تنزيل التقارير الطبية الكاملة وقياسات المرضى كملفات PDF/Excel',
+  },
+
+  // Financial
+  'financial:invoices:read': {
+    title: 'الاطلاع على الفواتير وسجل الخزينة',
+    description: 'عرض قائمة الفواتير وحالات السداد والمبالغ المستحقة',
+  },
+  'financial:invoices:create': {
+    title: 'إصدار الفواتير المالية',
+    description: 'إنشاء فواتير مقابل الخدمات الطبية والباقات العلاجية',
+  },
+  'financial:payments:collect': {
+    title: 'تحصيل المدفوعات النقدية والإلكترونية',
+    description: 'تسجيل سندات القبض وتأكيد استلام المبالغ من المرضى',
+  },
+  'financial:refunds:execute': {
+    title: 'تنفيذ المرتجعات المالية وإلغاء القيود',
+    description: 'إرجاع المبالغ للمرضى وإلغاء الفواتير المسددة (إجراء مالي حرج)',
+  },
+  'financial:closeout:submit': {
+    title: 'تسليم وتقفيل الوردية اليومية',
+    description: 'إنشاء تقرير ختام الوردية ومطابقة النقدية الفعلية مع المسجل',
+  },
+  'financial:closeout:audit': {
+    title: 'اعتماد وتدقيق تقفيلات الخزينة',
+    description: 'المراجعة الإدارية والترحيل النهائي لوردية الخزينة إلى الإدارة',
+  },
+  'financial:accruals:view': {
+    title: 'الاطلاع على مستحقات وعمولات الأطباء',
+    description: 'عرض تقارير نسب الاستشاريين والأرباح المحققة من الكشوفات',
+  },
+  'financial:reports:export': {
+    title: 'تصدير التقارير المالية والضريبية',
+    description: 'تحميل جداول الإيرادات التفصيلية وإحصائيات الدخل',
+  },
+
+  // Catalog
+  'catalog:services:read': {
+    title: 'عرض كتالوج الخدمات والأسعار',
+    description: 'الاطلاع على قائمة الخدمات المتاحة وأسعارها المعلنة',
+  },
+  'catalog:services:manage': {
+    title: 'إدارة وتعديل كتالوج الخدمات',
+    description: 'إضافة خدمات جديدة أو تعديل الأسعار الرسمية ومدد الكشوفات',
+  },
+  'catalog:packages:manage': {
+    title: 'إدارة الباقات والاشتراكات العلاجية',
+    description: 'إنشاء وتحديث الباقات متعددة الجلسات وتحديد شروط صلاحيتها',
+  },
+  'catalog:practitioners:customize': {
+    title: 'تخصيص أسعار الأطباء وعقود العمولات',
+    description: 'ربط الأطباء بخدمات محددة وتحديد نسب الاستحقاق المالي',
+  },
+
+  // Admin
+  'admin:settings:general': {
+    title: 'تعديل الإعدادات العامة للعيادة',
+    description: 'ساعات العمل الرسمية، الفترات الزمنية الافتراضية، وقيم الحجز السريع',
+  },
+  'admin:settings:privileges': {
+    title: 'إدارة وتعديل مصفوفة الصلاحيات',
+    description: 'تخصيص وتعديل الصلاحيات الممنوحة لكل دور وظيفي في المنظومة',
+  },
+  'admin:settings:staff_roles': {
+    title: 'إدارة أدوار واستثناءات الطاقم',
+    description: 'تعيين الأدوار الوظيفية لمستخدمي العيادة ومنح الاستثناءات الفردية',
+  },
+  'admin:settings:audit_logs': {
+    title: 'الاطلاع على سجل الأمان والعمليات',
+    description: 'مراجعة كافة عمليات التعديل الحساسة وجلسات المحاكاة',
+  },
+  'admin:ops:telemetry': {
+    title: 'الاطلاع على خوادم ومؤشرات النظام',
+    description: 'مراقبة حالة اتصال الخوادم وتكامل ERPNext وقاعدة بيانات Redis',
+  },
+  'admin:impersonation:assume': {
+    title: 'محاكاة الأدوار والمعاينة الحية (View As)',
+    description: 'التبديل المؤقت لعرض المنظومة بصلاحيات أي دور أو موظف للاختبار والدعم',
+  },
+};
+
+export const SETTINGS_COPY = {
+  generalSettingsTitle: 'الإعدادات العامة والتحكم',
+  generalSettingsDesc: 'المركز الرئيسي للتحكم بالعيادة، إدارة الصلاحيات، الطاقم، وسجلات التدقيق.',
+  navGroups: {
+    identityOps: 'الهوية والتشغيل',
+    staffRoles: 'الطاقم والصلاحيات',
+    securitySystem: 'الأمان والتكاملات',
+  },
+  domainGroups: {
+    facility: {
+      title: 'إعدادات المنشأة والتشغيل',
+      subtitle: 'إدارة الملف التعريفي للمنشأة، شاشات صالة الانتظار، سياسات وقواعد الحجز، والعملات وأسعار الصرف',
+    },
+    staff: {
+      title: 'إدارة الطاقم والصلاحيات',
+      subtitle: 'مصفوفة الأدوار والصلاحيات، إدارة حسابات الطاقم، جدول دوام الورديات، والعطلات الرسمية',
+    },
+    security: {
+      title: 'الأمان والتكاملات والنظام',
+      subtitle: 'سجل العمليات والأمان، بوابات الربط والتكاملات الخارجية، وملف تكوين وتشخيص النظام',
+    },
+  },
+  tabs: {
+    general: 'الملف التعريفي والمنشأة',
+    queueDisplay: 'صالة الانتظار والشاشات',
+    bookingPolicies: 'سياسات وقواعد الحجز',
+    currencies: 'العملات وأسعار الصرف',
+    privileges: 'مصفوفة الأدوار والصلاحيات',
+    staff: 'إدارة الطاقم والأدوار',
+    holidays: 'العطلات الرسمية',
+    audit: 'سجل العمليات والأمان',
+    integrations: 'بوابات الربط والتكاملات',
+    system: 'ملف التكوين والتشخيص',
+  },
+  tabDescriptions: {
+    general: 'إدارة هوية العيادة، الشعار، بيانات الاتصال، العنوان وساعات عمل المقر الفيزيائي',
+    queueDisplay: 'ضبط معايير وتوقيتات طابور الانتظار وتنبيهات الطبيب وشريط إعلانات شاشة التلفزيون',
+    bookingPolicies: 'تحديد مدد الكشوفات، الفواصل الزمنية، المهل المسموحة للإلغاء وقيم الحجز المسبق',
+    currencies: 'إدارة العملة الرسمية للمنشأة، العملات المدعومة وتحديث أسعار الصرف (FX Rates)',
+    privileges: 'إدارة وتخصيص مصفوفة الصلاحيات الممنوحة للأدوار الوظيفية المختلفة',
+    staff: 'إدارة حسابات مستخدمي المنظومة وتعيين أدوار الطاقم والاستثناءات',
+    holidays: 'جدول العطلات الرسمية والإجازات السنوية المعتمدة للمركز الطبي',
+    audit: 'مراجعة كافة عمليات التعديل الحساسة وسجلات الدخول والأمان',
+    integrations: 'متابعة الحالة الحية لاتصال ERPNext، خادم Redis، وبوابات المراسلة والدفع',
+    system: 'معاينة ملف التكوين الخام (JSON Schema) وإعادة مزامنة الذاكرة المؤقتة',
+  },
+  saveSuccess: 'تم حفظ وتحديث الإعدادات بنجاح.',
+  saveError: 'فشل في حفظ التعديلات. يرجى مراجعة تفاصيل الخطأ.',
+  profile: {
+    title: 'بيانات وهوية العيادة الرسمية',
+    desc: 'البيانات المعروضة على الفواتير، التذاكر، وصفحة الحجز العامة للمرضى.',
+    nameAr: 'اسم العيادة (بالعربية)',
+    nameEn: 'اسم العيادة (بالإنجليزية)',
+    legalName: 'الاسم القانوني للشركة / المؤسسة',
+    taxId: 'الرقم الضريبي (VAT / Tax ID)',
+    commercialRegister: 'رقم السجل التجاري',
+    phone: 'رقم الهاتف الأساسي',
+    phoneSecondary: 'رقم هاتف إضافي / أرضي',
+    whatsapp: 'رقم الواتساب الرسمي',
+    email: 'البريد الإلكتروني للعيادة',
+    supportEmail: 'بريد الدعم والاستقبال',
+    website: 'الموقع الإلكتروني',
+    addressStreet: 'عنوان الشارع والمقر',
+    city: 'المدينة / المحافظة',
+    country: 'الدولة',
+    googleMapsUrl: 'رابط الموقع على خرائط Google',
+    operatingHoursTitle: 'مواعيد فتح وإغلاق المقر الفيزيائي',
+    operatingHoursDesc: 'تحدد فترة فتح أبواب المركز واستقبال المراجعين.',
+    doorsOpen: 'فتح الأبواب (صباحاً)',
+    doorsClose: 'إغلاق الأبواب (مساءً)',
+    defaultDuration: 'مدة الكشف الافتراضية (بالدقائق)',
+    saveButton: 'حفظ الملف التعريفي والمنشأة',
+  },
+  queueDisplay: {
+    title: 'إعدادات صالة الانتظار والشاشة الرقمية',
+    desc: 'ضبط خوارزميات التنبؤ بموعد الكشف وتخصيص شريط التنبيهات المباشر للتلفزيون.',
+    openTvButton: 'فتح شاشة التلفزيون المباشرة',
+    timingTitle: 'معايير حساب الانتظار وتنبيهات تأخير الأطباء',
+    projectionWindowRank: 'نطاق التأكيد عالي الدقة (الترتيب في الطابور)',
+    delayThreshold: 'حد تنبيه التأخير (بالدقائق)',
+    turnaroundBuffer: 'الفارق الزمني بين المراجعين (دقائق)',
+    adaptivePacingTitle: 'حساب وتيرة الكشف التكيفية (Adaptive Pacing Multiplier)',
+    minSamples: 'الحد الأدنى للكشوفات لتفعيل الوتيرة',
+    minDuration: 'الحد الأدنى لتقدير الكشف (دقائق)',
+    maxDuration: 'الحد الأقصى لتقدير الكشف (دقائق)',
+    marqueeTitle: 'عنوان شريط التنبيهات المتحرك',
+    marqueeSpeed: 'سرعة تحريك الشريط (بالثواني)',
+    announcementsTitle: 'شريط التنبيهات وإرشادات صالة الانتظار',
+    addAnnouncement: 'إضافة تنبيه جديد',
+    publicNotesTitle: 'ملاحظات وتعليمات الانتظار العامة',
+    saveButton: 'حفظ إعدادات الصالة والشاشات',
+  },
+  bookingPolicies: {
+    title: 'سياسات وقواعد الحجز',
+    desc: 'الضوابط التشغيلية للمواعيد وقيم الإلغاء والمهل الزمنية لحجز المرضى.',
+    defaultDuration: 'المدة الافتراضية للخدمة (دقائق)',
+    slotInterval: 'الفاصل الزمني لشبكة المواعيد (دقائق)',
+    advanceHorizon: 'أقصى مدى للحجز المستقبلي (بالأيام)',
+    cancellationCutoff: 'الحد الأدنى لساعات إلغاء الموعد قبل بدئه',
+    reschedulingCutoff: 'الحد الأدنى لساعات إعادة جدولة الموعد',
+    slotHoldTimeout: 'مهلة حجز المقعد المؤقت أثناء الدفع (بالدقائق)',
+    autoConfirm: 'تأكيد الحجوزات الإلكترونية تلقائياً دون انتظار مراجعة الاستقبال',
+    intakeTitle: 'القيم الافتراضية لتسجيل المراجع السريع',
+    defaultSex: 'الجنس الافتراضي',
+    defaultCountry: 'الدولة الافتراضية',
+    defaultCustomerGroup: 'فئة العميل الافتراضية',
+    saveButton: 'حفظ سياسات الحجز',
+  },
+  currencies: {
+    title: 'العملات وأسعار الصرف (FX Rates)',
+    desc: 'تحديد العملة الأساسية للحسابات وإدارة أسعار تحويل العملات الإضافية.',
+    baseCurrency: 'العملة الأساسية المعتمدة للمنشأة',
+    supportedCurrencies: 'العملات المقبولة في المنظومة',
+    fxRatesTitle: 'جدول أسعار صرف العملات مقابل العملة الأساسية',
+    decimalPrecision: 'عدد الخانات العشرية المعروضة',
+    saveButton: 'حفظ إعدادات العملات وأسعار الصرف',
+  },
+  integrations: {
+    title: 'بوابات الربط والخدمات الخارجية',
+    desc: 'مراقبة اتصال المنظومة بالخدمات الأساسية وبوابات التواصل والمدفوعات.',
+    erpnext: 'نظام ERPNext Healthcare',
+    redis: 'خادم الذاكرة السريعة Redis',
+    communicationsVault: 'بوابات المراسلة والرسائل',
+    communicationsVaultDesc: 'إدارة حسابات Meta WhatsApp وTwilio وخدمات البريد الإلكتروني.',
+    openVault: 'الانتقال لبوابات المراسلة',
+    paymentGateways: 'بوابات الدفع الإلكتروني',
+    paymentGatewaysDesc: 'ربط بوابات الدفع الإلكتروني وفواتير Stripe وPayPal.',
+  },
+  systemDiagnostics: {
+    title: 'ملف التكوين العام وتشخيص النظام',
+    desc: 'معاينة مباشرة لهيكل JSON المخزن في ERPNext Note وإدارة الذاكرة المؤقتة.',
+    resyncButton: 'إعادة المزامنة وتفريغ الذاكرة المؤقتة',
+    resyncSuccess: 'تم تفريغ كاش Redis وإعادة تحميل التكوين من ERPNext بنجاح.',
+    jsonPreview: 'معاينة كائن التكوين الحي (Live JSON Schema)',
+  },
+  impersonation: {
+    bannerTitle: 'وضع المحاكاة والمعاينة نشط',
+    bannerNotice: 'تتصفح حالياً بصلاحية:',
+    exitButton: 'إنهاء المحاكاة والعودة كمدير',
+    restrictedAlert: 'غير مصرح: لا يمكن تنفيذ هذه العملية أثناء وضع المحاكاة.',
+  },
+};

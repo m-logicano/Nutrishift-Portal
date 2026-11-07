@@ -116,6 +116,131 @@ export const CatalogConfigSchema = z.object({
 
 export type CatalogConfig = z.infer<typeof CatalogConfigSchema>;
 
+export const PublicQueueAnnouncementCategorySchema = z.enum([
+  'general',
+  'medical',
+  'guideline',
+  'schedule',
+  'urgent',
+]);
+export type PublicQueueAnnouncementCategory = z.infer<typeof PublicQueueAnnouncementCategorySchema>;
+
+export const PublicQueueAnnouncementSchema = z.object({
+  id: z.string(),
+  text: z.string().min(1),
+  category: PublicQueueAnnouncementCategorySchema.default('general'),
+  active: z.boolean().default(true),
+  priority: z.number().int().default(1),
+});
+
+export type PublicQueueAnnouncement = z.infer<typeof PublicQueueAnnouncementSchema>;
+
+export const PublicQueueDisplaySettingsSchema = z.object({
+  marqueeTitle: z.string().default('تنبيهات العيادة:'),
+  marqueeSpeedSeconds: z.number().int().min(5).max(120).default(25),
+  announcements: z.array(PublicQueueAnnouncementSchema).default([
+    {
+      id: 'ann-1',
+      text: 'يرجى من السادة المراجعين الكرام تجهيز بطاقة الهوية والتحاليل المخبرية السابقة قبل الدخول للطبيب',
+      category: 'guideline',
+      active: true,
+      priority: 1,
+    },
+    {
+      id: 'ann-2',
+      text: 'يرجى إبقاء الهواتف في وضع الصامت داخل صالة الانتظار للحفاظ على هدوء وراحة المرضى',
+      category: 'guideline',
+      active: true,
+      priority: 2,
+    },
+    {
+      id: 'ann-3',
+      text: 'استشارات التغذية العلاجية ومتابعة القياسات متوفرة يومياً من 9 صباحاً حتى 8 مساءً',
+      category: 'schedule',
+      active: true,
+      priority: 3,
+    },
+    {
+      id: 'ann-4',
+      text: 'فريق التمريض جاهز لقياس المؤشرات الحيوية وفحص InBody قبل الدخول لعيادة الطبيب',
+      category: 'medical',
+      active: true,
+      priority: 4,
+    },
+  ]),
+  publicViewNotes: z.array(z.string()).default([
+    'الرجاء التواجد في صالة الانتظار قبل الموعد بـ 10 دقائق لإجراء الفحوصات الأولية.',
+    'في حال التأخر عن الموعد لأكثر من 15 دقيقة، سيتم إعادة جدولة الدور وفقاً للطاقة الاستيعابية.',
+    'يرجى إبراز الباركود أو رقم التذكرة لموظف الاستقبال عند الدخول.',
+  ]),
+});
+
+export type PublicQueueDisplaySettings = z.infer<typeof PublicQueueDisplaySettingsSchema>;
+
+// --- Clinic Profile & Facility Identity Schema ---
+export const ClinicProfileSchema = z.object({
+  nameAr: z.string().default('عيادات نوتري شيفت التخصصية'),
+  nameEn: z.string().default('NutriShift Specialized Clinics'),
+  legalName: z.string().default('NutriShift Health Care LLC'),
+  taxId: z.string().default(''),
+  commercialRegister: z.string().default(''),
+  phone: z.string().default('+20 100 000 0000'),
+  phoneSecondary: z.string().default(''),
+  whatsapp: z.string().default('+20 100 000 0000'),
+  email: z.string().default('info@nutrishift.com'),
+  supportEmail: z.string().default('support@nutrishift.com'),
+  website: z.string().default('https://nutrishift.net'),
+  addressStreet: z.string().default('شارع النصر، المعادي'),
+  city: z.string().default('القاهرة'),
+  state: z.string().default('القاهرة'),
+  country: z.string().default('مصر'),
+  postalCode: z.string().default('11728'),
+  googleMapsUrl: z.string().default(''),
+  logoUrl: z.string().default('/logo.png'),
+  faviconUrl: z.string().default('/favicon.ico'),
+});
+
+export type ClinicProfile = z.infer<typeof ClinicProfileSchema>;
+
+// --- Booking & Appointment Policies Schema ---
+export const BookingPoliciesSchema = z.object({
+  defaultDurationMinutes: z.number().int().min(10).max(180).default(30),
+  slotIntervalMinutes: z.number().int().min(5).max(60).default(30),
+  advanceBookingMaxDays: z.number().int().min(1).max(365).default(60),
+  cancellationCutoffHours: z.number().int().min(0).max(168).default(12),
+  reschedulingCutoffHours: z.number().int().min(0).max(168).default(6),
+  slotHoldTimeoutMinutes: z.number().int().min(5).max(60).default(15),
+  autoConfirmOnlineBookings: z.boolean().default(true),
+  intakeDefaults: z
+    .object({
+      defaultSex: z.enum(['Male', 'Female', 'Other']).default('Other'),
+      defaultCountry: z.string().default('Egypt'),
+      defaultCustomerGroup: z.string().default('Commercial'),
+    })
+    .default({
+      defaultSex: 'Other',
+      defaultCountry: 'Egypt',
+      defaultCustomerGroup: 'Commercial',
+    }),
+});
+
+export type BookingPolicies = z.infer<typeof BookingPoliciesSchema>;
+
+// --- Currencies & FX Rates Schema ---
+export const CurrencySettingsSchema = z.object({
+  baseCurrency: z.string().default('EGP'),
+  supportedCurrencies: z.array(z.string()).default(['EGP', 'USD', 'SAR', 'AED', 'EUR']),
+  fxRates: z.record(z.string(), z.number().positive()).default({
+    USD: 50.0,
+    SAR: 13.33,
+    AED: 13.61,
+    EUR: 54.5,
+  }),
+  decimalPrecision: z.number().int().min(0).max(4).default(2),
+});
+
+export type CurrencySettings = z.infer<typeof CurrencySettingsSchema>;
+
 export const ClinicDefaultsSchema = z.object({
   // --- Branch & Facility Level Settings ---
   /** Fallback duration for services that do not define an explicit duration in the catalog */
@@ -239,6 +364,16 @@ export const ClinicDefaultsSchema = z.object({
 
   // Live Queue Timing & Adaptive Doctor Delay Telemetry (Dynamic Config)
   queueTimingSettings: QueueTimingSettingsSchema.default(() => QueueTimingSettingsSchema.parse({})),
+
+  // Public Queue TV Signage Announcements & Visits-Queue-Public-View Notes (Dynamic & Customizable)
+  publicQueueDisplaySettings: PublicQueueDisplaySettingsSchema.default(() =>
+    PublicQueueDisplaySettingsSchema.parse({})
+  ),
+
+  // Extended Domain-Driven Settings
+  clinicProfile: ClinicProfileSchema.default(() => ClinicProfileSchema.parse({})),
+  bookingPolicies: BookingPoliciesSchema.default(() => BookingPoliciesSchema.parse({})),
+  currencySettings: CurrencySettingsSchema.default(() => CurrencySettingsSchema.parse({})),
 });
 
 export type ClinicDefaults = z.infer<typeof ClinicDefaultsSchema>;

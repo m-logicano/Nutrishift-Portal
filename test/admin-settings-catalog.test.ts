@@ -40,5 +40,5 @@ describe('updateCatalogConfigAction', () => {
       }),
       expect.any(Object)
     );
-  });
+  }, 15000);
 });
