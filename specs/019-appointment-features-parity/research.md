@@ -1,65 +1,86 @@
-# Phase 0: Research & Architecture Decisions
+# Phase 0: Research & Technical Architecture Decisions
 
 **Feature**: `019-appointment-features-parity`
-**Status**: Completed
+**Status**: Completed (Aligned with `mdiprove-local` Parity)
 
 ---
 
-## 1. Conflict Metadata Resolution & Slot Generation
+## 1. Differentiating Confirmed vs Unconfirmed Appointments
+
+### Context
+In `mdiprove-local`, appointments are strictly divided into Confirmed (Status 1) and Pending (Status 0). This determines:
+1. Slot coloring: Confirmed = Red (`#fce8e6` / `#c5221f`), Pending = Yellow (`#fef7e0` / `#ea8600`).
+2. Slot status: If a slot is 100% occupied by pending appointments, its status is `'pending'`, allowing receptionists to see that the slot might open up if the pending booking is cancelled.
+3. Conflict Popovers: Confirmed appointments display `✓ مؤكد` while unconfirmed bookings display `⏳ قيد التأكيد`.
 
 ### Decision
-Extend `BookedInterval` in `src/modules/appointments/domain/slot-generator.ts` and `getBookedIntervals` in `src/modules/appointments/infrastructure/appointment.repo.ts` to include metadata:
-- `id`: Appointment name/ID
-- `patientName`: Patient full name
-- `patientId`: Patient ID / code
-- `serviceName`: Billing item / service name
-- `status`: Scheduled, Checked In, In Examination, etc.
-- `startMinutes`, `endMinutes`
-
-### Rationale
-In `mdiprove-local`, `TimeSlotService::preprocessAppointmentIntervals` mapped every appointment into a lightweight interval array with patient names, formatted times, and statuses. Then `calculateCombinedSlotStatus` used simple integer comparisons (`interval['start_ts'] < slotEndTs && interval['end_ts'] > slotStartTs`) to collect conflicts. In `Nutrishift-Portal`, `getBookedIntervals` previously discarded the patient name and service name. Enriching `BookedInterval` at the repository query level requires zero extra database round-trips (ERPNext fields are already retrieved or trivial to include in `fields=[...]`), and in-memory overlap evaluation adds `<1ms` computation.
-
-### Alternatives Considered
-- *Separate query on slot hover*: Would incur network latency (50-200ms) every time a receptionist moves their mouse over a slot, causing noticeable lag.
-- *Client-side filtering*: Requires sending raw patient lists to unauthenticated clients, violating security/HIPAA rules. Calculating conflicts strictly inside authenticated server actions satisfies least-privilege security.
+In `Nutrishift-Portal`, we map ERPNext `Patient Appointment` as follows:
+- An appointment is considered **confirmed** if:
+  - `custom_confirmation_status === 'Confirmed'` OR
+  - Standard status is in `['Checked In', 'In Examination', 'Closed']` OR
+  - `custom_payment_status === 'Paid'`.
+- An appointment is considered **pending / unconfirmed** if:
+  - `status === 'Scheduled'` or `'Open'` AND `custom_confirmation_status !== 'Confirmed'`.
+- In `BookedInterval` and `SlotConflictItem`, include `isConfirmed: boolean`.
+- In `generateAvailableSlots`:
+  - When a slot is 100% occupied:
+    - If all overlapping bookings are unconfirmed $\rightarrow$ `status = 'pending'`.
+    - If at least one booking is confirmed $\rightarrow$ `status = 'reserved'`.
+  - When partially occupied:
+    - If any conflict is confirmed $\rightarrow$ `reservedColor = '#fce8e6'` (or `#fee2e2`).
+    - If all conflicts are pending $\rightarrow$ `reservedColor = '#fef7e0'` (or `#fef3c7`).
 
 ---
 
-## 2. Interactive Popover / Tooltip UI Mechanism
+## 2. Color Coding of Slots: Available, Reserved, Pending, Partially Reserved, and Disabled
+
+### Context
+The user observed that in `AppointmentBookingModal.tsx`, unavailable slots were all rendered in uniform grey (`bg-slate-900/20 text-slate-600 line-through`), and disabled slots were not visually differentiated between "fully booked", "pending hold", and "cannot fit appointment period".
 
 ### Decision
-Use `@radix-ui/react-popover` or `@radix-ui/react-tooltip` with Tailwind CSS and Framer Motion micro-interactions, wrapped in a dedicated `SlotConflictCard` widget.
-
-### Rationale
-In `mdiprove-local`, Bootstrap 5 `data-bs-toggle="popover"` was used with jQuery. In `Nutrishift-Portal` (React 19, Next.js 16), Radix UI primitives are already installed and provide accessible keyboard navigation, portal containment, collision-aware auto-placement (`top`, `bottom`, `sideOffset`), and zero layout shifts.
-
-### Alternatives Considered
-- *Native HTML `title` attribute*: Lacks formatting, cannot render badges, status icons, or Arabic/English bilingual styling.
-- *Custom absolute positioned `div` on CSS `:hover`*: Prone to being clipped by overflow containers (`overflow-hidden` or modal boundaries).
+Adopt the exact 4-tier visual hierarchy from `time-slot-grid.css`:
+1. **Available Slot**:
+   - Light theme: `background: #e8f0fe; color: #1967d2; border: 1.5px solid #c2dbff;`
+   - Dark theme: `bg-slate-900/60 text-slate-200 border-slate-800 hover:border-emerald-500/40 hover:text-emerald-300`
+2. **Reserved Slot (Fully Booked Confirmed)**:
+   - Light theme: `background: #fce8e6; color: #c5221f; border: 1.5px solid #f6c2be;`
+   - Dark theme: `bg-rose-950/40 text-rose-400 border-rose-800/60`
+   - Disabled for clicks, but interactive on hover with `SlotConflictPopover`.
+3. **Pending Slot (Fully Booked Unconfirmed)**:
+   - Light theme: `background: #fef7e0; color: #ea8600; border: 1.5px solid #fdd663;`
+   - Dark theme: `bg-amber-950/40 text-amber-400 border-amber-800/60`
+   - Interactive on hover with `SlotConflictPopover` explaining pending status.
+4. **Partially Reserved Slot**:
+   - `background: linear-gradient(to right, ${reservedColor} ${percentage}%, ${freeColor} ${percentage}%)`
+   - Badge: `${reservedMinutes}m`.
+   - If `canAccommodate === true`: Clickable with hover elevation.
+   - If `canAccommodate === false`: `cursor: not-allowed; opacity: 0.7;`, BUT retains the split gradient and hover popover explaining why it cannot fit! It is NEVER rendered as a plain grey line-through button.
 
 ---
 
-## 3. Calendar View Implementation (Month & Week Grid)
+## 3. Explanatory Copy & Full Localization
+
+### Context
+Explanatory strings in conflict popovers, accommodation notices, and schedule banners must be centrally managed in `src/copy/appointments.ts` adhering to Constitution Principle II (No Hardcoded Strings).
 
 ### Decision
-Implement a native Next.js Server Component + Client Component Month/Week visual grid in `AppointmentsDeskManager` (or sub-view `AppointmentsCalendarView.tsx`) utilizing standard CSS Grid and date utilities from `date-fns` and `@/lib/timezone`.
-
-### Rationale
-In `mdiprove-local`, FullCalendar v5 was loaded via heavy script bundles (`~500KB`). A modular React CSS Grid calendar view provides instant first paint, complete theme cohesion with Nutrishift's design system (Emerald + Slate + Gold), zero external bundle bloat, and seamless integration with existing Next.js App Router state and Server Actions.
-
-### Alternatives Considered
-- *FullCalendar React package*: Introduces heavy legacy DOM-manipulation dependencies and SSR hydration mismatches in React 19.
+Structure `APPOINTMENTS_COPY` with:
+- `slots.conflictsTitle`: "المواعيد المتعارضة في هذه الفترة:" / "Overlapping bookings in this slot range:"
+- `slots.cannotAccommodateReason`: Formatted string with duration, occupied minutes, and conflict time range.
+- `slots.canAccommodateReason`: Formatted string with available minutes.
+- `slots.pendingNotice`: "هذا الوقت يحتوي على حجز قيد التأكيد ولم يكتمل بعد"
+- `slots.scheduleInfo`: Day name, shift hours, and consultation duration.
+- `slots.capacityCount`: Available slots count out of total slots.
 
 ---
 
-## 4. Day Status Engine (`getPractitionerDayStatus`)
+## 4. Unifying Portal Modal (`AppointmentBookingModal.tsx`) & Reception Desk (`ReceptionSlotGrid.tsx`)
+
+### Context
+Previously, `ReceptionSlotGrid.tsx` and `AppointmentBookingModal.tsx` had diverged implementations. `AppointmentBookingModal.tsx` lacked the popover, gradient, minute badge, and schedule banner.
 
 ### Decision
-Create `getPractitionerDayStatusAction(practitionerId, startDate, endDate)` that calculates total clinic minutes vs booked minutes per day across the specified range, classifying each day as:
-- `'available'`: > 50% capacity free
-- `'partially_reserved'`: 1% to 99% booked
-- `'fully_reserved'`: 100% capacity occupied or no remaining slots
-- `'no_schedule'`: Day off / no working windows
-
-### Rationale
-Directly mirrors `AppointmentDayStatusService.php` from `mdiprove-local` (lines 19-138), supplying the exact counts (`free_minutes`, `reserved_minutes`, `total`, `counts` by status) necessary to power date-picker badges and month-view capacity ribbons.
+Both components must share:
+1. `SlotConflictPopover` wrapping each slot button.
+2. The same CSS classes and linear gradient calculation.
+3. The schedule banner and capacity counter header.

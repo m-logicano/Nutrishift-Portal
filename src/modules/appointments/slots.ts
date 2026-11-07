@@ -68,7 +68,14 @@ export function generateDailySlots(params: GenerateSlotsParams): Slot[] {
       endTime: `${date}T${format(currentEnd, 'HH:mm')}:00`,
       practitionerId,
       isAvailable: !isBooked && !isLeased,
+      status: isLeased ? 'held' : isBooked ? 'reserved' : 'available',
+      reservedMinutes: 0,
+      reservedPercentage: 0,
+      conflicts: [],
+      canAccommodate: !isBooked && !isLeased,
+      isHeld: Boolean(isLeased),
       holdExpiresAt: isLeased ? leaseExpiry : undefined,
+      hasConfirmedConflict: Boolean(isBooked),
     });
 
     currentStart = currentEnd;

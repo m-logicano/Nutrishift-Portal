@@ -87,3 +87,37 @@ export const getPractitionerDaySchedule = cache(
     return allWindows.sort((a, b) => a.fromTime.localeCompare(b.fromTime));
   }
 );
+
+/**
+ * Derives start and end bounds from a sorted list of working windows.
+ */
+export function getDoctorScheduleBounds(windows: WorkingWindow[]): {
+  schedStart: string | null;
+  schedEnd: string | null;
+} {
+  if (!windows || windows.length === 0) {
+    return { schedStart: null, schedEnd: null };
+  }
+  return {
+    schedStart: windows[0].fromTime,
+    schedEnd: windows[windows.length - 1].toTime,
+  };
+}
+
+/**
+ * Resolves doctor daily schedule start and end time by practitioner ID and date.
+ */
+export async function getPractitionerScheduleBoundsById(
+  practitionerId: string,
+  isoDate: string
+): Promise<{ schedStart: string | null; schedEnd: string | null }> {
+  try {
+    const { getPractitioner } = await import('./practitioner.repo');
+    const practitioner = await getPractitioner(practitionerId);
+    if (!practitioner) return { schedStart: null, schedEnd: null };
+    const windows = await getPractitionerDaySchedule(practitioner, isoDate);
+    return getDoctorScheduleBounds(windows);
+  } catch {
+    return { schedStart: null, schedEnd: null };
+  }
+}

@@ -15,6 +15,7 @@ import {
 import { intervalsOverlap } from '../domain/slot-generator';
 import { resolveMultiServiceDuration } from '../domain/duration-resolver';
 import { getCatalogServicesFromCache, getDoctorCustomizationsFromCache } from '@/modules/catalog/infrastructure/redis-catalog.repo';
+import { resolveDoctorCustomization } from '@/modules/catalog/domain/practitioner-customization-resolver';
 import { getCatalogItems, getPractitionerOverrides, getLocalPractitionerOverride } from '@/modules/catalog/service';
 import { captureSnapshot } from '@/modules/catalog/pricing';
 import {
@@ -49,6 +50,10 @@ export const BookAppointmentInputSchema = z
     currency: z.enum(['EGP', 'USD']).default('EGP'),
     packageSubscriptionId: z.string().optional(),
     notes: z.string().max(500).optional(),
+    custom_confirmation_status: z
+      .enum(['Confirmed', 'Unconfirmed', 'Declined'])
+      .optional()
+      .default('Unconfirmed'),
   })
   .refine(
     (data) => (data.services && data.services.length > 0) || Boolean(data.catalogItemId),
@@ -92,7 +97,7 @@ export async function bookAppointment(
   // 2. Resolve Catalog Services & Doctor Customizations
   const catalogServices = await getCatalogServicesFromCache();
   const customizations = await getDoctorCustomizationsFromCache();
-  const doctorCustomization = customizations[input.practitionerId];
+  const doctorCustomization = resolveDoctorCustomization(customizations, input.practitionerId);
 
   // Map requested service lines to AppointmentServiceLine structures
   const appointmentLines: AppointmentServiceLine[] = normalizedServices.map((line) => {
@@ -103,7 +108,11 @@ export async function bookAppointment(
       throw new CatalogError(line.service_id, `Service '${line.service_id}' not found in catalog`);
     }
 
-    const override = doctorCustomization?.service_overrides?.[line.service_id];
+    const override =
+      doctorCustomization?.service_overrides?.[line.service_id] ||
+      doctorCustomization?.service_overrides?.[service.id] ||
+      (service.item_code ? doctorCustomization?.service_overrides?.[service.item_code] : undefined);
+
     const unitDuration =
       override?.custom_duration_minutes !== undefined
         ? override.custom_duration_minutes
@@ -251,6 +260,7 @@ export async function bookAppointment(
         custom_price_snapshot: JSON.stringify(multiServiceSnapshot),
         notes: cleanNotes,
         position_in_queue: bookingSequenceNumber,
+        custom_confirmation_status: input.custom_confirmation_status || 'Unconfirmed',
       }
     );
 

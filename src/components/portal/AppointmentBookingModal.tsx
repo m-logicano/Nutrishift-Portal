@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useTransition } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { X, Calendar, Clock, Check, ChevronLeft, AlertCircle, Loader2 } from 'lucide-react';
 import type { CatalogItem } from '@/modules/catalog/types';
 import type { Slot, Appointment } from '@/modules/appointments/types';
+import { APPOINTMENTS_COPY } from '@/copy/appointments';
 import {
   getCatalogServicesAction,
   getAvailableSlotsAction,
@@ -14,6 +15,7 @@ import {
 } from '@/actions/appointments';
 import { getClinicToday } from '@/lib/timezone';
 import { formatTime12h } from '@/lib/formatters/time';
+import { SlotConflictPopover } from '@/components/admin/SlotConflictPopover';
 
 interface AppointmentBookingModalProps {
   isOpen: boolean;
@@ -41,28 +43,29 @@ export function AppointmentBookingModal({
   const [slots, setSlots] = useState<Slot[]>([]);
   const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
   const [leasedSlotTime, setLeasedSlotTime] = useState<string | null>(null);
+  const [scheduleSummary, setScheduleSummary] = useState<string | null>(null);
+  const [isDayOff, setIsDayOff] = useState<boolean>(false);
+  const [effectiveDuration, setEffectiveDuration] = useState<number | null>(null);
 
   // Form notes
   const [notes, setNotes] = useState('');
 
   // UI state
-  const [loading, setLoading] = useState(false);
-  const [slotsLoading, setSlotsLoading] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isCatalogPending, startCatalogTransition] = useTransition();
+  const [isSlotsPending, startSlotsTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [bookingSuccess, setBookingSuccess] = useState<Appointment | null>(null);
+
+  const loading = isCatalogPending || isSubmitting;
+  const slotsLoading = isSlotsPending;
 
   // Load catalog on open
   useEffect(() => {
     if (isOpen) {
-      setStep(1);
-      setError(null);
-      setBookingSuccess(null);
-      setSelectedService(null);
-      setSelectedSlot(null);
-      setLoading(true);
-
-      getCatalogServicesAction()
-        .then(res => {
+      startCatalogTransition(async () => {
+        try {
+          const res = await getCatalogServicesAction();
           if (res.success && res.items.length > 0) {
             setServices(res.items);
           } else {
@@ -96,30 +99,41 @@ export function AppointmentBookingModal({
               },
             ]);
           }
-        })
-        .finally(() => setLoading(false));
+        } catch {
+          // ignore network failure
+        }
+      });
     }
   }, [isOpen]);
 
   // Load slots when service or date changes in step 2
   useEffect(() => {
     if (step === 2 && selectedService) {
-      setSlotsLoading(true);
-      setError(null);
-
-      getAvailableSlotsAction(
-        defaultPractitionerId,
-        selectedDate,
-        selectedService.duration_minutes
-      )
-        .then(res => {
-          if (res.success) {
-            setSlots(res.slots);
+      startSlotsTransition(async () => {
+        const res = await getAvailableSlotsAction(
+          defaultPractitionerId,
+          selectedDate,
+          selectedService.duration_minutes,
+          'ar',
+          selectedService.id
+        );
+        if (res.success) {
+          setSlots(res.slots);
+          setScheduleSummary(res.scheduleSummary ?? null);
+          setIsDayOff(res.isDayOff ?? (res.workingWindows?.length === 0));
+          if (res.durationMinutes) {
+            setEffectiveDuration(res.durationMinutes);
           } else {
-            setError(res.error);
+            setEffectiveDuration(selectedService.duration_minutes);
           }
-        })
-        .finally(() => setSlotsLoading(false));
+        } else {
+          setError(res.error);
+          setSlots([]);
+          setScheduleSummary(null);
+          setIsDayOff(false);
+          setEffectiveDuration(null);
+        }
+      });
     }
   }, [step, selectedDate, selectedService, defaultPractitionerId]);
 
@@ -134,7 +148,8 @@ export function AppointmentBookingModal({
       await releaseSlotLeaseAction(defaultPractitionerId, selectedDate, leasedSlotTime);
     }
 
-    const res = await acquireSlotLeaseAction(defaultPractitionerId, selectedDate, timeStr, selectedService?.duration_minutes || 30);
+    const duration = effectiveDuration || selectedService?.duration_minutes || 30;
+    const res = await acquireSlotLeaseAction(defaultPractitionerId, selectedDate, timeStr, duration);
     if (res.success && res.leased) {
       setSelectedSlot(slot);
       setLeasedSlotTime(timeStr);
@@ -148,7 +163,7 @@ export function AppointmentBookingModal({
   const handleConfirmBooking = async () => {
     if (!selectedService || !selectedSlot) return;
 
-    setLoading(true);
+    setIsSubmitting(true);
     setError(null);
 
     const timeStr = selectedSlot.startTime.split('T')[1].slice(0, 5);
@@ -162,7 +177,7 @@ export function AppointmentBookingModal({
       notes: notes.trim() || undefined,
     });
 
-    setLoading(false);
+    setIsSubmitting(false);
 
     if (res.success) {
       setBookingSuccess(res.appointment);
@@ -176,6 +191,12 @@ export function AppointmentBookingModal({
     if (leasedSlotTime && !bookingSuccess) {
       releaseSlotLeaseAction(defaultPractitionerId, selectedDate, leasedSlotTime);
     }
+    setStep(1);
+    setSelectedService(null);
+    setSelectedSlot(null);
+    setEffectiveDuration(null);
+    setError(null);
+    setBookingSuccess(null);
     onClose();
   };
 
@@ -290,36 +311,84 @@ export function AppointmentBookingModal({
               {/* STEP 2: Select Date & Slot */}
               {step === 2 && (
                 <div className="mt-4 space-y-4">
-                  <div>
-                    <label className="text-xs font-semibold text-slate-300 block mb-1.5">
-                      اختر يوم الاستشارة
-                    </label>
-                    <input
-                      type="date"
-                      min={getClinicToday()}
-                      value={selectedDate}
-                      onChange={e => setSelectedDate(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-900 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-[#C59B48]"
-                    />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-xs font-semibold text-slate-300 block mb-1.5 flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-[#C59B48]" />
+                        <span>اختر يوم الاستشارة</span>
+                      </label>
+                      <input
+                        type="date"
+                        min={getClinicToday()}
+                        value={selectedDate}
+                        onChange={e => setSelectedDate(e.target.value)}
+                        className="w-full px-3 py-2 bg-slate-900 border border-slate-800 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-[#C59B48] font-mono"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-xs font-semibold text-slate-300 block mb-1.5 flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 text-[#C59B48]" />
+                        <span>دوام العيادة في هذا اليوم</span>
+                      </label>
+                      <div className="h-[38px] px-3 bg-slate-900 border border-slate-800 rounded-xl text-xs text-slate-300 flex items-center">
+                        {slotsLoading ? (
+                          <span className="text-slate-500 text-xs flex items-center gap-1.5">
+                            <Loader2 className="w-3 h-3 animate-spin text-[#C59B48]" />
+                            جاري فحص الدوام...
+                          </span>
+                        ) : !isDayOff && scheduleSummary ? (
+                          <span className="text-emerald-400 font-mono text-[11px] font-semibold flex items-center gap-1.5">
+                            <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block shrink-0" />
+                            {scheduleSummary}
+                          </span>
+                        ) : (
+                          <span className="text-amber-400/80 text-[11px]">
+                            {APPOINTMENTS_COPY.ar.slots.schedule.offDuty}
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   </div>
 
                   <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <label className="text-xs font-semibold text-slate-300 block">
-                        الأوقات المتاحة لهذا اليوم
-                      </label>
-                      <div className="flex items-center gap-3 text-[11px] text-slate-400">
-                        <span className="flex items-center gap-1.5">
+                    <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
+                      <div className="flex items-center gap-2">
+                        <label className="text-xs font-semibold text-slate-300 block">
+                          الأوقات المتاحة لهذا اليوم ({effectiveDuration || selectedService?.duration_minutes || 30} دقيقة)
+                        </label>
+                        {slots.length > 0 && (
+                          <span className="text-[10px] font-mono font-bold text-emerald-400 bg-emerald-950/60 border border-emerald-800/80 px-2 py-0.5 rounded-full">
+                            {APPOINTMENTS_COPY.ar.slots.capacity.pill(
+                              slots.filter(s => s.isAvailable).length,
+                              slots.length
+                            )}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2.5 text-[10px] text-slate-400 flex-wrap">
+                        <span className="flex items-center gap-1">
                           <span className="w-2 h-2 rounded-full bg-emerald-400" />
                           متاح
                         </span>
-                        <span className="flex items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-amber-400" />
-                          حجز مؤقت
+                        <span className="flex items-center gap-1">
+                          <span className="w-2 h-2 rounded-full bg-[#fdd663]" />
+                          قيد التأكيد
                         </span>
-                        <span className="flex items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-slate-600" />
-                          محجوز
+                        <span className="flex items-center gap-1">
+                          <span className="w-2 h-2 rounded-full bg-[#f6c2be]" />
+                          مشغول
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <span
+                            className="w-2.5 h-2 rounded inline-block border border-amber-400"
+                            style={{ background: 'linear-gradient(to right, #fce8e6 50%, #10b98125 50%)' }}
+                          />
+                          جزئي
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <span className="w-2 h-2 rounded-full bg-amber-400" />
+                          مؤقت
                         </span>
                       </div>
                     </div>
@@ -330,50 +399,99 @@ export function AppointmentBookingModal({
                       </div>
                     ) : slots.length === 0 ? (
                       <p className="text-xs text-slate-400 py-4 text-center">
-                        لا توجد مواعيد متاحة في هذا اليوم، يرجى اختيار تاريخ آخر.
+                        {isDayOff
+                          ? APPOINTMENTS_COPY.ar.slots.schedule.offDuty
+                          : 'لا توجد مواعيد متاحة في هذا اليوم، يرجى اختيار تاريخ آخر.'}
                       </p>
                     ) : (
                       <div className="space-y-4 max-h-[380px] overflow-y-auto p-1 pr-1.5">
                         {(() => {
                           const morningSlots = slots.filter(s => {
-                            const time = s.startTime.split('T')[1]?.slice(0, 5) || '';
+                            const time = s.startTime.split('T')[1]?.slice(0, 5) || s.startTime.slice(0, 5);
                             return time < '13:00';
                           });
                           const eveningSlots = slots.filter(s => {
-                            const time = s.startTime.split('T')[1]?.slice(0, 5) || '';
+                            const time = s.startTime.split('T')[1]?.slice(0, 5) || s.startTime.slice(0, 5);
                             return time >= '13:00';
                           });
 
                           const renderSlot = (s: Slot) => {
-                            const timeLabel = formatTime12h(s.startTime, { locale: 'ar' });
+                            const timeHHmm = s.startTime.includes('T')
+                              ? s.startTime.split('T')[1]?.slice(0, 5) || ''
+                              : s.startTime.slice(0, 5);
+                            const timeLabel = formatTime12h(timeHHmm, { locale: 'ar' });
                             const isSelected = selectedSlot?.startTime === s.startTime;
                             const isHeldByOther = !s.isAvailable && s.holdExpiresAt && s.holdExpiresAt > Date.now();
+                            const isPending = s.status === 'pending';
+                            const isReserved = s.status === 'reserved';
+                            const isPartial = s.status === 'partially_reserved';
+                            const isClickable = s.isAvailable || (isPartial && s.canAccommodate);
+
+                            const isConfirmedConflict = s.hasConfirmedConflict || s.conflicts?.some(c => c.isConfirmed);
+                            const reservedColor = isConfirmedConflict ? '#fce8e6' : '#fef7e0';
+                            const freeColor = '#10b98125';
+                            const effectiveServiceDuration = effectiveDuration || selectedService?.duration_minutes || 30;
+                            const pct = s.reservedPercentage && s.reservedPercentage > 0
+                              ? s.reservedPercentage
+                              : s.reservedMinutes
+                              ? Math.min(Math.round((s.reservedMinutes / effectiveServiceDuration) * 100), 100)
+                              : 50;
+
+                            const gradientStyle = isPartial
+                              ? {
+                                  background: `linear-gradient(to right, ${reservedColor} ${pct}%, ${freeColor} ${pct}%)`,
+                                }
+                              : undefined;
 
                             let btnClasses = '';
                             let subText = null;
 
                             if (isSelected) {
-                              btnClasses = 'bg-[#C59B48] text-slate-950 border-[#C59B48] font-bold shadow-md';
-                            } else if (s.isAvailable) {
-                              btnClasses = 'bg-slate-900/60 hover:bg-slate-800 text-slate-200 border-slate-800 hover:border-emerald-500/40 hover:text-emerald-300';
+                              btnClasses = 'bg-[#C59B48] text-slate-950 border-[#C59B48] font-bold shadow-md ring-2 ring-[#C59B48]/40';
+                              subText = <span className="text-[9px] block text-slate-950 font-bold">تم الاختيار</span>;
+                            } else if (isClickable && !isPartial) {
+                              btnClasses = 'bg-slate-900/60 hover:bg-slate-800 text-slate-200 border-slate-700/80 hover:border-emerald-500/60 hover:text-emerald-300 cursor-pointer';
+                              subText = <span className="text-[9px] block text-slate-400">{effectiveServiceDuration} د</span>;
+                            } else if (isClickable && isPartial) {
+                              btnClasses = 'text-slate-900 border-amber-400 hover:border-emerald-400 cursor-pointer font-bold shadow-2xs';
+                              subText = <span className="text-[9px] block text-slate-800 font-bold">{s.reservedMinutes}m</span>;
+                            } else if (isPartial && !s.canAccommodate) {
+                              btnClasses = 'text-slate-900 border-rose-400/80 cursor-not-allowed opacity-90 font-semibold';
+                              subText = <span className="text-[9px] block text-slate-800 font-bold">{s.reservedMinutes ? `${s.reservedMinutes}m` : 'جزئي'}</span>;
                             } else if (isHeldByOther) {
-                              btnClasses = 'bg-amber-500/10 text-amber-400 border-amber-500/30 border-dashed cursor-not-allowed opacity-80';
-                              subText = <span className="text-[9px] block text-amber-400/80">مؤقت</span>;
+                              btnClasses = 'bg-amber-500/15 text-amber-300 border-amber-500/30 cursor-not-allowed opacity-80';
+                              subText = <span className="text-[9px] block text-amber-400/80 font-semibold">مؤقت</span>;
+                            } else if (isPending) {
+                              btnClasses = 'bg-[#fef7e0] text-[#8a5300] border-[#fdd663] cursor-not-allowed opacity-90 font-semibold';
+                              subText = <span className="text-[9px] block text-[#8a5300] font-semibold">قيد التأكيد</span>;
+                            } else if (isReserved) {
+                              btnClasses = 'bg-[#fce8e6] text-[#c5221f] border-[#f6c2be] cursor-not-allowed opacity-90 font-semibold';
+                              subText = <span className="text-[9px] block text-[#c5221f] font-semibold">مشغول</span>;
                             } else {
-                              btnClasses = 'bg-slate-900/20 text-slate-600 border-slate-800/40 cursor-not-allowed line-through';
+                              btnClasses = 'bg-slate-900/40 text-slate-500 border-slate-800 cursor-not-allowed opacity-75';
+                              subText = <span className="text-[9px] block text-slate-500">غير متاح</span>;
                             }
 
                             return (
-                              <button
+                              <SlotConflictPopover
                                 key={s.startTime}
-                                type="button"
-                                disabled={(!s.isAvailable && !isSelected) || Boolean(isHeldByOther)}
-                                onClick={() => handleSelectSlot(s)}
-                                className={`py-2 px-2.5 rounded-lg text-xs font-mono font-medium border transition-all text-center flex flex-col items-center justify-center min-h-[44px] ${btnClasses}`}
+                                slot={s}
+                                effectiveDuration={effectiveServiceDuration}
+                                locale="ar"
                               >
-                                <span>{timeLabel}</span>
-                                {subText}
-                              </button>
+                                <button
+                                  type="button"
+                                  aria-disabled={!isClickable}
+                                  onClick={() => {
+                                    if (isClickable) handleSelectSlot(s);
+                                  }}
+                                  style={gradientStyle}
+                                  className={`py-1.5 px-2 rounded-xl text-xs font-mono font-medium border transition-all text-center flex flex-col items-center justify-center min-h-[46px] relative overflow-hidden ${btnClasses}`}
+                                >
+                                  <span>{timeLabel}</span>
+                                  {subText}
+                                </button>
+                              </SlotConflictPopover>
                             );
                           };
 
@@ -454,7 +572,7 @@ export function AppointmentBookingModal({
                     <div className="flex justify-between border-b border-slate-800 pb-2">
                       <span className="text-slate-400">الوقت:</span>
                       <span className="font-mono text-slate-200">
-                        {formatTime12h(selectedSlot?.startTime, { locale: 'ar' })} ({selectedService?.duration_minutes} دقيقة)
+                        {formatTime12h(selectedSlot?.startTime, { locale: 'ar' })} ({effectiveDuration || selectedService?.duration_minutes} دقيقة)
                       </span>
                     </div>
                     <div className="flex justify-between pt-1 text-sm font-bold">

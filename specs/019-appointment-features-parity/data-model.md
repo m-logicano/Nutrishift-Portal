@@ -1,22 +1,33 @@
 # Phase 1: Data Model & Entity Specifications
 
 **Feature**: `019-appointment-features-parity`
-**Status**: Completed
+**Status**: Completed (Updated with Confirmed/Pending & UI Parity)
 
 ---
 
 ## 1. Domain Entities & Schemas
 
-### 1.1 Slot Conflict Entity (`SlotConflictItem`)
-Represents an appointment that collides or partially collides with a candidate booking slot.
+### 1.1 Slot Status Taxonomy (`SlotStatus`)
+```typescript
+export type SlotStatus =
+  | 'available'           // Free for requested duration
+  | 'partially_reserved'  // Partially occupied by existing bookings/buffer
+  | 'reserved'            // 100% occupied (contains confirmed appointments)
+  | 'pending'             // 100% occupied by unconfirmed / pending appointments
+  | 'held'                // Temporarily leased by another user in Redis
+  | 'disabled';           // Blocked due to lead-time or schedule cutoff
+```
 
+### 1.2 Slot Conflict Item (`SlotConflictItem`)
+Represents an appointment that overlaps with a candidate booking slot.
 ```typescript
 export interface SlotConflictItem {
   id: string;                      // ERPNext appointment name (e.g. "HR-APP-2026-00012")
   patientId: string;               // e.g. "PAT-00421"
   patientName: string;             // e.g. "أحمد محمد محمود"
   serviceName: string;             // e.g. "استشارة تغذية سريرية"
-  status: 'Scheduled' | 'Checked In' | 'In Examination' | 'Closed' | 'Cancelled' | 'No-Show' | 'Open';
+  status: string;                  // e.g. "Scheduled", "Checked In"
+  isConfirmed: boolean;            // true if confirmed/checked-in, false if pending
   startTime: string;               // "HH:mm" (24h)
   endTime: string;                 // "HH:mm" (24h)
   startTime12h: string;           // "9:15 ص" or "9:15 AM"
@@ -25,17 +36,8 @@ export interface SlotConflictItem {
 }
 ```
 
-### 1.2 Enhanced Slot Entity (`AvailableSlot`)
-Extended from existing basic interface to support partial reservation, status grading, and conflict diagnostics.
-
+### 1.3 Enhanced Slot Entity (`AvailableSlot` / `Slot`)
 ```typescript
-export type SlotStatus =
-  | 'available'           // 100% free for requested duration
-  | 'partially_reserved'  // Partially occupied by existing bookings/buffer
-  | 'reserved'            // 100% occupied by confirmed/scheduled appointments
-  | 'held'                // Temporarily leased by another user in Redis
-  | 'disabled';           // Blocked due to lead-time or schedule cutoff
-
 export interface AvailableSlot {
   startTime: string;               // "HH:mm"
   endTime: string;                 // "HH:mm"
@@ -52,19 +54,32 @@ export interface AvailableSlot {
 }
 ```
 
-### 1.3 Day Status Capacity Entity (`DayStatusSummary`)
-Parity with `AppointmentDayStatusService.php` from `mdiprove-local`.
+### 1.4 Booked Interval Input Entity (`BookedInterval`)
+Pre-processed representation passed into pure slot generator function:
+```typescript
+export interface BookedInterval {
+  id?: string;
+  patientId?: string;
+  patientName?: string;
+  serviceName?: string;
+  status?: string;
+  isConfirmed?: boolean;
+  startMinutes: number;
+  endMinutes: number;
+}
+```
 
+### 1.5 Day Status Summary (`DayStatusSummary`)
 ```typescript
 export type DayCapacityStatus = 'available' | 'partially_reserved' | 'fully_reserved' | 'no_schedule';
 
 export interface DayStatusSummary {
   date: string;                    // "YYYY-MM-DD"
   status: DayCapacityStatus;
-  totalClinicMinutes: number;      // total operating minutes from practitioner schedule
+  totalClinicMinutes: number;      // operating minutes from practitioner schedule
   reservedMinutes: number;         // total booked minutes
   freeMinutes: number;             // totalClinicMinutes - reservedMinutes
-  reservedCount: number;           // pending + confirmed count
+  reservedCount: number;           // active reservations count
   totalAppointments: number;       // total appointments count on this day
   counts: {
     scheduled: number;
@@ -76,33 +91,25 @@ export interface DayStatusSummary {
   };
 }
 
-export type DayStatusMap = Record<string, DayStatusSummary>; // key: "YYYY-MM-DD"
+export type DayStatusMap = Record<string, DayStatusSummary>;
 ```
 
-### 1.4 Directory Appointment Row Enhancements (`TodayAppointmentItem`)
-Additions to `TodayAppointmentItem` in `src/modules/admin/appointment-desk.ts`:
-
+### 1.6 Directory Row Parity (`TodayAppointmentItem`)
 ```typescript
 export interface TodayAppointmentItem {
-  // Existing fields: id, patientId, patientName, appointmentTime, appointmentDate, status, etc.
-  
-  // New Parity Fields from mdiprove-local:
-  slotAfterDelay?: string;         // HH:mm (predicted examination time adjusted for doctor delay)
-  updatedSlot?: string;            // HH:mm (rescheduled/updated slot time if modified)
-  patientPhone?: string;           // contact phone number for quick access
-  patientImageUrl?: string;        // patient avatar image
-  visitSubtype?: string;           // "new_visit" | "1st_revisit" | "2nd_revisit" | "emergency" | "other"
+  id: string;
+  patientId: string;
+  patientName: string;
+  practitionerId?: string;
+  practitionerName: string;
+  appointmentDate: string;
+  appointmentTime: string;
+  status: string;
+  // Parity fields:
+  slotAfterDelay?: string;         // HH:mm (adjusted for doctor delay)
+  updatedSlot?: string;            // HH:mm (rescheduled slot time)
+  patientPhone?: string;           // phone number
+  patientImageUrl?: string;        // avatar URL
+  visitSubtype?: string;           // e.g. "كشف جديد", "إعادة أولى"
 }
-```
-
----
-
-## 2. Validation & Boundary Schemas
-
-```typescript
-export const GetDayStatusInputSchema = z.object({
-  practitionerId: z.string().min(1),
-  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-});
 ```

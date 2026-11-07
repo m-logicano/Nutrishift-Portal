@@ -210,6 +210,81 @@ export interface AppointmentSlot {
   holdExpiresAt?: number; // epoch ms if currently held
 }
 
+export type SlotStatus =
+  | 'available'
+  | 'partially_reserved'
+  | 'reserved'
+  | 'pending'
+  | 'held'
+  | 'disabled'
+  | 'break'
+  | 'delayed_start';
+
+export interface SlotConflictItem {
+  id: string; // ERPNext appointment ID / name
+  patientId: string;
+  patientName: string;
+  serviceName: string;
+  status: 'Scheduled' | 'Checked In' | 'In Examination' | 'Closed' | 'Cancelled' | 'No-Show' | 'Open' | string;
+  isConfirmed: boolean;
+  startTime: string; // 'HH:mm' (24h)
+  endTime: string; // 'HH:mm' (24h)
+  startTime12h: string; // e.g. '9:15 ص'
+  endTime12h: string; // e.g. '9:45 ص'
+  durationMinutes: number;
+}
+
+export interface AvailableSlot {
+  startTime: string; // 'HH:mm'
+  endTime: string; // 'HH:mm'
+  durationMinutes: number;
+  isAvailable: boolean;
+  status: SlotStatus;
+  reservedMinutes: number;
+  reservedPercentage: number;
+  conflicts: SlotConflictItem[];
+  canAccommodate: boolean;
+  canAccommodateReason?: string;
+  isHeld: boolean;
+  holdExpiresAt?: number;
+  hasConfirmedConflict?: boolean;
+}
+
+export type DayCapacityStatus =
+  | 'available'
+  | 'partially_reserved'
+  | 'fully_reserved'
+  | 'no_schedule'
+  | 'holiday'
+  | 'on_leave';
+
+export interface DayStatusSummary {
+  date: string; // 'YYYY-MM-DD'
+  status: DayCapacityStatus;
+  totalClinicMinutes: number;
+  reservedMinutes: number;
+  freeMinutes: number;
+  reservedCount: number;
+  totalAppointments: number;
+  counts: {
+    scheduled: number;
+    checkedIn: number;
+    inExamination: number;
+    closed: number;
+    noShow: number;
+    cancelled: number;
+  };
+}
+
+export type DayStatusMap = Record<string, DayStatusSummary>;
+
+export const GetDayStatusInputSchema = z.object({
+  practitionerId: z.string().min(1),
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+export type GetDayStatusInput = z.infer<typeof GetDayStatusInputSchema>;
+
 export const BookingServiceLineSchema = z.object({
   service_id: z.string().min(1),
   quantity: z.number().int().positive().default(1),

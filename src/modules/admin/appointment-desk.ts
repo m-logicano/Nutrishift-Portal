@@ -28,6 +28,13 @@ const DeskAppointmentDocSchema = AppointmentDocSchema.extend({
   custom_clinical_status: z.string().optional().nullable(),
   custom_examination_start_time: z.string().optional().nullable(),
   custom_examination_end_time: z.string().optional().nullable(),
+  custom_slot_after_delay: z.string().optional().nullable(),
+  custom_updated_slot: z.string().optional().nullable(),
+  custom_patient_phone: z.string().optional().nullable(),
+  patient_phone: z.string().optional().nullable(),
+  contact_mobile: z.string().optional().nullable(),
+  custom_visit_subtype: z.string().optional().nullable(),
+  custom_patient_image: z.string().optional().nullable(),
 });
 
 export interface TodayAppointmentItem {
@@ -56,6 +63,11 @@ export interface TodayAppointmentItem {
   paymentStatus?: FinancialPaymentStatus;
   paymentMode?: PaymentMode;
   refSalesInvoice?: string;
+  slotAfterDelay?: string;
+  updatedSlot?: string;
+  patientPhone?: string;
+  patientImageUrl?: string;
+  visitSubtype?: string;
 }
 
 export interface AppointmentFilters {
@@ -176,8 +188,10 @@ export async function getAppointmentsList(filters?: AppointmentFilters): Promise
         }
       }
 
+      const isArrived = ['Checked In', 'In Examination', 'Closed'].includes(rec.status);
       const rawConfStatus = rec.custom_confirmation_status as ConfirmationStatus | undefined | null;
-      const confirmationStatus: ConfirmationStatus = rawConfStatus || (paymentStatus === 'Paid' ? 'Confirmed' : 'Unconfirmed');
+      const confirmationStatus: ConfirmationStatus =
+        rawConfStatus || (paymentStatus === 'Paid' || isArrived ? 'Confirmed' : 'Unconfirmed');
 
       return {
         id: rec.name,
@@ -207,6 +221,11 @@ export async function getAppointmentsList(filters?: AppointmentFilters): Promise
         paymentStatus,
         paymentMode: (rec.custom_payment_mode as PaymentMode) || undefined,
         refSalesInvoice: rec.ref_sales_invoice || undefined,
+        slotAfterDelay: rec.custom_slot_after_delay || undefined,
+        updatedSlot: rec.custom_updated_slot || undefined,
+        patientPhone: rec.custom_patient_phone || rec.patient_phone || rec.contact_mobile || undefined,
+        patientImageUrl: rec.custom_patient_image || undefined,
+        visitSubtype: rec.custom_visit_subtype || undefined,
       };
     });
 

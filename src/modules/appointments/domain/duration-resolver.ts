@@ -31,7 +31,10 @@ export function resolveMultiServiceDuration(
       throw new ServiceConfigurationError(line.service_id, `Service '${line.service_id}' not found in catalog`);
     }
 
-    const override = doctorOverrides?.[line.service_id];
+    const override =
+      doctorOverrides?.[line.service_id] ||
+      doctorOverrides?.[service.id] ||
+      (service.item_code ? doctorOverrides?.[service.item_code] : undefined);
     const unitDuration =
       override?.custom_duration_minutes !== undefined
         ? override.custom_duration_minutes

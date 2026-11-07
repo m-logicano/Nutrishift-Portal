@@ -1,6 +1,17 @@
 import type { WorkingWindow } from '../infrastructure/schedule.repo';
+import type { SlotConflictItem, SlotStatus } from './appointment.types';
+import { formatTime12h } from '@/lib/formatters/time';
+import { APPOINTMENTS_COPY } from '@/copy/appointments';
+import { hasBreakCollision } from '@/modules/roster/domain/break-calculator';
+import type { DoctorBreak } from '@/modules/roster/domain/roster.types';
 
 export interface BookedInterval {
+  id?: string;
+  patientId?: string;
+  patientName?: string;
+  serviceName?: string;
+  status?: string;
+  isConfirmed?: boolean;
   startMinutes: number; // minutes from midnight
   endMinutes: number;
 }
@@ -10,14 +21,24 @@ export interface AvailableSlot {
   endTime: string;   // 'HH:mm'
   durationMinutes: number;
   isAvailable: boolean;
+  status: SlotStatus;
+  reservedMinutes: number;
+  reservedPercentage: number;
+  conflicts: SlotConflictItem[];
+  canAccommodate: boolean;
+  canAccommodateReason?: string;
   isHeld: boolean;
   holdExpiresAt?: number; // epoch ms
+  hasConfirmedConflict?: boolean;
 }
 
 export interface GenerateSlotsOptions {
   bufferMinutes?: number;
   rasterMinutes?: number;
   leadTimeMinutes?: number;
+  locale?: 'ar' | 'en';
+  breaks?: DoctorBreak[];
+  approvedDelayMinutes?: number;
   heldIntervals?: Array<{
     startMinutes: number;
     endMinutes: number;
@@ -78,6 +99,8 @@ export function generateAvailableSlots(
   const bufferMinutes = options?.bufferMinutes ?? 0;
   const leadTimeMinutes = options?.leadTimeMinutes ?? 0;
   const heldIntervals = options?.heldIntervals ?? [];
+  const locale = options?.locale ?? 'ar';
+  const dict = locale === 'en' ? APPOINTMENTS_COPY.en.slots : APPOINTMENTS_COPY.ar.slots;
 
   const slots: AvailableSlot[] = [];
   const MAX_SLOTS = 150;
@@ -105,9 +128,42 @@ export function generateAvailableSlots(
       // Check booking conflict with buffer:
       // candidate and booked conflict if:
       // candidateStart < b.endMinutes + bufferMinutes && candidateEnd + bufferMinutes > b.startMinutes
-      const hasBookingConflict = booked.some((b) =>
-        cursor < b.endMinutes + bufferMinutes && candidateEnd + bufferMinutes > b.startMinutes
+      const overlappingBookings = booked.filter((b) =>
+        intervalsOverlap(cursor, candidateEnd, b) ||
+        (bufferMinutes > 0 && cursor < b.endMinutes + bufferMinutes && candidateEnd + bufferMinutes > b.startMinutes)
       );
+      const hasBookingConflict = overlappingBookings.length > 0;
+
+      // Extract conflict diagnostics
+      const conflicts: SlotConflictItem[] = overlappingBookings.map((b) => ({
+        id: b.id || '',
+        patientId: b.patientId || '',
+        patientName: b.patientName || (locale === 'en' ? 'Registered Patient' : 'مريض مسجل'),
+        serviceName: b.serviceName || (locale === 'en' ? 'Clinic Consultation' : 'كشف عيادة'),
+        status: b.status || 'Scheduled',
+        isConfirmed: b.isConfirmed ?? false,
+        startTime: toHHmm(b.startMinutes),
+        endTime: toHHmm(b.endMinutes),
+        startTime12h: formatTime12h(toHHmm(b.startMinutes), { locale }),
+        endTime12h: formatTime12h(toHHmm(b.endMinutes), { locale }),
+        durationMinutes: b.endMinutes - b.startMinutes,
+      }));
+
+      const hasConfirmedInSlot = conflicts.some((c) => c.isConfirmed);
+
+      // Calculate occupied minutes inside the candidate interval
+      let occupiedMinutesInSlot = 0;
+      for (const b of overlappingBookings) {
+        const overlapStart = Math.max(cursor, b.startMinutes);
+        const overlapEnd = Math.min(candidateEnd, b.endMinutes);
+        if (overlapEnd > overlapStart) {
+          occupiedMinutesInSlot += overlapEnd - overlapStart;
+        }
+      }
+      occupiedMinutesInSlot = Math.min(occupiedMinutesInSlot, serviceDuration);
+      const reservedPercentage = serviceDuration > 0
+        ? Math.min(Math.round((occupiedMinutesInSlot / serviceDuration) * 100), 100)
+        : 0;
 
       // Check hold from map or heldIntervals
       const holdEntry = held.get(startHHmm);
@@ -120,13 +176,76 @@ export function generateAvailableSlots(
       const isHeld = isKeyHeld || matchingIntervalHold !== undefined;
       const holdExpiresAt = matchingIntervalHold?.expiresAt ?? (isKeyHeld ? holdEntry : undefined);
 
+      // Check doctor break collision
+      const breakCollision = options?.breaks
+        ? hasBreakCollision(cursor, candidateEnd, options.breaks)
+        : { hasBreak: false };
+      const hasBreak = breakCollision.hasBreak;
+
+      // Check approved delay
+      const isBeforeApprovedDelay =
+        options?.approvedDelayMinutes !== undefined && cursor < options.approvedDelayMinutes;
+
+      let canAccommodate = !hasBookingConflict && !isHeld && !hasBreak && !isBeforeApprovedDelay;
+      let canAccommodateReason: string | undefined;
+
+      if (hasBreak) {
+        canAccommodateReason =
+          breakCollision.reason || (locale === 'en' ? 'Doctor Break Period' : 'فترة استراحة الطبيب');
+      } else if (isBeforeApprovedDelay) {
+        canAccommodateReason =
+          locale === 'en' ? 'Delayed Start with Permission' : 'بدء دوام مؤجل بإذن مسبق';
+      } else if (hasBookingConflict) {
+        if (conflicts.length > 0) {
+          const firstConflict = conflicts[0];
+          canAccommodateReason = dict.cannotAccommodateReason(
+            serviceDuration,
+            occupiedMinutesInSlot || serviceDuration,
+            firstConflict.startTime12h,
+            firstConflict.endTime12h
+          );
+        } else {
+          canAccommodateReason = locale === 'en'
+            ? `Cannot fit ${serviceDuration} min appointment due to turnaround buffer (${bufferMinutes} mins)`
+            : `لا يتسع لحجز ${serviceDuration} دقيقة بسبب وقت الراحة بين المواعيد (${bufferMinutes} دقيقة)`;
+        }
+      } else if (isHeld) {
+        canAccommodateReason = dict.held;
+      } else {
+        canAccommodateReason = dict.availableDuration(serviceDuration);
+      }
+
+      let status: SlotStatus = 'available';
+      if (hasBreak) {
+        status = 'break';
+      } else if (isBeforeApprovedDelay) {
+        status = 'delayed_start';
+      } else if (isHeld) {
+        status = 'held';
+      } else if (reservedPercentage >= 100) {
+        status = hasConfirmedInSlot ? 'reserved' : 'pending';
+      } else if (reservedPercentage > 0) {
+        status = 'partially_reserved';
+      } else if (hasBookingConflict) {
+        status = hasConfirmedInSlot ? 'reserved' : 'pending';
+      } else {
+        status = 'available';
+      }
+
       slots.push({
         startTime: startHHmm,
         endTime: toHHmm(candidateEnd),
         durationMinutes: serviceDuration,
-        isAvailable: !hasBookingConflict && !isHeld,
+        isAvailable: !hasBookingConflict && !isHeld && !hasBreak && !isBeforeApprovedDelay,
+        status,
+        reservedMinutes: occupiedMinutesInSlot,
+        reservedPercentage,
+        conflicts,
+        canAccommodate,
+        canAccommodateReason,
         isHeld,
         holdExpiresAt,
+        hasConfirmedConflict: hasConfirmedInSlot,
       });
 
       slotCount++;

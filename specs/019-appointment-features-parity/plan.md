@@ -1,4 +1,4 @@
-# Implementation Plan: Appointment Slot Collision Explanation, Hover Conflict Tooltips, Color Coding, and Calendar Parity
+# Implementation Plan: Appointment Slot Parity (Confirmed vs Pending, Color Coding, Partial Gradient, Schedule Banners & Localized Copy)
 
 **Branch**: `019-appointment-features-parity` | **Date**: 2026-11-05 | **Spec**: [specs/019-appointment-features-parity/spec.md](spec.md)
 
@@ -6,15 +6,22 @@
 
 ## Summary
 
-This plan addresses:
-1. **The 09:15 collision math**: Full explanation and programmatic collision diagnostics for why the preceding 09:00 slot is disabled for 30-minute services on a 15-minute raster grid.
-2. **Missing Feature Parity from `mdiprove-local`**:
-   - **Interactive Slot Hover Popovers**: Displaying exact overlapping intervals, patient name/code, service name, status (`confirmed ✓` vs `pending ⏳`), duration, and accommodation reasons.
-   - **Dynamic Color Coding & Partial Occupancy**: Multi-state slots (`available`, `partially_reserved`, `reserved`, `held`), linear gradient visual percentage, and occupied minute badges (`15m`).
-   - **Doctor Day Status Service (`getPractitionerDayStatus`)**: Range-based day capacity calculation (`free_minutes`, `reserved_minutes`, `fully_reserved`, `partially_reserved`) with date-picker badges and hover stats.
-   - **Month/Week Interactive Calendar View**: Embedded within the receptionist appointments desk with practitioner filtering and appointment detail modal.
-   - **Reception Directory Table Enhancements**: `slot_after_delay` column, `updated_slot` indicator, visit subtype colored borders, patient thumbnail avatar + phone, and instant "Start Visit" CTA.
-   - **Fixing the `isHeld === isBooked` bug** in `ReceptionSlotGrid.tsx`.
+This plan addresses all requested features and parity gaps from legacy `mdiprove-local` HMS:
+1. **Confirmed vs Unconfirmed (Pending) Differentiation**:
+   - Differentiating `status = 'confirmed'` (`custom_confirmation_status === 'Confirmed'` or `Checked In` / `In Examination` / `Closed` or `Paid`) from `status = 'pending'` (`Scheduled`/`Open` and unconfirmed).
+   - In 100% occupied slots: Render `'reserved'` (Soft Red `#fce8e6`, border `#f6c2be`) for confirmed, and `'pending'` (Soft Yellow `#fef7e0`, border `#fdd663`) for unconfirmed.
+2. **Visual Color Code & Partial Occupancy Parity**:
+   - Unavailable slots must NOT all be rendered grey and disabled.
+   - Partial slots (occupied 1% - 99%) MUST display two-tone linear gradient: `linear-gradient(to right, ${reservedColor} ${percentage}%, ${freeColor} ${percentage}%)`.
+   - `reservedColor` is soft red `#fce8e6` if any conflict is confirmed; soft yellow `#fef7e0` if all conflicts are pending.
+   - Even when `canAccommodate === false`, slots retain their partial color filling, occupied badge (e.g. `15m` / `د15`), and hover popover explaining why they cannot fit the appointment.
+3. **Doctor Schedule Working Hours Banner & Capacity Counter**:
+   - Working hours banner above the grid: `الدوام: الأحد 09:00 ص - 01:00 م` / `Schedule: Sun 09:00 AM - 01:00 PM`.
+   - Capacity counter: `المتاح: 14 من 28 موعد` / `Available: 14 of 28 slots`.
+4. **Explanatory Copy Localization**:
+   - Full localization in `src/copy/appointments.ts` for all accommodation reasons, tooltips, popover headers, badges, and counters.
+5. **UI Parity Across Both Portals**:
+   - Unified behavior and styling in both `src/components/admin/ReceptionSlotGrid.tsx` and `src/components/portal/AppointmentBookingModal.tsx`.
 
 ---
 
@@ -22,7 +29,7 @@ This plan addresses:
 
 - **Framework**: Next.js 16 (App Router), React 19, TypeScript 5.x.
 - **Styling**: Tailwind CSS, Radix UI Primitives (`@radix-ui/react-popover`, `@radix-ui/react-tooltip`).
-- **Backend / Integration**: ERPNext Healthcare v15 (MariaDB), Redis 6379 (slot holds & queue sequence).
+- **Backend / Integration**: ERPNext Healthcare v15 (MariaDB), Redis 6379.
 - **Timezone**: Africa/Cairo (`@/lib/timezone`).
 - **Testing**: Vitest (`test/`).
 - **Verification Gate**: `pnpm lint && pnpm type-check && pnpm test && pnpm build`.
@@ -34,12 +41,12 @@ This plan addresses:
 | Principle | Check | Status | Rationale |
 | :--- | :--- | :--- | :--- |
 | **I. Fail Loud** | Pass | ✅ | Explicit error toasts on schedule fetch errors; no silent fallbacks. |
-| **II. No Hardcoded Values** | Pass | ✅ | All copy in Arabic/English dictionaries or `src/copy/`; styling classes mapped from typed domain status. |
+| **II. No Hardcoded Values** | Pass | ✅ | All copy in Arabic/English dictionaries in `src/copy/appointments.ts`; no magic strings. |
 | **III. Plan Before Act** | Pass | ✅ | Full spec, research, data model, contracts, and plan generated before code editing. |
 | **IV. Non-Destructive Integration** | Pass | ✅ | Reads standard `Patient Appointment` fields and existing custom fields; zero ERPNext core mutations. |
-| **V. SOLID & View Separation** | Pass | ✅ | Reusable `SlotConflictPopover` and `DayCapacityBadge` in components; views cleanly structured. |
+| **V. SOLID & View Separation** | Pass | ✅ | Reusable `SlotConflictPopover` and `DayCapacityTooltip` in components; views cleanly structured. |
 | **VI. Strict Type Safety** | Pass | ✅ | Full Zod schema validation; `strict: true`; no `any`. |
-| **VII. Test-Driven Verification** | Pass | ✅ | Unit test coverage for slot overlap math, conflict extraction, and day status calculation. |
+| **VII. Test-Driven Verification** | Pass | ✅ | Unit test coverage for slot overlap math, conflict extraction, and confirmed/pending classification. |
 
 ---
 
@@ -59,41 +66,53 @@ specs/019-appointment-features-parity/
 ### Files to Modify / Create
 
 1. **Domain Layer**:
+   - `src/modules/appointments/domain/appointment.types.ts`:
+     - Add `'pending'` to `SlotStatus`.
+     - Add `isConfirmed: boolean` to `SlotConflictItem`.
+     - Add `hasConfirmedConflict?: boolean` to `AvailableSlot`.
    - `src/modules/appointments/domain/slot-generator.ts`:
-     - Extend `BookedInterval` with appointment metadata (`id`, `patientName`, `patientId`, `serviceName`, `status`).
-     - Update `generateAvailableSlots` to calculate conflicts per slot, `reservedMinutes`, `reservedPercentage`, `canAccommodate`, and `canAccommodateReason`.
-   - `src/modules/appointments/domain/day-status-calculator.ts` *(new)*:
-     - Pure domain service calculating day capacity (`freeMinutes`, `reservedMinutes`, status, status counts) from practitioner schedule windows and booked appointments.
+     - Update `BookedInterval` to include `isConfirmed?: boolean`.
+     - In `generateAvailableSlots`:
+       - Track `hasConfirmedInSlot` across overlapping bookings.
+       - Set `status = 'pending'` when 100% occupied by unconfirmed bookings.
+       - Set `status = 'reserved'` when 100% occupied with at least one confirmed booking.
+       - Populate `isConfirmed` in `SlotConflictItem` and `hasConfirmedConflict` on slot.
+       - Localize `canAccommodateReason` using `APPOINTMENTS_COPY`.
 
 2. **Infrastructure Layer**:
    - `src/modules/appointments/infrastructure/appointment.repo.ts`:
-     - Include `name`, `patient`, `patient_name`, `billing_item`, `appointment_type` in `getBookedIntervals`.
-     - Implement `getRangeBookedAppointments(practitionerId, startDate, endDate)`.
+     - In `BookedAppointmentSchema`, include `custom_confirmation_status` and `custom_payment_status`.
+     - In `getBookedIntervals`, derive `isConfirmed` boolean:
+       `rec.custom_confirmation_status === 'Confirmed' || ['Checked In', 'In Examination', 'Closed'].includes(rec.status) || rec.custom_payment_status === 'Paid'`.
 
 3. **Application & Actions Layer**:
-   - `src/modules/appointments/application/get-available-slots.action.ts`:
-     - Return enriched `AvailableSlot[]` with conflicts and partial occupancy metadata.
+   - `src/modules/appointments/types.ts`:
+     - Align `SlotStatus` and `Slot` schema with enriched domain types.
    - `src/actions/appointments.ts`:
-     - Update `getAvailableSlotsAction` to transmit enriched slot objects.
-     - Add `getPractitionerDayStatusAction(practitionerId, startDate, endDate)`.
+     - Return enriched slots, `scheduleBanner`, `totalSlots`, and `availableSlotsCount` in `getAvailableSlotsAction`.
 
-4. **UI Components**:
-   - `src/components/admin/SlotConflictPopover.tsx` *(new)*:
-     - Radix Popover/Tooltip showing conflict time range, patient name/code, service, status, and accommodation reason.
+4. **Copy & Localization**:
+   - `src/copy/appointments.ts`:
+     - Ensure all strings for schedule banners, capacity counters, pending badges, conflict tooltips, and reasons are completely defined for `ar` and `en`.
+
+5. **UI Components**:
+   - `src/components/admin/SlotConflictPopover.tsx`:
+     - Display status badge: `✓ مؤكد` (green badge) for confirmed, `⏳ قيد التأكيد` (yellow badge) for unconfirmed.
+     - Show clear accommodation explanation using `APPOINTMENTS_COPY`.
    - `src/components/admin/ReceptionSlotGrid.tsx`:
-     - Fix `isHeld` vs `isBooked` bug (lines 204-205).
-     - Render multi-state color coding, gradient for partial reservations, minute badges, and attach `SlotConflictPopover`.
-     - Update legend to include `partially_reserved` and `pending`.
+     - Render working hours banner: `الدوام: الأحد 09:00 ص - 01:00 م`.
+     - Render capacity counter: `المتاح: 14 من 28 موعد`.
+     - Color code: Red `#fce8e6` for reserved (confirmed), Yellow `#fef7e0` for pending, Soft Blue `#e8f0fe` (or Emerald) for available.
+     - Partial gradient: applied even when `!canAccommodate`, so slots are not rendered as dead generic grey buttons.
+     - Ensure disabled slots retain hover popover.
    - `src/components/portal/AppointmentBookingModal.tsx`:
-     - Integrate conflict hover hints and partial reservation indicators.
-   - `src/components/admin/AppointmentsDirectory.tsx`:
-     - Add `slot_after_delay` column displaying doctor delay adjusted time.
-     - Add patient phone and avatar thumbnail in patient column.
-     - Add direct "بدء الكشف / تم الحضور" quick action button.
-   - `src/components/admin/AppointmentsCalendarView.tsx` *(new)*:
-     - Month/Week visual grid for `/admin/appointments` with doctor filter and day occupancy badges.
+     - Remove dead grey line-through styling (`bg-slate-900/20 text-slate-600 line-through`).
+     - Render identical color hierarchy (Red reserved, Yellow pending, Two-tone gradient for partial with minute badges).
+     - Wrap slots with `SlotConflictPopover` so users see why slots are occupied/unavailable.
+     - Add doctor working hours banner and capacity counter.
 
-5. **Tests**:
-   - `test/modules/appointments/slot-generator-conflicts.test.ts` *(new)*:
-     - Comprehensive unit tests covering 09:15 booking with 30-min duration, checking 09:00 conflict collision, 08:45 buffer checks, and 15-min accommodation scenarios.
-   - `test/modules/appointments/day-status.test.ts` *(new)*.
+6. **Tests**:
+   - `test/modules/appointments/slot-generator-conflicts.test.ts`:
+     - Test confirmed vs pending classification.
+     - Test partial slot linear gradient calculation.
+     - Test accommodation reasons with localized copy.

@@ -14,12 +14,47 @@ export type AppointmentStatus = z.infer<typeof AppointmentStatusSchema>;
 export const EncounterStatusSchema = z.enum(['Open', 'Closed']);
 export type EncounterStatus = z.infer<typeof EncounterStatusSchema>;
 
+export const SlotConflictItemSchema = z.object({
+  id: z.string(),
+  patientId: z.string(),
+  patientName: z.string(),
+  serviceName: z.string(),
+  status: z.string(),
+  isConfirmed: z.boolean().default(false),
+  startTime: z.string(),
+  endTime: z.string(),
+  startTime12h: z.string(),
+  endTime12h: z.string(),
+  durationMinutes: z.number(),
+});
+export type SlotConflictItem = z.infer<typeof SlotConflictItemSchema>;
+
+export const SlotStatusSchema = z.enum([
+  'available',
+  'partially_reserved',
+  'reserved',
+  'pending',
+  'held',
+  'disabled',
+  'break',
+  'delayed_start',
+]);
+export type SlotStatus = z.infer<typeof SlotStatusSchema>;
+
 export const SlotSchema = z.object({
-  startTime: z.string(), // ISO string
-  endTime: z.string(),   // ISO string
+  startTime: z.string(), // ISO string or time string
+  endTime: z.string(),   // ISO string or time string
   practitionerId: z.string(),
   isAvailable: z.boolean(),
+  status: SlotStatusSchema.optional().default('available'),
+  reservedMinutes: z.number().optional().default(0),
+  reservedPercentage: z.number().optional().default(0),
+  conflicts: z.array(SlotConflictItemSchema).optional().default([]),
+  canAccommodate: z.boolean().optional().default(true),
+  canAccommodateReason: z.string().optional(),
+  isHeld: z.boolean().optional().default(false),
   holdExpiresAt: z.number().optional(), // epoch ms if currently leased
+  hasConfirmedConflict: z.boolean().optional(),
 });
 export type Slot = z.infer<typeof SlotSchema>;
 

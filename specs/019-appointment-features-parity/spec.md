@@ -1,63 +1,82 @@
-# Feature Specification: Appointment Slot Collision Explanation, Hover Conflict Tooltips, Color Coding, and Calendar Parity
+# Feature Specification: Appointment Slot Collision Explanation, Confirmed vs Unconfirmed States, Hover Conflict Tooltips, Color Coding, and Calendar Parity
 
 **Feature Branch**: `019-appointment-features-parity`
 **Created**: 2026-11-05
-**Status**: Ready for Implementation
+**Status**: Ready for Implementation (Plan Phase Updated)
 **Source Reference**: `c:\wamp64\www\mdiprove-local` (read-only reference)
 
 ---
 
 ## 1. Executive Summary & Problem Statement
 
-In `Nutrishift-Portal`, appointment booking and directory management currently operate with rudimentary status indicators:
-1. When an appointment is booked for 30 minutes at **09:15** (interval `09:15 - 09:45`), the preceding slot at **09:00** is disabled. Because slots are rasterized on a 15-minute grid (`08:45, 09:00, 09:15...`), a 30-minute booking at 09:00 would end at 09:30, directly colliding with the 09:15 reservation for 15 minutes. However, the UI provides **zero contextual feedback**, simply rendering a generic disabled grey button with no explanation, confusing receptionists.
-2. In the reference codebase (`mdiprove-local`), appointment booking and management featured rich visual intelligence:
-   - **Partial reservation visualization**: Two-tone gradient showing occupied percentage + occupied minutes badge.
-   - **Interactive conflict popovers on hover**: Showing exact conflicting intervals, conflicting patient name & ID, service name, status (`confirmed ✓` vs `pending ⏳`), and a clear accommodation verdict (e.g. `✗ Cannot fit 30 min appointment. 15 min already occupied`).
-   - **Day status coloring & occupancy tooltips**: Calendar and date-picker day cells colored yellow/orange for partially reserved days and red for fully booked days, with hover cards breaking down available time (e.g. `3h 30m`) and appointment statuses.
-   - **Full Calendar view**: Month/Week/Day interactive FullCalendar with doctor filters and appointment detail modals.
-   - **Reception table enhancements**: `slot_after_delay` (time adjusted for doctor delay), `updated_slot`, visit subtype colored badges (`coloring-accord-visit`), and instant "Start Visit" buttons.
-
-This feature bridges all gaps between `Nutrishift-Portal` and `mdiprove-local`.
+In `Nutrishift-Portal`, appointment booking and directory management currently exhibit critical visual and behavioral deficiencies compared to the legacy HMS system in `mdiprove-local`:
+1. **No Differentiation Between Confirmed and Unconfirmed Appointments**:
+   - The system treats all bookings identically as booked/disabled. In `mdiprove-local`, appointments differentiate between **Confirmed** (Red `#fce8e6` / `#c5221f` with `✓`) and **Pending / Unconfirmed** (Soft Yellow `#fef7e0` / `#ea8600` with `⏳`).
+   - If a slot is 100% occupied by unconfirmed appointments, it should show as **`pending` (Yellow)** rather than fully reserved, with clear notice that the slot has pending bookings not yet confirmed.
+2. **Improper Color Coding (All Unavailable Slots Render Grey/Disabled)**:
+   - In `AppointmentBookingModal.tsx`, unavailable slots are rendered as uniform grey crossed-out buttons (`bg-slate-900/20 text-slate-600 line-through`).
+   - In `mdiprove-local`, slots follow strict visual color coding:
+     - **Available**: Soft Blue / Emerald (`#e8f0fe`, `#1967d2`, border `#c2dbff`).
+     - **Reserved (Confirmed)**: Soft Red (`#fce8e6`, `#c5221f`, border `#f6c2be`).
+     - **Pending (Unconfirmed)**: Soft Yellow (`#fef7e0`, `#ea8600`, border `#fdd663`).
+     - **Partially Reserved / Cannot Fit**: Two-tone split gradient showing the exact proportion of time occupied and the remaining gap, with minute badge (`${reservedMinutes}m`).
+     - Even when disabled (cannot accommodate requested duration), the slot **must remain interactive on hover** to display the conflict popover explaining why it cannot fit, rather than appearing as a dead grey button.
+3. **No Partial Color Filling in Patient Booking Modal**:
+   - The partial color filling with two-tone linear gradient (`linear-gradient(to right, ${reservedColor} ${percentage}%, #e8f0fe ${percentage}%)`) and the interactive popover was missing from `AppointmentBookingModal.tsx`. Both reception and portal booking must share this rich visual intelligence.
+4. **Localization of Explanatory Copy**:
+   - Explanatory copy must be strictly localized via `src/copy/appointments.ts` (Arabic and English) without hardcoded strings, ensuring clear messages for collisions (e.g. *"لا يتسع لحجز 30 دقيقة: 15 دقيقة مشغولة بالفعل بين 9:15 ص و 9:45 ص"*).
+5. **Other Missing Features from Legacy HMS (`mdiprove-local`)**:
+   - **Doctor Working Schedule Header**: Displaying daily shift hours (e.g. `الدوام: الأحد 09:00 ص - 01:00 م`) above the slot grid.
+   - **Available Capacity Counter**: Displaying total vs available slots count pill (e.g. `المتاح: 14 من 28 موعد`) to guide receptionists and patients.
+   - **Full Calendar View**: Month/Week interactive calendar with doctor filter and appointment detail inspection.
+   - **Directory Columns**: `slot_after_delay` (adjusted for doctor delay), `updated_slot`, visit subtype badges, patient phone/avatar, and instant "بدء فوري" CTA.
 
 ---
 
 ## 2. User Stories & Acceptance Criteria
 
-### User Story 1 — Interactive Slot Hover & Conflict Inspector (Priority: P1)
-**As a** clinic receptionist or patient booking an appointment,  
-**I want to** hover over any occupied, disabled, or partially occupied slot to see why it is unavailable and which appointment overlaps with it,  
-**So that** I understand the schedule collision without confusion or manual guesswork.
+### User Story 1 — Confirmed vs Unconfirmed Differentiation & Conflict Hover Popovers (Priority: P1)
+**As a** receptionist or patient booking an appointment,  
+**I want to** hover over any slot (available, booked, held, pending, or partially occupied) to see exact collision intervals, patient details, and whether overlapping appointments are confirmed or unconfirmed,  
+**So that** I understand the schedule status with complete transparency.
 
-- **Acceptance Scenario 1.1**:
-  - **Given** an existing appointment is booked from 09:15 to 09:45 (30 mins).
-  - **When** the user views slots for a 30-minute consultation on the 15-minute raster.
-  - **Then** the 09:00 slot displays as disabled or partially reserved with a warning tint.
-  - **And** hovering over 09:00 displays a floating Popover/Tooltip stating:
-    - Conflicting Range: `09:15 - 09:45`
-    - Patient: `[Patient Name] ([PAT Code])`
+- **Acceptance Scenario 1.1 (Confirmed Booking Collision)**:
+  - **Given** an existing confirmed appointment exists from 09:15 to 09:45 (30 mins).
+  - **When** the user views slots for a 30-minute consultation on a 15-minute raster.
+  - **Then** the 09:00 slot renders as `partially_reserved` with a red split gradient fill (`50%`) and badge `15m`.
+  - **And** hovering over 09:00 displays a Radix popover stating:
+    - Conflicting Range: `09:15 ص - 09:45 ص`
+    - Patient: `[Name] ([PAT ID])`
     - Service: `[Service Name]`
-    - Status: `مؤكد (Confirmed ✓)`
-    - Reason: `لا يتسع لحجز 30 دقيقة: 15 دقيقة مشغولة بالفعل في هذه الفترة (Cannot fit 30 min appointment: 15 min already occupied).`
+    - Status: `مؤكد ✓` (Green/Red badge)
+    - Reason: `لا يتسع لحجز 30 دقيقة: 15 دقيقة مشغولة بالفعل بين 9:15 ص و 9:45 ص`
 
-- **Acceptance Scenario 1.2**:
-  - **Given** an available slot with zero conflicts.
-  - **When** the user hovers over the slot.
-  - **Then** the tooltip displays `متاح للحجز (30 دقيقة كاملة)`.
+- **Acceptance Scenario 1.2 (Pending / Unconfirmed Booking Collision)**:
+  - **Given** an existing unconfirmed appointment exists from 10:00 to 10:30.
+  - **When** viewing the 10:00 slot.
+  - **Then** the slot displays in Soft Yellow (`#fef7e0`) with status `pending`.
+  - **And** hovering over it displays:
+    - Status: `قيد التأكيد ⏳` (Yellow badge)
+    - Notice: `هذا الوقت يحتوي على حجز قيد التأكيد ولم يكتمل بعد`
 
 ---
 
-### User Story 2 — Rich Slot Color Coding & Partial Reservation Rendering (Priority: P1)
-**As a** receptionist,  
-**I want** slots to visually indicate their occupancy level with color coding matching `mdiprove-local`,  
-**So that** I can instantly differentiate between fully free, partially occupied, pending hold, and fully booked times.
+### User Story 2 — Rich Slot Color Coding, Partial Filling & Duration Accommodation (Priority: P1)
+**As a** user selecting appointment slots,  
+**I want** slots in both Reception Desk and Patient Booking Modal to follow consistent, distinct color codes instead of generic grey disabled buttons,  
+**So that** I can visually identify available, pending, reserved, and partially occupied slots at a glance.
 
-- **Acceptance Scenario 2.1**:
-  - `available`: Emerald / Soft Blue with clear borders.
-  - `partially_reserved` (where remaining time accommodates duration): Soft green/blue with occupancy indicator badge showing occupied minutes (e.g. `15m`).
-  - `partially_reserved` (where duration exceeds available gap): Warning / soft red gradient background showing the percentage occupied (`linear-gradient`) and disabled cursor.
-  - `reserved` / `booked`: Soft red / neutral slate with conflict popover on hover.
-  - `held`: Amber with hold countdown timer.
+- **Acceptance Scenario 2.1 (Color Taxonomy)**:
+  - `available`: Soft Blue/Green (`#e8f0fe` / `#ecfdf5`, border `#c2dbff` / `#a7f3d0`, text `#1967d2` / `#065f46`).
+  - `reserved` (100% occupied by confirmed): Soft Red (`#fce8e6`, text `#c5221f`, border `#f6c2be`).
+  - `pending` (100% occupied by unconfirmed): Soft Yellow (`#fef7e0`, text `#ea8600`, border `#fdd663`).
+  - `held`: Amber (`#fef3c7`, text `#b45309`, border `#fcd34d`) with temporary lock countdown.
+  - `partially_reserved` (with remaining gap $\ge$ service duration): Split gradient with clickable hover effect and badge `${reservedMinutes}m`.
+  - `partially_reserved` (with remaining gap $<$ service duration): Split gradient with disabled cursor, but NOT generic grey; retains popover on hover.
+
+- **Acceptance Scenario 2.2 (Slot Header Banner & Capacity)**:
+  - Above the slot grid, display doctor working hours: e.g. `الدوام: الأحد 09:00 ص - 01:00 م (30 دقيقة/كشف)`.
+  - Display available capacity pill: `المتاح: 12 / 24 موعد`.
 
 ---
 
@@ -77,29 +96,35 @@ This feature bridges all gaps between `Nutrishift-Portal` and `mdiprove-local`.
 
 ---
 
-### User Story 4 — Reception Directory Operational Enhancements (Priority: P2)
-**As a** receptionist operating the front desk,  
-**I want to** see `slot_after_delay` (delay-adjusted time) and quick action CTAs directly in the appointments table,  
-**So that** I can guide arriving patients accurately and start visits seamlessly.
+### User Story 4 — Reception Directory Operational Parity (Priority: P2)
+**As a** front-desk receptionist,  
+**I want** `slot_after_delay`, `updated_slot`, visit subtype colored badges, patient phone/avatar, and a direct "Start Visit" button in the appointments table,  
+**So that** I can operate the desk with maximum speed and clarity.
 
 - **Acceptance Scenario 4.1**:
-  - The appointments table displays an "الوقت المتوقع مع التأخير" (`slot_after_delay`) column showing the doctor's adjusted time when doctor delay is recorded.
-  - Direct "بدء الكشف / تم الحضور" button is accessible for quick check-in.
-  - Patient row displays avatar thumbnail and phone number alongside PAT code.
+  - The appointments table displays `slot_after_delay` (time adjusted for doctor delay).
+  - Displays `updated_slot` for rescheduled appointments.
+  - Displays patient avatar thumbnail and phone number with quick access.
+  - Displays visit subtype badges (`كشف جديد`, `إعادة أولى`, etc.).
+  - Direct 1-click "بدء فوري" button admits the patient into the examination workflow.
 
 ---
 
 ## 3. Requirements
 
 ### Functional Requirements
-- **FR-001**: Slot generation algorithm MUST calculate and return all overlapping `conflicts` (patient name, id, start time, end time, service name, status) for candidate slots.
-- **FR-002**: Slot generation algorithm MUST compute `reserved_minutes`, `reserved_percentage`, `can_accommodate`, and localized `can_accommodate_reason`.
-- **FR-003**: `ReceptionSlotGrid` and `AppointmentBookingModal` MUST render interactive floating tooltips/popovers with conflict breakdowns.
-- **FR-004**: System MUST provide a Server Action & Repository method `getPractitionerDayStatus(practitionerId, startDate, endDate)` returning day-level capacity metrics (`free_minutes`, `reserved_minutes`, `status`, `counts`).
-- **FR-005**: `AppointmentsDeskManager` MUST support switching between Table Directory View and Month/Week Calendar View with practitioner filtering.
-- **FR-006**: Fix bug in `ReceptionSlotGrid.tsx` lines 204-205 where `isHeld` and `isBooked` evaluate identical conditions.
+- **FR-001**: `getBookedIntervals` in `appointment.repo.ts` MUST retrieve `custom_confirmation_status` and derive `isConfirmed: boolean` (`status in ['Checked In', 'In Examination', 'Closed'] || custom_confirmation_status === 'Confirmed'`).
+- **FR-002**: `slot-generator.ts` MUST classify slot status into `'available'`, `'partially_reserved'`, `'reserved'`, `'pending'`, or `'held'`:
+  - If 100% occupied by unconfirmed appointments $\rightarrow$ `'pending'`.
+  - If 100% occupied and includes confirmed appointments $\rightarrow$ `'reserved'`.
+  - If partially occupied $\rightarrow$ `'partially_reserved'` with `reservedColor` set to `#fce8e6` (if confirmed conflict exists) or `#fef7e0` (if only pending conflict exists).
+- **FR-003**: `AppointmentBookingModal.tsx` MUST use `SlotConflictPopover` and the same color coding, two-tone linear gradient, and minute badges as `ReceptionSlotGrid.tsx` instead of plain grey disabled buttons.
+- **FR-004**: System MUST display doctor working hours banner and slot capacity counter (`X / Y available`) above both slot grids.
+- **FR-005**: All explanatory strings MUST use `src/copy/appointments.ts` dictionaries for Arabic and English.
+- **FR-006**: Day status capacity calculation MUST compute `DayStatusSummary` with status breakdown and free minutes.
+- **FR-007**: Front-desk directory table MUST display `slot_after_delay`, `updated_slot`, patient avatar, patient phone, visit subtype badges, and 1-click "بدء فوري".
 
 ### Non-Functional Requirements
-- **NFR-001 (Performance)**: Conflict calculation MUST run in memory during candidate slot generation in `<5ms` per day.
-- **NFR-002 (Fail Loud)**: Missing practitioner schedule or invalid date ranges must surface explicit errors.
-- **NFR-003 (Clean Code)**: Strictly adhere to Next.js 16 App Router, React 19, TypeScript strict mode, no `any`.
+- **NFR-001 (Performance)**: In-memory conflict calculation `<5ms` per day.
+- **NFR-002 (Fail Loud)**: Explicit error alerts when doctor schedules are missing or ERPNext requests fail.
+- **NFR-003 (Clean Code)**: Next.js 16, React 19, TypeScript strict mode, zero `any`, zero ESLint errors or warnings.
