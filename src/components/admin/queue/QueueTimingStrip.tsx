@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Clock, CheckCircle2, AlertTriangle, AlertCircle, Stethoscope, Sparkles } from 'lucide-react';
+import { Clock, CheckCircle2, AlertTriangle, AlertCircle, Stethoscope, Sparkles, Timer } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { QueueCardTimingData } from '@/modules/appointments/domain/queue-card-timing';
 import { QUEUE_CONFIG } from '@/config/queue';
@@ -13,12 +13,13 @@ export interface QueueTimingStripProps {
 }
 
 export function QueueTimingStrip({ timing, isInExam = false, className }: QueueTimingStripProps) {
-  const isDelayed = timing.delayMinutes > 0;
+  const isDoctorDelayed = (timing.doctorDelayMinutes ?? 0) > 0;
+  const isOverallDelayed = timing.delayMinutes > 0;
 
   return (
     <div
       className={cn(
-        'grid grid-cols-2 sm:grid-cols-4 gap-2 p-2 rounded-xl border text-right transition-colors',
+        'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 p-2 rounded-xl border text-right transition-colors',
         isInExam
           ? 'bg-emerald-50/60 border-emerald-200'
           : timing.waitingSeverity === 'long'
@@ -31,7 +32,7 @@ export function QueueTimingStrip({ timing, isInExam = false, className }: QueueT
     >
       {/* ── High-Confidence Window Banner (Rank <= projectionWindowRank) ── */}
       {timing.isInConfidenceWindow && !isInExam && (
-        <div className="col-span-2 sm:col-span-4 flex items-center justify-between px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 text-[11px] font-semibold">
+        <div className="col-span-2 sm:col-span-3 lg:col-span-5 flex items-center justify-between px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 text-[11px] font-semibold">
           <span className="flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-emerald-600 animate-pulse" />
             <span>{QUEUE_CONFIG.labels.highConfidenceWindow}</span>
@@ -53,7 +54,37 @@ export function QueueTimingStrip({ timing, isInExam = false, className }: QueueT
         </span>
       </div>
 
-      {/* 2. Projected Examination Time & Delay Indicator Badge */}
+      {/* 2. Slot After Doctor Delay (الموعد بعد التأخير) */}
+      <div
+        className={cn(
+          'flex flex-col min-w-0 p-2 rounded-lg border shadow-2xs',
+          isDoctorDelayed
+            ? 'bg-amber-50/80 border-amber-200 text-amber-950'
+            : 'bg-white/90 border-slate-200/70'
+        )}
+        title={QUEUE_CONFIG.labels.slotAfterDelayTooltip}
+      >
+        <div className="flex items-center justify-between gap-1">
+          <span className="text-[10px] text-slate-500 font-semibold flex items-center gap-1 truncate">
+            <Timer className="w-3 h-3 text-slate-400 shrink-0" />
+            <span className="truncate">{QUEUE_CONFIG.labels.slotAfterDelay}</span>
+          </span>
+          {isDoctorDelayed ? (
+            <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-amber-100 text-amber-900 border border-amber-300 shrink-0">
+              {timing.doctorDelayLabel || `+${timing.doctorDelayMinutes} د`}
+            </span>
+          ) : (
+            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+              {QUEUE_CONFIG.labels.onTime}
+            </span>
+          )}
+        </div>
+        <span className="font-mono text-xs sm:text-sm font-black text-slate-900 mt-0.5 truncate">
+          {timing.slot_after_delay}
+        </span>
+      </div>
+
+      {/* 3. Expected Actual Slot (الموعد الفعلي المتوقع) or In Exam Room Entry */}
       {isInExam ? (
         <div className="flex flex-col min-w-0 bg-emerald-100/70 p-2 rounded-lg border border-emerald-300 shadow-2xs">
           <span className="text-[10px] text-emerald-800 font-semibold flex items-center gap-1">
@@ -68,18 +99,19 @@ export function QueueTimingStrip({ timing, isInExam = false, className }: QueueT
         <div
           className={cn(
             'flex flex-col min-w-0 p-2 rounded-lg border shadow-2xs',
-            isDelayed
-              ? 'bg-amber-50/80 border-amber-200 text-amber-950'
+            isOverallDelayed
+              ? 'bg-blue-50/80 border-blue-200 text-blue-950'
               : 'bg-white/90 border-slate-200/70'
           )}
+          title={QUEUE_CONFIG.labels.expectedActualSlotTooltip}
         >
           <div className="flex items-center justify-between gap-1">
             <span className="text-[10px] text-slate-500 font-semibold flex items-center gap-1 truncate">
-              <Sparkles className="w-3 h-3 text-amber-500 shrink-0" />
-              <span className="truncate">{QUEUE_CONFIG.labels.updatedAppointment}</span>
+              <Sparkles className="w-3 h-3 text-blue-500 shrink-0" />
+              <span className="truncate">{QUEUE_CONFIG.labels.expectedActualSlot}</span>
             </span>
-            {isDelayed ? (
-              <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-amber-100 text-amber-900 border border-amber-300 shrink-0">
+            {isOverallDelayed ? (
+              <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-blue-100 text-blue-900 border border-blue-300 shrink-0">
                 {timing.delayLabel}
               </span>
             ) : (
@@ -94,7 +126,7 @@ export function QueueTimingStrip({ timing, isInExam = false, className }: QueueT
         </div>
       )}
 
-      {/* 3. Physical Arrival Time (وقت الحضور) */}
+      {/* 4. Physical Arrival Time (وقت الحضور) */}
       <div className="flex flex-col min-w-0 bg-white/90 p-2 rounded-lg border border-slate-200/70 shadow-2xs">
         <span className="text-[10px] text-slate-500 font-semibold flex items-center gap-1">
           <Clock className="w-3 h-3 text-slate-400 shrink-0" />
@@ -105,7 +137,7 @@ export function QueueTimingStrip({ timing, isInExam = false, className }: QueueT
         </span>
       </div>
 
-      {/* 4. Elapsed Waiting or Ongoing Consultation Duration */}
+      {/* 5. Elapsed Waiting or Ongoing Consultation Duration */}
       <div
         className={cn(
           'flex flex-col min-w-0 p-2 rounded-lg border shadow-2xs',

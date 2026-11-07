@@ -16,7 +16,6 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { QUEUE_CONFIG } from '@/config/queue';
 import type { TodayAppointmentItem } from '@/modules/admin/appointment-desk';
-import type { ConfirmationStatus } from '@/modules/appointments/domain/appointment.types';
 import type { QueueCardTimingData } from '@/modules/appointments/domain/queue-card-timing';
 import { QueueTimingStrip } from './QueueTimingStrip';
 import { QueueFinancialBadge } from './QueueFinancialBadge';
@@ -32,8 +31,6 @@ export interface QueuePatientCardProps {
   onCheckIn?: (id: string) => void;
   onReturnToWaiting?: (id: string) => void;
   onPatientClick?: (patientId: string, appointmentId: string) => void;
-  onConfirmationToggle?: (id: string, currentStatus: ConfirmationStatus) => void;
-  canManageConfirmation?: boolean;
   isPending: boolean;
   actionTarget: string | null;
 }
@@ -49,8 +46,6 @@ export function QueuePatientCard({
   onCheckIn,
   onReturnToWaiting,
   onPatientClick,
-  onConfirmationToggle,
-  canManageConfirmation = true,
   isPending,
   actionTarget,
 }: QueuePatientCardProps) {
@@ -142,49 +137,6 @@ export function QueuePatientCard({
             >
               {appt.patientName}
             </button>
-
-            {/* Confirmation Toggle Badge */}
-            {canManageConfirmation ? (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onConfirmationToggle?.(appt.id, appt.confirmationStatus || 'Unconfirmed');
-                }}
-                className={cn(
-                  'text-[10px] font-bold px-2 py-0.5 rounded-full border transition-all cursor-pointer shadow-2xs',
-                  appt.confirmationStatus === 'Confirmed'
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
-                    : appt.confirmationStatus === 'Declined'
-                    ? 'bg-rose-50 text-rose-800 border-rose-300 hover:bg-rose-100'
-                    : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'
-                )}
-                title="اضغط لتغيير حالة التأكيد (مؤكد / اعتذر / غير مؤكد)"
-              >
-                {appt.confirmationStatus === 'Confirmed'
-                  ? 'مؤكد ✓'
-                  : appt.confirmationStatus === 'Declined'
-                  ? 'اعتذر'
-                  : 'غير مؤكد ?'}
-              </button>
-            ) : (
-              <span
-                className={cn(
-                  'text-[10px] font-bold px-2 py-0.5 rounded-full border shadow-2xs',
-                  appt.confirmationStatus === 'Confirmed'
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                    : appt.confirmationStatus === 'Declined'
-                    ? 'bg-rose-50 text-rose-800 border-rose-300'
-                    : 'bg-slate-100 text-slate-600 border-slate-200'
-                )}
-              >
-                {appt.confirmationStatus === 'Confirmed'
-                  ? 'مؤكد ✓'
-                  : appt.confirmationStatus === 'Declined'
-                  ? 'اعتذر'
-                  : 'غير مؤكد'}
-              </span>
-            )}
           </div>
 
           {/* Context Chips (Patient ID, Service, Doctor, Payment) */}

@@ -32,8 +32,6 @@ export function QueueSplitTicketCard({
   onCheckIn,
   onReturnToWaiting,
   onPatientClick,
-  onConfirmationToggle,
-  canManageConfirmation = true,
   isPending,
   actionTarget,
 }: QueuePatientCardProps) {
@@ -170,35 +168,6 @@ export function QueueSplitTicketCard({
                 netAmount={appt.netAmount}
                 paidAmount={appt.paidAmount}
               />
-
-              {canManageConfirmation ? (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onConfirmationToggle?.(appt.id, appt.confirmationStatus || 'Unconfirmed');
-                  }}
-                  className={cn(
-                    'text-[10px] font-bold px-2 py-0.5 rounded-full border transition-all cursor-pointer shadow-2xs',
-                    appt.confirmationStatus === 'Confirmed'
-                      ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
-                      : appt.confirmationStatus === 'Declined'
-                      ? 'bg-rose-50 text-rose-800 border-rose-300 hover:bg-rose-100'
-                      : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'
-                  )}
-                  title="تغيير حالة التأكيد"
-                >
-                  {appt.confirmationStatus === 'Confirmed'
-                    ? 'مؤكد ✓'
-                    : appt.confirmationStatus === 'Declined'
-                    ? 'اعتذر'
-                    : 'غير مؤكد'}
-                </button>
-              ) : (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-slate-100 text-slate-600 border-slate-200">
-                  {appt.confirmationStatus === 'Confirmed' ? 'مؤكد ✓' : 'غير مؤكد'}
-                </span>
-              )}
             </div>
           </div>
 
@@ -234,19 +203,40 @@ export function QueueSplitTicketCard({
 
         {/* Live Waiting Telemetry Sub-Bar */}
         <div className="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200/80 text-xs gap-2 flex-wrap sm:flex-nowrap">
-          <div className="flex items-center gap-2 flex-wrap text-[11px]">
+          <div className="flex items-center gap-2.5 flex-wrap text-[11px]">
+            {/* 1. Original Scheduled Slot */}
             <div className="flex items-center gap-1 text-slate-600">
               <Clock className="w-3 h-3 text-slate-400 shrink-0" />
               <span>{QUEUE_CONFIG.labels.originalScheduledSlot}:</span>
               <span className="font-mono font-bold text-slate-900">{timing.originalSlotFormatted}</span>
             </div>
+
+            {/* 2. Slot After Doctor Delay */}
+            <div
+              className="flex items-center gap-1 text-slate-600"
+              title={QUEUE_CONFIG.labels.slotAfterDelayTooltip}
+            >
+              <Clock className="w-3 h-3 text-amber-600 shrink-0" />
+              <span>{QUEUE_CONFIG.labels.slotAfterDelay}:</span>
+              <span className="font-mono font-bold text-slate-900">{timing.slot_after_delay}</span>
+              {(timing.doctorDelayMinutes ?? 0) > 0 && (
+                <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-amber-100 text-amber-900 border border-amber-300">
+                  {timing.doctorDelayLabel || `+${timing.doctorDelayMinutes} د`}
+                </span>
+              )}
+            </div>
+
+            {/* 3. Expected Actual Slot */}
             {!isInExamination && (
-              <div className="flex items-center gap-1 text-slate-600">
-                <Sparkles className="w-3 h-3 text-amber-500 shrink-0" />
-                <span>{QUEUE_CONFIG.labels.updatedAppointment}:</span>
+              <div
+                className="flex items-center gap-1 text-slate-600"
+                title={QUEUE_CONFIG.labels.expectedActualSlotTooltip}
+              >
+                <Sparkles className="w-3 h-3 text-blue-500 shrink-0" />
+                <span>{QUEUE_CONFIG.labels.expectedActualSlot}:</span>
                 <span className="font-mono font-bold text-slate-900">{timing.updatedSlotFormatted}</span>
                 {timing.delayMinutes > 0 ? (
-                  <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-amber-100 text-amber-900 border border-amber-300">
+                  <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-blue-100 text-blue-900 border border-blue-300">
                     {timing.delayLabel}
                   </span>
                 ) : (

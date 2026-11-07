@@ -32,8 +32,6 @@ export function QueueRowStripCard({
   onCheckIn,
   onReturnToWaiting,
   onPatientClick,
-  onConfirmationToggle,
-  canManageConfirmation = true,
   isPending,
   actionTarget,
 }: QueuePatientCardProps) {
@@ -126,7 +124,7 @@ export function QueueRowStripCard({
         </div>
       </div>
 
-      {/* ── Section 2: Context Badges (Service, Payment, Confirmation) ── */}
+      {/* ── Section 2: Context Badges (Service, Payment) ── */}
       <div className="flex flex-wrap lg:flex-col items-start gap-1.5 shrink-0 min-w-0 sm:min-w-[140px]">
         {appt.appointmentType && (
           <span className="text-[10px] text-slate-700 bg-slate-100/90 px-2 py-0.5 rounded font-medium border border-slate-200/80 truncate max-w-[160px]">
@@ -140,35 +138,6 @@ export function QueueRowStripCard({
             netAmount={appt.netAmount}
             paidAmount={appt.paidAmount}
           />
-
-          {canManageConfirmation ? (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onConfirmationToggle?.(appt.id, appt.confirmationStatus || 'Unconfirmed');
-              }}
-              className={cn(
-                'text-[10px] font-bold px-2 py-0.5 rounded-full border transition-all cursor-pointer shadow-2xs',
-                appt.confirmationStatus === 'Confirmed'
-                  ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
-                  : appt.confirmationStatus === 'Declined'
-                  ? 'bg-rose-50 text-rose-800 border-rose-300 hover:bg-rose-100'
-                  : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'
-              )}
-              title="اضغط لتغيير حالة التأكيد"
-            >
-              {appt.confirmationStatus === 'Confirmed'
-                ? 'مؤكد ✓'
-                : appt.confirmationStatus === 'Declined'
-                ? 'اعتذر'
-                : 'غير مؤكد'}
-            </button>
-          ) : (
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-slate-100 text-slate-600 border-slate-200">
-              {appt.confirmationStatus === 'Confirmed' ? 'مؤكد ✓' : 'غير مؤكد'}
-            </span>
-          )}
         </div>
       </div>
 
@@ -196,26 +165,40 @@ export function QueueRowStripCard({
           </span>
         </div>
 
-        {/* 2. Delay Badge (if delayed) or Status */}
-        {timing.delayMinutes > 0 ? (
-          <div className="flex flex-col items-center bg-rose-50 px-2 py-1 rounded-lg border border-rose-200 shadow-2xs min-w-[75px] sm:min-w-[85px]">
-            <span className="text-[9px] sm:text-[10px] text-rose-700 font-semibold flex items-center gap-1">
-              <AlertTriangle className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-rose-600 shrink-0" />
-              <span>{QUEUE_CONFIG.labels.delay}</span>
-            </span>
-            <span className="font-mono text-xs sm:text-sm font-black text-rose-950 mt-0.5">
-              {timing.delayLabel}
-            </span>
-          </div>
-        ) : null}
-
-        {/* 3. Updated / Projected Slot */}
-        <div className="flex flex-col items-center bg-amber-50/80 px-2 py-1 rounded-lg border border-amber-200 shadow-2xs min-w-[70px] sm:min-w-[80px]">
-          <span className="text-[9px] sm:text-[10px] text-amber-800 font-semibold flex items-center gap-1">
-            <Sparkles className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-amber-600 shrink-0" />
-            <span>{QUEUE_CONFIG.labels.updatedAppointment}</span>
+        {/* 2. Slot After Doctor Delay (الموعد بعد التأخير) */}
+        <div
+          className={cn(
+            'flex flex-col items-center px-2 py-1 rounded-lg border shadow-2xs min-w-[75px] sm:min-w-[85px]',
+            (timing.doctorDelayMinutes ?? 0) > 0
+              ? 'bg-amber-50/90 border-amber-200 text-amber-950'
+              : 'bg-white/90 border-slate-200/70'
+          )}
+          title={QUEUE_CONFIG.labels.slotAfterDelayTooltip}
+        >
+          <span className="text-[9px] sm:text-[10px] text-slate-600 font-semibold flex items-center gap-1">
+            <Clock className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-amber-600 shrink-0" />
+            <span>{QUEUE_CONFIG.labels.slotAfterDelay}</span>
           </span>
-          <span className="font-mono text-xs sm:text-sm font-black text-amber-950 mt-0.5">
+          <span className="font-mono text-xs sm:text-sm font-black text-slate-900 mt-0.5">
+            {timing.slot_after_delay}
+          </span>
+        </div>
+
+        {/* 3. Expected Actual Slot (الموعد الفعلي المتوقع) */}
+        <div
+          className={cn(
+            'flex flex-col items-center px-2 py-1 rounded-lg border shadow-2xs min-w-[75px] sm:min-w-[85px]',
+            timing.delayMinutes > 0
+              ? 'bg-blue-50/80 border-blue-200 text-blue-950'
+              : 'bg-white/90 border-slate-200/70'
+          )}
+          title={QUEUE_CONFIG.labels.expectedActualSlotTooltip}
+        >
+          <span className="text-[9px] sm:text-[10px] text-slate-600 font-semibold flex items-center gap-1">
+            <Sparkles className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-blue-600 shrink-0" />
+            <span>{QUEUE_CONFIG.labels.expectedActualSlot}</span>
+          </span>
+          <span className="font-mono text-xs sm:text-sm font-black text-slate-900 mt-0.5">
             {timing.updatedSlotFormatted}
           </span>
         </div>
