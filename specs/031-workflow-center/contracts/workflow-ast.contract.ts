@@ -1,0 +1,111 @@
+import { z } from 'zod';
+
+/**
+ * Supported workflow node types in the DAG.
+ */
+export const WorkflowNodeTypeSchema = z.enum([
+  'trigger',
+  'action',
+  'condition',
+  'delay',
+  'wait_for_webhook',
+  'transform',
+]);
+export type WorkflowNodeType = z.infer<typeof WorkflowNodeTypeSchema>;
+
+/**
+ * Trigger Node Data
+ */
+export const TriggerNodeDataSchema = z.object({
+  event: z.string().min(1),
+  filterRule: z.record(z.unknown()).optional(), // Optional JSONLogic filter on event payload
+});
+
+/**
+ * Action Node Data
+ */
+export const ActionNodeDataSchema = z.object({
+  actionId: z.string().min(1), // e.g., 'communications.send_whatsapp'
+  params: z.record(z.unknown()), // Dynamic parameter bindings or templates
+  retryConfig: z
+    .object({
+      maxRetries: z.number().int().min(0).max(5).default(3),
+      backoffDelayMs: z.number().int().min(100).default(1000),
+    })
+    .optional(),
+});
+
+/**
+ * Condition Node Data (Branching)
+ */
+export const ConditionNodeDataSchema = z.object({
+  rule: z.record(z.unknown()), // JSON-Logic expression (e.g. { "==": [{ "var": "user.branch" }, "Downtown"] })
+  trueLabel: z.string().default('True'),
+  falseLabel: z.string().default('False'),
+});
+
+/**
+ * Delay Node Data
+ */
+export const DelayNodeDataSchema = z.object({
+  delayMs: z.number().int().min(1000), // Delay in milliseconds
+  delayReason: z.string().optional(),
+});
+
+/**
+ * WaitForWebhook Node Data
+ */
+export const WaitForWebhookNodeDataSchema = z.object({
+  webhookSlug: z.string().min(1), // e.g., 'patient-intake-form'
+  timeoutSeconds: z.number().int().min(60).max(604800).default(172800), // Default 48h
+  correlationField: z.string().default('token'), // Field in webhook payload containing the correlation_key
+});
+
+/**
+ * Unified Node Definition Schema
+ */
+export const WorkflowNodeSchema = z.object({
+  id: z.string().min(1),
+  type: WorkflowNodeTypeSchema,
+  position: z.object({
+    x: z.number(),
+    y: z.number(),
+  }),
+  data: z.union([
+    TriggerNodeDataSchema,
+    ActionNodeDataSchema,
+    ConditionNodeDataSchema,
+    DelayNodeDataSchema,
+    WaitForWebhookNodeDataSchema,
+    z.record(z.unknown()),
+  ]),
+});
+export type WorkflowNode = z.infer<typeof WorkflowNodeSchema>;
+
+/**
+ * Graph Edge Schema
+ */
+export const WorkflowEdgeSchema = z.object({
+  id: z.string().min(1),
+  source: z.string().min(1),
+  target: z.string().min(1),
+  sourceHandle: z.string().nullable().optional(), // 'true' | 'false' for condition nodes
+  label: z.string().optional(),
+});
+export type WorkflowEdge = z.infer<typeof WorkflowEdgeSchema>;
+
+/**
+ * Complete Workflow Abstract Syntax Tree (AST) Definition
+ */
+export const WorkflowAstSchema = z.object({
+  nodes: z.array(WorkflowNodeSchema).min(1),
+  edges: z.array(WorkflowEdgeSchema),
+  metadata: z
+    .object({
+      author: z.string().optional(),
+      aiGenerated: z.boolean().default(false),
+      description: z.string().optional(),
+    })
+    .optional(),
+});
+export type WorkflowAst = z.infer<typeof WorkflowAstSchema>;
