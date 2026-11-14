@@ -188,14 +188,6 @@ export function ViewScheduleModal({
                                       padZero: true,
                                     })}
                                   </span>
-                                  {isDoctor && p.slotDurationMinutes && (
-                                    <Badge
-                                      variant="outline"
-                                      className="text-[10px] py-0 px-1 border-purple-200 text-purple-700 bg-purple-50"
-                                    >
-                                      {p.slotDurationMinutes}د
-                                    </Badge>
-                                  )}
                                 </div>
 
                                 {p.breaks && p.breaks.length > 0 && (

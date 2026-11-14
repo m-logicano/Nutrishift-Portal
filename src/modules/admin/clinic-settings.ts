@@ -8,6 +8,15 @@ import { CommissionRuleSchema } from './domain/accruals/accrual-types';
 import { CompositePackageSchema, DoctorCustomizationSchema } from '../catalog/domain/catalog.types';
 import { QUEUE_TIMING_BOUNDS } from '@/config/queue';
 
+export const CLINICAL_SERVICE_DEFAULT_DURATIONS: Record<string, number> = {
+  new_visit: 30,
+  vip_visit: 45,
+  '1st_revisit': 20,
+  '2nd_revisit': 20,
+  free_visit: 30,
+  'SRV-COUNSELING': 45,
+};
+
 export const PractitionerConfigSchema = z.object({
   id: z.string(),
   name: z.string(),
