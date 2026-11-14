@@ -1,0 +1,406 @@
+{
+  "name": "Nutrishift - Zite & Sheets to ERPNext Marley Health Sync (Online Care v2)",
+  "nodes": [
+    {
+      "id": "node-zite-webhook",
+      "name": "Zite_Registration_Webhook",
+      "parameters": {
+        "httpMethod": "POST",
+        "options": {},
+        "path": "nutrishift-zite-registration",
+        "responseMode": "onReceived"
+      },
+      "position": [100, 200],
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "webhookId": "nutrishift-zite-reg-webhook-id"
+    },
+    {
+      "id": "node-normalize-zite",
+      "name": "Normalize_Zite_Data",
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst body = item.body || item;\n\nfunction cleanPhone(p) {\n  if (!p) return '';\n  let c = String(p).replace(/[^0-9+]/g, '');\n  const hasPlus = c.startsWith('+');\n  c = c.replace(/[^0-9]/g, '');\n  if (hasPlus && c.length >= 10) return '+' + c;\n  if (c.startsWith('00')) c = c.substring(2);\n  if (c.startsWith('01') && c.length === 11) return '+2' + c;\n  if (c.startsWith('05') && c.length === 10) return '+966' + c.substring(1);\n  if (c.startsWith('20') && c.length >= 12) return '+' + c;\n  if (c.startsWith('966') && c.length >= 12) return '+' + c;\n  return '+' + c;\n}\n\nconst fullName = body.name || body.fullName || body.full_name || 'Zite Visitor';\nconst phone = cleanPhone(body.phone || body.mobile || body.telephone);\nconst email = body.email || '';\nconst slug = body.slug || body.code || '';\nconst gender = (body.gender === 'أنثى' || String(body.gender).toLowerCase() === 'female') ? 'Female' : 'Male';\nconst age = body.age || null;\nconst job = body.job || '';\nconst notes = body.notes || '';\n\nreturn [{\n  json: {\n    raw: body,\n    fullName,\n    phone,\n    email,\n    slug,\n    gender,\n    age,\n    job,\n    notes,\n    source: 'Zite App'\n  }\n}];",
+        "language": "javascript"
+      },
+      "position": [320, 200],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "id": "node-check-lead",
+      "name": "Find_Existing_Lead",
+      "parameters": {
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "token 677bc40b7084351:f61a83f583656b8" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "method": "GET",
+        "options": {},
+        "sendHeaders": true,
+        "url": "=https://erpn.nutri-shift.com/api/resource/Lead?filters=[[\"mobile_no\",\"=\",\"{{$json.phone}}\"]]&fields=[\"name\",\"lead_name\",\"status\"]"
+      },
+      "position": [540, 200],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
+    },
+    {
+      "id": "node-lead-if-exists",
+      "name": "Lead_Exists",
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "operation": "isNotEmpty",
+              "value1": "={{ $json.data && $json.data.length > 0 ? $json.data[0].name : '' }}"
+            }
+          ]
+        }
+      },
+      "position": [760, 200],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2
+    },
+    {
+      "id": "node-update-lead-zite",
+      "name": "Update_Existing_Lead",
+      "parameters": {
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "token 677bc40b7084351:f61a83f583656b8" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "jsonBody": "={\n  \"custom_message\": \"Registered on Zite App | Slug: {{ $('Normalize_Zite_Data').item.json.slug }} | Notes: {{ $('Normalize_Zite_Data').item.json.notes }}\"\n}",
+        "method": "PUT",
+        "options": {},
+        "sendBody": true,
+        "sendHeaders": true,
+        "specifyBody": "json",
+        "url": "=https://erpn.nutri-shift.com/api/resource/Lead/{{ $('Find_Existing_Lead').item.json.data[0].name }}"
+      },
+      "position": [1000, 100],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
+    },
+    {
+      "id": "node-create-lead-zite",
+      "name": "Create_New_Lead",
+      "parameters": {
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "token 677bc40b7084351:f61a83f583656b8" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "jsonBody": "={\n  \"lead_name\": \"{{ $('Normalize_Zite_Data').item.json.fullName }}\",\n  \"mobile_no\": \"{{ $('Normalize_Zite_Data').item.json.phone }}\",\n  \"email_id\": \"{{ $('Normalize_Zite_Data').item.json.email }}\",\n  \"gender\": \"{{ $('Normalize_Zite_Data').item.json.gender }}\",\n  \"source\": \"Zite App\",\n  \"status\": \"Lead\",\n  \"custom_message\": \"New Lead from Zite App | Standing Slug: {{ $('Normalize_Zite_Data').item.json.slug }}\"\n}",
+        "method": "POST",
+        "options": {},
+        "sendBody": true,
+        "sendHeaders": true,
+        "specifyBody": "json",
+        "url": "https://erpn.nutri-shift.com/api/resource/Lead"
+      },
+      "position": [1000, 300],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
+    },
+    {
+      "id": "node-sheet-intake-webhook",
+      "name": "Assessment_Sheet_Webhook_Poller",
+      "parameters": {
+        "httpMethod": "POST",
+        "options": {},
+        "path": "nutrishift-assessment-intake",
+        "responseMode": "onReceived"
+      },
+      "position": [100, 650],
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "webhookId": "nutrishift-sheet-intake-webhook-id"
+    },
+    {
+      "id": "node-normalize-sheet",
+      "name": "Normalize_Assessment_Data",
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst item = $input.first().json;\nconst body = item.body || item;\n\nfunction cleanPhone(p) {\n  if (!p) return { e164: '', rawLocal: '' };\n  let c = String(p).replace(/[^0-9+]/g, '');\n  const hasPlus = c.startsWith('+');\n  c = c.replace(/[^0-9]/g, '');\n  let e164 = '+' + c;\n  let rawLocal = c;\n  if (c.startsWith('00')) c = c.substring(2);\n  if (c.startsWith('01') && c.length === 11) {\n    e164 = '+2' + c;\n    rawLocal = c;\n  } else if (c.startsWith('05') && c.length === 10) {\n    e164 = '+966' + c.substring(1);\n    rawLocal = c;\n  } else if (c.startsWith('201') && c.length === 12) {\n    e164 = '+' + c;\n    rawLocal = '0' + c.substring(2);\n  } else if (c.startsWith('9665') && c.length === 12) {\n    e164 = '+' + c;\n    rawLocal = '0' + c.substring(3);\n  }\n  return { e164, rawLocal };\n}\n\nconst fullName = body['الاسم'] || body.name || body.fullName || 'Client';\nconst phoneObj = cleanPhone(body['رقم الهاتف'] || body.phone || body.mobile);\nconst phone = phoneObj.e164;\nconst rawLocalPhone = phoneObj.rawLocal;\nconst email = body['البريد الإلكتروني'] || body.email || '';\nconst age = body['السن'] || body.age || null;\nconst gender = (body['الجنس'] === 'أنثى' || String(body.gender).toLowerCase() === 'female') ? 'Female' : 'Male';\nconst maritalStatus = body['الحالة الاجتماعية'] || body.marital_status || 'Single';\nconst job = body['الوظيفة'] || body.job || '';\nconst weight = body['وزنك الحالي (كجم)'] || body.weight || '';\nconst height = body['طولك الحالي'] || body.height || '';\nconst medicalHistory = body['تاريخ مرضي'] || body.medical_history || '';\nconst allergies = body['حساسية طعام'] || body.allergies || '';\nconst rowId = body.row_id || body.rowIndex || '';\nconst submissionDate = body.submission_date || body.Timestamp || new Date().toISOString().slice(0, 10);\n\n// Deterministic Idempotency Key (MD5)\nconst dedupHash = crypto.createHash('md5').update(phone + email + submissionDate).digest('hex');\n\nconst nameParts = fullName.trim().split(/\\s+/);\nconst firstName = nameParts[0] || 'Client';\nconst lastName = nameParts.slice(1).join(' ') || '.';\n\nreturn [{\n  json: {\n    raw: body,\n    fullName,\n    firstName,\n    lastName,\n    phone,\n    rawLocalPhone,\n    email,\n    age,\n    gender,\n    maritalStatus,\n    job,\n    weight,\n    height,\n    medicalHistory,\n    allergies,\n    rowId,\n    submissionDate,\n    dedupHash\n  }\n}];",
+        "language": "javascript"
+      },
+      "position": [320, 650],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "continueOnFail": true,
+      "id": "node-mark-lead-interested",
+      "name": "Mark_Lead_Interested",
+      "parameters": {
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "token 677bc40b7084351:f61a83f583656b8" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "jsonBody": "={\n  \"status\": \"Interested\",\n  \"custom_message\": \"Assessment Completed on Google Sheet\"\n}",
+        "method": "PUT",
+        "options": {},
+        "sendBody": true,
+        "sendHeaders": true,
+        "specifyBody": "json",
+        "url": "=https://erpn.nutri-shift.com/api/resource/Lead?filters=[[\"mobile_no\",\"in\",[\"{{$json.phone}}\",\"{{$json.rawLocalPhone}}\"]]]"
+      },
+      "position": [540, 650],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
+    },
+    {
+      "id": "node-find-existing-patient",
+      "name": "Find_Existing_Patient",
+      "parameters": {
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "token 677bc40b7084351:f61a83f583656b8" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "method": "GET",
+        "options": {},
+        "sendHeaders": true,
+        "url": "=https://erpn.nutri-shift.com/api/resource/Patient?filters=[[\"mobile\",\"in\",[\"{{ $('Normalize_Assessment_Data').item.json.phone }}\",\"{{ $('Normalize_Assessment_Data').item.json.rawLocalPhone }}\"]]]&fields=[\"name\",\"patient_name\",\"customer\",\"mobile\",\"email\"]"
+      },
+      "position": [760, 650],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
+    },
+    {
+      "id": "node-patient-if-exists",
+      "name": "Patient_Exists",
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "operation": "isNotEmpty",
+              "value1": "={{ $json.data && $json.data.length > 0 ? $json.data[0].name : '' }}"
+            }
+          ]
+        }
+      },
+      "position": [980, 650],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2
+    },
+    {
+      "id": "node-update-existing-patient",
+      "name": "Update_Existing_Patient_Medical_Data",
+      "parameters": {
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "token 677bc40b7084351:f61a83f583656b8" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "jsonBody": "={\n  \"medical_history\": \"{{ $('Normalize_Assessment_Data').item.json.medicalHistory }}\",\n  \"allergies\": \"{{ $('Normalize_Assessment_Data').item.json.allergies }}\",\n  \"occupation\": \"{{ $('Normalize_Assessment_Data').item.json.job }}\"\n}",
+        "method": "PUT",
+        "options": {},
+        "sendBody": true,
+        "sendHeaders": true,
+        "specifyBody": "json",
+        "url": "=https://erpn.nutri-shift.com/api/resource/Patient/{{ $json.data[0].name }}"
+      },
+      "position": [1200, 550],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
+    },
+    {
+      "id": "node-find-existing-customer",
+      "name": "Find_Existing_Customer",
+      "parameters": {
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "token 677bc40b7084351:f61a83f583656b8" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "method": "GET",
+        "options": {},
+        "sendHeaders": true,
+        "url": "=https://erpn.nutri-shift.com/api/resource/Customer?filters=[[\"mobile_no\",\"in\",[\"{{ $('Normalize_Assessment_Data').item.json.phone }}\",\"{{ $('Normalize_Assessment_Data').item.json.rawLocalPhone }}\"]]]&fields=[\"name\",\"customer_name\"]"
+      },
+      "position": [1200, 750],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
+    },
+    {
+      "id": "node-create-marley-patient",
+      "name": "Create_Marley_Patient",
+      "parameters": {
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "token 677bc40b7084351:f61a83f583656b8" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "jsonBody": "={{\n  JSON.stringify(Object.assign({\n    first_name: $('Normalize_Assessment_Data').item.json.firstName,\n    last_name: $('Normalize_Assessment_Data').item.json.lastName,\n    sex: $('Normalize_Assessment_Data').item.json.gender,\n    mobile: $('Normalize_Assessment_Data').item.json.phone,\n    email: $('Normalize_Assessment_Data').item.json.email,\n    occupation: $('Normalize_Assessment_Data').item.json.job,\n    medical_history: $('Normalize_Assessment_Data').item.json.medicalHistory,\n    allergies: $('Normalize_Assessment_Data').item.json.allergies,\n    status: 'Active',\n    workflow_state: 'New',\n    custom_intake_hash: $('Normalize_Assessment_Data').item.json.dedupHash\n  },\n  ($('Find_Existing_Customer').item.json.data && $('Find_Existing_Customer').item.json.data.length > 0)\n    ? { customer: $('Find_Existing_Customer').item.json.data[0].name }\n    : {}\n  ))\n}}",
+        "method": "POST",
+        "options": {},
+        "sendBody": true,
+        "sendHeaders": true,
+        "specifyBody": "json",
+        "url": "https://erpn.nutri-shift.com/api/resource/Patient"
+      },
+      "position": [1420, 750],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
+    },
+    {
+      "id": "node-consolidate-patient",
+      "name": "Consolidate_Patient_Info",
+      "parameters": {
+        "jsCode": "const assessment = $('Normalize_Assessment_Data').first().json;\nlet patientId = '';\nlet customerId = '';\n\nif ($('Patient_Exists').first().json.data && $('Patient_Exists').first().json.data.length > 0) {\n  const existing = $('Patient_Exists').first().json.data[0];\n  patientId = existing.name;\n  customerId = existing.customer || '';\n} else {\n  const created = $('Create_Marley_Patient').first().json.data;\n  patientId = created.name;\n  customerId = created.customer || '';\n}\n\nreturn [{\n  json: {\n    ...assessment,\n    patientId,\n    customerId\n  }\n}];",
+        "language": "javascript"
+      },
+      "position": [1660, 650],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2
+    },
+    {
+      "continueOnFail": true,
+      "id": "node-create-clinical-note",
+      "name": "Create_Intake_Clinical_Note",
+      "parameters": {
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "token 677bc40b7084351:f61a83f583656b8" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "jsonBody": "={\n  \"patient\": \"{{ $json.patientId }}\",\n  \"note\": \"<h3>Online Nutrition Intake Summary</h3><p><b>Client:</b> {{ $json.fullName }} ({{ $json.phone }})</p><p><b>Age:</b> {{ $json.age }} | <b>Gender:</b> {{ $json.gender }} | <b>Job:</b> {{ $json.job }}</p><p><b>Weight:</b> {{ $json.weight }} kg | <b>Height:</b> {{ $json.height }} cm</p><p><b>Medical History:</b> {{ $json.medicalHistory || 'None' }}</p><p><b>Allergies:</b> {{ $json.allergies || 'None' }}</p><p><b>Intake Hash:</b> {{ $json.dedupHash }}</p>\"\n}",
+        "method": "POST",
+        "options": {},
+        "sendBody": true,
+        "sendHeaders": true,
+        "specifyBody": "json",
+        "url": "https://erpn.nutri-shift.com/api/resource/Clinical Note"
+      },
+      "position": [1900, 650],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
+    },
+    {
+      "continueOnFail": true,
+      "credentials": {
+        "googleApi": {
+          "id": "1XW1p4CW3GEXJgiB",
+          "name": "Nutrishift Google Service Account"
+        }
+      },
+      "id": "node-update-google-sheet",
+      "name": "Write_Back_to_Google_Sheet",
+      "parameters": {
+        "authentication": "serviceAccount",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [ "رقم الهاتف" ],
+          "value": {
+            "Customer_ID": "={{ $('Consolidate_Patient_Info').item.json.customerId }}",
+            "Patient_ID": "={{ $('Consolidate_Patient_Info').item.json.patientId }}",
+            "Sync_Status": "Synced to Marley Health (Auto-Assigned)"
+          }
+        },
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1PRtu_5i8QVqByD38crfqIuUdEbj1KSgnmWwCV78PQe4"
+        },
+        "operation": "update",
+        "options": {},
+        "sheetName": {
+          "__rl": true,
+          "cachedResultName": "Sheet1",
+          "mode": "list",
+          "value": "gid=0"
+        }
+      },
+      "position": [2150, 650],
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4
+    },
+    {
+      "continueOnFail": true,
+      "id": "node-mark-lead-converted",
+      "name": "Mark_Lead_Converted",
+      "parameters": {
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "token 677bc40b7084351:f61a83f583656b8" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "jsonBody": "={\n  \"status\": \"Converted\",\n  \"custom_message\": \"Converted to Marley Patient: {{ $('Consolidate_Patient_Info').item.json.patientId }}\"\n}",
+        "method": "PUT",
+        "options": {},
+        "sendBody": true,
+        "sendHeaders": true,
+        "specifyBody": "json",
+        "url": "=https://erpn.nutri-shift.com/api/resource/Lead?filters=[[\"mobile_no\",\"in\",[\"{{ $('Normalize_Assessment_Data').item.json.phone }}\",\"{{ $('Normalize_Assessment_Data').item.json.rawLocalPhone }}\"]]]"
+      },
+      "position": [2400, 650],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
+    }
+  ],
+  "connections": {
+    "Zite_Registration_Webhook": {
+      "main": [[{ "node": "Normalize_Zite_Data", "type": "main", "index": 0 }]]
+    },
+    "Normalize_Zite_Data": {
+      "main": [[{ "node": "Find_Existing_Lead", "type": "main", "index": 0 }]]
+    },
+    "Find_Existing_Lead": {
+      "main": [[{ "node": "Lead_Exists", "type": "main", "index": 0 }]]
+    },
+    "Lead_Exists": {
+      "main": [
+        [{ "node": "Update_Existing_Lead", "type": "main", "index": 0 }],
+        [{ "node": "Create_New_Lead", "type": "main", "index": 0 }]
+      ]
+    },
+    "Assessment_Sheet_Webhook_Poller": {
+      "main": [[{ "node": "Normalize_Assessment_Data", "type": "main", "index": 0 }]]
+    },
+    "Normalize_Assessment_Data": {
+      "main": [[{ "node": "Mark_Lead_Interested", "type": "main", "index": 0 }]]
+    },
+    "Mark_Lead_Interested": {
+      "main": [[{ "node": "Find_Existing_Patient", "type": "main", "index": 0 }]]
+    },
+    "Find_Existing_Patient": {
+      "main": [[{ "node": "Patient_Exists", "type": "main", "index": 0 }]]
+    },
+    "Patient_Exists": {
+      "main": [
+        [{ "node": "Update_Existing_Patient_Medical_Data", "type": "main", "index": 0 }],
+        [{ "node": "Find_Existing_Customer", "type": "main", "index": 0 }]
+      ]
+    },
+    "Update_Existing_Patient_Medical_Data": {
+      "main": [[{ "node": "Consolidate_Patient_Info", "type": "main", "index": 0 }]]
+    },
+    "Find_Existing_Customer": {
+      "main": [[{ "node": "Create_Marley_Patient", "type": "main", "index": 0 }]]
+    },
+    "Create_Marley_Patient": {
+      "main": [[{ "node": "Consolidate_Patient_Info", "type": "main", "index": 0 }]]
+    },
+    "Consolidate_Patient_Info": {
+      "main": [[{ "node": "Create_Intake_Clinical_Note", "type": "main", "index": 0 }]]
+    },
+    "Create_Intake_Clinical_Note": {
+      "main": [[{ "node": "Write_Back_to_Google_Sheet", "type": "main", "index": 0 }]]
+    },
+    "Write_Back_to_Google_Sheet": {
+      "main": [[{ "node": "Mark_Lead_Converted", "type": "main", "index": 0 }]]
+    }
+  }
+}

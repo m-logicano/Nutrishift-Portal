@@ -1,3 +1,5 @@
+import { convertArabicIndicNumerals } from '@/modules/patients/domain/phone-normalizer';
+
 export interface CountryPhoneConfig {
   dialCode: string;
   mask: string;
@@ -55,7 +57,8 @@ export function cleanPhoneNumber(
   dialCode?: string,
   countryCode?: string
 ): string {
-  let val = (rawPhone || '').replace(/\D/g, '');
+  const converted = convertArabicIndicNumerals(rawPhone || '');
+  let val = converted.replace(/\D/g, '');
   if (!val) return '';
 
   const iso = countryCode?.toLowerCase() || '';
