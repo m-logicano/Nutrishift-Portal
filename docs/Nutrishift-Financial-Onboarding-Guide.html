@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<title>Nutrishift Clinic Portal - Financial Architecture & Accounting Onboarding Guide</title>
+<style>
+  @page {
+    size: A4;
+    margin: 18mm 16mm 18mm 16mm;
+  }
+  @page :left {
+    @bottom-left {
+      content: "Nutrishift Clinic Portal - Financial SOP & Onboarding Guide";
+      font-size: 8pt;
+      color: #718096;
+    }
+    @bottom-right {
+      content: counter(page);
+      font-size: 8pt;
+      color: #718096;
+    }
+  }
+  @page :right {
+    @bottom-left {
+      content: "Nutrishift Clinic Portal - Financial SOP & Onboarding Guide";
+      font-size: 8pt;
+      color: #718096;
+    }
+    @bottom-right {
+      content: counter(page);
+      font-size: 8pt;
+      color: #718096;
+    }
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans Arabic", "Segoe UI Arabic", Tahoma, sans-serif;
+    color: #1a202c;
+    line-height: 1.55;
+    font-size: 10pt;
+    margin: 0;
+    padding: 0;
+    background-color: #ffffff;
+  }
+
+  /* Header & Branding */
+  .cover-banner {
+    border-bottom: 3px solid #0d9488;
+    padding-bottom: 16px;
+    margin-bottom: 24px;
+  }
+  .clinic-badge {
+    display: inline-block;
+    background: #0f766e;
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 8.5pt;
+    padding: 4px 10px;
+    border-radius: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 8px;
+  }
+  h1 {
+    font-size: 20pt;
+    font-weight: 800;
+    color: #0f172a;
+    margin: 6px 0 8px 0;
+    line-height: 1.25;
+  }
+  .subtitle {
+    font-size: 11pt;
+    color: #475569;
+    margin: 0 0 12px 0;
+    font-weight: 500;
+  }
+  .doc-metadata {
+    font-size: 8.5pt;
+    color: #64748b;
+    display: flex;
+    gap: 20px;
+    border-top: 1px solid #e2e8f0;
+    padding-top: 8px;
+  }
+
+  /* Typography */
+  h2 {
+    font-size: 13pt;
+    font-weight: 700;
+    color: #0f766e;
+    border-bottom: 1.5px solid #ccfbf1;
+    padding-bottom: 4px;
+    margin-top: 24px;
+    margin-bottom: 12px;
+    page-break-after: avoid;
+  }
+  h3 {
+    font-size: 11pt;
+    font-weight: 700;
+    color: #1e293b;
+    margin-top: 16px;
+    margin-bottom: 6px;
+    page-break-after: avoid;
+  }
+  p {
+    margin: 0 0 8px 0;
+  }
+  ul, ol {
+    margin: 0 0 10px 0;
+    padding-left: 20px;
+  }
+  li {
+    margin-bottom: 4px;
+  }
+
+  /* Tables */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0 16px 0;
+    font-size: 9pt;
+    page-break-inside: avoid;
+  }
+  th {
+    background: #f1f5f9;
+    color: #0f172a;
+    font-weight: 600;
+    text-align: left;
+    padding: 8px 10px;
+    border: 1px solid #cbd5e1;
+  }
+  td {
+    padding: 7px 10px;
+    border: 1px solid #e2e8f0;
+    vertical-align: top;
+  }
+  tr:nth-child(even) td {
+    background-color: #f8fafc;
+  }
+
+  /* Callout & Alert Boxes */
+  .callout {
+    border-radius: 6px;
+    padding: 10px 14px;
+    margin: 12px 0;
+    font-size: 9pt;
+    page-break-inside: avoid;
+  }
+  .callout-info {
+    background-color: #f0fdf4;
+    border-left: 4px solid #16a34a;
+    color: #14532d;
+  }
+  .callout-warning {
+    background-color: #fffbeb;
+    border-left: 4px solid #f59e0b;
+    color: #78350f;
+  }
+  .callout-danger {
+    background-color: #fef2f2;
+    border-left: 4px solid #dc2626;
+    color: #7f1d1d;
+  }
+  .callout-title {
+    font-weight: 700;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* Code & Formulas */
+  code {
+    font-family: Consolas, Monaco, "Courier New", monospace;
+    background: #f1f5f9;
+    color: #0f172a;
+    padding: 2px 5px;
+    border-radius: 3px;
+    font-size: 8.5pt;
+  }
+  .formula-box {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 10px 14px;
+    margin: 10px 0;
+    font-family: Consolas, monospace;
+    font-size: 9pt;
+    color: #0f172a;
+    page-break-inside: avoid;
+  }
+
+  /* Flow Diagram Cards */
+  .diagram-container {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 14px 0;
+    page-break-inside: avoid;
+  }
+  .diagram-node {
+    flex: 1;
+    background: #f8fafc;
+    border: 1.5px solid #0d9488;
+    border-radius: 6px;
+    padding: 8px 10px;
+    text-align: center;
+    font-size: 8.5pt;
+    font-weight: 600;
+    color: #0f766e;
+  }
+  .diagram-arrow {
+    display: flex;
+    align-items: center;
+    color: #94a3b8;
+    font-weight: bold;
+    font-size: 11pt;
+  }
+
+  .page-break {
+    page-break-before: always;
+  }
+  .no-break {
+    page-break-inside: avoid;
+  }
+  .ar-term {
+    direction: rtl;
+    display: inline-block;
+    color: #047857;
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+
+<div class="cover-banner">
+  <div class="clinic-badge">Nutrishift Clinic Healthcare Portal</div>
+  <h1>Financial Structure & Accounting Onboarding Guide</h1>
+  <div class="subtitle">Complete Standard Operating Procedures (SOP) for Persona 4: Clinic Owner, Accountant & Medical Director (<span class="ar-term">الإدارة والرقابة المالية</span>)</div>
+  <div class="doc-metadata">
+    <div><strong>Target Systems:</strong> Nutrishift Portal & ERPNext Healthcare (HMS)</div>
+    <div><strong>Author:</strong> Lead Clinical Systems Architect</div>
+    <div><strong>Document Version:</strong> 2.4.0 (Production Release)</div>
+    <div><strong>Date:</strong> November 2026</div>
+  </div>
+</div>
+
+<h2>1. Executive Summary & Architecture Overview</h2>
+<p>
+The <strong>Nutrishift Financial & Invoicing Engine</strong> bridges the operational front-desk workflows of an outpatient clinic with the double-entry accounting standards of <strong>ERPNext</strong>.
+It eliminates revenue leakage, enforces cash-basis commission recognition, protects against duplicate payments via distributed Redis locking, and enables seamless end-of-shift cash drawer reconciliations.
+</p>
+
+<div class="diagram-container">
+  <div class="diagram-node">1. Booking / Check-In<br><small>Reception or Online</small></div>
+  <div class="diagram-arrow">➔</div>
+  <div class="diagram-node">2. Sales Invoice<br><small>ERPNext (docstatus=1)</small></div>
+  <div class="diagram-arrow">➔</div>
+  <div class="diagram-node">3. Payment Entry<br><small>Cash, POS, InstaPay</small></div>
+  <div class="diagram-arrow">➔</div>
+  <div class="diagram-node">4. Shift Closeout<br><small>Drawer Balancing</small></div>
+  <div class="diagram-arrow">➔</div>
+  <div class="diagram-node">5. Doctor Accrual<br><small>Cash-Realized Split</small></div>
+</div>
+
+<div class="callout callout-info">
+  <div class="callout-title">✓ Core Financial Guarantees</div>
+  <ul>
+    <li><strong>Double-Entry Ledger Integrity:</strong> Every transaction creates submitted, immutable records (<code>docstatus = 1</code>) in ERPNext. No invoice is ever silently deleted or altered.</li>
+    <li><strong>Cash-Realized Commissioning:</strong> Doctors only accrue fees from <em>realized, collected patient payments</em>. The clinic takes zero bad-debt risk.</li>
+    <li><strong>Automatic Refund Deductions:</strong> Return invoices (credit notes) reverse accounts receivable and automatically debit the doctor's accrued earnings.</li>
+    <li><strong>Shift-Level Cash Balancing:</strong> Morning and evening shifts must reconcile counted physical cash against system receipts with logged over/short variances.</li>
+  </ul>
+</div>
+
+<h2>2. Persona 4: Clinic Owner, Accountant & Medical Director</h2>
+<p>In the Nutrishift ecosystem, management and financial control are structured into two distinct operational scopes:</p>
+
+<table>
+  <thead>
+    <tr>
+      <th style="width: 25%;">Role</th>
+      <th style="width: 35%;">Strategic Objectives</th>
+      <th style="width: 40%;">Primary Portal Interfaces</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Clinic Owner & Medical Director</strong><br><span class="ar-term">المدير الطبي وصاحب المنشأة</span></td>
+      <td>
+        • Maintain clinic retained operating margin (&ge; 35&ndash;45%)<br>
+        • Approve doctor commission schemes & service overrides<br>
+        • Configure bundled package offerings & session quotas<br>
+        • Govern staff permissions via the Privileges Matrix
+      </td>
+      <td>
+        • <code>/admin/financial/accruals</code> (Contracts & P&amp;L margin)<br>
+        • <code>/admin/catalog/packages</code> (Treatment bundles)<br>
+        • <code>/admin/catalog/practitioners</code> (Fee & duration overrides)<br>
+        • <code>/admin/settings/privileges</code> (Dynamic RBAC)
+      </td>
+    </tr>
+    <tr>
+      <td><strong>Clinic Accountant & Controller</strong><br><span class="ar-term">المحاسب المالي والمراجع</span></td>
+      <td>
+        • Reconcile daily cash drawer closeouts & log variances<br>
+        • Audit sales invoices vs. payment receipts side-by-side<br>
+        • Audit doctor accruals and disburse supplier payments<br>
+        • Track corporate insurance co-pays and claim settlements
+      </td>
+      <td>
+        • <code>/admin/financial/closeout</code> (Drawer balancing)<br>
+        • <code>/admin/financial/invoices</code> (Sales ledger)<br>
+        • <code>/admin/financial/payments</code> (Receipts ledger)<br>
+        • <code>/admin/financial/refunds</code> (Credit notes ledger)
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="page-break"></div>
+
+<h2>3. Chart of Accounts & Dynamic ERPNext Mapping</h2>
+<p>
+Transactions are dynamically mapped to your clinic's Chart of Accounts via the <code>CompanyAccountingGateway</code>, supporting multi-company environments without hardcoded accounts:
+</p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Operational Event</th>
+      <th>Debit Account (من حـ/)</th>
+      <th>Credit Account (إلى حـ/)</th>
+      <th>ERPNext DocType</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Service Invoicing</strong> (Appointment/Package)</td>
+      <td><code>1310 - Debtors</code> (العملاء / ذمم المرضى)</td>
+      <td><code>4115 - In-Clinic Consultation Fees</code></td>
+      <td><code>Sales Invoice</code></td>
+    </tr>
+    <tr>
+      <td><strong>Cash Collection</strong> (Front-Desk Drawer)</td>
+      <td><code>1110 - Main Cash Drawer</code> (الخزينة النقدية)</td>
+      <td><code>1310 - Debtors</code> (العملاء / المرضى)</td>
+      <td><code>Payment Entry (Receive)</code></td>
+    </tr>
+    <tr>
+      <td><strong>Card / POS / InstaPay / Transfer</strong></td>
+      <td><code>1120 - Bank Operating Account</code> (البنك)</td>
+      <td><code>1310 - Debtors</code> (العملاء / المرضى)</td>
+      <td><code>Payment Entry (Receive)</code></td>
+    </tr>
+    <tr>
+      <td><strong>Refund / Cancellation</strong> (Credit Note)</td>
+      <td><code>4115 - Consultation Fees</code> (مردودات إيراد)</td>
+      <td><code>1110</code> / <code>1120</code> (الخزينة أو البنك)</td>
+      <td><code>Sales Invoice (is_return=1)</code></td>
+    </tr>
+    <tr>
+      <td><strong>Doctor Commission Accrual</strong></td>
+      <td><code>5120 - Doctor Professional Fee Splits</code></td>
+      <td><code>2115 - Doctor Accrued Fees Payable</code></td>
+      <td>Virtual Calculation Engine</td>
+    </tr>
+    <tr>
+      <td><strong>Doctor Settlement Payout</strong></td>
+      <td><code>2115 - Doctor Accrued Fees Payable</code></td>
+      <td><code>1120 - Bank</code> or <code>1110 - Cash Drawer</code></td>
+      <td><code>Payment Entry (Pay to Supplier)</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>4. Standard Operating Procedures (SOP)</h2>
+
+<h3>SOP 1: Front-Desk Payment Collection & Cashiering (<span class="ar-term">تحصيل رسوم الكشوفات</span>)</h3>
+<ol>
+  <li><strong>Opening the Payment Dialog:</strong> Receptionist clicks <strong>"تحصيل سريع / سداد"</strong> or opens <code>PatientQuickCardModal</code> from the appointment table or live queue.</li>
+  <li><strong>Selecting Payment Mode:</strong> Choose from <code>Cash</code>, <code>Card</code>, <code>InstaPay</code>, <code>Vodafone Cash</code>, <code>Bank Transfer</code>, <code>Insurance</code>, or <code>Package</code>.</li>
+  <li><strong>Entering Reference:</strong> For digital or POS transactions, input the authorization number or transaction reference.</li>
+  <li><strong>Submitting Collection:</strong> The system invokes <code>collectAppointmentPaymentAction</code>:
+    <ul>
+      <li>Acquires an atomic Redis lock (<code>payment:appointment:{id}:{amount}</code>) for 15 seconds to prevent accidental double-clicks.</li>
+      <li>If no <code>Sales Invoice</code> exists, creates a submitted invoice (<code>docstatus = 1</code>) with the dynamic income account.</li>
+      <li>Creates a submitted <code>Payment Entry</code> linked to the invoice (<code>allocated_amount: paidAmount</code>).</li>
+      <li>Updates the appointment document with <code>invoiced = 1</code> and <code>ref_sales_invoice</code>.</li>
+    </ul>
+  </li>
+  <li><strong>Receipt Dispatch:</strong> Immediately launch continuous <strong>80mm thermal receipt printing</strong> or trigger automated instant <strong>WhatsApp receipt delivery</strong> to the patient's phone.</li>
+</ol>
+
+<h3>SOP 2: Retroactive Invoicing of Reserved / Unpaid Visits (<span class="ar-term">فوترة المواعيد السابقة</span>)</h3>
+<p>
+Appointments booked online or marked as "Pay at Clinic" start without an immediate <code>Sales Invoice</code>.
+</p>
+<ul>
+  <li><strong>Single Invoicing:</strong> In <code>/admin/financial/invoices</code>, locate unbilled appointments and click <strong>"إصدار فاتورة"</strong>.</li>
+  <li><strong>Batch Invoicing:</strong> At month-end, the accountant triggers <strong>"فوترة المواعيد غير المسجلة مجمعاً"</strong> (<code>batchInvoiceUnbilledAppointmentsAction</code>). This audits all completed appointments where <code>invoiced = 0</code> and generates submitted sales invoices in ERPNext automatically.</li>
+</ul>
+
+<div class="page-break"></div>
+
+<h3>SOP 3: Refunds, Cancellations & Credit Notes (<span class="ar-term">إصدار المرتجعات والإشعارات الدائنة</span>)</h3>
+<div class="callout callout-danger">
+  <div class="callout-title">⚠️ Non-Negotiable Accounting Rule</div>
+  Never delete or manually update an existing invoice in ERPNext. Doing so breaches accounting compliance, invalidates invoice sequences, and prevents traceability.
+</div>
+<ol>
+  <li>Navigate to <code>/admin/financial/refunds</code> or select <strong>"إصدار إشعار دائن"</strong> on the invoice row.</li>
+  <li>Input the refund amount (&le; original invoice total) and require an explicit justification note.</li>
+  <li>The action <code>issueRefund</code> executes:
+    <ul>
+      <li>Verifies the original invoice is submitted (<code>docstatus = 1</code>).</li>
+      <li>Acquires idempotency lock <code>refund:{idempotencyKey}</code>.</li>
+      <li>Generates an ERPNext Return Sales Invoice with <code>is_return: 1</code>, <code>return_against: originalInvoice.name</code>, and negative quantities (<code>-1</code>) and amounts.</li>
+    </ul>
+  </li>
+  <li><strong>Doctor Commission Netting:</strong> The Doctor Accrual Engine automatically identifies the credit note, computes the doctor's share of the refunded service, and deducts it from the active statement balance.</li>
+</ol>
+
+<h3>SOP 4: Daily Shift & Cash Drawer Closeout (<span class="ar-term">تقفيل الخزينة والوردية</span>)</h3>
+<p>
+Conducted at the handover of each front-desk shift (Morning Shift / Evening Shift) in <code>/admin/financial/closeout</code>:
+</p>
+
+<div class="formula-box">
+  Expected Cash in Drawer = (Cash Collections) - (Cash Refunds Today)<br>
+  Cash Discrepancy (العجز أو الزيادة) = (Physical Counted Cash) - (Expected Cash)
+</div>
+
+<ol>
+  <li>The cashier counts the physical cash in the drawer and types the counted value in <strong>"الرصيد الفعلي في الخزينة"</strong>.</li>
+  <li><strong>Evaluation of Discrepancy:</strong>
+    <ul>
+      <li><code>Discrepancy == 0</code>: Drawer is balanced (متطابق تماماً).</li>
+      <li><code>Discrepancy &lt; 0</code>: <strong>Cash Shortage (عجز)</strong>. Cashier must enter an explanatory note; accountant is alerted.</li>
+      <li><code>Discrepancy &gt; 0</code>: <strong>Cash Surplus (زيادة)</strong>. Unidentified overage recorded for audit.</li>
+    </ul>
+  </li>
+  <li>Click <strong>"اعتماد وتقفيل الوردية"</strong>. The snapshot is locked in Redis for 30 days and permanently written to the immutable <code>AuditLog</code>.</li>
+</ol>
+
+<h3>SOP 5: Doctor Commission Calculation & Settlement (<span class="ar-term">مستحقات وعمولات الأطباء</span>)</h3>
+<p>
+Nutrishift implements an automated, auditable doctor payout calculation engine in <code>/admin/financial/accruals</code>.
+</p>
+
+<div class="formula-box">
+  Percentage Scheme:  Doctor Share = Collected Amount &times; (Rate / 100)<br>
+  Fixed Fee Scheme:   Doctor Share = min(Collected Amount, Fixed Fee)<br>
+  Clinic Retained Margin = Collected Amount - Doctor Share
+</div>
+
+<ol>
+  <li><strong>Contract Configuration:</strong> Medical Director assigns commission terms per doctor with granular item overrides (e.g., Consultations: 50%, InBody Scans: 30%, Package Visits: 250 EGP fixed).</li>
+  <li><strong>Realization Enforcement:</strong> Unpaid invoices or bad debts generate 0 EGP accrual. Commission is recognized strictly upon realized payment.</li>
+  <li><strong>Period Closing & Audit:</strong> Accountant selects the date range (e.g., 1st to 31st of the month) and reviews the Practitioner Summary:
+    <ul>
+      <li>Total Encounters, Gross Collections, Doctor Share, and Clinic Margin %.</li>
+      <li>Granular audit table showing visit-by-visit breakdown.</li>
+    </ul>
+  </li>
+  <li><strong>Consolidated Disbursement:</strong> Click <strong>"تنفيذ صرف المستحقات"</strong> (<code>settlePractitionerAccrualsAction</code>). This generates an official ERPNext <code>Payment Entry</code> paying the doctor's linked <code>Supplier</code> account from the selected bank or cash account, automatically marking the visits as <code>settled</code>.</li>
+</ol>
+
+<div class="page-break"></div>
+
+<h3>SOP 6: Composite Packages & Entitlement Redemptions (<span class="ar-term">الباقات المجمعة وجلسات المتابعة</span>)</h3>
+<ol>
+  <li><strong>Package Creation:</strong> In <code>/admin/catalog/packages</code>, define bundles (e.g., <em>3-Month Transformation</em> containing 1 Initial Consult + 6 Follow-ups + 4 InBody scans) with bundle discounts and validity periods (e.g., 90 days).</li>
+  <li><strong>Package Issuance:</strong> Front desk sells the package to a patient. Upon payment, the system creates a <strong>Patient Entitlement Ledger</strong> with the initialized session quotas.</li>
+  <li><strong>Session Redemption:</strong> When booking or checking in, the system verifies active package quotas. If eligible sessions exist, it applies a <strong>0 EGP copay</strong>, decrements the remaining quota, and locks an immutable <code>PriceSnapshot</code> without creating duplicate billing.</li>
+</ol>
+
+<h2>5. Routine Financial Control Checklists</h2>
+
+<h3>Daily Routine (<span class="ar-term">المهام اليومية - الكاشير والمحاسب</span>)</h3>
+<ul>
+  <li>[ ] <strong>Morning:</strong> Verify opening cash float in the physical drawer before booking starts.</li>
+  <li>[ ] <strong>Shift Handover:</strong> Open <code>/admin/financial/closeout</code>, count physical cash, verify discrepancy is zero, and approve shift closeout.</li>
+  <li>[ ] <strong>Accountant Review:</strong> Audit daily collections strip in <code>/admin/financial/invoices</code> (Cash vs. POS vs. Digital transfers).</li>
+</ul>
+
+<h3>Weekly Routine (<span class="ar-term">المهام الأسبوعية - المحاسب المالي</span>)</h3>
+<ul>
+  <li>[ ] Filter <code>/admin/financial/invoices</code> by <code>status = 'Unpaid'</code>. Follow up on overdue balances.</li>
+  <li>[ ] Review <code>/admin/financial/insurance</code> and assemble claim statements for submission to corporate insurance providers.</li>
+  <li>[ ] Inspect <code>/admin/financial/refunds</code> and confirm manager approval notes for all issued credit notes.</li>
+</ul>
+
+<h3>Monthly Closing Routine (<span class="ar-term">التقفيل الشهري - المدير الطبي والمحاسب</span>)</h3>
+<ul>
+  <li>[ ] Run <strong>Batch Invoice Unbilled Appointments</strong> to ensure 100% of completed visits are invoiced.</li>
+  <li>[ ] Open <code>/admin/financial/accruals</code>, filter by the closed calendar month, and verify the clinic’s retained margin.</li>
+  <li>[ ] Execute <strong>Disbursement Settlements</strong> for all active practitioners, generating ERPNext supplier vouchers.</li>
+  <li>[ ] Export monthly financial summaries for tax and financial reporting.</li>
+</ul>
+
+<h2>6. Environment & Configuration Prerequisites</h2>
+<p>Ensure these variables and records are active in your production deployment:</p>
+<ol>
+  <li><code>ERPNEXT_BASE_URL</code>, <code>ERPNEXT_ADMIN_API_KEY</code>, <code>ERPNEXT_ADMIN_API_SECRET</code> in <code>.env</code>.</li>
+  <li><code>ERPNEXT_DEFAULT_COMPANY</code> set to your active legal entity name.</li>
+  <li>Valid Chart of Accounts records in ERPNext:
+    <ul>
+      <li>Debtors Account: <code>1310 - Debtors</code></li>
+      <li>Income Account: <code>4115 - In-Clinic Consultation Fees</code></li>
+      <li>Cash Drawer: <code>1110 - Main Cash Drawer</code></li>
+      <li>Bank Operating: <code>1120 - Bank</code></li>
+      <li>Doctor Expense: <code>5120 - Doctor Professional Fee Splits</code></li>
+    </ul>
+  </li>
+  <li>Every practitioner in ERPNext must have a linked <code>Supplier</code> record (e.g., <code>Dr. Mahmoud Mostafa (Practitioner)</code>) for disbursement routing.</li>
+</ol>
+
+</body>
+</html>

@@ -28,6 +28,8 @@ export interface PlanDefinition {
 
 export interface PatientEntitlements {
   canAccessPortal: boolean;
+  canAccessCustomerHub: boolean;
+  canAccessClinicalChart: boolean;
   canViewDietPlan: boolean;
   canBookConsultation: boolean;
   canUseAiNutritionist: boolean;

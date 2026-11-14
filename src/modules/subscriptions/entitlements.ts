@@ -10,7 +10,8 @@ const GRACE_PERIOD_STATES: SubscriptionState[] = ['active', 'past_due', 'trialin
  */
 export function computeEntitlements(
   state: SubscriptionState | 'none',
-  tier: PlanTier | 'free'
+  tier: PlanTier | 'free',
+  kind: 'customer' | 'patient' | 'staff' = 'patient'
 ): PatientEntitlements {
   const isHealthySubscription = GRACE_PERIOD_STATES.includes(state as SubscriptionState);
   const plan = tier !== 'free' ? PLANS[tier as PlanTier] : null;
@@ -24,8 +25,10 @@ export function computeEntitlements(
   const limits = plan?.limits || defaultLimits;
 
   return {
-    canAccessPortal: true, // All registered patients can access their portal dashboard
-    canViewDietPlan: isHealthySubscription || tier === 'free', // Diet plans are always accessible
+    canAccessPortal: true, // All registered users can access portal
+    canAccessCustomerHub: kind === 'customer',
+    canAccessClinicalChart: kind !== 'customer',
+    canViewDietPlan: (isHealthySubscription || tier === 'free') && kind !== 'customer', // Diet plans require clinical profile
     canBookConsultation: isHealthySubscription && tier !== 'free',
     canUseAiNutritionist: isHealthySubscription && limits.aiTokensPerDay > 0,
     canAccessPremiumContent: isHealthySubscription && tier !== 'free',

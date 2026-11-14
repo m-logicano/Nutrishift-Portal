@@ -12,6 +12,7 @@ export const ERPNextCompanyDocSchema = z.object({
   default_income_account: z.string().optional().nullable(),
   default_cash_account: z.string().optional().nullable(),
   default_bank_account: z.string().optional().nullable(),
+  default_deferred_revenue_account: z.string().optional().nullable(),
 });
 
 export type ERPNextCompanyDoc = z.infer<typeof ERPNextCompanyDocSchema>;
@@ -23,11 +24,16 @@ export const CompanyAccountingProfileSchema = z.object({
   companyName: z.string().min(1),
   abbr: z.string().min(1),
   defaultCurrency: z.string().min(3).default('EGP'),
-  defaultCostCenter: z.string().default('Main - NS'),
+  defaultCostCenter: z.string().default('Physical Clinic Operations - NS'),
+  digitalCostCenter: z.string().default('Global Digital Platform - NS'),
   defaultReceivableAccount: z.string().default('1310 - Debtors - NS'),
   defaultIncomeAccount: z.string().default('4115 - In-Clinic Consultation Fees - NS'),
   defaultCashAccount: z.string().default('1110 - Cash - NS'),
-  defaultBankAccount: z.string().default('1120 - Bank - NS'),
+  defaultBankAccount: z.string().default('1210 - Banque Misr Operating Account - NS'),
+  stripeClearingAccount: z.string().default('1250 - Stripe Clearing Account - NS'),
+  telehealthIncomeAccount: z.string().default('4160 - Online & Telehealth Consultation Fees - NS'),
+  digitalSubscriptionIncomeAccount: z.string().default('4170 - Digital SaaS Subscription Revenue - NS'),
+  digitalProductIncomeAccount: z.string().default('4180 - Digital Products & Educational Guides - NS'),
   paymentModeAccounts: z.record(z.string(), z.string()).default({}),
   cachedAt: z.number().default(() => Date.now()),
 });
