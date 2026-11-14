@@ -26,17 +26,25 @@ import {
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import { PatientSearchCombobox, type SelectedPatient } from './PatientSearchCombobox';
 import { ReceptionSlotGrid } from './ReceptionSlotGrid';
+import { AppointmentModalitySelector } from './AppointmentModalitySelector';
 import { formatTime12h } from '@/lib/formatters/time';
 import { validateEgyptianPhone } from './QuickPatientCreateDialog';
 import type { BookingSuccessData } from './BookingSuccessView';
 import { FinancialPaymentControl } from './FinancialPaymentControl';
 import type { AppointmentFinancialSnapshot } from '@/modules/billing/types';
 import { APPOINTMENTS_COPY } from '@/copy/appointments';
+import { AssessmentLinkActions } from '@/components/assessments/AssessmentLinkActions';
 import {
   resolveDoctorCustomization,
   resolveEffectiveCatalogItems,
 } from '@/modules/catalog/domain/practitioner-customization-resolver';
+import { resolveDefaultServiceSelection } from '@/modules/appointments/domain/service-selection';
 import type { EffectiveCatalogItem } from '@/modules/catalog/domain/contracts/booking-customization.contract';
+import {
+  FamilyAccountSelector,
+  type FamilyRole,
+} from './patients/FamilyAccountSelector';
+import type { FamilyAccountLookupResult } from '@/lib/erpnext/types';
 
 interface Props {
   open: boolean;
@@ -44,9 +52,184 @@ interface Props {
   defaults: ClinicDefaults;
   practitionerServices?: Record<string, string[]>;
   onAppointmentBooked?: (booking: BookingSuccessData) => void;
+  onReviewPaymentInDirectory?: (booking: BookingSuccessData) => void;
   initialPatient?: SelectedPatient | null;
   initialDate?: string;
   initialPractitionerId?: string;
+}
+
+export interface QuickBookingConfirmationPanelProps {
+  result: BookingSuccessData;
+  locale?: string;
+  onBookAnother: () => void;
+  onClose: () => void;
+  onReviewInDirectory?: (booking: BookingSuccessData) => void;
+}
+
+export function QuickBookingConfirmationPanel({
+  result,
+  locale = 'ar',
+  onBookAnother,
+  onClose,
+  onReviewInDirectory,
+}: QuickBookingConfirmationPanelProps) {
+  const copy = locale === 'en' ? APPOINTMENTS_COPY.en : APPOINTMENTS_COPY.ar;
+  const warningCopy = copy.bookingPaymentWarning;
+  const hasWarning = Boolean(result.paymentWarning);
+
+  return (
+    <div className="py-4 space-y-5 text-center">
+      <div
+        className={cn(
+          'w-14 h-14 rounded-2xl border flex items-center justify-center mx-auto shadow-xs',
+          hasWarning
+            ? 'bg-amber-50 text-amber-700 border-amber-200'
+            : 'bg-emerald-50 text-emerald-600 border-emerald-100'
+        )}
+      >
+        {hasWarning ? (
+          <AlertCircle className="w-8 h-8 text-amber-600" />
+        ) : (
+          <CheckCircle2 className="w-8 h-8 text-emerald-600" />
+        )}
+      </div>
+
+      <div>
+        <h3 className="text-lg font-bold text-slate-900">
+          {hasWarning ? warningCopy.title : 'تم تسجيل وتثبيت الحجز بنجاح!'}
+        </h3>
+        <p className="text-xs text-slate-500 mt-1">
+          {hasWarning
+            ? warningCopy.uncollectedNote
+            : 'تم تسجيل الحجز بنجاح وإصدار رقم الدور للمريض'}
+        </p>
+      </div>
+
+      {hasWarning && (
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-300 bg-amber-50/90 p-3.5 text-right space-y-2"
+        >
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <Badge variant="outline" className="bg-amber-100 text-amber-900 border-amber-300 text-[11px] font-bold">
+              {warningCopy.unpaidBadge}
+            </Badge>
+          </div>
+          <p className="text-xs font-mono text-rose-700 bg-white/80 border border-rose-200 rounded-lg px-2.5 py-2 break-words">
+            {result.paymentWarning}
+          </p>
+        </div>
+      )}
+
+      <div
+        className={cn(
+          'rounded-2xl border p-4 text-right space-y-3',
+          hasWarning
+            ? 'border-amber-200/90 bg-amber-50/40'
+            : 'border-emerald-200/90 bg-emerald-50/50'
+        )}
+      >
+        <div
+          className={cn(
+            'flex items-center justify-between pb-2 border-b',
+            hasWarning ? 'border-amber-200/60' : 'border-emerald-200/60'
+          )}
+        >
+          <div className="flex items-center gap-2">
+            <Ticket className={cn('w-4 h-4', hasWarning ? 'text-amber-700' : 'text-emerald-700')} />
+            <span className={cn('text-xs font-bold', hasWarning ? 'text-amber-950' : 'text-emerald-950')}>
+              رقم الدور:{' '}
+              <span className={cn('text-sm font-mono font-extrabold', hasWarning ? 'text-amber-800' : 'text-emerald-800')}>
+                {result.queueToken ?? 1}
+              </span>
+            </span>
+          </div>
+          <Badge
+            variant="outline"
+            className={cn(
+              'font-mono text-[11px] bg-white',
+              hasWarning ? 'text-amber-800 border-amber-300' : 'text-emerald-800 border-emerald-300'
+            )}
+          >
+            {result.appointmentId}
+          </Badge>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 text-xs">
+          <div>
+            <span className="text-slate-500 block text-[11px]">المريض:</span>
+            <span className="font-bold text-slate-900">{result.patientName}</span>
+          </div>
+          <div>
+            <span className="text-slate-500 block text-[11px]">الطبيب:</span>
+            <span className="font-bold text-slate-900">{result.practitionerName}</span>
+          </div>
+          <div>
+            <span className="text-slate-500 block text-[11px]">الموعد:</span>
+            <span className={cn('font-bold font-mono', hasWarning ? 'text-amber-900' : 'text-emerald-900')}>
+              {result.appointmentDate} · {formatTime12h(result.scheduledTime, { locale })}
+            </span>
+            {result.modality === 'Telehealth' && (
+              <span className="block text-[10px] text-blue-700 font-sans font-semibold mt-0.5">
+                📹 كشف أونلاين
+              </span>
+            )}
+          </div>
+          <div>
+            <span className="text-slate-500 block text-[11px]">
+              {hasWarning ? `${warningCopy.feeLabel}:` : 'الرسوم:'}
+            </span>
+            <span className={cn('font-bold font-mono', hasWarning ? 'text-amber-800' : 'text-emerald-800')}>
+              {result.paidAmount ?? 0} {result.currency}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {result.appointmentId && result.patientId && (
+        <AssessmentLinkActions
+          appointmentId={result.appointmentId}
+          patientId={result.patientId}
+          patientName={result.patientName}
+          patientPhone={result.patientPhone}
+          assessmentUrl={result.assessmentUrl}
+          variant="card"
+          locale={locale === 'en' ? 'en' : 'ar'}
+        />
+      )}
+
+      <div className="flex items-center justify-center gap-3 pt-2">
+        <Button
+          type="button"
+          onClick={onBookAnother}
+          variant="outline"
+          className="h-10 px-5 text-xs font-semibold rounded-xl"
+        >
+          حجز موعد آخر
+        </Button>
+        {hasWarning ? (
+          <Button
+            type="button"
+            onClick={() => {
+              onReviewInDirectory?.(result);
+              onClose();
+            }}
+            className="h-10 px-6 text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white rounded-xl shadow-xs"
+          >
+            {onReviewInDirectory ? warningCopy.collectRetryHint : warningCopy.closeAndCollectHint}
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            onClick={onClose}
+            className="h-10 px-6 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-xs"
+          >
+            إتمام وإغلاق
+          </Button>
+        )}
+      </div>
+    </div>
+  );
 }
 
 export function QuickAppointmentDialog({
@@ -55,6 +238,7 @@ export function QuickAppointmentDialog({
   defaults,
   practitionerServices: propPractitionerServices,
   onAppointmentBooked,
+  onReviewPaymentInDirectory,
   initialPatient = null,
   initialDate,
   initialPractitionerId,
@@ -74,6 +258,9 @@ export function QuickAppointmentDialog({
   const [newPatientName, setNewPatientName] = useState('');
   const [newPatientPhone, setNewPatientPhone] = useState('');
   const [newPatientSex, setNewPatientSex] = useState<'Female' | 'Male'>('Female');
+  const [isFamilyMember, setIsFamilyMember] = useState(false);
+  const [primaryAccount, setPrimaryAccount] = useState<FamilyAccountLookupResult | null>(null);
+  const [familyRole, setFamilyRole] = useState<FamilyRole>('Child');
   const [isCreatingPatient, startPatientTransition] = useTransition();
 
   // Appointment Configuration
@@ -92,6 +279,10 @@ export function QuickAppointmentDialog({
   const [notes, setNotes] = useState('');
   const [financialSnapshot, setFinancialSnapshot] = useState<AppointmentFinancialSnapshot | null>(null);
 
+  // Modality (In-Clinic vs Telehealth)
+  const [modality, setModality] = useState<'In-Clinic' | 'Telehealth'>('In-Clinic');
+  const [meetingLink, setMeetingLink] = useState('');
+
   const copy = locale === 'en' ? APPOINTMENTS_COPY.en : APPOINTMENTS_COPY.ar;
 
   // Status & Success States
@@ -103,10 +294,14 @@ export function QuickAppointmentDialog({
   const isInlinePatientValid =
     newPatientName.trim().length >= 2 && newPhoneValidation.isValid;
 
-  // Resolve active doctor customization (Feature 029)
+  // Resolve active doctor customization (Feature 029 & 051)
   const doctorCustomization = useMemo(() => {
-    return resolveDoctorCustomization(defaults.practitionerCustomizations, practitionerId);
-  }, [defaults.practitionerCustomizations, practitionerId]);
+    return resolveDoctorCustomization(
+      defaults.practitionerCustomizations,
+      practitionerId,
+      defaults.activePractitioners
+    );
+  }, [defaults.practitionerCustomizations, defaults.activePractitioners, practitionerId]);
 
   // Project catalog items into effective items with doctor overrides
   const effectiveCatalogItems = useMemo<EffectiveCatalogItem[]>(() => {
@@ -190,15 +385,19 @@ export function QuickAppointmentDialog({
   }, [effectiveCatalogItems, doctorCustomization, practitionerServices, practitionerId]);
 
   // Auto-reset or select valid service during render when doctor or filtered list changes
-  const isCurrentValid = !selectedCatalogItemId || practitionerFilteredItems.some(
-    (i) => i.id === selectedCatalogItemId && i.is_available_for_doctor
-  );
+  const isCurrentValid =
+    !!selectedCatalogItemId &&
+    practitionerFilteredItems.some(
+      (i) => i.id === selectedCatalogItemId && i.is_available_for_doctor
+    );
   if (!isCurrentValid && practitionerFilteredItems.length > 0) {
-    const first =
-      practitionerFilteredItems.find(
-        (i) => i.is_available_for_doctor && i.service_type === 'consultation'
-      ) || practitionerFilteredItems.find((i) => i.is_available_for_doctor);
-    setSelectedCatalogItemId(first ? first.id : null);
+    const defaultServiceId = resolveDefaultServiceSelection(
+      practitionerFilteredItems,
+      selectedCatalogItemId
+    );
+    if (defaultServiceId && defaultServiceId !== selectedCatalogItemId) {
+      setSelectedCatalogItemId(defaultServiceId);
+    }
   }
 
   const visibleCatalogItems =
@@ -206,9 +405,20 @@ export function QuickAppointmentDialog({
       ? practitionerFilteredItems
       : practitionerFilteredItems.filter((i) => i.service_type === categoryFilter);
 
+  const handleSelectInlinePrimaryAccount = (acc: FamilyAccountLookupResult | null) => {
+    setPrimaryAccount(acc);
+    if (acc && acc.mobile && !newPatientPhone) {
+      setNewPatientPhone(acc.mobile);
+    }
+  };
+
   // Handle Quick Inline Patient Creation
   const handleCreateInlinePatient = () => {
     if (!isInlinePatientValid) return;
+    if (isFamilyMember && !primaryAccount) {
+      setError('يرجى تحديد حساب ولي الأمر / الحساب الرئيسي للربط العائلي.');
+      return;
+    }
     setError(null);
     startPatientTransition(async () => {
       const res = await createWalkInPatientAction({
@@ -218,6 +428,10 @@ export function QuickAppointmentDialog({
         phoneCountry: 'eg',
         country: 'Egypt',
         countryCode: 'EG',
+        isFamilyMember,
+        primaryCustomerId: isFamilyMember ? primaryAccount?.customerId : undefined,
+        primaryPatientId: isFamilyMember ? primaryAccount?.patientId : undefined,
+        familyRole: isFamilyMember ? familyRole : undefined,
       });
 
       if (res.success) {
@@ -229,6 +443,9 @@ export function QuickAppointmentDialog({
         };
         setSelectedPatient(created);
         setPatientMode('existing');
+        setIsFamilyMember(false);
+        setPrimaryAccount(null);
+        setFamilyRole('Child');
       } else {
         setError(res.error || 'فشل تسجيل المريض الجديد.');
       }
@@ -256,6 +473,8 @@ export function QuickAppointmentDialog({
         notes: notes?.trim() ? notes.trim() : undefined,
         financialSnapshot: financialSnapshot || undefined,
         isConfirmed,
+        custom_modality: modality,
+        custom_meeting_link: modality === 'Telehealth' && meetingLink.trim() ? meetingLink.trim() : undefined,
       });
 
       if (res.success) {
@@ -271,7 +490,7 @@ export function QuickAppointmentDialog({
           practitionerSpecialty: selectedDoctor?.specialty,
           serviceId: selectedCatalogItemId,
           serviceName: res.serviceName || selectedEffectiveItem?.item_name || selectedItem?.item_name || 'كشف عيادة',
-          durationMinutes: selectedEffectiveItem?.effective_duration_minutes ?? defaults.defaultAppointmentDurationMinutes,
+          durationMinutes: res.durationMinutes ?? selectedEffectiveItem?.effective_duration_minutes ?? defaults.defaultAppointmentDurationMinutes,
           serviceType: selectedItem?.service_type,
           appointmentDate: selectedDate,
           scheduledTime: res.scheduledTime || selectedSlot,
@@ -280,6 +499,11 @@ export function QuickAppointmentDialog({
           notes: notes?.trim() ? notes.trim() : undefined,
           branch: defaults.defaultClinicBranch,
           financialSnapshot: res.financialSnapshot || financialSnapshot || undefined,
+          paymentWarning: res.paymentWarning,
+          modality,
+          meetingLink: modality === 'Telehealth' && meetingLink.trim() ? meetingLink.trim() : undefined,
+          assessmentUrl: res.assessmentUrl,
+          assessmentDispatchStatus: res.assessmentDispatchStatus,
         };
 
         setResult(successData);
@@ -298,6 +522,8 @@ export function QuickAppointmentDialog({
     setIsConfirmed(true);
     setFinancialSnapshot(null);
     setNotes('');
+    setModality('In-Clinic');
+    setMeetingLink('');
     setPatientMode('existing');
     setSelectedDate(getClinicToday());
   };
@@ -349,77 +575,13 @@ export function QuickAppointmentDialog({
           {/* Modal Body */}
           <div className="flex-1 overflow-y-auto p-6 space-y-5">
             {result ? (
-              /* Success Confirmation Screen */
-              <div className="py-4 space-y-5 text-center">
-                <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center mx-auto shadow-xs">
-                  <CheckCircle2 className="w-8 h-8 text-emerald-600" />
-                </div>
-
-                <div>
-                  <h3 className="text-lg font-bold text-slate-900">تم تسجيل وتثبيت الحجز بنجاح!</h3>
-                  <p className="text-xs text-slate-500 mt-1">
-                    تم تسجيل الحجز بنجاح وإصدار رقم الدور للمريض
-                  </p>
-                </div>
-
-                {/* Voucher details box */}
-                <div className="rounded-2xl border border-emerald-200/90 bg-emerald-50/50 p-4 text-right space-y-3">
-                  <div className="flex items-center justify-between pb-2 border-b border-emerald-200/60">
-                    <div className="flex items-center gap-2">
-                      <Ticket className="w-4 h-4 text-emerald-700" />
-                      <span className="text-xs font-bold text-emerald-950">
-                        رقم الدور: <span className="text-sm font-mono text-emerald-800 font-extrabold">{result.queueToken ?? 1}</span>
-                      </span>
-                    </div>
-                    <Badge variant="outline" className="font-mono text-[11px] bg-white text-emerald-800 border-emerald-300">
-                      {result.appointmentId}
-                    </Badge>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3 text-xs">
-                    <div>
-                      <span className="text-slate-500 block text-[11px]">المريض:</span>
-                      <span className="font-bold text-slate-900">{result.patientName}</span>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 block text-[11px]">الطبيب:</span>
-                      <span className="font-bold text-slate-900">{result.practitionerName}</span>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 block text-[11px]">الموعد:</span>
-                      <span className="font-bold text-emerald-900 font-mono">
-                        {result.appointmentDate} · {formatTime12h(result.scheduledTime, { locale })}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 block text-[11px]">الرسوم:</span>
-                      <span className="font-bold text-emerald-800 font-mono">
-                        {result.paidAmount ?? 0} {result.currency}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Actions */}
-                <div className="flex items-center justify-center gap-3 pt-2">
-                  <Button
-                    type="button"
-                    onClick={handleBookAnother}
-                    variant="outline"
-                    className="h-10 px-5 text-xs font-semibold rounded-xl"
-                  >
-                    حجز موعد آخر
-                  </Button>
-                  <Dialog.Close asChild>
-                    <Button
-                      type="button"
-                      className="h-10 px-6 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-xs"
-                    >
-                      إتمام وإغلاق
-                    </Button>
-                  </Dialog.Close>
-                </div>
-              </div>
+              <QuickBookingConfirmationPanel
+                result={result}
+                locale={locale}
+                onBookAnother={handleBookAnother}
+                onClose={() => onOpenChange(false)}
+                onReviewInDirectory={onReviewPaymentInDirectory}
+              />
             ) : (
               /* Booking Wizard Form */
               <div className="space-y-5">
@@ -486,7 +648,12 @@ export function QuickAppointmentDialog({
                     <PatientSearchCombobox
                       selectedPatient={selectedPatient}
                       onSelect={(p) => setSelectedPatient(p)}
-                      onCreateNew={() => setPatientMode('new')}
+                      onCreateNew={() => {
+                        setPatientMode('new');
+                        setIsFamilyMember(false);
+                        setPrimaryAccount(null);
+                        setFamilyRole('Child');
+                      }}
                       hideLabel
                       showSelectedBadge={false}
                       size="sm"
@@ -527,6 +694,17 @@ export function QuickAppointmentDialog({
                           />
                         </div>
                       </div>
+
+                      {/* Family Account Selector (US6) */}
+                      <FamilyAccountSelector
+                        isFamilyMember={isFamilyMember}
+                        onIsFamilyMemberChange={setIsFamilyMember}
+                        selectedAccount={primaryAccount}
+                        onSelectAccount={handleSelectInlinePrimaryAccount}
+                        familyRole={familyRole}
+                        onFamilyRoleChange={setFamilyRole}
+                        disabled={isCreatingPatient}
+                      />
 
                       {/* Gender Selector & Quick Save */}
                       <div className="flex items-center justify-between gap-3 pt-1">
@@ -725,6 +903,16 @@ export function QuickAppointmentDialog({
                     <span className="text-xs font-bold text-slate-900">تاريخ ووقت الموعد المتاح</span>
                   </div>
 
+                  {/* Modality Selector: In-Clinic vs Telehealth */}
+                  <AppointmentModalitySelector
+                    modality={modality}
+                    onChangeModality={setModality}
+                    meetingLink={meetingLink}
+                    onChangeMeetingLink={setMeetingLink}
+                    locale={locale}
+                    className="border-b border-slate-200/70"
+                  />
+
                   <ReceptionSlotGrid
                     practitionerId={practitionerId}
                     durationMinutes={selectedEffectiveItem?.effective_duration_minutes ?? defaults.defaultAppointmentDurationMinutes}
@@ -740,7 +928,7 @@ export function QuickAppointmentDialog({
                   <div className="space-y-1">
                     <FinancialPaymentControl
                       mode="creation"
-                      serviceFeeGross={selectedEffectiveItem?.effective_rate_egp || selectedItem.standard_rate_egp || 500}
+                      serviceFeeGross={selectedEffectiveItem?.effective_rate_egp ?? selectedItem.standard_rate_egp ?? defaults.consultationFees.initialEGP}
                       onChange={setFinancialSnapshot}
                       compact={true}
                     />

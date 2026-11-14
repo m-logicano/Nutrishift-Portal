@@ -16,6 +16,8 @@ import {
   Activity,
   Terminal,
   Shield,
+  Briefcase,
+  ClipboardCheck,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -82,6 +84,16 @@ export const NAV_SECTIONS: NavSection[] = [
         href: '/admin/settings/currencies',
         label: SETTINGS_COPY.tabs.currencies,
         icon: Coins,
+      },
+      {
+        href: '/admin/settings/companies',
+        label: SETTINGS_COPY.tabs.companies,
+        icon: Briefcase,
+      },
+      {
+        href: '/admin/settings/assessments',
+        label: SETTINGS_COPY.tabs.assessments,
+        icon: ClipboardCheck,
       },
     ],
   },

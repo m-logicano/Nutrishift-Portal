@@ -1,0 +1,114 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { ASSESSMENT_CONFIG } from '@/config/assessments';
+import { ingestAssessmentAction } from '@/modules/assessments/application/ingest-assessment.action';
+import { extractAssessmentVitals } from '@/modules/assessments/domain/vitals-extractor';
+import { WebhookPayloadSchema } from '@/modules/assessments/domain/webhook-payload.schema';
+import { verifyFilloutWebhookRequest } from '@/modules/assessments/infrastructure/adapters/fillout.adapter';
+import { assessmentLedgerRepository } from '@/modules/assessments/infrastructure/repositories/assessment-ledger.repo';
+import {
+  acquireIdempotencyLock,
+  releaseIdempotencyLock,
+} from '@/lib/redis/idempotency';
+
+export function extractVitalsFromQuestions(
+  questions: Array<{ id: string; name: string; type: string; value: unknown }>,
+  formId: string = ASSESSMENT_CONFIG.primaryFormId
+) {
+  return extractAssessmentVitals(formId, questions);
+}
+
+export async function POST(req: NextRequest) {
+  const startTime = Date.now();
+  const rawBody = await req.text();
+
+  // 1. Fail-Closed Signature & Secret Verification over raw request body
+  const verification = verifyFilloutWebhookRequest(req.headers, rawBody, process.env);
+  if (!verification.valid) {
+    const message =
+      verification.reason === 'missing_server_secret'
+        ? 'Webhook secret is not configured on server'
+        : verification.reason === 'missing_signature_header'
+        ? 'Missing webhook signature'
+        : 'Invalid webhook signature';
+    return NextResponse.json(
+      { error: message, reason: verification.reason },
+      { status: verification.httpStatus }
+    );
+  }
+
+  let body: unknown;
+  try {
+    body = JSON.parse(rawBody);
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON payload' }, { status: 400 });
+  }
+
+  const parsed = WebhookPayloadSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: 'Invalid webhook schema', details: parsed.error.issues },
+      { status: 400 }
+    );
+  }
+
+  const data = parsed.data;
+  const submittedAt = data.submittedAt || new Date().toISOString();
+
+  // 2. Durable MariaDB Deduplication Check (handles Redis expiry / 24h replay)
+  const alreadyStored = await assessmentLedgerRepository.existsByExternalSubmissionId(
+    data.submissionId
+  );
+  if (alreadyStored) {
+    return NextResponse.json({
+      success: true,
+      message: 'Duplicate submission already acknowledged',
+      submissionId: data.submissionId,
+    });
+  }
+
+  // 3. Redis Concurrency Idempotency Lock
+  const lockKey = `${ASSESSMENT_CONFIG.webhook.lockPrefix}${data.submissionId}`;
+  const isNewSubmission = await acquireIdempotencyLock(
+    lockKey,
+    ASSESSMENT_CONFIG.webhook.lockTtlSeconds
+  );
+  if (!isNewSubmission) {
+    return NextResponse.json({
+      success: true,
+      message: 'Duplicate submission already acknowledged',
+      submissionId: data.submissionId,
+    });
+  }
+
+  // 4. Execute Ingestion Pipeline; release Redis lock on transient failure so retries succeed
+  try {
+    const result = await ingestAssessmentAction({
+      submissionId: data.submissionId,
+      formId: data.formId,
+      formName: data.formName,
+      submittedAt,
+      urlParameters: data.urlParameters,
+      questions: data.questions,
+      rawPayload: (body as Record<string, unknown>) || {},
+    });
+
+    const elapsedMs = Date.now() - startTime;
+    if (elapsedMs > 2000) {
+      console.warn(
+        `[Assessment Webhook] Latency SLA warning: took ${elapsedMs}ms for submission ${data.submissionId}`
+      );
+    }
+
+    return NextResponse.json(result, { status: 200 });
+  } catch (err) {
+    await releaseIdempotencyLock(lockKey);
+    console.error('[Assessment Webhook] Ingestion error:', err);
+    return NextResponse.json(
+      {
+        error: 'Internal ingestion error',
+        details: err instanceof Error ? err.message : String(err),
+      },
+      { status: 500 }
+    );
+  }
+}

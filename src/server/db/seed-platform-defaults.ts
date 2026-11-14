@@ -3,6 +3,13 @@ import path from 'node:path';
 import { getMariaDbPool } from '@/server/db/pool';
 import { tenantRepository } from '@/modules/tenants/infrastructure/tenant.repo';
 import { providerAccountRepo } from '@/modules/communications/infrastructure/provider-account.repo';
+import {
+  getPlatformSeedDefinitions,
+  SUPPORTED_SEED_PROVIDERS,
+} from '@/config/communication-seed.config';
+import { getPlatformTenantSeedConfig } from '@/config/organization';
+import { seedProviderMetadata } from './seed-provider-metadata';
+import { seedAssessmentCatalog, type SeedAssessmentCatalogResult } from './seed-assessment-catalog';
 
 export interface SeedPlatformDefaultsResult {
   tenantSeeded: {
@@ -19,193 +26,148 @@ export interface SeedPlatformDefaultsResult {
     providerType: string;
     reason: string;
   }>;
+  assessmentCatalogSeeded?: SeedAssessmentCatalogResult;
+}
+
+const MIGRATION_FILES = [
+  '017-create-omnichannel-base-tables.sql',
+  '024-create-portal-tenants.sql',
+  '024-add-message-body-and-index.sql',
+  '025-add-telegram-channel-enum.sql',
+  '026-create-usage-stats-table.sql',
+  '027-create-user-access-table.sql',
+  '028-create-communication-providers-table.sql',
+  '031-create-workflow-tables.sql',
+  '032-comm-idempotency-and-telegram-links.sql',
+  '033-create-service-reports-tables.sql',
+  '034-create-patient-assessments-table.sql',
+  '035-assessment-forms-and-rules.sql',
+  '036-create-outbox-and-webhook-dedup-tables.sql',
+] as const;
+
+function parseSqlStatements(sql: string): string[] {
+  const withoutComments = sql
+    .split(/\r?\n/)
+    .filter((line) => !line.trimStart().startsWith('--'))
+    .join('\n');
+
+  return withoutComments
+    .split(/;\s*(?:\r?\n|$)/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
 }
 
 export async function seedPlatformDefaults(): Promise<SeedPlatformDefaultsResult> {
   const pool = getMariaDbPool();
 
-  // 1. Run DDL migrations if pool is active
+  // 1. Run DDL migrations fail-loud on a dedicated connection (preserves SQL session @variables)
   if (pool) {
     const migrationsDir = path.join(process.cwd(), 'src/server/db/migrations');
-    const migrationFiles = [
-      '024-create-portal-tenants.sql',
-      '024-add-message-body-and-index.sql',
-    ];
-
-    for (const file of migrationFiles) {
-      const fullPath = path.join(migrationsDir, file);
-      if (fs.existsSync(fullPath)) {
-        const sql = fs.readFileSync(fullPath, 'utf8');
-        const statements = sql
-          .split(/;\s*$/m)
-          .map((s) => s.trim())
-          .filter((s) => s.length > 0 && !s.startsWith('--'));
-
+    const conn = await pool.getConnection();
+    try {
+      for (const file of MIGRATION_FILES) {
+        const fullPath = path.join(migrationsDir, file);
+        if (!fs.existsSync(fullPath)) {
+          throw new Error(`[seedPlatformDefaults] Missing required SQL migration file: ${fullPath}`);
+        }
+        const statements = parseSqlStatements(fs.readFileSync(fullPath, 'utf8'));
         for (const statement of statements) {
-          try {
-            await pool.query(statement);
-          } catch (err) {
-            console.warn(`[Migration Warning] ${file}:`, (err as Error).message);
-          }
+          await conn.query(statement);
         }
       }
+    } finally {
+      conn.release();
     }
   }
 
-  // 2. Seed default root tenant
-  const defaultTenantId = 'nutrishift';
-  const defaultCompanyName = process.env.ERPNEXT_DEFAULT_COMPANY || 'Nutrishift LLC';
+  // 2. Seed default root tenant strictly from config/env (no inline fallback literals)
+  const tenantConfig = getPlatformTenantSeedConfig();
   const tenant = await tenantRepository.saveTenant({
-    id: defaultTenantId,
-    name: 'Nutrishift Clinic Network',
-    slug: 'nutrishift',
+    id: tenantConfig.id,
+    name: tenantConfig.name,
+    slug: tenantConfig.slug,
     isActive: true,
     backendStrategy: 'single_db_company',
-    erpnextCompanyName: defaultCompanyName,
+    erpnextCompanyName: tenantConfig.companyName,
   });
+
+  // 2.5 Seed active provider catalog metadata (9 implemented providers)
+  await seedProviderMetadata();
 
   const providersSeeded: SeedPlatformDefaultsResult['providersSeeded'] = [];
   const providersSkipped: SeedPlatformDefaultsResult['providersSkipped'] = [];
 
-  // 3. Meta WhatsApp Platform Fallback
-  const waToken = process.env.META_WHATSAPP_ACCESS_TOKEN;
-  const waPhoneId = process.env.META_WHATSAPP_PHONE_NUMBER_ID;
-  const waWabaId = process.env.META_WHATSAPP_WABA_ID;
-  if (waToken && waPhoneId && waWabaId) {
-    const candidates = await providerAccountRepo.findCandidates('whatsapp', null, null);
+  // 3. Declarative Provider Accounts Seeder
+  const seedDefs = getPlatformSeedDefinitions();
+  const configuredTypes = new Set(seedDefs.map((s) => s.providerType));
+
+  for (const seedDef of seedDefs) {
+    const candidates = await providerAccountRepo.findCandidates(
+      seedDef.channel,
+      seedDef.tenantId,
+      seedDef.userId
+    );
     const existing = candidates.find(
-      (a) => !a.tenant_id && !a.user_id && a.provider_type === 'meta_whatsapp'
+      (a) =>
+        a.tenant_id === seedDef.tenantId &&
+        a.user_id === (seedDef.userId || null) &&
+        a.provider_type === seedDef.providerType &&
+        a.account_name === seedDef.accountName
     );
 
     if (!existing) {
       await providerAccountRepo.saveAccount({
-        tenantId: null,
-        userId: null,
-        channel: 'whatsapp',
-        providerType: 'meta_whatsapp',
-        accountName: 'Meta WhatsApp Platform Default',
-        senderIdentity: waPhoneId,
-        unencryptedConfig: {
-          accessToken: waToken,
-          phoneNumberId: waPhoneId,
-          wabaId: waWabaId,
-        },
-        isDefault: true,
-        priority: 10,
+        tenantId: seedDef.tenantId,
+        branchId: seedDef.branchId || null,
+        userId: seedDef.userId || null,
+        channel: seedDef.channel,
+        providerType: seedDef.providerType,
+        accountName: seedDef.accountName,
+        senderIdentity: seedDef.senderIdentity,
+        unencryptedConfig: seedDef.credentials,
+        isDefault: seedDef.isDefault,
+        priority: seedDef.priority,
+        rateLimitPerMinute: seedDef.rateLimitPerMinute || null,
       });
+
       providersSeeded.push({
-        providerType: 'meta_whatsapp',
-        channel: 'whatsapp',
-        accountName: 'Meta WhatsApp Platform Default',
+        providerType: seedDef.providerType,
+        channel: seedDef.channel,
+        accountName: seedDef.accountName,
       });
     } else {
       providersSkipped.push({
-        providerType: 'meta_whatsapp',
+        providerType: seedDef.providerType,
         reason: 'Account already seeded (idempotent)',
       });
     }
-  } else {
-    providersSkipped.push({
-      providerType: 'meta_whatsapp',
-      reason: 'META_WHATSAPP_ACCESS_TOKEN, META_WHATSAPP_PHONE_NUMBER_ID, or META_WHATSAPP_WABA_ID not set',
-    });
   }
 
-  // 4. Twilio SMS Platform Fallback
-  const twilioSid = process.env.TWILIO_ACCOUNT_SID;
-  const twilioAuth = process.env.TWILIO_AUTH_TOKEN;
-  const twilioPhone = process.env.TWILIO_PHONE_NUMBER || '+15005550006';
-  if (twilioSid && twilioAuth) {
-    const candidates = await providerAccountRepo.findCandidates('sms', null, null);
-    const existing = candidates.find(
-      (a) => !a.tenant_id && !a.user_id && a.provider_type === 'twilio_sms'
-    );
-
-    if (!existing) {
-      await providerAccountRepo.saveAccount({
-        tenantId: null,
-        userId: null,
-        channel: 'sms',
-        providerType: 'twilio_sms',
-        accountName: 'Twilio SMS Platform Default',
-        senderIdentity: twilioPhone,
-        unencryptedConfig: {
-          accountSid: twilioSid,
-          authToken: twilioAuth,
-          fromNumber: twilioPhone,
-        },
-        isDefault: true,
-        priority: 10,
-      });
-      providersSeeded.push({
-        providerType: 'twilio_sms',
-        channel: 'sms',
-        accountName: 'Twilio SMS Platform Default',
-      });
-    } else {
+  for (const provType of SUPPORTED_SEED_PROVIDERS) {
+    if (!configuredTypes.has(provType)) {
       providersSkipped.push({
-        providerType: 'twilio_sms',
-        reason: 'Account already seeded (idempotent)',
+        providerType: provType,
+        reason: `Environment configuration missing for ${provType}`,
       });
     }
-  } else {
-    providersSkipped.push({
-      providerType: 'twilio_sms',
-      reason: 'TWILIO_ACCOUNT_SID or TWILIO_AUTH_TOKEN not set',
-    });
   }
 
-  // 5. Resend Email Platform Fallback
-  const resendKey = process.env.RESEND_API_KEY;
-  const resendFrom = process.env.RESEND_FROM_EMAIL || 'no-reply@nutrishift.com';
-  if (resendKey) {
-    const candidates = await providerAccountRepo.findCandidates('email', null, null);
-    const existing = candidates.find(
-      (a) => !a.tenant_id && !a.user_id && a.provider_type === 'resend'
-    );
-
-    if (!existing) {
-      await providerAccountRepo.saveAccount({
-        tenantId: null,
-        userId: null,
-        channel: 'email',
-        providerType: 'resend',
-        accountName: 'Resend Email Platform Default',
-        senderIdentity: resendFrom,
-        unencryptedConfig: {
-          apiKey: resendKey,
-          fromEmail: resendFrom,
-          fromName: 'Nutrishift',
-        },
-        isDefault: true,
-        priority: 10,
-      });
-      providersSeeded.push({
-        providerType: 'resend',
-        channel: 'email',
-        accountName: 'Resend Email Platform Default',
-      });
-    } else {
-      providersSkipped.push({
-        providerType: 'resend',
-        reason: 'Account already seeded (idempotent)',
-      });
-    }
-  } else {
-    providersSkipped.push({
-      providerType: 'resend',
-      reason: 'RESEND_API_KEY not set',
-    });
+  let assessmentCatalogSeeded: SeedAssessmentCatalogResult | undefined;
+  try {
+    assessmentCatalogSeeded = await seedAssessmentCatalog();
+  } catch (err) {
+    console.warn('[seedPlatformDefaults] Assessment catalog seed warning:', err);
   }
 
   return {
     tenantSeeded: {
       tenantId: tenant.id,
-      companyName: tenant.erpnextCompanyName || defaultCompanyName,
+      companyName: tenant.erpnextCompanyName || tenantConfig.companyName,
       backendStrategy: tenant.backendStrategy,
     },
     providersSeeded,
     providersSkipped,
+    assessmentCatalogSeeded,
   };
 }
 
@@ -217,12 +179,12 @@ if (
 ) {
   seedPlatformDefaults()
     .then((result) => {
-      console.log('✅ Platform defaults seeded successfully:');
+      console.log('Platform defaults seeded successfully:');
       console.log(JSON.stringify(result, null, 2));
       process.exit(0);
     })
     .catch((err) => {
-      console.error('❌ Failed to seed platform defaults:', err);
+      console.error('Failed to seed platform defaults:', err);
       process.exit(1);
     });
 }

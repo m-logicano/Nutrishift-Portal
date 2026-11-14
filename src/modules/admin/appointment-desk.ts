@@ -7,16 +7,37 @@ import { AppointmentDocSchema } from '@/lib/erpnext/types';
 import { formatClinicDateTime } from '@/lib/timezone';
 import { APPOINTMENTS_CONFIG } from '@/config/appointments';
 import type { FinancialPaymentStatus, PaymentMode } from '@/modules/billing/types';
+import { calculateAppointmentFinancials } from '@/modules/billing/financial-calculator';
 import type { ConfirmationStatus } from '@/modules/appointments/domain/appointment.types';
+import { getDoctorCustomizationsFromCache } from '@/modules/catalog/infrastructure/redis-catalog.repo';
+import { resolveDoctorCustomization } from '@/modules/catalog/domain/practitioner-customization-resolver';
+import { getClinicDefaults } from '@/modules/admin/clinic-settings';
+import type { AppointmentTransitionTimestamps } from '@/modules/appointments/domain/queue-telemetry-contracts';
+import { ConfigurationError } from '@/lib/errors';
+import { assertAppointmentSchemaError } from '@/lib/erpnext/appointment-schema-guard';
+import {
+  resolveAppointmentServiceLabel,
+  resolvePersistedAppointmentDuration,
+} from '@/modules/appointments/domain/appointment-duration-snapshot';
+import { loadCatalogNameMap } from '@/modules/catalog/infrastructure/catalog-name-map';
+import { buildPersonalizedAssessmentUrl } from '@/lib/assessments/build-url';
+import type {
+  AppointmentAssessmentSummary,
+  DispatchStatus,
+} from '@/modules/assessments/domain/assessment.types';
+import { assessmentDispatchRepository } from '@/modules/assessments/infrastructure/repositories/assessment-dispatch.repo';
 
 // Extended appointment schema with receptionist-desk additional fields
-const DeskAppointmentDocSchema = AppointmentDocSchema.extend({
+export const DeskAppointmentDocSchema = AppointmentDocSchema.extend({
   practitioner: z.string().optional().nullable(),
   position_in_queue: z.number().optional().nullable(),
   paid_amount: z.number().optional().nullable(),
   billing_item: z.string().optional().nullable(),
   appointment_type: z.string().optional().nullable(),
   duration: z.number().optional().nullable(),
+  custom_duration_minutes: z.number().int().nonnegative().optional().nullable(),
+  custom_catalog_item_id: z.string().optional().nullable(),
+  custom_price_snapshot: z.string().optional().nullable(),
   custom_fee_gross: z.number().optional().nullable(),
   custom_discount_amount: z.number().optional().nullable(),
   custom_net_amount: z.number().optional().nullable(),
@@ -28,13 +49,13 @@ const DeskAppointmentDocSchema = AppointmentDocSchema.extend({
   custom_clinical_status: z.string().optional().nullable(),
   custom_examination_start_time: z.string().optional().nullable(),
   custom_examination_end_time: z.string().optional().nullable(),
-  custom_slot_after_delay: z.string().optional().nullable(),
-  custom_updated_slot: z.string().optional().nullable(),
   custom_patient_phone: z.string().optional().nullable(),
   patient_phone: z.string().optional().nullable(),
   contact_mobile: z.string().optional().nullable(),
   custom_visit_subtype: z.string().optional().nullable(),
   custom_patient_image: z.string().optional().nullable(),
+  custom_modality: z.string().optional().nullable(),
+  custom_meeting_link: z.string().optional().nullable(),
 });
 
 export interface TodayAppointmentItem {
@@ -55,6 +76,7 @@ export interface TodayAppointmentItem {
   paidAmount?: number;
   billingItem?: string;
   appointmentType?: string;
+  serviceName?: string;
   duration?: number;
   notes?: string;
   grossFee?: number;
@@ -63,11 +85,14 @@ export interface TodayAppointmentItem {
   paymentStatus?: FinancialPaymentStatus;
   paymentMode?: PaymentMode;
   refSalesInvoice?: string;
-  slotAfterDelay?: string;
-  updatedSlot?: string;
   patientPhone?: string;
   patientImageUrl?: string;
   visitSubtype?: string;
+  modality?: 'In-Clinic' | 'Telehealth';
+  meetingLink?: string;
+  assessmentUrl?: string;
+  assessmentDispatchStatus?: DispatchStatus;
+  assessmentSummary?: AppointmentAssessmentSummary;
 }
 
 export interface AppointmentFilters {
@@ -77,6 +102,7 @@ export interface AppointmentFilters {
   status?: string;        // 'all' | 'Scheduled' | 'Checked In' | 'In Examination' | 'Closed' | 'Cancelled' | 'No-Show'
   paymentStatus?: string; // 'all' | 'Paid' | 'Partially Paid' | 'Unpaid' | 'Insurance' | 'Free'
   practitionerId?: string;
+  modality?: 'In-Clinic' | 'Telehealth' | 'all';
   search?: string;
   limit?: number;
 }
@@ -86,9 +112,12 @@ type DeskAppointmentDoc = z.infer<typeof DeskAppointmentDocSchema>;
 /**
  * Retrieves all appointments scheduled for today across the clinic.
  */
-export async function getTodayAppointments(targetDate?: string): Promise<TodayAppointmentItem[]> {
+export async function getTodayAppointments(
+  targetDate?: string,
+  extraFilters?: Partial<AppointmentFilters>
+): Promise<TodayAppointmentItem[]> {
   const dateStr = targetDate || (await import('@/lib/timezone')).getClinicToday();
-  return getAppointmentsList({ date: dateStr });
+  return getAppointmentsList({ date: dateStr, ...extraFilters });
 }
 
 /**
@@ -136,56 +165,72 @@ export async function getAppointmentsList(filters?: AppointmentFilters): Promise
       APPOINTMENTS_CONFIG.pagination.maxPageSize
     );
     const filterQuery = conditions.length > 0 ? `filters=${encodeURIComponent(JSON.stringify(conditions))}&` : '';
-    let records: DeskAppointmentDoc[];
-    try {
-      records = await erpnext.get<DeskAppointmentDoc[]>(
-        `/api/resource/Patient Appointment?${filterQuery}fields=["name","patient","patient_name","appointment_date","appointment_time","practitioner","practitioner_name","status","notes","position_in_queue","paid_amount","billing_item","appointment_type","duration","custom_fee_gross","custom_discount_amount","custom_net_amount","custom_payment_status","custom_payment_mode","ref_sales_invoice","custom_check_in_timestamp","custom_confirmation_status","custom_clinical_status","custom_examination_start_time","custom_examination_end_time"]&order_by=appointment_date desc, appointment_time asc&limit_page_length=${pageSize}`,
-        listSchema,
-        {
-          revalidate: APPOINTMENTS_CONFIG.cache.deskRevalidateSeconds,
-          tags: [APPOINTMENTS_CONFIG.cache.tag],
-        }
-      );
-    } catch (queryErr: unknown) {
-      const errStr = String(queryErr || '');
-      const isFieldPermittedErr =
-        errStr.includes('417') ||
-        errStr.includes('Field not permitted') ||
-        (typeof queryErr === 'object' && queryErr !== null && 'status' in queryErr && (queryErr as { status: number }).status === 417);
-
-      if (isFieldPermittedErr) {
-        console.warn('[Appointment Desk] Custom financial fields not yet provisioned in ERPNext, retrying with standard fields');
-        const fallbackConditions = conditions.filter((c) => c[0] !== 'custom_payment_status');
-        const fallbackFilterQuery = fallbackConditions.length > 0 ? `filters=${encodeURIComponent(JSON.stringify(fallbackConditions))}&` : '';
-        records = await erpnext.get<DeskAppointmentDoc[]>(
-          `/api/resource/Patient Appointment?${fallbackFilterQuery}fields=["name","patient","patient_name","appointment_date","appointment_time","practitioner","practitioner_name","status","notes","position_in_queue","paid_amount","billing_item","appointment_type","duration","ref_sales_invoice"]&order_by=appointment_date desc, appointment_time asc&limit_page_length=${pageSize}`,
-          listSchema,
-          {
-            revalidate: APPOINTMENTS_CONFIG.cache.deskRevalidateSeconds,
-            tags: [APPOINTMENTS_CONFIG.cache.tag],
-          }
-        );
-      } else {
-        throw queryErr;
+    
+    // Query verified supported fields from ERPNext Healthcare Patient Appointment
+    const records = await erpnext.get<DeskAppointmentDoc[]>(
+      `/api/resource/Patient Appointment?${filterQuery}fields=["name","patient","patient_name","appointment_date","appointment_time","practitioner","practitioner_name","status","notes","position_in_queue","paid_amount","billing_item","appointment_type","duration","custom_duration_minutes","custom_catalog_item_id","custom_price_snapshot","custom_fee_gross","custom_discount_amount","custom_net_amount","custom_payment_status","custom_payment_mode","ref_sales_invoice","custom_check_in_timestamp","custom_confirmation_status","custom_clinical_status","custom_examination_start_time","custom_examination_end_time"]&order_by=appointment_date desc, appointment_time asc&limit_page_length=${pageSize}`,
+      listSchema,
+      {
+        revalidate: APPOINTMENTS_CONFIG.cache.deskRevalidateSeconds,
+        tags: [APPOINTMENTS_CONFIG.cache.tag],
       }
-    }
+    );
+
+    const [customizationsMap, defaults, catalogNameByCode] = await Promise.all([
+      getDoctorCustomizationsFromCache().catch((err) => {
+        console.warn('[Appointment Desk] Failed to read doctor customizations from cache:', err);
+        return {};
+      }),
+      getClinicDefaults().catch(() => null),
+      loadCatalogNameMap(),
+    ]);
 
     let mapped = (records || []).map((rec) => {
-      const grossFee = rec.custom_fee_gross ?? undefined;
-      const discountAmount = rec.custom_discount_amount ?? undefined;
-      const netAmount = rec.custom_net_amount ?? grossFee;
-      let paymentStatus: FinancialPaymentStatus | undefined = rec.custom_payment_status as FinancialPaymentStatus | undefined;
+      const doctorCustomization = rec.practitioner
+        ? resolveDoctorCustomization(customizationsMap, rec.practitioner, defaults?.activePractitioners)
+        : undefined;
 
-      if (!paymentStatus) {
-        if (rec.paid_amount && rec.paid_amount > 0) {
-          if (netAmount && rec.paid_amount >= netAmount) {
-            paymentStatus = 'Paid';
-          } else {
-            paymentStatus = 'Partially Paid';
-          }
+      const serviceOverride = rec.billing_item && doctorCustomization?.service_overrides
+        ? (doctorCustomization.service_overrides[rec.billing_item] || undefined)
+        : undefined;
+
+      const resolvedDuration = resolvePersistedAppointmentDuration(rec, {
+        appointmentId: rec.name,
+        allowLegacyNullFallback: true,
+      });
+      const effectiveDuration = resolvedDuration.durationMinutes;
+      const serviceName = resolveAppointmentServiceLabel(rec, {
+        parsedSnapshot: resolvedDuration.parsedSnapshot,
+        catalogNameByCode,
+      });
+
+      const grossFee = rec.custom_fee_gross ?? serviceOverride?.custom_rate_egp ?? undefined;
+      const discountAmount = rec.custom_discount_amount ?? undefined;
+      const netAmount = rec.custom_net_amount ?? (grossFee !== undefined && discountAmount !== undefined ? grossFee - discountAmount : grossFee);
+      const rawStatus = rec.custom_payment_status as FinancialPaymentStatus | undefined;
+      const paidAmount = rec.paid_amount ?? 0;
+      const paymentMode = (rec.custom_payment_mode as PaymentMode | undefined) || undefined;
+      let paymentStatus: FinancialPaymentStatus;
+
+      if (!rawStatus || (rawStatus === 'Unpaid' && paidAmount > 0)) {
+        if (paidAmount > 0) {
+          paymentStatus =
+            netAmount !== undefined && netAmount > 0
+              ? calculateAppointmentFinancials({
+                  serviceFeeGross: netAmount,
+                  discountType: 'none',
+                  discountValue: 0,
+                  paidAmount,
+                  paymentMode,
+                }).paymentStatus
+              : paymentMode === 'Insurance'
+                ? 'Insurance'
+                : 'Partially Paid';
         } else {
           paymentStatus = 'Unpaid';
         }
+      } else {
+        paymentStatus = rawStatus;
       }
 
       const isArrived = ['Checked In', 'In Examination', 'Closed'].includes(rec.status);
@@ -213,7 +258,8 @@ export async function getAppointmentsList(filters?: AppointmentFilters): Promise
         paidAmount: rec.paid_amount ?? undefined,
         billingItem: rec.billing_item ?? undefined,
         appointmentType: rec.appointment_type ?? undefined,
-        duration: rec.duration ?? APPOINTMENTS_CONFIG.defaults.durationMinutes,
+        serviceName,
+        duration: effectiveDuration,
         notes: rec.notes || undefined,
         grossFee,
         discountAmount,
@@ -221,13 +267,34 @@ export async function getAppointmentsList(filters?: AppointmentFilters): Promise
         paymentStatus,
         paymentMode: (rec.custom_payment_mode as PaymentMode) || undefined,
         refSalesInvoice: rec.ref_sales_invoice || undefined,
-        slotAfterDelay: rec.custom_slot_after_delay || undefined,
-        updatedSlot: rec.custom_updated_slot || undefined,
         patientPhone: rec.custom_patient_phone || rec.patient_phone || rec.contact_mobile || undefined,
         patientImageUrl: rec.custom_patient_image || undefined,
         visitSubtype: rec.custom_visit_subtype || undefined,
+        modality: (rec.custom_modality as 'In-Clinic' | 'Telehealth') || 'In-Clinic',
+        meetingLink: rec.custom_meeting_link || undefined,
+        assessmentUrl: buildPersonalizedAssessmentUrl({
+          appointmentId: rec.name,
+          patientId: rec.patient,
+          patientName: rec.patient_name || '',
+          patientPhone: rec.custom_patient_phone || rec.patient_phone || rec.contact_mobile || '',
+        }),
+        assessmentSummary: undefined as AppointmentAssessmentSummary | undefined,
       };
     });
+
+    const appointmentIds = mapped.map((a) => a.id).filter(Boolean);
+    if (appointmentIds.length > 0) {
+      try {
+        const summaries = await assessmentDispatchRepository.findSummariesByAppointmentIds(appointmentIds);
+        for (const item of mapped) {
+          if (summaries[item.id]) {
+            item.assessmentSummary = summaries[item.id];
+          }
+        }
+      } catch (err) {
+        console.warn('[Appointment Desk] Failed to hydrate assessment summaries:', err);
+      }
+    }
 
     if (filters?.search && filters.search.trim()) {
       const q = filters.search.trim().toLowerCase();
@@ -240,6 +307,10 @@ export async function getAppointmentsList(filters?: AppointmentFilters): Promise
 
     return mapped;
   } catch (err) {
+    assertAppointmentSchemaError(err);
+    if (err instanceof ConfigurationError) {
+      throw err;
+    }
     console.error('[Appointment Desk] Error fetching appointments list:', err);
     throw new Error(
       `[Appointment Desk] Failed to fetch appointments list: ${err instanceof Error ? err.message : String(err)}`
@@ -256,9 +327,10 @@ export async function updateAppointmentStatus(
   actor: { email: string; role: string },
   positionInQueue?: number,
   clinicalStatus?: string
-): Promise<boolean> {
+): Promise<{ success: true; updatedFields: AppointmentTransitionTimestamps }> {
   try {
     const extraFields: Record<string, unknown> = {};
+    const updatedFields: AppointmentTransitionTimestamps = {};
     if (positionInQueue !== undefined) {
       extraFields.position_in_queue = positionInQueue;
     }
@@ -267,30 +339,43 @@ export async function updateAppointmentStatus(
     if (newStatus === 'In Examination') {
       // ERPNext Patient Appointment standard status doesn't accept 'In Examination'.
       // Maintain standard status as 'Checked In' and record room presence in custom_clinical_status.
+      const examStart = formatClinicDateTime();
       erpStatus = 'Checked In';
       extraFields.custom_clinical_status = 'In Examination';
-      extraFields.custom_examination_start_time = formatClinicDateTime();
+      extraFields.custom_examination_start_time = examStart;
+      updatedFields.clinicalStatus = 'In Examination';
+      updatedFields.examinationStartTime = examStart;
     } else if (newStatus === 'Checked In') {
       erpStatus = 'Checked In';
       if (clinicalStatus === 'Returned') {
         extraFields.custom_clinical_status = 'Returned';
+        updatedFields.clinicalStatus = 'Returned';
       } else {
+        const checkIn = formatClinicDateTime();
         extraFields.custom_clinical_status = 'Waiting';
-        extraFields.custom_check_in_timestamp = formatClinicDateTime();
+        extraFields.custom_check_in_timestamp = checkIn;
+        updatedFields.clinicalStatus = 'Waiting';
+        updatedFields.checkInTimestamp = checkIn;
       }
     } else if (newStatus === 'Closed') {
+      const examEnd = formatClinicDateTime();
       erpStatus = 'Closed';
       extraFields.custom_clinical_status = 'Completed';
-      extraFields.custom_examination_end_time = formatClinicDateTime();
+      extraFields.custom_examination_end_time = examEnd;
+      updatedFields.clinicalStatus = 'Completed';
+      updatedFields.examinationEndTime = examEnd;
     } else if (newStatus === 'No-Show') {
       erpStatus = 'No Show';
       extraFields.custom_clinical_status = null;
+      updatedFields.clinicalStatus = null;
     } else if (newStatus === 'Cancelled') {
       erpStatus = 'Cancelled';
       extraFields.custom_clinical_status = null;
+      updatedFields.clinicalStatus = null;
     } else {
       erpStatus = 'Scheduled';
       extraFields.custom_clinical_status = null;
+      updatedFields.clinicalStatus = null;
     }
 
     await erpnext.put(
@@ -310,7 +395,7 @@ export async function updateAppointmentStatus(
       metadata: { newStatus, positionInQueue },
     });
 
-    return true;
+    return { success: true, updatedFields };
   } catch (err: unknown) {
     console.error(`[Appointment Desk] Failed to update status for ${appointmentId}:`, err);
     let detail = 'تعذر تحديث حالة الموعد في ERPNext.';

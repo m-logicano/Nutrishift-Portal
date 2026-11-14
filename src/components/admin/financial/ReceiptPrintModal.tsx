@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { ReceiptData } from '@/modules/admin/financial-types';
+import { buildWhatsAppUrl } from '@/lib/whatsapp/url-builder';
 
 interface Props {
   open: boolean;
@@ -31,21 +32,11 @@ export function ReceiptPrintModal({ open, onOpenChange, receipt }: Props) {
   };
 
   const handleWhatsAppShare = () => {
-    const rawPhone = (receipt.patientPhone || '').replace(/\D/g, '');
-    let cleanPhone = rawPhone;
-    if (cleanPhone.startsWith('01')) {
-      cleanPhone = `2${cleanPhone}`;
-    } else if (cleanPhone.startsWith('002')) {
-      cleanPhone = cleanPhone.substring(2);
-    }
-
     const message = `مرحباً ${receipt.patientName}،\nتم تسجيل سداد مبلغ ${receipt.amount} ${receipt.currency} لعيادة نيوتري شيفت.\n\nرقم الإيصال: ${receipt.receiptNumber}\nالخدمة: ${receipt.serviceDescription}\nطريقة السداد: ${receipt.paymentMethod}\nالتاريخ: ${receipt.date} ${receipt.time}\nالفرع: ${receipt.clinicBranch}\n\nشكراً لثقتكم بنا! 🌿`;
-
-    const url = cleanPhone
-      ? `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`
-      : `https://wa.me/?text=${encodeURIComponent(message)}`;
-
-    window.open(url, '_blank', 'noopener,noreferrer');
+    const url = buildWhatsAppUrl(receipt.patientPhone, message);
+    if (url) {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
   };
 
   return (

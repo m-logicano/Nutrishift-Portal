@@ -36,7 +36,8 @@ import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import { PatientSearchCombobox, type SelectedPatient } from './PatientSearchCombobox';
 import { QuickPatientCreateDialog } from './QuickPatientCreateDialog';
 import { ReceptionSlotGrid } from './ReceptionSlotGrid';
-import { formatTime12h } from '@/lib/formatters/time';
+import { AppointmentModalitySelector } from './AppointmentModalitySelector';
+import { formatTime12h, isArabicLocale } from '@/lib/formatters/time';
 import { BookingSuccessView, type BookingSuccessData } from './BookingSuccessView';
 import { FinancialPaymentControl } from './FinancialPaymentControl';
 import type { AppointmentFinancialSnapshot } from '@/modules/billing/types';
@@ -46,13 +47,84 @@ import {
   resolveDoctorCustomization,
   resolveEffectiveCatalogItems,
 } from '@/modules/catalog/domain/practitioner-customization-resolver';
+import { resolveDefaultServiceSelection } from '@/modules/appointments/domain/service-selection';
 import type { EffectiveCatalogItem } from '@/modules/catalog/domain/contracts/booking-customization.contract';
 
 interface Props {
   defaults: ClinicDefaults;
   practitionerServices?: Record<string, string[]>;
   onViewDirectory?: () => void;
-  onSwitchToDirectory?: () => void;
+  onSwitchToDirectory?: (targetDate?: string) => void;
+  onAppointmentBooked?: (booking: BookingSuccessData) => void;
+}
+
+export interface BuildQuickBookingFormSuccessParams {
+  res: {
+    appointmentId: string;
+    queueToken?: number;
+    serviceName?: string;
+    durationMinutes?: number;
+    scheduledTime?: string;
+    paidAmount?: number;
+    currency?: string;
+    financialSnapshot?: AppointmentFinancialSnapshot;
+    paymentWarning?: string;
+    assessmentUrl?: string;
+    assessmentDispatchStatus?: BookingSuccessData['assessmentDispatchStatus'];
+  };
+  selectedPatient: {
+    patientId: string;
+    patientName: string;
+    phone?: string;
+    email?: string;
+  };
+  practitionerId: string;
+  practitionerName: string;
+  practitionerSpecialty?: string;
+  selectedCatalogItemId: string;
+  fallbackServiceName?: string;
+  totalDurationMinutes: number;
+  serviceType?: string;
+  selectedDate: string;
+  selectedSlot: string;
+  notes?: string;
+  branch: string;
+  localFinancialSnapshot?: AppointmentFinancialSnapshot | null;
+  modality?: 'In-Clinic' | 'Telehealth';
+  meetingLink?: string;
+}
+
+export function buildQuickBookingFormSuccessData(
+  params: BuildQuickBookingFormSuccessParams
+): BookingSuccessData {
+  const { res, selectedPatient } = params;
+  return {
+    appointmentId: res.appointmentId,
+    queueToken: res.queueToken,
+    patientId: selectedPatient.patientId,
+    patientName: selectedPatient.patientName,
+    patientPhone: selectedPatient.phone,
+    patientEmail: selectedPatient.email,
+    practitionerId: params.practitionerId,
+    practitionerName: params.practitionerName,
+    practitionerSpecialty: params.practitionerSpecialty,
+    serviceId: params.selectedCatalogItemId,
+    serviceName: res.serviceName || params.fallbackServiceName || '',
+    durationMinutes: res.durationMinutes ?? params.totalDurationMinutes,
+    serviceType: params.serviceType,
+    appointmentDate: params.selectedDate,
+    scheduledTime: res.scheduledTime || params.selectedSlot,
+    paidAmount: res.paidAmount ?? 0,
+    currency: res.currency || 'EGP',
+    notes: params.notes?.trim() ? params.notes.trim() : undefined,
+    branch: params.branch,
+    financialSnapshot: res.financialSnapshot || params.localFinancialSnapshot || undefined,
+    paymentWarning: res.paymentWarning,
+    modality: params.modality,
+    meetingLink: params.meetingLink,
+    assessmentUrl: res.assessmentUrl,
+    assessmentDispatchStatus: res.assessmentDispatchStatus,
+  };
 }
 
 export function QuickBookingForm({
@@ -60,6 +132,7 @@ export function QuickBookingForm({
   practitionerServices: propPractitionerServices,
   onViewDirectory,
   onSwitchToDirectory,
+  onAppointmentBooked,
 }: Props) {
   const { t, locale } = useSafeLocale();
   const practitionerServices = useMemo(
@@ -67,7 +140,6 @@ export function QuickBookingForm({
     [propPractitionerServices, defaults.practitionerServices]
   );
   const [isPending, startTransition] = useTransition();
-  const handleViewDirectory = onSwitchToDirectory || onViewDirectory;
 
   // Wizard States
   const [selectedPatient, setSelectedPatient] = useState<SelectedPatient | null>(null);
@@ -93,7 +165,13 @@ export function QuickBookingForm({
   const [servicePage, setServicePage] = useState(1);
   const [isServicesExpanded, setIsServicesExpanded] = useState(false);
 
-  const copy = locale === 'en' ? APPOINTMENTS_COPY.en : APPOINTMENTS_COPY.ar;
+  // Modality (In-Clinic vs Telehealth)
+  const [modality, setModality] = useState<'In-Clinic' | 'Telehealth'>('In-Clinic');
+  const [meetingLink, setMeetingLink] = useState('');
+
+  const isAr = isArabicLocale(locale);
+  const isEn = !isAr;
+  const copy = isAr ? APPOINTMENTS_COPY.ar : APPOINTMENTS_COPY.en;
 
   // Quick Patient Create Dialog Modal
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
@@ -104,10 +182,14 @@ export function QuickBookingForm({
   const [result, setResult] = useState<BookingSuccessData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Resolve active doctor customization (Feature 029)
+  // Resolve active doctor customization (Feature 029 & 051)
   const doctorCustomization = useMemo(() => {
-    return resolveDoctorCustomization(defaults.practitionerCustomizations, practitionerId);
-  }, [defaults.practitionerCustomizations, practitionerId]);
+    return resolveDoctorCustomization(
+      defaults.practitionerCustomizations,
+      practitionerId,
+      defaults.activePractitioners
+    );
+  }, [defaults.practitionerCustomizations, defaults.activePractitioners, practitionerId]);
 
   // Project catalog items into effective items with doctor overrides
   const effectiveCatalogItems = useMemo<EffectiveCatalogItem[]>(() => {
@@ -133,16 +215,20 @@ export function QuickBookingForm({
     : [];
 
   const totalDurationMinutes =
-    allServiceLines.reduce((sum, line) => {
-      const srv = effectiveCatalogItems.find((i) => i.id === line.service_id);
-      return sum + (srv ? srv.effective_duration_minutes * line.quantity : 0);
-    }, 0) || (selectedEffectiveItem?.effective_duration_minutes ?? defaults.defaultAppointmentDurationMinutes);
+    allServiceLines.length > 0
+      ? allServiceLines.reduce((sum, line) => {
+          const srv = effectiveCatalogItems.find((i) => i.id === line.service_id);
+          return sum + (srv ? srv.effective_duration_minutes * line.quantity : 0);
+        }, 0)
+      : (selectedEffectiveItem?.effective_duration_minutes ?? defaults.defaultAppointmentDurationMinutes);
 
   const totalGrossFee =
-    allServiceLines.reduce((sum, line) => {
-      const srv = effectiveCatalogItems.find((i) => i.id === line.service_id);
-      return sum + (srv ? srv.effective_rate_egp * line.quantity : 0);
-    }, 0) || (selectedEffectiveItem?.effective_rate_egp ?? 500);
+    allServiceLines.length > 0
+      ? allServiceLines.reduce((sum, line) => {
+          const srv = effectiveCatalogItems.find((i) => i.id === line.service_id);
+          return sum + (srv ? srv.effective_rate_egp * line.quantity : 0);
+        }, 0)
+      : (selectedEffectiveItem?.effective_rate_egp ?? defaults.consultationFees.initialEGP);
 
   const activeEntitlement = patientEntitlements.find((e) => e.status === 'active');
   const effectiveFee = usePackage && activeEntitlement ? 0 : totalGrossFee;
@@ -252,39 +338,44 @@ export function QuickBookingForm({
         notes: notes?.trim() ? notes.trim() : undefined,
         financialSnapshot: financialSnapshot || undefined,
         isConfirmed,
+        custom_modality: modality,
+        custom_meeting_link: modality === 'Telehealth' && meetingLink.trim() ? meetingLink.trim() : undefined,
       });
 
       if (res.success) {
-        setResult({
-          appointmentId: res.appointmentId,
-          queueToken: res.queueToken,
-          patientId: selectedPatient.patientId,
-          patientName: selectedPatient.patientName,
-          patientPhone: selectedPatient.phone,
-          patientEmail: selectedPatient.email,
+        const successData = buildQuickBookingFormSuccessData({
+          res,
+          selectedPatient,
           practitionerId,
           practitionerName: selectedDoctor?.name || practitionerId,
           practitionerSpecialty: selectedDoctor?.specialty,
-          serviceId: selectedCatalogItemId,
-          serviceName: res.serviceName || selectedItem?.item_name || (t.reception?.defaultServiceName ?? 'كشف عيادة'),
-          durationMinutes: totalDurationMinutes,
+          selectedCatalogItemId,
+          fallbackServiceName: selectedItem?.item_name || t.reception.defaultServiceName,
+          totalDurationMinutes,
           serviceType: selectedItem?.service_type,
-          appointmentDate: selectedDate,
-          scheduledTime: res.scheduledTime || selectedSlot,
-          paidAmount: effectiveFee,
-          currency: res.currency || 'EGP',
-          notes: notes?.trim() ? notes.trim() : undefined,
+          selectedDate,
+          selectedSlot,
+          notes,
           branch: defaults.defaultClinicBranch,
-          financialSnapshot: res.financialSnapshot || financialSnapshot || undefined,
+          localFinancialSnapshot: financialSnapshot,
+          modality,
+          meetingLink: modality === 'Telehealth' && meetingLink.trim() ? meetingLink.trim() : undefined,
         });
+
+        setResult(successData);
+        onAppointmentBooked?.(successData);
+
         // Reset form inputs for next booking
         setSelectedPatient(null);
         setSelectedSlot(null);
+        setSelectedCatalogItemId(null);
         setSelectedAddonIds([]);
         setNotes('');
+        setModality('In-Clinic');
+        setMeetingLink('');
         setSelectedDate(getClinicToday());
       } else {
-        setError(res.error || (t.reception?.bookingErrorGeneric ?? 'حدث خطأ أثناء تسجيل الموعد.'));
+        setError(res.error || t.reception.bookingErrorGeneric);
       }
     });
   };
@@ -294,9 +385,12 @@ export function QuickBookingForm({
     setError(null);
     setSelectedPatient(null);
     setSelectedSlot(null);
+    setSelectedCatalogItemId(null);
     setIsConfirmed(true);
     setSelectedAddonIds([]);
     setNotes('');
+    setModality('In-Clinic');
+    setMeetingLink('');
     setSelectedDate(getClinicToday());
     setServicePage(1);
     setIsServicesExpanded(false);
@@ -326,16 +420,20 @@ export function QuickBookingForm({
     return effectiveCatalogItems;
   }, [effectiveCatalogItems, doctorCustomization, practitionerServices, practitionerId]);
 
-  // Auto-reset or select valid service during render when doctor or filtered list changes
-  const isCurrentValid = !selectedCatalogItemId || practitionerFilteredItems.some(
-    (i) => i.id === selectedCatalogItemId && i.is_available_for_doctor
-  );
+  // Auto-select first service on load, or auto-reset to first valid service when doctor changes
+  const isCurrentValid =
+    !!selectedCatalogItemId &&
+    practitionerFilteredItems.some(
+      (i) => i.id === selectedCatalogItemId && i.is_available_for_doctor
+    );
   if (!isCurrentValid && practitionerFilteredItems.length > 0) {
-    const first =
-      practitionerFilteredItems.find(
-        (i) => i.is_available_for_doctor && i.service_type === 'consultation'
-      ) || practitionerFilteredItems.find((i) => i.is_available_for_doctor);
-    setSelectedCatalogItemId(first ? first.id : null);
+    const defaultServiceId = resolveDefaultServiceSelection(
+      practitionerFilteredItems,
+      selectedCatalogItemId
+    );
+    if (defaultServiceId && defaultServiceId !== selectedCatalogItemId) {
+      setSelectedCatalogItemId(defaultServiceId);
+    }
   }
 
   const visibleCatalogItems =
@@ -357,7 +455,13 @@ export function QuickBookingForm({
       <BookingSuccessView
         booking={result}
         defaults={defaults}
-        onViewDirectory={handleViewDirectory}
+        onViewDirectory={() => {
+          if (onSwitchToDirectory) {
+            onSwitchToDirectory(result.appointmentDate);
+          } else if (onViewDirectory) {
+            onViewDirectory();
+          }
+        }}
         onBookAnother={resetAll}
       />
     );
@@ -381,10 +485,10 @@ export function QuickBookingForm({
               <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-100/80 flex items-center justify-center shrink-0">
                 <Stethoscope className="w-4.5 h-4.5" />
               </div>
-              <span>{t.reception?.bookNewAppointment ?? 'حجز موعد جديد في العيادة'}</span>
+              <span>{t.reception.bookNewAppointment}</span>
             </CardTitle>
             <Badge variant="gold" className="text-xs font-mono px-3.5 py-1.5 w-fit shadow-2xs self-start sm:self-auto">
-              إجمالي المدة: {totalDurationMinutes} دقيقة
+              {copy.quickBooking.totalDurationBadge(totalDurationMinutes)}
             </Badge>
           </div>
         </CardHeader>
@@ -405,17 +509,17 @@ export function QuickBookingForm({
                   </div>
                   <div className="space-y-0.5">
                     <h4 className="text-sm font-bold text-slate-900 leading-snug">
-                      {t.reception?.stepPatientTitle ?? 'اختيار المريض'}
+                      {t.reception.stepPatientTitle}
                     </h4>
                     <p className="text-xs text-slate-500 leading-normal">
-                      {t.reception?.stepPatientDesc ?? 'ابحث برقم الهاتف، الاسم، أو كود PAT'}
+                      {t.reception.stepPatientDesc}
                     </p>
                   </div>
                 </div>
 
                 {selectedPatient && (
                   <Badge variant="default" className="text-xs bg-emerald-600">
-                    {t.reception?.badgeSelected ?? 'تم التحديد'}
+                    {t.reception.badgeSelected}
                   </Badge>
                 )}
               </div>
@@ -440,7 +544,7 @@ export function QuickBookingForm({
                     onClick={() => setSelectedPatient(null)}
                     className="text-xs text-slate-500 hover:text-red-600 font-medium underline"
                   >
-                    {t.reception?.changePatient ?? 'تغيير المريض'}
+                    {t.reception.changePatient}
                   </button>
                 </div>
               )}
@@ -454,11 +558,15 @@ export function QuickBookingForm({
                     </div>
                     <div>
                       <div className="font-bold text-purple-950 flex items-center gap-2">
-                        <span>باقة نشطة للمريض: {activeEntitlement.package_name}</span>
-                        <Badge className="bg-emerald-600 text-white text-[10px] py-0">سارية</Badge>
+                        <span>{copy.quickBooking.activePackageBanner.title(activeEntitlement.package_name)}</span>
+                        <Badge className="bg-emerald-600 text-white text-[10px] py-0">
+                          {copy.quickBooking.activePackageBanner.activeBadge}
+                        </Badge>
                       </div>
                       <div className="text-[11px] text-purple-700 mt-0.5 font-mono">
-                        رصيد الجلسات: {Object.entries(activeEntitlement.remaining_quotas).map(([k, v]) => `${k}: ${v}`).join(' · ')}
+                        {copy.quickBooking.activePackageBanner.quotasLabel(
+                          Object.entries(activeEntitlement.remaining_quotas).map(([k, v]) => `${k}: ${v}`).join(' · ')
+                        )}
                       </div>
                     </div>
                   </div>
@@ -470,7 +578,7 @@ export function QuickBookingForm({
                       onChange={(e) => setUsePackage(e.target.checked)}
                       className="rounded text-purple-600 focus:ring-purple-500"
                     />
-                    <span>خصم من رصيد الباقة (0 ج.م)</span>
+                    <span>{copy.quickBooking.activePackageBanner.deductOption}</span>
                   </label>
                 </div>
               )}
@@ -492,7 +600,7 @@ export function QuickBookingForm({
                 </div>
                 <div className="space-y-0.5">
                   <h4 className="text-sm font-bold text-slate-900 leading-snug">
-                    {t.reception?.stepServiceTitle ?? 'الطبيب المعالج والخدمة المطلوبة'}
+                    {t.reception.stepServiceTitle}
                   </h4>
                 </div>
               </div>
@@ -501,7 +609,7 @@ export function QuickBookingForm({
               <div className="space-y-2.5 pt-2">
                 <label className="text-xs font-bold text-slate-800 flex items-center gap-2 mb-2 leading-normal">
                   <Stethoscope className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>{t.reception?.practitionerLabel ?? 'الطبيب / الاستشاري *'}</span>
+                  <span>{t.reception.practitionerLabel}</span>
                 </label>
                 <div className="relative">
                   <select
@@ -526,7 +634,7 @@ export function QuickBookingForm({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-1">
                   <label className="text-xs font-bold text-slate-800 flex items-center gap-2 leading-normal">
                     <Tag className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>الخدمة الرئيسية للكشف *</span>
+                    <span>{t.reception.serviceTypeLabel}</span>
                   </label>
 
                   {/* Category Filter Chips */}
@@ -541,7 +649,7 @@ export function QuickBookingForm({
                           : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                       )}
                     >
-                      {t.reception?.categoryAll ?? 'الكل'} ({catalogItems.length})
+                      {t.reception.categoryAll} ({catalogItems.length})
                     </button>
                     <button
                       type="button"
@@ -553,7 +661,7 @@ export function QuickBookingForm({
                           : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                       )}
                     >
-                      {t.reception?.categoryConsultation ?? 'كشوفات واستشارات'} ({catalogItems.filter((i) => i.service_type === 'consultation').length})
+                      {t.reception.categoryConsultation} ({catalogItems.filter((i) => i.service_type === 'consultation').length})
                     </button>
                     <button
                       type="button"
@@ -565,7 +673,7 @@ export function QuickBookingForm({
                           : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                       )}
                     >
-                      {t.reception?.categoryFollowUp ?? 'متابعات دورية'} ({catalogItems.filter((i) => i.service_type === 'follow_up').length})
+                      {t.reception.categoryFollowUp} ({catalogItems.filter((i) => i.service_type === 'follow_up').length})
                     </button>
                     <button
                       type="button"
@@ -577,7 +685,7 @@ export function QuickBookingForm({
                           : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                       )}
                     >
-                      {t.reception?.categoryPackage ?? 'باقات التغذية'} ({catalogItems.filter((i) => i.service_type === 'package_session').length})
+                      {t.reception.categoryPackage} ({catalogItems.filter((i) => i.service_type === 'package_session').length})
                     </button>
                   </div>
                 </div>
@@ -585,11 +693,11 @@ export function QuickBookingForm({
                 {isPending ? (
                   <div className="h-28 rounded-xl border border-dashed border-slate-200 bg-white flex items-center justify-center text-xs text-slate-500 gap-2 mt-2">
                     <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
-                    <span>{t.reception?.loadingServices ?? 'جاري تحميل الخدمات السريرية المعتمدة...'}</span>
+                    <span>{t.reception.loadingServices}</span>
                   </div>
                 ) : catalogItems.length === 0 ? (
                   <div className="h-24 rounded-xl border border-dashed border-amber-300 bg-amber-50/60 flex items-center justify-center text-xs text-amber-800 mt-2 font-medium">
-                    {t.reception?.noServicesFound ?? 'لم يتم العثور على خدمات مسجلة'}
+                    {t.reception.noServicesFound}
                   </div>
                 ) : (
                   <div className="space-y-3 pt-1.5">
@@ -607,7 +715,8 @@ export function QuickBookingForm({
                             type="button"
                             onClick={() => setSelectedCatalogItemId(item.id)}
                             className={cn(
-                              'p-3.5 rounded-2xl border text-right transition-all flex flex-col justify-between gap-2 text-xs relative group',
+                              'p-3.5 rounded-2xl border transition-all flex flex-col justify-between gap-2 text-xs relative group cursor-pointer',
+                              isEn ? 'text-left' : 'text-right',
                               isSelected
                                 ? 'bg-emerald-50/90 border-emerald-600 ring-2 ring-emerald-500/25 shadow-xs'
                                 : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/70 shadow-2xs'
@@ -621,7 +730,7 @@ export function QuickBookingForm({
                                   isFollowUp && 'bg-teal-100 text-teal-900',
                                   isPackage && 'bg-amber-100 text-amber-900'
                                 )}>
-                                  {isConsultation ? (t.reception?.badgeConsultation ?? 'كشف واستشارة') : isFollowUp ? (t.reception?.badgeFollowUp ?? 'متابعة دورية') : (t.reception?.badgePackage ?? 'باقة علاجية')}
+                                  {isConsultation ? t.reception.badgeConsultation : isFollowUp ? t.reception.badgeFollowUp : t.reception.badgePackage}
                                 </span>
                                 <div className="font-bold text-slate-900 text-sm leading-snug">
                                   {item.item_name}
@@ -644,18 +753,18 @@ export function QuickBookingForm({
                                 </span>
                                 {item.has_rate_override && (
                                   <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/60 rounded px-1.5 py-0.5">
-                                    {copy.customization?.customRateBadge ?? 'سعر مخصص'}
+                                    {copy.customization.customRateBadge}
                                   </span>
                                 )}
                               </div>
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 <span className="text-slate-600 text-xs font-medium flex items-center gap-1">
                                   <Clock className="w-3.5 h-3.5 text-slate-400" />
-                                  <span>{item.effective_duration_minutes} {t.reception?.minutesUnit ?? 'دقيقة'}</span>
+                                  <span>{item.effective_duration_minutes} {t.reception.minutesUnit}</span>
                                 </span>
                                 {item.has_duration_override && (
                                   <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200/60 rounded px-1.5 py-0.5">
-                                    {copy.customization?.customDurationBadge ?? 'مدة مخصصة'}
+                                    {copy.customization.customDurationBadge}
                                   </span>
                                 )}
                               </div>
@@ -713,7 +822,7 @@ export function QuickBookingForm({
                             disabled={paginationResult.currentPage <= 1}
                             className="h-8 px-2.5 text-xs gap-1 border-slate-200"
                           >
-                            {locale === 'ar' ? (
+                            {isAr ? (
                               <ChevronRight className="w-3.5 h-3.5" />
                             ) : (
                               <ChevronLeft className="w-3.5 h-3.5" />
@@ -754,7 +863,7 @@ export function QuickBookingForm({
                             className="h-8 px-2.5 text-xs gap-1 border-slate-200"
                           >
                             <span>{copy.primaryServiceCatalog.nextPage}</span>
-                            {locale === 'ar' ? (
+                            {isAr ? (
                               <ChevronLeft className="w-3.5 h-3.5" />
                             ) : (
                               <ChevronRight className="w-3.5 h-3.5" />
@@ -796,7 +905,7 @@ export function QuickBookingForm({
                         <Plus className="w-5 h-5 stroke-[2.5]" />
                       </div>
 
-                      <div className="space-y-0.5 text-right">
+                      <div className={cn('space-y-0.5', isAr ? 'text-right' : 'text-left')}>
                         <div className="flex items-center gap-2">
                           <span className="text-sm sm:text-base font-extrabold tracking-tight">
                             {copy.addons.accordionTitle}
@@ -810,7 +919,7 @@ export function QuickBookingForm({
                                   : 'bg-purple-700 text-white border border-purple-600'
                               )}
                             >
-                              {selectedAddonIds.length} مختارة
+                              {copy.quickBooking.addons.selectedCountBadge(selectedAddonIds.length)}
                             </span>
                           )}
                         </div>
@@ -825,8 +934,8 @@ export function QuickBookingForm({
                           )}
                         >
                           {selectedAddonIds.length > 0
-                            ? `إجمالي مضاف: +${addonTotalDuration} دقيقة · +${addonTotalFee} ج.م`
-                            : 'اضغط هنا لاستعراض وإضافة خدمات أو تحاليل وفحوصات إضافية للكشف'}
+                            ? copy.quickBooking.addons.totalAddedSummary(addonTotalDuration, addonTotalFee)
+                            : copy.quickBooking.addons.hint}
                         </p>
                       </div>
                     </div>
@@ -857,18 +966,18 @@ export function QuickBookingForm({
                               <span>{copy.addons.availableTitle}</span>
                             </span>
                             <span className="text-[11px] text-slate-500 font-mono">
-                              {availableAddons.length} خدمة
+                              {copy.quickBooking.addons.availableCount(availableAddons.length)}
                             </span>
                           </div>
 
                           {/* Search Bar */}
                           <div className="relative">
-                            <Search className="w-3.5 h-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                            <Search className={cn("w-3.5 h-3.5 absolute top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none", isAr ? "right-3" : "left-3")} />
                             <Input
                               value={addonSearchQuery}
                               onChange={(e) => setAddonSearchQuery(e.target.value)}
                               placeholder={copy.addons.searchPlaceholder}
-                              className="h-9 pr-9 pl-3 text-xs bg-slate-50/70 border-slate-200 focus:bg-white"
+                              className={cn("h-9 text-xs bg-slate-50/70 border-slate-200 focus:bg-white", isAr ? "pr-9 pl-3" : "pl-9 pr-3")}
                             />
                           </div>
 
@@ -899,10 +1008,10 @@ export function QuickBookingForm({
                           </div>
 
                           {/* Available Items List */}
-                          <div className="max-h-64 overflow-y-auto space-y-1.5 pr-0.5" dir="rtl">
+                          <div className="max-h-64 overflow-y-auto space-y-1.5 pr-0.5" dir={isAr ? 'rtl' : 'ltr'}>
                             {availableAddons.length === 0 ? (
                               <div className="text-center py-6 text-xs text-slate-400">
-                                لا توجد خدمات مطابقة للبحث
+                                {copy.quickBooking.addons.emptySearch}
                               </div>
                             ) : (
                               availableAddons.map((addon) => {
@@ -919,7 +1028,8 @@ export function QuickBookingForm({
                                       );
                                     }}
                                     className={cn(
-                                      'w-full p-2.5 rounded-xl border text-right transition-all flex items-center justify-between gap-2 cursor-pointer',
+                                      'w-full p-2.5 rounded-xl border transition-all flex items-center justify-between gap-2 cursor-pointer',
+                                      isAr ? 'text-right' : 'text-left',
                                       isAdded
                                         ? 'bg-purple-50/90 border-purple-300 ring-1 ring-purple-300/40 text-purple-950 font-bold'
                                         : 'bg-white border-slate-200/80 hover:bg-slate-50 text-slate-800 font-medium'
@@ -932,11 +1042,11 @@ export function QuickBookingForm({
                                       </div>
                                       <div className="text-xs text-slate-600 font-mono flex items-center gap-2 pt-0.5">
                                         <span className="font-semibold text-slate-700">
-                                          {addon.effective_duration_minutes === 0 ? '0 دقيقة' : `${addon.effective_duration_minutes} دقيقة`}
+                                          {addon.effective_duration_minutes === 0 ? copy.quickBooking.addons.zeroDuration : copy.quickBooking.addons.durationMins(addon.effective_duration_minutes)}
                                         </span>
                                         <span className="text-slate-300">·</span>
                                         <span className="text-emerald-800 font-black text-xs sm:text-sm bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200/90 shadow-2xs">
-                                          +{addon.effective_rate_egp} ج.م
+                                          {copy.quickBooking.addons.feeAmount(addon.effective_rate_egp)}
                                         </span>
                                       </div>
                                     </div>
@@ -997,7 +1107,10 @@ export function QuickBookingForm({
                               {selectedAddonItems.map((item) => (
                                 <div
                                   key={item.id}
-                                  className="p-3 rounded-xl border border-purple-200/80 bg-white shadow-2xs flex items-center justify-between gap-3 text-right"
+                                  className={cn(
+                                    'p-3 rounded-xl border border-purple-200/80 bg-white shadow-2xs flex items-center justify-between gap-3',
+                                    isAr ? 'text-right' : 'text-left'
+                                  )}
                                 >
                                   <div className="space-y-1 min-w-0 flex-1">
                                     <div className="flex items-center gap-2">
@@ -1008,17 +1121,17 @@ export function QuickBookingForm({
                                         variant="outline"
                                         className="text-[10px] px-2 py-0 text-purple-700 border-purple-200 bg-purple-50 shrink-0 font-bold"
                                       >
-                                        إضافي
+                                        {copy.quickBooking.addons.addonBadge}
                                       </Badge>
                                     </div>
                                     <div className="flex items-center gap-2.5 text-xs text-slate-600 font-mono pt-0.5">
                                       <span className="flex items-center gap-1 font-semibold text-slate-700">
                                         <Clock className="w-3.5 h-3.5 text-slate-400" />
-                                        <span>{item.effective_duration_minutes} دقيقة</span>
+                                        <span>{copy.quickBooking.addons.durationMins(item.effective_duration_minutes)}</span>
                                       </span>
                                       <span className="text-slate-300">·</span>
                                       <span className="text-emerald-800 font-black text-xs sm:text-sm bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200/90 shadow-2xs">
-                                        +{item.effective_rate_egp} ج.م
+                                        {copy.quickBooking.addons.feeAmount(item.effective_rate_egp)}
                                       </span>
                                     </div>
                                   </div>
@@ -1031,8 +1144,8 @@ export function QuickBookingForm({
                                       )
                                     }
                                     className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0 cursor-pointer"
-                                    title="حذف هذه الخدمة الإضافية"
-                                    aria-label="حذف"
+                                    title={copy.quickBooking.addons.removeTooltip}
+                                    aria-label={copy.quickBooking.addons.removeAriaLabel}
                                   >
                                     <X className="w-4 h-4" />
                                   </button>
@@ -1043,14 +1156,14 @@ export function QuickBookingForm({
                               <div className="pt-3 mt-3 border-t-2 border-purple-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-gradient-to-r from-purple-100/90 to-indigo-50/90 p-3.5 rounded-2xl border border-purple-200 shadow-2xs">
                                 <span className="text-sm sm:text-base font-extrabold text-purple-950 flex items-center gap-2">
                                   <Layers className="w-4.5 h-4.5 text-purple-700 shrink-0" />
-                                  <span>إجمالي الإضافات:</span>
+                                  <span>{copy.quickBooking.addons.footerTitle}</span>
                                 </span>
                                 <div className="flex items-center gap-2.5 font-mono">
                                   <span className="text-sm font-black text-purple-950 bg-white px-3 py-1 rounded-lg border border-purple-300 shadow-2xs">
-                                    +{addonTotalDuration} دقيقة مدة
+                                    {copy.quickBooking.addons.footerDuration(addonTotalDuration)}
                                   </span>
                                   <span className="text-sm font-black text-emerald-800 bg-emerald-50 px-3 py-1 rounded-lg border border-emerald-300 shadow-2xs">
-                                    +{addonTotalFee} ج.م رسوم
+                                    {copy.quickBooking.addons.footerFee(addonTotalFee)}
                                   </span>
                                 </div>
                               </div>
@@ -1080,10 +1193,20 @@ export function QuickBookingForm({
                 </div>
                 <div className="space-y-0.5">
                   <h4 className="text-sm font-bold text-slate-900 leading-snug">
-                    {t.reception?.stepSlotTitle ?? 'اختيار التاريخ والموعد المتاح'}
+                    {t.reception.stepSlotTitle}
                   </h4>
                 </div>
               </div>
+
+              {/* Modality Selector: In-Clinic vs Telehealth */}
+              <AppointmentModalitySelector
+                modality={modality}
+                onChangeModality={setModality}
+                meetingLink={meetingLink}
+                onChangeMeetingLink={setMeetingLink}
+                locale={locale}
+                className="pb-2 border-b border-slate-200/70"
+              />
 
               <ReceptionSlotGrid
                 practitionerId={practitionerId}
@@ -1110,14 +1233,14 @@ export function QuickBookingForm({
             <div className="p-5 sm:p-6 rounded-2xl border border-slate-200/90 bg-slate-50/40 space-y-3">
               <label className="text-xs font-bold text-slate-800 flex items-center gap-2 mb-2 leading-normal">
                 <FileText className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>{t.reception?.stepNotesTitle ?? 'ملاحظات الزيارة أو الكشف (اختياري)'}</span>
+                <span>{t.reception.stepNotesTitle}</span>
               </label>
               <textarea
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder={t.reception?.notesPlaceholder ?? 'أي ملاحظات تخص حالة المريض أو تفاصيل الحضور...'}
+                placeholder={t.reception.notesPlaceholder}
                 rows={2}
-                dir={locale === 'en' ? 'ltr' : 'rtl'}
+                dir={isAr ? 'rtl' : 'ltr'}
                 maxLength={500}
                 className="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 resize-none focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-all font-sans leading-relaxed"
               />
@@ -1133,7 +1256,8 @@ export function QuickBookingForm({
                   type="button"
                   onClick={() => setIsConfirmed(true)}
                   className={cn(
-                    'p-4 rounded-2xl border text-right transition-all flex flex-col gap-1.5 cursor-pointer select-none',
+                    'p-4 rounded-2xl border transition-all flex flex-col gap-1.5 cursor-pointer select-none',
+                    isEn ? 'text-left' : 'text-right',
                     isConfirmed
                       ? 'bg-emerald-50/80 border-emerald-400 ring-2 ring-emerald-500/20 shadow-xs'
                       : 'bg-white border-slate-200 hover:bg-slate-50 opacity-75'
@@ -1156,7 +1280,8 @@ export function QuickBookingForm({
                   type="button"
                   onClick={() => setIsConfirmed(false)}
                   className={cn(
-                    'p-4 rounded-2xl border text-right transition-all flex flex-col gap-1.5 cursor-pointer select-none',
+                    'p-4 rounded-2xl border transition-all flex flex-col gap-1.5 cursor-pointer select-none',
+                    isEn ? 'text-left' : 'text-right',
                     !isConfirmed
                       ? 'bg-amber-50/80 border-amber-400 ring-2 ring-amber-500/20 shadow-xs'
                       : 'bg-white border-slate-200 hover:bg-slate-50 opacity-75'
@@ -1189,18 +1314,18 @@ export function QuickBookingForm({
                       <Sparkles className="w-4.5 h-4.5 text-emerald-400" />
                     </div>
                     <span className="text-sm sm:text-base font-extrabold tracking-tight text-white">
-                      {t.reception?.summaryTitle ?? 'ملخص الحجز والتأكيد الفوري'}
+                      {t.reception.summaryTitle}
                     </span>
                   </div>
                   <span className="text-xs font-bold px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 shadow-xs">
-                    {t.reception?.badgeReady ?? 'جاهز للتسجيل'}
+                    {t.reception.badgeReady}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                   <div className="p-3 rounded-xl bg-white/5 border border-white/10 backdrop-blur-xs">
                     <span className="text-slate-400 block mb-1 text-[11px] font-medium leading-normal">
-                      {t.reception?.summaryPatient ?? 'المريض:'}
+                      {t.reception.summaryPatient}
                     </span>
                     <span className="font-bold text-white text-sm leading-snug truncate block">
                       {selectedPatient?.patientName}
@@ -1209,7 +1334,7 @@ export function QuickBookingForm({
 
                   <div className="p-3 rounded-xl bg-white/5 border border-white/10 backdrop-blur-xs">
                     <span className="text-slate-400 block mb-1 text-[11px] font-medium leading-normal">
-                      {t.reception?.summaryDoctor ?? 'الطبيب:'}
+                      {t.reception.summaryDoctor}
                     </span>
                     <span className="font-bold text-white text-sm leading-snug truncate block">
                       {selectedDoctor?.name}
@@ -1218,20 +1343,25 @@ export function QuickBookingForm({
 
                   <div className="p-3 rounded-xl bg-white/5 border border-white/10 backdrop-blur-xs">
                     <span className="text-slate-400 block mb-1 text-[11px] font-medium leading-normal">
-                      {t.reception?.summaryDateTime ?? 'الموعد والتاريخ:'}
+                      {t.reception.summaryDateTime}
                     </span>
                     <span className="font-bold text-emerald-300 font-mono text-xs sm:text-sm leading-normal block">
-                      {selectedDate} · {selectedSlot ? formatTime12h(selectedSlot, { locale }) : ''} ({totalDurationMinutes} د)
+                      {selectedDate} · {selectedSlot ? formatTime12h(selectedSlot, { locale }) : ''} ({totalDurationMinutes} {copy.quickBooking.summary.durationUnit})
+                      {modality === 'Telehealth' && (
+                        <span className="block text-[10px] text-blue-300 font-sans mt-0.5 font-bold">
+                          📹 {isAr ? 'استشارة أونلاين' : 'Telehealth Session'}
+                        </span>
+                      )}
                     </span>
                   </div>
 
                   <div className="p-3 rounded-xl bg-emerald-950/60 border border-emerald-500/30 backdrop-blur-xs">
                     <span className="text-emerald-300/80 block mb-1 text-[11px] font-medium leading-normal">
-                      {t.reception?.summaryFee ?? 'الرسوم المستحقة:'}
+                      {t.reception.summaryFee}
                     </span>
                     <span className="font-mono font-black text-emerald-400 text-sm sm:text-base leading-normal block">
                       {usePackage && activeEntitlement ? (
-                        <span className="text-purple-300 font-bold">0 EGP (مغطى بالباقة)</span>
+                        <span className="text-purple-300 font-bold">{copy.quickBooking.summary.packageCoveredNotice}</span>
                       ) : (
                         `${effectiveFee} EGP`
                       )}
@@ -1251,10 +1381,10 @@ export function QuickBookingForm({
               {isPending ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>جاري تأكيد وتسجيل الحجز...</span>
+                  <span>{t.reception.submittingBooking}</span>
                 </>
               ) : (
-                <span>{t.reception?.confirmBookingBtn ?? 'تأكيد وتسجيل الحجز'}</span>
+                <span>{t.reception.confirmBookingBtn}</span>
               )}
             </Button>
           </form>

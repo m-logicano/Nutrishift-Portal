@@ -1,9 +1,13 @@
 'use client';
 
+import { AppointmentAssessmentsTrigger } from '@/components/assessments/AppointmentAssessmentsTrigger';
+import { AppointmentAssessmentsModal } from '@/components/assessments/AppointmentAssessmentsModal';
+
 import React, { useState, useTransition, useMemo, useEffect } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
   Clock,
+  Check,
   CheckCircle2,
   AlertCircle,
   Plus,
@@ -21,23 +25,56 @@ import {
   Coins,
   Phone,
   User,
-  Calendar,
-  MoreVertical,
 } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+} from '@/components/ui/dropdown-menu';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { getClinicToday } from '@/lib/timezone';
+import { addClinicDays, getClinicToday, formatDateDDMMYYYY } from '@/lib/timezone';
+
+export function computeDirectoryPresetDateRange(
+  preset: 'today' | 'tomorrow' | 'week' | 'custom' | string,
+  customDate?: string,
+  referenceDate?: Date | string | number | null
+): { date?: string; fromDate?: string; toDate?: string } {
+  const todayStr = getClinicToday(referenceDate);
+  if (preset === 'today') {
+    return { date: todayStr };
+  }
+  if (preset === 'tomorrow') {
+    return { date: addClinicDays(1, todayStr) };
+  }
+  if (preset === 'week') {
+    return { fromDate: todayStr, toDate: addClinicDays(7, todayStr) };
+  }
+  if (preset === 'custom' && customDate) {
+    return { date: customDate };
+  }
+  return {};
+}
+import { DateInput } from '@/components/ui/date-input';
 import { formatTime12h } from '@/lib/formatters/time';
+import { AppointmentStatusBadge } from './AppointmentStatusBadge';
 import { AppointmentStatusBtn } from './AppointmentStatusBtn';
 import { getAppointmentsListAction, updateAppointmentStatusAction, updateConfirmationStatusAction } from '@/actions/admin';
 import { APPOINTMENTS_COPY } from '@/copy/appointments';
 import type { TodayAppointmentItem } from '@/modules/admin/appointment-desk';
+import type { AppointmentFinancialSnapshot } from '@/modules/billing/types';
 import type { ClinicDefaults } from '@/modules/admin/clinic-settings';
 import { PatientSearchCombobox, type SelectedPatient } from '@/components/admin/PatientSearchCombobox';
 import { FinancialPaymentControl } from './FinancialPaymentControl';
+import { ServiceBadge } from '@/components/ui/service-badge';
+import { resolveServicePresentation } from '@/modules/catalog/domain/service-presentation';
+import { resolveDoctorCustomization } from '@/modules/catalog/domain/practitioner-customization-resolver';
 
 interface Props {
   initialAppointments: TodayAppointmentItem[];
@@ -50,6 +87,25 @@ type DatePreset = 'today' | 'tomorrow' | 'week' | 'all' | 'custom';
 type StatusFilter = 'all' | 'Scheduled' | 'Checked In' | 'Closed' | 'Cancelled' | 'No-Show';
 type PaymentFilter = 'all' | 'Paid' | 'Unpaid' | 'Partially Paid' | 'Insurance' | 'Free';
 type ConfirmationFilter = 'all' | 'Confirmed' | 'Unconfirmed';
+
+export function applyDirectoryPaymentReceipt(
+  items: TodayAppointmentItem[],
+  appointmentId: string,
+  receipt: Pick<AppointmentFinancialSnapshot, 'paidAmount' | 'paymentStatus' | 'paymentMode'>
+): TodayAppointmentItem[] {
+  return items.map((item) =>
+    item.id === appointmentId
+      ? {
+          ...item,
+          paidAmount: receipt.paidAmount,
+          paymentStatus: receipt.paymentStatus,
+          paymentMode: receipt.paymentMode,
+          confirmationStatus:
+            receipt.paymentStatus === 'Paid' ? 'Confirmed' : item.confirmationStatus,
+        }
+      : item
+  );
+}
 
 export function AppointmentsDirectory({ initialAppointments, defaults, onBookNewClick, initialDate }: Props) {
   const copy = APPOINTMENTS_COPY.ar;
@@ -106,7 +162,7 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
   const [paymentSuccessNotice, setPaymentSuccessNotice] = useState<string | null>(null);
   const [statusErrorNotice, setStatusErrorNotice] = useState<string | null>(null);
   const [confirmationNotice, setConfirmationNotice] = useState<string | null>(null);
-  const [actionMenuApptId, setActionMenuApptId] = useState<string | null>(null);
+  const [activeAssessmentsApptId, setActiveAssessmentsApptId] = useState<string | null>(null);
 
   const handleConfirmAppointment = async (id: string) => {
     const prev = appointments;
@@ -181,22 +237,7 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
   // Trigger search & filter fetch from server when date changes
   const fetchFilteredAppointments = (date?: string, preset: DatePreset = 'today') => {
     startTransition(async () => {
-      let filterParam: { date?: string; fromDate?: string; toDate?: string } = {};
-      const todayStr = getClinicToday();
-
-      if (preset === 'today') {
-        filterParam = { date: todayStr };
-      } else if (preset === 'tomorrow') {
-        const d = new Date();
-        d.setDate(d.getDate() + 1);
-        filterParam = { date: d.toISOString().split('T')[0] };
-      } else if (preset === 'week') {
-        const d = new Date();
-        d.setDate(d.getDate() + 7);
-        filterParam = { fromDate: todayStr, toDate: d.toISOString().split('T')[0] };
-      } else if (preset === 'custom' && date) {
-        filterParam = { date };
-      }
+      const filterParam = computeDirectoryPresetDateRange(preset, date);
 
       const res = await getAppointmentsListAction(filterParam);
       if (res.success) {
@@ -227,13 +268,7 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
   // Step date by offset (+1 for next, -1 for previous)
   const handleStepDate = (days: number) => {
     try {
-      const parts = customDate.split('-').map(Number);
-      const d = new Date(parts[0], parts[1] - 1, parts[2]);
-      d.setDate(d.getDate() + days);
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      const nextDate = `${y}-${m}-${day}`;
+      const nextDate = addClinicDays(days, customDate);
 
       setCustomDate(nextDate);
       const todayStr = getClinicToday();
@@ -559,11 +594,13 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                   className="w-full h-10 pr-9 pl-3 rounded-xl border border-slate-200 bg-slate-50/90 hover:bg-white focus:bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-all cursor-pointer leading-normal"
                 >
                   <option value="all">جميع الأطباء والمستشارين</option>
-                  {defaults.activePractitioners.map((doc) => (
-                    <option key={doc.id} value={doc.id}>
-                      {doc.name}
-                    </option>
-                  ))}
+                  {(defaults.activePractitioners || [])
+                    .filter((doc) => doc.active !== false)
+                    .map((doc) => (
+                      <option key={doc.id} value={doc.id}>
+                        {doc.name}
+                      </option>
+                    ))}
                 </select>
               </div>
             </div>
@@ -634,11 +671,10 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                 </button>
 
                 <div className="relative flex items-center px-1">
-                  <input
-                    type="date"
+                  <DateInput
                     value={customDate}
                     onChange={handleCustomDateChange}
-                    className="h-8 w-[118px] bg-transparent text-xs font-mono font-bold text-slate-800 focus:outline-none cursor-pointer text-center"
+                    className="h-8 w-[130px] bg-white border border-slate-200 text-xs font-mono font-bold text-slate-800 rounded-lg pr-7 shadow-2xs"
                   />
                 </div>
 
@@ -880,28 +916,44 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                     <TableHead className="py-4 pl-6 text-left text-xs font-bold text-slate-700 tracking-normal leading-normal">الإجراء</TableHead>
                   </TableRow>
                 </TableHeader>
-                <TableBody className="divide-y divide-slate-100">
+                <TableBody className="divide-y divide-slate-200/70">
                   {filteredAppointments.map((appt) => {
                     const isCheckedIn = appt.status === 'Checked In';
                     const isInExamination = appt.status === 'In Examination';
                     const isClosed = appt.status === 'Closed';
                     const isNoShow = appt.status === 'No-Show';
                     const isCancelled = appt.status === 'Cancelled';
+                    const isUnconfirmedActive =
+                      appt.confirmationStatus === 'Unconfirmed' &&
+                      !isCheckedIn &&
+                      !isInExamination &&
+                      !isClosed &&
+                      !isNoShow &&
+                      !isCancelled;
 
                     return (
                       <TableRow
                         key={appt.id}
                         className={cn(
-                          'hover:bg-slate-50/80 transition-colors',
+                          'transition-colors',
+                          !isClosed && 'hover:bg-slate-50/80',
                           isInExamination && 'bg-blue-50/30',
                           isCheckedIn && 'bg-amber-50/20',
-                          appt.confirmationStatus === 'Unconfirmed' && !isCheckedIn && !isInExamination && 'bg-amber-50/20'
+                          isClosed && 'bg-slate-200/55 hover:bg-slate-200/80 text-slate-600',
+                          isUnconfirmedActive && 'bg-amber-50/20'
                         )}
                       >
                         {/* Queue Token */}
                         <TableCell className="py-4.5 pr-6">
                           {appt.queueSequence ? (
-                            <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl font-mono font-bold text-xs bg-emerald-100 text-emerald-900 border border-emerald-300 shadow-2xs">
+                            <span
+                              className={cn(
+                                'inline-flex items-center justify-center w-8 h-8 rounded-xl font-mono font-bold text-xs border shadow-2xs',
+                                isClosed
+                                  ? 'bg-slate-200 text-slate-600 border-slate-300'
+                                  : 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                              )}
+                            >
                               #{appt.queueSequence}
                             </span>
                           ) : (
@@ -919,15 +971,27 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                               <img
                                 src={appt.patientImageUrl}
                                 alt={appt.patientName}
-                                className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
+                                className={cn(
+                                  'w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0',
+                                  isClosed && 'opacity-75 grayscale-[30%]'
+                                )}
                               />
                             ) : (
-                              <div className="w-9 h-9 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200/80 flex items-center justify-center font-bold text-xs shrink-0">
-                                {appt.patientName ? appt.patientName.charAt(0) : <User className="w-4 h-4 text-emerald-700" />}
+                              <div
+                                className={cn(
+                                  'w-9 h-9 rounded-full border flex items-center justify-center font-bold text-xs shrink-0',
+                                  isClosed
+                                    ? 'bg-slate-200 text-slate-600 border-slate-300'
+                                    : 'bg-emerald-100 text-emerald-800 border-emerald-200/80'
+                                )}
+                              >
+                                {appt.patientName ? appt.patientName.charAt(0) : <User className={cn('w-4 h-4', isClosed ? 'text-slate-500' : 'text-emerald-700')} />}
                               </div>
                             )}
                             <div>
-                              <div className="font-bold text-sm text-slate-900 leading-snug">{appt.patientName}</div>
+                              <div className={cn('font-bold text-sm leading-snug', isClosed ? 'text-slate-600' : 'text-slate-900')}>
+                                {appt.patientName}
+                              </div>
                               <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                                 <span className="text-xs text-slate-500 font-mono leading-normal">{appt.patientId}</span>
                                 {appt.patientPhone && (
@@ -938,7 +1002,14 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                                 )}
                               </div>
                               {appt.visitSubtype && (
-                                <span className="inline-block mt-1 text-[10px] font-semibold px-2 py-0.2 rounded border border-emerald-300 bg-emerald-50 text-emerald-800">
+                                <span
+                                  className={cn(
+                                    'inline-block mt-1 text-[10px] font-semibold px-2 py-0.2 rounded border',
+                                    isClosed
+                                      ? 'border-slate-300 bg-slate-100 text-slate-600'
+                                      : 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                                  )}
+                                >
                                   {appt.visitSubtype}
                                 </span>
                               )}
@@ -948,33 +1019,18 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
 
                         {/* Appointment Time & Date (US4 Parity: Scheduled, Delay adjusted, Updated Slot) */}
                         <TableCell className="py-4.5 px-4">
-                          <div className="flex items-center gap-1.5 font-mono text-emerald-800 font-bold text-base leading-normal">
-                            <Clock className="w-4 h-4 text-emerald-600 shrink-0" />
+                          <div
+                            className={cn(
+                              'flex items-center gap-1.5 font-mono font-bold text-base leading-normal',
+                              isClosed ? 'text-slate-500' : 'text-emerald-800'
+                            )}
+                          >
+                            <Clock className={cn('w-4 h-4 shrink-0', isClosed ? 'text-slate-400' : 'text-emerald-600')} />
                             <span>{formatTime12h(appt.appointmentTime, { locale: 'ar', fallback: '--:--' })}</span>
                           </div>
                           <div className="text-sm font-semibold text-slate-600 font-mono mt-0.5 leading-normal">
-                            {appt.appointmentDate}
+                            {formatDateDDMMYYYY(appt.appointmentDate)}
                           </div>
-
-                          {appt.slotAfterDelay && (
-                            <div
-                              className="inline-flex items-center gap-1 font-mono text-xs text-amber-800 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded mt-1.5 font-semibold"
-                              title="الوقت المتوقع بعد احتساب تأخير الطبيب"
-                            >
-                              <Clock className="w-3 h-3 text-amber-600 shrink-0" />
-                              <span>المتوقع: {formatTime12h(appt.slotAfterDelay, { locale: 'ar' })}</span>
-                            </div>
-                          )}
-
-                          {appt.updatedSlot && (
-                            <div
-                              className="inline-flex items-center gap-1 font-mono text-xs text-sky-800 bg-sky-50 border border-sky-200/80 px-2 py-0.5 rounded mt-1 font-semibold"
-                              title="الموعد المحدث"
-                            >
-                              <Calendar className="w-3 h-3 text-sky-600 shrink-0" />
-                              <span>المحدث: {formatTime12h(appt.updatedSlot, { locale: 'ar' })}</span>
-                            </div>
-                          )}
                         </TableCell>
 
                         {/* Doctor */}
@@ -987,8 +1043,11 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
 
                         {/* Service & Fee */}
                         <TableCell className="py-4.5 px-4">
-                          <div className="text-xs font-semibold text-slate-900 leading-snug">
-                            {appt.billingItem || appt.appointmentType || 'كشف عيادة'}
+                          <div className="leading-snug">
+                            <ServiceBadge
+                              serviceCode={appt.billingItem}
+                              fallbackType={appt.appointmentType}
+                            />
                           </div>
                           <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                             <Badge
@@ -1026,102 +1085,75 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
 
                         {/* Status Badge */}
                         <TableCell className="py-4.5 px-4">
-                          <Badge
-                            variant={isInExamination ? 'default' : isCheckedIn ? 'secondary' : 'outline'}
-                            className={cn(
-                              'text-xs font-semibold px-3 py-1 rounded-lg shadow-2xs leading-normal',
-                              isInExamination && 'bg-blue-600 text-white border-transparent',
-                              isCheckedIn && 'bg-amber-100 text-amber-900 border-amber-300',
-                              isClosed && 'bg-slate-100 text-slate-700 border-slate-300',
-                              (appt.status === 'Scheduled' || appt.status === 'Open') &&
-                                'bg-slate-50 text-slate-700 border-slate-200',
-                              isNoShow && 'bg-rose-50 text-rose-800 border-rose-300',
-                              isCancelled && 'bg-red-50 text-red-700 border-red-300'
-                            )}
-                          >
-                            {isInExamination
-                              ? 'في الكشف الآن'
-                              : isCheckedIn
-                              ? 'في صالة الانتظار'
-                              : appt.status === 'Scheduled' || appt.status === 'Open'
-                              ? 'مجدول'
-                              : isClosed
-                              ? 'مكتمل'
-                              : isNoShow
-                              ? 'لم يحضر'
-                              : isCancelled
-                              ? 'ملغي'
-                              : appt.status}
-                          </Badge>
+                          <AppointmentStatusBadge status={appt.status} />
                         </TableCell>
 
                         {/* Pre-Arrival Confirmation Status & Interactive Actions (US2) */}
-                        <TableCell className="py-4.5 px-4">
-                          {appt.confirmationStatus === 'Confirmed' ? (
-                            <div className="flex items-center gap-1.5 relative">
-                              <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-300 inline-flex items-center gap-1 shadow-2xs">
-                                <span>{copy.directoryConfirmation.statusConfirmedBadge}</span>
-                              </span>
-                              <div className="relative">
-                                <button
-                                  type="button"
-                                  onClick={() => setActionMenuApptId(actionMenuApptId === appt.id ? null : appt.id)}
-                                  className="p-1 rounded-md text-slate-500 hover:text-slate-800 hover:bg-slate-100 border border-slate-200/60 transition-colors cursor-pointer"
-                                  title="خيارات الموعد"
-                                  aria-label="خيارات الموعد"
-                                >
-                                  <MoreVertical className="w-3.5 h-3.5" />
-                                </button>
-                                {actionMenuApptId === appt.id && (
-                                  <>
-                                    <div
-                                      className="fixed inset-0 z-40"
-                                      onClick={() => setActionMenuApptId(null)}
-                                    />
-                                    <div className="absolute left-0 mt-1 w-52 rounded-xl bg-white border border-slate-200 shadow-lg py-1 z-50 text-right animate-in fade-in-50 zoom-in-95">
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setActionMenuApptId(null);
-                                          handleUnconfirmAppointment(appt.id);
-                                        }}
-                                        className="w-full text-right px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-50 flex items-center gap-2 transition-colors cursor-pointer"
-                                      >
-                                        <RotateCcw className="w-3.5 h-3.5 text-amber-600" />
-                                        <span>{copy.directoryConfirmation.unconfirmActionBtn}</span>
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setActionMenuApptId(null);
-                                          handleCancelAppointment(appt.id);
-                                        }}
-                                        className="w-full text-right px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 flex items-center gap-2 border-t border-slate-100 transition-colors cursor-pointer"
-                                      >
-                                        <X className="w-3.5 h-3.5 text-rose-600" />
-                                        <span>{copy.directoryConfirmation.cancelActionBtn}</span>
-                                      </button>
-                                    </div>
-                                  </>
-                                )}
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200/80">
-                                {copy.directoryConfirmation.statusPendingBadge}
-                              </span>
+                        <TableCell className="py-4.5 px-4 text-center">
+                          <DropdownMenu dir="rtl">
+                            <DropdownMenuTrigger asChild>
                               <button
                                 type="button"
-                                onClick={() => handleConfirmAppointment(appt.id)}
-                                className="h-7 px-2.5 rounded-lg text-xs font-bold gap-1 shadow-2xs bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer inline-flex items-center transition-all hover:scale-105 active:scale-95"
-                                title="تأكيد الحضور (هاتفياً / معرفة مسبقة)"
+                                className={cn(
+                                  'w-8 h-8 rounded-full border flex items-center justify-center transition-all cursor-pointer shadow-2xs focus:outline-none focus:ring-2',
+                                  appt.confirmationStatus === 'Confirmed'
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100 focus:ring-emerald-500/20'
+                                    : 'bg-amber-50 text-amber-700 border-amber-300 hover:bg-amber-100 focus:ring-amber-500/20'
+                                )}
+                                title={
+                                  appt.confirmationStatus === 'Confirmed'
+                                    ? copy.directoryConfirmation.confirmedTooltip
+                                    : copy.directoryConfirmation.pendingTooltip
+                                }
+                                aria-label={
+                                  appt.confirmationStatus === 'Confirmed'
+                                    ? copy.directoryConfirmation.confirmedTooltip
+                                    : copy.directoryConfirmation.pendingTooltip
+                                }
                               >
-                                <CheckCircle2 className="w-3 h-3" />
-                                <span>{copy.directoryConfirmation.confirmActionBtn}</span>
+                                {appt.confirmationStatus === 'Confirmed' ? (
+                                  <Check className="w-4 h-4 text-emerald-700" />
+                                ) : (
+                                  <Clock className="w-4 h-4 text-amber-700" />
+                                )}
                               </button>
-                            </div>
-                          )}
+                            </DropdownMenuTrigger>
+
+                            <DropdownMenuContent align="end" className="w-56 text-right">
+                              <DropdownMenuLabel>
+                                {copy.directoryConfirmation.popoverTitle}
+                              </DropdownMenuLabel>
+                              <DropdownMenuSeparator />
+
+                              {appt.confirmationStatus !== 'Confirmed' ? (
+                                <DropdownMenuItem
+                                  onClick={() => handleConfirmAppointment(appt.id)}
+                                  className="text-emerald-800 font-semibold gap-2 cursor-pointer focus:bg-emerald-50"
+                                >
+                                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                                  <span>{copy.directoryConfirmation.confirmActionBtn}</span>
+                                </DropdownMenuItem>
+                              ) : (
+                                <DropdownMenuItem
+                                  onClick={() => handleUnconfirmAppointment(appt.id)}
+                                  className="text-amber-800 font-semibold gap-2 cursor-pointer focus:bg-amber-50"
+                                >
+                                  <RotateCcw className="w-4 h-4 text-amber-600" />
+                                  <span>{copy.directoryConfirmation.unconfirmActionBtn}</span>
+                                </DropdownMenuItem>
+                              )}
+
+                              {appt.status !== 'Cancelled' && appt.status !== 'Closed' && appt.status !== 'No-Show' && (
+                                <DropdownMenuItem
+                                  onClick={() => handleCancelAppointment(appt.id)}
+                                  className="text-rose-700 font-semibold gap-2 cursor-pointer focus:bg-rose-50 border-t border-slate-100"
+                                >
+                                  <X className="w-4 h-4 text-rose-600" />
+                                  <span>{copy.directoryConfirmation.cancelActionBtn}</span>
+                                </DropdownMenuItem>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </TableCell>
 
                         {/* Notes */}
@@ -1131,10 +1163,17 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
 
                         {/* Quick Action Button */}
                         <TableCell className="py-4.5 pl-6 text-left">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <AppointmentAssessmentsTrigger
+                              appointmentId={appt.id}
+                              summary={appt.assessmentSummary}
+                              onClick={() => setActiveAssessmentsApptId(appt.id)}
+                              locale="ar"
+                            />
                             <AppointmentStatusBtn
                               appointmentId={appt.id}
                               currentStatus={appt.status}
+                              showStatusBadge={false}
                               onStatusChange={(newStatus) => {
                                 setAppointments((prev) =>
                                   prev.map((a) => (a.id === appt.id ? { ...a, status: newStatus } : a))
@@ -1199,46 +1238,69 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs transition-all duration-200 animate-in fade-in" />
           <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-full max-w-xl -translate-x-1/2 -translate-y-1/2 bg-white rounded-3xl shadow-2xl border border-slate-200/90 overflow-hidden focus:outline-none max-h-[92vh] flex flex-col animate-in fade-in-0 zoom-in-95 duration-200">
-            {payingAppointment && (
-              <FinancialPaymentControl
-                mode="collection"
-                serviceFeeGross={payingAppointment.grossFee ?? payingAppointment.netAmount ?? 500}
-                initialSnapshot={{
-                  serviceFeeGross: payingAppointment.grossFee ?? payingAppointment.netAmount ?? 500,
-                  discountAmount: payingAppointment.discountAmount ?? 0,
-                  netAmount: payingAppointment.netAmount ?? payingAppointment.grossFee ?? 500,
-                  paidAmount: payingAppointment.paidAmount ?? 0,
-                  paymentStatus: payingAppointment.paymentStatus,
-                }}
-                appointmentId={payingAppointment.id}
-                patientId={payingAppointment.patientId}
-                patientName={payingAppointment.patientName}
-                serviceName={payingAppointment.billingItem || payingAppointment.appointmentType || 'كشف عيادة'}
-                practitionerName={payingAppointment.practitionerName}
-                onCancel={() => setPayingAppointment(null)}
-                onPaymentSuccess={(receipt) => {
-                  setAppointments((prev) =>
-                    prev.map((a) =>
-                      a.id === payingAppointment.id
-                        ? {
-                            ...a,
-                            paidAmount: receipt.paidAmount,
-                            paymentStatus: receipt.paymentStatus,
-                            paymentMode: receipt.paymentMode,
-                          }
-                        : a
-                    )
-                  );
-                  const pName = payingAppointment.patientName;
-                  setPayingAppointment(null);
-                  setPaymentSuccessNotice(`تم تسجيل تحصيل ${receipt.paidAmount} ج.م بنجاح للمريض ${pName}`);
-                  setTimeout(() => setPaymentSuccessNotice(null), 5000);
-                }}
-              />
-            )}
+            {payingAppointment && (() => {
+              const docCust = payingAppointment.practitionerId
+                ? resolveDoctorCustomization(
+                    defaults.practitionerCustomizations,
+                    payingAppointment.practitionerId,
+                    defaults.activePractitioners
+                  )
+                : undefined;
+              const docOverrideRate = payingAppointment.billingItem && docCust?.service_overrides
+                ? docCust.service_overrides[payingAppointment.billingItem]?.custom_rate_egp
+                : undefined;
+
+              const effectiveGross =
+                payingAppointment.grossFee ??
+                payingAppointment.netAmount ??
+                docOverrideRate ??
+                defaults.consultationFees.initialEGP;
+
+              const effectiveDiscount = payingAppointment.discountAmount ?? 0;
+              const effectiveNet = payingAppointment.netAmount ?? (effectiveGross - effectiveDiscount);
+
+              return (
+                <FinancialPaymentControl
+                  mode="collection"
+                  serviceFeeGross={effectiveGross}
+                  initialSnapshot={{
+                    serviceFeeGross: effectiveGross,
+                    discountAmount: effectiveDiscount,
+                    netAmount: effectiveNet,
+                    paidAmount: payingAppointment.paidAmount ?? 0,
+                    paymentStatus: payingAppointment.paymentStatus,
+                  }}
+                  appointmentId={payingAppointment.id}
+                  patientId={payingAppointment.patientId}
+                  patientName={payingAppointment.patientName}
+                  serviceName={resolveServicePresentation(payingAppointment.billingItem, payingAppointment.appointmentType).name}
+                  practitionerName={payingAppointment.practitionerName}
+                  onCancel={() => setPayingAppointment(null)}
+                  onPaymentSuccess={(receipt) => {
+                    setAppointments((prev) =>
+                      applyDirectoryPaymentReceipt(prev, payingAppointment.id, receipt)
+                    );
+                    const pName = payingAppointment.patientName;
+                    setPayingAppointment(null);
+                    setPaymentSuccessNotice(`تم تسجيل تحصيل ${receipt.paidAmount} ج.م بنجاح للمريض ${pName}`);
+                    setTimeout(() => setPaymentSuccessNotice(null), 5000);
+                  }}
+                />
+              );
+            })()}
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
+
+      {activeAssessmentsApptId && (
+        <AppointmentAssessmentsModal
+          appointmentId={activeAssessmentsApptId}
+          isOpen={Boolean(activeAssessmentsApptId)}
+          onClose={() => setActiveAssessmentsApptId(null)}
+          locale="ar"
+          onSummaryUpdated={() => fetchFilteredAppointments(customDate, datePreset)}
+        />
+      )}
     </div>
   );
 }

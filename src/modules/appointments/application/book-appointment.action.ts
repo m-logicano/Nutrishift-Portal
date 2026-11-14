@@ -26,20 +26,38 @@ import { getPatientPackageEntitlementsAction } from '@/actions/catalog';
 import type { AppointmentServiceLine } from '@/modules/catalog/domain/catalog.types';
 import { resolvePatientByIdentifier, getPatientProfile } from '@/lib/erpnext/services';
 import { getNotificationQueue, getAppointmentQueue } from '@/lib/queue/client';
+import { getRequiredDefaultTenantId } from '@/config/communications';
 import { logAudit } from '@/lib/audit/logger';
 import { SlotUnavailableError, PackageEntitlementError, CatalogError } from '@/lib/errors';
 import { getClinicDefaults } from '@/modules/admin/clinic-settings';
 import { QUEUE_CONFIG } from '@/config/queue';
 import { companyAccountingGateway } from '@/modules/billing/infrastructure/company-accounting.gateway';
+import { CARE_CONFIG } from '@/config/care';
+import { ASSESSMENT_CONFIG } from '@/config/assessments';
 import { formatTime12h } from '@/lib/formatters/time';
+import { AssessmentDispatcherService } from '@/modules/assessments/application/dispatch-assessment-link.service';
+import { assessmentDispatchRepository } from '@/modules/assessments/infrastructure/repositories/assessment-dispatch.repo';
+import { assessmentRuleResolverService } from '@/modules/assessments/application/rule-resolver.service';
+import { onAppointmentScheduledListener } from './listeners/appointment-scheduled.listener';
 import {
   BookingServiceLineSchema,
   type BookingServiceLine,
   type BookingConfirmation,
 } from '../domain/appointment.types';
+import { ServiceConfigurationError } from '@/lib/errors';
+import { assertAppointmentSchemaError } from '@/lib/erpnext/appointment-schema-guard';
+import { ensureDurationAppointmentType } from '../infrastructure/appointment-type.repo';
+import { resolveAppointmentServiceLabel } from '../domain/appointment-duration-snapshot';
+import {
+  PersistedAppointmentWriteResponseSchema as CreatedAppointmentSchema,
+  type PersistedAppointmentWriteResponse as CreatedAppointmentDoc,
+  resolveBaseAppointmentType,
+  verifyPersistedDurationOrRollback,
+} from '../infrastructure/appointment-persistence-guard';
 
 export const BookAppointmentInputSchema = z
   .object({
+    tenantId: z.string().min(1).optional(),
     practitionerId: z.string().min(1).max(140),
     services: z.array(BookingServiceLineSchema).min(1).optional(),
     catalogItemId: z.string().min(1).max(140).optional(),
@@ -54,6 +72,8 @@ export const BookAppointmentInputSchema = z
       .enum(['Confirmed', 'Unconfirmed', 'Declined'])
       .optional()
       .default('Unconfirmed'),
+    custom_modality: z.enum(['In-Clinic', 'Telehealth']).optional().default('In-Clinic'),
+    custom_meeting_link: z.string().url().optional(),
   })
   .refine(
     (data) => (data.services && data.services.length > 0) || Boolean(data.catalogItemId),
@@ -61,8 +81,6 @@ export const BookAppointmentInputSchema = z
       message: 'Either services or catalogItemId must be provided',
     }
   );
-
-const CreatedAppointmentSchema = z.object({ name: z.string() });
 
 export async function bookAppointment(
   rawInput: unknown,
@@ -94,10 +112,17 @@ export async function bookAppointment(
     patient = resolved.patient;
   }
 
-  // 2. Resolve Catalog Services & Doctor Customizations
-  const catalogServices = await getCatalogServicesFromCache();
-  const customizations = await getDoctorCustomizationsFromCache();
-  const doctorCustomization = resolveDoctorCustomization(customizations, input.practitionerId);
+  // 2. Resolve Catalog Services, Doctor Customizations & Clinic Defaults
+  const [catalogServices, customizations, defaults] = await Promise.all([
+    getCatalogServicesFromCache(),
+    getDoctorCustomizationsFromCache(),
+    getClinicDefaults(),
+  ]);
+  const doctorCustomization = resolveDoctorCustomization(
+    customizations,
+    input.practitionerId,
+    defaults.activePractitioners
+  );
 
   // Map requested service lines to AppointmentServiceLine structures
   const appointmentLines: AppointmentServiceLine[] = normalizedServices.map((line) => {
@@ -133,7 +158,8 @@ export async function bookAppointment(
     };
   });
 
-  // 3. Handle Package Entitlement Deduction (US4) if packageSubscriptionId is specified
+  // 3. Validate Package Entitlement Deduction (defer Redis commit until ERPNext duration verification passes)
+  let pendingEntitlementRedisUpdate: { key: string; payload: string } | null = null;
   if (input.packageSubscriptionId) {
     const entitlements = await getPatientPackageEntitlementsAction(patient.name);
     const target = entitlements.find((e) => e.id === input.packageSubscriptionId);
@@ -158,21 +184,29 @@ export async function bookAppointment(
       }
     }
 
-    // Persist updated entitlement to Redis
     const updatedList = entitlements.map((e) =>
       e.id === updatedEntitlement.id ? updatedEntitlement : e
     );
-    await redis.set(`clinic:entitlements:${patient.name}`, JSON.stringify(updatedList));
+    pendingEntitlementRedisUpdate = {
+      key: `clinic:entitlements:${patient.name}`,
+      payload: JSON.stringify(updatedList),
+    };
   }
 
-  // 4. Calculate Total Required Duration (multi-service sum with 0-min auxiliary handling)
+  // 4. Calculate Total Required Duration & enforce schedulable minimum (>= 1 min)
   const durationMinutes = resolveMultiServiceDuration(
     catalogServices,
     normalizedServices,
     doctorCustomization?.service_overrides
   );
+  if (!Number.isInteger(durationMinutes) || durationMinutes < 1) {
+    throw new ServiceConfigurationError(
+      normalizedServices[0]?.service_id || input.catalogItemId || 'appointment',
+      `Schedulable appointment duration must be at least 1 minute (resolved ${durationMinutes}m)`
+    );
+  }
 
-  // 5. Validate Practitioner + Schedule (throws ConfigurationError if missing)
+  // 5. Validate Practitioner + Schedule + Duration-Matched Appointment Type
   const practitioner = await getPractitioner(input.practitionerId);
   const workingWindows = await getPractitionerDaySchedule(practitioner, appointmentDate);
   if (workingWindows.length === 0) {
@@ -181,13 +215,20 @@ export async function bookAppointment(
     );
   }
 
-  // 6. Acquire Slot Hold (Redis NX — configured TTL, re-entrant for current patient)
+  const baseAppointmentType = resolveBaseAppointmentType(undefined, defaults.defaultAppointmentType);
+  const resolvedAppointmentType = await ensureDurationAppointmentType(
+    baseAppointmentType,
+    durationMinutes
+  );
+
+  // 6. Acquire Duration-Aware Slot Hold (Redis NX — configured TTL, re-entrant for current patient)
   const acquired = await acquireSlotHold(
     input.practitionerId,
     appointmentDate,
     slotStartTime,
     QUEUE_CONFIG.redisTtl.slotHoldSeconds,
-    patientEmail
+    patientEmail,
+    durationMinutes
   );
   if (!acquired) {
     throw new SlotUnavailableError(slotStartTime);
@@ -217,54 +258,87 @@ export async function bookAppointment(
       packageSubscriptionId: input.packageSubscriptionId,
     });
 
-    // 9. Generate Booking Sequence Number
+    // 9. Resolve Active Accounting Profile & Prepare Payload
+    const companyProfile = await companyAccountingGateway.getActiveCompanyProfile();
+
+    // 10. Write to ERPNext (before mutating Redis sequence, package quotas, or queues)
+    const appointmentTime = `${slotStartTime}:00`; // HH:mm → HH:mm:ss
+    const primaryLine = appointmentLines.find((l) => l.is_primary) || appointmentLines[0];
+    const serializedSnapshot = JSON.stringify(multiServiceSnapshot);
+    const displayServiceName = resolveAppointmentServiceLabel(
+      {
+        custom_catalog_item_id: primaryLine.service_id,
+        billing_item: primaryLine.service_id,
+        custom_price_snapshot: serializedSnapshot,
+      },
+      { parsedSnapshot: multiServiceSnapshot }
+    );
+
+    const rawNotes =
+      input.notes && input.notes !== '$undefined' && input.notes.trim()
+        ? input.notes.trim()
+        : undefined;
+    const onlineSegments: string[] = [];
+    if (input.custom_modality === 'Telehealth') {
+      onlineSegments.push(CARE_CONFIG.erpnext.noteMarkers.onlineSessionLabel);
+      if (input.custom_meeting_link?.trim()) {
+        onlineSegments.push(
+          `${CARE_CONFIG.erpnext.noteMarkers.meetingLinkLabel} ${input.custom_meeting_link.trim()}`
+        );
+      }
+    }
+    const cleanNotes = [rawNotes, ...onlineSegments].filter(Boolean).join(' | ') || undefined;
+
+    let created: CreatedAppointmentDoc;
+    try {
+      created = await erpnext.post(
+        '/api/resource/Patient Appointment',
+        CreatedAppointmentSchema,
+        {
+          company: companyProfile.companyName,
+          patient: patient.name,
+          patient_name: patient.patient_name || patient.name,
+          appointment_for: 'Practitioner',
+          practitioner: practitioner.name,
+          practitioner_name: practitioner.practitioner_name || practitioner.name,
+          department: practitioner.department || undefined,
+          appointment_date: appointmentDate,
+          appointment_time: appointmentTime,
+          duration: durationMinutes,
+          custom_duration_minutes: durationMinutes,
+          status: 'Open',
+          appointment_type: resolvedAppointmentType.appointmentTypeName,
+          custom_catalog_item_id: primaryLine.service_id,
+          billing_item: primaryLine.service_id,
+          service_unit: resolveServiceUnit(practitioner) || undefined,
+          paid_amount: 0,
+          custom_fee_gross: multiServiceSnapshot.total_amount_egp,
+          custom_discount_amount: 0,
+          custom_net_amount: multiServiceSnapshot.total_amount_egp,
+          custom_payment_status: 'Unpaid',
+          custom_price_snapshot: serializedSnapshot,
+          notes: cleanNotes,
+          custom_confirmation_status: input.custom_confirmation_status || 'Unconfirmed',
+          custom_modality: input.custom_modality || 'In-Clinic',
+          custom_meeting_link: input.custom_meeting_link || undefined,
+        }
+      );
+    } catch (postErr) {
+      assertAppointmentSchemaError(postErr);
+      throw postErr;
+    }
+
+    // 11. Fail-Loud Post-Create Verification & Rollback BEFORE Side Effects
+    await verifyPersistedDurationOrRollback(created, durationMinutes, true);
+
+    // 12. Commit Redis Side Effects (Package Quotas + Sequence) & Release Hold
+    if (pendingEntitlementRedisUpdate) {
+      await redis.set(pendingEntitlementRedisUpdate.key, pendingEntitlementRedisUpdate.payload);
+    }
     const bookingSequenceNumber = await nextBookingSequence(
       input.practitionerId,
       appointmentDate
     );
-
-    // 10. Resolve Clinic Defaults & Active Accounting Profile
-    const [defaults, companyProfile] = await Promise.all([
-      getClinicDefaults(),
-      companyAccountingGateway.getActiveCompanyProfile(),
-    ]);
-
-    // 11. Write to ERPNext
-    const appointmentTime = `${slotStartTime}:00`; // HH:mm → HH:mm:ss
-    const primaryLine = appointmentLines.find((l) => l.is_primary) || appointmentLines[0];
-
-    const cleanNotes =
-      input.notes && input.notes !== '$undefined' && input.notes.trim()
-        ? input.notes.trim()
-        : undefined;
-
-    const created = await erpnext.post(
-      '/api/resource/Patient Appointment',
-      CreatedAppointmentSchema,
-      {
-        company: companyProfile.companyName,
-        patient: patient.name,
-        patient_name: patient.patient_name || patient.name,
-        appointment_for: 'Practitioner',
-        practitioner: practitioner.name,
-        practitioner_name: practitioner.practitioner_name || practitioner.name,
-        department: practitioner.department || undefined,
-        appointment_date: appointmentDate,
-        appointment_time: appointmentTime,
-        duration: durationMinutes,
-        custom_duration_minutes: durationMinutes,
-        status: 'Open',
-        appointment_type: defaults.defaultAppointmentType || 'Nutrition Consultation',
-        service_unit: resolveServiceUnit(practitioner) || undefined,
-        paid_amount: multiServiceSnapshot.total_amount_egp,
-        custom_price_snapshot: JSON.stringify(multiServiceSnapshot),
-        notes: cleanNotes,
-        position_in_queue: bookingSequenceNumber,
-        custom_confirmation_status: input.custom_confirmation_status || 'Unconfirmed',
-      }
-    );
-
-    // 12. Release Hold
     await releaseSlotHold(input.practitionerId, appointmentDate, slotStartTime, patientEmail);
 
     // 13. Trigger Queue Recomputation (async BullMQ)
@@ -282,25 +356,117 @@ export async function bookAppointment(
       console.warn('[Book Appointment] Could not enqueue recalculate-queue:', qErr);
     }
 
-    // 14. Enqueue Booking Confirmation Notification
-    try {
-      const notifQueue = getNotificationQueue();
-      await notifQueue.add('appointment_booked', {
-        channel: 'email',
-        to: patient.email || patientEmail,
-        type: 'appointment_reminder',
-        templateData: {
-          patientName: patient.patient_name || 'عزيزي العميل',
-          serviceName: primaryLine.service_name,
-          date: appointmentDate,
-          startTime: formatTime12h(slotStartTime, { locale: 'ar' }),
-          durationMinutes: durationMinutes.toString(),
-          price: `${multiServiceSnapshot.total_amount_egp} ${input.currency || 'EGP'}`,
-          bookingSequenceNumber: bookingSequenceNumber.toString(),
+    // 13.5 Dynamically Resolve Assessment Forms via AssessmentRuleResolverService
+    const dispatcher = new AssessmentDispatcherService();
+    const patientDisplayName = patient.patient_name || patient.name;
+    const patientPhone = patient.mobile || '';
+    const rawPatientEmail = patient.email || patientEmail;
+    const isSyntheticEmail = rawPatientEmail
+      .toLowerCase()
+      .endsWith(ASSESSMENT_CONFIG.syntheticEmailDomain);
+
+    let resolvedFormAssignments = await assessmentRuleResolverService.resolveFormsForAppointment({
+      serviceId: primaryLine.service_id,
+      modality: input.custom_modality === 'Telehealth' ? 'online-care' : 'physical-clinic',
+      appointmentType: created.appointment_type,
+    });
+
+    if (resolvedFormAssignments.length === 0) {
+      resolvedFormAssignments = [
+        {
+          formId: ASSESSMENT_CONFIG.primaryFormId,
+          ruleId: 'fallback',
+          ruleName: 'Default Primary Fallback',
+          assignmentMode: 'auto_on_booking',
+          dispatchChannels: ['whatsapp'],
+          priority: 100,
         },
+      ];
+    }
+
+    let primaryAssessmentUrl = '';
+    let assessmentDispatchStatus: BookingConfirmation['assessmentDispatchStatus'] = 'pending';
+
+    for (let i = 0; i < resolvedFormAssignments.length; i++) {
+      const assignment = resolvedFormAssignments[i];
+      const formUrl = dispatcher.generatePersonalizedAssessmentUrl({
+        appointmentId: created.name,
+        patientId: patient.name,
+        patientName: patientDisplayName,
+        patientPhone,
+        formId: assignment.formId,
       });
-    } catch (notifErr) {
-      console.warn('[Book Appointment] Notification enqueue notice:', notifErr);
+
+      if (i === 0) {
+        primaryAssessmentUrl = formUrl;
+      }
+
+      try {
+        const dispatchRow = await assessmentDispatchRepository.upsertForAppointmentForm({
+          appointmentId: created.name,
+          patientId: patient.name,
+          patientName: patientDisplayName,
+          patientPhone: patientPhone || null,
+          patientEmail: isSyntheticEmail ? null : rawPatientEmail,
+          formId: assignment.formId,
+          assessmentUrl: formUrl,
+          primaryChannel: assignment.dispatchChannels[0] || ASSESSMENT_CONFIG.dispatch.primaryChannel,
+          assignmentSource: 'rule_auto',
+        });
+        if (i === 0) {
+          assessmentDispatchStatus = dispatchRow.dispatchStatus;
+        }
+      } catch (dispatchErr) {
+        console.error(
+          `[Book Appointment] Failed persisting assessment dispatch row for form ${assignment.formId}:`,
+          dispatchErr
+        );
+        if (i === 0) {
+          assessmentDispatchStatus = 'failed';
+        }
+      }
+
+      // Trigger auto-send for forms with assignmentMode === 'auto_on_booking'
+      if (assignment.assignmentMode === 'auto_on_booking') {
+        void onAppointmentScheduledListener({
+          appointmentId: created.name,
+          patientId: patient.name,
+          patientName: patientDisplayName,
+          patientPhone,
+          patientEmail: isSyntheticEmail ? null : rawPatientEmail,
+          customerId: patient.customer || '',
+          tenantId: input.tenantId?.trim() || undefined,
+          formId: assignment.formId,
+          channel: assignment.dispatchChannels[0] || 'whatsapp',
+        }).catch((err) => {
+          console.error(`[Book Appointment] Assessment dispatch listener failure for ${assignment.formId}:`, err);
+        });
+      }
+    }
+
+    // 14. Enqueue Booking Confirmation Notification (skip synthetic fallback emails)
+    if (!isSyntheticEmail && rawPatientEmail) {
+      try {
+        const notifQueue = getNotificationQueue();
+        await notifQueue.add('appointment_booked', {
+          tenantId: input.tenantId?.trim() || getRequiredDefaultTenantId(),
+          channel: 'email',
+          to: rawPatientEmail,
+          type: 'appointment_reminder',
+          templateData: {
+            patientName: patient.patient_name || 'عزيزي العميل',
+            serviceName: displayServiceName,
+            date: appointmentDate,
+            startTime: formatTime12h(slotStartTime, { locale: 'ar' }),
+            durationMinutes: durationMinutes.toString(),
+            price: `${multiServiceSnapshot.total_amount_egp} ${input.currency || 'EGP'}`,
+            bookingSequenceNumber: bookingSequenceNumber.toString(),
+            assessmentUrl: primaryAssessmentUrl,
+          },
+        });
+      } catch (notifErr) {
+        console.warn('[Book Appointment] Notification enqueue notice:', notifErr);
+      }
     }
 
     // 15. Audit Logging
@@ -358,9 +524,11 @@ export async function bookAppointment(
       practitionerId: input.practitionerId,
       practitionerName: practitioner.practitioner_name,
       itemId: primaryLine.service_id,
-      serviceName: primaryLine.service_name,
+      serviceName: displayServiceName,
       appointmentDate,
       notes: cleanNotes,
+      assessmentUrl: primaryAssessmentUrl,
+      assessmentDispatchStatus,
     };
   } catch (err) {
     await releaseSlotHold(input.practitionerId, appointmentDate, slotStartTime, patientEmail);

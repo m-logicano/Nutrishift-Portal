@@ -18,6 +18,7 @@ import { APPOINTMENTS_COPY } from '@/copy/appointments';
 import { APPOINTMENTS_CONFIG } from '@/config/appointments';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { buildWhatsAppUrl } from '@/lib/whatsapp/url-builder';
 import type { PublicBookingShareProps } from '../../../specs/033-public-booking-share-card/contracts/public-booking-share.contract';
 
 const subscribeNoop = () => () => {};
@@ -49,7 +50,7 @@ export function PublicBookingShareCard({
 
   const bookingPath = APPOINTMENTS_CONFIG.routes.publicBooking;
   const fullUrl = origin ? `${origin}${bookingPath}` : bookingPath;
-  const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(copy.whatsappMessage(fullUrl))}`;
+  const whatsappUrl = buildWhatsAppUrl(null, copy.whatsappMessage(fullUrl));
 
   const handleCopy = async () => {
     try {
@@ -161,7 +162,7 @@ export function PublicBookingShareCard({
               </Button>
 
               <a
-                href={whatsappUrl}
+                href={whatsappUrl ?? undefined}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-teal-600 px-3 text-xs font-bold text-white shadow-xs hover:bg-teal-700 transition-colors cursor-pointer"

@@ -108,6 +108,30 @@ export const PERMISSION_COPY: Record<PermissionKey, { title: string; description
     title: 'تصدير وتحميل الملفات الطبية',
     description: 'تنزيل التقارير الطبية الكاملة وقياسات المرضى كملفات PDF/Excel',
   },
+  'clinical:service_reports:create': {
+    title: 'تسجيل تقارير الخدمات التشخيصية',
+    description: 'إنشاء مسودات تقارير InBody والخدمات الطبية وربطها بالفواتير أو الباقات',
+  },
+  'clinical:service_reports:extract': {
+    title: 'استخراج نتائج التقارير بالذكاء الاصطناعي',
+    description: 'رفع مستندات InBody وتشغيل الاستخراج الآلي أو إدخال قراءات شاشة الجهاز',
+  },
+  'clinical:service_reports:verify': {
+    title: 'اعتماد ومزامنة تقارير الخدمات',
+    description: 'مراجعة واعتماد تقارير الخدمات الإكلينيكية وترحيلها إلى ملف المريض وERPNext',
+  },
+  'clinical:service_reports:amend': {
+    title: 'تعديل تقارير الخدمات المعتمدة',
+    description: 'إجراء تعديلات موثقة على التقارير المعتمدة مع تسجيل سجل التعديلات الإكلينيكي',
+  },
+  'clinical:service_reports:sync': {
+    title: 'إعادة محاولة مزامنة تقارير الخدمات',
+    description: 'إعادة تشغيل المزامنة الفاشلة مع سجل قياسات InBody أو نظام ERPNext',
+  },
+  'clinical:inbody:read': {
+    title: 'عرض سجل قياسات InBody للمريض',
+    description: 'الاطلاع على سجل تقييمات مكونات الجسم والكتلة العضلية والدهون المعتمدة',
+  },
 
   // Financial
   'financial:invoices:read': {
@@ -215,6 +239,8 @@ export const SETTINGS_COPY = {
     queueDisplay: 'صالة الانتظار والشاشات',
     bookingPolicies: 'سياسات وقواعد الحجز',
     currencies: 'العملات وأسعار الصرف',
+    companies: 'الشركات وجهات العمل',
+    assessments: 'نماذج وقواعد التقييم',
     privileges: 'مصفوفة الأدوار والصلاحيات',
     staff: 'إدارة الطاقم والأدوار',
     holidays: 'العطلات الرسمية',
@@ -226,6 +252,7 @@ export const SETTINGS_COPY = {
     general: 'إدارة هوية العيادة، الشعار، بيانات الاتصال، العنوان وساعات عمل المقر الفيزيائي',
     queueDisplay: 'ضبط معايير وتوقيتات طابور الانتظار وتنبيهات الطبيب وشريط إعلانات شاشة التلفزيون',
     bookingPolicies: 'تحديد مدد الكشوفات، الفواصل الزمنية، المهل المسموحة للإلغاء وقيم الحجز المسبق',
+    assessments: 'إدارة وتخصيص استبيانات التقييم الإكلينيكية، قواعد التعيين التلقائي، والمزامنة مع ERPNext',
     currencies: 'إدارة العملة الرسمية للمنشأة، العملات المدعومة وتحديث أسعار الصرف (FX Rates)',
     privileges: 'إدارة وتخصيص مصفوفة الصلاحيات الممنوحة للأدوار الوظيفية المختلفة',
     staff: 'إدارة حسابات مستخدمي المنظومة وتعيين أدوار الطاقم والاستثناءات',

@@ -36,9 +36,11 @@ import { formatTime12h } from '@/lib/formatters/time';
 import { getClinicToday } from '@/lib/timezone';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { ServiceBadge } from '@/components/ui/service-badge';
 import type { DayStatusMap } from '@/modules/appointments/domain/appointment.types';
 import type { ClinicDefaults } from '@/modules/admin/clinic-settings';
 import type { TodayAppointmentItem } from '@/modules/admin/appointment-desk';
+import { buildWhatsAppUrl } from '@/lib/whatsapp/url-builder';
 
 interface AppointmentsCalendarViewProps {
   defaults: ClinicDefaults;
@@ -81,7 +83,10 @@ export function AppointmentsCalendarView({
   const daysOfWeek = isAr ? DAYS_OF_WEEK_AR : DAYS_OF_WEEK_EN;
 
   // Selected practitioner
-  const practitioners = defaults.activePractitioners || [];
+  const practitioners = useMemo(
+    () => (defaults.activePractitioners || []).filter((p) => p.active !== false),
+    [defaults.activePractitioners]
+  );
   const defaultDoctorId = practitioners[0]?.id || defaults.defaultClinicBranch;
   const [selectedDoctorId, setSelectedDoctorId] = useState<string>(defaultDoctorId);
 
@@ -1175,7 +1180,7 @@ export function AppointmentsCalendarView({
                     : apt.status;
 
                 const cleanPhone = apt.patientPhone ? apt.patientPhone.replace(/\D/g, '') : '';
-                const waPhone = cleanPhone.startsWith('0') ? cleanPhone.slice(1) : cleanPhone;
+                const waUrl = buildWhatsAppUrl(apt.patientPhone);
 
                 return (
                   <div
@@ -1244,15 +1249,17 @@ export function AppointmentsCalendarView({
                               <Phone className="w-2.5 h-2.5 text-emerald-600" />
                               <span>{copy.callPatient}</span>
                             </a>
-                            <a
-                              href={`https://wa.me/20${waPhone}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition-colors flex items-center gap-1 shadow-2xs"
-                            >
-                              <MessageSquare className="w-2.5 h-2.5" />
-                              <span>{copy.whatsappPatient}</span>
-                            </a>
+                            {waUrl && (
+                              <a
+                                href={waUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition-colors flex items-center gap-1 shadow-2xs"
+                              >
+                                <MessageSquare className="w-2.5 h-2.5" />
+                                <span>{copy.whatsappPatient}</span>
+                              </a>
+                            )}
                           </div>
                         </div>
                       )}
@@ -1271,9 +1278,10 @@ export function AppointmentsCalendarView({
 
                         <div className="flex items-center justify-between">
                           <span className="text-slate-500 font-medium">{copy.service}:</span>
-                          <span className="text-slate-800 font-bold truncate max-w-[170px]">
-                            {apt.billingItem || apt.appointmentType || 'كشف عيادة'}
-                          </span>
+                          <ServiceBadge
+                            serviceCode={apt.billingItem}
+                            fallbackType={apt.appointmentType}
+                          />
                         </div>
 
                         <div className="flex items-center justify-between">
@@ -1283,11 +1291,6 @@ export function AppointmentsCalendarView({
                           </span>
                           <div className="flex items-center gap-1.5 font-mono text-emerald-700 font-extrabold text-xs">
                             <span>{formatTime12h(apt.appointmentTime, { locale: isAr ? 'ar' : 'en' })}</span>
-                            {apt.slotAfterDelay && (
-                              <span className="text-[10px] text-amber-700 font-bold bg-amber-50 px-1.5 py-0.2 rounded border border-amber-200">
-                                ({apt.slotAfterDelay})
-                              </span>
-                            )}
                           </div>
                         </div>
 

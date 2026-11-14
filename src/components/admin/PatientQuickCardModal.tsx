@@ -31,8 +31,42 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { formatTime12h } from '@/lib/formatters/time';
+import { formatDateDDMMYYYY } from '@/lib/timezone';
 import { timeStringToMinutes, timestampToMinutes } from '@/modules/appointments/domain/queue-card-timing';
 import type { PatientQuickCardData, AppointmentFinancialSnapshot } from '@/modules/billing/types';
+import { buildWhatsAppUrl } from '@/lib/whatsapp/url-builder';
+
+export function applyQuickCardPaymentReceipt(
+  currentData: PatientQuickCardData,
+  receipt: AppointmentFinancialSnapshot
+): { updatedData: PatientQuickCardData; collectedDelta: number } {
+  if (!currentData.currentAppointment) {
+    return { updatedData: currentData, collectedDelta: 0 };
+  }
+  const prevPaid = currentData.currentAppointment.financial?.paidAmount ?? 0;
+  const collectedDelta = Math.max(0, receipt.paidAmount - prevPaid);
+  const nextOutstanding = Math.max(
+    0,
+    currentData.lifetimeStats.outstandingBalanceEGP - collectedDelta
+  );
+
+  return {
+    collectedDelta,
+    updatedData: {
+      ...currentData,
+      currentAppointment: {
+        ...currentData.currentAppointment,
+        financial: receipt,
+      },
+      lifetimeStats: {
+        ...currentData.lifetimeStats,
+        totalSpendEGP: currentData.lifetimeStats.totalSpendEGP + collectedDelta,
+        outstandingBalanceEGP: nextOutstanding,
+        hasOutstandingDebt: nextOutstanding > 0,
+      },
+    },
+  };
+}
 import type {
   CompositePackage,
   PatientPackageEntitlement,
@@ -163,27 +197,10 @@ export function PatientQuickCardModal({
   // On financial payment collection inside modal
   const handlePaymentSuccess = (receipt: AppointmentFinancialSnapshot) => {
     if (data && data.currentAppointment) {
-      setData({
-        ...data,
-        currentAppointment: {
-          ...data.currentAppointment,
-          financial: receipt,
-        },
-        lifetimeStats: {
-          ...data.lifetimeStats,
-          totalSpendEGP: data.lifetimeStats.totalSpendEGP + receipt.paidAmount,
-          outstandingBalanceEGP: Math.max(
-            0,
-            data.lifetimeStats.outstandingBalanceEGP - receipt.paidAmount
-          ),
-          hasOutstandingDebt:
-            Math.max(
-              0,
-              data.lifetimeStats.outstandingBalanceEGP - receipt.paidAmount
-            ) > 0,
-        },
-      });
-      setStatusNotice(`تم تسجيل تحصيل ${receipt.paidAmount} ج.م بنجاح!`);
+      const { updatedData, collectedDelta } = applyQuickCardPaymentReceipt(data, receipt);
+      const displayAmount = collectedDelta > 0 ? collectedDelta : receipt.paidAmount;
+      setData(updatedData);
+      setStatusNotice(`تم تسجيل تحصيل ${displayAmount} ج.م بنجاح!`);
       onStatusUpdated?.();
       setTimeout(() => setStatusNotice(null), 4000);
     }
@@ -193,15 +210,8 @@ export function PatientQuickCardModal({
   const financial = currentAppt?.financial;
   const isPaid = financial?.paymentStatus === 'Paid';
 
-  // Normalize Egyptian phone for WhatsApp link
-  const rawPhone = data?.phone || '';
-  const cleanPhone = rawPhone.replace(/[^0-9]/g, '');
-  const waNumber = cleanPhone.startsWith('0')
-    ? `2${cleanPhone}`
-    : cleanPhone.startsWith('20')
-    ? cleanPhone
-    : `20${cleanPhone}`;
-  const whatsappUrl = cleanPhone ? `https://wa.me/${waNumber}` : null;
+  // Normalized WhatsApp link via centralized utility
+  const whatsappUrl = buildWhatsAppUrl(data?.phone);
 
   const currentStatusConfig =
     currentAppt?.status && currentAppt.status in PATIENT_QUICK_CARD_CONFIG.statusMap
@@ -637,7 +647,7 @@ export function PatientQuickCardModal({
                                 <span>{PATIENT_QUICK_CARD_CONFIG.copy.auditTrail.scheduledDateLabel}</span>
                               </span>
                               <span className="font-mono font-black text-slate-800 text-xs">
-                                {currentAppt.date}
+                                {formatDateDDMMYYYY(currentAppt.date)}
                               </span>
                             </div>
 
@@ -780,7 +790,7 @@ export function PatientQuickCardModal({
                                 {PATIENT_QUICK_CARD_CONFIG.copy.financialStation.feeAmountLabel}
                               </span>
                               <span className="text-xl font-black font-mono text-emerald-950">
-                                {financial?.serviceFeeGross || 500} {PATIENT_QUICK_CARD_CONFIG.copy.financialStation.currencyUnit}
+                                {financial?.serviceFeeGross !== undefined ? `${financial.serviceFeeGross} ${PATIENT_QUICK_CARD_CONFIG.copy.financialStation.currencyUnit}` : '—'}
                               </span>
                             </div>
                             {isPaid ? (
@@ -951,7 +961,7 @@ export function PatientQuickCardModal({
                       <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs">
                         <FinancialPaymentControl
                           mode="collection"
-                          serviceFeeGross={financial?.serviceFeeGross || 500}
+                          serviceFeeGross={financial?.serviceFeeGross ?? 0}
                           initialSnapshot={financial}
                           appointmentId={currentAppt.id}
                           patientId={data.patientId}
@@ -983,7 +993,7 @@ export function PatientQuickCardModal({
                                     {inv.name}
                                   </div>
                                   <div className="text-[10px] text-slate-500">
-                                    {inv.postingDate}
+                                    {formatDateDDMMYYYY(inv.postingDate)}
                                   </div>
                                 </div>
                                 <div className="text-left font-mono">

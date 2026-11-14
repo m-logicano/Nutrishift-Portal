@@ -1,0 +1,126 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, it, expect, vi } from 'vitest';
+import type { TodayAppointmentItem } from '@/modules/admin/appointment-desk';
+import type { ClinicDefaults } from '@/modules/admin/clinic-settings';
+import { APPOINTMENTS_COPY } from '@/copy/appointments';
+
+vi.mock('server-only', () => ({}));
+vi.mock('next/cache', () => ({
+  revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+  unstable_cache: <T extends (...args: never[]) => unknown>(fn: T) => fn,
+}));
+vi.mock('@/lib/i18n/LocaleContext', () => ({
+  useSafeLocale: () => ({ t: {}, locale: 'ar' }),
+}));
+vi.mock('@/actions/admin', () => ({
+  getAppointmentsListAction: vi.fn(),
+  updateAppointmentStatusAction: vi.fn(),
+  updateConfirmationStatusAction: vi.fn(),
+}));
+vi.mock('@/components/assessments/AppointmentAssessmentsModal', () => ({
+  AppointmentAssessmentsModal: () => null,
+}));
+vi.mock('@/components/admin/PatientSearchCombobox', () => ({
+  PatientSearchCombobox: () => null,
+}));
+vi.mock('@/components/admin/FinancialPaymentControl', () => ({
+  FinancialPaymentControl: () => null,
+}));
+vi.mock('@/components/ui/date-input', () => ({
+  DateInput: () => null,
+}));
+vi.mock('@/components/ui/service-badge', () => ({
+  ServiceBadge: () => <span>Service</span>,
+}));
+
+import { AppointmentsDirectory } from '@/components/admin/AppointmentsDirectory';
+
+const baseDefaults = {
+  activePractitioners: [{ id: 'DOC-1', name: 'د. محمود', active: true }],
+  consultationFees: { initialEGP: 300, followUpEGP: 150 },
+  practitionerCustomizations: {},
+} as unknown as ClinicDefaults;
+
+function makeAppointment(overrides: Partial<TodayAppointmentItem>): TodayAppointmentItem {
+  return {
+    id: 'APT-1',
+    patientId: 'PAT-1',
+    patientName: 'مريض تجريبي',
+    practitionerId: 'DOC-1',
+    practitionerName: 'د. محمود',
+    appointmentDate: '2026-11-12',
+    appointmentTime: '10:00:00',
+    status: 'Scheduled',
+    confirmationStatus: 'Confirmed',
+    paymentStatus: 'Paid',
+    paidAmount: 300,
+    ...overrides,
+  };
+}
+
+describe('AppointmentsDirectory — Directory Actions, Status Deduplication & Completed Row Styling', () => {
+  it('shows تسجيل الحضور for Scheduled rows and never renders إدخال للكشف or إنهاء الكشف', () => {
+    const items = [
+      makeAppointment({ id: 'APT-SCHED', status: 'Scheduled' }),
+      makeAppointment({ id: 'APT-CHK', status: 'Checked In' }),
+      makeAppointment({ id: 'APT-EXAM', status: 'In Examination' }),
+      makeAppointment({ id: 'APT-DONE', status: 'Closed' }),
+    ];
+
+    const html = renderToStaticMarkup(
+      <AppointmentsDirectory initialAppointments={items} defaults={baseDefaults} />
+    );
+
+    expect(html).toContain(APPOINTMENTS_COPY.ar.statusAction.checkInBtn);
+    expect(html).not.toContain('إدخال للكشف');
+    expect(html).not.toContain('إنهاء الكشف');
+    expect(html).toContain('نماذج التقييم');
+    expect(html).not.toContain('جاهز للإرسال');
+  });
+
+  it('renders each status label only in the الحالة column without duplicating it in الإجراء', () => {
+    const items = [
+      makeAppointment({ id: 'APT-DONE', status: 'Closed' }),
+      makeAppointment({ id: 'APT-CANCEL', status: 'Cancelled' }),
+      makeAppointment({ id: 'APT-NOSHOW', status: 'No-Show' }),
+      makeAppointment({ id: 'APT-RESCHED', status: 'Rescheduled' }),
+    ];
+
+    const html = renderToStaticMarkup(
+      <AppointmentsDirectory initialAppointments={items} defaults={baseDefaults} />
+    );
+
+    const tbodyStart = html.indexOf('<tbody');
+    const tbodyHtml = html.slice(tbodyStart);
+
+    expect(tbodyHtml.match(/مكتمل/g)?.length).toBe(1);
+    expect(tbodyHtml.match(/ملغي/g)?.length).toBe(1);
+    expect(tbodyHtml.match(/لم يحضر/g)?.length).toBe(1);
+    expect(tbodyHtml.match(/معاد جدولته/g)?.length).toBe(1);
+    expect(tbodyHtml).not.toContain('غياب (لم يحضر)');
+  });
+
+  it('gives completed (Closed) appointments a distinct grey row background even when unconfirmed', () => {
+    const items = [
+      makeAppointment({
+        id: 'APT-DONE-UNCONFIRMED',
+        status: 'Closed',
+        confirmationStatus: 'Unconfirmed',
+      }),
+    ];
+
+    const html = renderToStaticMarkup(
+      <AppointmentsDirectory initialAppointments={items} defaults={baseDefaults} />
+    );
+
+    const tbodyStart = html.indexOf('<tbody');
+    const tbodyHtml = html.slice(tbodyStart);
+    const rowStart = tbodyHtml.indexOf('<tr');
+    const rowTag = tbodyHtml.slice(rowStart, tbodyHtml.indexOf('>', rowStart) + 1);
+
+    expect(rowTag).toContain('bg-slate-200/55');
+    expect(rowTag).not.toContain('bg-amber-50/20');
+  });
+});
