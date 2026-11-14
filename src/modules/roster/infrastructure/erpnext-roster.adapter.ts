@@ -339,8 +339,27 @@ export class ErpNextRosterAdapter {
   async syncPractitionerSchedule(
     practitionerId: string,
     days: DayWorkingConfig[]
-  ): Promise<{ scheduleName: string; timeSlotsCount: number }> {
-    const scheduleName = `${practitionerId}-Schedule`;
+  ): Promise<{ scheduleName: string; timeSlotsCount: number; syncWarning?: string }> {
+    let scheduleName = `${practitionerId}-Schedule`;
+    let syncWarning: string | undefined;
+
+    try {
+      // 1. Identify actual linked schedule document from Healthcare Practitioner
+      const practitionerDoc = await erpnext.get(
+        `/api/resource/Healthcare Practitioner/${encodeURIComponent(practitionerId)}`,
+        z.object({
+          name: z.string(),
+          practitioner_schedules: z.array(z.object({ schedule: z.string() })).default([]),
+        }),
+        { revalidate: 0 }
+      );
+
+      if (practitionerDoc.practitioner_schedules.length > 0 && practitionerDoc.practitioner_schedules[0].schedule) {
+        scheduleName = practitionerDoc.practitioner_schedules[0].schedule;
+      }
+    } catch (pracErr) {
+      console.warn(`[ErpNextRosterAdapter] Could not query practitioner doc for ${practitionerId}:`, pracErr);
+    }
 
     const timeSlotRows = days.flatMap((day) => {
       if (!day.isWorkingDay) return [];
@@ -349,6 +368,7 @@ export class ErpNextRosterAdapter {
         : [{ fromTime: day.fromTime || '09:00', toTime: day.toTime || '17:00' }];
 
       return periods.map((p) => ({
+        day: day.dayOfWeek,
         day_of_week: day.dayOfWeek,
         from_time: `${(p.fromTime || '09:00').slice(0, 5)}:00`,
         to_time: `${(p.toTime || '17:00').slice(0, 5)}:00`,
@@ -356,22 +376,15 @@ export class ErpNextRosterAdapter {
     });
 
     try {
-      // 1. Check if Practitioner Schedule doc exists
-      const existing = await erpnext.get(
-        `/api/resource/Practitioner Schedule/${encodeURIComponent(scheduleName)}`,
-        z.object({ name: z.string() }),
-        { revalidate: 0 }
-      );
-
-      // Update existing schedule with updated time_slots
+      // 2. Update existing linked Practitioner Schedule
       await erpnext.put(
-        `/api/resource/Practitioner Schedule/${encodeURIComponent(existing.name)}`,
+        `/api/resource/Practitioner Schedule/${encodeURIComponent(scheduleName)}`,
         z.object({ name: z.string() }),
         { time_slots: timeSlotRows }
       );
     } catch {
       try {
-        // Create new Practitioner Schedule
+        // Create new Practitioner Schedule if absent
         await erpnext.post(
           '/api/resource/Practitioner Schedule',
           z.object({ name: z.string() }),
@@ -390,14 +403,15 @@ export class ErpNextRosterAdapter {
           }
         );
       } catch (postErr) {
-        console.warn(
-          `[ErpNextRosterAdapter] Could not sync schedule ${scheduleName} to remote ERPNext, saved locally in cache:`,
+        syncWarning = postErr instanceof Error ? postErr.message : String(postErr);
+        console.error(
+          `[ErpNextRosterAdapter] Could not sync schedule ${scheduleName} to remote ERPNext:`,
           postErr
         );
       }
     }
 
-    return { scheduleName, timeSlotsCount: timeSlotRows.length };
+    return { scheduleName, timeSlotsCount: timeSlotRows.length, syncWarning };
   }
 }
 

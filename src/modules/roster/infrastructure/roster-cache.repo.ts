@@ -10,12 +10,17 @@
 
 import { redis } from '@/lib/redis/client';
 import type { DoctorBreak, DelayPermission, StaffWeeklySchedule } from '../domain/roster.types';
+import {
+  normalizePractitionerSlug,
+  resolveStaffFromPractitioner,
+} from '../domain/practitioner-staff-mapper';
 
 const BREAKS_KEY_PREFIX = 'roster:breaks:';
 const PRACTITIONER_CAL_PREFIX = 'roster:practitioner:';
 const STAFF_CAL_PREFIX = 'roster:staff:';
 const DELAY_KEY_PREFIX = 'roster:delay:';
 const SCHEDULE_KEY_PREFIX = 'roster:schedule:';
+const PRACTITIONER_SCHEDULE_PREFIX = 'roster:schedule:practitioner:';
 
 export class RosterCacheRepo {
   // ----------------------------------------------------
@@ -73,10 +78,62 @@ export class RosterCacheRepo {
     }
   }
 
+  async getStaffScheduleByPractitioner(practitionerId: string): Promise<StaffWeeklySchedule | null> {
+    try {
+      const slug = normalizePractitionerSlug(practitionerId);
+      if (slug) {
+        const raw = await redis.get(`${PRACTITIONER_SCHEDULE_PREFIX}${slug}`);
+        if (raw) {
+          return JSON.parse(raw) as StaffWeeklySchedule;
+        }
+      }
+
+      // Fallback: check if mapped to a known staff user account
+      const staffEmail = resolveStaffFromPractitioner(practitionerId);
+      if (staffEmail) {
+        return await this.getStaffSchedule(staffEmail);
+      }
+
+      return null;
+    } catch (err) {
+      console.warn(`[RosterCacheRepo] Error reading schedule for practitioner ${practitionerId}:`, err);
+      return null;
+    }
+  }
+
+  async getAllStaffSchedules(userIds: string[]): Promise<Record<string, StaffWeeklySchedule>> {
+    if (!userIds || userIds.length === 0) return {};
+    try {
+      const keys = userIds.map((id) => `${SCHEDULE_KEY_PREFIX}${id}`);
+      const results = await redis.mget(...keys);
+
+      const map: Record<string, StaffWeeklySchedule> = {};
+      results.forEach((raw, idx) => {
+        const userId = userIds[idx];
+        if (raw && userId) {
+          try {
+            map[userId] = JSON.parse(raw) as StaffWeeklySchedule;
+          } catch {
+            // Ignore malformed individual JSON
+          }
+        }
+      });
+      return map;
+    } catch (err) {
+      console.warn(`[RosterCacheRepo] Error batch-reading schedules:`, err);
+      return {};
+    }
+  }
+
   async saveStaffSchedule(schedule: StaffWeeklySchedule): Promise<void> {
     try {
       await redis.set(`${SCHEDULE_KEY_PREFIX}${schedule.userId}`, JSON.stringify(schedule));
+
       if (schedule.practitionerId) {
+        const slug = normalizePractitionerSlug(schedule.practitionerId);
+        if (slug) {
+          await redis.set(`${PRACTITIONER_SCHEDULE_PREFIX}${slug}`, JSON.stringify(schedule));
+        }
         await this.invalidatePractitionerCalendarCache(schedule.practitionerId);
       }
       await this.invalidateStaffCalendarCache(schedule.userId);

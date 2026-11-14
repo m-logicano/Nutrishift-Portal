@@ -25,6 +25,7 @@ export interface StaffUserItem {
   fullName: string;
   roleId: string;
   active: boolean;
+  practitionerId?: string | null;
   customGranted: PermissionKey[];
   customRevoked: PermissionKey[];
 }
@@ -95,6 +96,7 @@ export async function getStaffMembersAction(): Promise<{
         fullName: 'د. محمود مصطفى',
         roleId: 'admin',
         active: true,
+        practitionerId: 'Mahmoud Mostafa',
         customGranted: [],
         customRevoked: [],
       },
@@ -104,6 +106,7 @@ export async function getStaffMembersAction(): Promise<{
         fullName: 'د. ندى أحمد',
         roleId: 'dietitian',
         active: true,
+        practitionerId: 'Dr. Nada Ahmed',
         customGranted: [],
         customRevoked: [],
       },
@@ -113,6 +116,7 @@ export async function getStaffMembersAction(): Promise<{
         fullName: 'سارة إبراهيم (مكتب الاستقبال)',
         roleId: 'receptionist',
         active: true,
+        practitionerId: null,
         customGranted: [],
         customRevoked: [],
       },
@@ -122,6 +126,7 @@ export async function getStaffMembersAction(): Promise<{
         fullName: 'فريق التمريض الإكلينيكي',
         roleId: 'nurse',
         active: true,
+        practitionerId: null,
         customGranted: [],
         customRevoked: [],
       },
@@ -131,6 +136,7 @@ export async function getStaffMembersAction(): Promise<{
         fullName: 'أحمد كمال (المحاسب المالي)',
         roleId: 'accountant',
         active: true,
+        practitionerId: null,
         customGranted: [],
         customRevoked: [],
       },

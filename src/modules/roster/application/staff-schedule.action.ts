@@ -11,6 +11,8 @@ import {
 import { rosterCacheRepo } from '../infrastructure/roster-cache.repo';
 import { erpNextRoster } from '../infrastructure/erpnext-roster.adapter';
 import { validateDayPeriods } from '../domain/schedule-validator';
+import { resolvePractitionerFromStaff } from '../domain/practitioner-staff-mapper';
+import { getStaffMembersAction } from '@/modules/auth/application/staff-roles.action';
 
 const DEFAULT_DAYS_ORDER = [
   { dayOfWeek: 'Saturday', dayNumber: 6, defaultWorking: true },
@@ -76,10 +78,32 @@ export async function getStaffScheduleAction(params: {
   }
 }
 
+export async function getAllStaffSchedulesAction(
+  userIds?: string[]
+): Promise<{
+  success: boolean;
+  schedulesMap: Record<string, StaffWeeklySchedule>;
+  error?: string;
+}> {
+  try {
+    let ids = userIds;
+    if (!ids || ids.length === 0) {
+      const staffRes = await getStaffMembersAction();
+      ids = (staffRes.data || []).map((s) => s.userId);
+    }
+    const schedulesMap = await rosterCacheRepo.getAllStaffSchedules(ids);
+    return { success: true, schedulesMap };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to retrieve schedules map';
+    return { success: false, schedulesMap: {}, error: message };
+  }
+}
+
 export async function saveStaffScheduleAction(
   rawInput: SaveStaffScheduleInput
 ): Promise<{
   success: boolean;
+  syncWarning?: string;
   error?: string;
 }> {
   try {
@@ -103,10 +127,14 @@ export async function saveStaffScheduleAction(
       }
     }
 
+    // Canonical practitioner resolution: if not explicitly passed, check practitioner mapper
+    const resolvedPractitionerId =
+      input.practitionerId || resolvePractitionerFromStaff(input.userId);
+
     const fullSchedule: StaffWeeklySchedule = {
       userId: input.userId,
       employeeId: input.employeeId,
-      practitionerId: input.practitionerId || null,
+      practitionerId: resolvedPractitionerId || null,
       days: input.days,
       defaultShiftId: input.defaultShiftId || null,
       holidayListId: input.holidayListId || null,
@@ -115,15 +143,24 @@ export async function saveStaffScheduleAction(
 
     await rosterCacheRepo.saveStaffSchedule(fullSchedule);
 
+    let syncWarning: string | undefined;
+
     // If practitioner, sync time_slots child table to ERPNext Practitioner Schedule
     if (fullSchedule.practitionerId) {
-      await erpNextRoster.syncPractitionerSchedule(fullSchedule.practitionerId, fullSchedule.days);
+      const syncResult = await erpNextRoster.syncPractitionerSchedule(
+        fullSchedule.practitionerId,
+        fullSchedule.days
+      );
+      if (syncResult.syncWarning) {
+        syncWarning = syncResult.syncWarning;
+      }
+      revalidateTag(`practitioner-${fullSchedule.practitionerId}`, { expire: 0 });
     }
 
     revalidateTag('roster-schedule', { expire: 0 });
     revalidateTag('practitioner-schedules', { expire: 0 });
 
-    return { success: true };
+    return { success: true, syncWarning };
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Failed to save staff schedule';
     return { success: false, error: message };

@@ -4,6 +4,7 @@ import { requirePermission } from '@/modules/auth/application/permission-engine'
 import { getStaffMembersAction } from '@/modules/auth/application/staff-roles.action';
 import { getHolidayListsAction } from '@/modules/roster/application/holiday.action';
 import { listLeaveApplicationsAction, getLeaveTypesAction } from '@/modules/roster/application/leave.action';
+import { getAllStaffSchedulesAction } from '@/modules/roster/application/staff-schedule.action';
 import { RosterCalendarView } from './views/RosterCalendarView';
 import { LeavesApprovalView } from './views/LeavesApprovalView';
 import { DelayPermissionsView } from './views/DelayPermissionsView';
@@ -25,17 +26,19 @@ export default async function StaffRosterPage() {
   const currentUserName = session?.user?.name || 'مدير النظام';
 
   // Fetch initial data
-  const [staffRes, holidayRes, leaveAppsRes, leaveTypesRes] = await Promise.all([
+  const [staffRes, holidayRes, leaveAppsRes, leaveTypesRes, schedulesRes] = await Promise.all([
     getStaffMembersAction(),
     getHolidayListsAction(),
     listLeaveApplicationsAction(),
     getLeaveTypesAction(),
+    getAllStaffSchedulesAction(),
   ]);
 
   const staff = staffRes.success && staffRes.data ? staffRes.data : [];
   const holidayLists = holidayRes.success && holidayRes.lists ? holidayRes.lists : [];
   const leaveApps = leaveAppsRes.success && leaveAppsRes.applications ? leaveAppsRes.applications : [];
   const leaveTypes = leaveTypesRes.success && leaveTypesRes.types ? leaveTypesRes.types : [];
+  const schedulesMap = schedulesRes.success && schedulesRes.schedulesMap ? schedulesRes.schedulesMap : {};
 
   return (
     <div className="space-y-6 pb-12" dir="rtl">
@@ -88,6 +91,7 @@ export default async function StaffRosterPage() {
             staffList={staff}
             holidayLists={holidayLists}
             leaveApplications={leaveApps}
+            initialSchedulesMap={schedulesMap}
           />
         </TabsContent>
 

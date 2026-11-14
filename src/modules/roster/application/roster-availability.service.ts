@@ -13,7 +13,7 @@ import type {
   IRosterAvailabilityService,
   PractitionerAvailabilityDay,
   DoctorBreak,
-} from '../../../../specs/028-staff-doctor-schedule-leaves-holidays/contracts/roster-service.contract';
+} from '../domain/contracts/roster-service.contract';
 
 export class RosterAvailabilityService implements IRosterAvailabilityService {
   async getPractitionerDayAvailability(
