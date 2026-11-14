@@ -65,7 +65,9 @@ export function DoctorDailyStatusHeader({ telemetry, className }: Props) {
           {isDoctorDelayed ? (
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-900 text-[11px] font-black shadow-2xs">
               <AlertTriangle className="w-3 h-3 text-rose-600" />
-              <span>{telemetry.doctorDelayFormatted}</span>
+              <span dir="ltr" className="inline-block tabular-nums">
+                {telemetry.doctorDelayFormatted}
+              </span>
             </span>
           ) : (
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold shadow-2xs">
@@ -135,7 +137,10 @@ export function DoctorDailyStatusHeader({ telemetry, className }: Props) {
             <span>{QUEUE_CONFIG.labels.doctorDelayLabel}</span>
             <Timer className="w-3.5 h-3.5" />
           </span>
-          <span className="font-mono text-xs sm:text-sm font-black mt-1 truncate">
+          <span
+            dir={isDoctorDelayed ? 'ltr' : undefined}
+            className="inline-block max-w-full tabular-nums font-mono text-xs sm:text-sm font-black mt-1 truncate"
+          >
             {telemetry.doctorDelayFormatted}
           </span>
         </div>

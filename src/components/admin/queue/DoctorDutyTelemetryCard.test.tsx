@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
-import { DoctorDutyTelemetrySchema } from '../../../../specs/025-doctor-duty-card-and-tv-signage/contracts/doctor-duty-telemetry.contract';
+import { DoctorDutyTelemetrySchema } from '@/types/queue-display';
 
 describe('DoctorDutyTelemetryCard Component & Contract', () => {
   const sampleTelemetry = {
@@ -45,22 +45,36 @@ describe('DoctorDutyTelemetryCard Component & Contract', () => {
     expect(parseResult.success).toBe(true);
   });
 
-  it('verifies DoctorDutyTelemetryCard implementation exists and matches Nutrishift clean design system', () => {
+  it('verifies DoctorDutyTelemetryCard implementation exists and matches compact Nutrishift design system', () => {
     const filePath = path.resolve(__dirname, 'DoctorDutyTelemetryCard.tsx');
     expect(fs.existsSync(filePath)).toBe(true);
     const content = fs.readFileSync(filePath, 'utf-8');
 
-    // Nutrishift design system & telemetry markers
+    // Nutrishift design system & compact telemetry markers
     expect(content).toContain('border-slate-200/90');
+    expect(content).toContain('p-4 sm:p-5');
     expect(content).toContain('DoctorDutyTimelineGauge');
     expect(content).toContain('لوحة متابعة دوام الطبيب والطابور');
     expect(content).toContain('مواعيد الدوام الرسمي');
     expect(content).toContain('بصمة حضور الطبيب');
     expect(content).toContain('onCallNextPatient');
     expect(content).toContain('onRequestBreak');
+
+    // Tagline deletion verification (Item 2)
+    expect(content).not.toContain('تحديث فوري عبر نظام البصمة وجدول المواعيد');
+
+    // Doctor filter selector integration (Item 4)
+    expect(content).toContain('onSelectPractitioner');
+    expect(content).toContain('practitioners');
+    expect(content).toContain('allClinics');
+    expect(content).toContain('allDoctorsOption');
+
+    // Relocated metrics into timeline gauge (Item 3)
+    expect(content).toContain('waitingQueueCount={telemetry.waitingQueueCount}');
+    expect(content).toContain('punctualityPercentage={telemetry.punctualityPercentage}');
   });
 
-  it('verifies DoctorDutyTimelineGauge component exists and handles progress bar semantics and date badge', () => {
+  it('verifies DoctorDutyTimelineGauge component exists, handles progress bar semantics and embeds live queue metrics', () => {
     const gaugePath = path.resolve(__dirname, 'DoctorDutyTimelineGauge.tsx');
     expect(fs.existsSync(gaugePath)).toBe(true);
     const content = fs.readFileSync(gaugePath, 'utf-8');
@@ -69,5 +83,22 @@ describe('DoctorDutyTelemetryCard Component & Contract', () => {
     expect(content).toContain('bg-gradient-to-r from-teal-500 to-emerald-500');
     expect(content).toContain('CalendarDays');
     expect(content).toContain('shiftTimeline');
+
+    // Live Queue Metrics in "مسار الدوام الفعلي اليوم" card
+    expect(content).toContain('waitingPatientsMetric');
+    expect(content).toContain('remainingPatientsMetric');
+    expect(content).toContain('adherenceMetric');
+    expect(content).toContain('Users');
+  });
+
+  it('isolates signed delay tokens with dir="ltr", surfaces configurationError alerts, and decouples from specs/ imports', () => {
+    const cardPath = path.resolve(__dirname, 'DoctorDutyTelemetryCard.tsx');
+    const cardSource = fs.readFileSync(cardPath, 'utf-8');
+
+    expect(cardSource).toContain('configurationError');
+    expect(cardSource).toContain('role="alert"');
+    expect(cardSource).toContain('scheduleConfigAlertTitle');
+    expect(cardSource).toContain('dir="ltr"');
+    expect(cardSource).not.toContain('specs/025');
   });
 });

@@ -19,6 +19,8 @@ import type { TodayAppointmentItem } from '@/modules/admin/appointment-desk';
 import type { QueueCardTimingData } from '@/modules/appointments/domain/queue-card-timing';
 import { QueueTimingStrip } from './QueueTimingStrip';
 import { QueueFinancialBadge } from './QueueFinancialBadge';
+import { ServiceBadge } from '@/components/ui/service-badge';
+import { PatientInfoPopover } from './PatientInfoPopover';
 
 export interface QueuePatientCardProps {
   appt: TodayAppointmentItem;
@@ -74,11 +76,11 @@ export function QueuePatientCard({
         <div className="flex items-center justify-between pb-2 border-b border-amber-200/70">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-amber-900 bg-amber-100/90 px-2.5 py-0.5 rounded-full border border-amber-300 shadow-2xs">
             <BellRing className="w-3 h-3 text-amber-600 animate-bounce" />
-            <span>الدور القادم الآن (Up Next)</span>
+            <span>{QUEUE_CONFIG.labels.upNext}</span>
           </span>
           <span className="text-[11px] font-bold text-amber-800 font-mono flex items-center gap-1">
             <Sparkles className="w-3 h-3 text-amber-600" />
-            <span>جاهز للدخول</span>
+            <span>{QUEUE_CONFIG.labels.readyToEnter}</span>
           </span>
         </div>
       )}
@@ -90,10 +92,10 @@ export function QueuePatientCard({
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-600"></span>
             </span>
-            <span>جلسة كشف نشطة</span>
+            <span>{QUEUE_CONFIG.labels.activeSession}</span>
           </span>
           <span className="text-[11px] font-bold text-emerald-800 font-mono">
-            داخل الغرفة
+            {QUEUE_CONFIG.labels.statusInExam}
           </span>
         </div>
       )}
@@ -141,9 +143,11 @@ export function QueuePatientCard({
 
           {/* Context Chips (Patient ID, Service, Doctor, Payment) */}
           <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-            <span className="text-[10px] font-mono font-bold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200/80">
-              {appt.patientId}
-            </span>
+            <PatientInfoPopover
+              patientId={appt.patientId}
+              patientName={appt.patientName}
+              onOpenQuickCard={() => onPatientClick?.(appt.patientId, appt.id)}
+            />
 
             {doctorCleanName && (
               <span className="text-[10px] text-emerald-900 bg-emerald-50/70 border border-emerald-200/80 px-2 py-0.5 rounded font-semibold flex items-center gap-1">
@@ -152,11 +156,10 @@ export function QueuePatientCard({
               </span>
             )}
 
-            {appt.appointmentType && (
-              <span className="text-[10px] text-slate-700 bg-slate-100 px-2 py-0.5 rounded font-medium border border-slate-200/80">
-                {appt.appointmentType}
-              </span>
-            )}
+            <ServiceBadge
+              serviceCode={appt.billingItem}
+              fallbackType={appt.appointmentType}
+            />
 
             {isWaiting && appt.clinicalStatus === 'Returned' && (
               <span className="text-[10px] text-purple-900 bg-purple-50/90 border border-purple-300 px-2 py-0.5 rounded font-extrabold flex items-center gap-1 shadow-2xs">

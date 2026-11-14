@@ -19,7 +19,11 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import type { QueuePatientCardProps } from './QueuePatientCard';
 import { QueueFinancialBadge } from './QueueFinancialBadge';
+import { ServiceBadge } from '@/components/ui/service-badge';
 import { QUEUE_CONFIG } from '@/config/queue';
+import { buildQueueCardTimingDisplayModel } from './QueueCardTimingTiles';
+import { QueueDelayHoverTile } from './QueueDelayHoverTile';
+import { PatientInfoPopover } from './PatientInfoPopover';
 
 export function QueueRowStripCard({
   appt,
@@ -39,6 +43,7 @@ export function QueueRowStripCard({
   const isWaiting = appt.status === 'Checked In';
   const isInExamination = appt.status === 'In Examination';
   const isScheduled = appt.status === 'Scheduled' || appt.status === 'Open';
+  const vm = buildQueueCardTimingDisplayModel(timing, { isInExamination, isFirst });
 
   const doctorCleanName = appt.practitionerName
     ? appt.practitionerName.replace(/^دكتور\s*|^د\.\s*/, '')
@@ -77,7 +82,7 @@ export function QueueRowStripCard({
             {isFirst && isWaiting ? (
               <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-300">
                 <BellRing className="w-2.5 h-2.5 text-amber-600 animate-bounce" />
-                <span>الدور القادم</span>
+                <span>{QUEUE_CONFIG.labels.upNext}</span>
               </span>
             ) : isInExamination ? (
               <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-emerald-900 bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-300">
@@ -85,7 +90,7 @@ export function QueueRowStripCard({
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-600"></span>
                 </span>
-                <span>داخل الكشف</span>
+                <span>{QUEUE_CONFIG.labels.statusInExam}</span>
               </span>
             ) : timing.isInConfidenceWindow && isWaiting ? (
               <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-emerald-800 bg-emerald-100/90 px-2 py-0.5 rounded-full border border-emerald-300 shadow-2xs">
@@ -93,7 +98,7 @@ export function QueueRowStripCard({
                 <span>{QUEUE_CONFIG.labels.readyForTriage}</span>
               </span>
             ) : (
-              <span className="text-[10px] font-mono text-slate-500">في الانتظار</span>
+              <span className="text-[10px] font-mono text-slate-500">{QUEUE_CONFIG.labels.statusWaiting}</span>
             )}
             {isWaiting && appt.clinicalStatus === 'Returned' && (
               <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-purple-900 bg-purple-50 px-2 py-0.5 rounded-full border border-purple-300 shadow-2xs">
@@ -101,9 +106,11 @@ export function QueueRowStripCard({
                 <span>{QUEUE_CONFIG.labels.returnedFromExamBadge}</span>
               </span>
             )}
-            <span className="text-[10px] font-mono text-slate-400 bg-slate-100 px-1.5 py-0.2 rounded border border-slate-200/70">
-              {appt.patientId}
-            </span>
+            <PatientInfoPopover
+              patientId={appt.patientId}
+              patientName={appt.patientName}
+              onOpenQuickCard={() => onPatientClick?.(appt.patientId, appt.id)}
+            />
           </div>
 
           <button
@@ -126,11 +133,10 @@ export function QueueRowStripCard({
 
       {/* ── Section 2: Context Badges (Service, Payment) ── */}
       <div className="flex flex-wrap lg:flex-col items-start gap-1.5 shrink-0 min-w-0 sm:min-w-[140px]">
-        {appt.appointmentType && (
-          <span className="text-[10px] text-slate-700 bg-slate-100/90 px-2 py-0.5 rounded font-medium border border-slate-200/80 truncate max-w-[160px]">
-            {appt.appointmentType}
-          </span>
-        )}
+        <ServiceBadge
+          serviceCode={appt.billingItem}
+          fallbackType={appt.appointmentType}
+        />
 
         <div className="flex items-center gap-1.5 flex-wrap">
           <QueueFinancialBadge
@@ -158,72 +164,95 @@ export function QueueRowStripCard({
         <div className="flex flex-col items-center bg-white/90 px-2 py-1 rounded-lg border border-slate-200/70 shadow-2xs min-w-[70px] sm:min-w-[80px]">
           <span className="text-[9px] sm:text-[10px] text-slate-500 font-semibold flex items-center gap-1">
             <Clock className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-slate-400 shrink-0" />
-            <span>{QUEUE_CONFIG.labels.originalScheduledSlot}</span>
+            <span>{vm.originalSlotLabel}</span>
           </span>
           <span className="font-mono text-xs sm:text-sm font-black text-slate-900 mt-0.5">
-            {timing.originalSlotFormatted}
+            {vm.originalSlotValue}
           </span>
         </div>
 
-        {/* 2. Slot After Doctor Delay (الموعد بعد التأخير) */}
-        <div
-          className={cn(
-            'flex flex-col items-center px-2 py-1 rounded-lg border shadow-2xs min-w-[75px] sm:min-w-[85px]',
-            (timing.doctorDelayMinutes ?? 0) > 0
-              ? 'bg-amber-50/90 border-amber-200 text-amber-950'
-              : 'bg-white/90 border-slate-200/70'
-          )}
-          title={QUEUE_CONFIG.labels.slotAfterDelayTooltip}
-        >
-          <span className="text-[9px] sm:text-[10px] text-slate-600 font-semibold flex items-center gap-1">
-            <Clock className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-amber-600 shrink-0" />
-            <span>{QUEUE_CONFIG.labels.slotAfterDelay}</span>
-          </span>
-          <span className="font-mono text-xs sm:text-sm font-black text-slate-900 mt-0.5">
-            {timing.slot_after_delay}
-          </span>
-        </div>
+        {/* 2. Slot After Doctor Delay (Waiting only) */}
+        {vm.showPreAdmissionEtas && (
+          <QueueDelayHoverTile
+            variant="doctorDelay"
+            label={vm.slotAfterDelayLabel}
+            value={vm.slotAfterDelayValue}
+            delayBadge={vm.doctorDelayBadge}
+            isDelayed={vm.isDoctorDelayed}
+            originalSlotValue={vm.originalSlotValue}
+            tooltipDescription={QUEUE_CONFIG.labels.slotAfterDelayTooltip}
+          />
+        )}
 
-        {/* 3. Expected Actual Slot (الموعد الفعلي المتوقع) */}
-        <div
-          className={cn(
-            'flex flex-col items-center px-2 py-1 rounded-lg border shadow-2xs min-w-[75px] sm:min-w-[85px]',
-            timing.delayMinutes > 0
-              ? 'bg-blue-50/80 border-blue-200 text-blue-950'
-              : 'bg-white/90 border-slate-200/70'
-          )}
-          title={QUEUE_CONFIG.labels.expectedActualSlotTooltip}
-        >
-          <span className="text-[9px] sm:text-[10px] text-slate-600 font-semibold flex items-center gap-1">
-            <Sparkles className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-blue-600 shrink-0" />
-            <span>{QUEUE_CONFIG.labels.expectedActualSlot}</span>
-          </span>
-          <span className="font-mono text-xs sm:text-sm font-black text-slate-900 mt-0.5">
-            {timing.updatedSlotFormatted}
-          </span>
-        </div>
+        {/* 3. Expected Actual Slot (Waiting only) */}
+        {vm.showPreAdmissionEtas && (
+          <QueueDelayHoverTile
+            variant="queueDelay"
+            label={vm.expectedActualSlotLabel}
+            value={vm.expectedActualSlotValue}
+            delayBadge={vm.queueDelayBadge}
+            isDelayed={vm.isOverallDelayed}
+            originalSlotValue={vm.originalSlotValue}
+            tooltipDescription={QUEUE_CONFIG.labels.expectedActualSlotTooltip}
+          />
+        )}
 
-        {/* 4. Actual Physical Arrival Time */}
+        {/* 4. Actual Physical Arrival Time (وقت الحضور — always distinct) */}
         <div className="flex flex-col items-center bg-white/90 px-2 py-1 rounded-lg border border-slate-200/70 shadow-2xs min-w-[70px] sm:min-w-[80px]">
           <span className="text-[9px] sm:text-[10px] text-slate-500 font-semibold flex items-center gap-1">
-            {isInExamination ? (
-              <Stethoscope className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-600 shrink-0" />
-            ) : (
-              <Clock className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-slate-400 shrink-0" />
-            )}
-            <span>{isInExamination ? 'وقت الدخول' : QUEUE_CONFIG.labels.arrivalTime}</span>
+            <Clock className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-slate-400 shrink-0" />
+            <span>{vm.arrivalTimeLabel}</span>
           </span>
           <span className="font-mono text-xs sm:text-sm font-black text-slate-900 mt-0.5">
-            {timing.arrivalTimeFormatted}
+            {vm.arrivalTimeValue}
           </span>
         </div>
+
+        {/* 4b. Examination Room Entry Time (وقت الدخول — In Examination only) */}
+        {vm.isInExamination && vm.roomEntryTimeLabel && (
+          <div
+            className={cn(
+              'flex flex-col items-center px-2 py-1 rounded-lg border shadow-2xs min-w-[75px] sm:min-w-[85px]',
+              vm.missingExamStartWarning
+                ? 'bg-amber-50/90 border-amber-300 text-amber-950'
+                : 'bg-emerald-100/70 border-emerald-300 text-emerald-950'
+            )}
+          >
+            <span
+              className={cn(
+                'text-[9px] sm:text-[10px] font-semibold flex items-center gap-1',
+                vm.missingExamStartWarning ? 'text-amber-800' : 'text-emerald-800'
+              )}
+            >
+              <Stethoscope
+                className={cn(
+                  'w-2.5 h-2.5 sm:w-3 sm:h-3 shrink-0',
+                  vm.missingExamStartWarning ? 'text-amber-600' : 'text-emerald-600'
+                )}
+              />
+              <span>{vm.roomEntryTimeLabel}</span>
+            </span>
+            <span
+              className={cn(
+                'font-mono text-xs sm:text-sm font-black mt-0.5',
+                vm.missingExamStartWarning ? 'text-[10px] text-amber-900' : 'text-slate-900'
+              )}
+            >
+              {vm.missingExamStartWarning
+                ? QUEUE_CONFIG.labels.missingExamStartBadge
+                : vm.roomEntryTimeValue}
+            </span>
+          </div>
+        )}
 
         {/* 5. Elapsed Waiting or Live Consultation Duration */}
         <div
           className={cn(
             'flex flex-col items-center px-2 py-1 rounded-lg border shadow-2xs min-w-[80px] sm:min-w-[95px]',
-            isInExamination
-              ? 'bg-emerald-100/70 border-emerald-300 text-emerald-950'
+            vm.isInExamination
+              ? vm.missingExamStartWarning
+                ? 'bg-amber-50/90 border-amber-300 text-amber-950'
+                : 'bg-emerald-100/70 border-emerald-300 text-emerald-950'
               : timing.waitingSeverity === 'normal'
               ? 'bg-emerald-50 text-emerald-950 border-emerald-200'
               : timing.waitingSeverity === 'moderate'
@@ -232,11 +261,15 @@ export function QueueRowStripCard({
           )}
         >
           <span className="text-[9px] sm:text-[10px] font-bold flex items-center gap-1">
-            {isInExamination ? (
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-600" />
-              </span>
+            {vm.isInExamination ? (
+              vm.missingExamStartWarning ? (
+                <AlertTriangle className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-amber-600 shrink-0" />
+              ) : (
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-600" />
+                </span>
+              )
             ) : timing.waitingSeverity === 'normal' ? (
               <CheckCircle2 className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-600 shrink-0" />
             ) : timing.waitingSeverity === 'moderate' ? (
@@ -244,12 +277,15 @@ export function QueueRowStripCard({
             ) : (
               <AlertTriangle className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-rose-600 shrink-0" />
             )}
-            <span>{isInExamination ? QUEUE_CONFIG.labels.consultationDuration : QUEUE_CONFIG.labels.elapsedWait}</span>
+            <span>{vm.durationHeaderLabel}</span>
           </span>
-          <span className="font-mono text-xs sm:text-sm font-black mt-0.5">
-            {isInExamination
-              ? `${timing.consultationElapsedMinutes ?? 0} ${QUEUE_CONFIG.labels.minuteSuffix}`
-              : `${timing.elapsedWaitMinutes} ${QUEUE_CONFIG.labels.minuteSuffix}`}
+          <span
+            className={cn(
+              'font-mono text-xs sm:text-sm font-black mt-0.5',
+              vm.missingExamStartWarning && 'text-[10px] text-amber-900'
+            )}
+          >
+            {vm.durationValueText}
           </span>
         </div>
       </div>

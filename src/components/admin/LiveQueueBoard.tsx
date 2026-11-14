@@ -4,7 +4,6 @@ import React, { useState, useTransition, useMemo, useCallback, useSyncExternalSt
 import Link from 'next/link';
 import {
   Stethoscope,
-  Clock,
   CheckCircle2,
   UserX,
   Users,
@@ -18,6 +17,7 @@ import {
   ArrowDownToLine,
   UserPlus,
   AlertCircle,
+  AlertTriangle,
   LayoutGrid,
   Rows3,
   Ticket,
@@ -32,13 +32,19 @@ import { formatTime12h } from '@/lib/formatters/time';
 import { updateAppointmentStatusAction, getAppointmentsListAction } from '@/actions/admin';
 import type { TodayAppointmentItem } from '@/modules/admin/appointment-desk';
 import type { PractitionerConfig, ClinicDefaults } from '@/modules/admin/clinic-settings';
+import type { WorkingWindow } from '@/modules/appointments/domain/appointment.types';
+import { mapShiftStatusToOperationalStatus } from '@/modules/appointments/domain/queue-telemetry-contracts';
 import { QUEUE_CONFIG } from '@/config/queue';
 import { PatientSearchCombobox, type SelectedPatient } from '@/components/admin/PatientSearchCombobox';
 import { PatientQuickCardModal } from './PatientQuickCardModal';
 import { DoctorDailyStatusHeader } from './DoctorDailyStatusHeader';
 import { DoctorDutyTelemetryCard } from './queue/DoctorDutyTelemetryCard';
+import { tvDisplayCopy } from '@/copy/tv-display';
 import { calculateShiftProgress, calculatePunctualityScore } from '@/modules/appointments/domain/doctor-duty-calculator';
-import { computeDoctorShiftTelemetry } from '@/modules/appointments/domain/doctor-shift-telemetry';
+import {
+  computeDoctorShiftTelemetry,
+  resolveActiveShiftWindow,
+} from '@/modules/appointments/domain/doctor-shift-telemetry';
 import { useClinicClock } from '@/hooks/useClinicClock';
 import { QueuePatientCard } from './queue/QueuePatientCard';
 import { QueueRowStripCard } from './queue/QueueRowStripCard';
@@ -85,6 +91,8 @@ interface Props {
   defaults?: ClinicDefaults;
   loggedInPractitionerId?: string;
   practitionerSchedules?: Record<string, { schedStart: string | null; schedEnd: string | null }>;
+  practitionerScheduleWindows?: Record<string, WorkingWindow[]>;
+  scheduleErrors?: Record<string, string>;
 }
 
 // ─── Main Live Queue Board Component ──────────────────────────────────────────
@@ -95,8 +103,12 @@ export function LiveQueueBoard({
   defaults,
   loggedInPractitionerId,
   practitionerSchedules,
+  practitionerScheduleWindows,
+  scheduleErrors,
 }: Props) {
-  const [appointments, setAppointments] = useState<TodayAppointmentItem[]>(initialAppointments);
+  const [appointments, setAppointments] = useState<TodayAppointmentItem[]>(() =>
+    initialAppointments.filter((a) => a.modality !== 'Telehealth')
+  );
   const [selectedPractitioner, setSelectedPractitioner] = useState<string>(
     loggedInPractitionerId || 'all'
   );
@@ -141,7 +153,7 @@ export function LiveQueueBoard({
     startTransition(async () => {
       const res = await getAppointmentsListAction({ date: getClinicToday() });
       if (res.success) {
-        setAppointments(res.appointments);
+        setAppointments(res.appointments.filter((a) => a.modality !== 'Telehealth'));
       } else if (res.error) {
         setActionErrorNotice(res.error);
       }
@@ -163,17 +175,29 @@ export function LiveQueueBoard({
       startTransition(async () => {
         const res = await updateAppointmentStatusAction(id, newStatus, positionInQueue, currentStatus);
         if (res.success) {
-          // Optimistic local update
+          // Optimistic local update using authoritative server timestamps
           setAppointments((prev) =>
             prev.map((a) => {
-              if (a.id === id) {
-                return {
-                  ...a,
-                  status: newStatus,
-                  ...(positionInQueue !== undefined ? { queueSequence: positionInQueue } : {}),
-                };
-              }
-              return a;
+              if (a.id !== id) return a;
+              const nextClinicalStatus =
+                res.updatedFields?.clinicalStatus !== undefined
+                  ? res.updatedFields.clinicalStatus ?? undefined
+                  : a.clinicalStatus;
+              return {
+                ...a,
+                status: newStatus,
+                ...(positionInQueue !== undefined ? { queueSequence: positionInQueue } : {}),
+                ...(res.updatedFields?.checkInTimestamp !== undefined
+                  ? { checkInTimestamp: res.updatedFields.checkInTimestamp }
+                  : {}),
+                ...(res.updatedFields?.examinationStartTime !== undefined
+                  ? { examinationStartTime: res.updatedFields.examinationStartTime }
+                  : {}),
+                ...(res.updatedFields?.examinationEndTime !== undefined
+                  ? { examinationEndTime: res.updatedFields.examinationEndTime }
+                  : {}),
+                clinicalStatus: nextClinicalStatus,
+              };
             })
           );
         } else {
@@ -292,14 +316,15 @@ export function LiveQueueBoard({
         if (res.success) {
           setAppointments((prev) =>
             prev.map((a) => {
-              if (a.id === id) {
-                return {
-                  ...a,
-                  status: 'Checked In',
-                  clinicalStatus: 'Returned',
-                };
-              }
-              return a;
+              if (a.id !== id) return a;
+              return {
+                ...a,
+                status: 'Checked In',
+                clinicalStatus: res.updatedFields?.clinicalStatus ?? 'Returned',
+                ...(res.updatedFields?.examinationStartTime !== undefined
+                  ? { examinationStartTime: res.updatedFields.examinationStartTime }
+                  : {}),
+              };
             })
           );
         } else {
@@ -346,51 +371,6 @@ export function LiveQueueBoard({
   const clock = useClinicClock(30_000);
   const nowMinutes = clock.nowMinutes;
 
-  const activeExamExpectedFinishMinutes = useMemo(() => {
-    if (inExam.length === 0) return null;
-    const first = inExam[0];
-    const dur = first.duration && first.duration > 0 ? first.duration : (defaults?.defaultAppointmentDurationMinutes ?? 30);
-    const startMin = first.checkInTimestamp ? (timestampToMinutes(first.checkInTimestamp) ?? timeStringToMinutes(first.appointmentTime)) : timeStringToMinutes(first.appointmentTime);
-    return startMin + dur;
-  }, [inExam, defaults?.defaultAppointmentDurationMinutes]);
-
-  const waitingTimings = useMemo(() => {
-    return batchComputeQueueTimings(waiting, {
-      nowMinutes,
-      defaultDurationMinutes: defaults?.defaultAppointmentDurationMinutes ?? 30,
-      inExamExpectedFinishMinutes: activeExamExpectedFinishMinutes,
-      queueWaitThresholds: defaults?.queueWaitThresholds,
-      queueTimingSettings: defaults?.queueTimingSettings,
-      completedVisitsToday,
-    });
-  }, [
-    waiting,
-    nowMinutes,
-    defaults?.defaultAppointmentDurationMinutes,
-    defaults?.queueWaitThresholds,
-    defaults?.queueTimingSettings,
-    activeExamExpectedFinishMinutes,
-    completedVisitsToday,
-  ]);
-
-  const inExamTimings = useMemo(() => {
-    return batchComputeQueueTimings(inExam, {
-      nowMinutes,
-      defaultDurationMinutes: defaults?.defaultAppointmentDurationMinutes ?? 30,
-      inExamExpectedFinishMinutes: null,
-      queueWaitThresholds: defaults?.queueWaitThresholds,
-      queueTimingSettings: defaults?.queueTimingSettings,
-      completedVisitsToday,
-    });
-  }, [
-    inExam,
-    nowMinutes,
-    defaults?.defaultAppointmentDurationMinutes,
-    defaults?.queueWaitThresholds,
-    defaults?.queueTimingSettings,
-    completedVisitsToday,
-  ]);
-
   const todayDateFormatted = (() => {
     try {
       const todayStr = getClinicToday();
@@ -407,24 +387,136 @@ export function LiveQueueBoard({
     }
   })();
 
+  const allAvailablePractitioners = useMemo(() => {
+    const list = [...activePractitioners];
+    for (const appt of appointments) {
+      if (appt.practitionerId && !list.some((p) => p.id === appt.practitionerId)) {
+        list.push({
+          id: appt.practitionerId,
+          name: appt.practitionerName || appt.practitionerId,
+          specialty: 'عيادة التغذية',
+          active: true,
+        });
+      }
+    }
+    return list;
+  }, [activePractitioners, appointments]);
+
   const currentPractitionerName = useMemo(() => {
     if (selectedPractitioner === 'all') return undefined;
-    const found = activePractitioners.find((p) => p.id === selectedPractitioner);
+    const found = allAvailablePractitioners.find((p) => p.id === selectedPractitioner);
     return found ? found.name : selectedPractitioner;
-  }, [selectedPractitioner, activePractitioners]);
+  }, [selectedPractitioner, allAvailablePractitioners]);
+
+  const activeScheduleErrors = useMemo(() => {
+    if (!scheduleErrors) return [];
+    if (selectedPractitioner !== 'all') {
+      const err = scheduleErrors[selectedPractitioner];
+      return err ? [{ practitionerId: selectedPractitioner, message: err }] : [];
+    }
+    return Object.entries(scheduleErrors).map(([practitionerId, message]) => ({
+      practitionerId,
+      message,
+    }));
+  }, [scheduleErrors, selectedPractitioner]);
+
+  const activeScheduleErrorSummary = useMemo(() => {
+    if (activeScheduleErrors.length === 0) return undefined;
+    return activeScheduleErrors.map((e) => e.message).join(' | ');
+  }, [activeScheduleErrors]);
+
+  const currentScheduleWindows = useMemo(() => {
+    if (selectedPractitioner === 'all') return null;
+    return practitionerScheduleWindows?.[selectedPractitioner] ?? null;
+  }, [selectedPractitioner, practitionerScheduleWindows]);
 
   const currentScheduleBounds = useMemo(() => {
-    if (selectedPractitioner === 'all' || !practitionerSchedules) {
+    if (selectedPractitioner !== 'all') {
+      if (currentScheduleWindows && currentScheduleWindows.length > 0) {
+        const resolved = resolveActiveShiftWindow(currentScheduleWindows, nowMinutes, filtered);
+        return {
+          schedStart: resolved.schedStart,
+          schedEnd: resolved.schedEnd,
+          activeWindowIndex: resolved.activeWindowIndex,
+        };
+      }
+      return practitionerSchedules?.[selectedPractitioner] ?? { schedStart: null, schedEnd: null };
+    }
+
+    // When on 'all', resolve each practitioner's active shift window first to avoid dawn-evening collapse
+    let earliestStart: string | null = null;
+    let earliestStartMin = Number.POSITIVE_INFINITY;
+    let latestEnd: string | null = null;
+    let latestEndMin = -1;
+
+    const considerBounds = (start: string | null, end: string | null) => {
+      if (start) {
+        const min = timeStringToMinutes(start);
+        if (min < earliestStartMin) {
+          earliestStartMin = min;
+          earliestStart = start;
+        }
+      }
+      if (end) {
+        const endNorm = end === '00:00' ? 1440 : timeStringToMinutes(end);
+        if (endNorm > latestEndMin) {
+          latestEndMin = endNorm;
+          latestEnd = end;
+        }
+      }
+    };
+
+    const windowKeys = new Set<string>();
+    if (practitionerScheduleWindows) {
+      for (const [docId, windows] of Object.entries(practitionerScheduleWindows)) {
+        windowKeys.add(docId);
+        if (!windows || windows.length === 0) continue;
+        const docAppts = appointments.filter(
+          (a) => a.practitionerId === docId || a.practitionerName.includes(docId)
+        );
+        const resolved = resolveActiveShiftWindow(windows, nowMinutes, docAppts);
+        considerBounds(resolved.schedStart, resolved.schedEnd);
+      }
+    }
+
+    if (practitionerSchedules) {
+      for (const [docId, sched] of Object.entries(practitionerSchedules)) {
+        if (windowKeys.has(docId)) continue;
+        considerBounds(sched.schedStart, sched.schedEnd);
+      }
+    }
+
+    if (earliestStart || latestEnd) {
+      return { schedStart: earliestStart, schedEnd: latestEnd };
+    }
+
+    if (activeScheduleErrors.length > 0) {
       return { schedStart: null, schedEnd: null };
     }
-    return practitionerSchedules[selectedPractitioner] ?? { schedStart: null, schedEnd: null };
-  }, [selectedPractitioner, practitionerSchedules]);
+
+    return {
+      schedStart: defaults?.workingHoursStart || null,
+      schedEnd: defaults?.workingHoursEnd || null,
+    };
+  }, [
+    selectedPractitioner,
+    currentScheduleWindows,
+    practitionerScheduleWindows,
+    practitionerSchedules,
+    appointments,
+    filtered,
+    nowMinutes,
+    activeScheduleErrors.length,
+    defaults?.workingHoursStart,
+    defaults?.workingHoursEnd,
+  ]);
 
   const doctorShiftTelemetry = useMemo(() => {
     return computeDoctorShiftTelemetry({
       appointments,
       practitionerId: selectedPractitioner,
       practitionerName: currentPractitionerName,
+      scheduleWindows: currentScheduleWindows,
       scheduleBounds: currentScheduleBounds,
       nowMinutes,
       defaultDurationMinutes: defaults?.defaultAppointmentDurationMinutes ?? 30,
@@ -433,9 +525,73 @@ export function LiveQueueBoard({
     appointments,
     selectedPractitioner,
     currentPractitionerName,
+    currentScheduleWindows,
     currentScheduleBounds,
     nowMinutes,
     defaults?.defaultAppointmentDurationMinutes,
+  ]);
+
+  const activeExamExpectedFinishMinutes = useMemo(() => {
+    if (inExam.length === 0) return null;
+    const first = inExam[0];
+    const dur =
+      first.duration && first.duration > 0
+        ? first.duration
+        : defaults?.defaultAppointmentDurationMinutes ?? 30;
+    const examStartMin = first.examinationStartTime
+      ? timestampToMinutes(first.examinationStartTime)
+      : null;
+    const startMin =
+      examStartMin !== null
+        ? examStartMin
+        : Math.max(timeStringToMinutes(first.appointmentTime), nowMinutes);
+    return startMin + dur;
+  }, [inExam, defaults?.defaultAppointmentDurationMinutes, nowMinutes]);
+
+  const hasMissingExamStartTime = useMemo(
+    () => inExam.some((a) => !a.examinationStartTime),
+    [inExam]
+  );
+
+  const waitingTimings = useMemo(() => {
+    return batchComputeQueueTimings(waiting, {
+      nowMinutes,
+      defaultDurationMinutes: defaults?.defaultAppointmentDurationMinutes ?? 30,
+      inExamExpectedFinishMinutes: activeExamExpectedFinishMinutes,
+      doctorDelayMinutes: doctorShiftTelemetry.doctorDelayMinutes,
+      queueWaitThresholds: defaults?.queueWaitThresholds,
+      queueTimingSettings: defaults?.queueTimingSettings,
+      completedVisitsToday,
+    });
+  }, [
+    waiting,
+    nowMinutes,
+    defaults?.defaultAppointmentDurationMinutes,
+    defaults?.queueWaitThresholds,
+    defaults?.queueTimingSettings,
+    activeExamExpectedFinishMinutes,
+    doctorShiftTelemetry.doctorDelayMinutes,
+    completedVisitsToday,
+  ]);
+
+  const inExamTimings = useMemo(() => {
+    return batchComputeQueueTimings(inExam, {
+      nowMinutes,
+      defaultDurationMinutes: defaults?.defaultAppointmentDurationMinutes ?? 30,
+      inExamExpectedFinishMinutes: null,
+      doctorDelayMinutes: doctorShiftTelemetry.doctorDelayMinutes,
+      queueWaitThresholds: defaults?.queueWaitThresholds,
+      queueTimingSettings: defaults?.queueTimingSettings,
+      completedVisitsToday,
+    });
+  }, [
+    inExam,
+    nowMinutes,
+    defaults?.defaultAppointmentDurationMinutes,
+    defaults?.queueWaitThresholds,
+    defaults?.queueTimingSettings,
+    doctorShiftTelemetry.doctorDelayMinutes,
+    completedVisitsToday,
   ]);
 
   // Design B: Modular Clinical Telemetry Card mapping (No fake/hardcoded fallback data)
@@ -449,8 +605,11 @@ export function LiveQueueBoard({
       nowMinutes
     );
 
-    const foundPractitioner = activePractitioners.find((p) => p.id === selectedPractitioner);
-    const specialityArabic = foundPractitioner?.specialty || '--';
+    const foundPractitioner = allAvailablePractitioners.find((p) => p.id === selectedPractitioner);
+    const specialityArabic =
+      selectedPractitioner === 'all'
+        ? tvDisplayCopy.telemetry.allSpecialties
+        : foundPractitioner?.specialty || '--';
     const roomNumber = selectedPractitioner !== 'all' ? selectedPractitioner : '--';
 
     const realPunctuality =
@@ -468,7 +627,7 @@ export function LiveQueueBoard({
       practitionerName: doctorShiftTelemetry.practitionerName || '--',
       specialityArabic,
       roomNumber,
-      status: isDelayed ? ('delayed' as const) : ('in_consultation' as const),
+      status: mapShiftStatusToOperationalStatus(doctorShiftTelemetry.status, isDelayed),
       statusLabel: doctorShiftTelemetry.statusLabel,
       shiftStart,
       shiftEnd,
@@ -478,7 +637,7 @@ export function LiveQueueBoard({
       doctorDelayFormatted:
         doctorShiftTelemetry.doctorDelayFormatted ||
         (isDelayed
-          ? `${doctorShiftTelemetry.doctorDelayMinutes} د تأخير`
+          ? `+${doctorShiftTelemetry.doctorDelayMinutes} ${QUEUE_CONFIG.labels.minuteAbbr} ${QUEUE_CONFIG.labels.delayedBy}`
           : doctorShiftTelemetry.doctorArrivalTimeFormatted
           ? 'في الموعد تماماً ✓'
           : '--'),
@@ -498,7 +657,7 @@ export function LiveQueueBoard({
   }, [
     doctorShiftTelemetry,
     selectedPractitioner,
-    activePractitioners,
+    allAvailablePractitioners,
     nowMinutes,
     completedVisitsToday.length,
     waiting.length,
@@ -549,9 +708,40 @@ export function LiveQueueBoard({
         </div>
 
         {useDesignBCard ? (
-          <DoctorDutyTelemetryCard telemetry={designBTelemetry} dateText={todayDateFormatted} />
+          <DoctorDutyTelemetryCard
+            telemetry={designBTelemetry}
+            dateText={todayDateFormatted}
+            practitioners={allAvailablePractitioners}
+            selectedPractitionerId={selectedPractitioner}
+            onSelectPractitioner={setSelectedPractitioner}
+            configurationError={activeScheduleErrorSummary}
+          />
         ) : (
-          <DoctorDailyStatusHeader telemetry={doctorShiftTelemetry} />
+          <>
+            <DoctorDailyStatusHeader telemetry={doctorShiftTelemetry} />
+            {activeScheduleErrorSummary && (
+              <div
+                role="alert"
+                className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-950 flex items-start gap-2"
+              >
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-black">{QUEUE_CONFIG.labels.scheduleConfigAlertTitle}: </span>
+                  <span>{activeScheduleErrorSummary}</span>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {hasMissingExamStartTime && (
+          <div
+            role="alert"
+            className="rounded-xl border border-amber-300 bg-amber-50/90 px-3.5 py-2 text-xs font-semibold text-amber-950 flex items-center gap-2"
+          >
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>{QUEUE_CONFIG.labels.missingExamStartTimeNotice}</span>
+          </div>
         )}
       </div>
 
@@ -702,7 +892,7 @@ export function LiveQueueBoard({
               {totalToday}
             </span>
             <span className="text-xs sm:text-sm lg:text-[14px] font-extrabold text-slate-700 truncate">
-              اجمالي المنتظرين
+              {QUEUE_CONFIG.labels.kpiTotalTodayAppointments}
             </span>
           </div>
         </button>
@@ -884,7 +1074,7 @@ export function LiveQueueBoard({
           </div>
 
           {/* Practitioner Filter */}
-          {!loggedInPractitionerId && activePractitioners.length > 1 && (
+          {!loggedInPractitionerId && allAvailablePractitioners.length > 1 && (
             <div className="relative shrink-0 sm:w-48">
               <Stethoscope className="w-3.5 h-3.5 text-emerald-600 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <select
@@ -893,7 +1083,7 @@ export function LiveQueueBoard({
                 className="w-full h-9 pr-8 pl-3 rounded-lg border border-slate-200 bg-slate-50/90 hover:bg-white focus:bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:border-emerald-600 transition-all cursor-pointer appearance-none"
               >
                 <option value="all">جميع الأطباء المناوبين</option>
-                {activePractitioners.map((p) => (
+                {allAvailablePractitioners.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
                   </option>
@@ -991,6 +1181,9 @@ export function LiveQueueBoard({
                       defaultDurationMinutes: defaults?.defaultAppointmentDurationMinutes ?? 30,
                       inExamExpectedFinishMinutes: null,
                       previousProjectedFinishMinutes: null,
+                      doctorDelayMinutes: doctorShiftTelemetry.doctorDelayMinutes,
+                      thresholds: defaults?.queueWaitThresholds,
+                      timingSettings: defaults?.queueTimingSettings,
                     });
 
                   return (
@@ -1113,7 +1306,9 @@ export function LiveQueueBoard({
                       defaultDurationMinutes: defaults?.defaultAppointmentDurationMinutes ?? 30,
                       inExamExpectedFinishMinutes: activeExamExpectedFinishMinutes,
                       previousProjectedFinishMinutes: null,
+                      doctorDelayMinutes: doctorShiftTelemetry.doctorDelayMinutes,
                       thresholds: defaults?.queueWaitThresholds,
+                      timingSettings: defaults?.queueTimingSettings,
                     });
 
                   return (

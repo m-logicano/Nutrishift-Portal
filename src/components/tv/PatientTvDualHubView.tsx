@@ -13,7 +13,7 @@ import { playHospitalChime, unlockAudioContext, getAudioContext } from '@/lib/au
 import { screenWakeLock } from '@/lib/hardware/screen-wake-lock';
 import { getLiveTvQueueDataAction } from '@/actions/queue-display';
 import { cn } from '@/lib/utils';
-import type { PatientTvDisplayState } from '../../../specs/025-doctor-duty-card-and-tv-signage/contracts/patient-tv-display.contract';
+import type { PatientTvDisplayState } from '@/types/queue-display';
 
 interface PatientTvDualHubViewProps {
   initialState: PatientTvDisplayState;

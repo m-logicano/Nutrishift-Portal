@@ -60,7 +60,7 @@ export interface QueueCardTimingData {
   /** Minutes elapsed since physical arrival in clinic (>= 0) */
   elapsedWaitMinutes: number;
 
-  /** Severity classification for color indicator: normal (<normalMinutes), moderate (normal..moderate), long (>moderateMinutes) */
+  /** Severity classification for color indicator: normal (<=normalMinutes), moderate (normal..moderate], long (>moderateMinutes) */
   waitingSeverity: WaitingSeverity;
 
   /** Localized Arabic label (e.g. 'انتظار: 25 دقيقة') */
@@ -125,6 +125,15 @@ export interface QueueCardTimingData {
 
   /** Localized Arabic consultation timer (e.g. 'مستمر منذ 18 دقيقة') */
   consultationElapsedLabel?: string;
+
+  /** Raw examination room entry timestamp ('YYYY-MM-DD HH:mm:ss') */
+  rawExaminationStartTime?: string;
+
+  /** Localized exam room entry time (e.g. '9:00 م'), derived strictly from examinationStartTime */
+  examinationStartTimeFormatted?: string;
+
+  /** True when status === 'In Examination' without a valid examinationStartTime */
+  missingExamStartWarning?: boolean;
 }
 
 export interface QueueTimingComputationInput {
@@ -132,6 +141,8 @@ export interface QueueTimingComputationInput {
     id: string;
     appointmentTime: string;
     checkInTimestamp?: string | null;
+    examinationStartTime?: string | null;
+    examinationEndTime?: string | null;
     status: string;
     duration?: number | null;
   };
@@ -159,12 +170,39 @@ export interface BatchQueueTimingContext {
 /**
  * Parses 'HH:mm' or 'HH:mm:ss' string into minutes from midnight (0-1439).
  */
+const STRICT_TIME_PATTERN = /^(\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?$/;
+
+/**
+ * Strictly parses 'H:mm', 'HH:mm', or 'HH:mm:ss' into minutes from midnight (0-1439).
+ * Returns null for empty or invalid/out-of-range time strings.
+ */
+export function parseTimeStringToMinutesStrict(timeStr: string): number | null {
+  if (!timeStr || typeof timeStr !== 'string') return null;
+  const match = STRICT_TIME_PATTERN.exec(timeStr.trim());
+  if (!match) return null;
+
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  const seconds = match[3] !== undefined ? Number(match[3]) : 0;
+
+  if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59 || seconds < 0 || seconds > 59) {
+    return null;
+  }
+
+  return hours * 60 + minutes;
+}
+
+/**
+ * Converts 'HH:mm' or 'HH:mm:ss' time string to total minutes from midnight (0-1439).
+ * Preserves 0 for empty string legacy callers, and throws loudly on malformed non-empty strings.
+ */
 export function timeStringToMinutes(timeStr: string): number {
   if (!timeStr) return 0;
-  const parts = timeStr.trim().split(':');
-  const hours = parseInt(parts[0], 10) || 0;
-  const minutes = parseInt(parts[1], 10) || 0;
-  return (hours % 24) * 60 + (minutes % 60);
+  const parsed = parseTimeStringToMinutesStrict(timeStr);
+  if (parsed === null) {
+    throw new Error(`[QueueTiming] Invalid time string: "${timeStr}"`);
+  }
+  return parsed;
 }
 
 /**
@@ -206,7 +244,7 @@ export function timestampToMinutes(
     ? trimmed.split('T')[1]
     : trimmed;
 
-  return timeStringToMinutes(timePart);
+  return parseTimeStringToMinutesStrict(timePart);
 }
 
 /**
@@ -306,6 +344,9 @@ export function computeQueueCardTiming(
 
   const scheduledMinutes = timeStringToMinutes(appointment.appointmentTime);
   const checkInMinutes = timestampToMinutes(appointment.checkInTimestamp);
+  const examStartMinutes = appointment.examinationStartTime
+    ? timestampToMinutes(appointment.examinationStartTime)
+    : null;
 
   // 1. Resolve Physical Arrival Time & Formatting
   const effectiveArrivalMinutes = checkInMinutes ?? scheduledMinutes;
@@ -335,7 +376,7 @@ export function computeQueueCardTiming(
   // 4. calculated_expected_actual_slot_time: Live updated slot based on queue progression
   let actualExpectedMinutes = slotAfterDelayMinutes;
   if (appointment.status === 'In Examination') {
-    actualExpectedMinutes = checkInMinutes ?? scheduledMinutes;
+    actualExpectedMinutes = examStartMinutes ?? Math.max(slotAfterDelayMinutes, nowMinutes);
   } else {
     const baseline = previousProjectedFinishMinutes ?? inExamExpectedFinishMinutes ?? nowMinutes;
     actualExpectedMinutes = Math.max(slotAfterDelayMinutes, baseline);
@@ -354,7 +395,8 @@ export function computeQueueCardTiming(
   const updatedSlotFormatted = calculated_expected_actual_slot_time;
 
   const delayMinutes = Math.max(0, actualExpectedMinutes - scheduledMinutes);
-  const delayThreshold = timingSettings?.delayThresholdMinutes ?? 15;
+  const delayThreshold =
+    timingSettings?.delayThresholdMinutes ?? QUEUE_TIMING_BOUNDS.defaultDelayThresholdMinutes;
   const delayStatus: DelayStatus =
     delayMinutes === 0
       ? 'on_time'
@@ -384,15 +426,23 @@ export function computeQueueCardTiming(
       : `~${estimatedRemainingWaitMinutes} ${QUEUE_CONFIG.labels.minuteSuffix}`;
 
   // 7. Consultation Elapsed Timer (for patients In Examination)
+  let examinationStartTimeFormatted: string | undefined;
+  let missingExamStartWarning = false;
   let consultationElapsedMinutes: number | undefined;
   let consultationElapsedLabel: string | undefined;
 
   if (appointment.status === 'In Examination') {
-    consultationElapsedMinutes = Math.max(
-      0,
-      nowMinutes - (checkInMinutes ?? scheduledMinutes)
-    );
-    consultationElapsedLabel = `${QUEUE_CONFIG.labels.ongoingConsultation} ${consultationElapsedMinutes} ${QUEUE_CONFIG.labels.minuteSuffix}`;
+    if (examStartMinutes !== null) {
+      const examStartStr = minutesToTimeString(examStartMinutes);
+      examinationStartTimeFormatted = formatTime12h(examStartStr, {
+        locale: 'ar',
+        fallback: examStartStr,
+      });
+      consultationElapsedMinutes = Math.max(0, nowMinutes - examStartMinutes);
+      consultationElapsedLabel = `${QUEUE_CONFIG.labels.ongoingConsultation} ${consultationElapsedMinutes} ${QUEUE_CONFIG.labels.minuteSuffix}`;
+    } else {
+      missingExamStartWarning = true;
+    }
   }
 
   return {
@@ -420,6 +470,9 @@ export function computeQueueCardTiming(
     updatedSlotFormatted,
     estimatedRemainingWaitMinutes,
     estimatedRemainingLabel,
+    rawExaminationStartTime: appointment.examinationStartTime || undefined,
+    examinationStartTimeFormatted,
+    missingExamStartWarning,
     consultationElapsedMinutes,
     consultationElapsedLabel,
   };
@@ -492,6 +545,8 @@ export function batchComputeQueueTimings<
     id: string;
     appointmentTime: string;
     checkInTimestamp?: string | null;
+    examinationStartTime?: string | null;
+    examinationEndTime?: string | null;
     status: string;
     duration?: number | null;
   }

@@ -22,13 +22,20 @@ import {
   formatDelayLabel,
 } from './queue-card-timing';
 import type { TodayAppointmentItem } from '@/modules/admin/appointment-desk';
+import type {
+  ActiveScheduleResolutionReason,
+  DoctorShiftStatus,
+  WorkingWindow,
+} from './queue-telemetry-contracts';
 
-export type DoctorShiftStatus =
-  | 'not_started'
-  | 'waiting_for_first_exam'
-  | 'in_examination'
-  | 'ready_for_next'
-  | 'shift_ended';
+export type { DoctorShiftStatus };
+
+export interface ResolvedShiftWindow {
+  schedStart: string | null;
+  schedEnd: string | null;
+  activeWindowIndex?: number;
+  resolutionReason: ActiveScheduleResolutionReason;
+}
 
 export interface DoctorPatientFlowItem {
   id: string;
@@ -41,6 +48,7 @@ export interface DoctorPatientFlowItem {
   expectedSlotFormatted?: string;
   entryTimeFormatted?: string;
   durationElapsedMinutes?: number;
+  isMissingEntryTime?: boolean;
 }
 
 export interface DoctorShiftTelemetry {
@@ -93,14 +101,105 @@ export interface DoctorShiftTelemetryInput {
   practitionerId: string | 'all';
   practitionerName?: string;
   nowMinutes: number;
+  scheduleWindows?: WorkingWindow[] | null;
   scheduleBounds?: {
     schedStart: string | null;
     schedEnd: string | null;
+    activeWindowIndex?: number;
   } | null;
   defaultDurationMinutes?: number;
 }
 
 const IN_CLINIC_STATUSES = ['Checked In', 'In Examination'] as const;
+
+/**
+ * Resolves the currently active or relevant working window at `nowMinutes` across split shifts
+ * instead of collapsing dawn and evening windows into `[windows[0].fromTime, windows[last].toTime]`.
+ */
+export function resolveActiveShiftWindow(
+  windows: WorkingWindow[],
+  nowMinutes: number,
+  appointments?: TodayAppointmentItem[]
+): ResolvedShiftWindow {
+  if (!windows || windows.length === 0) {
+    return { schedStart: null, schedEnd: null, resolutionReason: 'day_off' };
+  }
+
+  const normalized = windows.map((w, idx) => {
+    const fromMin = timeStringToMinutes(w.fromTime);
+    const rawToMin = timeStringToMinutes(w.toTime);
+    const toMin = w.toTime === '00:00' || rawToMin <= fromMin ? 1440 : rawToMin;
+    return { w, idx, fromMin, toMin };
+  });
+
+  const activeNow = normalized.find(
+    (entry) => nowMinutes >= entry.fromMin && nowMinutes < entry.toMin
+  );
+  if (activeNow) {
+    return {
+      schedStart: activeNow.w.fromTime,
+      schedEnd: activeNow.w.toTime,
+      activeWindowIndex: activeNow.idx,
+      resolutionReason: 'active_now',
+    };
+  }
+
+  if (appointments && appointments.length > 0) {
+    const activePast = normalized.find((entry) => {
+      if (entry.toMin > nowMinutes) return false;
+      return appointments.some((appt) => {
+        if (!['Checked In', 'In Examination'].includes(appt.status)) return false;
+        const apptMin = timeStringToMinutes(appt.appointmentTime);
+        return apptMin >= entry.fromMin && apptMin < entry.toMin;
+      });
+    });
+    if (activePast) {
+      return {
+        schedStart: activePast.w.fromTime,
+        schedEnd: activePast.w.toTime,
+        activeWindowIndex: activePast.idx,
+        resolutionReason: 'latest_with_visits',
+      };
+    }
+  }
+
+  const upcoming = normalized.find((entry) => entry.fromMin > nowMinutes);
+  if (upcoming) {
+    return {
+      schedStart: upcoming.w.fromTime,
+      schedEnd: upcoming.w.toTime,
+      activeWindowIndex: upcoming.idx,
+      resolutionReason: 'next_upcoming',
+    };
+  }
+
+  if (appointments && appointments.length > 0) {
+    for (let i = normalized.length - 1; i >= 0; i--) {
+      const entry = normalized[i];
+      const hasVisit = appointments.some((appt) => {
+        if (appt.status === 'Cancelled') return false;
+        const apptMin = timeStringToMinutes(appt.appointmentTime);
+        return apptMin >= entry.fromMin && apptMin < entry.toMin;
+      });
+      if (hasVisit) {
+        return {
+          schedStart: entry.w.fromTime,
+          schedEnd: entry.w.toTime,
+          activeWindowIndex: entry.idx,
+          resolutionReason: 'latest_with_visits',
+        };
+      }
+    }
+  }
+
+  const last = normalized[normalized.length - 1];
+  return {
+    schedStart: last.w.fromTime,
+    schedEnd: last.w.toTime,
+    activeWindowIndex: last.idx,
+    resolutionReason: 'latest_with_visits',
+  };
+}
 
 /**
  * Pure calculator for doctor daily telemetry and queue status.
@@ -113,6 +212,7 @@ export function computeDoctorShiftTelemetry(
     practitionerId,
     practitionerName = 'جميع الأطباء',
     nowMinutes,
+    scheduleWindows,
     scheduleBounds,
     defaultDurationMinutes = 30,
   } = input;
@@ -143,15 +243,26 @@ export function computeDoctorShiftTelemetry(
   const noShowCount = pool.filter((a) => a.status === 'No-Show').length;
   const remainingCount = waitingCount + inExamAppointments.length;
 
-  // 1. Working Schedule Formatting
-  const schedStart = scheduleBounds?.schedStart ?? null;
-  const schedEnd = scheduleBounds?.schedEnd ?? null;
+  // 1. Working Schedule Formatting (resolved active shift window when split windows exist)
+  const resolvedWindow =
+    scheduleWindows && scheduleWindows.length > 0
+      ? resolveActiveShiftWindow(scheduleWindows, nowMinutes, pool)
+      : null;
+  const schedStart = resolvedWindow?.schedStart ?? scheduleBounds?.schedStart ?? null;
+  const schedEnd = resolvedWindow?.schedEnd ?? scheduleBounds?.schedEnd ?? null;
+  const activeWindowIndex =
+    resolvedWindow?.activeWindowIndex ?? scheduleBounds?.activeWindowIndex;
   const schedStartFormatted = schedStart
     ? formatTime12h(schedStart, { locale: 'ar', fallback: schedStart })
     : null;
   const schedEndFormatted = schedEnd
     ? formatTime12h(schedEnd, { locale: 'ar', fallback: schedEnd })
     : null;
+  const activeStartMinutes = schedStart ? timeStringToMinutes(schedStart) : null;
+  const prevWindowEndMinutes =
+    scheduleWindows && activeWindowIndex !== undefined && activeWindowIndex > 0
+      ? timeStringToMinutes(scheduleWindows[activeWindowIndex - 1].toTime)
+      : null;
 
   // 2. Average consultation duration calculation
   let totalCompletedMinutes = 0;
@@ -176,9 +287,33 @@ export function computeDoctorShiftTelemetry(
       ? Math.max(1, Math.round(totalCompletedMinutes / validCompletedCount))
       : defaultDurationMinutes;
 
-  // 3. First Examination Started & Timing
+  // 3. First Examination Started & Timing (scoped to active shift window)
   let firstExamStartTime: string | null = null;
+  let activeWindowCompletedCount = 0;
+
+  const isPriorWindowVisit = (appt: TodayAppointmentItem): boolean => {
+    if (activeStartMinutes === null) return false;
+    const scheduledMin = timeStringToMinutes(appt.appointmentTime);
+    if (scheduledMin >= activeStartMinutes) return false;
+    if (prevWindowEndMinutes !== null && appt.examinationStartTime) {
+      const startMin = timestampToMinutes(appt.examinationStartTime);
+      if (startMin !== null && startMin <= prevWindowEndMinutes) return true;
+    }
+    if (appt.status === 'Closed' && appt.examinationEndTime) {
+      const endMin = timestampToMinutes(appt.examinationEndTime);
+      if (endMin !== null && endMin <= activeStartMinutes) return true;
+    }
+    return false;
+  };
+
+  for (const appt of completedAppointments) {
+    if (!isPriorWindowVisit(appt)) {
+      activeWindowCompletedCount++;
+    }
+  }
+
   for (const appt of [...completedAppointments, ...inExamAppointments]) {
+    if (isPriorWindowVisit(appt)) continue;
     if (appt.examinationStartTime) {
       const min = timestampToMinutes(appt.examinationStartTime);
       if (min !== null) {
@@ -192,7 +327,7 @@ export function computeDoctorShiftTelemetry(
 
   const firstExamStarted =
     Boolean(firstExamStartTime) ||
-    completedCount > 0 ||
+    activeWindowCompletedCount > 0 ||
     inExamAppointments.length > 0;
 
   const firstExamStartTimeFormatted = firstExamStartTime
@@ -229,10 +364,18 @@ export function computeDoctorShiftTelemetry(
   let currentPatientInExam: DoctorPatientFlowItem | null = null;
   if (inExamAppointments.length > 0) {
     const cur = inExamAppointments[0];
-    const entryMin = cur.checkInTimestamp
-      ? (timestampToMinutes(cur.checkInTimestamp) ?? timeStringToMinutes(cur.appointmentTime))
-      : timeStringToMinutes(cur.appointmentTime);
-    const elapsed = Math.max(0, nowMinutes - entryMin);
+    const examStartMin = cur.examinationStartTime
+      ? timestampToMinutes(cur.examinationStartTime)
+      : null;
+    const elapsed =
+      examStartMin !== null ? Math.max(0, nowMinutes - examStartMin) : undefined;
+    const entryTimeFormatted =
+      examStartMin !== null
+        ? formatTime12h(minutesToTimeString(examStartMin), {
+            locale: 'ar',
+            fallback: minutesToTimeString(examStartMin),
+          })
+        : undefined;
 
     currentPatientInExam = {
       id: cur.id,
@@ -244,11 +387,9 @@ export function computeDoctorShiftTelemetry(
         locale: 'ar',
         fallback: cur.appointmentTime,
       }),
-      entryTimeFormatted: formatTime12h(minutesToTimeString(entryMin), {
-        locale: 'ar',
-        fallback: minutesToTimeString(entryMin),
-      }),
+      entryTimeFormatted,
       durationElapsedMinutes: elapsed,
+      isMissingEntryTime: examStartMin === null,
     };
   }
 

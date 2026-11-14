@@ -105,3 +105,8 @@ The Doctor Duty Telemetry component (`DoctorDutyTelemetryCard` - "لوحة مت�
 - **Fail Loud**: If telemetry calculations fail, an explicit error boundary or fallback badge surfaces with full diagnostic logging.
 - **No Hardcoded Copy**: All Arabic labels and copy must come from centralized dictionaries (`src/copy/tv-display.ts` or `src/copy/appointments.ts`).
 - **Zero Test Regressions**: All existing vitest suites must pass without warnings.
+
+---
+
+> [!NOTE]
+> **Cross-Reference Update (`specs/056-queue-telemetry-fixes`)**: Exhaustive mapping from `DoctorShiftStatus` to `DoctorOperationalStatus`, `dir="ltr"` isolation on signed delay labels, active split-shift window bounds, and `configurationError` cockpit alerts are specified in `specs/056-queue-telemetry-fixes/`.

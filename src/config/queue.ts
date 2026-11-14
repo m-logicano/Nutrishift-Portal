@@ -64,6 +64,18 @@ export const QUEUE_CONFIG = {
     minuteAbbr: 'د',
     hourAbbr: 'س',
     readyToEnter: 'جاهز للدخول',
+    roomEntryTime: 'وقت الدخول',
+    activeSession: 'جلسة نشطة',
+    kpiTotalTodayAppointments: 'إجمالي مواعيد اليوم',
+    waitingDurationPrefix: 'انتظار منذ',
+    missingExamStartBadge: 'لم يُسجل وقت الدخول',
+    missingExamStartTimeNotice: 'يوجد مريض داخل الكشف بدون وقت دخول مسجل في النظام — يرجى المراجعة.',
+    scheduleConfigAlertTitle: 'تنبيه إعداد جدول الدوام',
+    scheduleConfigErrorPrefix: 'تعذر تحميل جدول دوام الطبيب',
+    noArrivalRecorded: 'لم يسجل حضور',
+    defaultEmptyDash: '--',
+    statusInExam: 'داخل الكشف',
+    statusWaiting: 'في الانتظار',
 
     // Doctor Shift & Queue Cockpit (Parity with mdiprove-local)
     doctorShiftSchedule: 'مواعيد الدوام',
@@ -118,6 +130,24 @@ export const QUEUE_CONFIG = {
     onTimeStatus: 'في الموعد',
     delayedStatus: 'تأخير',
     calculatedDelay: 'التأخير التراكمي',
+
+    // Delay Hovercards Telemetry
+    doctorDelayHeader: 'تأخير الطبيب',
+    doctorDelayTooltipDesc: 'مقدار تأخير بدء عيادة الطبيب عن الموعد الأصلي المجدول',
+    doctorDelaySubtitle: 'تأخير بدء الدوام',
+    queueDelayHeader: 'التأخير الإجمالي للطابور',
+    queueDelayTooltipDesc: 'إجمالي وقت التأخير التراكمي المتوقع لحين الدخول الفعلي للكشف',
+    queueDelaySubtitle: 'تأخير الطابور التراكمي',
+
+    // Patient ID Popover
+    patientInfoTitle: 'بيانات المريض',
+    patientIdLabel: 'رقم ملف المريض',
+    copyPatientId: 'نسخ رقم الملف',
+    copiedPatientId: 'تم النسخ',
+    openQuickCard: 'عرض الملف الطبي السريع',
+    openFullProfile: 'فتح صفحة المريض الكاملة',
+    patientInfoTriggerAria: 'عرض رقم ملف المريض ومعلوماته',
+    copyPatientIdAria: 'نسخ رقم ملف المريض إلى الحافظة',
   },
 
   /**

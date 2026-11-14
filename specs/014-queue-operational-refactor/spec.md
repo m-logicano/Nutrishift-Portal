@@ -99,3 +99,8 @@ So that I can verify booking lead time and review the complete reservation audit
    - **رقم تذكرة الحجز (Booking Token)**: e.g. `#3`.
    - **وقت الحضور الفعلي (Actual Check-in)**: e.g. `02:52 م`.
    - **فارق الحضور**: e.g. `حضر متأخراً +15 دقيقة`.
+
+---
+
+> [!NOTE]
+> **Cross-Reference Update (`specs/056-queue-telemetry-fixes`)**: Queue examination-entry tracking (`examinationStartTime`), split-shift active window resolution, card telemetry alignment across `bento`/`row`/`ticket` views, and Fail-Loud schedule error propagation were formally refined in `specs/056-queue-telemetry-fixes/`.

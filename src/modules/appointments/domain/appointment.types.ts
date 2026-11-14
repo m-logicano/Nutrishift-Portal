@@ -320,6 +320,8 @@ export interface BookingConfirmation {
   serviceName?: string;
   appointmentDate?: string;
   notes?: string;
+  assessmentUrl?: string;
+  assessmentDispatchStatus?: 'pending' | 'sent' | 'partial' | 'skipped_no_provider' | 'failed';
 }
 
 export interface LiveQueueEntry {
@@ -330,3 +332,11 @@ export interface LiveQueueEntry {
   estimatedStartTime?: string;
   status: AppointmentStatus;
 }
+
+export type {
+  AppointmentTransitionTimestamps,
+  PractitionerScheduleSnapshot,
+  ScheduleBoundsEntry,
+  UpdateAppointmentStatusResult,
+  WorkingWindow,
+} from './queue-telemetry-contracts';

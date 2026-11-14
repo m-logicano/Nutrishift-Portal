@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { computeDoctorShiftTelemetry } from './doctor-shift-telemetry';
+import {
+  computeDoctorShiftTelemetry,
+  resolveActiveShiftWindow,
+} from './doctor-shift-telemetry';
 import type { TodayAppointmentItem } from '@/modules/admin/appointment-desk';
 
 describe('computeDoctorShiftTelemetry (Parity with mdiprove-local VisitQueueData)', () => {
@@ -170,5 +173,118 @@ describe('computeDoctorShiftTelemetry (Parity with mdiprove-local VisitQueueData
     expect(telemetry.statusLabel).toBe('انتهى الدوام');
     expect(telemetry.remainingCount).toBe(0);
     expect(telemetry.completedCount).toBe(1);
+  });
+
+  it('uses examinationStartTime (not checkInTimestamp) for currentPatientInExam entry time and elapsed duration', () => {
+    const examAppointments: TodayAppointmentItem[] = [
+      {
+        id: 'APT-EXAM-CUR',
+        patientId: 'PAT-200',
+        patientName: 'elhedya site',
+        practitionerId: 'dr-mahmoud',
+        practitionerName: 'د. محمود مصطفى',
+        appointmentDate: '2026-11-11',
+        appointmentTime: '16:00',
+        checkInTimestamp: '2026-11-11 13:36:00',
+        examinationStartTime: '2026-11-11 21:00:00',
+        status: 'In Examination',
+      },
+    ];
+
+    const telemetry = computeDoctorShiftTelemetry({
+      appointments: examAppointments,
+      practitionerId: 'dr-mahmoud',
+      nowMinutes: 21 * 60 + 1, // 9:01 PM
+      scheduleBounds: {
+        schedStart: '09:00',
+        schedEnd: '23:59',
+      },
+    });
+
+    expect(telemetry.currentPatientInExam?.entryTimeFormatted).toBe('9:00 م');
+    expect(telemetry.currentPatientInExam?.durationElapsedMinutes).toBe(1);
+    expect(telemetry.currentPatientInExam?.isMissingEntryTime).toBe(false);
+  });
+
+  it('resolves the currently active window across split shifts without collapsing 01:00-05:00 with 09:00-23:59', () => {
+    const splitWindows = [
+      { fromTime: '01:00', toTime: '05:00', periodName: 'فجر' },
+      { fromTime: '09:00', toTime: '23:59', periodName: 'رئيسية' },
+    ];
+
+    const activeEvening = resolveActiveShiftWindow(splitWindows, 21 * 60 + 1);
+    expect(activeEvening).toEqual({
+      schedStart: '09:00',
+      schedEnd: '23:59',
+      activeWindowIndex: 1,
+      resolutionReason: 'active_now',
+    });
+
+    const beforeEvening = resolveActiveShiftWindow(splitWindows, 7 * 60 + 30);
+    expect(beforeEvening).toEqual({
+      schedStart: '09:00',
+      schedEnd: '23:59',
+      activeWindowIndex: 1,
+      resolutionReason: 'next_upcoming',
+    });
+
+    const midnightClosing = resolveActiveShiftWindow(
+      [{ fromTime: '18:00', toTime: '00:00' }],
+      23 * 60 + 30
+    );
+    expect(midnightClosing).toEqual({
+      schedStart: '18:00',
+      schedEnd: '00:00',
+      activeWindowIndex: 0,
+      resolutionReason: 'active_now',
+    });
+  });
+
+  it('scopes split-shift telemetry at 21:01 to active evening window and ignores completed dawn visits', () => {
+    const splitWindows = [
+      { fromTime: '01:00', toTime: '05:00', periodName: 'فجر' },
+      { fromTime: '20:45', toTime: '23:59', periodName: 'مسائية' },
+    ];
+
+    const mixedDayAppointments: TodayAppointmentItem[] = [
+      {
+        id: 'APT-DAWN',
+        patientId: 'PAT-D1',
+        patientName: 'مريض فجر',
+        practitionerId: 'dr-mahmoud',
+        practitionerName: 'د. محمود مصطفى',
+        appointmentDate: '2026-11-11',
+        appointmentTime: '01:00',
+        status: 'Closed',
+        examinationStartTime: '2026-11-11 01:05:00',
+        examinationEndTime: '2026-11-11 01:25:00',
+      },
+      {
+        id: 'APT-EVE',
+        patientId: 'PAT-E1',
+        patientName: 'elhedya site',
+        practitionerId: 'dr-mahmoud',
+        practitionerName: 'د. محمود مصطفى',
+        appointmentDate: '2026-11-11',
+        appointmentTime: '21:00',
+        checkInTimestamp: '2026-11-11 20:40:00',
+        status: 'Checked In',
+      },
+    ];
+
+    const telemetry = computeDoctorShiftTelemetry({
+      appointments: mixedDayAppointments,
+      practitionerId: 'dr-mahmoud',
+      nowMinutes: 21 * 60 + 1, // 21:01 -> 16m past 20:45 window start
+      scheduleWindows: splitWindows,
+    });
+
+    expect(telemetry.schedStart).toBe('20:45');
+    expect(telemetry.schedEnd).toBe('23:59');
+    expect(telemetry.firstExamStarted).toBe(false);
+    expect(telemetry.firstExamStartTime).toBeNull();
+    expect(telemetry.doctorDelayMinutes).toBe(16);
+    expect(telemetry.doctorDelayFormatted).toBe('+16 د تأخير');
+    expect(telemetry.status).toBe('waiting_for_first_exam');
   });
 });

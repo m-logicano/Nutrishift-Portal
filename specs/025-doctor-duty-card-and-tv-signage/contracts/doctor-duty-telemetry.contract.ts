@@ -56,8 +56,18 @@ export interface DoctorDutyTelemetryActions {
   onEndDuty?: (practitionerId: string) => Promise<void>;
 }
 
+export interface PractitionerOption {
+  id: string;
+  name: string;
+  specialty?: string;
+}
+
 export interface DoctorDutyTelemetryCardProps {
   telemetry: DoctorDutyTelemetry;
   actions?: DoctorDutyTelemetryActions;
   className?: string;
+  dateText?: string;
+  practitioners?: PractitionerOption[];
+  selectedPractitionerId?: string;
+  onSelectPractitioner?: (id: string) => void;
 }

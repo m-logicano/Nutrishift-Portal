@@ -3,8 +3,7 @@
 import React from 'react';
 import { tvDisplayCopy } from '@/copy/tv-display';
 import { cn } from '@/lib/utils';
-import type { ActiveCallingTicket } from '../../../specs/025-doctor-duty-card-and-tv-signage/contracts/patient-tv-display.contract';
-import type { DoctorDutyTelemetry } from '../../../specs/025-doctor-duty-card-and-tv-signage/contracts/doctor-duty-telemetry.contract';
+import type { ActiveCallingTicket, DoctorDutyTelemetry } from '@/types/queue-display';
 import type { TvDesign } from './TvDesignToggle';
 
 interface TvHeroTicketCardProps {

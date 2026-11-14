@@ -5,6 +5,7 @@ import {
   calculateAdaptivePacingMultiplier,
   resolveWaitingSeverity,
   timeStringToMinutes,
+  parseTimeStringToMinutesStrict,
   timestampToMinutes,
   minutesToTimeString,
   formatHoursAndMinutes,
@@ -169,7 +170,8 @@ describe('computeQueueCardTiming (Operational Telemetry & Scheduled Delay)', () 
       appointment: {
         id: 'APT-004',
         appointmentTime: '11:00',
-        checkInTimestamp: '2026-11-04 11:05:00',
+        checkInTimestamp: '2026-11-04 10:55:00',
+        examinationStartTime: '2026-11-04 11:05:00',
         status: 'In Examination',
         duration: 30,
       },
@@ -448,5 +450,81 @@ describe('4th-in-Queue Confidence Window & Chained Multi-Patient Projection', ()
     expect(timing.arrivalTimeFormatted).toBe('5:09 م');
     expect(timing.elapsedWaitMinutes).toBe(96);
     expect(timing.elapsedWaitLabel).toBe('مدة الانتظار: 96 دقيقة');
+  });
+
+  it('uses examinationStartTime (not checkInTimestamp) for In Examination room entry and elapsed minutes', () => {
+    const timing = computeQueueCardTiming({
+      appointment: {
+        id: 'APT-EXAM-001',
+        appointmentTime: '16:00',
+        checkInTimestamp: '2026-11-11 13:36:00',
+        examinationStartTime: '2026-11-11 21:00:00',
+        status: 'In Examination',
+        duration: 30,
+      },
+      rank: 1,
+      nowMinutes: 21 * 60 + 1, // 21:01
+      defaultDurationMinutes: 30,
+      inExamExpectedFinishMinutes: null,
+      previousProjectedFinishMinutes: null,
+    });
+
+    expect(timing.arrivalTimeFormatted).toBe('1:36 م');
+    expect(timing.examinationStartTimeFormatted).toBe('9:00 م');
+    expect(timing.missingExamStartWarning).toBe(false);
+    expect(timing.consultationElapsedMinutes).toBe(1);
+    expect(timing.consultationElapsedLabel).toBe('مستمر منذ 1 دقيقة');
+    expect(timing.calculated_expected_actual_slot_time_raw).toBe('21:00');
+  });
+
+  it('fails loud via missingExamStartWarning instead of fabricating duration from checkInTimestamp when examinationStartTime is missing', () => {
+    const timing = computeQueueCardTiming({
+      appointment: {
+        id: 'APT-EXAM-MISSING',
+        appointmentTime: '16:00',
+        checkInTimestamp: '2026-11-11 13:36:00',
+        examinationStartTime: null,
+        status: 'In Examination',
+        duration: 30,
+      },
+      rank: 1,
+      nowMinutes: 21 * 60 + 1, // 21:01 -> would be 445 min if fabricated from checkInTimestamp
+      defaultDurationMinutes: 30,
+      inExamExpectedFinishMinutes: null,
+      previousProjectedFinishMinutes: null,
+    });
+
+    expect(timing.arrivalTimeFormatted).toBe('1:36 م');
+    expect(timing.missingExamStartWarning).toBe(true);
+    expect(timing.examinationStartTimeFormatted).toBeUndefined();
+    expect(timing.consultationElapsedMinutes).toBeUndefined();
+    expect(timing.consultationElapsedLabel).toBeUndefined();
+  });
+
+  it('uses centralized 10-minute default delayThresholdMinutes from QUEUE_TIMING_BOUNDS', () => {
+    const timing = computeQueueCardTiming({
+      appointment: {
+        id: 'APT-DELAY-THRESHOLD',
+        appointmentTime: '10:00',
+        checkInTimestamp: '2026-11-11 09:50:00',
+        status: 'Checked In',
+        duration: 30,
+      },
+      rank: 1,
+      nowMinutes: 10 * 60 + 12, // 12m delay (> default 10m bound)
+      defaultDurationMinutes: 30,
+      inExamExpectedFinishMinutes: null,
+      previousProjectedFinishMinutes: null,
+    });
+
+    expect(timing.delayMinutes).toBe(12);
+    expect(timing.delayStatus).toBe('major_delay');
+  });
+
+  it('validates malformed non-empty time strings strictly via parseTimeStringToMinutesStrict and timeStringToMinutes', () => {
+    expect(parseTimeStringToMinutesStrict('21:01')).toBe(21 * 60 + 1);
+    expect(parseTimeStringToMinutesStrict('invalid')).toBeNull();
+    expect(parseTimeStringToMinutesStrict('25:99')).toBeNull();
+    expect(() => timeStringToMinutes('invalid-time')).toThrow();
   });
 });

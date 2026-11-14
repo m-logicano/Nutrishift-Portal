@@ -3,13 +3,14 @@
 import { getClinicDefaults, updateClinicDefaults, type PublicQueueDisplaySettings } from '@/modules/admin/clinic-settings';
 import { requireStaff } from '@/lib/auth/guards';
 import { getTodayAppointments } from '@/modules/admin/appointment-desk';
-import { getPractitionerScheduleBoundsById } from '@/modules/appointments/infrastructure/schedule.repo';
-import { getClinicToday } from '@/lib/timezone';
+import { getPractitionerDayScheduleSnapshot } from '@/modules/appointments/infrastructure/schedule.repo';
+import { getClinicToday, getClinicNowMinutes } from '@/lib/timezone';
 import { computeDoctorShiftTelemetry } from '@/modules/appointments/domain/doctor-shift-telemetry';
+import { mapShiftStatusToOperationalStatus } from '@/modules/appointments/domain/queue-telemetry-contracts';
 import { calculateShiftProgress, calculatePunctualityScore } from '@/modules/appointments/domain/doctor-duty-calculator';
 import { timeStringToMinutes, timestampToMinutes } from '@/modules/appointments/domain/queue-card-timing';
 import { formatTime12h } from '@/lib/formatters/time';
-import type { PatientTvDisplayState } from '../../specs/025-doctor-duty-card-and-tv-signage/contracts/patient-tv-display.contract';
+import type { PatientTvDisplayState } from '@/types/queue-display';
 
 export async function getLiveTvQueueDataAction(clinicId?: string): Promise<PatientTvDisplayState> {
   const [defaults, allAppointments] = await Promise.all([
@@ -41,24 +42,23 @@ export async function getLiveTvQueueDataAction(clinicId?: string): Promise<Patie
   const specialityArabic = practitioner?.specialty || '--';
   const roomNumber = targetClinic && targetClinic !== 'all' ? targetClinic : (practitioner?.id || '--');
 
-  // Schedule bounds from real database
-  let schedBounds = { schedStart: null as string | null, schedEnd: null as string | null };
-  if (practitioner?.id) {
-    try {
-      schedBounds = await getPractitionerScheduleBoundsById(practitioner.id, todayStr);
-    } catch {
-      schedBounds = { schedStart: null, schedEnd: null };
-    }
-  }
+  const nowMinutes = getClinicNowMinutes();
 
-  const nowMinutes = new Date().getHours() * 60 + new Date().getMinutes();
+  // Schedule bounds & split-shift windows from real database (Fail Loud on error)
+  const snapshot = practitioner?.id
+    ? await getPractitionerDayScheduleSnapshot(practitioner.id, todayStr, nowMinutes)
+    : null;
+  if (snapshot?.configurationError) {
+    console.error(`[TV Queue Display] Schedule configuration error for ${practitioner?.id}:`, snapshot.configurationError);
+  }
 
   // Compute shift telemetry from actual appointment records
   const telemetry = computeDoctorShiftTelemetry({
     appointments,
     practitionerId,
     practitionerName,
-    scheduleBounds: schedBounds,
+    scheduleWindows: snapshot?.windows,
+    scheduleBounds: snapshot?.activeBounds,
     nowMinutes,
     defaultDurationMinutes: defaults.defaultAppointmentDurationMinutes ?? 30,
   });
@@ -105,11 +105,8 @@ export async function getLiveTvQueueDataAction(clinicId?: string): Promise<Patie
       if (startMin !== null && nowMinutes > startMin) {
         elapsed = nowMinutes - startMin;
       }
-    } else if (active.checkInTimestamp) {
-      const checkInMin = timestampToMinutes(active.checkInTimestamp);
-      if (checkInMin !== null && nowMinutes > checkInMin) {
-        elapsed = nowMinutes - checkInMin;
-      }
+    } else {
+      console.warn(`[TV Queue Display] In Examination appointment ${active.id} is missing examinationStartTime.`);
     }
 
     nowServing = {
@@ -183,7 +180,8 @@ export async function getLiveTvQueueDataAction(clinicId?: string): Promise<Patie
       practitionerName,
       specialityArabic,
       roomNumber,
-      status: isDelayed ? 'delayed' : 'in_consultation',
+      status: mapShiftStatusToOperationalStatus(telemetry.status, isDelayed),
+      statusLabel: telemetry.statusLabel,
       shiftStart,
       shiftEnd,
       actualClockIn: telemetry.doctorArrivalTimeFormatted || '--',

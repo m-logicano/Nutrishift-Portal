@@ -128,3 +128,8 @@ Receptionists and clinic staff managing the live queue board (`/admin/queue`) cu
 - **NFR-001 (Fail Loud)**: Missing practitioner schedule links or invalid timestamps MUST surface clear alerts rather than silent NaN or 0 defaults.
 - **NFR-002 (Clean Code)**: Max nesting depth $\le 3$, zero `any`, strict TypeScript typing, 100% test coverage for domain calculators.
 - **NFR-003 (Performance)**: Queue telemetry computations must execute in $< 5\text{ms}$ in-memory.
+
+---
+
+> [!NOTE]
+> **Cross-Reference Update (`specs/056-queue-telemetry-fixes`)**: Split-shift active window resolution (`resolveActiveShiftWindow`), `doctorDelayMinutes` propagation into waiting/in-exam queue cards, strict separation of `examinationStartTime` vs `checkInTimestamp`, and Fail-Loud `PractitionerScheduleSnapshot` error handling are superseded/refined by `specs/056-queue-telemetry-fixes/`.

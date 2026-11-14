@@ -3,34 +3,53 @@ import { requireStaff } from '@/lib/auth/guards';
 import { getClinicDefaults } from '@/modules/admin/clinic-settings';
 import { getTodayAppointments } from '@/modules/admin/appointment-desk';
 import { LiveQueueBoard } from '@/components/admin/LiveQueueBoard';
-import { getPractitionerScheduleBoundsById } from '@/modules/appointments/infrastructure/schedule.repo';
-import { getClinicToday } from '@/lib/timezone';
+import { getPractitionerDayScheduleSnapshot } from '@/modules/appointments/infrastructure/schedule.repo';
+import type { WorkingWindow } from '@/modules/appointments/domain/appointment.types';
+import { getClinicToday, getClinicNowMinutes } from '@/lib/timezone';
 
 export default async function LiveQueuePage() {
   const staff = await requireStaff('admin', 'receptionist', 'dietitian');
 
   const [defaults, appointments] = await Promise.all([
     getClinicDefaults(),
-    getTodayAppointments(),
+    getTodayAppointments(undefined, { modality: 'In-Clinic' }),
   ]);
 
-  const todayStr = getClinicToday();
-  const practitionerSchedules: Record<string, { schedStart: string | null; schedEnd: string | null }> = {};
+  const activePractitioners = (defaults.activePractitioners ?? []).filter(
+    (practitioner) => practitioner.active !== false
+  );
 
-  await Promise.allSettled(
-    defaults.activePractitioners.map(async (practitioner) => {
+  const todayStr = getClinicToday();
+  const nowMinutes = getClinicNowMinutes();
+  const practitionerSchedules: Record<string, { schedStart: string | null; schedEnd: string | null }> = {};
+  const practitionerScheduleWindows: Record<string, WorkingWindow[]> = {};
+  const scheduleErrors: Record<string, string> = {};
+
+  await Promise.all(
+    activePractitioners.map(async (practitioner) => {
       try {
-        const bounds = await getPractitionerScheduleBoundsById(practitioner.id, todayStr);
-        practitionerSchedules[practitioner.id] = bounds;
-      } catch {
+        const snapshot = await getPractitionerDayScheduleSnapshot(practitioner.id, todayStr, nowMinutes);
+        practitionerSchedules[practitioner.id] = {
+          schedStart: snapshot.activeBounds.schedStart,
+          schedEnd: snapshot.activeBounds.schedEnd,
+        };
+        practitionerScheduleWindows[practitioner.id] = snapshot.windows;
+        if (snapshot.configurationError) {
+          scheduleErrors[practitioner.id] = snapshot.configurationError;
+        }
+      } catch (err: unknown) {
+        const reason = err instanceof Error ? err.message : String(err);
+        console.error(`[LiveQueuePage] Schedule fetch error for ${practitioner.id}:`, err);
         practitionerSchedules[practitioner.id] = { schedStart: null, schedEnd: null };
+        practitionerScheduleWindows[practitioner.id] = [];
+        scheduleErrors[practitioner.id] = reason;
       }
     })
   );
 
   const loggedInPractitionerId =
     staff.staffRole === 'dietitian'
-      ? defaults.activePractitioners.find((p) => {
+      ? activePractitioners.find((p) => {
           const normSession = staff.name?.toLowerCase().trim() || '';
           const normId = p.id.toLowerCase().trim();
           const normName = p.name.toLowerCase().trim();
@@ -52,10 +71,12 @@ export default async function LiveQueuePage() {
     >
       <LiveQueueBoard
         initialAppointments={appointments}
-        activePractitioners={defaults.activePractitioners}
+        activePractitioners={activePractitioners}
         defaults={defaults}
         loggedInPractitionerId={loggedInPractitionerId}
         practitionerSchedules={practitionerSchedules}
+        practitionerScheduleWindows={practitionerScheduleWindows}
+        scheduleErrors={scheduleErrors}
       />
     </Suspense>
   );

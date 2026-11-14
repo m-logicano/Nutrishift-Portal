@@ -2,12 +2,16 @@ import { z } from 'zod';
 import { cache } from 'react';
 import { erpnext } from '@/lib/erpnext/client';
 import { ConfigurationError } from '@/lib/errors';
-import { getClinicDayOfWeek } from '@/lib/timezone';
+import { getClinicDayOfWeek, getClinicNowMinutes } from '@/lib/timezone';
+import { resolveActiveShiftWindow } from '@/modules/appointments/domain/doctor-shift-telemetry';
+import type { PractitionerScheduleSnapshot } from '@/modules/appointments/domain/queue-telemetry-contracts';
 import type { PractitionerDoc } from './practitioner.repo';
 
 export interface WorkingWindow {
   fromTime: string; // 'HH:mm'
   toTime: string;   // 'HH:mm'
+  periodIndex?: number;
+  periodName?: string;
 }
 
 function normalizeTimeToHHmm(timeStr: string): string {
@@ -52,6 +56,51 @@ export const getPractitionerDaySchedule = cache(
   ): Promise<WorkingWindow[]> => {
     const dayOfWeek = getClinicDayOfWeek(isoDate); // 'Monday', 'Tuesday', etc.
 
+    // 1. Dual-Source Strategy: Check Redis Roster Portal Schedule first
+    try {
+      const { rosterCacheRepo } = await import('@/modules/roster/infrastructure/roster-cache.repo');
+      const portalSchedule = await rosterCacheRepo.getStaffScheduleByPractitioner(practitioner.name);
+
+      if (portalSchedule && portalSchedule.days && portalSchedule.days.length > 0) {
+        const dayConfig = portalSchedule.days.find(
+          (d) => d.dayOfWeek.toLowerCase() === dayOfWeek.toLowerCase()
+        );
+
+        if (dayConfig) {
+          // If explicitly marked as day off, return empty array immediately (isDayOff)
+          if (!dayConfig.isWorkingDay) {
+            return [];
+          }
+
+          // If working day, extract active working periods
+          const periods =
+            dayConfig.periods && dayConfig.periods.length > 0
+              ? dayConfig.periods
+              : [
+                  {
+                    fromTime: dayConfig.fromTime || '09:00',
+                    toTime: dayConfig.toTime || '17:00',
+                    periodName: undefined,
+                  },
+                ];
+
+          const windows: WorkingWindow[] = periods.map((p, idx) => ({
+            fromTime: normalizeTimeToHHmm(p.fromTime),
+            toTime: normalizeTimeToHHmm(p.toTime),
+            periodIndex: idx,
+            periodName: ('periodName' in p && p.periodName) ? p.periodName : `فترة ${idx + 1}`,
+          }));
+
+          // Sort windows chronologically by day time (e.g. 01:00-05:00 precedes 09:00-23:59)
+          return windows.sort((a, b) => a.fromTime.localeCompare(b.fromTime));
+        }
+      }
+    } catch (cacheErr) {
+      console.warn(`[ScheduleRepo] Error checking portal schedule for ${practitioner.name}:`, cacheErr);
+      // Fall through to ERPNext lookup
+    }
+
+    // 2. Fallback: Query ERPNext Practitioner Schedule
     const scheduleLinks = practitioner.practitioner_schedules;
 
     if (!scheduleLinks || scheduleLinks.length === 0) {
@@ -105,19 +154,62 @@ export function getDoctorScheduleBounds(windows: WorkingWindow[]): {
 }
 
 /**
- * Resolves doctor daily schedule start and end time by practitioner ID and date.
+ * Fetches full multi-window schedule snapshot and active window resolution for a practitioner,
+ * exposing explicit configurationError details instead of silently swallowing failures.
  */
-export async function getPractitionerScheduleBoundsById(
+export async function getPractitionerDayScheduleSnapshot(
   practitionerId: string,
-  isoDate: string
-): Promise<{ schedStart: string | null; schedEnd: string | null }> {
+  isoDate: string,
+  nowMinutes: number = getClinicNowMinutes()
+): Promise<PractitionerScheduleSnapshot> {
   try {
     const { getPractitioner } = await import('./practitioner.repo');
     const practitioner = await getPractitioner(practitionerId);
-    if (!practitioner) return { schedStart: null, schedEnd: null };
+    if (!practitioner) {
+      const configurationError = `Practitioner record not found in ERPNext for '${practitionerId}'.`;
+      console.error(`[ScheduleRepo] ${configurationError}`);
+      return {
+        practitionerId,
+        windows: [],
+        activeBounds: { schedStart: null, schedEnd: null, resolutionReason: 'error' },
+        configurationError,
+      };
+    }
+
     const windows = await getPractitionerDaySchedule(practitioner, isoDate);
-    return getDoctorScheduleBounds(windows);
-  } catch {
-    return { schedStart: null, schedEnd: null };
+    const activeBounds = resolveActiveShiftWindow(windows, nowMinutes);
+    return {
+      practitionerId,
+      windows,
+      activeBounds,
+    };
+  } catch (err: unknown) {
+    const configurationError = err instanceof Error ? err.message : String(err);
+    console.error(`[ScheduleRepo] Schedule configuration/resolution error for '${practitionerId}':`, err);
+    return {
+      practitionerId,
+      windows: [],
+      activeBounds: { schedStart: null, schedEnd: null, resolutionReason: 'error' },
+      configurationError,
+    };
   }
+}
+
+/**
+ * Resolves doctor daily active schedule start and end time by practitioner ID and date.
+ * Fails loud when schedule configuration is missing or errored.
+ */
+export async function getPractitionerScheduleBoundsById(
+  practitionerId: string,
+  isoDate: string,
+  nowMinutes: number = getClinicNowMinutes()
+): Promise<{ schedStart: string | null; schedEnd: string | null }> {
+  const snapshot = await getPractitionerDayScheduleSnapshot(practitionerId, isoDate, nowMinutes);
+  if (snapshot.configurationError) {
+    throw new Error(snapshot.configurationError);
+  }
+  return {
+    schedStart: snapshot.activeBounds.schedStart,
+    schedEnd: snapshot.activeBounds.schedEnd,
+  };
 }
