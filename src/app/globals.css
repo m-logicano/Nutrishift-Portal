@@ -299,3 +299,30 @@ body:has(.tv-display-root) {
   0%   { transform: scaleX(0.7); opacity: 0.5; }
   100% { transform: scaleX(1);   opacity: 1; }
 }
+
+/* ============================================================
+   Auth Modal Isolation & Entrance Motion
+   ============================================================ */
+.ns-auth-root {
+  font-family: 'Alexandria', 'Cairo', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important;
+  letter-spacing: normal !important;
+}
+.ns-auth-root h1,
+.ns-auth-root h2,
+.ns-auth-root h3,
+.ns-auth-root h4 {
+  color: inherit !important;
+  font-size: inherit;
+  line-height: 1.35 !important;
+  letter-spacing: normal !important;
+}
+.ns-auth-root .text-white {
+  color: #ffffff !important;
+}
+@keyframes ns-modal-pop {
+  0%   { opacity: 0; transform: translateY(14px) scale(0.97); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.ns-auth-modal-enter {
+  animation: ns-modal-pop 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}

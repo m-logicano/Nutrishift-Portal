@@ -17,6 +17,7 @@ import { QuickBookingForm } from './QuickBookingForm';
 import { QuickAppointmentDialog } from './QuickAppointmentDialog';
 import { PublicBookingShareCard } from './PublicBookingShareCard';
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
+import { isArabicLocale } from '@/lib/formatters/time';
 import { APPOINTMENTS_COPY } from '@/copy/appointments';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -24,6 +25,7 @@ import { getAppointmentsListAction } from '@/actions/admin';
 import { getClinicToday } from '@/lib/timezone';
 import type { ClinicDefaults } from '@/modules/admin/clinic-settings';
 import type { TodayAppointmentItem } from '@/modules/admin/appointment-desk';
+import type { BookingSuccessData } from './BookingSuccessView';
 
 interface Props {
   defaults: ClinicDefaults;
@@ -48,7 +50,8 @@ export function AppointmentsDeskManager({ defaults, initialAppointments }: Props
   const [directoryTargetDate, setDirectoryTargetDate] = useState<string | undefined>();
   const [appointments, setAppointments] = useState<TodayAppointmentItem[]>(initialAppointments);
   const [publicBookingOpen, setPublicBookingOpen] = useState(false);
-  const copy = APPOINTMENTS_COPY[locale === 'en' ? 'en' : 'ar'];
+  const isAr = isArabicLocale(locale);
+  const copy = isAr ? APPOINTMENTS_COPY.ar : APPOINTMENTS_COPY.en;
 
   const switchTab = (tab: 'directory' | 'calendar' | 'booking') => {
     const params = new URLSearchParams(searchParams.toString());
@@ -61,12 +64,16 @@ export function AppointmentsDeskManager({ defaults, initialAppointments }: Props
     switchTab('directory');
   };
 
-  const handleAppointmentBooked = async () => {
-    // Refresh today's appointments so directory updates immediately
+  const handleAppointmentBooked = async (booking?: BookingSuccessData) => {
+    // Refresh today's or booked date's appointments so directory updates immediately
+    const targetDate = booking?.appointmentDate || getClinicToday();
     try {
-      const res = await getAppointmentsListAction({ date: getClinicToday() });
+      const res = await getAppointmentsListAction({ date: targetDate });
       if (res.success && res.appointments) {
         setAppointments(res.appointments);
+      }
+      if (booking?.appointmentDate) {
+        setDirectoryTargetDate(booking.appointmentDate);
       }
     } catch (err) {
       console.error('[AppointmentsDeskManager] Failed to refresh appointments after booking:', err);
@@ -89,7 +96,7 @@ export function AppointmentsDeskManager({ defaults, initialAppointments }: Props
             </div>
             <div>
               <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-                <span>{t.reception?.deskTitle ?? 'المواعيد و الحجوزات'}</span>
+                <span>{t.reception.deskTitle}</span>
               </h1>
               <button
                 type="button"
@@ -122,7 +129,7 @@ export function AppointmentsDeskManager({ defaults, initialAppointments }: Props
               className="flex items-center gap-2 h-10 px-4 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-all cursor-pointer"
             >
               <CalendarPlus className="w-4 h-4" />
-              <span>حجز موعد سريع</span>
+              <span>{t.reception.quickAppointmentBtn}</span>
             </Button>
 
             <div className="flex items-center bg-slate-100/90 p-1.5 rounded-2xl border border-slate-200/90 shadow-2xs">
@@ -137,7 +144,7 @@ export function AppointmentsDeskManager({ defaults, initialAppointments }: Props
                 )}
               >
                 <CalendarDays className={cn('w-4 h-4', activeTab === 'directory' ? 'text-emerald-600' : 'text-slate-400')} />
-                <span>{t.reception?.tabDirectory ?? 'جدول وقائمة المواعيد'}</span>
+                <span>{t.reception.tabDirectory}</span>
                 <span className={cn(
                   'px-2 py-0.5 rounded-full text-[10px] font-mono font-bold transition-colors',
                   activeTab === 'directory' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
@@ -157,7 +164,7 @@ export function AppointmentsDeskManager({ defaults, initialAppointments }: Props
                 )}
               >
                 <CalendarRange className={cn('w-4 h-4', activeTab === 'calendar' ? 'text-emerald-600' : 'text-slate-400')} />
-                <span>التقويم وسعة الأطباء</span>
+                <span>{t.reception.tabCalendar}</span>
               </button>
 
               <button
@@ -171,7 +178,7 @@ export function AppointmentsDeskManager({ defaults, initialAppointments }: Props
                 )}
               >
                 <PlusCircle className={cn('w-4 h-4', activeTab === 'booking' ? 'text-emerald-600' : 'text-slate-400')} />
-                <span>{t.reception?.tabBooking ?? 'استمارة الحجز الكاملة'}</span>
+                <span>{t.reception.tabBooking}</span>
               </button>
             </div>
           </div>
@@ -196,7 +203,7 @@ export function AppointmentsDeskManager({ defaults, initialAppointments }: Props
       ) : activeTab === 'calendar' ? (
         <AppointmentsCalendarView
           defaults={defaults}
-          locale={locale === 'en' ? 'en' : 'ar'}
+          locale={isAr ? 'ar' : 'en'}
           onSwitchToDirectory={handleSwitchToDirectory}
           onBookNewClick={(date, doctorId) => {
             setQuickDialogDate(date);
@@ -221,7 +228,14 @@ export function AppointmentsDeskManager({ defaults, initialAppointments }: Props
           <QuickBookingForm
             defaults={defaults}
             practitionerServices={defaults.practitionerServices}
-            onSwitchToDirectory={() => switchTab('directory')}
+            onAppointmentBooked={handleAppointmentBooked}
+            onSwitchToDirectory={(date) => {
+              if (date) {
+                handleSwitchToDirectory(date);
+              } else {
+                switchTab('directory');
+              }
+            }}
           />
         </div>
       )}

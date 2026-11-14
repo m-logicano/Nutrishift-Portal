@@ -21,6 +21,8 @@ import {
 } from 'lucide-react';
 import { formatTimeRange12h } from '@/lib/formatters/time';
 import { getClinicToday } from '@/lib/timezone';
+import { useSafeLocale } from '@/lib/i18n/LocaleContext';
+import { DICTIONARIES, type PortalTranslations } from '@/lib/i18n/dictionaries';
 
 export interface AdminTopBarStartPillsProps {
   branchName?: string;
@@ -34,10 +36,11 @@ export interface AdminTopBarEndPillsProps {
 
 export interface AdminTopBarContextPillsProps extends AdminTopBarStartPillsProps, AdminTopBarEndPillsProps {}
 
-export function resolveAdminRouteMeta(pathname: string) {
+export function resolveAdminRouteMeta(pathname: string, t?: PortalTranslations) {
+  const trans = t || DICTIONARIES.sa;
   if (pathname.startsWith('/admin/appointments')) {
     return {
-      title: 'مكتب الاستقبال المباشر',
+      title: trans.adminShell.routes.appointments,
       icon: CalendarCheck2,
       live: true,
       color: 'emerald',
@@ -45,7 +48,7 @@ export function resolveAdminRouteMeta(pathname: string) {
   }
   if (pathname.startsWith('/admin/queue')) {
     return {
-      title: 'شاشة انتظار المرضى',
+      title: trans.adminShell.routes.queue,
       icon: BellRing,
       live: true,
       color: 'amber',
@@ -53,7 +56,7 @@ export function resolveAdminRouteMeta(pathname: string) {
   }
   if (pathname.startsWith('/admin/patients')) {
     return {
-      title: 'سجل المرضى والمشتركين',
+      title: trans.adminShell.routes.patients,
       icon: Users,
       live: false,
       color: 'teal',
@@ -61,7 +64,7 @@ export function resolveAdminRouteMeta(pathname: string) {
   }
   if (pathname.startsWith('/admin/financial')) {
     return {
-      title: 'مركز الإيرادات والخزينة',
+      title: trans.adminShell.routes.financial,
       icon: Wallet,
       live: false,
       color: 'emerald',
@@ -69,7 +72,7 @@ export function resolveAdminRouteMeta(pathname: string) {
   }
   if (pathname.startsWith('/admin/notifications')) {
     return {
-      title: 'الاشعارات و التنبيهات',
+      title: trans.adminShell.routes.notifications,
       icon: Bell,
       live: false,
       color: 'amber',
@@ -77,7 +80,7 @@ export function resolveAdminRouteMeta(pathname: string) {
   }
   if (pathname.startsWith('/admin/communications')) {
     return {
-      title: 'مركز التواصل والمراسلات',
+      title: trans.adminShell.routes.communications,
       icon: MessagesSquare,
       live: false,
       color: 'sky',
@@ -85,7 +88,7 @@ export function resolveAdminRouteMeta(pathname: string) {
   }
   if (pathname.startsWith('/admin/catalog')) {
     return {
-      title: 'كتالوج الخدمات والباقات',
+      title: trans.adminShell.routes.catalog,
       icon: Package2,
       live: false,
       color: 'indigo',
@@ -93,7 +96,7 @@ export function resolveAdminRouteMeta(pathname: string) {
   }
   if (pathname.startsWith('/admin/documents')) {
     return {
-      title: 'خزينة الخطط والمستندات',
+      title: trans.adminShell.routes.documents,
       icon: FileText,
       live: false,
       color: 'emerald',
@@ -106,7 +109,7 @@ export function resolveAdminRouteMeta(pathname: string) {
     pathname.startsWith('/admin/staff')
   ) {
     return {
-      title: 'إدارة الطاقم والصلاحيات',
+      title: trans.adminShell.routes.staff,
       icon: ShieldCheck,
       live: false,
       color: 'indigo',
@@ -118,7 +121,7 @@ export function resolveAdminRouteMeta(pathname: string) {
     pathname.startsWith('/admin/settings/system')
   ) {
     return {
-      title: 'الأمان والتكاملات والنظام',
+      title: trans.adminShell.routes.security,
       icon: Shield,
       live: false,
       color: 'rose',
@@ -132,7 +135,7 @@ export function resolveAdminRouteMeta(pathname: string) {
     pathname.startsWith('/admin/settings')
   ) {
     return {
-      title: 'إعدادات المنشأة والتشغيل',
+      title: trans.adminShell.routes.settings,
       icon: Building2,
       live: false,
       color: 'purple',
@@ -140,14 +143,14 @@ export function resolveAdminRouteMeta(pathname: string) {
   }
   if (pathname.startsWith('/admin/ops')) {
     return {
-      title: 'حالة العمليات والخوادم',
+      title: trans.adminShell.routes.ops,
       icon: Sliders,
       live: true,
       color: 'emerald',
     };
   }
   return {
-    title: 'لوحة التحكم والمؤشرات',
+    title: trans.adminShell.routes.dashboard,
     icon: LayoutDashboard,
     live: false,
     color: 'emerald',
@@ -163,7 +166,8 @@ export function AdminTopBarStartPills({
   branchName = 'NutriShift Main Clinic',
 }: AdminTopBarStartPillsProps) {
   const pathname = usePathname();
-  const routeMeta = resolveAdminRouteMeta(pathname || '');
+  const { t } = useSafeLocale();
+  const routeMeta = resolveAdminRouteMeta(pathname || '', t);
 
   return (
     <div className="flex items-center gap-2">
@@ -172,7 +176,8 @@ export function AdminTopBarStartPills({
         <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200/80 text-slate-700 text-xs font-medium shadow-2xs shrink-0">
           <Building2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
           <span>
-            الفرع: <strong className="font-bold text-slate-900">{branchName}</strong>
+            {t.adminShell.topBar.branchPrefix}{' '}
+            <strong className="font-bold text-slate-900">{branchName}</strong>
           </span>
         </div>
       )}
@@ -204,19 +209,23 @@ export function AdminTopBarStartPills({
 /**
  * End Pills:
  * 1. Shift / Operating Hours
- * 2. Today Arabic Date
+ * 2. Today Date
  */
 export function AdminTopBarEndPills({
   workingHoursStart = '09:00',
   workingHoursEnd = '21:00',
   appointmentDurationMinutes = 30,
 }: AdminTopBarEndPillsProps) {
+  const { locale, t } = useSafeLocale();
+  const isEn = locale === 'en';
+
   const todayFormatted = useMemo(() => {
     try {
       const todayStr = getClinicToday();
       const parts = todayStr.split('-').map(Number);
       const d = new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0);
-      return new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
+      const intlLocale = isEn ? 'en-US' : 'ar-EG-u-nu-latn';
+      return new Intl.DateTimeFormat(intlLocale, {
         weekday: 'long',
         day: 'numeric',
         month: 'long',
@@ -225,15 +234,15 @@ export function AdminTopBarEndPills({
     } catch {
       return '';
     }
-  }, []);
+  }, [isEn]);
 
   const formattedHours = useMemo(() => {
     try {
-      return formatTimeRange12h(workingHoursStart, workingHoursEnd, { locale: 'ar' });
+      return formatTimeRange12h(workingHoursStart, workingHoursEnd, { locale: isEn ? 'en' : 'ar' });
     } catch {
       return `${workingHoursStart} - ${workingHoursEnd}`;
     }
-  }, [workingHoursStart, workingHoursEnd]);
+  }, [workingHoursStart, workingHoursEnd, isEn]);
 
   return (
     <div className="flex items-center gap-2">
@@ -242,15 +251,18 @@ export function AdminTopBarEndPills({
         <div className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200/80 text-slate-700 text-xs font-medium shadow-2xs shrink-0">
           <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
           <span>
-            الدوام: <span className="font-mono text-emerald-800 font-bold">{formattedHours}</span>
+            {t.adminShell.topBar.shiftHoursPrefix}{' '}
+            <span className="font-mono text-emerald-800 font-bold">{formattedHours}</span>
           </span>
           {appointmentDurationMinutes ? (
-            <span className="text-slate-400 font-normal">({appointmentDurationMinutes} دقيقة/كشف)</span>
+            <span className="text-slate-400 font-normal">
+              ({appointmentDurationMinutes} {t.adminShell.topBar.minutesShort}/{t.adminShell.topBar.visitShort})
+            </span>
           ) : null}
         </div>
       )}
 
-      {/* 2. Today Arabic Date: Aligned End */}
+      {/* 2. Today Date: Aligned End */}
       {todayFormatted && (
         <div className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50/70 border border-amber-200/80 text-amber-900 text-xs font-semibold shadow-2xs shrink-0">
           <CalendarDays className="w-3.5 h-3.5 text-amber-700 shrink-0" />

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import { DICTIONARIES } from '@/lib/i18n/dictionaries';
 
 describe('AdminSidebar Component', () => {
   it('contains the official Nutrishift logo and navigation categories', () => {
@@ -19,7 +20,8 @@ describe('AdminSidebar Component', () => {
     expect(sidebarCode).toContain('/admin/notifications');
     expect(sidebarCode).toContain('/admin/notifications/broadcast');
     expect(sidebarCode).toContain('/admin/notifications/sent');
-    expect(sidebarCode).toContain('مركز التواصل');
+    expect(sidebarCode).toContain('t.adminShell.groups.communications');
+    expect(DICTIONARIES.ar.adminShell.groups.communications).toBe('مركز التواصل');
     expect(sidebarCode).toContain('/admin/financial/invoices');
     expect(sidebarCode).toContain('/admin/financial/payments');
     expect(sidebarCode).toContain('/admin/financial/refunds');
@@ -46,9 +48,9 @@ describe('AdminSidebar Component', () => {
 
   it('MobileNavDrawer contains unified communication center and direct items for financial and catalog', () => {
     const drawerCode = fs.readFileSync(path.resolve(__dirname, '../src/components/admin/MobileNavDrawer.tsx'), 'utf-8');
-    expect(drawerCode).toContain('مركز التواصل');
-    expect(drawerCode).toContain('الاشعارات و التنبيهات');
-    expect(drawerCode).toContain('الحملات و المراسلات');
+    expect(drawerCode).toContain('t.adminShell.groups.communications');
+    expect(drawerCode).toContain('t.adminShell.nav.notifications');
+    expect(drawerCode).toContain('t.adminShell.nav.communications');
     expect(drawerCode).toContain('/admin/financial/invoices');
     expect(drawerCode).toContain('/admin/financial/payments');
     expect(drawerCode).toContain('/admin/financial/refunds');
@@ -58,8 +60,16 @@ describe('AdminSidebar Component', () => {
     expect(drawerCode).toContain('/admin/catalog/services');
     expect(drawerCode).toContain('/admin/catalog/packages');
     expect(drawerCode).toContain('/admin/catalog/practitioners');
-    expect(drawerCode).toContain('إعدادات المنشأة والتشغيل');
-    expect(drawerCode).toContain('إدارة الطاقم والصلاحيات');
-    expect(drawerCode).toContain('الأمان والتكاملات والنظام');
+    expect(drawerCode).toContain('t.adminShell.nav.settingsFacility');
+    expect(drawerCode).toContain('t.adminShell.nav.settingsStaff');
+    expect(drawerCode).toContain('t.adminShell.nav.settingsSecurity');
+
+    // Confirm Arabic dictionary definitions match canonical copy
+    expect(DICTIONARIES.ar.adminShell.groups.communications).toBe('مركز التواصل');
+    expect(DICTIONARIES.ar.adminShell.nav.notifications).toBe('الاشعارات و التنبيهات');
+    expect(DICTIONARIES.ar.adminShell.nav.communications).toBe('الحملات و المراسلات');
+    expect(DICTIONARIES.ar.adminShell.nav.settingsFacility).toBe('إعدادات المنشأة والتشغيل');
+    expect(DICTIONARIES.ar.adminShell.nav.settingsStaff).toBe('إدارة الطاقم والصلاحيات');
+    expect(DICTIONARIES.ar.adminShell.nav.settingsSecurity).toBe('الأمان والتكاملات والنظام');
   });
 });

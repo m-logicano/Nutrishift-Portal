@@ -73,8 +73,11 @@ function persistLocale(locale: SupportedLocale) {
   document.documentElement.classList.add(`nutridigi-${isEn ? 'en' : 'ar'}`);
 }
 
-export const LocaleProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [locale, setLocaleState] = useState<SupportedLocale>(() => detectInitialLocale());
+export const LocaleProvider: React.FC<{
+  children: React.ReactNode;
+  initialLocale?: SupportedLocale;
+}> = ({ children, initialLocale = 'eg' }) => {
+  const [locale, setLocaleState] = useState<SupportedLocale>(initialLocale);
 
   const applyLocale = useCallback((newLocale: SupportedLocale) => {
     setLocaleState(newLocale);
@@ -82,8 +85,15 @@ export const LocaleProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, []);
 
   useEffect(() => {
-    persistLocale(locale);
-  }, [locale]);
+    const clientLocale = detectInitialLocale();
+    if (clientLocale && clientLocale !== locale) {
+      queueMicrotask(() => {
+        applyLocale(clientLocale);
+      });
+    } else {
+      persistLocale(locale);
+    }
+  }, [applyLocale, locale]);
 
   const config = LOCALES_CONFIG[locale];
   const t = getPortalTranslations(locale);

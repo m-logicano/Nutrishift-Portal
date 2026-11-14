@@ -214,6 +214,7 @@ export function PatientSearchCombobox({
 
   // Pre-load recent patients on mount so click/focus opens instantaneously
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchRecentPatients();
   }, [fetchRecentPatients]);
 
@@ -404,7 +405,7 @@ export function PatientSearchCombobox({
             <>
               <User className="w-4 h-4 text-emerald-600 shrink-0" />
               <span>
-                {t.reception?.patientSearchLabel ?? 'اسم المريض أو رقم الهاتف *'}
+                {t.reception.patientSearchLabel}
                 {required && <span className="text-red-500 mr-1">*</span>}
               </span>
             </>
@@ -434,7 +435,7 @@ export function PatientSearchCombobox({
             onKeyDown={handleKeyDown}
             onFocus={handleFocus}
             onClick={handleClick}
-            placeholder={placeholder ?? (t.reception?.patientSearchPlaceholder ?? 'ابحث بالاسم أو رقم الهاتف أو PAT-XXXXX...')}
+            placeholder={placeholder ?? t.reception.patientSearchPlaceholder}
             dir={locale === 'en' ? 'ltr' : 'rtl'}
             className={cn(
               'w-full border transition-all font-sans',
@@ -448,8 +449,10 @@ export function PatientSearchCombobox({
               disabled && 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed',
               inputClassName
             )}
+            role="combobox"
             aria-autocomplete="list"
             aria-expanded={isOpen}
+            aria-controls="patient-search-results-list"
             aria-invalid={Boolean(error)}
           />
           {isPending && (
@@ -469,7 +472,7 @@ export function PatientSearchCombobox({
                 'absolute text-slate-400 hover:text-slate-600 transition-colors cursor-pointer',
                 sizeStyles.actionPos
               )}
-              aria-label={t.reception?.clearSelection ?? 'مسح الاختيار'}
+              aria-label={t.reception.clearSelection}
             >
               <X className={sizeStyles.iconSize} />
             </button>
@@ -479,6 +482,7 @@ export function PatientSearchCombobox({
         {/* Dropdown */}
         {isOpen && !disabled && (
           <div
+            id="patient-search-results-list"
             ref={dropdownRef}
             className={cn(
               'absolute z-50 mt-1.5 min-w-full sm:min-w-[300px] bg-white border border-slate-200 rounded-xl shadow-2xl overflow-hidden animate-in fade-in-50 duration-150',
@@ -490,17 +494,17 @@ export function PatientSearchCombobox({
               <div className="px-3.5 py-2 text-xs font-semibold text-slate-600 bg-slate-50/90 flex items-center justify-between border-b border-slate-100">
                 <span className="flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>{t.reception?.recentPatientsTitle ?? 'أحدث المرضى المضافين'}</span>
+                  <span>{t.reception.recentPatientsTitle}</span>
                 </span>
                 <span className="text-[10px] text-slate-400 font-mono">
-                  {recentPatients.length} {t.reception?.recentCountBadge ?? 'مرضى'}
+                  {recentPatients.length} {t.reception.recentCountBadge}
                 </span>
               </div>
             ) : (
               <div className="px-3.5 py-2 text-xs font-semibold text-slate-600 bg-slate-50/90 flex items-center justify-between border-b border-slate-100">
                 <span className="flex items-center gap-1.5">
                   <Search className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>{t.reception?.searchResultsTitle ?? 'نتائج البحث'}</span>
+                  <span>{t.reception.searchResultsTitle}</span>
                 </span>
                 <span className="text-[10px] text-slate-400 font-mono">
                   {searchResults.length}
@@ -514,8 +518,8 @@ export function PatientSearchCombobox({
                 <Loader2 className="w-5 h-5 text-emerald-600 animate-spin mx-auto" />
                 <p className="text-xs text-slate-500">
                   {!isSearchMode
-                    ? (t.reception?.loadingRecentPatients ?? 'جاري تحميل أحدث المرضى...')
-                    : (t.reception?.patientSearchPlaceholder ?? 'جاري البحث...')}
+                    ? t.reception.loadingRecentPatients
+                    : t.reception.patientSearchPlaceholder}
                 </p>
               </div>
             ) : currentList.length > 0 ? (
@@ -572,7 +576,7 @@ export function PatientSearchCombobox({
                     className="w-full flex items-center gap-2 px-3.5 py-2.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 border-t border-slate-100 transition-colors cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>{t.reception?.registerNewPatientPrompt ?? 'تسجيل مريض جديد (غير موجود في قاعدة البيانات)'}</span>
+                    <span>{t.reception.registerNewPatientPrompt}</span>
                   </button>
                 )}
               </>
@@ -580,8 +584,8 @@ export function PatientSearchCombobox({
               <div className="px-4 py-4 space-y-2 text-center">
                 <p className="text-xs text-slate-500">
                   {isSearchMode
-                    ? `${t.reception?.noResultsFor ?? 'لا توجد نتائج لـ'} "${query}"`
-                    : 'لا يوجد مرضى مسجلين حتى الآن'}
+                    ? `${t.reception.noResultsFor} "${query}"`
+                    : t.reception.noPatientsYet}
                 </p>
                 {canCreate && (
                   <button
@@ -590,7 +594,7 @@ export function PatientSearchCombobox({
                     className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:text-emerald-800 transition-colors mx-auto cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>{t.reception?.registerNewPatient ?? 'تسجيل مريض جديد'}</span>
+                    <span>{t.reception.registerNewPatient}</span>
                   </button>
                 )}
               </div>
@@ -609,7 +613,7 @@ export function PatientSearchCombobox({
         <p className="text-xs text-slate-500 pt-0.5">{helperText}</p>
       ) : selectedPatient && showSelectedBadge ? (
         <p className="text-[11px] text-emerald-700 font-mono font-medium pt-0.5">
-          {t.reception?.patientSelectedPrefix ?? '✓ تم الاختيار:'} {selectedPatient.patientId}
+          {t.reception.patientSelectedPrefix} {selectedPatient.patientId}
         </p>
       ) : null}
 

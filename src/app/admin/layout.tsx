@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
+import { cookies } from 'next/headers';
 import { requireStaff } from '@/lib/auth/guards';
 import {
   LogOut,
@@ -8,6 +9,7 @@ import {
 import { AdminSidebar } from '@/components/admin/AdminSidebar';
 import { MobileNavDrawer } from '@/components/admin/MobileNavDrawer';
 import { CommandPalette } from '@/components/admin/CommandPalette';
+import { AdminLanguageSwitcher } from '@/components/admin/AdminLanguageSwitcher';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { AdminBodyClass } from '@/components/admin/AdminBodyClass';
 import { getActiveImpersonationSession } from '@/modules/auth/application/impersonation.service';
@@ -17,6 +19,8 @@ import {
   AdminTopBarStartPills,
   AdminTopBarEndPills,
 } from '@/components/admin/AdminTopBarContextPills';
+import type { SupportedLocale } from '@/lib/i18n/types';
+import { getPortalTranslations } from '@/lib/i18n/dictionaries';
 
 export default async function AdminLayout({
   children,
@@ -24,16 +28,27 @@ export default async function AdminLayout({
   children: React.ReactNode;
 }) {
   const staff = await requireStaff();
-  const [defaults, impersonation] = await Promise.all([
+  const [defaults, impersonation, cookieStore] = await Promise.all([
     getClinicDefaults(),
     getActiveImpersonationSession(),
+    cookies(),
   ]);
   const effectiveRole = impersonation?.assumedRole || staff.staffRole;
+
+  const rawLocale = cookieStore.get('NEXT_LOCALE')?.value || cookieStore.get('NS_LOCALE')?.value;
+  const supported: SupportedLocale[] = ['sa', 'eg', 'ae', 'ar', 'en'];
+  const activeLocale: SupportedLocale =
+    rawLocale && supported.includes(rawLocale.toLowerCase() as SupportedLocale)
+      ? (rawLocale.toLowerCase() as SupportedLocale)
+      : 'eg';
+  const isEn = activeLocale === 'en';
+  const t = getPortalTranslations(activeLocale);
 
   return (
     <div
       className="admin-root min-h-screen bg-[#F8FAFC] text-slate-900 flex font-sans w-full"
-      dir="rtl"
+      dir={isEn ? 'ltr' : 'rtl'}
+      lang={isEn ? 'en' : 'ar'}
       style={{ backgroundColor: '#F8FAFC', color: '#0F172A', width: '100%', minHeight: '100vh' }}
     >
       {/* Ensure html.is-admin is attached for robust cross-browser rem/font-size scaling */}
@@ -77,13 +92,16 @@ export default async function AdminLayout({
 
               <CommandPalette />
 
+              {/* Interactive Admin Language Switcher (AR/EN) */}
+              <AdminLanguageSwitcher />
+
               {/* Real-time In-App Notification Bell */}
               <NotificationBell userId={staff.userId || staff.email || 'admin'} />
 
               {/* Status Pill on Desktop */}
               <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 shadow-2xs shrink-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping shrink-0" />
-                <span>متصل بالخادم</span>
+                <span>{t.adminShell.topBar.connectedServer}</span>
               </div>
 
               {/* Mobile Only Quick Actions */}
@@ -91,7 +109,7 @@ export default async function AdminLayout({
                 <Link
                   href="/dashboard"
                   className="text-xs px-2.5 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 border border-slate-200/90 shadow-2xs transition flex items-center gap-1 font-medium"
-                  title="بوابة المرضى"
+                  title={t.adminShell.topBar.patientPortalLink}
                 >
                   <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
                 </Link>
@@ -99,7 +117,7 @@ export default async function AdminLayout({
                 <Link
                   href="/api/auth/signout"
                   className="p-1.5 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 border border-transparent hover:border-red-200 transition shrink-0"
-                  title="تسجيل الخروج"
+                  title={t.adminShell.topBar.logout}
                 >
                   <LogOut className="w-4 h-4" />
                 </Link>

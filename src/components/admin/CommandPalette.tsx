@@ -3,16 +3,17 @@
 import React, { useState, useEffect, useRef, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import * as Dialog from '@radix-ui/react-dialog';
-import { Search, User, Phone, Mail, ArrowRight, Loader2, Sparkles } from 'lucide-react';
+import { Search, User, ArrowRight, ArrowLeft, Loader2, Sparkles } from 'lucide-react';
 import { searchPatientsAction } from '@/actions/admin';
 import type { PatientDoc } from '@/lib/erpnext/types';
+import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 
-const TIER_BADGES: Record<string, { label: string; bg: string; text: string; border: string }> = {
-  free: { label: 'مجاني', bg: 'bg-slate-100', text: 'text-slate-700', border: 'border-slate-200' },
-  starter: { label: 'ستارتر', bg: 'bg-teal-50', text: 'text-teal-800', border: 'border-teal-200' },
-  vip: { label: 'VIP', bg: 'bg-amber-50', text: 'text-amber-900', border: 'border-amber-300' },
-  intensive: { label: 'مكثف', bg: 'bg-purple-50', text: 'text-purple-800', border: 'border-purple-200' },
-  elite: { label: 'إيليت', bg: 'bg-emerald-50', text: 'text-emerald-800', border: 'border-emerald-300' },
+const TIER_BADGES: Record<string, { labelAr: string; labelEn: string; bg: string; text: string; border: string }> = {
+  free: { labelAr: 'مجاني', labelEn: 'Free', bg: 'bg-slate-100', text: 'text-slate-700', border: 'border-slate-200' },
+  starter: { labelAr: 'ستارتر', labelEn: 'Starter', bg: 'bg-teal-50', text: 'text-teal-800', border: 'border-teal-200' },
+  vip: { labelAr: 'VIP', labelEn: 'VIP', bg: 'bg-amber-50', text: 'text-amber-900', border: 'border-amber-300' },
+  intensive: { labelAr: 'مكثف', labelEn: 'Intensive', bg: 'bg-purple-50', text: 'text-purple-800', border: 'border-purple-200' },
+  elite: { labelAr: 'إيليت', labelEn: 'Elite', bg: 'bg-emerald-50', text: 'text-emerald-800', border: 'border-emerald-300' },
 };
 
 export function CommandPalette() {
@@ -23,6 +24,8 @@ export function CommandPalette() {
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
+  const { locale, t } = useSafeLocale();
+  const isEn = locale === 'en';
 
   // 1. Keyboard shortcut listener (Cmd+K / Ctrl+K)
   useEffect(() => {
@@ -40,8 +43,6 @@ export function CommandPalette() {
   // 2. Load recent/initial patients when opened
   useEffect(() => {
     if (open) {
-      setQuery('');
-      setSelectedIndex(0);
       startTransition(async () => {
         const res = await searchPatientsAction('');
         if (res.success) {
@@ -67,8 +68,16 @@ export function CommandPalette() {
     return () => clearTimeout(timer);
   }, [query, open]);
 
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+    if (!nextOpen) {
+      setQuery('');
+      setSelectedIndex(0);
+    }
+  };
+
   const handleSelectPatient = (patientId: string) => {
-    setOpen(false);
+    handleOpenChange(false);
     router.push(`/admin/patients/${encodeURIComponent(patientId)}`);
   };
 
@@ -96,21 +105,21 @@ export function CommandPalette() {
       <button
         onClick={() => setOpen(true)}
         className="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs border border-slate-200 hover:border-emerald-500 hover:text-slate-900 transition shadow-sm"
-        title="بحث سريع عن مريض (Ctrl+K)"
+        title={t.adminShell.topBar.commandPaletteTitle}
       >
         <Search className="w-3.5 h-3.5 text-emerald-600" />
-        <span>بحث سريع...</span>
+        <span>{t.adminShell.topBar.commandPaletteTrigger}</span>
         <kbd className="ml-1 px-1.5 py-0.5 rounded bg-white text-slate-600 text-[10px] font-mono border border-slate-300 shadow-xs">
           ⌘K
         </kbd>
       </button>
 
       {/* Modal Dialog */}
-      <Dialog.Root open={open} onOpenChange={setOpen}>
+      <Dialog.Root open={open} onOpenChange={handleOpenChange}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
           <Dialog.Content
-            dir="rtl"
+            dir={isEn ? 'ltr' : 'rtl'}
             className="fixed left-1/2 top-[20%] z-50 w-full max-w-xl -translate-x-1/2 bg-white border border-slate-200 rounded-2xl shadow-2xl p-0 overflow-hidden font-sans text-slate-900 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95"
           >
             {/* Search Input Bar */}
@@ -123,7 +132,7 @@ export function CommandPalette() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="ابحث بالاسم، رقم الهاتف، البريد، أو كود المريض..."
+                placeholder={t.adminShell.topBar.commandPalettePlaceholder}
                 className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
               />
               {isPending ? (
@@ -141,7 +150,7 @@ export function CommandPalette() {
                 <div className="text-center py-10 px-4 space-y-2">
                   <User className="w-8 h-8 text-slate-400 mx-auto" />
                   <p className="text-xs text-slate-500">
-                    {query ? 'لم يتم العثور على مريض يطابق هذا البحث.' : 'جاري تحميل سجل المرضى...'}
+                    {query ? t.adminShell.topBar.commandPaletteEmpty : t.adminShell.topBar.commandPaletteLoading}
                   </p>
                 </div>
               ) : (
@@ -186,9 +195,13 @@ export function CommandPalette() {
                         <span
                           className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${tierStyle.bg} ${tierStyle.text} ${tierStyle.border}`}
                         >
-                          {tierStyle.label}
+                          {isEn ? tierStyle.labelEn : tierStyle.labelAr}
                         </span>
-                        <ArrowRight className="w-4 h-4 text-slate-400" />
+                        {isEn ? (
+                          <ArrowRight className="w-4 h-4 text-slate-400" />
+                        ) : (
+                          <ArrowLeft className="w-4 h-4 text-slate-400" />
+                        )}
                       </div>
                     </div>
                   );
@@ -200,11 +213,11 @@ export function CommandPalette() {
             <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-200 text-xs text-slate-500 flex items-center justify-between">
               <span className="flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                بحث موحد في ERPNext وRedis
+                {isEn ? 'Unified search across ERPNext & Redis' : 'بحث موحد في ERPNext وRedis'}
               </span>
               <div className="flex items-center gap-3">
-                <span>استخدم الأسهم للتنقل</span>
-                <span>Enter للفتح</span>
+                <span>{isEn ? 'Use arrows to navigate' : 'استخدم الأسهم للتنقل'}</span>
+                <span>{isEn ? 'Enter to open' : 'Enter للفتح'}</span>
               </div>
             </div>
           </Dialog.Content>

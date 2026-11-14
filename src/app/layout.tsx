@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import Script from 'next/script';
+import { cookies } from 'next/headers';
 import './globals.css';
 import { LocaleProvider } from '@/lib/i18n/LocaleContext';
+import type { SupportedLocale } from '@/lib/i18n/types';
 
 export const metadata: Metadata = {
   title: 'نيوتري شيفت | بوابة المشتركين المعتمدة',
@@ -11,13 +13,22 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const cookieStore = await cookies();
+  const rawLocale = cookieStore.get('NEXT_LOCALE')?.value || cookieStore.get('NS_LOCALE')?.value;
+  const supported: SupportedLocale[] = ['sa', 'eg', 'ae', 'ar', 'en'];
+  const initialLocale: SupportedLocale =
+    rawLocale && supported.includes(rawLocale.toLowerCase() as SupportedLocale)
+      ? (rawLocale.toLowerCase() as SupportedLocale)
+      : 'eg';
+  const isEn = initialLocale === 'en';
+
   return (
-    <html lang="ar" dir="rtl" className="has-dark-text nutridigi-ar" suppressHydrationWarning>
+    <html lang={isEn ? 'en' : 'ar'} dir={isEn ? 'ltr' : 'rtl'} className={`has-dark-text nutridigi-${isEn ? 'en' : 'ar'}`} suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
@@ -72,7 +83,7 @@ export default function RootLayout({
             `,
           }}
         />
-        <LocaleProvider>
+        <LocaleProvider initialLocale={initialLocale}>
           {children}
         </LocaleProvider>
       </body>

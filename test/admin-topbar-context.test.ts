@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { resolveAdminRouteMeta } from '@/components/admin/AdminTopBarContextPills';
+import { DICTIONARIES } from '@/lib/i18n/dictionaries';
 
 describe('Admin Top Bar Dynamic Route Metadata Resolution', () => {
   it('resolves /admin/appointments to direct reception desk with live pulse indicator', () => {
@@ -60,5 +61,14 @@ describe('Admin Top Bar Dynamic Route Metadata Resolution', () => {
   it('resolves /admin/dashboard or fallback routes to clinical dashboard', () => {
     const meta = resolveAdminRouteMeta('/admin/dashboard');
     expect(meta.title).toBe('لوحة التحكم والمؤشرات');
+  });
+
+  it('supports English translations when provided', () => {
+    const meta = resolveAdminRouteMeta('/admin/appointments', DICTIONARIES.en);
+    expect(meta.title).toBe('Live Reception Desk');
+    expect(meta.live).toBe(true);
+
+    const queueMeta = resolveAdminRouteMeta('/admin/queue', DICTIONARIES.en);
+    expect(queueMeta.title).toBe('Live Patient Queue');
   });
 });

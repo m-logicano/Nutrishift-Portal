@@ -1,11 +1,28 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils';
+import { DateInput, DateInputProps } from './date-input';
 
-export interface InputProps
-  extends React.InputHTMLAttributes<HTMLInputElement> {}
+export type InputProps = React.InputHTMLAttributes<HTMLInputElement>;
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ({ className, type, ...props }, ref) => {
+    if (type === 'date') {
+      const { value, defaultValue, onChange, min, max, placeholder, ...rest } = props;
+      return (
+        <DateInput
+          ref={ref}
+          value={typeof value === 'string' ? value : undefined}
+          defaultValue={typeof defaultValue === 'string' ? defaultValue : undefined}
+          onChange={onChange as DateInputProps['onChange']}
+          min={typeof min === 'string' ? min : undefined}
+          max={typeof max === 'string' ? max : undefined}
+          placeholder={placeholder || 'DD/MM/YYYY'}
+          className={className}
+          {...rest}
+        />
+      );
+    }
+
     return (
       <input
         type={type}
@@ -21,4 +38,4 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
 );
 Input.displayName = 'Input';
 
-export { Input };
+export { Input, DateInput };
