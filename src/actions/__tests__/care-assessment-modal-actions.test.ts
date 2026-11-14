@@ -1,0 +1,99 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import {
+  getAppointmentAssessmentFormsAction,
+  assignAssessmentFormAction,
+} from '../care';
+import { appointmentAssessmentsQueryService } from '@/modules/assessments/application/appointment-assessments-query.service';
+import { assessmentFormCatalogRepository } from '@/modules/assessments/infrastructure/repositories/assessment-form-catalog.repo';
+import { assessmentDispatchRepository } from '@/modules/assessments/infrastructure/repositories/assessment-dispatch.repo';
+import type {
+  AppointmentAssessmentDispatch,
+  AppointmentAssessmentsModalPayload,
+} from '@/modules/assessments/domain/assessment.types';
+
+vi.mock('@/lib/auth/guards', () => ({
+  requireStaff: vi.fn().mockResolvedValue({
+    email: 'admin@nutrishift.com',
+    role: 'admin',
+    facility: 'cairo-clinic',
+  }),
+  requireAuth: vi.fn().mockResolvedValue({
+    email: 'admin@nutrishift.com',
+    role: 'admin',
+  }),
+}));
+
+describe('US2: Care Assessment Modal Server Actions (T017)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('getAppointmentAssessmentFormsAction calls query service and returns payload', async () => {
+    const mockPayload = {
+      appointmentId: 'APT-100',
+      appointmentStatus: 'Scheduled',
+      patientId: 'PAT-100',
+      patientName: 'محمد أحمد',
+      patientPhone: '01011112222',
+      pendingForms: [],
+      completedForms: [],
+      assignableForms: [],
+    };
+
+    vi.spyOn(appointmentAssessmentsQueryService, 'getAppointmentAssessmentsModalPayload').mockResolvedValue(
+      mockPayload as unknown as AppointmentAssessmentsModalPayload
+    );
+
+    const res = await getAppointmentAssessmentFormsAction('APT-100');
+    expect(res.success).toBe(true);
+    expect(res.data?.patientName).toBe('محمد أحمد');
+  });
+
+  it('assignAssessmentFormAction validates form existence and upserts dispatch', async () => {
+    vi.spyOn(assessmentFormCatalogRepository, 'findByFormId').mockResolvedValue({
+      formId: 'evu5SnvQzaus',
+      formKind: 'external',
+      titleAr: 'استمارة 1',
+      titleEn: 'Form 1',
+      descriptionAr: null,
+      descriptionEn: null,
+      platform: 'fillout',
+      baseUrl: 'https://forms.fillout.com/t/evu5SnvQzaus',
+      urlParams: { codeKey: 'code', appointmentKey: 'appointment', phoneKey: 'phone', nameKey: 'name' },
+      erpnextTemplateName: null,
+      formSchema: null,
+      schemaAdapterKey: 'generic_qa_v1',
+      allowMultiplePerAppointment: false,
+      isDefaultFallback: true,
+      isActive: true,
+      sortOrder: 1,
+      updatedBy: null,
+      createdAt: '2026-11-12',
+      updatedAt: '2026-11-12',
+    });
+
+    const upsertSpy = vi
+      .spyOn(assessmentDispatchRepository, 'upsertForAppointmentForm')
+      .mockResolvedValue({} as unknown as AppointmentAssessmentDispatch);
+
+    const res = await assignAssessmentFormAction({
+      appointmentId: 'APT-100',
+      patientId: 'PAT-100',
+      patientName: 'محمد أحمد',
+      patientPhone: '01011112222',
+      formId: 'evu5SnvQzaus',
+      sendImmediately: false,
+      channel: 'whatsapp',
+    });
+
+    expect(res.success).toBe(true);
+    expect(upsertSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        appointmentId: 'APT-100',
+        formId: 'evu5SnvQzaus',
+        assignmentSource: 'manual_staff',
+        assignedBy: 'admin@nutrishift.com',
+      })
+    );
+  });
+});

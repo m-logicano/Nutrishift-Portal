@@ -16,9 +16,10 @@ interface RouteContext {
 export async function GET(req: NextRequest, context: RouteContext) {
   const session = await auth();
   const rawUser = session?.user as Record<string, unknown> | undefined;
-  const patientId = (rawUser?.patient_id as string) || (rawUser?.patientId as string);
+  const patientId = (rawUser?.patient_id as string) || (rawUser?.patientId as string) || '';
+  let customerId = (rawUser?.customer_id as string) || (rawUser?.customerId as string) || '';
 
-  if (!session || !patientId) {
+  if (!session?.user) {
     return NextResponse.json({ error: 'Unauthorized: Login required' }, { status: 401 });
   }
 
@@ -28,9 +29,14 @@ export async function GET(req: NextRequest, context: RouteContext) {
   }
 
   // 1. Resolve patient profile & customer account
-  const patientProfile = await getPatientProfile(patientId);
-  const customerId = patientProfile?.customer || '';
-  const subscriptionTier = patientProfile?.custom_subscription_tier || 'free';
+  let patientProfile = null;
+  let subscriptionTier = (rawUser?.tier as string) || 'free';
+
+  if (patientId) {
+    patientProfile = await getPatientProfile(patientId);
+    customerId = customerId || patientProfile?.customer || '';
+    subscriptionTier = patientProfile?.custom_subscription_tier || subscriptionTier;
+  }
 
   // 2. Verify user has purchased this item or has an active VIP subscription
   const purchasedItems = await getCustomerPurchasedItems(customerId, subscriptionTier);
