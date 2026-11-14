@@ -10,3 +10,13 @@ export const CATALOG_CACHE_TAGS = {
 } as const;
 
 export type CatalogCacheTag = typeof CATALOG_CACHE_TAGS[keyof typeof CATALOG_CACHE_TAGS];
+
+export const REFERRAL_CACHE_TAGS = {
+  all: 'referrals',
+  outbound: 'referrals-outbound',
+  inbound: 'referrals-inbound',
+  directory: 'referrals-directory',
+  metrics: 'referrals-metrics',
+} as const;
+
+export type ReferralCacheTag = typeof REFERRAL_CACHE_TAGS[keyof typeof REFERRAL_CACHE_TAGS];

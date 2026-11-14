@@ -1,0 +1,260 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1606.4899999999998 2371.2679999999996" width="1606.4899999999998" height="2371.2679999999996" style="--bg:#FFFFFF;--fg:#1E293B;--line:#64748B;--muted:#475569;--surface:#F8FAFC;--border:#CBD5E1;background:var(--bg)">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<g class="subgraph" data-id="S1" data-label="Stage 1: Multi-Channel Registration Ingress">
+  <rect x="713.1129166666666" y="40" width="817.3259999999999" height="113.80000000000001" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="713.1129166666666" y="40" width="817.3259999999999" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="725.1129166666666" y="54" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Stage 1: Multi-Channel Registration Ingress</text>
+</g>
+<g class="subgraph" data-id="S2" data-label="Stage 2: Normalization &amp; Idempotency Gateway">
+  <rect x="658.1654166666667" y="201.8" width="267.35099999999994" height="334.3" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="658.1654166666667" y="201.8" width="267.35099999999994" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="670.1654166666667" y="215.8" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Stage 2: Normalization &amp; Idempotency Gateway</text>
+</g>
+<g class="subgraph" data-id="S3" data-label="Stage 3: ERPNext CRM &amp; Entity Resolution">
+  <rect x="536.1229166666667" y="584.1" width="524.7739999999999" height="928.9679999999998" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="536.1229166666667" y="584.1" width="524.7739999999999" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="548.1229166666667" y="598.1" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Stage 3: ERPNext CRM &amp; Entity Resolution</text>
+</g>
+<g class="subgraph" data-id="S4" data-label="Stage 4: Automated Physician Assignment">
+  <rect x="743.9085" y="1561.0679999999998" width="822.5814999999997" height="419.20000000000005" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="743.9085" y="1561.0679999999998" width="822.5814999999997" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="755.9085" y="1575.0679999999998" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Stage 4: Automated Physician Assignment</text>
+</g>
+<g class="subgraph" data-id="S5" data-label="Stage 5: Documentation &amp; External Sync">
+  <rect x="404.8385" y="1561.0679999999998" width="311.06999999999994" height="198.70000000000002" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="404.8385" y="1561.0679999999998" width="311.06999999999994" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="416.8385" y="1575.0679999999998" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Stage 5: Documentation &amp; External Sync</text>
+</g>
+<g class="subgraph" data-id="S6" data-label="Stage 6: Online Nutrition Patient Lifecycle">
+  <rect x="40" y="1537.0679999999998" width="336.8385" height="794.1999999999999" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="40" y="1537.0679999999998" width="336.8385" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="52" y="1551.0679999999998" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Stage 6: Online Nutrition Patient Lifecycle</text>
+</g>
+<polyline class="edge" data-from="W1" data-to="G1" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="844.5654166666666,137.8 844.5654166666666,191.8 791.8409166666667,191.8 791.8409166666667,245.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="W2" data-to="G1" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1112.8839166666667,137.8 1112.8839166666667,191.8 791.8409166666667,191.8 791.8409166666667,245.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="W3" data-to="G1" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1390.0944166666666,137.8 1390.0944166666666,191.8 791.8409166666667,191.8 791.8409166666667,245.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="G3" data-to="L1" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="791.8409166666667,520.1 791.8409166666667,536.1 791.8409166666665,584.1 791.8409166666667,628.1000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="P_CREATE" data-to="R1" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="716.4096666666667,1501.2929999999997 716.4096666666667,1513.0679999999998 716.4096666666667,1549.0679999999998 1167.9814999999999,1549.0679999999998 1167.9814999999999,1561.0679999999998 1167.9814999999999,1593.0679999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="P_CREATE" data-to="CLINIC" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="661.6474166666667,1501.2929999999997 661.6474166666667,1547.1804999999997 560.3734999999999,1547.1804999999997 560.3734999999999,1593.0679999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="P_UPDATE" data-to="CLINIC" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="922.0344166666666,1484.3929999999998 922.0344166666666,1547.1804999999997 560.3734999999999,1547.1804999999997 560.3734999999999,1593.0679999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="P_CREATE" data-to="ST_NEW" data-style="dotted" data-arrow-start="false" data-arrow-end="true" points="661.6474166666667,1501.2929999999997 661.6474166666667,1513.0679999999998 661.6474166666667,1525.0679999999998 226.18629166666668,1525.0679999999998 226.18629166666668,1537.0679999999998 226.18629166666668,1593.0679999999998" fill="none" stroke="var(--_line)" stroke-width="1" stroke-dasharray="4 4" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="G1" data-to="G2" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="791.8409166666667,282.70000000000005 791.8409166666667,330.70000000000005" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="G2" data-to="G3" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="791.8409166666667,418.3 791.8409166666667,466.3" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="L1" data-to="L2" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Yes" points="820.9870833333333,773.8308333333333 820.9870833333333,814.9770000000001 919.4409166666666,814.9770000000001 919.4409166666666,919.277" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="L2" data-to="P_CHECK" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="919.4409166666667,956.177 919.4409166666667,980.177 791.8409166666665,980.177 791.8409166666665,1004.177" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="L1" data-to="L3" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="No" points="762.69475,773.8308333333335 762.69475,814.9770000000001 664.2409166666666,814.9770000000001 664.2409166666666,919.277" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="L3" data-to="P_CHECK" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="664.2409166666666,956.177 664.2409166666666,980.177 791.8409166666665,980.177 791.8409166666665,1004.177" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="P_CHECK" data-to="P_UPDATE" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Match Found" points="840.0060833333332,1245.0028333333332 840.0060833333332,1305.168 922.0344166666666,1305.168 922.0344166666666,1413.6929999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="P_CHECK" data-to="P_CREATE" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="No Match" points="743.67575,1245.0028333333332 743.67575,1305.168 661.6474166666667,1305.168 661.6474166666667,1413.6929999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="R1" data-to="R2" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1167.9814999999999,1646.8679999999997 1167.9814999999999,1698.4179999999997" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="R2" data-to="DOC_A" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Turn 1" points="1167.9814999999999,1735.3179999999998 1167.9814999999999,1915.868" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="R2" data-to="DOC_B" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Turn 2" points="1229.9685,1735.3179999999998 1229.9685,1755.7679999999998 1429.8504999999998,1755.7679999999998 1429.8504999999998,1915.868" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="R2" data-to="NOTIF" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1105.9944999999998,1735.3179999999998 1105.9944999999998,1755.7679999999998 894.627,1755.7679999999998 894.627,1791.7679999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="NOTIF" data-to="EMAIL" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="894.627,1862.4679999999998 894.627,1915.868" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="CLINIC" data-to="SHEET_SYNC" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="560.3734999999999,1629.9679999999998 560.3734999999999,1698.4179999999997" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="ST_NEW" data-to="ST_INTAKE" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Action: Start Intake" points="226.18629166666668,1646.8679999999997 226.18629166666668,1751.1679999999997" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="ST_INTAKE" data-to="ST_FOLLOWUP" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Action: Begin Follow-up" points="268.12845833333336,1804.9679999999998 268.12845833333336,1816.9679999999998 301.9865,1816.9679999999998 301.9865,2055.368 248.93016666666662,2055.368 248.93016666666662,2091.368" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="ST_FOLLOWUP" data-to="ST_GRAD" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Action: Graduate" points="202.68941666666663,2145.1679999999997 202.68941666666663,2261.468" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="ST_FOLLOWUP" data-to="ST_PAUSE" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Action: Pause" points="202.68941666666663,2091.368 202.68941666666663,2055.368 187.024,2055.368 187.024,1987.0679999999998 166.1701666666667,1987.0679999999998 166.17016666666666,1969.668" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="ST_INTAKE" data-to="ST_PAUSE" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Action: Pause" points="184.244125,1804.9679999999998 184.24412500000003,1816.9679999999998 142.012,1816.9679999999998 142.012,1915.868" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="ST_PAUSE" data-to="ST_FOLLOWUP" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="Action: Resume" points="117.85383333333334,1969.668 117.85383333333334,1987.0679999999998 97,1987.0679999999998 97,2055.368 156.44866666666664,2055.368 156.44866666666664,2091.368" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="edge-label" data-from="L1" data-to="L2" data-label="Yes">
+  <rect x="900.9409166666667" y="845.977" width="36.658" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="919.2699166666666" y="861.127" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Yes</text>
+</g>
+<g class="edge-label" data-from="L1" data-to="L3" data-label="No">
+  <rect x="648.7409166666666" y="845.977" width="30.718000000000004" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="664.0999166666667" y="861.127" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">No</text>
+</g>
+<g class="edge-label" data-from="P_CHECK" data-to="P_UPDATE" data-label="Match Found">
+  <rect x="882.0344166666666" y="1336.1679999999997" width="79.42600000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="921.7474166666666" y="1351.3179999999998" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Match Found</text>
+</g>
+<g class="edge-label" data-from="P_CHECK" data-to="P_CREATE" data-label="No Match">
+  <rect x="630.6474166666667" y="1336.1679999999997" width="61.606" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="661.4504166666667" y="1351.3179999999998" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">No Match</text>
+</g>
+<g class="edge-label" data-from="R2" data-to="DOC_A" data-label="Turn 1">
+  <rect x="1144.9814999999999" y="1811.9679999999996" width="45.568" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="1167.7655" y="1827.1179999999997" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Turn 1</text>
+</g>
+<g class="edge-label" data-from="R2" data-to="DOC_B" data-label="Turn 2">
+  <rect x="1404.8504999999998" y="1811.9679999999996" width="49.132" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="1429.4164999999998" y="1827.1179999999997" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Turn 2</text>
+</g>
+<g class="edge-label" data-from="ST_NEW" data-to="ST_INTAKE" data-label="Action: Start Intake">
+  <rect x="173.68629166666668" y="1677.8679999999997" width="104.37400000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="225.8732916666667" y="1693.0179999999998" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Action: Start Intake</text>
+</g>
+<g class="edge-label" data-from="ST_INTAKE" data-to="ST_FOLLOWUP" data-label="Action: Begin Follow-up">
+  <rect x="238.4865" y="1933.0179999999996" width="126.35200000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="301.6625" y="1948.1679999999997" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Action: Begin Follow-up</text>
+</g>
+<g class="edge-label" data-from="ST_FOLLOWUP" data-to="ST_GRAD" data-label="Action: Graduate">
+  <rect x="154.68941666666663" y="2188.1679999999997" width="95.46400000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="202.42141666666663" y="2203.3179999999998" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Action: Graduate</text>
+</g>
+<g class="edge-label" data-from="ST_FOLLOWUP" data-to="ST_PAUSE" data-label="Action: Pause">
+  <rect x="145.524" y="2018.0679999999998" width="82.39600000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="186.722" y="2033.2179999999998" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Action: Pause</text>
+</g>
+<g class="edge-label" data-from="ST_INTAKE" data-to="ST_PAUSE" data-label="Action: Pause">
+  <rect x="100.512" y="1847.9679999999996" width="82.39600000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="141.71" y="1863.1179999999997" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Action: Pause</text>
+</g>
+<g class="edge-label" data-from="ST_PAUSE" data-to="ST_FOLLOWUP" data-label="Action: Resume">
+  <rect x="52" y="2018.0679999999998" width="89.524" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="96.762" y="2033.2179999999998" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Action: Resume</text>
+</g>
+<g class="node" data-id="W1" data-label="Channel A: Website / Portal
+(Next.js Registration &amp; Checkout)" data-shape="rectangle">
+  <rect x="729.1129166666666" y="84" width="230.905" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="844.5654166666666" y="110.9" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="844.5654166666666" dy="-3.9000000000000012">Channel A: Website / Portal</tspan><tspan x="844.5654166666666" dy="16.900000000000002">(Next.js Registration &amp; Checkout)</tspan></text>
+</g>
+<g class="node" data-id="W2" data-label="Channel B: Marley Health / Fillout Form
+(Medical Intake &amp; Questionnaire)" data-shape="rectangle">
+  <rect x="980.0179166666666" y="84" width="265.73199999999997" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1112.8839166666667" y="110.9" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="1112.8839166666667" dy="-3.9000000000000012">Channel B: Marley Health / Fillout Form</tspan><tspan x="1112.8839166666667" dy="16.900000000000002">(Medical Intake &amp; Questionnaire)</tspan></text>
+</g>
+<g class="node" data-id="W3" data-label="Channel C: Zite App / Google Sheets
+(Staff &amp; Offline Batches)" data-shape="rectangle">
+  <rect x="1265.7499166666666" y="84" width="248.68899999999996" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1390.0944166666666" y="110.9" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="1390.0944166666666" dy="-3.9000000000000012">Channel C: Zite App / Google Sheets</tspan><tspan x="1390.0944166666666" dy="16.900000000000002">(Staff &amp; Offline Batches)</tspan></text>
+</g>
+<g class="node" data-id="G1" data-label="Ingress Webhook / API Route" data-shape="rectangle">
+  <rect x="686.3919166666667" y="245.8" width="210.89799999999997" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="791.8409166666667" y="264.25" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Ingress Webhook / API Route</text>
+</g>
+<g class="node" data-id="G2" data-label="Phone Normalizer
+- Converts Eastern Arabic (٠١٠...)
+- Builds E.164 (+201x, +9665x)
+- Retains Raw Local" data-shape="rectangle">
+  <rect x="674.1654166666667" y="330.70000000000005" width="235.35099999999994" height="87.60000000000001" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="791.8409166666667" y="374.50000000000006" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="791.8409166666667" dy="-20.8">Phone Normalizer</tspan><tspan x="791.8409166666667" dy="16.900000000000002">- Converts Eastern Arabic (٠١٠...)</tspan><tspan x="791.8409166666667" dy="16.900000000000002">- Builds E.164 (+201x, +9665x)</tspan><tspan x="791.8409166666667" dy="16.900000000000002">- Retains Raw Local</tspan></text>
+</g>
+<g class="node" data-id="G3" data-label="Compute Intake Dedup Hash
+MD5(email:phone:name:tier:date)" data-shape="rectangle">
+  <rect x="676.3884166666667" y="466.3" width="230.90499999999992" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="791.8409166666667" y="493.2" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="791.8409166666667" dy="-3.9000000000000012">Compute Intake Dedup Hash</tspan><tspan x="791.8409166666667" dy="16.900000000000002">MD5(email:phone:name:tier:date)</tspan></text>
+</g>
+<g class="node" data-id="L1" data-label="CRM Lead Exists?" data-shape="diamond">
+  <polygon points="791.8409166666665,628.1 879.2794166666665,715.5385 791.8409166666665,802.977 704.4024166666666,715.5385" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="791.8409166666665" y="715.5385" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">CRM Lead Exists?</text>
+</g>
+<g class="node" data-id="L2" data-label="Update Lead Status -&gt; 'Interested'" data-shape="rectangle">
+  <rect x="801.0244166666666" y="919.277" width="236.83299999999997" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="919.4409166666667" y="937.7270000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Update Lead Status -&gt; &#39;Interested&#39;</text>
+</g>
+<g class="node" data-id="L3" data-label="Create New Lead ('Interested')" data-shape="rectangle">
+  <rect x="555.4574166666666" y="919.277" width="217.56699999999995" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="664.2409166666666" y="937.7270000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Create New Lead (&#39;Interested&#39;)</text>
+</g>
+<g class="node" data-id="P_CHECK" data-label="Patient Exists?
+(Check Hash OR Mobile in [E.164, Raw])" data-shape="diamond">
+  <polygon points="791.8409166666665,1004.1769999999999 936.3364166666665,1148.6725 791.8409166666665,1293.168 647.3454166666666,1148.6725" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="791.8409166666665" y="1148.6725" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="791.8409166666665" dy="-3.9000000000000012">Patient Exists?</tspan><tspan x="791.8409166666665" dy="16.900000000000002">(Check Hash OR Mobile in [E.164, Raw])</tspan></text>
+</g>
+<g class="node" data-id="P_UPDATE" data-label="Update Medical Data
+(Weight, Height, History, Tier, Hash)
+Preserve Physician &amp; ID" data-shape="rectangle">
+  <rect x="799.1719166666667" y="1413.6929999999998" width="245.72499999999997" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="922.0344166666666" y="1449.0429999999997" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="922.0344166666666" dy="-12.350000000000001">Update Medical Data</tspan><tspan x="922.0344166666666" dy="16.900000000000002">(Weight, Height, History, Tier, Hash)</tspan><tspan x="922.0344166666666" dy="16.900000000000002">Preserve Physician &amp; ID</tspan></text>
+</g>
+<g class="node" data-id="P_CREATE" data-label="Create New Healthcare Patient
+- workflow_state: 'New'
+- custom_intake_hash
+- Linked Customer &amp; Lead" data-shape="rectangle">
+  <rect x="552.1229166666667" y="1413.6929999999998" width="219.04899999999992" height="87.60000000000001" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="661.6474166666667" y="1457.4929999999997" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="661.6474166666667" dy="-20.8">Create New Healthcare Patient</tspan><tspan x="661.6474166666667" dy="16.900000000000002">- workflow_state: &#39;New&#39;</tspan><tspan x="661.6474166666667" dy="16.900000000000002">- custom_intake_hash</tspan><tspan x="661.6474166666667" dy="16.900000000000002">- Linked Customer &amp; Lead</tspan></text>
+</g>
+<g class="node" data-id="R1" data-label="Frappe Assignment Rule:
+'Assign Dietitian' (DocType: Patient)" data-shape="rectangle">
+  <rect x="1044.378" y="1593.0679999999998" width="247.20699999999997" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1167.9814999999999" y="1619.9679999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="1167.9814999999999" dy="-3.9000000000000012">Frappe Assignment Rule:</tspan><tspan x="1167.9814999999999" dy="16.900000000000002">&#39;Assign Dietitian&#39; (DocType: Patient)</tspan></text>
+</g>
+<g class="node" data-id="R2" data-label="Server-Side Round-Robin Dispatch" data-shape="rectangle">
+  <rect x="1044.0075" y="1698.4179999999997" width="247.94799999999995" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1167.9814999999999" y="1716.8679999999997" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Server-Side Round-Robin Dispatch</text>
+</g>
+<g class="node" data-id="DOC_A" data-label="Dr. Nada Ahmed
+(dr.nada.ahmed@nutri-shift.com)" data-shape="rectangle">
+  <rect x="1054.752" y="1915.868" width="226.4589999999999" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1167.9814999999999" y="1942.768" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="1167.9814999999999" dy="-3.9000000000000012">Dr. Nada Ahmed</tspan><tspan x="1167.9814999999999" dy="16.900000000000002">(dr.nada.ahmed@nutri-shift.com)</tspan></text>
+</g>
+<g class="node" data-id="DOC_B" data-label="Dr. Mahmoud Mostafa
+(0101286655@portal.nutri-shift.com)" data-shape="rectangle">
+  <rect x="1309.2109999999998" y="1915.868" width="241.2789999999999" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1429.8504999999998" y="1942.768" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="1429.8504999999998" dy="-3.9000000000000012">Dr. Mahmoud Mostafa</tspan><tspan x="1429.8504999999998" dy="16.900000000000002">(0101286655@portal.nutri-shift.com)</tspan></text>
+</g>
+<g class="node" data-id="NOTIF" data-label="Notification Engine:
+'New Patient Assigned'
+(event: 'New', send_to_all_assignees: 1)" data-shape="rectangle">
+  <rect x="759.9085" y="1791.7679999999998" width="269.43699999999995" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="894.627" y="1827.1179999999997" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="894.627" dy="-12.350000000000001">Notification Engine:</tspan><tspan x="894.627" dy="16.900000000000002">&#39;New Patient Assigned&#39;</tspan><tspan x="894.627" dy="16.900000000000002">(event: &#39;New&#39;, send_to_all_assignees: 1)</tspan></text>
+</g>
+<g class="node" data-id="EMAIL" data-label="Direct Email to Assigned Doctor
+(Patient Name, Mobile, Tier, Desk Link)" data-shape="rectangle">
+  <rect x="762.502" y="1915.868" width="264.24999999999994" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="894.627" y="1942.768" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="894.627" dy="-3.9000000000000012">Direct Email to Assigned Doctor</tspan><tspan x="894.627" dy="16.900000000000002">(Patient Name, Mobile, Tier, Desk Link)</tspan></text>
+</g>
+<g class="node" data-id="CLINIC" data-label="Create Patient Assessment / Clinical Note" data-shape="rectangle">
+  <rect x="420.8385" y="1593.0679999999998" width="279.06999999999994" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="560.3734999999999" y="1611.5179999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Create Patient Assessment / Clinical Note</text>
+</g>
+<g class="node" data-id="SHEET_SYNC" data-label="Write ERPNext Patient ID
+(PAT-YYYY-XXXXX) back to Sheet/Zite" data-shape="rectangle">
+  <rect x="425.28450000000004" y="1698.4179999999997" width="270.1779999999999" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="560.3734999999999" y="1725.3179999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="560.3734999999999" dy="-3.9000000000000012">Write ERPNext Patient ID</tspan><tspan x="560.3734999999999" dy="16.900000000000002">(PAT-YYYY-XXXXX) back to Sheet/Zite</tspan></text>
+</g>
+<g class="node" data-id="ST_NEW" data-label="State: New
+(Assigned &amp; Awaiting Consultation)" data-shape="rectangle">
+  <rect x="105.5467916666667" y="1593.0679999999998" width="241.27899999999997" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="226.1862916666667" y="1619.9679999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="226.1862916666667" dy="-3.9000000000000012">State: New</tspan><tspan x="226.1862916666667" dy="16.900000000000002">(Assigned &amp; Awaiting Consultation)</tspan></text>
+</g>
+<g class="node" data-id="ST_INTAKE" data-label="State: Intake Sent
+(Questionnaire / Diet Plan Delivered)" data-shape="rectangle">
+  <rect x="100.3597916666667" y="1751.1679999999997" width="251.65299999999996" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="226.18629166666668" y="1778.0679999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="226.18629166666668" dy="-3.9000000000000012">State: Intake Sent</tspan><tspan x="226.18629166666668" dy="16.900000000000002">(Questionnaire / Diet Plan Delivered)</tspan></text>
+</g>
+<g class="node" data-id="ST_FOLLOWUP" data-label="State: Under Follow-up
+(Active Weekly Reviews)" data-shape="rectangle">
+  <rect x="110.20791666666665" y="2091.368" width="184.96299999999997" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="202.68941666666663" y="2118.268" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="202.68941666666663" dy="-3.9000000000000012">State: Under Follow-up</tspan><tspan x="202.68941666666663" dy="16.900000000000002">(Active Weekly Reviews)</tspan></text>
+</g>
+<g class="node" data-id="ST_GRAD" data-label="State: Graduated
+(Target Weight / Health Goal Met)" data-shape="rectangle">
+  <rect x="88.34841666666665" y="2261.468" width="228.68199999999996" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="202.68941666666663" y="2288.368" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="202.68941666666663" dy="-3.9000000000000012">State: Graduated</tspan><tspan x="202.68941666666663" dy="16.900000000000002">(Target Weight / Health Goal Met)</tspan></text>
+</g>
+<g class="node" data-id="ST_PAUSE" data-label="State: Paused
+(Temporary Hold)" data-shape="rectangle">
+  <rect x="69.5375" y="1915.868" width="144.949" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="142.012" y="1942.768" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="142.012" dy="-3.9000000000000012">State: Paused</tspan><tspan x="142.012" dy="16.900000000000002">(Temporary Hold)</tspan></text>
+</g>
+</svg>
