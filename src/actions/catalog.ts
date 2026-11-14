@@ -22,6 +22,7 @@ import {
   syncPackageToERPNextItem,
 } from '@/modules/catalog/infrastructure/erpnext-catalog.gateway';
 import { getCompositePackagesFromCache } from '@/modules/catalog/infrastructure/redis-catalog.repo';
+import { addClinicDays, getClinicToday } from '@/lib/timezone';
 import { z } from 'zod';
 
 const REDIS_KEY_SERVICES = 'clinic:catalog:services';
@@ -212,10 +213,8 @@ export async function createPatientPackageEntitlementAction(
       initialQuotas[item.service_id] = (initialQuotas[item.service_id] || 0) + item.quantity;
     }
 
-    const now = new Date();
-    const expiresAt = new Date(now.getTime() + pkg.validity_days * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .split('T')[0];
+    const purchasedAt = getClinicToday();
+    const expiresAt = addClinicDays(pkg.validity_days, purchasedAt);
 
     const entitlementId = `ent-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
 
@@ -224,7 +223,7 @@ export async function createPatientPackageEntitlementAction(
       patient_id: patientId,
       package_id: pkg.id,
       package_name: pkg.package_name,
-      purchased_at: now.toISOString().split('T')[0],
+      purchased_at: purchasedAt,
       expires_at: expiresAt,
       initial_quotas: initialQuotas,
       remaining_quotas: initialQuotas,

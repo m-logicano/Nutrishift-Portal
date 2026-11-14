@@ -19,6 +19,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { formatDateDDMMYYYY } from '@/lib/timezone';
 import {
   Table,
   TableHeader,
@@ -205,7 +206,7 @@ export function SalesInvoicesTable({
 
                       {/* Posting Date */}
                       <TableCell className="py-3.5 text-slate-600 font-mono text-[11px]">
-                        {inv.posting_date}
+                        {formatDateDDMMYYYY(inv.posting_date)}
                       </TableCell>
 
                       {/* Grand Total */}

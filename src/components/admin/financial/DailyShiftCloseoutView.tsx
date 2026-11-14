@@ -19,6 +19,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { formatDateDDMMYYYY } from '@/lib/timezone';
 import {
   Table,
   TableHeader,
@@ -191,7 +192,7 @@ export function DailyShiftCloseoutView({
           </div>
           <div className="flex items-center gap-2 text-xs font-mono text-slate-500">
             <Calendar className="w-3.5 h-3.5 text-slate-400" />
-            <span>تاريخ الوردية: {summary.date}</span>
+            <span>تاريخ الوردية: {formatDateDDMMYYYY(summary.date)}</span>
           </div>
         </CardHeader>
 

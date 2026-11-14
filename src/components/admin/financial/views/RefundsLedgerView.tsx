@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { formatDateDDMMYYYY } from '@/lib/timezone';
 import { getRefundCreditNotesAction } from '@/actions/financial';
 import type { RefundCreditNoteRecord } from '@/modules/admin/financial-refunds';
 
@@ -217,7 +218,7 @@ export function RefundsLedgerView({
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-slate-500">
-                          {record.posting_date}
+                          {formatDateDDMMYYYY(record.posting_date)}
                         </td>
                         <td className="py-3.5 px-4 text-slate-600 max-w-xs truncate" title={record.remarks || undefined}>
                           {record.remarks || 'استرداد قيمة خدمة/جلسة'}

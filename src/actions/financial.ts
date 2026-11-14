@@ -15,6 +15,7 @@ import type {
   RefundsLedgerFilters,
 } from '@/modules/admin/financial-types';
 import { erpnext } from '@/lib/erpnext/client';
+import { getClinicToday } from '@/lib/timezone';
 import { companyAccountingGateway } from '@/modules/billing/infrastructure/company-accounting.gateway';
 import { resolveModeOfPayment } from '@/modules/billing/service';
 import { getPatientProfile } from '@/lib/erpnext/services';
@@ -120,7 +121,8 @@ export async function invoiceUnbilledAppointmentAction(appointmentId: string): P
     // 1. Fetch appointment from ERPNext
     const apptDoc = await erpnext.get<Record<string, unknown>>(
       `/api/resource/Patient Appointment/${encodeURIComponent(appointmentId)}`,
-      z.record(z.string(), z.unknown())
+      z.record(z.string(), z.unknown()),
+      { revalidate: 0 }
     );
 
     if (apptDoc.ref_sales_invoice || apptDoc.invoiced === 1) {
@@ -146,12 +148,27 @@ export async function invoiceUnbilledAppointmentAction(appointmentId: string): P
       // fallback
     }
 
-    const postingDate = String(apptDoc.appointment_date || new Date().toISOString().split('T')[0]);
-    const grossFee = Number(apptDoc.custom_fee_gross ?? apptDoc.paid_amount ?? 200);
+    const postingDate = String(apptDoc.appointment_date || getClinicToday());
+    const grossFee = Number(apptDoc.custom_fee_gross ?? apptDoc.paid_amount);
+    if (!Number.isFinite(grossFee) || grossFee <= 0) {
+      throw new Error(
+        `[Sales Invoice] Cannot generate invoice for appointment ${appointmentId}: gross fee is missing or non-positive (${apptDoc.custom_fee_gross}).`
+      );
+    }
     const discountAmount = Number(apptDoc.custom_discount_amount ?? 0);
     const netFee = Number(apptDoc.custom_net_amount ?? (grossFee - discountAmount));
+    if (!Number.isFinite(netFee) || netFee <= 0) {
+      throw new Error(
+        `[Sales Invoice] Cannot generate invoice for appointment ${appointmentId}: net fee is non-positive (${netFee}).`
+      );
+    }
     const paidAmount = Number(apptDoc.paid_amount ?? 0);
-    const billingItem = apptDoc.billing_item ? String(apptDoc.billing_item) : undefined;
+    const billingItem = apptDoc.billing_item ? String(apptDoc.billing_item).trim() : null;
+    if (!billingItem) {
+      throw new Error(
+        `[Sales Invoice] Cannot generate invoice for appointment ${appointmentId}: appointment has no billing_item master code.`
+      );
+    }
 
     const incomeAccount = companyAccountingGateway.resolveIncomeAccount(
       billingItem,
@@ -167,18 +184,19 @@ export async function invoiceUnbilledAppointmentAction(appointmentId: string): P
         cost_center: companyProfile.defaultCostCenter,
         customer: customerId,
         patient: patientName,
+        set_posting_time: 1,
         posting_date: postingDate,
         due_date: postingDate,
         currency: companyProfile.defaultCurrency,
         items: [
           {
             item_code: billingItem,
-            item_name: billingItem || 'كشف استشاري',
+            item_name: billingItem,
             income_account: incomeAccount,
             cost_center: companyProfile.defaultCostCenter,
             qty: 1,
-            rate: netFee > 0 ? netFee : 200,
-            amount: netFee > 0 ? netFee : 200,
+            rate: netFee,
+            amount: netFee,
           },
         ],
         docstatus: 1,
@@ -214,6 +232,8 @@ export async function invoiceUnbilledAppointmentAction(appointmentId: string): P
           paid_to_account_currency: companyProfile.defaultCurrency,
           paid_from_account_currency: companyProfile.defaultCurrency,
           mode_of_payment: resolveModeOfPayment(paymentMode),
+          set_posting_time: 1,
+          posting_date: postingDate,
           reference_no: `INV-${salesInvoiceName}`,
           reference_date: postingDate,
           docstatus: 1,
@@ -221,7 +241,7 @@ export async function invoiceUnbilledAppointmentAction(appointmentId: string): P
             {
               reference_doctype: 'Sales Invoice',
               reference_name: salesInvoiceName,
-              total_amount: netFee > 0 ? netFee : 200,
+              total_amount: netFee,
               allocated_amount: paidAmount,
             },
           ],

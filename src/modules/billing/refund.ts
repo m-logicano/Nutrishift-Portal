@@ -1,6 +1,7 @@
 import 'server-only';
 import { z } from 'zod';
 import { erpnext } from '@/lib/erpnext/client';
+import { getClinicToday } from '@/lib/timezone';
 import { acquireIdempotencyLock } from '@/lib/redis/idempotency';
 import { revalidateTag } from 'next/cache';
 
@@ -95,7 +96,8 @@ export async function issueRefund(req: RefundRequest): Promise<RefundResult> {
     is_return: 1,
     return_against: originalInvoice.name,
     customer: originalInvoice.customer,
-    posting_date: new Date().toISOString().split('T')[0],
+    set_posting_time: 1,
+    posting_date: getClinicToday(),
     currency: originalInvoice.currency,
     items: returnItems.length > 0 ? returnItems : undefined,
     remarks: `Refund issued for ${originalInvoice.name}. Reason: ${reason}. Requested by: ${requestedBy}. Ref: ${idempotencyKey}`,

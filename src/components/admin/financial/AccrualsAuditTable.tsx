@@ -5,6 +5,7 @@ import { FileSpreadsheet, RotateCcw } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import type { AccrualLineItem } from '@/modules/admin/domain/accruals/accrual-types';
+import { formatDateDDMMYYYY } from '@/lib/timezone';
 
 interface Props {
   lineItems: AccrualLineItem[];
@@ -71,7 +72,7 @@ export function AccrualsAuditTable({ lineItems, currency = 'EGP', isLoading }: P
               {lineItems.map((item) => (
                 <tr key={item.id} className="hover:bg-slate-50/60 transition-colors">
                   <td className="py-3 px-4 font-mono text-slate-500 text-[11px] whitespace-nowrap">
-                    {item.postingDate}
+                    {formatDateDDMMYYYY(item.postingDate)}
                   </td>
                   <td className="py-3 px-3 font-mono font-medium text-slate-800 text-[11px]">
                     {item.invoiceId}

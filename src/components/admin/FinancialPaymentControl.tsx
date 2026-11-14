@@ -23,6 +23,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { ServiceBadge } from '@/components/ui/service-badge';
 import { cn } from '@/lib/utils';
 import type {
   AppointmentFinancialSnapshot,
@@ -31,6 +32,9 @@ import type {
 } from '@/modules/billing/types';
 import { collectAppointmentPaymentAction } from '@/actions/admin';
 import { APPOINTMENTS_COPY } from '@/copy/appointments';
+import { SYSTEM_INSURANCE_PAYORS } from '@/lib/insurance/system-insurances';
+import { useSafeLocale } from '@/lib/i18n/LocaleContext';
+import { isArabicLocale } from '@/lib/formatters/time';
 
 export interface FinancialPaymentControlProps {
   mode: 'creation' | 'collection';
@@ -54,6 +58,24 @@ export interface PaymentPresetOption {
   label: string;
   fraction: number;
   calculateAmount: (netAmount: number) => number;
+}
+
+export function resolveCollectionModalHeaderStatus(params: {
+  netAmount: number;
+  previouslyPaid: number;
+  persistedStatus?: FinancialPaymentStatus;
+  persistedPaymentMode?: PaymentMode;
+}): FinancialPaymentStatus {
+  const { netAmount, previouslyPaid, persistedStatus, persistedPaymentMode } = params;
+  if (netAmount <= 0 || persistedStatus === 'Free') return 'Free';
+  if (previouslyPaid >= netAmount || persistedStatus === 'Paid') return 'Paid';
+  if (persistedStatus === 'Insurance' || persistedPaymentMode === 'Insurance') {
+    return 'Insurance';
+  }
+  if (previouslyPaid > 0 || persistedStatus === 'Partially Paid') {
+    return 'Partially Paid';
+  }
+  return 'Unpaid';
 }
 
 export const PAYMENT_PRESET_OPTIONS: readonly PaymentPresetOption[] = [
@@ -161,7 +183,11 @@ export function FinancialPaymentControl({
   onCancel,
   compact = false,
 }: FinancialPaymentControlProps) {
-  const copy = APPOINTMENTS_COPY.ar.feeCollectionModal;
+  const { locale } = useSafeLocale();
+  const isAr = isArabicLocale(locale);
+  const appCopy = isAr ? APPOINTMENTS_COPY.ar : APPOINTMENTS_COPY.en;
+  const copy = appCopy.feeCollectionModal;
+  const pcCopy = appCopy.paymentControl;
   const [isPending, startTransition] = useTransition();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -381,10 +407,16 @@ export function FinancialPaymentControl({
         if (res.success && res.receipt) {
           onPaymentSuccess?.(res.receipt);
         } else {
-          setErrorMsg(res.error || 'تعذر تسجيل عملية التحصيل.');
+          setErrorMsg(res.error || (isAr ? 'تعذر تسجيل عملية التحصيل.' : 'Failed to record fee collection.'));
         }
       } catch (err) {
-        setErrorMsg(err instanceof Error ? err.message : 'حدث خطأ غير متوقع أثناء معالجة السداد.');
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : isAr
+            ? 'حدث خطأ غير متوقع أثناء معالجة السداد.'
+            : 'An unexpected error occurred while processing payment.'
+        );
       }
     });
   };
@@ -392,11 +424,17 @@ export function FinancialPaymentControl({
   const previouslyPaid = initialSnapshot?.paidAmount || 0;
   const remainingDue = Math.max(0, netAmount - previouslyPaid);
   const projectedRemaining = Math.max(0, remainingDue - (customPaidAmount || 0));
+  const collectionCurrentStatus = resolveCollectionModalHeaderStatus({
+    netAmount,
+    previouslyPaid,
+    persistedStatus: initialSnapshot?.paymentStatus,
+    persistedPaymentMode: initialSnapshot?.paymentMode,
+  });
 
   // Dedicated modern modal view for fee collection
   if (mode === 'collection') {
     return (
-      <div className="flex flex-col h-full w-full bg-white text-slate-900" dir="rtl">
+      <div className="flex flex-col h-full w-full bg-white text-slate-900" dir={isAr ? 'rtl' : 'ltr'}>
         {/* Header: Patient summary, status badge & close */}
         <div className="flex items-center justify-between px-6 py-4.5 border-b border-slate-100 bg-gradient-to-r from-emerald-50/70 via-slate-50/50 to-white shrink-0">
           <div className="flex items-center gap-3.5 min-w-0">
@@ -414,10 +452,14 @@ export function FinancialPaymentControl({
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-500 font-medium mt-1 truncate">
-                {serviceName || copy.subtitle}
-                {practitionerName ? ` • د. ${practitionerName}` : ''}
-              </p>
+              <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                <ServiceBadge serviceCode={serviceName} fallbackType={serviceName} />
+                {practitionerName && (
+                  <span className="text-xs text-slate-500 font-medium">
+                    {isAr ? `• د. ${practitionerName}` : `• Dr. ${practitionerName}`}
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 
@@ -426,18 +468,18 @@ export function FinancialPaymentControl({
               variant="outline"
               className={cn(
                 'font-mono text-xs font-bold px-3 py-1 shadow-2xs',
-                calculatedStatus === 'Paid' && 'border-emerald-500 bg-emerald-50 text-emerald-800',
-                calculatedStatus === 'Partially Paid' && 'border-blue-500 bg-blue-50 text-blue-800',
-                calculatedStatus === 'Unpaid' && 'border-amber-500 bg-amber-50 text-amber-800',
-                calculatedStatus === 'Insurance' && 'border-indigo-500 bg-indigo-50 text-indigo-800',
-                calculatedStatus === 'Free' && 'border-purple-500 bg-purple-50 text-purple-800'
+                collectionCurrentStatus === 'Paid' && 'border-emerald-500 bg-emerald-50 text-emerald-800',
+                collectionCurrentStatus === 'Partially Paid' && 'border-blue-500 bg-blue-50 text-blue-800',
+                collectionCurrentStatus === 'Unpaid' && 'border-amber-500 bg-amber-50 text-amber-800',
+                collectionCurrentStatus === 'Insurance' && 'border-indigo-500 bg-indigo-50 text-indigo-800',
+                collectionCurrentStatus === 'Free' && 'border-purple-500 bg-purple-50 text-purple-800'
               )}
             >
-              {calculatedStatus === 'Paid' && 'مدفوع بالكامل'}
-              {calculatedStatus === 'Partially Paid' && 'مدفوع جزئياً'}
-              {calculatedStatus === 'Unpaid' && 'مستحق السداد'}
-              {calculatedStatus === 'Insurance' && 'تأمين طبي'}
-              {calculatedStatus === 'Free' && 'مجاني'}
+              {collectionCurrentStatus === 'Paid' && pcCopy.ledger.statuses.paid}
+              {collectionCurrentStatus === 'Partially Paid' && pcCopy.ledger.statuses.partiallyPaid}
+              {collectionCurrentStatus === 'Unpaid' && pcCopy.ledger.statuses.unpaid}
+              {collectionCurrentStatus === 'Insurance' && pcCopy.ledger.statuses.insurance}
+              {collectionCurrentStatus === 'Free' && pcCopy.ledger.statuses.free}
             </Badge>
 
             {onCancel && (
@@ -469,7 +511,7 @@ export function FinancialPaymentControl({
             <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-center flex flex-col justify-center">
               <span className="block text-[11px] font-medium text-slate-500 mb-1">{copy.totalCostLabel}</span>
               <span className="font-mono text-base sm:text-lg font-bold text-slate-800">
-                {netAmount} <span className="text-[11px] font-sans font-normal text-slate-400">ج.م</span>
+                {netAmount} <span className="text-[11px] font-sans font-normal text-slate-400">{pcCopy.amountSection.currency}</span>
               </span>
             </div>
 
@@ -477,7 +519,7 @@ export function FinancialPaymentControl({
             <div className="p-3 sm:p-3.5 rounded-2xl bg-blue-50/60 border border-blue-200/70 text-center flex flex-col justify-center">
               <span className="block text-[11px] font-semibold text-blue-700 mb-1">{copy.alreadyPaidLabel}</span>
               <span className="font-mono text-base sm:text-lg font-bold text-blue-900">
-                {previouslyPaid} <span className="text-[11px] font-sans font-normal text-blue-500">ج.م</span>
+                {previouslyPaid} <span className="text-[11px] font-sans font-normal text-blue-500">{pcCopy.amountSection.currency}</span>
               </span>
             </div>
 
@@ -504,7 +546,7 @@ export function FinancialPaymentControl({
                   remainingDue > 0 ? 'text-amber-900' : 'text-emerald-900'
                 )}
               >
-                {remainingDue} <span className="text-xs font-sans font-bold">ج.م</span>
+                {remainingDue} <span className="text-xs font-sans font-bold">{pcCopy.amountSection.currency}</span>
               </span>
             </div>
           </div>
@@ -513,24 +555,28 @@ export function FinancialPaymentControl({
           <div className="space-y-2.5">
             <label className="text-xs font-bold text-slate-800 flex items-center justify-between">
               <span>{copy.paymentMethodLabel}</span>
-              <span className="text-[11px] font-normal text-slate-400">اختر وسيلة الاستلام</span>
+              <span className="text-[11px] font-normal text-slate-400">
+                {isAr ? 'اختر وسيلة الاستلام' : 'Choose payment method'}
+              </span>
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {PAYMENT_MODES.map((item) => {
                 const Icon = item.icon;
                 const isSelected = paymentMode === item.id;
+                const modeLabel = pcCopy.modes[item.id as keyof typeof pcCopy.modes] || item.label;
                 return (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => setPaymentMode(item.id)}
                     className={cn(
-                      'relative flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl border text-xs font-bold transition-all cursor-pointer text-right',
+                      'relative flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl border text-xs font-bold transition-all cursor-pointer',
+                      isAr ? 'text-right' : 'text-left',
                       isSelected
                         ? cn(item.activeColor, 'ring-2 ring-emerald-600 shadow-xs')
                         : 'bg-white border-slate-200/90 hover:border-slate-300 text-slate-700 hover:bg-slate-50/60'
                     )}
-                    aria-label={item.label}
+                    aria-label={modeLabel}
                   >
                     <div
                       className={cn(
@@ -540,7 +586,7 @@ export function FinancialPaymentControl({
                     >
                       <Icon className="w-3.5 h-3.5" />
                     </div>
-                    <span className="truncate flex-1">{item.label}</span>
+                    <span className="truncate flex-1">{modeLabel}</span>
                     {isSelected && (
                       <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                     )}
@@ -555,35 +601,47 @@ export function FinancialPaymentControl({
             <div className="bg-indigo-50/60 p-4 rounded-2xl border border-indigo-200/80 space-y-3">
               <span className="text-xs font-bold text-indigo-950 flex items-center gap-1.5">
                 <ShieldCheck className="h-4 w-4 text-indigo-700" />
-                بيانات التغطية والمطالبة التأمينية:
+                {pcCopy.insuranceSection.title}
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div>
-                  <label className="text-[11px] font-semibold text-slate-600 block mb-1">شركة التأمين</label>
+                  <label className="text-[11px] font-semibold text-slate-600 block mb-1">
+                    {pcCopy.insuranceSection.companyLabel}
+                  </label>
                   <Input
+                    list="system-insurance-payors-list"
                     value={insuranceCompany}
                     onChange={(e) => setInsuranceCompany(e.target.value)}
-                    placeholder="مثال: بوبا، أكسيا، ميدنت"
+                    placeholder={pcCopy.insuranceSection.companyPlaceholder}
                     className="h-9 text-xs bg-white rounded-xl border-slate-200"
                   />
+                  <datalist id="system-insurance-payors-list">
+                    {SYSTEM_INSURANCE_PAYORS.map((p) => (
+                      <option key={p.id} value={p.name} />
+                    ))}
+                  </datalist>
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-slate-600 block mb-1">رقم البوليصة / الكارت</label>
+                  <label className="text-[11px] font-semibold text-slate-600 block mb-1">
+                    {pcCopy.insuranceSection.policyLabel}
+                  </label>
                   <Input
                     value={insurancePolicyNo}
                     onChange={(e) => setInsurancePolicyNo(e.target.value)}
-                    placeholder="رقم الكارت"
+                    placeholder={pcCopy.insuranceSection.policyPlaceholder}
                     className="h-9 text-xs bg-white rounded-xl border-slate-200"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold text-slate-600 block mb-1">نسبة التحمل (كوباي ج.م)</label>
+                  <label className="text-[11px] font-semibold text-slate-600 block mb-1">
+                    {pcCopy.insuranceSection.copayLabel}
+                  </label>
                   <Input
                     type="number"
                     min={0}
                     value={copayAmount || ''}
                     onChange={(e) => setCopayAmount(Number(e.target.value) || 0)}
-                    placeholder="المبلغ المسدد نقداً"
+                    placeholder={pcCopy.insuranceSection.copayPlaceholder}
                     className="h-9 text-xs bg-white rounded-xl border-slate-200 font-mono"
                   />
                 </div>
@@ -609,7 +667,7 @@ export function FinancialPaymentControl({
                 )}
               >
                 {projectedRemaining === 0
-                  ? copy.projectedBalanceNone
+                  ? copy.projectedBalanceAfterConfirm
                   : copy.projectedBalanceRemaining(projectedRemaining)}
               </span>
             </div>
@@ -670,7 +728,15 @@ export function FinancialPaymentControl({
             </div>
 
             {/* Stepper + Big Numeric Display */}
-            <div className="flex items-center bg-white border border-slate-300 rounded-2xl p-1 shadow-xs" dir="ltr">
+            <div
+              className={cn(
+                'flex items-center rounded-2xl p-1 shadow-xs transition-colors border',
+                customPaidAmount > 0
+                  ? 'bg-orange-50/20 border-orange-400 ring-1 ring-orange-400/25'
+                  : 'bg-white border-orange-300 hover:border-orange-400'
+              )}
+              dir="ltr"
+            >
               <Button
                 type="button"
                 variant="ghost"
@@ -681,7 +747,8 @@ export function FinancialPaymentControl({
                   setCustomPaidAmount((prev) => Math.max(0, prev - 50));
                 }}
                 disabled={customPaidAmount <= 0}
-                title="إنقاص 50 ج.م"
+                title={pcCopy.amountSection.stepper.decreaseTitle(50)}
+                aria-label={pcCopy.amountSection.stepper.decreaseAria(50)}
               >
                 <Minus className="h-4 w-4" />
               </Button>
@@ -699,9 +766,10 @@ export function FinancialPaymentControl({
                     setCustomPaidAmount(isNaN(val) ? 0 : Math.max(0, val));
                   }}
                   className="h-10 font-mono text-center text-lg sm:text-xl font-black bg-transparent text-slate-900 border-0 focus-visible:ring-0 shadow-none pr-8 pl-2"
+                  aria-label={copy.amountToCollectLabel}
                 />
-                <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 font-sans pointer-events-none select-none">
-                  ج.م
+                <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs font-bold text-orange-600/80 font-sans pointer-events-none select-none">
+                  {pcCopy.amountSection.currency}
                 </span>
               </div>
 
@@ -718,7 +786,8 @@ export function FinancialPaymentControl({
                   });
                 }}
                 disabled={remainingDue > 0 && customPaidAmount >= remainingDue}
-                title="زيادة 50 ج.م"
+                title={pcCopy.amountSection.stepper.increaseTitle(50)}
+                aria-label={pcCopy.amountSection.stepper.increaseAria(50)}
               >
                 <Plus className="h-4 w-4" />
               </Button>
@@ -733,7 +802,7 @@ export function FinancialPaymentControl({
                 <span>{copy.referenceLabel}</span>
               </label>
               <span className="text-[10px] text-slate-400 font-medium bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200/60">
-                اختياري
+                {pcCopy.referenceSection.optionalBadge}
               </span>
             </div>
             <Input
@@ -790,7 +859,7 @@ export function FinancialPaymentControl({
         'rounded-xl border border-border/80 bg-card p-4 text-card-foreground shadow-xs transition-all',
         compact ? 'p-3 space-y-3' : 'space-y-4'
       )}
-      dir="rtl"
+      dir={isAr ? 'rtl' : 'ltr'}
     >
       {/* Header section with Fee & Status badges */}
       <div className="flex items-center justify-between p-3.5 rounded-xl bg-gradient-to-r from-emerald-50 via-teal-50/70 to-emerald-100/70 border border-emerald-300/80 shadow-2xs">
@@ -800,11 +869,11 @@ export function FinancialPaymentControl({
           </div>
           <div>
             <h4 className="text-sm sm:text-base font-extrabold text-emerald-950">
-              المعاملات المالية و التحصيل
+              {pcCopy.ledger.title}
             </h4>
             {patientName && (
               <p className="text-xs text-emerald-800 font-medium mt-0.5">
-                المريض: {patientName}
+                {pcCopy.ledger.patientPrefix(patientName)}
               </p>
             )}
           </div>
@@ -822,11 +891,11 @@ export function FinancialPaymentControl({
               calculatedStatus === 'Free' && 'border-purple-500 bg-white text-purple-800'
             )}
           >
-            {calculatedStatus === 'Paid' && 'مدفوع بالكامل'}
-            {calculatedStatus === 'Partially Paid' && 'مدفوع جزئياً'}
-            {calculatedStatus === 'Unpaid' && 'غير مدفوع (مستحق)'}
-            {calculatedStatus === 'Insurance' && 'تأمين طبي'}
-            {calculatedStatus === 'Free' && 'مجاني (إعادة)'}
+            {calculatedStatus === 'Paid' && pcCopy.ledger.statuses.paid}
+            {calculatedStatus === 'Partially Paid' && pcCopy.ledger.statuses.partiallyPaid}
+            {calculatedStatus === 'Unpaid' && pcCopy.ledger.statuses.unpaid}
+            {calculatedStatus === 'Insurance' && pcCopy.ledger.statuses.insurance}
+            {calculatedStatus === 'Free' && pcCopy.ledger.statuses.free}
           </Badge>
         </div>
       </div>
@@ -841,31 +910,35 @@ export function FinancialPaymentControl({
       {/* Pricing & Discount Controls */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 bg-muted/30 p-3 rounded-lg border border-border/50 text-center">
         <div>
-          <span className="block text-xs text-muted-foreground mb-0.5">الرسوم الإجمالية</span>
-          <span className="font-mono text-base font-bold text-foreground">{gross} ج.م</span>
-        </div>
-
-        <div>
-          <span className="block text-xs text-muted-foreground mb-0.5">الخصم المطبق</span>
-          <span className="font-mono text-base font-semibold text-rose-600">
-            {discountAmount > 0 ? `-${discountAmount}` : '0'} ج.م
+          <span className="block text-xs text-muted-foreground mb-0.5">{pcCopy.ledger.grossLabel}</span>
+          <span className="font-mono text-base font-bold text-foreground">
+            {gross} {pcCopy.amountSection.currency}
           </span>
         </div>
 
         <div>
-          <span className="block text-xs text-muted-foreground mb-0.5">المبلغ الصافي</span>
-          <span className="font-mono text-base font-bold text-emerald-700">{netAmount} ج.م</span>
+          <span className="block text-xs text-muted-foreground mb-0.5">{pcCopy.ledger.discountLabel}</span>
+          <span className="font-mono text-base font-semibold text-rose-600">
+            {discountAmount > 0 ? `-${discountAmount}` : '0'} {pcCopy.amountSection.currency}
+          </span>
         </div>
 
         <div>
-          <span className="block text-xs text-muted-foreground mb-0.5">المتبقي المطلوب</span>
+          <span className="block text-xs text-muted-foreground mb-0.5">{pcCopy.ledger.netLabel}</span>
+          <span className="font-mono text-base font-bold text-emerald-700">
+            {netAmount} {pcCopy.amountSection.currency}
+          </span>
+        </div>
+
+        <div>
+          <span className="block text-xs text-muted-foreground mb-0.5">{pcCopy.ledger.remainingLabel}</span>
           <span
             className={cn(
               'font-mono text-base font-bold',
               remainingBalance > 0 ? 'text-amber-700' : 'text-muted-foreground'
             )}
           >
-            {remainingBalance} ج.م
+            {remainingBalance} {pcCopy.amountSection.currency}
           </span>
         </div>
       </div>
@@ -877,11 +950,11 @@ export function FinancialPaymentControl({
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                 <Percent className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>تطبيق خصم أو منحة:</span>
+                <span>{pcCopy.ledger.discountTitle}</span>
               </label>
               {discountAmount > 0 && (
                 <span className="text-[11px] font-bold font-mono text-rose-700 bg-rose-50 px-2.5 py-0.5 rounded-full border border-rose-200 shadow-2xs">
-                  وفر للمريض: -{discountAmount} ج.م
+                  {pcCopy.ledger.savedPatient(discountAmount)}
                 </span>
               )}
             </div>
@@ -901,7 +974,7 @@ export function FinancialPaymentControl({
                     : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
                 )}
               >
-                <span>بدون خصم</span>
+                <span>{pcCopy.ledger.discountNone}</span>
               </button>
               <button
                 type="button"
@@ -914,7 +987,7 @@ export function FinancialPaymentControl({
                 )}
               >
                 <Percent className="h-3.5 w-3.5" />
-                <span>نسبة مئوية %</span>
+                <span>{pcCopy.ledger.discountPercent}</span>
               </button>
               <button
                 type="button"
@@ -927,7 +1000,7 @@ export function FinancialPaymentControl({
                 )}
               >
                 <Coins className="h-3.5 w-3.5" />
-                <span>مبلغ ثابت</span>
+                <span>{pcCopy.ledger.discountFixed}</span>
               </button>
             </div>
 
@@ -941,12 +1014,23 @@ export function FinancialPaymentControl({
                     max={discountType === 'percent' ? 100 : gross}
                     value={discountValue || ''}
                     onChange={(e) => setDiscountValue(Number(e.target.value) || 0)}
-                    placeholder={discountType === 'percent' ? 'مثال: 10' : 'مثال: 50'}
-                    className="h-9 text-xs font-mono font-bold bg-white text-slate-900 border-slate-300 rounded-lg shadow-2xs pr-8 pl-3 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-500"
-                    aria-label="قيمة الخصم"
+                    placeholder={discountType === 'percent' ? (isAr ? 'مثال: 10' : 'e.g. 10') : (isAr ? 'مثال: 50' : 'e.g. 50')}
+                    className={cn(
+                      'h-9 text-xs font-mono font-bold rounded-lg shadow-2xs pr-8 pl-3 transition-all',
+                      'focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/30',
+                      discountValue > 0
+                        ? 'border-emerald-600 ring-1 ring-emerald-500/30 bg-emerald-50/30 text-emerald-950'
+                        : 'border-emerald-400/90 ring-1 ring-emerald-400/20 bg-white text-slate-900 hover:border-emerald-500'
+                    )}
+                    aria-label={pcCopy.ledger.discountAriaLabel}
                   />
-                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500 font-sans pointer-events-none select-none">
-                    {discountType === 'percent' ? '%' : 'ج.م'}
+                  <span
+                    className={cn(
+                      'absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold font-sans pointer-events-none select-none transition-colors',
+                      discountValue > 0 ? 'text-emerald-700' : 'text-emerald-600/70'
+                    )}
+                  >
+                    {discountType === 'percent' ? '%' : pcCopy.amountSection.currency}
                   </span>
                 </div>
 
@@ -965,7 +1049,7 @@ export function FinancialPaymentControl({
                             : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100 hover:border-slate-300'
                         )}
                       >
-                        {pct === 100 ? '100% (منحة مجانية)' : `${pct}%`}
+                        {pct === 100 ? pcCopy.ledger.discountFullGrant : `${pct}%`}
                       </button>
                     ))}
                   </div>
@@ -979,7 +1063,7 @@ export function FinancialPaymentControl({
       {/* Creation Mode: Payment Timing Decision */}
       {mode === 'creation' && (
         <div className="border-t border-slate-200/80 pt-4 pb-1">
-          <label className="text-xs font-bold text-slate-800 block pb-3">توقيت التحصيل وحالة السداد:</label>
+          <label className="text-xs font-bold text-slate-800 block pb-3">{pcCopy.timingLabel}</label>
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             <button
               type="button"
@@ -996,7 +1080,7 @@ export function FinancialPaymentControl({
               )}
             >
               <Coins className="h-4 w-4 text-emerald-600" />
-              <span>سداد فوري الآن</span>
+              <span>{pcCopy.timingOptions.immediate.title}</span>
             </button>
 
             <button
@@ -1013,7 +1097,7 @@ export function FinancialPaymentControl({
               )}
             >
               <Receipt className="h-4 w-4 text-amber-600" />
-              <span>تحصيل لاحقاً (مكتب)</span>
+              <span>{pcCopy.timingOptions.later.title}</span>
             </button>
 
             <button
@@ -1031,7 +1115,7 @@ export function FinancialPaymentControl({
               )}
             >
               <ShieldCheck className="h-4 w-4 text-indigo-600" />
-              <span>تأمين صحي</span>
+              <span>{pcCopy.timingOptions.insurance.title}</span>
             </button>
 
             <button
@@ -1048,7 +1132,7 @@ export function FinancialPaymentControl({
               )}
             >
               <Gift className="h-4 w-4 text-purple-600" />
-              <span>مجاني (إعادة كشف)</span>
+              <span>{pcCopy.timingOptions.free.title}</span>
             </button>
           </div>
         </div>
@@ -1057,11 +1141,12 @@ export function FinancialPaymentControl({
       {/* Payment Mode Selector (when paying immediately) */}
       {(paymentOption === 'immediate' || paymentOption === 'insurance') && (
         <div className="border-t border-slate-200/80 pt-4 pb-1">
-          <label className="text-xs font-bold text-slate-800 block pb-3">طريقة الدفع:</label>
+          <label className="text-xs font-bold text-slate-800 block pb-3">{pcCopy.modesLabel}</label>
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
             {PAYMENT_MODES.map((item) => {
               const Icon = item.icon;
               const isSelected = paymentMode === item.id;
+              const modeLabel = pcCopy.modes[item.id as keyof typeof pcCopy.modes] || item.label;
               return (
                 <button
                   key={item.id}
@@ -1073,10 +1158,10 @@ export function FinancialPaymentControl({
                       ? cn(item.color, 'ring-1 ring-primary')
                       : 'border-border/70 hover:bg-muted/50 text-foreground'
                   )}
-                  aria-label={item.label}
+                  aria-label={modeLabel}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{item.label}</span>
+                  <span className="truncate">{modeLabel}</span>
                 </button>
               );
             })}
@@ -1087,35 +1172,47 @@ export function FinancialPaymentControl({
             <div className="bg-indigo-50/50 p-3 rounded-lg border border-indigo-100 space-y-2 mt-2">
               <span className="text-xs font-semibold text-indigo-900 block flex items-center gap-1.5">
                 <ShieldCheck className="h-4 w-4 text-indigo-700" />
-                بيانات التغطية والمطالبة التأمينية:
+                {pcCopy.insuranceSection.title}
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div>
-                  <label className="text-xs text-muted-foreground block mb-1">شركة التأمين</label>
+                  <label className="text-xs text-muted-foreground block mb-1">
+                    {pcCopy.insuranceSection.companyLabel}
+                  </label>
                   <Input
+                    list="system-insurance-payors-list-compact"
                     value={insuranceCompany}
                     onChange={(e) => setInsuranceCompany(e.target.value)}
-                    placeholder="مثال: بوبا، أكسيا، ميدنت"
+                    placeholder={pcCopy.insuranceSection.companyPlaceholder}
                     className="h-8 text-xs bg-white"
                   />
+                  <datalist id="system-insurance-payors-list-compact">
+                    {SYSTEM_INSURANCE_PAYORS.map((p) => (
+                      <option key={p.id} value={p.name} />
+                    ))}
+                  </datalist>
                 </div>
                 <div>
-                  <label className="text-xs text-muted-foreground block mb-1">رقم البوليصة / الكارت</label>
+                  <label className="text-xs text-muted-foreground block mb-1">
+                    {pcCopy.insuranceSection.policyLabel}
+                  </label>
                   <Input
                     value={insurancePolicyNo}
                     onChange={(e) => setInsurancePolicyNo(e.target.value)}
-                    placeholder="رقم الكارت"
+                    placeholder={pcCopy.insuranceSection.policyPlaceholder}
                     className="h-8 text-xs bg-white"
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-muted-foreground block mb-1">نسبة التحمل (كوباي ج.م)</label>
+                  <label className="text-xs text-muted-foreground block mb-1">
+                    {pcCopy.insuranceSection.copayLabel}
+                  </label>
                   <Input
                     type="number"
                     min={0}
                     value={copayAmount || ''}
                     onChange={(e) => setCopayAmount(Number(e.target.value) || 0)}
-                    placeholder="المبلغ المسدد نقداً"
+                    placeholder={pcCopy.insuranceSection.copayPlaceholder}
                     className="h-8 text-xs bg-white font-mono"
                   />
                 </div>
@@ -1131,11 +1228,11 @@ export function FinancialPaymentControl({
                 <div className="flex items-center justify-between gap-2">
                   <label className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
                     <Banknote className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>المبلغ المدفوع الآن (ج.م)</span>
+                    <span>{pcCopy.amountSection.title}</span>
                   </label>
                   {netAmount > 0 && (
                     <span className="text-[11px] text-emerald-800 font-bold font-mono bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200/80 shrink-0">
-                      قيمة الخدمة: {netAmount} ج.م
+                      {pcCopy.amountSection.serviceFee(netAmount)}
                     </span>
                   )}
                 </div>
@@ -1147,20 +1244,20 @@ export function FinancialPaymentControl({
                       value={currentPresetValue}
                       onChange={(e) => handlePresetSelectChange(e.target.value)}
                       className="w-full h-10 pr-3 pl-8 text-xs font-bold rounded-xl bg-slate-50 hover:bg-white border border-slate-300 text-slate-800 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 cursor-pointer shadow-2xs appearance-none font-sans transition-all truncate"
-                      aria-label="تحديد نسبة السداد"
+                      aria-label={pcCopy.amountSection.presetAriaLabel}
                     >
-                      <option value="full">كامل المبلغ ({netAmount} ج.م)</option>
+                      <option value="full">{pcCopy.amountSection.presets.full(netAmount)}</option>
                       {netAmount > 0 && (
                         <>
-                          <option value="p75">75% ({Math.round(netAmount * 0.75)} ج.م)</option>
-                          <option value="p50">النصف ({Math.round(netAmount / 2)} ج.م)</option>
-                          <option value="p25">25% ({Math.round(netAmount * 0.25)} ج.م)</option>
+                          <option value="p75">{pcCopy.amountSection.presets.p75(Math.round(netAmount * 0.75))}</option>
+                          <option value="p50">{pcCopy.amountSection.presets.p50(Math.round(netAmount / 2))}</option>
+                          <option value="p25">{pcCopy.amountSection.presets.p25(Math.round(netAmount * 0.25))}</option>
                         </>
                       )}
-                      <option value="zero">تصفير (0 ج.م)</option>
+                      <option value="zero">{pcCopy.amountSection.presets.zero}</option>
                       {currentPresetValue === 'custom' && (
                         <option value="custom" disabled>
-                          مبلغ مخصص ({customPaidAmount} ج.م)
+                          {pcCopy.amountSection.presets.custom(customPaidAmount)}
                         </option>
                       )}
                     </select>
@@ -1168,7 +1265,16 @@ export function FinancialPaymentControl({
                   </div>
 
                   {/* Integrated Stepper */}
-                  <div className="flex items-center bg-slate-50 border border-slate-300 rounded-xl p-0.5 shadow-2xs shrink-0" dir="ltr">
+                  <div
+                    className={cn(
+                      'flex items-center rounded-xl p-0.5 shadow-2xs shrink-0 transition-colors border',
+                      'focus-within:border-orange-500 focus-within:ring-2 focus-within:ring-orange-500/30',
+                      customPaidAmount > 0
+                        ? 'bg-orange-50/30 border-orange-400 ring-1 ring-orange-400/30'
+                        : 'bg-slate-50 border-orange-300 hover:border-orange-400'
+                    )}
+                    dir="ltr"
+                  >
                     <Button
                       type="button"
                       variant="ghost"
@@ -1184,8 +1290,8 @@ export function FinancialPaymentControl({
                         });
                       }}
                       disabled={customPaidAmount <= 0}
-                      title="إنقاص 50 ج.م"
-                      aria-label="إنقاص المبلغ 50 ج.م"
+                      title={pcCopy.amountSection.stepper.decreaseTitle(50)}
+                      aria-label={pcCopy.amountSection.stepper.decreaseAria(50)}
                     >
                       <Minus className="h-3.5 w-3.5" />
                     </Button>
@@ -1203,11 +1309,19 @@ export function FinancialPaymentControl({
                           setCustomPaidAmount(isNaN(val) ? 0 : Math.max(0, val));
                         }}
                         placeholder="0"
-                        className="h-8 font-mono text-center text-xs font-black bg-white text-slate-900 border border-slate-200/80 rounded-md focus-visible:ring-1 focus-visible:ring-emerald-500 pr-6 pl-1 shadow-2xs"
-                        aria-label="المبلغ المدفوع"
+                        className={cn(
+                          'h-8 font-mono text-center text-xs font-black border-0 bg-transparent shadow-none focus:outline-none focus-visible:ring-0 pr-6 pl-1 transition-all',
+                          customPaidAmount > 0 ? 'text-orange-950' : 'text-slate-900'
+                        )}
+                        aria-label={pcCopy.amountSection.title}
                       />
-                      <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400 font-sans pointer-events-none select-none">
-                        ج.م
+                      <span
+                        className={cn(
+                          'absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] font-bold font-sans pointer-events-none select-none transition-colors',
+                          customPaidAmount > 0 ? 'text-orange-700' : 'text-orange-600/70'
+                        )}
+                      >
+                        {pcCopy.amountSection.currency}
                       </span>
                     </div>
 
@@ -1226,8 +1340,8 @@ export function FinancialPaymentControl({
                         });
                       }}
                       disabled={netAmount > 0 && customPaidAmount >= netAmount}
-                      title="زيادة 50 ج.م"
-                      aria-label="زيادة المبلغ 50 ج.م"
+                      title={pcCopy.amountSection.stepper.increaseTitle(50)}
+                      aria-label={pcCopy.amountSection.stepper.increaseAria(50)}
                     >
                       <Plus className="h-3.5 w-3.5" />
                     </Button>
@@ -1240,10 +1354,10 @@ export function FinancialPaymentControl({
                 <div className="flex items-center justify-between gap-2">
                   <label className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
                     <Receipt className="w-4 h-4 text-slate-500 shrink-0" />
-                    <span>رقم الإيصال / مرجع العملية (اختياري)</span>
+                    <span>{pcCopy.referenceSection.label}</span>
                   </label>
                   <span className="text-[10px] text-slate-400 font-medium bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200/60">
-                    اختياري
+                    {pcCopy.referenceSection.optionalBadge}
                   </span>
                 </div>
 
@@ -1251,12 +1365,12 @@ export function FinancialPaymentControl({
                   <Input
                     value={referenceNo}
                     onChange={(e) => setReferenceNo(e.target.value)}
-                    placeholder="رقم إيصال POS أو كود إنستاباي"
+                    placeholder={pcCopy.referenceSection.placeholder}
                     className="h-10 text-xs bg-slate-50 hover:bg-white text-slate-900 border-slate-300 rounded-xl shadow-2xs focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-all"
-                    aria-label="رقم الإيصال"
+                    aria-label={pcCopy.referenceSection.ariaLabel}
                   />
                   <span className="text-[11px] text-slate-500 block leading-tight pt-0.5">
-                    تأكيد كود تحويل المحفظة أو إيصال الفيزا للتدقيق
+                    {pcCopy.referenceSection.hint}
                   </span>
                 </div>
               </div>

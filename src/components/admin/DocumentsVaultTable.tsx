@@ -16,6 +16,7 @@ import {
   TableCell,
 } from '@/components/ui/table';
 import { STORAGE_COPY } from '@/copy/storage';
+import { formatDateDDMMYYYY } from '@/lib/timezone';
 
 interface Props {
   documents: VaultDocument[];
@@ -117,7 +118,7 @@ export function DocumentsVaultTable({ documents }: Props) {
                 <TableCell className="py-4 text-xs text-slate-500 font-mono">
                   <div className="flex items-center gap-1.5">
                     <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    <span>{new Date(doc.creation).toLocaleDateString('ar-EG')}</span>
+                    <span>{formatDateDDMMYYYY(doc.creation)}</span>
                   </div>
                 </TableCell>
 

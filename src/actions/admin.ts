@@ -2,6 +2,7 @@
 
 import { requireStaff } from '@/lib/auth/guards';
 import {
+  DeskAppointmentDocSchema,
   updateAppointmentStatus,
   getAppointmentsList,
   type AppointmentFilters,
@@ -9,6 +10,7 @@ import {
 } from '@/modules/admin/appointment-desk';
 import {
   type ConfirmationStatus,
+  type UpdateAppointmentStatusResult,
   CONFIRMATION_STATUSES,
   validateAppointmentTransition,
 } from '@/modules/appointments/domain/appointment.types';
@@ -26,7 +28,7 @@ import {
   QueueTimingSettings,
   PublicQueueDisplaySettings,
 } from '@/modules/admin/clinic-settings';
-import { searchPatients } from '@/modules/admin/patient-directory';
+import { searchPatients, searchFamilyAccounts } from '@/modules/admin/patient-directory';
 import {
   overridePatientTier,
   type TierOverrideInput,
@@ -67,7 +69,16 @@ import { z } from 'zod';
 import { issueRefund } from '@/modules/billing/refund';
 import { acquireIdempotencyLock } from '@/lib/redis/idempotency';
 import { erpnext } from '@/lib/erpnext/client';
+import { getClinicToday } from '@/lib/timezone';
 import { logAudit } from '@/lib/audit/logger';
+import { getDoctorCustomizationsFromCache } from '@/modules/catalog/infrastructure/redis-catalog.repo';
+import { resolveDoctorCustomization } from '@/modules/catalog/domain/practitioner-customization-resolver';
+import { assertAppointmentSchemaError } from '@/lib/erpnext/appointment-schema-guard';
+import {
+  resolveAppointmentServiceLabel,
+  resolvePersistedAppointmentDuration,
+} from '@/modules/appointments/domain/appointment-duration-snapshot';
+import { loadCatalogNameMap } from '@/modules/catalog/infrastructure/catalog-name-map';
 
 /**
  * Receptionist Booking Input (new clean-architecture schema)
@@ -92,6 +103,26 @@ export interface ReceptionBookingInput {
   financialSnapshot?: AppointmentFinancialSnapshot;
   /** Receptionist confirmation status toggle: defaults to true (Confirmed) */
   isConfirmed?: boolean;
+  /** Appointment modality (In-Clinic physical visit vs Online Telehealth) */
+  custom_modality?: 'In-Clinic' | 'Telehealth';
+  custom_meeting_link?: string;
+}
+
+function reconcileUncollectedSnapshot(
+  snap: AppointmentFinancialSnapshot
+): AppointmentFinancialSnapshot {
+  return calculateAppointmentFinancials({
+    serviceFeeGross: snap.serviceFeeGross,
+    discountType: snap.discountType,
+    discountValue: snap.discountValue,
+    paidAmount: 0,
+    currency: snap.currency,
+    paymentMode: snap.paymentMode,
+    referenceNo: snap.referenceNo,
+    insuranceCompany: snap.insuranceCompany,
+    insurancePolicyNo: snap.insurancePolicyNo,
+    copayAmount: snap.copayAmount,
+  });
 }
 
 /**
@@ -99,7 +130,7 @@ export interface ReceptionBookingInput {
  * Replaces legacy quickBookAppointmentAction for the rebuilt form.
  */
 export async function receptionBookAppointmentAction(data: ReceptionBookingInput) {
-  const staff = await requireStaff('admin', 'receptionist');
+  await requireStaff('admin', 'receptionist');
 
   try {
     // Resolve patient email from ERPNext (needed by bookAppointment to resolve the patient)
@@ -133,15 +164,20 @@ export async function receptionBookAppointmentAction(data: ReceptionBookingInput
         // Pass resolved patientId so bookAppointment skips email lookup
         patientId: data.patientId,
         custom_confirmation_status: data.isConfirmed !== false ? 'Confirmed' : 'Unconfirmed',
+        custom_modality: data.custom_modality || 'In-Clinic',
+        custom_meeting_link: data.custom_meeting_link,
       },
       resolvedEmail
     );
 
     // If financial snapshot provided from front-desk wizard, persist to ERPNext
+    let persistedSnapshot: AppointmentFinancialSnapshot | undefined = data.financialSnapshot;
     let paymentWarning: string | undefined = undefined;
     if (data.financialSnapshot) {
+      const snap = data.financialSnapshot;
       try {
-        const snap = data.financialSnapshot;
+        const paymentMode = snap.paymentMode;
+        const willCollect = snap.paidAmount > 0 && paymentMode !== undefined;
         await erpnext.put(
           `/api/resource/Patient Appointment/${encodeURIComponent(confirmation.appointmentId)}`,
           z.any(),
@@ -149,18 +185,18 @@ export async function receptionBookAppointmentAction(data: ReceptionBookingInput
             custom_fee_gross: snap.serviceFeeGross,
             custom_discount_amount: snap.discountAmount,
             custom_net_amount: snap.netAmount,
-            custom_payment_status: snap.paymentStatus,
-            custom_payment_mode: snap.paymentMode,
-            paid_amount: snap.paidAmount,
+            custom_payment_status: willCollect ? 'Unpaid' : snap.paymentStatus,
+            custom_payment_mode: paymentMode,
+            paid_amount: willCollect ? 0 : snap.paidAmount,
           }
         );
 
-        if (snap.paidAmount > 0 && snap.paymentMode) {
+        if (willCollect && paymentMode) {
           const payRes = await collectAppointmentPaymentAction({
             appointmentId: confirmation.appointmentId,
             patientId: data.patientId,
             amount: snap.paidAmount,
-            paymentMode: snap.paymentMode,
+            paymentMode: paymentMode,
             referenceNumber: snap.referenceNo,
             insuranceCompany: snap.insuranceCompany,
             insurancePolicyNo: snap.insurancePolicyNo,
@@ -169,15 +205,20 @@ export async function receptionBookAppointmentAction(data: ReceptionBookingInput
           if (!payRes.success) {
             console.error('[receptionBookAppointmentAction] Payment collection error:', payRes.error);
             paymentWarning = payRes.error;
+            persistedSnapshot = reconcileUncollectedSnapshot(snap);
+          } else if (payRes.receipt) {
+            persistedSnapshot = { ...snap, ...payRes.receipt };
           }
         }
       } catch (finErr: unknown) {
         const errorMsg = finErr instanceof Error ? finErr.message : 'فشل تسجيل المعاملة المالية في ERPNext';
         console.error('[receptionBookAppointmentAction] Failed to persist initial financial snapshot:', finErr);
         paymentWarning = errorMsg;
+        persistedSnapshot = reconcileUncollectedSnapshot(snap);
       }
     }
 
+    revalidateTag('doctype-appointment', { expire: 0 });
     revalidatePath('/admin/appointments');
     revalidatePath('/admin/dashboard');
 
@@ -187,13 +228,16 @@ export async function receptionBookAppointmentAction(data: ReceptionBookingInput
       patientId: confirmation.patientId,
       queueToken: confirmation.bookingSequenceNumber,
       serviceName: confirmation.serviceName,
-      paidAmount: data.financialSnapshot?.paidAmount ?? confirmation.priceSnapshot?.applied_amount ?? confirmation.multiServicePriceSnapshot?.total_amount_egp ?? 0,
+      durationMinutes: confirmation.durationMinutes,
+      paidAmount: persistedSnapshot ? persistedSnapshot.paidAmount : 0,
       currency:
         confirmation.priceSnapshot?.currency ??
         (confirmation.multiServicePriceSnapshot ? (data.currency ?? 'EGP') : 'EGP'),
       scheduledTime: confirmation.scheduledStartTime,
-      financialSnapshot: data.financialSnapshot,
+      financialSnapshot: persistedSnapshot,
       paymentWarning,
+      assessmentUrl: confirmation.assessmentUrl,
+      assessmentDispatchStatus: confirmation.assessmentDispatchStatus,
     };
   } catch (err: unknown) {
     console.error('[Reception Book Action Error]:', err);
@@ -268,6 +312,8 @@ export async function receptionRescheduleAppointmentAction(data: {
       bookingSequenceNumber: result.bookingSequenceNumber,
       newDate: result.newDate,
       newSlotStartTime: result.newSlotStartTime,
+      durationMinutes: result.durationMinutes,
+      serviceName: result.serviceName,
     };
   } catch (err: unknown) {
     console.error('[Reception Reschedule Action Error]:', err);
@@ -287,6 +333,13 @@ export async function createWalkInPatientAction(input: CreateWalkInPatientInput)
 
   const validated = CreateWalkInPatientInputSchema.parse(input);
 
+  if (validated.isFamilyMember && !validated.primaryCustomerId) {
+    return {
+      success: false as const,
+      error: 'يرجى تحديد الحساب العائلي الرئيسي.',
+    };
+  }
+
   // Build a deterministic email if none provided (phone-based, portal subdomain)
   const cleanPhone = validated.phone.replace(/[^0-9]/g, '');
   const resolvedEmail = validated.email?.trim() || `${cleanPhone}@portal.nutri-shift.com`;
@@ -303,6 +356,9 @@ export async function createWalkInPatientAction(input: CreateWalkInPatientInput)
       address: validated.address || undefined,
       sex: validated.sex,
       dob: validated.dob,
+      customer: validated.isFamilyMember ? (validated.primaryCustomerId || undefined) : undefined,
+      custom_family_role: validated.isFamilyMember ? validated.familyRole : undefined,
+      custom_primary_patient: validated.isFamilyMember ? (validated.primaryPatientId || undefined) : undefined,
       custom_insurance_company: validated.insuranceCompany,
       custom_insurance_policy_no: validated.insurancePolicyNo,
       custom_insurance_code: validated.insuranceCode,
@@ -359,7 +415,7 @@ export async function updateAppointmentStatusAction(
   positionInQueue?: number,
   currentStatus?: string,
   clinicalStatus?: string
-): Promise<{ success: boolean; error?: string }> {
+): Promise<UpdateAppointmentStatusResult> {
   const staff = await requireStaff('admin', 'receptionist');
 
   if (!appointmentId || typeof appointmentId !== 'string' || !appointmentId.trim()) {
@@ -396,7 +452,7 @@ export async function updateAppointmentStatusAction(
       };
     }
 
-    await updateAppointmentStatus(appointmentId, newStatus, {
+    const { updatedFields } = await updateAppointmentStatus(appointmentId, newStatus, {
       email: staff.email,
       role: staff.staffRole,
     }, positionInQueue, clinicalStatus);
@@ -405,7 +461,7 @@ export async function updateAppointmentStatusAction(
     revalidatePath('/admin/queue');
     revalidatePath('/admin/dashboard');
 
-    return { success: true };
+    return { success: true, updatedFields };
   } catch (err: unknown) {
     console.error('[Status Update Action Error]:', err);
     let message = 'فشل تحديث حالة الموعد في النظام.';
@@ -878,6 +934,25 @@ export async function getRecentPatientsAction(limit: number = 5) {
 }
 
 /**
+ * Server Action: Search Family Accounts for Primary Account Combobox (US6)
+ */
+export async function searchFamilyAccountsAction(query: string, limit: number = 8) {
+  await requireStaff('admin', 'receptionist', 'dietitian');
+
+  try {
+    const accounts = await searchFamilyAccounts(query, limit);
+    return { success: true as const, accounts };
+  } catch (err: unknown) {
+    console.error('[Search Family Accounts Action Error]:', err);
+    return {
+      success: false as const,
+      accounts: [],
+      error: err instanceof Error ? err.message : 'فشل البحث عن الحسابات العائلية.',
+    };
+  }
+}
+
+/**
  * Server Action: Manual Subscription Tier Override (Admin Only)
  */
 export async function overridePatientTierAction(input: TierOverrideInput) {
@@ -1059,6 +1134,7 @@ export async function recordClinicPaymentAction(input: RecordPaymentInput): Prom
   }
 
   try {
+    const clinicToday = getClinicToday();
     const payload: Record<string, any> = {
       doctype: 'Payment Entry',
       payment_type: 'Receive',
@@ -1067,8 +1143,10 @@ export async function recordClinicPaymentAction(input: RecordPaymentInput): Prom
       paid_amount: amount,
       received_amount: amount,
       mode_of_payment: modeOfPayment,
+      set_posting_time: 1,
+      posting_date: clinicToday,
       reference_no: referenceNo || `PORTAL-RCPT-${Date.now().toString().slice(-6)}`,
-      reference_date: new Date().toISOString().split('T')[0],
+      reference_date: clinicToday,
       docstatus: 1, // Directly submitted into accounting ledger
       remarks: `Desk Payment recorded by ${staff.name || staff.email}. ${notes || ''}`.trim(),
     };
@@ -1326,7 +1404,8 @@ export async function collectAppointmentPaymentAction(
     try {
       apptDoc = await erpnext.get<any>(
         `/api/resource/Patient Appointment/${encodeURIComponent(input.appointmentId)}`,
-        z.any()
+        z.any(),
+        { revalidate: 0 }
       );
     } catch (fetchErr) {
       console.warn('[collectAppointmentPaymentAction] Could not fetch appointment doc:', fetchErr);
@@ -1344,7 +1423,7 @@ export async function collectAppointmentPaymentAction(
       // fallback to input.patientId
     }
 
-    const today = new Date().toISOString().split('T')[0];
+    const today = getClinicToday();
     const grossFee = Number(apptDoc?.custom_fee_gross ?? input.amount);
     const discountAmount = Number(apptDoc?.custom_discount_amount ?? 0);
     const netFee = Number(apptDoc?.custom_net_amount ?? (grossFee - discountAmount));
@@ -1352,8 +1431,19 @@ export async function collectAppointmentPaymentAction(
     // 3. Ensure linked Sales Invoice exists (100% dynamic company, cost center, and accounts)
     let salesInvoiceName = apptDoc?.ref_sales_invoice;
     if (!salesInvoiceName) {
+      const billingItem = apptDoc?.billing_item;
+      if (!billingItem) {
+        throw new Error(
+          `[Sales Invoice] Cannot generate invoice for appointment ${input.appointmentId}: missing billing_item master code.`
+        );
+      }
+      if (netFee <= 0 && input.amount <= 0) {
+        throw new Error(
+          `[Sales Invoice] Invalid payable amount for appointment ${input.appointmentId}: netFee is 0 or negative.`
+        );
+      }
       const incomeAccount = companyAccountingGateway.resolveIncomeAccount(
-        apptDoc?.billing_item,
+        billingItem,
         companyProfile
       );
       const invRes = await erpnext.post<{ name: string }>(
@@ -1364,13 +1454,14 @@ export async function collectAppointmentPaymentAction(
           cost_center: companyProfile.defaultCostCenter,
           customer: customerId,
           patient: input.patientId,
+          set_posting_time: 1,
           posting_date: today,
           due_date: today,
           currency: companyProfile.defaultCurrency,
           items: [
             {
-              item_code: apptDoc?.billing_item || undefined,
-              item_name: apptDoc?.billing_item || 'كشف استشاري',
+              item_code: billingItem,
+              item_name: billingItem,
               income_account: incomeAccount,
               cost_center: companyProfile.defaultCostCenter,
               qty: 1,
@@ -1404,6 +1495,8 @@ export async function collectAppointmentPaymentAction(
       paid_to_account_currency: companyProfile.defaultCurrency,
       paid_from_account_currency: companyProfile.defaultCurrency,
       mode_of_payment: resolveModeOfPayment(input.paymentMode),
+      set_posting_time: 1,
+      posting_date: today,
       reference_no: input.referenceNumber || `RCPT-${Date.now().toString().slice(-6)}`,
       reference_date: today,
       docstatus: 1,
@@ -1519,6 +1612,82 @@ export async function collectAppointmentPaymentAction(
   }
 }
 
+const QuickCardAppointmentDocSchema = DeskAppointmentDocSchema.extend({
+  creation: z.string().optional().nullable(),
+});
+type QuickCardAppointmentDoc = z.infer<typeof QuickCardAppointmentDocSchema>;
+
+function buildQuickCardFinancials(
+  appointmentDoc: QuickCardAppointmentDoc,
+  overrideRateEgp: number | null | undefined,
+  defaultFeeEgp: number | null | undefined,
+  insurance: { company?: string; policyNo?: string }
+): AppointmentFinancialSnapshot {
+  const gross =
+    appointmentDoc.custom_fee_gross ?? overrideRateEgp ?? appointmentDoc.paid_amount ?? defaultFeeEgp ?? 0;
+  const discount = appointmentDoc.custom_discount_amount ?? 0;
+  return calculateAppointmentFinancials({
+    serviceFeeGross: gross,
+    discountType: discount > 0 ? 'fixed' : 'none',
+    discountValue: discount,
+    paidAmount: appointmentDoc.paid_amount ?? 0,
+    paymentMode: appointmentDoc.custom_payment_mode as PaymentMode | undefined,
+    salesInvoiceId: appointmentDoc.ref_sales_invoice || undefined,
+    insuranceCompany: insurance.company,
+    insurancePolicyNo: insurance.policyNo,
+  });
+}
+
+function extractQuickCardTimestamps(appointmentDoc: QuickCardAppointmentDoc) {
+  return {
+    checkInTimestamp: appointmentDoc.custom_check_in_timestamp || undefined,
+    bookingCreationDateTime: appointmentDoc.creation || undefined,
+    examinationStartTime: appointmentDoc.custom_examination_start_time || undefined,
+    examinationEndTime: appointmentDoc.custom_examination_end_time || undefined,
+  };
+}
+
+async function loadQuickCardAppointmentContext(
+  practitionerId: string | null | undefined,
+  billingItem: string | null | undefined
+) {
+  const [customizationsMap, defaults, catalogNameByCode] = await Promise.all([
+    getDoctorCustomizationsFromCache().catch(() => ({})),
+    getClinicDefaults().catch(() => null),
+    loadCatalogNameMap(),
+  ]);
+  const docCust = practitionerId
+    ? resolveDoctorCustomization(customizationsMap, practitionerId, defaults?.activePractitioners)
+    : undefined;
+  const serviceOverride = billingItem ? docCust?.service_overrides?.[billingItem] : undefined;
+  return { defaults, serviceOverride, catalogNameByCode };
+}
+
+async function buildQuickCardCurrentAppointment(
+  appointmentDoc: QuickCardAppointmentDoc,
+  insurance: { company?: string; policyNo?: string }
+): Promise<NonNullable<PatientQuickCardData['currentAppointment']>> {
+  const { defaults, serviceOverride, catalogNameByCode } = await loadQuickCardAppointmentContext(
+    appointmentDoc.practitioner,
+    appointmentDoc.billing_item
+  );
+  const resolved = resolvePersistedAppointmentDuration(appointmentDoc, {
+    appointmentId: appointmentDoc.name,
+    allowLegacyNullFallback: true,
+    fallbackDurationMinutes: defaults?.defaultAppointmentDurationMinutes,
+  });
+  return {
+    id: appointmentDoc.name, date: appointmentDoc.appointment_date || '',
+    time: appointmentDoc.appointment_time || '', status: appointmentDoc.status || 'Scheduled',
+    queueSequence: appointmentDoc.position_in_queue ?? undefined, ...extractQuickCardTimestamps(appointmentDoc),
+    practitionerId: appointmentDoc.practitioner || undefined,
+    practitionerName: appointmentDoc.practitioner_name || 'طبيب استشاري',
+    serviceName: resolveAppointmentServiceLabel(appointmentDoc, { parsedSnapshot: resolved.parsedSnapshot, catalogNameByCode }),
+    durationMinutes: resolved.durationMinutes, notes: appointmentDoc.notes || undefined,
+    financial: buildQuickCardFinancials(appointmentDoc, serviceOverride?.custom_rate_egp, defaults?.consultationFees.initialEGP, insurance),
+  };
+}
+
 /**
  * Server Action: Get Patient Quick Card Data for Queue View
  * Mandatory: Fetches patient profile, appointment, and invoices concurrently via Promise.all
@@ -1543,10 +1712,12 @@ export async function getPatientQuickCardDataAction(input: {
     const [patientProfile, appointmentDoc, patientInvoices] = await Promise.all([
       getPatientProfile(patientId),
       appointmentId
-        ? erpnext.get<any>(
+        ? erpnext.get<QuickCardAppointmentDoc>(
             `/api/resource/Patient Appointment/${encodeURIComponent(appointmentId)}`,
-            z.any()
-          ).catch((err) => {
+            QuickCardAppointmentDocSchema,
+            { revalidate: 0 }
+          ).catch((err: unknown) => {
+            assertAppointmentSchemaError(err);
             console.warn(`[QuickCard] Appointment fetch error for ${appointmentId}:`, err);
             return null;
           })
@@ -1566,42 +1737,12 @@ export async function getPatientQuickCardDataAction(input: {
       }
     }
 
-    let currentAppointment: PatientQuickCardData['currentAppointment'] = undefined;
-    if (appointmentDoc) {
-      const gross = appointmentDoc.custom_fee_gross ?? appointmentDoc.paid_amount ?? 500;
-      const discount = appointmentDoc.custom_discount_amount ?? 0;
-      const net = appointmentDoc.custom_net_amount ?? (gross - discount);
-      const paid = appointmentDoc.paid_amount ?? 0;
-
-      const financialSnap = calculateAppointmentFinancials({
-        serviceFeeGross: gross,
-        discountType: discount > 0 ? 'fixed' : 'none',
-        discountValue: discount,
-        paidAmount: paid,
-        paymentMode: appointmentDoc.custom_payment_mode as PaymentMode | undefined,
-        salesInvoiceId: appointmentDoc.ref_sales_invoice || undefined,
-        insuranceCompany: patientProfile.custom_insurance_company || undefined,
-        insurancePolicyNo: patientProfile.custom_insurance_policy_no || undefined,
-      });
-
-      currentAppointment = {
-        id: appointmentDoc.name,
-        date: appointmentDoc.appointment_date || '',
-        time: appointmentDoc.appointment_time || '',
-        status: appointmentDoc.status || 'Scheduled',
-        queueSequence: appointmentDoc.position_in_queue ?? undefined,
-        checkInTimestamp: appointmentDoc.custom_check_in_timestamp || undefined,
-        bookingCreationDateTime: appointmentDoc.creation || undefined,
-        examinationStartTime: appointmentDoc.custom_examination_start_time || undefined,
-        examinationEndTime: appointmentDoc.custom_examination_end_time || undefined,
-        practitionerId: appointmentDoc.practitioner || undefined,
-        practitionerName: appointmentDoc.practitioner_name || 'طبيب استشاري',
-        serviceName: appointmentDoc.billing_item || 'كشف استشاري',
-        durationMinutes: appointmentDoc.duration || 30,
-        notes: appointmentDoc.notes || undefined,
-        financial: financialSnap,
-      };
-    }
+    const currentAppointment = appointmentDoc
+      ? await buildQuickCardCurrentAppointment(appointmentDoc, {
+          company: patientProfile.custom_insurance_company || undefined,
+          policyNo: patientProfile.custom_insurance_policy_no || undefined,
+        })
+      : undefined;
 
     let totalSpendEGP = 0;
     let outstandingBalanceEGP = 0;
@@ -1646,11 +1787,11 @@ export async function getPatientQuickCardDataAction(input: {
       success: true,
       data: cardData,
     };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[getPatientQuickCardDataAction] Error:', err);
     return {
       success: false,
-      error: err.message || 'تعذر جلب بطاقة المريض.',
+      error: err instanceof Error ? err.message : 'تعذر جلب بطاقة المريض.',
     };
   }
 }

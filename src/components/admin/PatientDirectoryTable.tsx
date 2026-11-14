@@ -18,6 +18,7 @@ import type { PatientDoc } from '@/lib/erpnext/types';
 import type { ClinicDefaults } from '@/modules/admin/clinic-settings';
 import type { SelectedPatient } from './PatientSearchCombobox';
 import { QuickAppointmentDialog } from './QuickAppointmentDialog';
+import { formatDateDDMMYYYY } from '@/lib/timezone';
 import { Card } from '@/components/ui/card';
 import {
   Table,
@@ -232,11 +233,7 @@ export function PatientDirectoryTable({
                       <TableCell className="py-4.5 px-4 text-xs font-mono font-bold text-slate-800">
                         <div className="flex items-center gap-1.5">
                           <Calendar className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                          <span>
-                            {patient.creation
-                              ? new Date(patient.creation).toLocaleDateString('ar-EG')
-                              : '—'}
-                          </span>
+                          <span>{formatDateDDMMYYYY(patient.creation)}</span>
                         </div>
                       </TableCell>
 

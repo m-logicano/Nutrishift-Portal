@@ -1,5 +1,7 @@
 'use client';
 
+import { AssessmentLinkActions } from '@/components/assessments/AssessmentLinkActions';
+
 import React, { useState, useTransition } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
@@ -29,6 +31,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
+import { APPOINTMENTS_COPY } from '@/copy/appointments';
 import { ReceptionSlotGrid } from './ReceptionSlotGrid';
 import { formatTime12h } from '@/lib/formatters/time';
 import {
@@ -59,6 +62,11 @@ export interface BookingSuccessData {
   notes?: string;
   branch: string;
   financialSnapshot?: AppointmentFinancialSnapshot;
+  paymentWarning?: string;
+  modality?: 'In-Clinic' | 'Telehealth';
+  meetingLink?: string;
+  assessmentUrl?: string;
+  assessmentDispatchStatus?: 'pending' | 'sent' | 'partial' | 'skipped_no_provider' | 'failed';
 }
 
 interface Props {
@@ -74,6 +82,7 @@ export function BookingSuccessView({
   onBookAnother,
 }: Props) {
   const { t, locale } = useSafeLocale();
+  const copy = locale === 'en' ? APPOINTMENTS_COPY.en : APPOINTMENTS_COPY.ar;
   const [booking, setBooking] = useState<BookingSuccessData>(initialBooking);
   const [copied, setCopied] = useState(false);
   const [isCancelled, setIsCancelled] = useState(false);
@@ -257,6 +266,45 @@ export function BookingSuccessView({
       ) : (
         /* ── ACTIVE CONFIRMED APPOINTMENT VIEW ── */
         <div className="space-y-5">
+          {booking.paymentWarning && (
+            <div
+              role="alert"
+              className="rounded-2xl border-2 border-amber-300 bg-amber-50/90 p-4 sm:p-5 shadow-xs space-y-3"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-start gap-2.5">
+                  <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+                  <div>
+                    <h2 className="text-sm font-bold text-amber-950">
+                      {copy.bookingPaymentWarning.title}
+                    </h2>
+                    <p className="text-xs text-amber-900 mt-0.5">
+                      {copy.bookingPaymentWarning.uncollectedNote}
+                    </p>
+                  </div>
+                </div>
+                <Badge variant="outline" className="bg-amber-100 text-amber-950 border-amber-400 text-[11px] font-bold self-start sm:self-center">
+                  {copy.bookingPaymentWarning.unpaidBadge}
+                </Badge>
+              </div>
+              <div className="text-xs font-mono text-rose-700 bg-white/90 border border-rose-200 rounded-lg px-3 py-2 break-words">
+                {booking.paymentWarning}
+              </div>
+              {onViewDirectory && (
+                <div className="flex justify-end">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={onViewDirectory}
+                    className="h-9 px-4 text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white rounded-xl"
+                  >
+                    {copy.bookingPaymentWarning.collectRetryHint}
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* ── Top Hero Card ── */}
           <div className="bg-white rounded-2xl p-5 sm:p-6 border-2 border-slate-200 shadow-sm relative overflow-hidden print:p-0 print:border-none print:shadow-none">
             {/* Top subtle accent bar */}
@@ -419,9 +467,16 @@ export function BookingSuccessView({
 
                 {/* 4. Date & Time */}
                 <div className="p-3.5 sm:p-4 rounded-xl bg-emerald-50/70 border border-emerald-300 hover:border-emerald-400 transition-all shadow-2xs space-y-2">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-950 pb-1.5 border-b border-emerald-200/80">
-                    <CalendarDays className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                    <span>تاريخ وموعد الحضور</span>
+                  <div className="flex items-center justify-between pb-1.5 border-b border-emerald-200/80">
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-950">
+                      <CalendarDays className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                      <span>{booking.modality === 'Telehealth' ? 'موعد الاستشارة أونلاين' : 'تاريخ وموعد الحضور'}</span>
+                    </div>
+                    {booking.modality === 'Telehealth' && (
+                      <Badge variant="outline" className="text-[10px] bg-blue-50 text-blue-800 border-blue-300 font-bold px-1.5 py-0">
+                        استشارة أونلاين
+                      </Badge>
+                    )}
                   </div>
                   <div>
                     <div className="font-mono font-bold text-sm sm:text-base text-emerald-950 leading-snug">
@@ -432,20 +487,63 @@ export function BookingSuccessView({
                       <span>{booking.scheduledTime ? formatTime12h(booking.scheduledTime, { locale }) : 'اليوم'}</span>
                     </div>
                   </div>
+                  {booking.modality === 'Telehealth' && booking.meetingLink && (
+                    <div className="pt-1.5 border-t border-emerald-200/60 text-[11px]">
+                      <a
+                        href={booking.meetingLink}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-blue-700 hover:text-blue-900 underline font-mono text-[11px] truncate block"
+                      >
+                        {booking.meetingLink}
+                      </a>
+                    </div>
+                  )}
                 </div>
 
                 {/* 5. Fees & Billing */}
-                <div className="p-3.5 sm:p-4 rounded-xl bg-white border border-slate-200 hover:border-slate-300 transition-all shadow-2xs space-y-2">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 pb-1.5 border-b border-slate-100">
-                    <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    <span>الرسوم والدفع المسجل</span>
+                <div
+                  className={cn(
+                    'p-3.5 sm:p-4 rounded-xl border transition-all shadow-2xs space-y-2',
+                    booking.paymentWarning
+                      ? 'bg-amber-50/50 border-amber-300'
+                      : 'bg-white border-slate-200 hover:border-slate-300'
+                  )}
+                >
+                  <div
+                    className={cn(
+                      'flex items-center gap-1.5 text-[11px] font-semibold pb-1.5 border-b',
+                      booking.paymentWarning
+                        ? 'text-amber-900 border-amber-200'
+                        : 'text-slate-500 border-slate-100'
+                    )}
+                  >
+                    <Sparkles
+                      className={cn(
+                        'w-3.5 h-3.5 shrink-0',
+                        booking.paymentWarning ? 'text-amber-700' : 'text-emerald-600'
+                      )}
+                    />
+                    <span>
+                      {booking.paymentWarning ? copy.bookingPaymentWarning.feeLabel : 'الرسوم والدفع المسجل'}
+                    </span>
                   </div>
                   <div>
-                    <div className="font-mono font-bold text-lg sm:text-xl text-emerald-700 leading-snug">
+                    <div
+                      className={cn(
+                        'font-mono font-bold text-lg sm:text-xl leading-snug',
+                        booking.paymentWarning ? 'text-amber-800' : 'text-emerald-700'
+                      )}
+                    >
                       {booking.paidAmount !== undefined ? `${booking.paidAmount} ${booking.currency}` : (t.reception?.perCatalog ?? 'حسب التسعيرة')}
                     </div>
-                    <div className="text-[11px] text-slate-500 mt-0.5">
-                      مسجل في الاستقبال · دفع بالعيادة
+                    <div
+                      className={cn(
+                        'text-[11px] mt-0.5',
+                        booking.paymentWarning ? 'text-amber-800 font-semibold' : 'text-slate-500'
+                      )}
+                    >
+                      {booking.paymentWarning ? copy.bookingPaymentWarning.unpaidBadge : 'مسجل في الاستقبال · دفع بالعيادة'}
                     </div>
                   </div>
                 </div>
@@ -541,6 +639,16 @@ export function BookingSuccessView({
                   )}
                 </div>
               )}
+
+              <AssessmentLinkActions
+                variant="card"
+                appointmentId={booking.appointmentId}
+                patientId={booking.patientId}
+                patientName={booking.patientName}
+                patientPhone={booking.patientPhone}
+                assessmentUrl={booking.assessmentUrl}
+                dispatchStatus={booking.assessmentDispatchStatus}
+              />
 
               {/* ── Action Buttons Toolbar ── */}
               <div className="pt-4 border-t border-slate-200 space-y-3 print:hidden">

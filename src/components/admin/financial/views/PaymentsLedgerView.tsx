@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { formatDateDDMMYYYY } from '@/lib/timezone';
 import { getPaymentEntriesAction } from '@/actions/financial';
 import type { PaymentEntryRecord } from '@/modules/admin/financial-types';
 
@@ -290,7 +291,7 @@ export function PaymentsLedgerView({
                           <span className="text-[10px] font-sans text-slate-500">EGP</span>
                         </td>
                         <td className="py-3.5 px-4 text-slate-500">
-                          {entry.posting_date}
+                          {formatDateDDMMYYYY(entry.posting_date)}
                         </td>
                         <td className="py-3.5 px-4">
                           <Badge

@@ -4,6 +4,7 @@ import React, { useState, useTransition } from 'react';
 import { UserCheck, RefreshCw, Calendar, Filter, AlertCircle } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { DateInput } from '@/components/ui/date-input';
 import { AccrualsOverviewCards } from '../AccrualsOverviewCards';
 import { PractitionerAccrualsTable } from '../PractitionerAccrualsTable';
 import { AccrualsAuditTable } from '../AccrualsAuditTable';
@@ -97,21 +98,19 @@ export function AccrualsLedgerView({
             <div className="flex items-center gap-1.5">
               <Calendar className="w-4 h-4 text-slate-500" />
               <span className="text-slate-600 font-medium">من:</span>
-              <input
-                type="date"
+              <DateInput
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="px-2 py-1 rounded border border-slate-200 bg-white font-mono text-[11px]"
+                className="h-8 w-28 px-2 py-1 rounded border border-slate-200 bg-white font-mono text-[11px] pr-6"
               />
             </div>
 
             <div className="flex items-center gap-1.5">
               <span className="text-slate-600 font-medium">إلى:</span>
-              <input
-                type="date"
+              <DateInput
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="px-2 py-1 rounded border border-slate-200 bg-white font-mono text-[11px]"
+                className="h-8 w-28 px-2 py-1 rounded border border-slate-200 bg-white font-mono text-[11px] pr-6"
               />
             </div>
 
