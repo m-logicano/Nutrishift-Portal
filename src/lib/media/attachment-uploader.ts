@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { COMMUNICATION_CONFIG } from '@/config/communications';
 import type { MetaWhatsAppConfig } from '@/modules/communications/domain/provider-account.types';
-import type { MessageAttachmentPayload } from '../../../specs/017-omnichannel-notifications/contracts/channel-adapter.contract';
+import type { MessageAttachmentPayload } from '@/modules/communications/domain/contracts/channel-adapter';
 
 export const AllowedMimeTypeSchema = z.enum(
   COMMUNICATION_CONFIG.attachments.allowedMimeTypes

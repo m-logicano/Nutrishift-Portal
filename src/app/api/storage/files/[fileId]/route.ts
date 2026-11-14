@@ -75,7 +75,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     if (err instanceof FileAccessForbiddenError) {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      return NextResponse.json({ error: err.message || 'Forbidden: Download disabled by clinic administration' }, { status: 403 });
     }
     if (err instanceof FileNotFoundError) {
       return NextResponse.json({ error: 'File not found' }, { status: 404 });

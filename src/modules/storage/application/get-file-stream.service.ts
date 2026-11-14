@@ -31,6 +31,7 @@ const FileMetadataSchema = z.object({
   file_name: z.string(),
   file_url: z.string(),
   is_private: z.union([z.number(), z.boolean()]).optional(),
+  custom_allow_download: z.union([z.number(), z.boolean()]).optional().default(0),
   attached_to_doctype: z.string().optional().nullable(),
   attached_to_name: z.string().optional().nullable(),
   file_size: z.number().optional().nullable(),
@@ -91,6 +92,12 @@ export async function getFileStreamService(
 
   if (!isStaff && !isOwnerPatient) {
     throw new FileAccessForbiddenError();
+  }
+
+  // 2b. Download Governance Check (custom_allow_download: 0 = View-Only, 1 = Downloadable)
+  const allowDownload = Boolean(Number(fileDoc.custom_allow_download));
+  if (action === 'download' && !allowDownload && !isStaff) {
+    throw new FileAccessForbiddenError('Download is disabled by clinic administration. Document is view-only.');
   }
 
   // 3. Retrieve stream from storage provider
