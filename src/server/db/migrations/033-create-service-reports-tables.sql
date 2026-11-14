@@ -1,0 +1,60 @@
+-- Migration 033: Dynamic Service Reports & InBody Assessments Ledger (Feature 054)
+
+CREATE TABLE IF NOT EXISTS service_reports (
+  id VARCHAR(36) PRIMARY KEY,
+  patient_id VARCHAR(64) NOT NULL,
+  service_code VARCHAR(64) NOT NULL,
+  template_id VARCHAR(64) NOT NULL,
+  billing_source ENUM('standalone_invoice', 'package_entitlement', 'direct_clinical') NOT NULL,
+  invoice_id VARCHAR(64) NULL,
+  entitlement_id VARCHAR(64) NULL,
+  appointment_id VARCHAR(64) NULL,
+  document_id VARCHAR(64) NULL,
+  capture_method ENUM('app_ai_ocr', 'hardware_lcd_derived', 'manual_full') NULL,
+  status ENUM(
+    'registered',
+    'awaiting_document',
+    'preliminary',
+    'extraction_failed',
+    'final',
+    'amended',
+    'cancelled'
+  ) NOT NULL DEFAULT 'registered',
+  version INT NOT NULL DEFAULT 1,
+  extracted_json JSON NULL,
+  verified_json JSON NULL,
+  verification_audit_json JSON NULL,
+  sync_status_json JSON NOT NULL,
+  extraction_error_json JSON NULL,
+  created_by VARCHAR(128) NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_srv_rep_patient (patient_id, status, created_at),
+  INDEX idx_srv_rep_queue (status, updated_at),
+  INDEX idx_srv_rep_service (service_code, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS patient_inbody_assessments (
+  id VARCHAR(36) PRIMARY KEY,
+  patient_id VARCHAR(64) NOT NULL,
+  service_report_id VARCHAR(36) NOT NULL UNIQUE,
+  document_id VARCHAR(64) NULL,
+  assessed_at DATETIME NOT NULL,
+  weight_kg DECIMAL(6,2) NOT NULL,
+  height_cm DECIMAL(5,2) NULL,
+  bmi DECIMAL(5,2) NULL,
+  smm_kg DECIMAL(6,2) NULL,
+  bfm_kg DECIMAL(6,2) NULL,
+  ffm_kg DECIMAL(6,2) NULL,
+  pbf DECIMAL(5,2) NULL,
+  visceral_fat_level INT NULL,
+  bmr_kcal INT NULL,
+  whr DECIMAL(4,2) NULL,
+  inbody_score INT NULL,
+  tbw_liters DECIMAL(5,2) NULL,
+  capture_method ENUM('app_ai_ocr', 'hardware_lcd_derived', 'manual_full') NOT NULL,
+  verified_by VARCHAR(128) NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_inbody_patient_date (patient_id, assessed_at DESC)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
