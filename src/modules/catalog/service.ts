@@ -2,7 +2,13 @@ import 'server-only';
 import { unstable_cache } from 'next/cache';
 import { z } from 'zod';
 import { erpnext } from '@/lib/erpnext/client';
-import { getClinicDefaults, type ClinicDefaults } from '@/modules/admin/clinic-settings';
+import {
+  getClinicDefaults,
+  type ClinicDefaults,
+  DEFAULT_CLINIC_DEFAULTS,
+  CLINICAL_SERVICE_DEFAULT_DURATIONS,
+} from '@/modules/admin/clinic-settings';
+import { SERVICES_COPY } from '@/copy/services';
 import { CatalogItem, CatalogItemSchema, PractitionerOverride, PractitionerOverrideSchema } from './types';
 
 export {
@@ -18,82 +24,82 @@ const ERPItemDocSchema = z.object({
   description: z.string().optional().nullable(),
   standard_rate: z.number().optional().nullable(),
   custom_duration_minutes: z.number().optional().nullable(),
-  custom_service_type: z.enum(['consultation', 'follow_up', 'inbody_scan', 'package_session']).optional().nullable(),
+  custom_service_type: z.enum(['consultation', 'follow_up', 'inbody_scan', 'package_session', 'auxiliary', 'online_nutrition_program']).optional().nullable(),
   disabled: z.number().optional().nullable(),
 });
 
-// Friendly Arabic labels for clinical services when ERPNext provides generic or English codes
-const CLINICAL_SERVICE_NAMES: Record<string, string> = {
-  new_visit: 'كشف عيادة جديد',
-  vip_visit: 'كشف استشاري مميز (VIP)',
-  '1st_revisit': 'إعادة كشف (أول مرة)',
-  '2nd_revisit': 'إعادة كشف (ثاني مرة)',
-  free_visit: 'كشف مجاني (استثنائي)',
-  'SRV-COUNSELING': 'جلسة استشارة تغذية سريرية',
-  prod_VGuLP2wWqCwfU4: 'باقة VIP للمتابعة الشاملة',
-  prod_VGuLKzWMT9TVVE: 'باقة المتابعة المكثفة',
-  prod_VGuLgsySQx2YWO: 'باقة الرعاية الشاملة',
-  prod_VGuLgXBRxzwktA: 'باقة التغذية الأساسية',
-  'SRV-NUTRI-PLAN-VIP': 'خطة تغذية علاجية VIP',
-  'SRV-NUTRI-PLAN-INT': 'خطة تغذية مكثفة',
-  'SRV-NUTRI-PLAN-COMP': 'خطة تغذية علاجية شاملة',
-  'SRV-NUTRI-PLAN-BASIC': 'خطة تغذية أساسية',
-  'SRV-NUTRITION-PLAN': 'خطة تغذية شهرية',
-};
-
-const CLINICAL_SERVICE_DURATIONS: Record<string, number> = {
-  new_visit: 30,
-  vip_visit: 45,
-  '1st_revisit': 20,
-  '2nd_revisit': 20,
-  free_visit: 30,
-  'SRV-COUNSELING': 45,
-};
-
-export type ServiceType = 'consultation' | 'follow_up' | 'inbody_scan' | 'package_session';
+export type ServiceType =
+  | 'consultation'
+  | 'follow_up'
+  | 'inbody_scan'
+  | 'package_session'
+  | 'auxiliary'
+  | 'online_nutrition_program';
 
 /**
- * Resolves catalog item service type, prioritizing ERPNext custom_service_type,
- * falling back to deterministic string heuristics with a dev warning on unmapped codes.
+ * Fail-loud error thrown when an item code has no authoritative custom_service_type
+ * and cannot be resolved against centralized clinic configuration.
+ */
+export class UnmappedCatalogServiceTypeError extends Error {
+  constructor(public readonly itemCode: string) {
+    super(
+      `[Catalog Service FAIL-LOUD] Item "${itemCode}" has no custom_service_type configured in ERPNext and does not match any centralized service mapping. Configure custom_service_type on the Item in ERPNext.`
+    );
+    this.name = 'UnmappedCatalogServiceTypeError';
+  }
+}
+
+/**
+ * Resolves catalog item service type, prioritizing ERPNext custom_service_type (SSOT),
+ * validating against centralized configuration, and failing loud on unmapped items.
  */
 export function resolveServiceType(
   itemCode: string,
-  customServiceType?: string | null
+  customServiceType?: string | null,
+  knownSubscriptionPackageCodes: readonly string[] = DEFAULT_CLINIC_DEFAULTS.catalogConfig.subscriptionPackageItemCodes
 ): ServiceType {
+  // 1. Authoritative ERPNext SSOT
   if (
     customServiceType === 'consultation' ||
     customServiceType === 'follow_up' ||
     customServiceType === 'inbody_scan' ||
-    customServiceType === 'package_session'
+    customServiceType === 'package_session' ||
+    customServiceType === 'auxiliary' ||
+    customServiceType === 'online_nutrition_program'
   ) {
     return customServiceType;
   }
 
-  const code = (itemCode || '').toLowerCase();
-  if (code.includes('revisit') || code.includes('follow')) {
-    return 'follow_up';
-  }
-  if (code.includes('inbody') || code.includes('scan')) {
-    return 'inbody_scan';
-  }
-  if (code.includes('package') || code.startsWith('prod_') || code.startsWith('srv-nutri-plan')) {
+  // 2. Centralized package codes from clinic configuration
+  if (knownSubscriptionPackageCodes.includes(itemCode)) {
     return 'package_session';
   }
+
+  // 3. Centralized canonical clinical services
+  const code = (itemCode || '').toLowerCase();
   if (
     code === 'new_visit' ||
     code === 'vip_visit' ||
     code === 'free_visit' ||
-    code.includes('counsel') ||
-    code.includes('consult')
+    code === 'srv-counseling'
   ) {
     return 'consultation';
   }
-
-  if (!process.env.SUPPRESS_CATALOG_WARNINGS) {
-    console.warn(`[Catalog Service] Unrecognized item code "${itemCode}" defaulting to "consultation". Set custom_service_type in ERPNext.`);
+  if (code === '1st_revisit' || code === '2nd_revisit') {
+    return 'follow_up';
+  }
+  if (code === 'inbody_scan' || code === 'inbody_770' || code === 'srv-inbody-770') {
+    return 'inbody_scan';
+  }
+  if (code === 'online_nutrition_program') {
+    return 'online_nutrition_program';
   }
 
-  return 'consultation';
+  // 4. Fail Loud — Never silently fallback to 'consultation'
+  console.error(
+    `[Catalog Service FAIL-LOUD] Unmapped item code "${itemCode}". No custom_service_type in ERPNext and not in centralized clinic configuration.`
+  );
+  throw new UnmappedCatalogServiceTypeError(itemCode);
 }
 
 export const getCatalogItems = unstable_cache(
@@ -110,7 +116,7 @@ export const getCatalogItems = unstable_cache(
       ['item_group', '!=', 'Healthcare Services'],
     ]);
 
-    // Query standard ERPNext Item fields (safe across all Frappe versions)
+    // Query authoritative ERPNext Item fields including custom catalog attributes
     const fields = JSON.stringify([
       'name',
       'item_code',
@@ -118,6 +124,8 @@ export const getCatalogItems = unstable_cache(
       'item_group',
       'description',
       'standard_rate',
+      'custom_duration_minutes',
+      'custom_service_type',
     ]);
 
     const rawItems = await erpnext.get<unknown[]>(
@@ -155,11 +163,18 @@ export const getCatalogItems = unstable_cache(
     const items = filteredDocs.map(doc => {
       const rate = doc.standard_rate ?? 0;
 
-      // Resolve service_type gracefully
-      const resolvedType = resolveServiceType(doc.item_code, doc.custom_service_type);
+      // Resolve service_type gracefully prioritizing ERPNext and centralized settings
+      const resolvedType = resolveServiceType(
+        doc.item_code,
+        doc.custom_service_type,
+        defaults.catalogConfig.subscriptionPackageItemCodes
+      );
 
-      const resolvedName = CLINICAL_SERVICE_NAMES[doc.item_code] || doc.item_name;
-      const resolvedDuration = doc.custom_duration_minutes || CLINICAL_SERVICE_DURATIONS[doc.item_code] || 30;
+      const resolvedName = SERVICES_COPY.ar.services[doc.item_code] || doc.item_name;
+      const resolvedDuration =
+        doc.custom_duration_minutes ||
+        CLINICAL_SERVICE_DEFAULT_DURATIONS[doc.item_code] ||
+        defaults.defaultAppointmentDurationMinutes;
 
       return CatalogItemSchema.parse({
         id: doc.name,

@@ -26,6 +26,7 @@ const SERVICE_TYPE_LABELS: Record<ServiceType, { label: string; color: string }>
   inbody_scan: { label: 'فحص إنبودي', color: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
   auxiliary: { label: 'مساعدة (0 دقيقة)', color: 'bg-amber-100 text-amber-800 border-amber-200' },
   package_session: { label: 'جلسة باقة', color: 'bg-indigo-100 text-indigo-800 border-indigo-200' },
+  online_nutrition_program: { label: 'برنامج تغذية أونلاين', color: 'bg-teal-100 text-teal-800 border-teal-200' },
 };
 
 export function ServicesLedgerView({ initialServices }: Props) {

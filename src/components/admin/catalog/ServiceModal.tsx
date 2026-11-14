@@ -31,7 +31,7 @@ function ServiceForm({ service, onClose, onSaved }: FormProps) {
   const [itemName, setItemName] = useState(service?.item_name || '');
   const [itemGroup, setItemGroup] = useState(service?.item_group || 'Services');
   const [serviceType, setServiceType] = useState<ServiceType>(service?.service_type || 'consultation');
-  const [rateEgp, setRateEgp] = useState(service?.standard_rate_egp ?? 500);
+  const [rateEgp, setRateEgp] = useState(service?.standard_rate_egp ?? 0);
   const [durationMinutes, setDurationMinutes] = useState(service?.duration_minutes ?? 30);
   const [isActive, setIsActive] = useState(service?.is_active ?? true);
   const [requiresPractitioner, setRequiresPractitioner] = useState(service?.requires_practitioner ?? true);

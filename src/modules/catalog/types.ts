@@ -10,7 +10,14 @@ export const CatalogItemSchema = z.object({
   standard_rate_usd: z.number().nonnegative(),
   duration_minutes: z.number().int().positive().default(30),
   is_active: z.boolean().default(true),
-  service_type: z.enum(['consultation', 'follow_up', 'inbody_scan', 'package_session']),
+  service_type: z.enum([
+    'consultation',
+    'follow_up',
+    'inbody_scan',
+    'package_session',
+    'auxiliary',
+    'online_nutrition_program',
+  ]),
   is_subscription_package: z.boolean().optional().default(false),
 });
 

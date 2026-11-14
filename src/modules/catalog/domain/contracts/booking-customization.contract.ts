@@ -15,7 +15,7 @@ export const EffectiveCatalogItemSchema = z.object({
   item_name: z.string().min(1),
   item_group: z.string(),
   description: z.string().optional(),
-  service_type: z.enum(['consultation', 'follow_up', 'inbody_scan', 'package_session', 'auxiliary']),
+  service_type: z.enum(['consultation', 'follow_up', 'inbody_scan', 'package_session', 'auxiliary', 'online_nutrition_program']),
   base_rate_egp: z.number().nonnegative(),
   base_duration_minutes: z.number().int().nonnegative(),
   effective_rate_egp: z.number().nonnegative(),
