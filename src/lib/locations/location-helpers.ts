@@ -1,7 +1,15 @@
 import { Country, State, City } from 'country-state-city';
 import locationTranslations from '@/dictionaries/locations-ar.json';
+import egyptLocations from '@/config/locations/egypt-locations.json';
+import saudiLocations from '@/config/locations/saudi-locations.json';
+import type { CuratedCountryDataset } from '@/config/locations/locations.schema';
 
 const locDict: Record<string, string> = locationTranslations as Record<string, string>;
+
+const CURATED_DATASETS: Record<string, CuratedCountryDataset> = {
+  EG: egyptLocations as CuratedCountryDataset,
+  SA: saudiLocations as CuratedCountryDataset,
+};
 
 /**
  * Translates a country, state, or city name to Arabic if available
@@ -73,7 +81,17 @@ export function getCountries(isEn = false): LocationOption[] {
  */
 export function getStates(countryCode: string, isEn = false): LocationOption[] {
   if (!countryCode) return [];
-  const states = State.getStatesOfCountry(countryCode.toUpperCase());
+  const normalizedCountry = countryCode.trim().toUpperCase();
+
+  const curated = CURATED_DATASETS[normalizedCountry];
+  if (curated) {
+    return curated.states.map((s) => ({
+      label: isEn ? s.name : s.nameAr,
+      value: s.isoCode,
+    }));
+  }
+
+  const states = State.getStatesOfCountry(normalizedCountry);
   return states.map((s) => ({
     label: getLocName(s.name, isEn),
     value: s.isoCode,
@@ -85,7 +103,26 @@ export function getStates(countryCode: string, isEn = false): LocationOption[] {
  */
 export function getCities(countryCode: string, stateCode: string, isEn = false): LocationOption[] {
   if (!countryCode || !stateCode) return [];
-  const cities = City.getCitiesOfState(countryCode.toUpperCase(), stateCode);
+  const normalizedCountry = countryCode.trim().toUpperCase();
+  const normalizedState = stateCode.trim().toUpperCase();
+
+  const curated = CURATED_DATASETS[normalizedCountry];
+  if (curated) {
+    const state = curated.states.find(
+      (s) =>
+        s.isoCode.toUpperCase() === normalizedState ||
+        s.name.toUpperCase() === normalizedState ||
+        s.nameAr === stateCode.trim()
+    );
+    if (state) {
+      return state.cities.map((c) => ({
+        label: isEn ? c.name : c.nameAr,
+        value: isEn ? c.name : c.nameAr,
+      }));
+    }
+  }
+
+  const cities = City.getCitiesOfState(normalizedCountry, normalizedState);
   return cities.map((c) => ({
     label: getLocName(c.name, isEn),
     value: c.name,

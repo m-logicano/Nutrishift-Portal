@@ -1,0 +1,682 @@
+{
+  "countryCode": "SA",
+  "countryName": "Saudi Arabia",
+  "countryNameAr": "المملكة العربية السعودية",
+  "states": [
+    {
+      "isoCode": "01",
+      "name": "Riyadh Region",
+      "nameAr": "منطقة الرياض",
+      "cities": [
+        {
+          "name": "Riyadh",
+          "nameAr": "الرياض"
+        },
+        {
+          "name": "Al Diriyah",
+          "nameAr": "الدرعية"
+        },
+        {
+          "name": "Al Kharj",
+          "nameAr": "الخرج"
+        },
+        {
+          "name": "Al Duwadimi",
+          "nameAr": "الدوادمي"
+        },
+        {
+          "name": "Al Majma'ah",
+          "nameAr": "المجمعة"
+        },
+        {
+          "name": "Al Quway'iyah",
+          "nameAr": "القويعية"
+        },
+        {
+          "name": "Wadi Al-Dawasir",
+          "nameAr": "وادي الدواسر"
+        },
+        {
+          "name": "Al Zulfi",
+          "nameAr": "الزلفي"
+        },
+        {
+          "name": "Shaqra",
+          "nameAr": "شقراء"
+        },
+        {
+          "name": "Hotat Bani Tamim",
+          "nameAr": "حوطة بني تميم"
+        },
+        {
+          "name": "Afif",
+          "nameAr": "عفيف"
+        },
+        {
+          "name": "Al Sulayyil",
+          "nameAr": "السليل"
+        },
+        {
+          "name": "Duruma",
+          "nameAr": "ضرما"
+        },
+        {
+          "name": "Al Muzahimiyah",
+          "nameAr": "المزاحمية"
+        },
+        {
+          "name": "Rumah",
+          "nameAr": "رماح"
+        },
+        {
+          "name": "Thadiq",
+          "nameAr": "ثادق"
+        },
+        {
+          "name": "Huraymila",
+          "nameAr": "حريملاء"
+        },
+        {
+          "name": "Al Hariq",
+          "nameAr": "الحريق"
+        },
+        {
+          "name": "Al Ghat",
+          "nameAr": "الغاط"
+        }
+      ]
+    },
+    {
+      "isoCode": "02",
+      "name": "Makkah Region",
+      "nameAr": "منطقة مكة المكرمة",
+      "cities": [
+        {
+          "name": "Makkah Al-Mukarramah",
+          "nameAr": "مكة المكرمة"
+        },
+        {
+          "name": "Jeddah",
+          "nameAr": "جدة"
+        },
+        {
+          "name": "Taif",
+          "nameAr": "الطائف"
+        },
+        {
+          "name": "Al Qunfudhah",
+          "nameAr": "القنفذة"
+        },
+        {
+          "name": "Al Lith",
+          "nameAr": "الليث"
+        },
+        {
+          "name": "Rabigh",
+          "nameAr": "رابغ"
+        },
+        {
+          "name": "Al Jumum",
+          "nameAr": "الجموم"
+        },
+        {
+          "name": "Khulais",
+          "nameAr": "خليص"
+        },
+        {
+          "name": "Al Kamil",
+          "nameAr": "الكامل"
+        },
+        {
+          "name": "Al Khurmah",
+          "nameAr": "الخرمة"
+        },
+        {
+          "name": "Ranyah",
+          "nameAr": "رنية"
+        },
+        {
+          "name": "Turubah",
+          "nameAr": "تربة"
+        },
+        {
+          "name": "Adam",
+          "nameAr": "أضم"
+        },
+        {
+          "name": "Al Ardiyat",
+          "nameAr": "العرضيات"
+        },
+        {
+          "name": "Al Muwayh",
+          "nameAr": "المويه"
+        },
+        {
+          "name": "Maysan",
+          "nameAr": "ميسان"
+        },
+        {
+          "name": "Bahrah",
+          "nameAr": "بحرة"
+        }
+      ]
+    },
+    {
+      "isoCode": "03",
+      "name": "Madinah Region",
+      "nameAr": "منطقة المدينة المنورة",
+      "cities": [
+        {
+          "name": "Al Madinah Al Munawwarah",
+          "nameAr": "المدينة المنورة"
+        },
+        {
+          "name": "Yanbu",
+          "nameAr": "ينبع"
+        },
+        {
+          "name": "AlUla",
+          "nameAr": "العلا"
+        },
+        {
+          "name": "Mahd Al Dhahab",
+          "nameAr": "مهد الذهب"
+        },
+        {
+          "name": "Badr",
+          "nameAr": "بدر"
+        },
+        {
+          "name": "Khaybar",
+          "nameAr": "خيبر"
+        },
+        {
+          "name": "Al Hinakiyah",
+          "nameAr": "الحناكية"
+        },
+        {
+          "name": "Al Ais",
+          "nameAr": "العيص"
+        },
+        {
+          "name": "Wadi Al Fara",
+          "nameAr": "وادي الفرع"
+        }
+      ]
+    },
+    {
+      "isoCode": "04",
+      "name": "Eastern Province",
+      "nameAr": "المنطقة الشرقية",
+      "cities": [
+        {
+          "name": "Dammam",
+          "nameAr": "الدمام"
+        },
+        {
+          "name": "Al Khobar",
+          "nameAr": "الخبر"
+        },
+        {
+          "name": "Dhahran",
+          "nameAr": "الظهران"
+        },
+        {
+          "name": "Al Ahsa",
+          "nameAr": "الأحساء"
+        },
+        {
+          "name": "Jubail",
+          "nameAr": "الجبيل"
+        },
+        {
+          "name": "Hafr Al Batin",
+          "nameAr": "حفر الباطن"
+        },
+        {
+          "name": "Qatif",
+          "nameAr": "القطيف"
+        },
+        {
+          "name": "Khafji",
+          "nameAr": "الخفجي"
+        },
+        {
+          "name": "Ras Tanura",
+          "nameAr": "رأس تنورة"
+        },
+        {
+          "name": "Abqaiq",
+          "nameAr": "بقيق"
+        },
+        {
+          "name": "Al Nairyah",
+          "nameAr": "النعيرية"
+        },
+        {
+          "name": "Qaryat Al Ulya",
+          "nameAr": "قرية العليا"
+        },
+        {
+          "name": "Al Udayliyah",
+          "nameAr": "العديد"
+        }
+      ]
+    },
+    {
+      "isoCode": "05",
+      "name": "Al-Qassim Region",
+      "nameAr": "منطقة القصيم",
+      "cities": [
+        {
+          "name": "Buraidah",
+          "nameAr": "بريدة"
+        },
+        {
+          "name": "Unaizah",
+          "nameAr": "عنيزة"
+        },
+        {
+          "name": "Al Rass",
+          "nameAr": "الرس"
+        },
+        {
+          "name": "Al Mithnab",
+          "nameAr": "المذنب"
+        },
+        {
+          "name": "Al Bukayriyah",
+          "nameAr": "البكيرية"
+        },
+        {
+          "name": "Al Badayea",
+          "nameAr": "البدائع"
+        },
+        {
+          "name": "As Asyah",
+          "nameAr": "الأسياح"
+        },
+        {
+          "name": "Al Nabhaniyah",
+          "nameAr": "النبهانية"
+        },
+        {
+          "name": "Uyun AlJiwa",
+          "nameAr": "عيون الجواء"
+        },
+        {
+          "name": "Riyadh Al Khabra",
+          "nameAr": "رياض الخبراء"
+        },
+        {
+          "name": "Al Shimasiyah",
+          "nameAr": "الشماسية"
+        },
+        {
+          "name": "Uqlat As Suqur",
+          "nameAr": "عقلة الصقور"
+        },
+        {
+          "name": "Dariyah",
+          "nameAr": "ضرية"
+        }
+      ]
+    },
+    {
+      "isoCode": "06",
+      "name": "Ha'il Region",
+      "nameAr": "منطقة حائل",
+      "cities": [
+        {
+          "name": "Ha'il",
+          "nameAr": "حائل"
+        },
+        {
+          "name": "Baqa'a",
+          "nameAr": "بقعاء"
+        },
+        {
+          "name": "Al Ghazalah",
+          "nameAr": "الغزالة"
+        },
+        {
+          "name": "Al Shinan",
+          "nameAr": "الشنان"
+        },
+        {
+          "name": "Al Shamli",
+          "nameAr": "الشملي"
+        },
+        {
+          "name": "Sumaira'a",
+          "nameAr": "سميراء"
+        },
+        {
+          "name": "Moqaq",
+          "nameAr": "موقق"
+        },
+        {
+          "name": "Al Hait",
+          "nameAr": "الحائط"
+        },
+        {
+          "name": "Al Sulaymi",
+          "nameAr": "السليمي"
+        }
+      ]
+    },
+    {
+      "isoCode": "07",
+      "name": "Tabuk Region",
+      "nameAr": "منطقة تبوك",
+      "cities": [
+        {
+          "name": "Tabuk",
+          "nameAr": "تبوك"
+        },
+        {
+          "name": "Al Wajh",
+          "nameAr": "الوجه"
+        },
+        {
+          "name": "Duba",
+          "nameAr": "ضباء"
+        },
+        {
+          "name": "Tayma",
+          "nameAr": "تيماء"
+        },
+        {
+          "name": "Umluj",
+          "nameAr": "أملج"
+        },
+        {
+          "name": "Haql",
+          "nameAr": "حقل"
+        },
+        {
+          "name": "Al Bada'",
+          "nameAr": "البدع"
+        },
+        {
+          "name": "NEOM",
+          "nameAr": "نيوم"
+        }
+      ]
+    },
+    {
+      "isoCode": "08",
+      "name": "Northern Borders Region",
+      "nameAr": "منطقة الحدود الشمالية",
+      "cities": [
+        {
+          "name": "Arar",
+          "nameAr": "عرعر"
+        },
+        {
+          "name": "Rafha",
+          "nameAr": "رفحاء"
+        },
+        {
+          "name": "Turaif",
+          "nameAr": "طريف"
+        },
+        {
+          "name": "Al Uwayqilah",
+          "nameAr": "العويقيلة"
+        }
+      ]
+    },
+    {
+      "isoCode": "09",
+      "name": "Jazan Region",
+      "nameAr": "منطقة جازان",
+      "cities": [
+        {
+          "name": "Jazan",
+          "nameAr": "جازان"
+        },
+        {
+          "name": "Sabya",
+          "nameAr": "صبيا"
+        },
+        {
+          "name": "Abu Arish",
+          "nameAr": "أبو عريش"
+        },
+        {
+          "name": "Samtah",
+          "nameAr": "صامطة"
+        },
+        {
+          "name": "Baish",
+          "nameAr": "بيش"
+        },
+        {
+          "name": "Farasan",
+          "nameAr": "فرسان"
+        },
+        {
+          "name": "Al Darb",
+          "nameAr": "الدرب"
+        },
+        {
+          "name": "Ahad Al Masarihah",
+          "nameAr": "أحد المسارحة"
+        },
+        {
+          "name": "Damad",
+          "nameAr": "ضمد"
+        },
+        {
+          "name": "Al Dayer",
+          "nameAr": "الدائر"
+        },
+        {
+          "name": "Al Edabi",
+          "nameAr": "العيدابي"
+        },
+        {
+          "name": "Fayfa",
+          "nameAr": "فيفاء"
+        },
+        {
+          "name": "Al Rayth",
+          "nameAr": "الريث"
+        },
+        {
+          "name": "Al Harth",
+          "nameAr": "الحرث"
+        },
+        {
+          "name": "Al Tuwal",
+          "nameAr": "الطوال"
+        },
+        {
+          "name": "Harub",
+          "nameAr": "هروب"
+        }
+      ]
+    },
+    {
+      "isoCode": "10",
+      "name": "Najran Region",
+      "nameAr": "منطقة نجران",
+      "cities": [
+        {
+          "name": "Najran",
+          "nameAr": "نجران"
+        },
+        {
+          "name": "Sharurah",
+          "nameAr": "شرورة"
+        },
+        {
+          "name": "Hubuna",
+          "nameAr": "حبونا"
+        },
+        {
+          "name": "Badr Al Janub",
+          "nameAr": "بدر الجنوب"
+        },
+        {
+          "name": "Yadmah",
+          "nameAr": "يدمة"
+        },
+        {
+          "name": "Thar",
+          "nameAr": "ثار"
+        },
+        {
+          "name": "Khabash",
+          "nameAr": "خباش"
+        }
+      ]
+    },
+    {
+      "isoCode": "11",
+      "name": "Al Bahah Region",
+      "nameAr": "منطقة الباحة",
+      "cities": [
+        {
+          "name": "Al Bahah",
+          "nameAr": "الباحة"
+        },
+        {
+          "name": "Baljurashi",
+          "nameAr": "بلجرشي"
+        },
+        {
+          "name": "Al Mandaq",
+          "nameAr": "المندق"
+        },
+        {
+          "name": "Al Makhwah",
+          "nameAr": "المخواة"
+        },
+        {
+          "name": "Qilwah",
+          "nameAr": "قلوة"
+        },
+        {
+          "name": "Al Aqiq",
+          "nameAr": "العقيق"
+        },
+        {
+          "name": "Al Hujrah",
+          "nameAr": "الحجرة"
+        },
+        {
+          "name": "Ghamid Al Zinad",
+          "nameAr": "غامد الزناد"
+        },
+        {
+          "name": "Al Qura",
+          "nameAr": "القرى"
+        },
+        {
+          "name": "Bani Hassan",
+          "nameAr": "بني حسن"
+        }
+      ]
+    },
+    {
+      "isoCode": "12",
+      "name": "Al Jawf Region",
+      "nameAr": "منطقة الجوف",
+      "cities": [
+        {
+          "name": "Sakaka",
+          "nameAr": "سكاكا"
+        },
+        {
+          "name": "Qurayyat",
+          "nameAr": "القريات"
+        },
+        {
+          "name": "Dumat Al Jandal",
+          "nameAr": "دومة الجندل"
+        },
+        {
+          "name": "Tabarjal",
+          "nameAr": "طبرجل"
+        }
+      ]
+    },
+    {
+      "isoCode": "14",
+      "name": "'Asir Region",
+      "nameAr": "منطقة عسير",
+      "cities": [
+        {
+          "name": "Abha",
+          "nameAr": "أبها"
+        },
+        {
+          "name": "Khamis Mushait",
+          "nameAr": "خميس مشيط"
+        },
+        {
+          "name": "Bisha",
+          "nameAr": "بيشة"
+        },
+        {
+          "name": "Al Namas",
+          "nameAr": "النماص"
+        },
+        {
+          "name": "Muhayil Asir",
+          "nameAr": "محايل عسير"
+        },
+        {
+          "name": "Sarat Abidah",
+          "nameAr": "سراة عبيدة"
+        },
+        {
+          "name": "Tathlith",
+          "nameAr": "تثليث"
+        },
+        {
+          "name": "Rijal Almaa",
+          "nameAr": "رجال ألمع"
+        },
+        {
+          "name": "Balqarn",
+          "nameAr": "بلقرن"
+        },
+        {
+          "name": "Ahad Rafidah",
+          "nameAr": "أحد رفيدة"
+        },
+        {
+          "name": "Al Majardah",
+          "nameAr": "المجاردة"
+        },
+        {
+          "name": "Dhahran Al Janub",
+          "nameAr": "ظهران الجنوب"
+        },
+        {
+          "name": "Al Birk",
+          "nameAr": "البرك"
+        },
+        {
+          "name": "Bariq",
+          "nameAr": "بارق"
+        },
+        {
+          "name": "Tanomah",
+          "nameAr": "تنومة"
+        },
+        {
+          "name": "Tarib",
+          "nameAr": "طريب"
+        },
+        {
+          "name": "Al Harajah",
+          "nameAr": "الحرجة"
+        }
+      ]
+    }
+  ]
+}
