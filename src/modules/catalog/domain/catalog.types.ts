@@ -6,6 +6,7 @@ export const ServiceTypeEnum = z.enum([
   'inbody_scan',    // Diagnostic body scan (may block 10-15m or 0m if pre-visit)
   'package_session',// Redeemable visit unit
   'auxiliary',      // 0-min administrative/diet-sheet item (billable, non-schedule-blocking)
+  'online_nutrition_program', // Telehealth video consultation or remote care session
 ]);
 
 export type ServiceType = z.infer<typeof ServiceTypeEnum>;

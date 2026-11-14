@@ -12,6 +12,10 @@ import {
   CompositePackageSchema,
   DoctorCustomizationSchema,
 } from '../domain/catalog.types';
+import {
+  REMOTE_CARE_SERVICES,
+  OFFICIAL_ONLINE_PACKAGES,
+} from '../domain/online-packages.data';
 import { z } from 'zod';
 
 const REDIS_KEY_SERVICES = 'clinic:catalog:services';
@@ -54,6 +58,13 @@ export async function getCatalogServicesFromCache(): Promise<CatalogService[]> {
     })
   );
 
+  // Merge remote care services if not already present in ERPNext
+  for (const remoteSrv of REMOTE_CARE_SERVICES) {
+    if (!services.some((s) => s.id === remoteSrv.id || s.item_code === remoteSrv.item_code)) {
+      services.push(remoteSrv);
+    }
+  }
+
   try {
     await redis.set(REDIS_KEY_SERVICES, JSON.stringify(services), 'EX', TTL_SERVICES_SECONDS);
   } catch (err) {
@@ -77,7 +88,14 @@ export async function getCompositePackagesFromCache(): Promise<Record<string, Co
   }
 
   const defaults = await getClinicDefaults();
-  const packages = defaults.compositePackages || {};
+  const packages: Record<string, CompositePackage> = { ...(defaults.compositePackages || {}) };
+
+  // Merge official online packages if not already present
+  for (const onlinePkg of OFFICIAL_ONLINE_PACKAGES) {
+    if (!packages[onlinePkg.id]) {
+      packages[onlinePkg.id] = onlinePkg;
+    }
+  }
 
   try {
     await redis.set(REDIS_KEY_PACKAGES, JSON.stringify(packages), 'EX', TTL_PACKAGES_SECONDS);
