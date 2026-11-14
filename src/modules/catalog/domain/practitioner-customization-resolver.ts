@@ -2,26 +2,34 @@ import type { CatalogItem } from '@/modules/catalog/types';
 import type { DoctorCustomization } from './catalog.types';
 import type { EffectiveCatalogItem } from './contracts/booking-customization.contract';
 
+export interface PractitionerIdentity {
+  id: string;
+  name?: string;
+}
+
 /**
  * Normalizes a practitioner ID, slug, or name by stripping common doctor prefixes,
  * spaces, punctuation, and transforming to lowercase for resilient comparison.
+ * Preserves all Unicode letters (including Arabic) and digits.
  */
 export function normalizePractitionerKey(id: string): string {
   if (!id) return '';
   return id
     .toLowerCase()
     .trim()
-    .replace(/^(doctor|doc|dr)[\s._-]*/i, '')
-    .replace(/[^a-z0-9]/g, '');
+    .replace(/^(doctor|doc|dr|دكتور|طبيب|د\.)[\s._-]*/iu, '')
+    .replace(/[^\p{L}\p{N}]/gu, '');
 }
 
 /**
  * Resolves a doctor's customization configuration from a record of customizations.
- * Tries direct exact key lookup first, then falls back to normalized key matching.
+ * Tries direct exact key lookup first, then practitioner identity lookup,
+ * falling back to normalized key matching.
  */
 export function resolveDoctorCustomization(
   customizations: Record<string, DoctorCustomization> | undefined,
-  practitionerId: string
+  practitionerId: string,
+  knownPractitioners?: PractitionerIdentity[]
 ): DoctorCustomization | undefined {
   if (!customizations || !practitionerId) return undefined;
 
@@ -30,7 +38,24 @@ export function resolveDoctorCustomization(
     return customizations[practitionerId];
   }
 
-  // 2. Normalized alphanumeric key comparison
+  // 2. Lookup by known practitioner name / ID mapping
+  if (knownPractitioners && knownPractitioners.length > 0) {
+    const targetNorm = normalizePractitionerKey(practitionerId);
+    const matchedPractitioner = knownPractitioners.find((p) => {
+      return (
+        p.id === practitionerId ||
+        p.name === practitionerId ||
+        normalizePractitionerKey(p.id) === targetNorm ||
+        (p.name ? normalizePractitionerKey(p.name) === targetNorm : false)
+      );
+    });
+
+    if (matchedPractitioner && customizations[matchedPractitioner.id]) {
+      return customizations[matchedPractitioner.id];
+    }
+  }
+
+  // 3. Normalized alphanumeric key comparison
   const targetNorm = normalizePractitionerKey(practitionerId);
   if (!targetNorm) return undefined;
 
