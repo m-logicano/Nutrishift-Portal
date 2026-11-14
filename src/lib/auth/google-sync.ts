@@ -110,8 +110,8 @@ export async function syncGoogleUserToERPAndGhost(profile: {
     staffRole = 'admin';
   }
 
-  const kind: UserKind = isStaff ? 'staff' : 'patient';
-  const finalRole: UserRole = isStaff && staffRole ? staffRole : (role || 'free');
+  const kind: UserKind = isStaff ? 'staff' : patient ? 'patient' : 'customer';
+  const finalRole: UserRole = isStaff && staffRole ? staffRole : patient ? (role || 'free') : 'customer';
 
   return {
     id: patient?.name || customer?.name || cleanEmail,

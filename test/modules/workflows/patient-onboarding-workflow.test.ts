@@ -1,22 +1,52 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { workflowEngineService } from '@/modules/workflows/application/workflow-engine.service';
 import { workflowDefinitionService } from '@/modules/workflows/application/workflow-definition.service';
 import { workflowDefinitionRepo } from '@/modules/workflows/infrastructure/repos/workflow-definition.repo';
 import { workflowInstanceRepo } from '@/modules/workflows/infrastructure/repos/workflow-instance.repo';
 import { workflowStepLogRepo } from '@/modules/workflows/infrastructure/repos/workflow-step-log.repo';
-import { bootstrapDefaultWorkflowActions } from '@/modules/workflows/application/bootstrap-default-actions';
+import { bootstrapDefaultWorkflowActions } from '@/lib/bootstrap/register-workflow-actions';
+import { providerAccountRepo } from '@/modules/communications/infrastructure/provider-account.repo';
+
+const TEST_VAULT_KEY = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 
 describe('Patient Onboarding Workflow Integration Test (User Story 3)', () => {
-  beforeEach(() => {
+  const originalVaultKey = process.env.COMMUNICATION_VAULT_KEY;
+  const originalFetch = globalThis.fetch;
+
+  beforeEach(async () => {
+    process.env.COMMUNICATION_VAULT_KEY = TEST_VAULT_KEY;
     workflowDefinitionRepo.clearInMemoryStore();
     workflowInstanceRepo.clearInMemoryStore();
     workflowStepLogRepo.clearInMemoryStore();
+    providerAccountRepo.clear();
+    await providerAccountRepo.saveAccount({
+      tenantId: 'tenant-clinic-1',
+      channel: 'whatsapp',
+      providerType: 'evolution_api',
+      accountName: 'Workflow Test Evolution API',
+      senderIdentity: '201000000001',
+      unencryptedConfig: {
+        baseUrl: 'https://evolution.mdibridge.com',
+        apiKey: 'evo_workflow_test_key',
+        instanceName: 'workflow-test',
+        senderPhone: '201000000001',
+      },
+      isDefault: true,
+    });
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ key: { id: 'wamid_workflow_1' } }), { status: 201 })
+    );
     bootstrapDefaultWorkflowActions();
+  });
+
+  afterEach(() => {
+    process.env.COMMUNICATION_VAULT_KEY = originalVaultKey;
+    globalThis.fetch = originalFetch;
   });
 
   it('should execute end-to-end user registration workflow with staff assignment and notifications', async () => {
     // 1. Create Onboarding Workflow Definition
-    const workflow = await workflowDefinitionService.createWorkflow({
+    await workflowDefinitionService.createWorkflow({
       tenantId: 'tenant-clinic-1',
       name: 'New Patient Onboarding & Staff Assignment',
       triggerEvent: 'auth.user_registered',

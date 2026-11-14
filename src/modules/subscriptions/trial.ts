@@ -1,7 +1,8 @@
 import 'server-only';
-import { erpnext } from '@/lib/erpnext/client';
+import { erpnext, ERPNextApiError } from '@/lib/erpnext/client';
 import { z } from 'zod';
 import { revalidateTag } from 'next/cache';
+import { formatClinicDateTime } from '@/lib/timezone';
 
 const PatientTrialCheckSchema = z.object({
   name: z.string(),
@@ -34,8 +35,11 @@ export async function isTrialEligible(patientId: string): Promise<boolean> {
 
     return true;
   } catch (err) {
-    console.warn(`[Trial Check] Failed to check eligibility for ${patientId}:`, err);
-    return false;
+    if (err instanceof ERPNextApiError && err.status === 404) {
+      return false;
+    }
+    console.error(`[Trial Check] Failed to check eligibility for ${patientId}:`, err);
+    throw err;
   }
 }
 
@@ -51,7 +55,7 @@ export async function consumeTrial(patientId: string): Promise<void> {
     `/api/resource/Patient/${encodeURIComponent(patientId)}`,
     PatientTrialCheckSchema,
     {
-      custom_trial_redeemed_at: new Date().toISOString(),
+      custom_trial_redeemed_at: formatClinicDateTime(new Date()),
     },
     {
       apiKey: process.env.ERPNEXT_ADMIN_API_KEY,

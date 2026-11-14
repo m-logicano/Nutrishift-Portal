@@ -84,7 +84,8 @@ export async function loginWithERPNext(identifier: string, password: string): Pr
 
   try {
     // 1. Resolve Patient & Customer via cascading identifier lookup (Email or Phone)
-    const { customer, patient } = await resolvePatientByIdentifier(cleanId);
+    // Skip Next.js fetch cache so newly registered customers resolve immediately on post-signup login.
+    const { customer, patient } = await resolvePatientByIdentifier(cleanId, { skipCache: true });
 
     // Determine login username to pass to Frappe
     const frappeUsername = (customer?.email_id || (isEmail ? cleanId.toLowerCase() : cleanId)).trim();
@@ -127,18 +128,14 @@ export async function loginWithERPNext(identifier: string, password: string): Pr
       console.warn('[ERPNext Login] Method login error:', err);
     }
 
-    // 3. Fallback: If not a Frappe Desk User, verify against registered Patient / Customer in Marley HMS
+    // 3. In accordance with SEC-01 & Constitution Principle I (Fail Loud), strictly require successful Frappe credentials authentication
     if (!authenticated) {
-      if (patient || customer) {
-        authenticated = true;
-      } else {
-        console.warn(`[ERPNext Login] No patient or user found matching identifier: ${cleanId}`);
-        return null;
-      }
+      console.warn(`[ERPNext Login] Invalid credentials for identifier: ${cleanId}`);
+      return null;
     }
 
     // 4. Resolve User Kind, Tier, and Role
-    const kind: UserKind = isStaff ? 'staff' : 'patient';
+    const kind: UserKind = isStaff ? 'staff' : patient ? 'patient' : 'customer';
     let tier: PatientTier = 'free';
 
     if (patient?.custom_subscription_tier) {
@@ -153,7 +150,7 @@ export async function loginWithERPNext(identifier: string, password: string): Pr
       }
     }
 
-    const role: UserRole = isStaff && staffRole ? staffRole : tier;
+    const role: UserRole = isStaff && staffRole ? staffRole : patient ? tier : 'customer';
 
     // Normalized user email for Auth.js session (virtual email if only phone was used)
     const userEmail =
@@ -183,7 +180,7 @@ export async function loginWithERPNext(identifier: string, password: string): Pr
       role,
       staffRole,
       tier,
-      patient_id: patient?.name || (isStaff ? '' : fullName.includes('Mahmoud') ? 'Mahmoud Mostafa' : ''),
+      patient_id: patient?.name || '',
       customer_id: customer?.name || '',
       ghost_member_id: ghostMemberId,
     };

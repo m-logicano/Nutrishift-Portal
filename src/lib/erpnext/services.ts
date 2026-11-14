@@ -1,6 +1,8 @@
 import 'server-only';
 import { z } from 'zod';
-import { erpnext } from './client';
+import { erpnext, ERPNextApiError } from './client';
+import { AUTH_CONFIG, resolveCustomerTerritory } from '@/config/auth';
+import { AuthCopyLocale, getAuthCopy, mapFrappeAuthError } from '@/copy/auth';
 import {
   PatientDoc,
   PatientDocSchema,
@@ -24,6 +26,8 @@ import {
 import { computeClinicalMetrics } from '@/modules/clinical/formulas';
 import { UserRole } from '@/lib/auth/types';
 import { ensurePatientInsurancePolicy } from './insurance';
+import { formatClinicDateTime, getClinicToday } from '@/lib/timezone';
+import { assertAppointmentSchemaError } from './appointment-schema-guard';
 
 /**
  * Normalizes a phone number for ERPNext search (strips +, spaces, leading country code)
@@ -40,10 +44,84 @@ export function normalizePhoneForSearch(phone: string): string {
   return digits;
 }
 
+const CUSTOMER_LOOKUP_FIELDS = JSON.stringify([
+  'name',
+  'customer_name',
+  'email_id',
+  'mobile_no',
+  'customer_group',
+  'creation',
+]);
+
+const PATIENT_LOOKUP_FIELDS = JSON.stringify([
+  'name',
+  'patient_name',
+  'customer',
+  'mobile',
+  'email',
+  'status',
+  'country',
+  'blood_group',
+  'sex',
+  'custom_subscription_tier',
+  'custom_family_role',
+  'custom_primary_patient',
+  'creation',
+]);
+
+const PRIMARY_FAMILY_ROLE = 'Primary Account Holder';
+const CUSTOMER_LIST_SCHEMA = z.array(CustomerDocSchema);
+const PATIENT_LIST_SCHEMA = z.array(PatientDocSchema);
+
+function buildLookupCacheOpt(tag: string, skipCache?: boolean) {
+  return skipCache ? { revalidate: 0 } : { tags: [tag], revalidate: 60 };
+}
+
+function pickPrimaryPatient(patients: PatientDoc[], emailLower?: string): PatientDoc | null {
+  if (patients.length === 0) return null;
+  if (emailLower) {
+    const emailMatch = patients.find((p) => (p.email || '').trim().toLowerCase() === emailLower);
+    if (emailMatch) return emailMatch;
+  }
+  return patients.find((p) => p.custom_family_role === PRIMARY_FAMILY_ROLE) ?? patients[0];
+}
+
+async function resolveByEmail(emailLower: string, skipCache?: boolean): Promise<CustomerDoc | null> {
+  const custRes = await erpnext.get<CustomerDoc[]>(
+    `/api/resource/Customer?filters=[["email_id","=","${encodeURIComponent(emailLower)}"]]&fields=${CUSTOMER_LOOKUP_FIELDS}`,
+    CUSTOMER_LIST_SCHEMA,
+    buildLookupCacheOpt(`customer-${emailLower}`, skipCache)
+  );
+  return custRes?.[0] ?? null;
+}
+
+async function resolveByPhone(
+  cleanId: string,
+  skipCache?: boolean
+): Promise<{ customer: CustomerDoc | null; patient: PatientDoc | null }> {
+  const searchDigits = normalizePhoneForSearch(cleanId);
+  if (!searchDigits) return { customer: null, patient: null };
+  const custRes = await erpnext.get<CustomerDoc[]>(
+    `/api/resource/Customer?filters=[["mobile_no","like","%${encodeURIComponent(searchDigits)}%"]]&fields=${CUSTOMER_LOOKUP_FIELDS}`,
+    CUSTOMER_LIST_SCHEMA,
+    buildLookupCacheOpt(`customer-phone-${searchDigits}`, skipCache)
+  );
+  if (custRes && custRes.length > 0) return { customer: custRes[0], patient: null };
+  const patRes = await erpnext.get<PatientDoc[]>(
+    `/api/resource/Patient?filters=[["mobile","like","%${encodeURIComponent(searchDigits)}%"]]&fields=${PATIENT_LOOKUP_FIELDS}&order_by=creation%20asc`,
+    PATIENT_LIST_SCHEMA,
+    buildLookupCacheOpt(`patient-phone-${searchDigits}`, skipCache)
+  );
+  return { customer: null, patient: pickPrimaryPatient(patRes || []) };
+}
+
 /**
  * Resolves Patient and Customer by either Email OR Phone number
  */
-export async function resolvePatientByIdentifier(identifier: string): Promise<{
+export async function resolvePatientByIdentifier(
+  identifier: string,
+  options: { skipCache?: boolean } = {}
+): Promise<{
   customer: CustomerDoc | null;
   patient: PatientDoc | null;
 }> {
@@ -51,62 +129,34 @@ export async function resolvePatientByIdentifier(identifier: string): Promise<{
   if (!cleanId) return { customer: null, patient: null };
 
   const isEmail = cleanId.includes('@');
-  const customerListSchema = z.array(CustomerDocSchema);
-  const patientListSchema = z.array(PatientDocSchema);
-
-  let customer: CustomerDoc | null = null;
-  let patient: PatientDoc | null = null;
+  const emailLower = isEmail ? cleanId.toLowerCase() : undefined;
 
   try {
-    if (isEmail) {
-      // 1. Search Customer by email_id
-      const custRes = await erpnext.get<CustomerDoc[]>(
-        `/api/resource/Customer?filters=[["email_id","=","${encodeURIComponent(cleanId.toLowerCase())}"]]&fields=["name","customer_name","email_id","mobile_no","customer_group","creation"]`,
-        customerListSchema,
-        { tags: [`customer-${cleanId}`], revalidate: 60 }
-      );
-      if (custRes && custRes.length > 0) {
-        customer = custRes[0];
-      }
+    let customer: CustomerDoc | null = null;
+    let patient: PatientDoc | null = null;
+
+    if (emailLower) {
+      customer = await resolveByEmail(emailLower, options.skipCache);
     } else {
-      // 2. Search Customer or Patient by Phone Number
-      const searchDigits = normalizePhoneForSearch(cleanId);
-      const custRes = await erpnext.get<CustomerDoc[]>(
-        `/api/resource/Customer?filters=[["mobile_no","like","%${encodeURIComponent(searchDigits)}%"]]&fields=["name","customer_name","email_id","mobile_no","customer_group","creation"]`,
-        customerListSchema,
-        { tags: [`customer-phone-${searchDigits}`], revalidate: 60 }
-      );
-      if (custRes && custRes.length > 0) {
-        customer = custRes[0];
-      } else {
-        // Direct Patient search by mobile
-        const patRes = await erpnext.get<PatientDoc[]>(
-          `/api/resource/Patient?filters=[["mobile","like","%${encodeURIComponent(searchDigits)}%"]]&fields=["name","patient_name","customer","mobile","email","status","country"]`,
-          patientListSchema,
-          { tags: [`patient-phone-${searchDigits}`], revalidate: 60 }
-        );
-        if (patRes && patRes.length > 0) {
-          patient = patRes[0];
-        }
-      }
+      ({ customer, patient } = await resolveByPhone(cleanId, options.skipCache));
     }
 
-    // If Customer found, link to Patient
     if (customer && !patient) {
       const patRes = await erpnext.get<PatientDoc[]>(
-        `/api/resource/Patient?filters=[["customer","=","${encodeURIComponent(customer.name)}"]]&fields=["name","patient_name","customer","mobile","email","status","country","blood_group","sex","primary_healthcare_practitioner","creation"]`,
-        patientListSchema,
-        { tags: [`patient-cust-${customer.name}`], revalidate: 60 }
+        `/api/resource/Patient?filters=[["customer","=","${encodeURIComponent(customer.name)}"]]&fields=${PATIENT_LOOKUP_FIELDS}&order_by=creation%20asc`,
+        PATIENT_LIST_SCHEMA,
+        buildLookupCacheOpt(`patient-cust-${customer.name}`, options.skipCache)
       );
-      if (patRes && patRes.length > 0) {
-        patient = patRes[0];
-      }
+      patient = pickPrimaryPatient(patRes || [], emailLower);
     }
 
     return { customer, patient };
   } catch (err) {
-    console.warn('[ERPNext Services] Error resolving patient by identifier:', err);
-    return { customer: null, patient: null };
+    console.error('[ERPNext Services] Error resolving patient by identifier:', {
+      identifierKind: isEmail ? 'email' : 'phone',
+      error: err,
+    });
+    throw err;
   }
 }
 
@@ -142,7 +192,7 @@ export async function getPatientAppointments(patientId: string): Promise<Appoint
   try {
     // 1. Try Patient Appointment doctype
     const appointments = await erpnext.get<AppointmentDoc[]>(
-      `/api/resource/Patient Appointment?filters=[["patient","=","${encodeURIComponent(patientId)}"]]&fields=["name","patient","patient_name","appointment_date","appointment_time","practitioner_name","status","notes"]&order_by=appointment_date desc`,
+      `/api/resource/Patient Appointment?filters=[["patient","=","${encodeURIComponent(patientId)}"]]&fields=["name","patient","patient_name","appointment_date","appointment_time","practitioner","practitioner_name","duration","custom_duration_minutes","custom_catalog_item_id","custom_price_snapshot","billing_item","appointment_type","status","notes"]&order_by=appointment_date desc`,
       appointmentListSchema,
       {
         tags: [`patient-${patientId}`, 'doctype-appointment'],
@@ -164,6 +214,7 @@ export async function getPatientAppointments(patientId: string): Promise<Appoint
       }
     );
   } catch (err) {
+    assertAppointmentSchemaError(err);
     console.warn(`[ERPNext Services] Appointments fetch error for ${patientId}:`, err);
     return [];
   }
@@ -277,17 +328,8 @@ export async function getRawStoreProducts(): Promise<StoreProductItem[]> {
       'item_code',
       'item_name',
       'item_group',
-      'marketing_title_ar',
-      'marketing_subtitle_ar',
-      'highlights_ar',
       'description',
-      'cover_image_url',
-      'digital_file_url',
-      'digital_files',
-      'item_slug',
-      'standard_rate_egp',
-      'standard_rate_sar',
-      'standard_rate_usd',
+      'standard_rate',
       'is_published_on_web',
       'disabled',
     ]);
@@ -309,43 +351,113 @@ export async function getRawStoreProducts(): Promise<StoreProductItem[]> {
 /**
  * Retrieves client-safe store products.
  * Strictly excludes any private digital download links or storage paths.
+ * Real multi-currency prices are fetched directly from ERPNext Item Price records.
  */
 export async function getStoreProducts(): Promise<PublicStoreProduct[]> {
   const items = await getRawStoreProducts();
+  if (items.length === 0) return [];
 
-  return items.map((doc) => {
+  const itemCodes = items.map((it) => it.item_code);
+  const priceFilters = JSON.stringify([['item_code', 'in', itemCodes]]);
+  const priceFields = JSON.stringify(['item_code', 'currency', 'price_list_rate']);
+
+  let itemPrices: Array<{ item_code: string; currency: string; price_list_rate: number }> = [];
+  try {
+    itemPrices = await erpnext.get<
+      Array<{ item_code: string; currency: string; price_list_rate: number }>
+    >(
+      `/api/resource/Item Price?filters=${encodeURIComponent(priceFilters)}&fields=${encodeURIComponent(priceFields)}&limit_page_length=100`,
+      z.array(
+        z.object({
+          item_code: z.string(),
+          currency: z.string(),
+          price_list_rate: z.number(),
+        })
+      ),
+      { tags: ['doctype-item-price'], revalidate: 300 }
+    );
+  } catch (err) {
+    console.error('[ERPNext Services] getStoreProducts: failed to fetch Item Prices:', err);
+    throw new Error('Failed to fetch store product prices from ERPNext master data');
+  }
+
+  const pricesByItem = new Map<string, Record<string, number>>();
+  for (const p of itemPrices) {
+    if (!pricesByItem.has(p.item_code)) {
+      pricesByItem.set(p.item_code, {});
+    }
+    pricesByItem.get(p.item_code)![p.currency] = p.price_list_rate;
+  }
+
+  const validProducts: PublicStoreProduct[] = [];
+
+  for (const doc of items) {
+    const itemRates = pricesByItem.get(doc.item_code);
+    if (!itemRates || Object.keys(itemRates).length === 0) {
+      console.error(
+        `[ERPNext Services] Digital product '${doc.item_code}' has no configured rates in ERPNext Item Price. Excluding from store.`
+      );
+      continue;
+    }
+
+    const prices: Record<string, { current: string; original: string; save: string }> = {};
+
+    if (itemRates['EGP'] !== undefined) {
+      prices['EGP'] = {
+        current: `${itemRates['EGP']} ج.م`,
+        original: `${itemRates['EGP']} ج.م`,
+        save: '',
+      };
+    }
+    if (itemRates['SAR'] !== undefined) {
+      prices['SAR'] = {
+        current: `${itemRates['SAR']} ر.س`,
+        original: `${itemRates['SAR']} ر.س`,
+        save: '',
+      };
+    }
+    if (itemRates['AED'] !== undefined) {
+      prices['AED'] = {
+        current: `${itemRates['AED']} د.إ`,
+        original: `${itemRates['AED']} د.إ`,
+        save: '',
+      };
+    }
+    if (itemRates['USD'] !== undefined) {
+      prices['USD'] = {
+        current: `$${itemRates['USD']}`,
+        original: `$${itemRates['USD']}`,
+        save: '',
+      };
+    }
+
     const highlights = doc.highlights_ar
       ? doc.highlights_ar.split('\n').map((s) => s.trim()).filter(Boolean)
       : [];
-
-    const egp = doc.standard_rate_egp ?? 199;
-    const sar = doc.standard_rate_sar ?? 15;
-    const usd = doc.standard_rate_usd ?? 4;
 
     const slug = doc.item_slug || doc.item_code.replace(/^prod_/, '');
     const title = doc.marketing_title_ar || doc.item_name;
     const sub = doc.marketing_subtitle_ar || doc.description || '';
 
-    return PublicStoreProductSchema.parse({
-      id: doc.name,
-      itemCode: doc.item_code,
-      itemSlug: slug,
-      title,
-      sub,
-      type: 'دليل رقمي تفاعلي',
-      bestseller: doc.item_code.includes('secrets') || doc.item_code.includes('ideal-weight'),
-      coverImageUrl: doc.cover_image_url || undefined,
-      highlights,
-      prices: {
-        EGP: { current: `${egp} ج.م`, original: `${egp * 5} ج.م`, save: 'وفر 80%' },
-        SAR: { current: `${sar} ر.س`, original: `${sar * 5} ر.س`, save: 'وفر 80%' },
-        AED: { current: `${sar} د.إ`, original: `${sar * 5} د.إ`, save: 'وفر 80%' },
-        USD: { current: `$${usd}`, original: `$${usd * 5}`, save: 'Save 80%' },
-      },
-      officialUrl: `https://nutri-shift.com/products/${slug}`,
-      waText: `مرحباً نيوتري شيفت، أريد الاستفسار عن ${title}`,
-    });
-  });
+    validProducts.push(
+      PublicStoreProductSchema.parse({
+        id: doc.name,
+        itemCode: doc.item_code,
+        itemSlug: slug,
+        title,
+        sub,
+        type: 'دليل رقمي تفاعلي',
+        bestseller: doc.item_code.includes('secrets') || doc.item_code.includes('ideal-weight'),
+        coverImageUrl: doc.cover_image_url || undefined,
+        highlights,
+        prices,
+        officialUrl: `https://nutri-shift.com/products/${slug}`,
+        waText: `مرحباً نيوتري شيفت، أريد الاستفسار عن ${title}`,
+      })
+    );
+  }
+
+  return validProducts;
 }
 
 /**
@@ -369,7 +481,7 @@ export async function getCustomerPurchasedItems(
         title: item.marketing_title_ar || item.item_name,
         sub: item.marketing_subtitle_ar || item.description,
         coverImageUrl: item.cover_image_url || undefined,
-        purchaseDate: new Date().toISOString().split('T')[0],
+        purchaseDate: getClinicToday(),
         accessType: 'subscription_included',
         format: 'html_interactive',
       })
@@ -391,24 +503,34 @@ export async function getCustomerPurchasedItems(
 
     if (!invoices || invoices.length === 0) return [];
 
-    const invoiceNames = invoices.map((inv) => inv.name);
-
-    // 3. Query Sales Invoice Item child table for purchased item codes
-    const childItemFilter = JSON.stringify([
-      ['parent', 'in', invoiceNames],
-      ['docstatus', '=', 1],
-    ]);
-    const childItemFields = JSON.stringify(['name', 'parent', 'item_code', 'item_name']);
-
-    const purchasedLines = await erpnext.get<Array<{ item_code: string; parent: string }>>(
-      `/api/resource/Sales Invoice Item?filters=${encodeURIComponent(childItemFilter)}&fields=${encodeURIComponent(childItemFields)}&limit_page_length=100`,
-      z.array(z.object({ item_code: z.string(), parent: z.string() })),
-      {
-        tags: [`customer-${customerId}`, 'doctype-sales_invoice'],
-        revalidate: 300,
-      }
+    // 3. Fetch full invoices to access their items child array natively
+    const detailedInvoices = await Promise.all(
+      invoices.map(async (inv) => {
+        return erpnext.get<{ name: string; items?: Array<{ item_code?: string | null }> }>(
+          `/api/resource/Sales Invoice/${encodeURIComponent(inv.name)}`,
+          z.object({
+            name: z.string(),
+            items: z.array(z.object({ item_code: z.string().optional().nullable() })).optional(),
+          }),
+          { tags: [`sales_invoice-${inv.name}`], revalidate: 300 }
+        );
+      })
     );
 
+    const purchasedLines: Array<{ item_code: string; parent: string }> = [];
+    for (const inv of detailedInvoices) {
+      if (inv?.items) {
+        for (const item of inv.items) {
+          if (!item.item_code) {
+            console.error(
+              `[ERPNext Services] Sales Invoice '${inv.name}' has an item with null/empty item_code.`
+            );
+            continue;
+          }
+          purchasedLines.push({ item_code: item.item_code, parent: inv.name });
+        }
+      }
+    }
     const purchasedCodeSet = new Set(purchasedLines.map((l) => l.item_code));
 
     // Map invoice date to item
@@ -419,6 +541,44 @@ export async function getCustomerPurchasedItems(
       if (pDate && !itemDateMap.has(line.item_code)) {
         itemDateMap.set(line.item_code, pDate);
       }
+    }
+
+    // 4. Fetch directly assigned digital products from Customer DocType (FR-010)
+    try {
+      const customerDoc = await erpnext.get<{
+        custom_assigned_digital_products?: Array<{
+          item_code: string;
+          assigned_date?: string;
+          valid_until?: string | null;
+        }>;
+      }>(
+        `/api/resource/Customer/${encodeURIComponent(customerId)}?fields=["name","custom_assigned_digital_products"]`,
+        z.object({
+          custom_assigned_digital_products: z.array(
+            z.object({
+              item_code: z.string(),
+              assigned_date: z.string().optional(),
+              valid_until: z.string().nullable().optional(),
+            })
+          ).optional(),
+        }).passthrough(),
+        { tags: [`customer-assigned-${customerId}`], revalidate: 300 }
+      );
+
+      if (customerDoc?.custom_assigned_digital_products) {
+        const today = getClinicToday();
+        for (const assigned of customerDoc.custom_assigned_digital_products) {
+          if (assigned.valid_until && assigned.valid_until < today) {
+            continue;
+          }
+          purchasedCodeSet.add(assigned.item_code);
+          if (assigned.assigned_date && !itemDateMap.has(assigned.item_code)) {
+            itemDateMap.set(assigned.item_code, assigned.assigned_date);
+          }
+        }
+      }
+    } catch (assignedErr) {
+      console.warn('[ERPNext Services] Assigned digital products notice:', assignedErr);
     }
 
     // Match purchased codes with available digital store items
@@ -462,8 +622,10 @@ export async function recordPatientVitalSigns(data: {
 }): Promise<VitalSignsDoc> {
   const { patientId, weight, height, upperWaist, lowerWaist, notes, gender } = data;
 
-  const today = new Date().toISOString().split('T')[0];
-  const now = new Date().toTimeString().split(' ')[0];
+  const clinicNowParts = formatClinicDateTime().split(' ');
+  const today = clinicNowParts[0] || getClinicToday();
+  const rawTime = clinicNowParts[1] || '00:00:00';
+  const now = rawTime.startsWith('24:') ? `00${rawTime.slice(2)}` : rawTime;
 
   // Clinical calculation engine
   const computed = computeClinicalMetrics({
@@ -549,6 +711,9 @@ export async function syncMemberWithERPNext(data: {
   address?: string | null;
   sex?: 'Male' | 'Female' | 'Other';
   dob?: string | null;
+  customer?: string;
+  custom_family_role?: string;
+  custom_primary_patient?: string;
   custom_insurance_company?: string | null;
   custom_insurance_policy_no?: string | null;
   custom_insurance_code?: string | null;
@@ -572,7 +737,12 @@ export async function syncMemberWithERPNext(data: {
   const resolvedSex = data.sex || 'Female';
 
   // 1. Resolve existing Customer & Patient
-  let { customer, patient } = await resolvePatientByIdentifier(cleanEmail);
+  let { customer, patient } = await resolvePatientByIdentifier(cleanEmail, { skipCache: true });
+
+  // If a specific customer account was explicitly provided (e.g., family account linkage), use it directly
+  if (data.customer) {
+    customer = { name: data.customer } as CustomerDoc;
+  }
 
   // 2. Upsert Customer if not exists
   if (!customer) {
@@ -591,10 +761,10 @@ export async function syncMemberWithERPNext(data: {
       );
     } catch (custErr) {
       console.warn('[ERPNext Services] Customer creation notice:', custErr);
-      const checkAgain = await resolvePatientByIdentifier(cleanEmail);
+      const checkAgain = await resolvePatientByIdentifier(cleanEmail, { skipCache: true });
       customer = checkAgain.customer;
     }
-  } else if (cleanPhone && customer.mobile_no !== cleanPhone) {
+  } else if (!data.customer && cleanPhone && customer.mobile_no !== cleanPhone) {
     try {
       customer = await erpnext.put<CustomerDoc>(
         `/api/resource/Customer/${encodeURIComponent(customer.name)}`,
@@ -622,6 +792,8 @@ export async function syncMemberWithERPNext(data: {
           country: normalizedCountryName,
           mobile: cleanPhone || undefined,
           email: cleanEmail,
+          custom_family_role: data.custom_family_role || undefined,
+          custom_primary_patient: data.custom_primary_patient || undefined,
           custom_insurance_company: data.custom_insurance_company || undefined,
           custom_insurance_policy_no: data.custom_insurance_policy_no || undefined,
           custom_insurance_code: data.custom_insurance_code || undefined,
@@ -633,7 +805,7 @@ export async function syncMemberWithERPNext(data: {
       );
     } catch (patErr) {
       console.warn('[ERPNext Services] Patient creation notice:', patErr);
-      const checkAgain = await resolvePatientByIdentifier(cleanEmail);
+      const checkAgain = await resolvePatientByIdentifier(cleanEmail, { skipCache: true });
       patient = checkAgain.patient;
     }
   }
@@ -697,8 +869,132 @@ export async function syncMemberWithERPNext(data: {
   return { customer, patient, role };
 }
 
+async function checkERPNextUserExists(cleanEmail: string): Promise<boolean> {
+  try {
+    await erpnext.get<unknown>(
+      `/api/resource/User/${encodeURIComponent(cleanEmail)}`,
+      z.unknown(),
+      { revalidate: 0 }
+    );
+    return true;
+  } catch (err) {
+    if (err instanceof ERPNextApiError && err.status === 404) {
+      return false;
+    }
+    throw err;
+  }
+}
+
+async function createFrappeUserRecord(cleanEmail: string, cleanName: string, password: string): Promise<void> {
+  await erpnext.post(
+    '/api/resource/User',
+    z.unknown(),
+    {
+      email: cleanEmail,
+      first_name: cleanName,
+      new_password: password,
+      send_welcome_email: 0,
+      roles: [{ role: AUTH_CONFIG.erpnext.defaultUserRole }],
+    },
+    { revalidate: 0 }
+  );
+}
+
+async function rollbackFrappeUserRecord(cleanEmail: string): Promise<void> {
+  try {
+    await erpnext.delete(`/api/resource/User/${encodeURIComponent(cleanEmail)}`, z.unknown(), {
+      revalidate: 0,
+    });
+  } catch (rollbackErr) {
+    console.error('[createERPNextUserWithPassword] Rollback user deletion failed:', {
+      email: cleanEmail,
+      error: rollbackErr,
+    });
+  }
+}
+
+interface UserRegistrationResult {
+  success: boolean;
+  customer: CustomerDoc | null;
+  patient: PatientDoc | null;
+  role: UserRole;
+  error?: string;
+  statusCode?: number;
+}
+
+function buildRegistrationFailure(
+  statusCode: number,
+  error: string,
+  role: UserRole = 'customer'
+): UserRegistrationResult {
+  return { success: false, statusCode, customer: null, patient: null, role, error };
+}
+
+async function ensureFrappeUserCreated(
+  cleanEmail: string,
+  cleanName: string,
+  password: string,
+  locale: AuthCopyLocale
+): Promise<UserRegistrationResult | null> {
+  const copy = getAuthCopy(locale);
+
+  try {
+    const userExists = await checkERPNextUserExists(cleanEmail);
+    if (userExists) {
+      return buildRegistrationFailure(409, copy.errors.emailAlreadyRegistered);
+    }
+  } catch (checkErr) {
+    console.error('[createERPNextUserWithPassword] Failed checking existing Frappe User:', {
+      email: cleanEmail,
+      error: checkErr,
+    });
+    return buildRegistrationFailure(502, copy.errors.networkError);
+  }
+
+  try {
+    await createFrappeUserRecord(cleanEmail, cleanName, password);
+    return null;
+  } catch (createErr) {
+    const rawMessage = createErr instanceof Error ? createErr.message : String(createErr);
+    const statusCode = createErr instanceof ERPNextApiError && createErr.status === 417 ? 400 : 500;
+    console.error('[createERPNextUserWithPassword] Frappe User creation failed:', {
+      email: cleanEmail,
+      statusCode,
+      rawMessage,
+    });
+    return buildRegistrationFailure(statusCode, mapFrappeAuthError(rawMessage, locale));
+  }
+}
+
+async function provisionCustomerForRegistration(
+  cleanEmail: string,
+  cleanName: string,
+  phone: string | undefined,
+  country: string | undefined
+): Promise<CustomerDoc | null> {
+  const { ERPNextCustomerGateway } = await import('@/modules/patients/infrastructure/erpnext-customer.gateway');
+  const customerGateway = new ERPNextCustomerGateway();
+  const existing = await customerGateway.findCustomerByIdentifier(cleanEmail, { skipCache: true });
+  if (existing) return existing;
+
+  try {
+    return await customerGateway.createCustomer({
+      customer_name: cleanName,
+      email_id: cleanEmail,
+      mobile_no: phone,
+      territory: resolveCustomerTerritory(country),
+    });
+  } catch (custErr) {
+    console.error('[createERPNextUserWithPassword] Customer creation failed:', {
+      email: cleanEmail,
+      error: custErr,
+    });
+    return customerGateway.findCustomerByIdentifier(cleanEmail, { skipCache: true });
+  }
+}
+
 /**
- * Creates an ERPNext User with a password and links Customer & Patient profiles
+ * Creates an ERPNext User with a password and links Customer profile (fail-loud).
  */
 export async function createERPNextUserWithPassword(data: {
   email: string;
@@ -706,65 +1002,34 @@ export async function createERPNextUserWithPassword(data: {
   password: string;
   phone?: string;
   country?: string;
+  locale?: AuthCopyLocale;
   countryCode?: string;
   governorate?: string | null;
   city?: string | null;
   address?: string | null;
-}): Promise<{
-  success: boolean;
-  customer: CustomerDoc | null;
-  patient: PatientDoc | null;
-  role: UserRole;
-  error?: string;
-}> {
+}): Promise<UserRegistrationResult> {
+  const locale: AuthCopyLocale = data.locale === 'en' ? 'en' : 'ar';
+  const copy = getAuthCopy(locale);
   const cleanEmail = data.email.trim().toLowerCase();
   const cleanName = data.name.trim() || cleanEmail.split('@')[0];
 
   if (!cleanEmail || !cleanEmail.includes('@')) {
-    return { success: false, customer: null, patient: null, role: 'free', error: 'يرجى إدخال بريد إلكتروني صحيح' };
+    return buildRegistrationFailure(400, copy.errors.invalidEmail, 'free');
   }
-  if (!data.password || data.password.length < 6) {
-    return { success: false, customer: null, patient: null, role: 'free', error: 'كلمة المرور يجب أن لا تقل عن 6 أحرف أو أرقام' };
-  }
-
-  // 1. Check or Create Frappe User
-  try {
-    const userRes = await erpnext.get<unknown>(
-      `/api/resource/User/${encodeURIComponent(cleanEmail)}`,
-      z.any()
-    ).catch(() => null);
-
-    if (!userRes) {
-      await erpnext.post(
-        '/api/resource/User',
-        z.any(),
-        {
-          email: cleanEmail,
-          first_name: cleanName,
-          new_password: data.password,
-          send_welcome_email: 0,
-          roles: [{ role: 'Customer' }],
-        }
-      ).catch(e => console.warn('[ERPNext User Create] Notice:', e));
-    }
-  } catch (err) {
-    console.warn('[ERPNext User] Notice creating/updating user:', err);
+  if (!data.password || data.password.length < AUTH_CONFIG.password.minLength) {
+    return buildRegistrationFailure(400, copy.errors.invalidPasswordLength, 'free');
   }
 
-  // 2. Sync Customer & Patient in Marley HMS
-  const syncResult = await syncMemberWithERPNext({
-    email: cleanEmail,
-    name: cleanName,
-    phone: data.phone,
-    country: data.country,
-  });
+  const userError = await ensureFrappeUserCreated(cleanEmail, cleanName, data.password, locale);
+  if (userError) return userError;
 
-  return {
-    success: true,
-    customer: syncResult.customer,
-    patient: syncResult.patient,
-    role: syncResult.role,
-  };
+  const customer = await provisionCustomerForRegistration(cleanEmail, cleanName, data.phone, data.country);
+  if (!customer) {
+    await rollbackFrappeUserRecord(cleanEmail);
+    return buildRegistrationFailure(500, copy.errors.frappeCustomerCreateFailed);
+  }
+
+  return { success: true, customer, patient: null, role: 'customer' };
 }
 
 /**

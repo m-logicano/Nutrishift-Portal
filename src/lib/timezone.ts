@@ -120,6 +120,28 @@ export function getClinicToday(
 }
 
 /**
+ * Adds a signed integer number of calendar days to a date anchored in the clinic timezone.
+ * Anchors calendar math at 12:00:00Z so DST transitions (23h/25h days) never skip or duplicate a day.
+ */
+export function addClinicDays(
+  days: number,
+  fromDate?: Date | string | number | null,
+  timeZone: string = CLINIC_TIMEZONE
+): string {
+  if (!Number.isInteger(days)) {
+    throw new Error(`[addClinicDays] Expected integer day offset, received: ${String(days)}`);
+  }
+  const trimmed = typeof fromDate === 'string' ? fromDate.trim() : '';
+  const baseIso = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
+    ? (toSafeDate(`${trimmed}T12:00:00Z`), trimmed)
+    : getClinicToday(fromDate, timeZone);
+
+  const anchor = toSafeDate(`${baseIso}T12:00:00Z`);
+  anchor.setUTCDate(anchor.getUTCDate() + days);
+  return getDateFormatter('UTC').format(anchor);
+}
+
+/**
  * Returns current minutes from midnight (0–1439) in the specified or clinic timezone.
  */
 export function getClinicNowMinutes(
@@ -269,3 +291,13 @@ export {
   type TimeRangeFormatOptions,
   type ParsedTimeParts,
 } from './formatters/time';
+
+// Re-export presentation date formatting utilities (DD/MM/YYYY)
+export {
+  formatDateDDMMYYYY,
+  isValidDDMMYYYY,
+  parseDDMMYYYYToISO,
+  isLeapYear,
+  getDaysInMonth,
+  type DateFormatOptions,
+} from './formatters/date';

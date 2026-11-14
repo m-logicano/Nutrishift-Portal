@@ -2,7 +2,7 @@ import type { NextAuthConfig } from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
 import Google from 'next-auth/providers/google';
 import { z } from 'zod';
-import { UserRole } from '@/lib/auth/types';
+import { UserRole, UserKind } from '@/lib/auth/types';
 
 export const authConfig: NextAuthConfig = {
   pages: {
@@ -77,8 +77,8 @@ export const authConfig: NextAuthConfig = {
             email: user.email,
             name: user.name || undefined,
           });
-          token.role = nutriUser.role || 'free';
-          token.kind = nutriUser.kind || 'patient';
+          token.role = nutriUser.role || 'customer';
+          token.kind = nutriUser.kind || (nutriUser.patient_id ? 'patient' : 'customer');
           token.staffRole = nutriUser.staffRole;
           token.tier = nutriUser.tier || 'free';
           token.patient_id = nutriUser.patient_id || '';
@@ -88,26 +88,15 @@ export const authConfig: NextAuthConfig = {
           console.warn('[NextAuth JWT] Error syncing Google user to ERPNext:', e);
         }
       } else if (user) {
-        const u = user as unknown as {
-          role?: UserRole;
-          kind?: string;
-          staffRole?: string;
-          tier?: string;
-          patient_id?: string;
-          customer_id?: string;
-          erp_api_key?: string;
-          erp_api_secret?: string;
-          ghost_member_id?: string;
-        };
-        token.role = u.role || 'free';
-        token.kind = u.kind || (['admin', 'receptionist', 'dietitian'].includes(u.role as string) ? 'staff' : 'patient');
-        token.staffRole = u.staffRole;
-        token.tier = u.tier;
-        token.patient_id = u.patient_id || '';
-        token.customer_id = u.customer_id || '';
-        token.erp_api_key = u.erp_api_key || '';
-        token.erp_api_secret = u.erp_api_secret || '';
-        token.ghost_member_id = u.ghost_member_id || '';
+        token.role = user.role || 'customer';
+        token.kind = user.kind || (['admin', 'receptionist', 'dietitian'].includes(user.role as string) ? 'staff' : user.patient_id ? 'patient' : 'customer');
+        token.staffRole = user.staffRole;
+        token.tier = user.tier;
+        token.patient_id = user.patient_id || '';
+        token.customer_id = user.customer_id || '';
+        token.erp_api_key = user.erp_api_key || '';
+        token.erp_api_secret = user.erp_api_secret || '';
+        token.ghost_member_id = user.ghost_member_id || '';
       }
 
       // Automatically upgrade active sessions if user has staff roles in ERPNext
@@ -130,13 +119,13 @@ export const authConfig: NextAuthConfig = {
     async session({ session, token }) {
       if (session.user) {
         session.user.id = (token.sub as string) || '';
-        (session.user as any).role = (token.role as UserRole) || 'free';
-        (session.user as any).kind = token.kind || 'patient';
-        (session.user as any).staffRole = token.staffRole;
-        (session.user as any).tier = token.tier;
-        (session.user as any).patient_id = (token.patient_id as string) || '';
-        (session.user as any).customer_id = (token.customer_id as string) || '';
-        (session.user as any).ghost_member_id = (token.ghost_member_id as string) || '';
+        session.user.role = (token.role as UserRole) || 'customer';
+        session.user.kind = (token.kind as UserKind) || (token.patient_id ? 'patient' : 'customer');
+        session.user.staffRole = token.staffRole;
+        session.user.tier = token.tier;
+        session.user.patient_id = (token.patient_id as string) || '';
+        session.user.customer_id = (token.customer_id as string) || '';
+        session.user.ghost_member_id = (token.ghost_member_id as string) || '';
       }
       return session;
     },

@@ -58,6 +58,16 @@ describe('Store & Purchased Items Service', () => {
 
   it('getStoreProducts returns sanitized public store products', async () => {
     vi.mocked(erpnext.get).mockResolvedValueOnce(mockItemDocs);
+    vi.mocked(erpnext.get).mockResolvedValueOnce([
+      { item_code: 'prod_ideal-weight-secrets', currency: 'EGP', price_list_rate: 199 },
+      { item_code: 'prod_ideal-weight-secrets', currency: 'SAR', price_list_rate: 29 },
+      { item_code: 'prod_ideal-weight-secrets', currency: 'AED', price_list_rate: 29 },
+      { item_code: 'prod_ideal-weight-secrets', currency: 'USD', price_list_rate: 7.99 },
+      { item_code: 'prod_emotional-eating', currency: 'EGP', price_list_rate: 199 },
+      { item_code: 'prod_emotional-eating', currency: 'SAR', price_list_rate: 29 },
+      { item_code: 'prod_emotional-eating', currency: 'AED', price_list_rate: 29 },
+      { item_code: 'prod_emotional-eating', currency: 'USD', price_list_rate: 7.99 },
+    ]);
 
     const prods = await getStoreProducts();
 
@@ -65,6 +75,9 @@ describe('Store & Purchased Items Service', () => {
     expect(prods[0].itemCode).toBe('prod_ideal-weight-secrets');
     expect(prods[0].title).toBe('كتيب 49 سراً للوزن المثالي');
     expect(prods[0].highlights).toEqual(['قواعد التثبيت', 'بدائل وجبات المطاعم', 'حلول ثبات الوزن']);
+    // Verify real rates
+    expect(prods[0].prices.EGP.current).toBe('199 ج.م');
+    expect(prods[0].prices.SAR.current).toBe('29 ر.س');
     // Verify no private urls are present
     expect((prods[0] as Record<string, unknown>).digital_file_url).toBeUndefined();
     expect((prods[0] as Record<string, unknown>).digital_files).toBeUndefined();
@@ -73,7 +86,7 @@ describe('Store & Purchased Items Service', () => {
   it('getCustomerPurchasedItems matches items from Sales Invoice and child items', async () => {
     // 1. First erpnext.get call for getRawStoreProducts
     vi.mocked(erpnext.get).mockResolvedValueOnce(mockItemDocs);
-    // 2. Second erpnext.get call for Sales Invoice
+    // 2. Second erpnext.get call for Sales Invoice list
     vi.mocked(erpnext.get).mockResolvedValueOnce([
       {
         name: 'ACC-SINV-2026-0001',
@@ -82,18 +95,18 @@ describe('Store & Purchased Items Service', () => {
         grand_total: 199,
         status: 'Paid',
         currency: 'EGP',
-        items: [],
       },
     ]);
-    // 3. Third erpnext.get call for Sales Invoice Item child table
-    vi.mocked(erpnext.get).mockResolvedValueOnce([
-      {
-        name: 'ITEM-001',
-        parent: 'ACC-SINV-2026-0001',
-        item_code: 'prod_ideal-weight-secrets',
-        item_name: 'Ideal Weight Secrets',
-      },
-    ]);
+    // 3. Third erpnext.get call for detailed parent Sales Invoice
+    vi.mocked(erpnext.get).mockResolvedValueOnce({
+      name: 'ACC-SINV-2026-0001',
+      items: [
+        {
+          item_code: 'prod_ideal-weight-secrets',
+          item_name: 'Ideal Weight Secrets',
+        },
+      ],
+    });
 
     const purchased = await getCustomerPurchasedItems('CUST-001');
 

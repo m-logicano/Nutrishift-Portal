@@ -1,4 +1,4 @@
-export type UserKind = 'patient' | 'staff';
+export type UserKind = 'customer' | 'patient' | 'staff';
 
 export type PatientTier = 'free' | 'starter' | 'vip' | 'intensive' | 'elite';
 
@@ -6,6 +6,7 @@ export type StaffRole = 'receptionist' | 'dietitian' | 'admin';
 
 // Union of all roles/tiers for backwards compatibility
 export type UserRole =
+  | 'customer'
   | 'free'
   | 'paid'
   | 'admin'
@@ -39,6 +40,14 @@ export interface BaseSession {
   role: UserRole;
 }
 
+export interface CustomerSession extends BaseSession {
+  kind: 'customer';
+  customerId: string;
+  patientId?: string;
+  ghostMemberId?: string;
+  tier?: PatientTier;
+}
+
 export interface PatientSession extends BaseSession {
   kind: 'patient';
   patientId: string;
@@ -53,7 +62,7 @@ export interface StaffSession extends BaseSession {
   patientId?: string;
 }
 
-export type AppSession = PatientSession | StaffSession;
+export type AppSession = CustomerSession | PatientSession | StaffSession;
 
 export interface NutriSession {
   user: {
