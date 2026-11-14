@@ -4,7 +4,7 @@ import {
   PortalTenantEntitySchema,
   formatMariaDbDateTime,
 } from '@/server/db/schema';
-import { getMariaDbPool } from '@/server/db/pool';
+import { assertMariaDbOrTest, getMariaDbPool } from '@/server/db/pool';
 import type {
   ITenantRepository,
   PortalTenantDTO,
@@ -59,6 +59,7 @@ export class TenantRepository implements ITenantRepository {
       return this.mapRowToDTO(rows[0] as Record<string, unknown>);
     }
 
+    assertMariaDbOrTest(pool, 'TenantRepository');
     const entity = this.inMemoryStore.get(id);
     if (!entity) return null;
     return this.mapRowToDTO(entity as unknown as Record<string, unknown>);
@@ -75,6 +76,7 @@ export class TenantRepository implements ITenantRepository {
       return this.mapRowToDTO(rows[0] as Record<string, unknown>);
     }
 
+    assertMariaDbOrTest(pool, 'TenantRepository');
     const entity = Array.from(this.inMemoryStore.values()).find((t) => t.slug === slug);
     if (!entity) return null;
     return this.mapRowToDTO(entity as unknown as Record<string, unknown>);
@@ -89,6 +91,7 @@ export class TenantRepository implements ITenantRepository {
       return rows.map((r) => this.mapRowToDTO(r as Record<string, unknown>));
     }
 
+    assertMariaDbOrTest(pool, 'TenantRepository');
     return Array.from(this.inMemoryStore.values())
       .filter((t) => t.is_active)
       .map((entity) => this.mapRowToDTO(entity as unknown as Record<string, unknown>));
@@ -147,7 +150,7 @@ export class TenantRepository implements ITenantRepository {
       ];
       await pool.execute(sql, params);
     } else {
-      // Memory leak guard: only store in memory if pool is disabled/not present
+      assertMariaDbOrTest(pool, 'TenantRepository');
       this.inMemoryStore.set(validated.id, validated);
     }
 

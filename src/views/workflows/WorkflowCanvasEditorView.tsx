@@ -32,7 +32,6 @@ import {
   Code,
   AlertTriangle,
   CheckCircle,
-  Plus,
   Play,
   Zap,
   GitBranch,
@@ -104,7 +103,7 @@ export function WorkflowCanvasEditorView({ initialWorkflow }: WorkflowCanvasEdit
 
   const validation = useMemo(() => validateWorkflowAst(currentAst), [currentAst]);
 
-  const handleAddNode = (type: WorkflowNodeType, label: string) => {
+  const handleAddNode = (type: WorkflowNodeType, _label: string) => {
     const id = `node_${Date.now()}`;
     let defaultData: Record<string, unknown> = {};
 

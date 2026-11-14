@@ -5,7 +5,7 @@ import { workflowDefinitionRepo } from '@/modules/workflows/infrastructure/repos
 import { workflowInstanceRepo } from '@/modules/workflows/infrastructure/repos/workflow-instance.repo';
 import { workflowStepLogRepo } from '@/modules/workflows/infrastructure/repos/workflow-step-log.repo';
 import { workflowWebhookRepo } from '@/modules/workflows/infrastructure/repos/workflow-webhook.repo';
-import { bootstrapDefaultWorkflowActions } from '@/modules/workflows/application/bootstrap-default-actions';
+import { bootstrapDefaultWorkflowActions } from '@/lib/bootstrap/register-workflow-actions';
 
 describe('Workflow Pause & Webhook Resumption (User Story 4)', () => {
   beforeEach(() => {

@@ -1,11 +1,12 @@
 import crypto from 'node:crypto';
-import type { RowDataPacket } from 'mysql2/promise';
+import type { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import {
   type CommunicationMessageEntity,
   CommunicationMessageEntitySchema,
   formatMariaDbDateTime,
 } from '@/server/db/schema';
-import { getMariaDbPool } from '@/server/db/pool';
+import { assertMariaDbOrTest, getMariaDbPool } from '@/server/db/pool';
+import { requireTenantId } from '@/lib/db/tenant-guard';
 
 export type CreateMessageAuditInput = {
   id?: string;
@@ -14,7 +15,7 @@ export type CreateMessageAuditInput = {
   correlationId?: string | null;
   sourceModule: string;
   recipientId: string;
-  channel: 'email' | 'sms' | 'whatsapp' | 'push' | 'in_app';
+  channel: 'email' | 'sms' | 'whatsapp' | 'push' | 'in_app' | 'telegram';
   providerAccountId?: string | null;
   providerType: string;
   destination: string;
@@ -25,6 +26,38 @@ export type CreateMessageAuditInput = {
   errorMessage?: string | null;
   dispatchedAt?: string | null;
   createdAt?: string | null;
+};
+
+export const MESSAGE_STATUS_ORDINAL: Record<NonNullable<CreateMessageAuditInput['status']>, number> = {
+  queued: 1,
+  dispatched: 2,
+  delivered: 3,
+  read: 4,
+  failed: 99,
+  bounced: 99,
+};
+
+export function getAllowedSourceStatuses(
+  targetStatus: NonNullable<CreateMessageAuditInput['status']>
+): NonNullable<CreateMessageAuditInput['status']>[] {
+  switch (targetStatus) {
+    case 'dispatched':
+      return ['queued'];
+    case 'delivered':
+      return ['queued', 'dispatched'];
+    case 'read':
+      return ['queued', 'dispatched', 'delivered'];
+    case 'failed':
+    case 'bounced':
+      return ['queued', 'dispatched'];
+    default:
+      return [];
+  }
+}
+
+export type UpdateStatusResult = {
+  updated: boolean;
+  reason?: 'monotonic_guard' | 'not_found';
 };
 
 /**
@@ -63,6 +96,7 @@ class CommunicationMessageRepository {
   }
 
   async create(input: CreateMessageAuditInput): Promise<CommunicationMessageEntity> {
+    requireTenantId(input.tenantId, 'CommunicationMessageRepository.create');
     const id = input.id || crypto.randomUUID();
     const now = input.createdAt || formatMariaDbDateTime(new Date());
 
@@ -118,6 +152,7 @@ class CommunicationMessageRepository {
       ];
       await pool.execute(sql, params);
     } else {
+      assertMariaDbOrTest(pool, 'CommunicationMessageRepository');
       this.inMemoryStore.set(id, record);
     }
 
@@ -133,9 +168,15 @@ class CommunicationMessageRepository {
       errorMessage?: string | null;
       deliveredAt?: string | null;
     }
-  ): Promise<void> {
+  ): Promise<UpdateStatusResult> {
+    const allowedSources = getAllowedSourceStatuses(update.status);
+    if (allowedSources.length === 0) {
+      return { updated: false, reason: 'monotonic_guard' };
+    }
+
     const pool = getMariaDbPool();
     if (pool) {
+      const placeholders = allowedSources.map(() => '?').join(', ');
       const sql = `
         UPDATE communication_messages
         SET status = ?,
@@ -143,7 +184,7 @@ class CommunicationMessageRepository {
             error_code = COALESCE(?, error_code),
             error_message = COALESCE(?, error_message),
             delivered_at = COALESCE(?, delivered_at)
-        WHERE id = ?
+        WHERE id = ? AND status IN (${placeholders})
       `;
       const params = [
         update.status,
@@ -152,28 +193,45 @@ class CommunicationMessageRepository {
         update.errorMessage !== undefined ? update.errorMessage : null,
         update.deliveredAt !== undefined ? update.deliveredAt : null,
         id,
+        ...allowedSources,
       ];
-      await pool.execute(sql, params);
+      const [result] = await pool.execute<ResultSetHeader>(sql, params);
+      if (result.affectedRows === 0) {
+        const [existing] = await pool.query<RowDataPacket[]>(
+          'SELECT id FROM communication_messages WHERE id = ?',
+          [id]
+        );
+        if (!existing || existing.length === 0) {
+          return { updated: false, reason: 'not_found' };
+        }
+        return { updated: false, reason: 'monotonic_guard' };
+      }
+      return { updated: true };
     }
 
+    assertMariaDbOrTest(pool, 'CommunicationMessageRepository');
     const record = this.inMemoryStore.get(id);
-    if (record) {
-      record.status = update.status;
-      if (update.providerMessageId !== undefined) {
-        record.provider_message_id = update.providerMessageId;
-      }
-      if (update.errorCode !== undefined) {
-        record.error_code = update.errorCode;
-      }
-      if (update.errorMessage !== undefined) {
-        record.error_message = update.errorMessage;
-      }
-      if (update.deliveredAt !== undefined) {
-        record.delivered_at = update.deliveredAt;
-      }
-    } else if (!pool) {
-      throw new Error(`Audit update error: Message with ID "${id}" not found.`);
+    if (!record) {
+      return { updated: false, reason: 'not_found' };
     }
+    if (!allowedSources.includes(record.status)) {
+      return { updated: false, reason: 'monotonic_guard' };
+    }
+
+    record.status = update.status;
+    if (update.providerMessageId !== undefined) {
+      record.provider_message_id = update.providerMessageId;
+    }
+    if (update.errorCode !== undefined) {
+      record.error_code = update.errorCode;
+    }
+    if (update.errorMessage !== undefined) {
+      record.error_message = update.errorMessage;
+    }
+    if (update.deliveredAt !== undefined) {
+      record.delivered_at = update.deliveredAt;
+    }
+    return { updated: true };
   }
 
   async findById(id: string): Promise<CommunicationMessageEntity | null> {
@@ -189,15 +247,19 @@ class CommunicationMessageRepository {
       return null;
     }
 
+    assertMariaDbOrTest(pool, 'CommunicationMessageRepository');
     return this.inMemoryStore.get(id) || null;
   }
 
-  async findByProviderMessageId(providerMessageId: string): Promise<CommunicationMessageEntity | null> {
+  async findByProviderMessageId(
+    providerType: string,
+    providerMessageId: string
+  ): Promise<CommunicationMessageEntity | null> {
     const pool = getMariaDbPool();
     if (pool) {
       const [rows] = await pool.query<RowDataPacket[]>(
-        'SELECT * FROM communication_messages WHERE provider_message_id = ? LIMIT 1',
-        [providerMessageId]
+        'SELECT * FROM communication_messages WHERE provider_type = ? AND provider_message_id = ? LIMIT 1',
+        [providerType, providerMessageId]
       );
       if (rows.length > 0) {
         return this.mapRowToEntity(rows[0] as Record<string, unknown>);
@@ -205,8 +267,9 @@ class CommunicationMessageRepository {
       return null;
     }
 
+    assertMariaDbOrTest(pool, 'CommunicationMessageRepository');
     for (const msg of this.inMemoryStore.values()) {
-      if (msg.provider_message_id === providerMessageId) {
+      if (msg.provider_type === providerType && msg.provider_message_id === providerMessageId) {
         return msg;
       }
     }
@@ -223,6 +286,7 @@ class CommunicationMessageRepository {
       return rows.map((r) => this.mapRowToEntity(r as Record<string, unknown>));
     }
 
+    assertMariaDbOrTest(pool, 'CommunicationMessageRepository');
     const results: CommunicationMessageEntity[] = [];
     for (const msg of this.inMemoryStore.values()) {
       if (msg.correlation_id === correlationId) {
@@ -242,6 +306,7 @@ class CommunicationMessageRepository {
       return rows.map((r) => this.mapRowToEntity(r as Record<string, unknown>));
     }
 
+    assertMariaDbOrTest(pool, 'CommunicationMessageRepository');
     const results: CommunicationMessageEntity[] = [];
     for (const msg of this.inMemoryStore.values()) {
       if (msg.recipient_id === recipientId) {
@@ -252,6 +317,7 @@ class CommunicationMessageRepository {
   }
 
   async findByTenant(tenantId: string): Promise<CommunicationMessageEntity[]> {
+    requireTenantId(tenantId, 'CommunicationMessageRepository.findByTenant');
     const pool = getMariaDbPool();
     if (pool) {
       const [rows] = await pool.query<RowDataPacket[]>(
@@ -261,9 +327,10 @@ class CommunicationMessageRepository {
       return rows.map((r) => this.mapRowToEntity(r as Record<string, unknown>));
     }
 
+    assertMariaDbOrTest(pool, 'CommunicationMessageRepository');
     const results: CommunicationMessageEntity[] = [];
     for (const msg of this.inMemoryStore.values()) {
-      if (msg.tenant_id === tenantId || tenantId === 'clinic_default') {
+      if (msg.tenant_id === tenantId) {
         results.push(msg);
       }
     }

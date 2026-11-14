@@ -1,11 +1,12 @@
 import crypto from 'node:crypto';
-import type { RowDataPacket } from 'mysql2/promise';
+import type { RowDataPacket, PoolConnection } from 'mysql2/promise';
 import {
   type WorkflowInstanceEntity,
   WorkflowInstanceEntitySchema,
 } from '../../domain/types';
 import { formatMariaDbDateTime } from '@/server/db/schema';
-import { getMariaDbPool } from '@/server/db/pool';
+import { getMariaDbPool, assertMariaDbOrTest } from '@/server/db/pool';
+import { requireTenantId } from '@/lib/db/tenant-guard';
 import { WORKFLOW_STATUSES, WorkflowStatus } from '@/config/workflows';
 
 export interface CreateWorkflowInstanceInput {
@@ -65,6 +66,7 @@ export class WorkflowInstanceRepository {
   }
 
   async create(input: CreateWorkflowInstanceInput): Promise<WorkflowInstanceEntity> {
+    requireTenantId(input.tenantId, 'WorkflowInstanceRepository.create');
     const id = input.id || `wfi_${crypto.randomUUID().replace(/-/g, '').slice(0, 24)}`;
     const now = formatMariaDbDateTime();
 
@@ -84,6 +86,7 @@ export class WorkflowInstanceRepository {
     });
 
     const pool = getMariaDbPool();
+    assertMariaDbOrTest(pool, 'WorkflowInstanceRepository');
     if (!pool) {
       this.inMemoryStore.set(id, entity);
       return entity;
@@ -112,8 +115,59 @@ export class WorkflowInstanceRepository {
     return entity;
   }
 
+  /**
+   * Creates a workflow instance inside an existing transaction connection.
+   * Required for Transactional Outbox atomicity.
+   */
+  async createWithConnection(
+    connection: PoolConnection,
+    input: CreateWorkflowInstanceInput
+  ): Promise<WorkflowInstanceEntity> {
+    requireTenantId(input.tenantId, 'WorkflowInstanceRepository.createWithConnection');
+    const id = input.id || `wfi_${crypto.randomUUID().replace(/-/g, '').slice(0, 24)}`;
+    const now = formatMariaDbDateTime();
+
+    const entity = WorkflowInstanceEntitySchema.parse({
+      id,
+      workflow_id: input.workflowId,
+      tenant_id: input.tenantId,
+      status: input.status ?? WORKFLOW_STATUSES.PENDING,
+      trigger_event: input.triggerEvent,
+      initial_payload: input.initialPayload,
+      current_context: input.initialContext ?? input.initialPayload,
+      current_node_id: null,
+      error_message: null,
+      started_at: now,
+      completed_at: null,
+      updated_at: now,
+    });
+
+    await connection.execute(
+      `INSERT INTO workflow_instances (
+        id, workflow_id, tenant_id, status, trigger_event, initial_payload, current_context, current_node_id, error_message, started_at, completed_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        entity.id,
+        entity.workflow_id,
+        entity.tenant_id,
+        entity.status,
+        entity.trigger_event,
+        JSON.stringify(entity.initial_payload),
+        JSON.stringify(entity.current_context),
+        entity.current_node_id ?? null,
+        entity.error_message ?? null,
+        entity.started_at,
+        entity.completed_at ?? null,
+        entity.updated_at,
+      ]
+    );
+
+    return entity;
+  }
+
   async getById(id: string, tenantId?: string): Promise<WorkflowInstanceEntity | null> {
     const pool = getMariaDbPool();
+    assertMariaDbOrTest(pool, 'WorkflowInstanceRepository');
     if (!pool) {
       const match = this.inMemoryStore.get(id);
       if (!match) return null;
@@ -133,7 +187,9 @@ export class WorkflowInstanceRepository {
   }
 
   async listRecent(tenantId: string, limit = 50): Promise<WorkflowInstanceEntity[]> {
+    requireTenantId(tenantId, 'WorkflowInstanceRepository.listRecent');
     const pool = getMariaDbPool();
+    assertMariaDbOrTest(pool, 'WorkflowInstanceRepository');
     if (!pool) {
       return Array.from(this.inMemoryStore.values())
         .filter((i) => i.tenant_id === tenantId)
@@ -150,6 +206,7 @@ export class WorkflowInstanceRepository {
   }
 
   async updateState(id: string, tenantId: string, input: UpdateWorkflowInstanceStateInput): Promise<WorkflowInstanceEntity> {
+    requireTenantId(tenantId, 'WorkflowInstanceRepository.updateState');
     const existing = await this.getById(id, tenantId);
     if (!existing) {
       throw new Error(`Workflow instance ${id} not found for tenant ${tenantId}`);
@@ -167,6 +224,7 @@ export class WorkflowInstanceRepository {
     });
 
     const pool = getMariaDbPool();
+    assertMariaDbOrTest(pool, 'WorkflowInstanceRepository');
     if (!pool) {
       this.inMemoryStore.set(id, updatedEntity);
       return updatedEntity;

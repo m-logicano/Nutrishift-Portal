@@ -5,14 +5,14 @@ import {
 } from '../domain/contracts/workflow-registry.contract';
 
 export class WorkflowRegistryService implements IWorkflowRegistry {
-  private actions = new Map<string, WorkflowActionContract<any>>();
-  private triggers = new Map<string, WorkflowTriggerContract<any>>();
+  private actions = new Map<string, WorkflowActionContract<Record<string, unknown>>>();
+  private triggers = new Map<string, WorkflowTriggerContract<Record<string, unknown>>>();
 
   registerAction<T>(action: WorkflowActionContract<T>): void {
     if (this.actions.has(action.id)) {
       console.warn(`[WorkflowRegistry] Action '${action.id}' is already registered. Overwriting.`);
     }
-    this.actions.set(action.id, action as WorkflowActionContract<any>);
+    this.actions.set(action.id, action as unknown as WorkflowActionContract<Record<string, unknown>>);
   }
 
   getAction(actionId: string): WorkflowActionContract | undefined {
@@ -27,7 +27,7 @@ export class WorkflowRegistryService implements IWorkflowRegistry {
     if (this.triggers.has(trigger.event)) {
       console.warn(`[WorkflowRegistry] Trigger '${trigger.event}' is already registered. Overwriting.`);
     }
-    this.triggers.set(trigger.event, trigger as WorkflowTriggerContract<any>);
+    this.triggers.set(trigger.event, trigger as unknown as WorkflowTriggerContract<Record<string, unknown>>);
   }
 
   getTrigger(event: string): WorkflowTriggerContract | undefined {

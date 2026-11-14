@@ -1,8 +1,9 @@
 import { workflowDefinitionService } from '../application/workflow-definition.service';
 import { workflowInstanceRepo } from './repos/workflow-instance.repo';
-import { getWorkflowQueue } from '@/lib/queue/client';
+import { outboxRepo } from '@/lib/outbox/outbox.repo';
+import { getMariaDbPool } from '@/server/db/pool';
 import { WORKFLOW_STATUSES } from '@/config/workflows';
-import { bootstrapDefaultWorkflowActions } from '../application/bootstrap-default-actions';
+import { requireTenantId } from '@/lib/db/tenant-guard';
 
 export interface DomainEventPayload {
   event: string;
@@ -12,46 +13,80 @@ export interface DomainEventPayload {
 
 export class DomainEventBusListener {
   async handleEvent(params: DomainEventPayload): Promise<string[]> {
-    bootstrapDefaultWorkflowActions();
-
-    const tenantId = params.tenantId || 'tenant-default';
+    const tenantId = requireTenantId(params.tenantId, 'DomainEventBusListener.handleEvent');
     const activeWorkflows = await workflowDefinitionService.listActiveByTrigger(tenantId, params.event);
 
     const instanceIds: string[] = [];
+    const pool = getMariaDbPool();
 
-    for (const workflow of activeWorkflows) {
-      // 1. Create WorkflowInstance in MariaDB
-      const instance = await workflowInstanceRepo.create({
-        workflowId: workflow.id,
-        tenantId,
-        triggerEvent: params.event,
-        initialPayload: params.payload,
-        initialContext: {
-          event: params.event,
-          ...params.payload,
-        },
-        status: WORKFLOW_STATUSES.PENDING,
-      });
-
-      instanceIds.push(instance.id);
-
-      // 2. Dispatch job to BullMQ queue
+    if (pool) {
+      const connection = await pool.getConnection();
       try {
-        const queue = getWorkflowQueue();
-        await queue.add(
-          'execute-workflow-instance',
-          {
+        await connection.beginTransaction();
+
+        for (const workflow of activeWorkflows) {
+          const instance = await workflowInstanceRepo.createWithConnection(connection, {
+            workflowId: workflow.id,
+            tenantId,
+            triggerEvent: params.event,
+            initialPayload: params.payload,
+            initialContext: {
+              event: params.event,
+              ...params.payload,
+            },
+            status: WORKFLOW_STATUSES.PENDING,
+          });
+
+          await outboxRepo.insertEvent(connection, {
+            tenantId,
+            eventType: 'workflow.execute',
+            aggregateType: 'WorkflowInstance',
+            aggregateId: instance.id,
+            payloadJson: {
+              instanceId: instance.id,
+              workflowId: workflow.id,
+              tenantId,
+            },
+          });
+
+          instanceIds.push(instance.id);
+        }
+
+        await connection.commit();
+      } catch (err) {
+        await connection.rollback();
+        throw err;
+      } finally {
+        connection.release();
+      }
+    } else {
+      // Ephemeral fallback driver for automated unit test execution
+      for (const workflow of activeWorkflows) {
+        const instance = await workflowInstanceRepo.create({
+          workflowId: workflow.id,
+          tenantId,
+          triggerEvent: params.event,
+          initialPayload: params.payload,
+          initialContext: {
+            event: params.event,
+            ...params.payload,
+          },
+          status: WORKFLOW_STATUSES.PENDING,
+        });
+
+        await outboxRepo.insertEvent(null, {
+          tenantId,
+          eventType: 'workflow.execute',
+          aggregateType: 'WorkflowInstance',
+          aggregateId: instance.id,
+          payloadJson: {
             instanceId: instance.id,
             workflowId: workflow.id,
             tenantId,
           },
-          {
-            jobId: `wf-${instance.id}`,
-            removeOnComplete: true,
-          }
-        );
-      } catch (err) {
-        console.error(`[EventBusListener] Failed to enqueue workflow job for instance ${instance.id}:`, err);
+        });
+
+        instanceIds.push(instance.id);
       }
     }
 
@@ -61,13 +96,15 @@ export class DomainEventBusListener {
 
 export const domainEventBus = new DomainEventBusListener();
 
-/**
- * Public helper to publish a domain event from any module in the portal
- */
 export async function publishDomainEvent(
   event: string,
   payload: Record<string, unknown>,
-  tenantId = 'tenant-default'
+  tenantId?: string
 ): Promise<string[]> {
-  return domainEventBus.handleEvent({ event, payload, tenantId });
+  const verifiedTenantId = requireTenantId(tenantId, 'publishDomainEvent');
+  return domainEventBus.handleEvent({
+    event,
+    tenantId: verifiedTenantId,
+    payload,
+  });
 }

@@ -3,7 +3,7 @@ import { notificationSseBroker } from '../infrastructure/sse-broker';
 import type {
   InAppNotificationDTO,
   InAppFeedSummaryDTO,
-} from '../../../../specs/017-omnichannel-notifications/contracts/in-app-stream.contract';
+} from '../domain/contracts/in-app-stream.contract';
 
 export class InAppFeedService {
   async createNotification(input: CreateInAppNotificationInput): Promise<InAppNotificationDTO> {

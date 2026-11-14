@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { InAppStreamEvent } from '../../../../specs/017-omnichannel-notifications/contracts/in-app-stream.contract';
+import type { InAppStreamEvent } from '../domain/contracts/in-app-stream.contract';
 import { COMMUNICATION_CONFIG } from '@/config/communications';
 import { getRedisPublisher, getRedisSubscriber } from '@/lib/redis/client';
 import type Redis from 'ioredis';

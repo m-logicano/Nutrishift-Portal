@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { Bell, CheckCheck, Radio, Sliders, Filter, Sparkles } from 'lucide-react';
-import type { InAppNotificationDTO } from '../../../specs/017-omnichannel-notifications/contracts/in-app-stream.contract';
+import type { InAppNotificationDTO } from '@/modules/notifications/domain/contracts/in-app-stream.contract';
 import { NOTIFICATIONS_COPY_AR } from '@/copy/notifications.ar';
 import { NotificationItem } from '@/components/notifications/NotificationItem';
 import { markNotificationReadAction, markAllNotificationsReadAction, dismissNotificationAction } from '@/actions/notifications';

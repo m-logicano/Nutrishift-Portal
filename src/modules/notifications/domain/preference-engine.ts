@@ -1,5 +1,5 @@
-import type { ChannelType } from '../../../../specs/017-omnichannel-notifications/contracts/channel-adapter.contract';
-import type { NotificationEvent } from '../../../../specs/017-omnichannel-notifications/contracts/notification-orchestrator.contract';
+import type { ChannelType } from '@/modules/communications/domain/contracts/channel-adapter';
+import type { NotificationEvent } from './contracts/notification-orchestrator.contract';
 import type { UserNotificationPreferenceEntity } from '@/server/db/schema';
 import { getClinicNowMinutes } from '@/lib/timezone';
 

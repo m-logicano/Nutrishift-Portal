@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import type { InAppNotificationDTO } from '../../../specs/017-omnichannel-notifications/contracts/in-app-stream.contract';
+import type { InAppNotificationDTO } from '@/modules/notifications/domain/contracts/in-app-stream.contract';
 import { NOTIFICATIONS_COPY_AR } from '@/copy/notifications.ar';
 import { Clock, Check, X, ExternalLink, AlertTriangle, Info, CheckCircle2 } from 'lucide-react';
 

@@ -4,7 +4,7 @@ import { workflowDefinitionService } from '@/modules/workflows/application/workf
 import { workflowDefinitionRepo } from '@/modules/workflows/infrastructure/repos/workflow-definition.repo';
 import { workflowInstanceRepo } from '@/modules/workflows/infrastructure/repos/workflow-instance.repo';
 import { workflowStepLogRepo } from '@/modules/workflows/infrastructure/repos/workflow-step-log.repo';
-import { bootstrapDefaultWorkflowActions } from '@/modules/workflows/application/bootstrap-default-actions';
+import { bootstrapDefaultWorkflowActions } from '@/lib/bootstrap/register-workflow-actions';
 
 describe('Workflow Execution Audit & Step Logging (User Story 5)', () => {
   beforeEach(() => {

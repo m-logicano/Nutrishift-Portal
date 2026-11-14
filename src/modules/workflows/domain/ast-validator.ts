@@ -1,5 +1,5 @@
 import type { ZodIssue } from 'zod';
-import { WorkflowAst, WorkflowAstSchema } from './contracts/workflow-ast.contract';
+import { WorkflowAstSchema } from './contracts/workflow-ast.contract';
 
 export interface AstValidationResult {
   isValid: boolean;

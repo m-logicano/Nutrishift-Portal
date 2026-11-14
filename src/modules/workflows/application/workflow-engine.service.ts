@@ -28,7 +28,6 @@ import {
 } from '../domain/contracts/workflow-engine.contract';
 import { WorkflowAst, WorkflowNode } from '../domain/contracts/workflow-ast.contract';
 import { formatMariaDbDateTime } from '@/server/db/schema';
-import { bootstrapDefaultWorkflowActions } from './bootstrap-default-actions';
 
 export class WorkflowEngineService implements IWorkflowEngineService {
   constructor(
@@ -37,9 +36,7 @@ export class WorkflowEngineService implements IWorkflowEngineService {
     private readonly stepLogRepo: WorkflowStepLogRepository = workflowStepLogRepo,
     private readonly webhookRepo: WorkflowWebhookRepository = workflowWebhookRepo,
     private readonly registry: WorkflowRegistryService = workflowRegistry
-  ) {
-    bootstrapDefaultWorkflowActions();
-  }
+  ) {}
 
   async dispatchTriggerEvent(params: {
     tenantId: string;

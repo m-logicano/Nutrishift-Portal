@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { inAppNotificationRepo } from '@/modules/notifications/infrastructure/in-app-notification.repo';
 import { notificationOrchestrator } from '@/modules/notifications/application/orchestrator.service';
-import type { ICommunicationService, SendMessageRequest } from '../../../specs/017-omnichannel-notifications/contracts/communication-service.contract';
+import type { ICommunicationService, SendMessageRequest } from '@/modules/communications/domain/contracts/communication-service';
 
 describe('Notification Orchestrator End-to-End Fan-Out', () => {
   beforeEach(() => {
@@ -9,7 +9,7 @@ describe('Notification Orchestrator End-to-End Fan-Out', () => {
   });
 
   it('persists in-app alert and delegates external channel dispatch to communication service', async () => {
-    const dispatchedMessages: Array<{ channel: string; destination: string; correlationId?: string }> = [];
+    const dispatchedMessages: Array<{ channel: string; destination: string; correlationId?: string | null }> = [];
 
     // Mock Communication Service
     const mockCommService: ICommunicationService = {

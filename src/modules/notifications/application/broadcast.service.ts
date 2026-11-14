@@ -3,7 +3,7 @@ import { inAppNotificationRepo, type CreateInAppNotificationInput } from '../inf
 import { cohortFilterService } from './cohort-filter.service';
 import { notificationSseBroker } from '../infrastructure/sse-broker';
 import type { SendBroadcastInput } from '../domain/broadcast.types';
-import type { InAppNotificationDTO } from '../../../../specs/017-omnichannel-notifications/contracts/in-app-stream.contract';
+import type { InAppNotificationDTO } from '../domain/contracts/in-app-stream.contract';
 
 export interface SendBroadcastResult {
   success: boolean;

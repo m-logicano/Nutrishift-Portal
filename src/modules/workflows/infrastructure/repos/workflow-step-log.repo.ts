@@ -5,8 +5,8 @@ import {
   WorkflowStepLogEntitySchema,
 } from '../../domain/types';
 import { formatMariaDbDateTime } from '@/server/db/schema';
-import { getMariaDbPool } from '@/server/db/pool';
-import { WORKFLOW_STEP_STATUSES, WorkflowStepStatus } from '@/config/workflows';
+import { getMariaDbPool, assertMariaDbOrTest } from '@/server/db/pool';
+import type { WorkflowStepStatus } from '@/config/workflows';
 
 export interface CreateWorkflowStepLogInput {
   id?: string;
@@ -80,6 +80,7 @@ export class WorkflowStepLogRepository {
     });
 
     const pool = getMariaDbPool();
+    assertMariaDbOrTest(pool, 'WorkflowStepLogRepository');
     if (!pool) {
       this.inMemoryStore.set(id, entity);
       return entity;
@@ -110,6 +111,7 @@ export class WorkflowStepLogRepository {
 
   async listByInstance(instanceId: string): Promise<WorkflowStepLogEntity[]> {
     const pool = getMariaDbPool();
+    assertMariaDbOrTest(pool, 'WorkflowStepLogRepository');
     if (!pool) {
       return Array.from(this.inMemoryStore.values())
         .filter((l) => l.instance_id === instanceId)

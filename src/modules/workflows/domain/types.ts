@@ -97,3 +97,4 @@ export const WorkflowPendingWebhookEntitySchema = z.object({
   resolved_at: z.string().nullable().optional(),
 });
 export type WorkflowPendingWebhookEntity = z.infer<typeof WorkflowPendingWebhookEntitySchema>;
+export type { WorkflowStatus, WorkflowStepStatus, WebhookStatus };

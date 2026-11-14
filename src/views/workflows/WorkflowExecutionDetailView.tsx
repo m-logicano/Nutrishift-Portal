@@ -10,8 +10,6 @@ import {
   XCircle,
   Clock,
   ArrowLeft,
-  Terminal,
-  Activity,
   Layers,
 } from 'lucide-react';
 

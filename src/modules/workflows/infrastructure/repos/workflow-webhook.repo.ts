@@ -5,7 +5,8 @@ import {
   WorkflowPendingWebhookEntitySchema,
 } from '../../domain/types';
 import { formatMariaDbDateTime } from '@/server/db/schema';
-import { getMariaDbPool } from '@/server/db/pool';
+import { getMariaDbPool, assertMariaDbOrTest } from '@/server/db/pool';
+import { requireTenantId } from '@/lib/db/tenant-guard';
 import { WEBHOOK_STATUSES, WebhookStatus } from '@/config/workflows';
 
 export interface CreatePendingWebhookInput {
@@ -45,6 +46,7 @@ export class WorkflowWebhookRepository {
   }
 
   async create(input: CreatePendingWebhookInput): Promise<WorkflowPendingWebhookEntity> {
+    requireTenantId(input.tenantId, 'WorkflowWebhookRepository.create');
     const id = input.id || `wpw_${crypto.randomUUID().replace(/-/g, '').slice(0, 24)}`;
     const correlationKey = input.correlationKey || `cor_${crypto.randomBytes(16).toString('hex')}`;
     const now = new Date();
@@ -65,6 +67,7 @@ export class WorkflowWebhookRepository {
     });
 
     const pool = getMariaDbPool();
+    assertMariaDbOrTest(pool, 'WorkflowWebhookRepository');
     if (!pool) {
       this.inMemoryStore.set(correlationKey, entity);
       return entity;
@@ -93,6 +96,7 @@ export class WorkflowWebhookRepository {
 
   async getByCorrelationKey(correlationKey: string): Promise<WorkflowPendingWebhookEntity | null> {
     const pool = getMariaDbPool();
+    assertMariaDbOrTest(pool, 'WorkflowWebhookRepository');
     if (!pool) {
       return this.inMemoryStore.get(correlationKey) ?? null;
     }
@@ -121,6 +125,7 @@ export class WorkflowWebhookRepository {
     });
 
     const pool = getMariaDbPool();
+    assertMariaDbOrTest(pool, 'WorkflowWebhookRepository');
     if (!pool) {
       this.inMemoryStore.set(correlationKey, resolvedEntity);
       return resolvedEntity;
@@ -154,6 +159,7 @@ export class WorkflowWebhookRepository {
     });
 
     const pool = getMariaDbPool();
+    assertMariaDbOrTest(pool, 'WorkflowWebhookRepository');
     if (!pool) {
       this.inMemoryStore.set(correlationKey, expiredEntity);
       return expiredEntity;

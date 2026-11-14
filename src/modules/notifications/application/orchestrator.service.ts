@@ -2,19 +2,27 @@ import type {
   INotificationOrchestrator,
   NotificationEvent,
   OrchestrationResult,
-} from '../../../../specs/017-omnichannel-notifications/contracts/notification-orchestrator.contract';
+} from '../domain/contracts/notification-orchestrator.contract';
 import type { ICommunicationService } from '@/modules/communications/domain/contracts/communication-service';
-import type { ChannelType } from '../../../../specs/017-omnichannel-notifications/contracts/channel-adapter.contract';
+import type { ChannelType } from '@/modules/communications/domain/contracts/channel-adapter';
 import { inAppFeedService } from './in-app-feed.service';
 import { userPreferenceRepo } from '../infrastructure/user-preference.repo';
 import { preferenceEngine } from '../domain/preference-engine';
-import { communicationService } from '@/modules/communications/application/communication.service';
 
 export class NotificationOrchestrator implements INotificationOrchestrator {
+  constructor(
+    private readonly defaultCommService?: ICommunicationService
+  ) {}
+
   async notify(
     event: NotificationEvent,
-    commService: ICommunicationService = communicationService
+    commServiceOverride?: ICommunicationService
   ): Promise<OrchestrationResult> {
+    const commService = commServiceOverride || this.defaultCommService;
+    if (!commService) {
+      throw new Error('[NotificationOrchestrator] ICommunicationService is required for external delivery');
+    }
+
     // 1. Fetch user preferences
     const preferences = await userPreferenceRepo.getPreferences(
       event.tenantId,
@@ -53,7 +61,8 @@ export class NotificationOrchestrator implements INotificationOrchestrator {
     >;
 
     for (const channel of externalChannels) {
-      const destination = (event.metadata?.[`${channel}Destination`] as string) ||
+      const destination =
+        (event.metadata?.[`${channel}Destination`] as string) ||
         (event.metadata?.destination as string) ||
         (event.metadata?.phone as string) ||
         (event.metadata?.email as string);
@@ -61,42 +70,30 @@ export class NotificationOrchestrator implements INotificationOrchestrator {
       if (!destination) {
         // Skip external dispatch if recipient has no contact destination for this channel
         externalDispatches.push({
-          channel,
+          channel: channel as ChannelType,
           status: 'skipped',
         });
         continue;
       }
 
-      try {
-        const commRes = await commService.sendMessage({
-          tenantId: event.tenantId,
-          sourceModule: 'notifications',
-          correlationId: notificationId,
-          authorUserId: event.actorUserId,
-          recipientId: event.recipientUserId,
-          channel: channel as ChannelType,
-          destination,
-          subject: event.title,
-          body: event.message,
-          priority: event.priority === 'urgent' ? 1 : event.priority === 'high' ? 5 : 10,
-        });
+      const commRes = await commService.sendMessage({
+        tenantId: event.tenantId,
+        sourceModule: 'notifications',
+        correlationId: notificationId,
+        authorUserId: event.actorUserId,
+        recipientId: event.recipientUserId,
+        channel: channel as ChannelType,
+        destination,
+        subject: event.title,
+        body: event.message,
+        priority: event.priority === 'urgent' ? 1 : event.priority === 'high' ? 5 : 10,
+      });
 
-        externalDispatches.push({
-          channel,
-          messageId: commRes.messageId,
-          status: commRes.status,
-        });
-      } catch (err) {
-        // Record failure
-        console.error(
-          `[NotificationOrchestrator] External fan-out to "${channel}" failed:`,
-          (err as Error).message
-        );
-        externalDispatches.push({
-          channel,
-          status: 'skipped',
-        });
-      }
+      externalDispatches.push({
+        channel: channel as ChannelType,
+        messageId: commRes.messageId,
+        status: commRes.status,
+      });
     }
 
     return {

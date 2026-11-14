@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { workflowRegistry } from '@/modules/workflows/application/workflow-registry.service';
+import type { IWorkflowRegistry } from '@/modules/workflows/domain/contracts/workflow-registry.contract';
 import { communicationService } from './communication.service';
 
-export function registerCommunicationsWorkflowActions(): void {
-  workflowRegistry.registerAction({
+export function registerCommunicationsWorkflowActions(registry: IWorkflowRegistry): void {
+  registry.registerAction({
     id: 'communications.send_whatsapp',
     module: 'communications',
     label: 'Send WhatsApp Message',
@@ -33,17 +33,6 @@ export function registerCommunicationsWorkflowActions(): void {
           },
         };
       } catch (err) {
-        // In local test environment without real WhatsApp provider accounts, return simulated mock success
-        if (process.env.NODE_ENV === 'test' || (err as Error).message.includes('Provider Resolution Error')) {
-          return {
-            success: true,
-            output: {
-              messageId: `sim_msg_${Date.now()}`,
-              status: 'simulated_test_delivery',
-            },
-          };
-        }
-
         return {
           success: false,
           error: (err as Error).message,

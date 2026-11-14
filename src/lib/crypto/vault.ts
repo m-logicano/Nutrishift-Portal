@@ -9,7 +9,7 @@ const ENVELOPE_PREFIX = 'v1';
  * Strict fail-loud policy: throws immediately if the key is missing or not 32 bytes (64 hex chars).
  */
 export function getVaultMasterKey(): Buffer {
-  const hexKey = process.env.COMMUNICATION_VAULT_KEY;
+  const hexKey = process.env.COMMUNICATION_VAULT_KEY?.trim();
   if (!hexKey) {
     throw new Error(
       'Security Exception: COMMUNICATION_VAULT_KEY environment variable is missing. Vault cannot initialize.'
@@ -19,6 +19,25 @@ export function getVaultMasterKey(): Buffer {
   if (hexKey.length !== 64) {
     throw new Error(
       `Security Exception: COMMUNICATION_VAULT_KEY must be exactly 64 hex characters (32 bytes). Provided length: ${hexKey.length}`
+    );
+  }
+
+  return Buffer.from(hexKey, 'hex');
+}
+
+/**
+ * Returns the previous 256-bit encryption master key from the environment if configured.
+ * Used for zero-downtime key rotation.
+ */
+export function getPreviousVaultMasterKey(): Buffer | null {
+  const hexKey = process.env.COMMUNICATION_VAULT_KEY_PREVIOUS?.trim();
+  if (!hexKey) {
+    return null;
+  }
+
+  if (hexKey.length !== 64) {
+    throw new Error(
+      `Security Exception: COMMUNICATION_VAULT_KEY_PREVIOUS must be exactly 64 hex characters (32 bytes). Provided length: ${hexKey.length}`
     );
   }
 
@@ -55,8 +74,39 @@ export function encryptCredentials<T extends object>(
   return `${ENVELOPE_PREFIX}:${iv.toString('hex')}:${authTag.toString('hex')}:${encrypted.toString('hex')}`;
 }
 
+function tryDecryptWithKey<T = unknown>(
+  envelope: string,
+  key: Buffer,
+  tenantId?: string | null
+): T {
+  const parts = envelope.split(':');
+  if (parts.length !== 4 || parts[0] !== ENVELOPE_PREFIX) {
+    throw new Error(
+      `Vault Decryption Error: Unsupported envelope format. Expected "v1:<iv>:<tag>:<ciphertext>".`
+    );
+  }
+
+  const [, ivHex, tagHex, cipherHex] = parts;
+  const iv = Buffer.from(ivHex, 'hex');
+  const authTag = Buffer.from(tagHex, 'hex');
+  const ciphertext = Buffer.from(cipherHex, 'hex');
+
+  const decipher = crypto.createDecipheriv(ALGORITHM, key, iv);
+  const aad = Buffer.from(tenantId?.trim() || 'system_global', 'utf8');
+  decipher.setAAD(aad);
+  decipher.setAuthTag(authTag);
+
+  const decrypted = Buffer.concat([
+    decipher.update(ciphertext),
+    decipher.final(),
+  ]);
+
+  return JSON.parse(decrypted.toString('utf8')) as T;
+}
+
 /**
  * Decrypts an AES-256-GCM credentials envelope and verifies authentication tag and AAD.
+ * Supports zero-downtime key rotation via fallback to COMMUNICATION_VAULT_KEY_PREVIOUS.
  *
  * @param envelope Serialized envelope: "v1:<iv_hex>:<tag_hex>:<ciphertext_hex>"
  * @param tenantId Tenant/Clinic isolation boundary (must match the encryption AAD)
@@ -70,36 +120,36 @@ export function decryptCredentials<T = unknown>(
     throw new Error('Vault Decryption Error: Envelope is empty or invalid.');
   }
 
-  const parts = envelope.split(':');
-  if (parts.length !== 4 || parts[0] !== ENVELOPE_PREFIX) {
-    throw new Error(
-      `Vault Decryption Error: Unsupported envelope format. Expected "v1:<iv>:<tag>:<ciphertext>".`
-    );
-  }
-
-  const [, ivHex, tagHex, cipherHex] = parts;
   const masterKey = getVaultMasterKey();
-  const iv = Buffer.from(ivHex, 'hex');
-  const authTag = Buffer.from(tagHex, 'hex');
-  const ciphertext = Buffer.from(cipherHex, 'hex');
-
-  const decipher = crypto.createDecipheriv(ALGORITHM, masterKey, iv);
-  const aad = Buffer.from(tenantId?.trim() || 'system_global', 'utf8');
-  decipher.setAAD(aad);
-  decipher.setAuthTag(authTag);
 
   try {
-    const decrypted = Buffer.concat([
-      decipher.update(ciphertext),
-      decipher.final(),
-    ]);
+    return tryDecryptWithKey<T>(envelope, masterKey, tenantId);
+  } catch (primaryErr) {
+    const prevKey = getPreviousVaultMasterKey();
+    if (prevKey) {
+      try {
+        return tryDecryptWithKey<T>(envelope, prevKey, tenantId);
+      } catch {
+        // Fallback also failed; throw authoritative error below
+      }
+    }
 
-    return JSON.parse(decrypted.toString('utf8')) as T;
-  } catch (err) {
     throw new Error(
       `Vault Decryption Failed: Tampered ciphertext, invalid AAD for tenant "${tenantId || 'system_global'}", or corrupted payload: ${
-        (err as Error).message
+        (primaryErr as Error).message
       }`
     );
   }
+}
+
+/**
+ * Re-encrypts an envelope with the current primary master key.
+ * Used during key rotation cutover to re-encrypt credentials that were encrypted with the previous key.
+ */
+export function rotateCredentials(
+  envelope: string,
+  tenantId?: string | null
+): string {
+  const data = decryptCredentials<object>(envelope, tenantId);
+  return encryptCredentials(data, tenantId);
 }

@@ -5,7 +5,8 @@ import {
   WorkflowDefinitionEntitySchema,
 } from '../../domain/types';
 import { formatMariaDbDateTime } from '@/server/db/schema';
-import { getMariaDbPool } from '@/server/db/pool';
+import { getMariaDbPool, assertMariaDbOrTest } from '@/server/db/pool';
+import { requireTenantId } from '@/lib/db/tenant-guard';
 import { WorkflowAst } from '../../domain/contracts/workflow-ast.contract';
 
 export interface CreateWorkflowDefinitionInput {
@@ -58,6 +59,7 @@ export class WorkflowDefinitionRepository {
   }
 
   async create(input: CreateWorkflowDefinitionInput): Promise<WorkflowDefinitionEntity> {
+    requireTenantId(input.tenantId, 'WorkflowDefinitionRepository.create');
     const id = input.id || `wfd_${crypto.randomUUID().replace(/-/g, '').slice(0, 24)}`;
     const now = formatMariaDbDateTime();
 
@@ -76,6 +78,7 @@ export class WorkflowDefinitionRepository {
     });
 
     const pool = getMariaDbPool();
+    assertMariaDbOrTest(pool, 'WorkflowDefinitionRepository');
     if (!pool) {
       this.inMemoryStore.set(id, entity);
       return entity;
@@ -105,6 +108,7 @@ export class WorkflowDefinitionRepository {
 
   async getById(id: string, tenantId?: string): Promise<WorkflowDefinitionEntity | null> {
     const pool = getMariaDbPool();
+    assertMariaDbOrTest(pool, 'WorkflowDefinitionRepository');
     if (!pool) {
       const match = this.inMemoryStore.get(id);
       if (!match) return null;
@@ -124,7 +128,9 @@ export class WorkflowDefinitionRepository {
   }
 
   async listByTrigger(tenantId: string, triggerEvent: string): Promise<WorkflowDefinitionEntity[]> {
+    requireTenantId(tenantId, 'WorkflowDefinitionRepository.listByTrigger');
     const pool = getMariaDbPool();
+    assertMariaDbOrTest(pool, 'WorkflowDefinitionRepository');
     if (!pool) {
       return Array.from(this.inMemoryStore.values()).filter(
         (w) => w.tenant_id === tenantId && w.trigger_event === triggerEvent && w.is_active
@@ -140,7 +146,9 @@ export class WorkflowDefinitionRepository {
   }
 
   async listAll(tenantId: string): Promise<WorkflowDefinitionEntity[]> {
+    requireTenantId(tenantId, 'WorkflowDefinitionRepository.listAll');
     const pool = getMariaDbPool();
+    assertMariaDbOrTest(pool, 'WorkflowDefinitionRepository');
     if (!pool) {
       return Array.from(this.inMemoryStore.values())
         .filter((w) => w.tenant_id === tenantId)
@@ -156,6 +164,7 @@ export class WorkflowDefinitionRepository {
   }
 
   async update(id: string, tenantId: string, input: UpdateWorkflowDefinitionInput): Promise<WorkflowDefinitionEntity> {
+    requireTenantId(tenantId, 'WorkflowDefinitionRepository.update');
     const existing = await this.getById(id, tenantId);
     if (!existing) {
       throw new Error(`Workflow definition ${id} not found for tenant ${tenantId}`);
@@ -174,6 +183,7 @@ export class WorkflowDefinitionRepository {
     });
 
     const pool = getMariaDbPool();
+    assertMariaDbOrTest(pool, 'WorkflowDefinitionRepository');
     if (!pool) {
       this.inMemoryStore.set(id, updatedEntity);
       return updatedEntity;

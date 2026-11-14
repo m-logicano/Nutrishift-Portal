@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { workflowRegistry } from '@/modules/workflows/application/workflow-registry.service';
+import type { IWorkflowRegistry } from '@/modules/workflows/domain/contracts/workflow-registry.contract';
 
-export function registerRosterWorkflowActions(): void {
-  workflowRegistry.registerAction({
+export function registerRosterWorkflowActions(registry: IWorkflowRegistry): void {
+  registry.registerAction({
     id: 'roster.assign_assistant',
     module: 'roster',
     label: 'Assign Doctor Assistant',

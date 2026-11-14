@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Bell } from 'lucide-react';
 import { NotificationDrawer } from './NotificationDrawer';
-import type { InAppNotificationDTO } from '../../../specs/017-omnichannel-notifications/contracts/in-app-stream.contract';
+import type { InAppNotificationDTO } from '@/modules/notifications/domain/contracts/in-app-stream.contract';
 import { NOTIFICATIONS_COPY_AR } from '@/copy/notifications.ar';
 import { NOTIFICATION_CONFIG } from '@/config/notifications';
 

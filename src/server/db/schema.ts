@@ -67,7 +67,7 @@ export const ProviderAccountEntitySchema = z.object({
   tenant_id: z.string().max(64).nullable().optional(),
   branch_id: z.string().max(64).nullable().optional(),
   user_id: z.string().max(64).nullable().optional(),
-  channel: z.enum(['email', 'sms', 'whatsapp', 'push']),
+  channel: z.enum(['email', 'sms', 'whatsapp', 'push', 'telegram']),
   provider_type: z.string().max(32),
   account_name: z.string().min(1).max(128),
   sender_identity: z.string().min(1).max(128),
@@ -89,7 +89,7 @@ CREATE TABLE IF NOT EXISTS communication_provider_accounts (
   tenant_id VARCHAR(64) NULL,
   branch_id VARCHAR(64) NULL,
   user_id VARCHAR(64) NULL,
-  channel ENUM('email', 'sms', 'whatsapp', 'push') NOT NULL,
+  channel ENUM('email', 'sms', 'whatsapp', 'push', 'telegram') NOT NULL,
   provider_type VARCHAR(32) NOT NULL,
   account_name VARCHAR(128) NOT NULL,
   sender_identity VARCHAR(128) NOT NULL,
@@ -118,7 +118,7 @@ export const CommunicationMessageEntitySchema = z.object({
   correlation_id: z.string().max(64).nullable().optional(),
   source_module: z.string().max(32),
   recipient_id: z.string().max(64),
-  channel: z.enum(['email', 'sms', 'whatsapp', 'push', 'in_app']),
+  channel: z.enum(['email', 'sms', 'whatsapp', 'push', 'in_app', 'telegram']),
   provider_account_id: z.string().max(36).nullable().optional(),
   provider_type: z.string().max(32),
   destination: z.string().max(255),
@@ -141,7 +141,7 @@ CREATE TABLE IF NOT EXISTS communication_messages (
   correlation_id VARCHAR(64) NULL,
   source_module VARCHAR(32) NOT NULL,
   recipient_id VARCHAR(64) NOT NULL,
-  channel ENUM('email', 'sms', 'whatsapp', 'push', 'in_app') NOT NULL,
+  channel ENUM('email', 'sms', 'whatsapp', 'push', 'in_app', 'telegram') NOT NULL,
   provider_account_id VARCHAR(36) NULL,
   provider_type VARCHAR(32) NOT NULL,
   destination VARCHAR(255) NOT NULL,
@@ -156,7 +156,8 @@ CREATE TABLE IF NOT EXISTS communication_messages (
   INDEX idx_comm_correlation (correlation_id, source_module),
   INDEX idx_comm_recipient (recipient_id, created_at),
   INDEX idx_comm_status (status, channel),
-  INDEX idx_tenant_created (tenant_id, created_at)
+  INDEX idx_tenant_created (tenant_id, created_at),
+  INDEX idx_comm_provider_msg_id (provider_type, provider_message_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 `;
 
@@ -325,3 +326,344 @@ CREATE TABLE IF NOT EXISTS notification_broadcasts (
   INDEX idx_notif_broadcasts_tenant (tenant_id, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 `;
+
+// ============================================================================
+// Table 8: communication_account_usage_stats
+// ============================================================================
+export const CommunicationAccountUsageStatsEntitySchema = z.object({
+  id: z.string().uuid(),
+  tenant_id: z.string().max(64),
+  provider_account_id: z.string().uuid(),
+  user_id: z.string().max(64),
+  user_type: z.enum(['doctor', 'staff', 'admin', 'patient', 'system']).default('system'),
+  usage_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  usage_hour: z.number().int().min(0).max(23),
+  channel_type: z.enum(['email', 'sms', 'whatsapp', 'push', 'telegram']),
+  message_count: z.number().int().nonnegative().default(1),
+  successful_count: z.number().int().nonnegative().default(0),
+  failed_count: z.number().int().nonnegative().default(0),
+  total_cost: z.number().nonnegative().default(0),
+  cost_currency: z.string().max(8).default('EGP'),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+export type CommunicationAccountUsageStatsEntity = z.infer<typeof CommunicationAccountUsageStatsEntitySchema>;
+
+export const COMMUNICATION_ACCOUNT_USAGE_STATS_TABLE_SQL = `
+CREATE TABLE IF NOT EXISTS communication_account_usage_stats (
+  id VARCHAR(36) PRIMARY KEY,
+  tenant_id VARCHAR(64) NOT NULL,
+  provider_account_id VARCHAR(36) NOT NULL,
+  user_id VARCHAR(64) NOT NULL,
+  user_type VARCHAR(32) NOT NULL DEFAULT 'system',
+  usage_date DATE NOT NULL,
+  usage_hour TINYINT UNSIGNED NOT NULL,
+  channel_type ENUM('email', 'sms', 'whatsapp', 'push', 'telegram') NOT NULL,
+  message_count INT UNSIGNED NOT NULL DEFAULT 1,
+  successful_count INT UNSIGNED NOT NULL DEFAULT 0,
+  failed_count INT UNSIGNED NOT NULL DEFAULT 0,
+  total_cost DECIMAL(10, 4) NOT NULL DEFAULT 0.0000,
+  cost_currency VARCHAR(8) NOT NULL DEFAULT 'EGP',
+  created_at DATETIME NOT NULL,
+  updated_at DATETIME NOT NULL,
+  UNIQUE KEY uq_account_user_hourly (tenant_id, provider_account_id, user_id, usage_date, usage_hour, channel_type),
+  INDEX idx_usage_account_date (provider_account_id, usage_date),
+  INDEX idx_usage_user_date (user_id, usage_date),
+  INDEX idx_usage_tenant_date (tenant_id, usage_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+`;
+
+// ============================================================================
+// Table 9: user_access_to_provider_accounts
+// ============================================================================
+export const UserAccessToProviderAccountEntitySchema = z.object({
+  id: z.string().uuid(),
+  tenant_id: z.string().max(64),
+  provider_account_id: z.string().uuid(),
+  user_id: z.string().max(64),
+  access_level: z.enum(['send', 'manage']).default('send'),
+  daily_limit: z.number().int().positive().nullable().optional(),
+  monthly_limit: z.number().int().positive().nullable().optional(),
+  is_active: z.boolean().default(true),
+  expires_at: z.string().nullable().optional(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+export type UserAccessToProviderAccountEntity = z.infer<typeof UserAccessToProviderAccountEntitySchema>;
+
+export const USER_ACCESS_TO_PROVIDER_ACCOUNTS_TABLE_SQL = `
+CREATE TABLE IF NOT EXISTS user_access_to_provider_accounts (
+  id VARCHAR(36) PRIMARY KEY,
+  tenant_id VARCHAR(64) NOT NULL,
+  provider_account_id VARCHAR(36) NOT NULL,
+  user_id VARCHAR(64) NOT NULL,
+  access_level ENUM('send', 'manage') NOT NULL DEFAULT 'send',
+  daily_limit INT UNSIGNED NULL,
+  monthly_limit INT UNSIGNED NULL,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  expires_at DATETIME NULL,
+  created_at DATETIME NOT NULL,
+  updated_at DATETIME NOT NULL,
+  UNIQUE KEY uq_user_provider_account (tenant_id, provider_account_id, user_id),
+  INDEX idx_user_access_lookup (user_id, is_active, access_level)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+`;
+
+// ============================================================================
+// Table 10: communication_providers
+// ============================================================================
+export const CommunicationProviderMetadataEntitySchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().max(32),
+  display_name: z.string().max(128),
+  base_url: z.string().max(255),
+  supported_channels: z.array(z.enum(['email', 'sms', 'whatsapp', 'push', 'telegram'])),
+  documentation_url: z.string().max(255).nullable().optional(),
+  is_active: z.boolean().default(true),
+  priority: z.number().int().default(10),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+export type CommunicationProviderMetadataEntity = z.infer<typeof CommunicationProviderMetadataEntitySchema>;
+
+export const COMMUNICATION_PROVIDERS_TABLE_SQL = `
+CREATE TABLE IF NOT EXISTS communication_providers (
+  id VARCHAR(36) PRIMARY KEY,
+  name VARCHAR(32) NOT NULL UNIQUE,
+  display_name VARCHAR(128) NOT NULL,
+  base_url VARCHAR(255) NOT NULL,
+  supported_channels JSON NOT NULL,
+  documentation_url VARCHAR(255) NULL,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  priority INT NOT NULL DEFAULT 10,
+  created_at DATETIME NOT NULL,
+  updated_at DATETIME NOT NULL,
+  INDEX idx_providers_active_priority (is_active, priority)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+`;
+
+// ============================================================================
+// Table 11: communication_telegram_links
+// ============================================================================
+export const CommunicationTelegramLinkEntitySchema = z.object({
+  id: z.string().uuid(),
+  tenant_id: z.string().max(64),
+  patient_id: z.string().max(64),
+  chat_id: z.string().max(64),
+  telegram_username: z.string().max(128).nullable().optional(),
+  provider_account_id: z.string().max(36).nullable().optional(),
+  linked_at: z.string(),
+});
+export type CommunicationTelegramLinkEntity = z.infer<typeof CommunicationTelegramLinkEntitySchema>;
+
+export const COMMUNICATION_TELEGRAM_LINKS_TABLE_SQL = `
+CREATE TABLE IF NOT EXISTS communication_telegram_links (
+  id VARCHAR(36) PRIMARY KEY,
+  tenant_id VARCHAR(64) NOT NULL,
+  patient_id VARCHAR(64) NOT NULL,
+  chat_id VARCHAR(64) NOT NULL,
+  telegram_username VARCHAR(128) NULL,
+  provider_account_id VARCHAR(36) NULL,
+  linked_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_tg_tenant_patient (tenant_id, patient_id),
+  INDEX idx_tg_chat (chat_id, tenant_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+`;
+
+// ============================================================================
+// Table 12: service_reports
+// ============================================================================
+export const ServiceReportEntitySchema = z.object({
+  id: z.string().uuid(),
+  patient_id: z.string().max(64),
+  service_code: z.string().max(64),
+  template_id: z.string().max(64),
+  billing_source: z.enum(['standalone_invoice', 'package_entitlement', 'direct_clinical']),
+  invoice_id: z.string().max(64).nullable().optional(),
+  entitlement_id: z.string().max(64).nullable().optional(),
+  appointment_id: z.string().max(64).nullable().optional(),
+  document_id: z.string().max(64).nullable().optional(),
+  capture_method: z.enum(['app_ai_ocr', 'hardware_lcd_derived', 'manual_full']).nullable().optional(),
+  status: z.enum([
+    'registered',
+    'awaiting_document',
+    'preliminary',
+    'extraction_failed',
+    'final',
+    'amended',
+    'cancelled',
+  ]),
+  version: z.number().int().positive(),
+  extracted_json: z.record(z.string(), z.unknown()).nullable().optional(),
+  verified_json: z.record(z.string(), z.unknown()).nullable().optional(),
+  verification_audit_json: z.record(z.string(), z.unknown()).nullable().optional(),
+  sync_status_json: z.record(z.string(), z.unknown()),
+  extraction_error_json: z.record(z.string(), z.unknown()).nullable().optional(),
+  created_by: z.string().max(128),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+export type ServiceReportEntity = z.infer<typeof ServiceReportEntitySchema>;
+
+export const SERVICE_REPORTS_TABLE_SQL = `
+CREATE TABLE IF NOT EXISTS service_reports (
+  id VARCHAR(36) PRIMARY KEY,
+  patient_id VARCHAR(64) NOT NULL,
+  service_code VARCHAR(64) NOT NULL,
+  template_id VARCHAR(64) NOT NULL,
+  billing_source ENUM('standalone_invoice', 'package_entitlement', 'direct_clinical') NOT NULL,
+  invoice_id VARCHAR(64) NULL,
+  entitlement_id VARCHAR(64) NULL,
+  appointment_id VARCHAR(64) NULL,
+  document_id VARCHAR(64) NULL,
+  capture_method ENUM('app_ai_ocr', 'hardware_lcd_derived', 'manual_full') NULL,
+  status ENUM(
+    'registered',
+    'awaiting_document',
+    'preliminary',
+    'extraction_failed',
+    'final',
+    'amended',
+    'cancelled'
+  ) NOT NULL DEFAULT 'registered',
+  version INT NOT NULL DEFAULT 1,
+  extracted_json JSON NULL,
+  verified_json JSON NULL,
+  verification_audit_json JSON NULL,
+  sync_status_json JSON NOT NULL,
+  extraction_error_json JSON NULL,
+  created_by VARCHAR(128) NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_srv_rep_patient (patient_id, status, created_at),
+  INDEX idx_srv_rep_queue (status, updated_at),
+  INDEX idx_srv_rep_service (service_code, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+`;
+
+// ============================================================================
+// Table 13: patient_inbody_assessments
+// ============================================================================
+export const PatientInBodyAssessmentEntitySchema = z.object({
+  id: z.string().uuid(),
+  patient_id: z.string().max(64),
+  service_report_id: z.string().uuid(),
+  document_id: z.string().max(64).nullable().optional(),
+  assessed_at: z.string(),
+  weight_kg: z.number(),
+  height_cm: z.number().nullable().optional(),
+  bmi: z.number().nullable().optional(),
+  smm_kg: z.number().nullable().optional(),
+  bfm_kg: z.number().nullable().optional(),
+  ffm_kg: z.number().nullable().optional(),
+  pbf: z.number().nullable().optional(),
+  visceral_fat_level: z.number().int().nullable().optional(),
+  bmr_kcal: z.number().int().nullable().optional(),
+  whr: z.number().nullable().optional(),
+  inbody_score: z.number().int().nullable().optional(),
+  tbw_liters: z.number().nullable().optional(),
+  capture_method: z.enum(['app_ai_ocr', 'hardware_lcd_derived', 'manual_full']),
+  verified_by: z.string().max(128),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+export type PatientInBodyAssessmentEntity = z.infer<typeof PatientInBodyAssessmentEntitySchema>;
+
+export const PATIENT_INBODY_ASSESSMENTS_TABLE_SQL = `
+CREATE TABLE IF NOT EXISTS patient_inbody_assessments (
+  id VARCHAR(36) PRIMARY KEY,
+  patient_id VARCHAR(64) NOT NULL,
+  service_report_id VARCHAR(36) NOT NULL UNIQUE,
+  document_id VARCHAR(64) NULL,
+  assessed_at DATETIME NOT NULL,
+  weight_kg DECIMAL(6,2) NOT NULL,
+  height_cm DECIMAL(5,2) NULL,
+  bmi DECIMAL(5,2) NULL,
+  smm_kg DECIMAL(6,2) NULL,
+  bfm_kg DECIMAL(6,2) NULL,
+  ffm_kg DECIMAL(6,2) NULL,
+  pbf DECIMAL(5,2) NULL,
+  visceral_fat_level INT NULL,
+  bmr_kcal INT NULL,
+  whr DECIMAL(4,2) NULL,
+  inbody_score INT NULL,
+  tbw_liters DECIMAL(5,2) NULL,
+  capture_method ENUM('app_ai_ocr', 'hardware_lcd_derived', 'manual_full') NOT NULL,
+  verified_by VARCHAR(128) NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_inbody_patient_date (patient_id, assessed_at DESC)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+`;
+
+// ============================================================================
+// Table 14: portal_outbox_events (Transactional Outbox — MariaDB -> BullMQ)
+// ============================================================================
+export const PortalOutboxEventEntitySchema = z.object({
+  id: z.string().uuid(),
+  tenant_id: z.string().max(64),
+  event_type: z.string().max(64),
+  aggregate_type: z.string().max(64).nullable().optional(),
+  aggregate_id: z.string().max(64).nullable().optional(),
+  payload_json: z.record(z.string(), z.unknown()),
+  status: z.enum(['pending', 'dispatched_to_queue', 'dead_letter']).default('pending'),
+  retry_count: z.number().int().default(0),
+  created_at: z.string(),
+  processed_at: z.string().nullable().optional(),
+});
+export type PortalOutboxEventEntity = z.infer<typeof PortalOutboxEventEntitySchema>;
+
+export const PORTAL_OUTBOX_EVENTS_TABLE_SQL = `
+CREATE TABLE IF NOT EXISTS portal_outbox_events (
+  id VARCHAR(36) PRIMARY KEY,
+  tenant_id VARCHAR(64) NOT NULL,
+  event_type VARCHAR(64) NOT NULL,
+  aggregate_type VARCHAR(64) NULL,
+  aggregate_id VARCHAR(64) NULL,
+  payload_json JSON NOT NULL,
+  status ENUM('pending', 'dispatched_to_queue', 'dead_letter') NOT NULL DEFAULT 'pending',
+  retry_count INT NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  processed_at DATETIME NULL,
+  INDEX idx_outbox_pending (status, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+`;
+
+// ============================================================================
+// Table 15: erpnext_webhook_dedup (Idempotent Webhook Processing)
+// ============================================================================
+export const ErpNextWebhookDedupEntitySchema = z.object({
+  id: z.string().uuid(),
+  doctype: z.string().max(128),
+  docname: z.string().max(140),
+  modified: z.string().max(32),
+  created_at: z.string(),
+});
+export type ErpNextWebhookDedupEntity = z.infer<typeof ErpNextWebhookDedupEntitySchema>;
+
+export const ERPNEXT_WEBHOOK_DEDUP_TABLE_SQL = `
+CREATE TABLE IF NOT EXISTS erpnext_webhook_dedup (
+  id VARCHAR(36) PRIMARY KEY,
+  doctype VARCHAR(128) NOT NULL,
+  docname VARCHAR(140) NOT NULL,
+  modified VARCHAR(32) NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_webhook_dedup (doctype, docname, modified),
+  INDEX idx_dedup_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+`;
+
+// ============================================================================
+// Retention Policy Constants & Archival Strategy
+// ============================================================================
+export const RETENTION_POLICY = {
+  MESSAGE_BODY_REDACTION_DAYS: 90,
+  OUTBOX_EVENTS_PURGE_DAYS: 30,
+  OUTBOX_DISPATCHED_PURGE_DAYS: 30,
+  ERPNEXT_DEDUP_PURGE_DAYS: 7,
+  WEBHOOK_DEDUP_PURGE_DAYS: 7,
+  WORKFLOW_STEP_LOGS_PURGE_DAYS: 180,
+  USAGE_STATS_PURGE_DAYS: 365,
+  BATCH_SIZE: 500,
+} as const;
+

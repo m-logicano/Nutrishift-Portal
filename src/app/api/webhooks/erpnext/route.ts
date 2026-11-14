@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidateTag } from 'next/cache';
 import { createHmac, timingSafeEqual } from 'crypto';
+import { webhookDedupRepo } from '@/server/erpnext/webhook-dedup.repo';
+import { outboxRepo } from '@/lib/outbox/outbox.repo';
+import { publishDomainEvent } from '@/modules/workflows/infrastructure/event-bus.listener';
 
 /**
  * Hardened Webhook handler for ERPNext / Frappe DocType events.
- * Fail-closed security with constant-time HMAC / secret verification.
+ * Fail-closed security with constant-time HMAC / secret verification,
+ * deduplication, tenant validation (422 fail-closed), and transactional outbox.
  */
 export async function POST(req: NextRequest) {
   const webhookSecret = process.env.ERPNEXT_WEBHOOK_SECRET;
@@ -48,20 +52,60 @@ export async function POST(req: NextRequest) {
 
   try {
     const payload = JSON.parse(rawBody);
-    const { doctype, docname, status, practitioner, appointment_date, patient_id } = payload || {};
+    const {
+      doctype,
+      docname,
+      modified,
+      status,
+      practitioner,
+      appointment_date,
+      patient_id,
+      event,
+    } = payload || {};
 
-    // Revalidate specific patient tag if available
-    const targetPatient = patient_id || (doctype === 'Patient' ? docname : null);
-    if (targetPatient) {
-      revalidateTag(`patient-${targetPatient}`, { expire: 0 });
+    // 1. Mandatory Tenant Validation (Fail Closed — HTTP 422)
+    const tenantId =
+      payload.tenantId ||
+      payload.tenant_id ||
+      payload.company ||
+      payload.company_id ||
+      null;
+
+    if (!tenantId) {
+      return NextResponse.json(
+        { error: 'Unprocessable Entity: tenantId or company is required for webhook attribution' },
+        { status: 422 }
+      );
     }
 
-    // Revalidate general doctype tag
-    if (doctype) {
-      revalidateTag(`doctype-${doctype.toLowerCase().replace(/\s+/g, '_')}`, { expire: 0 });
+    // 2. Deduplication check
+    if (doctype && docname && modified) {
+      const isDuplicate = await webhookDedupRepo.isDuplicate(doctype, docname, String(modified));
+      if (isDuplicate) {
+        return NextResponse.json({
+          success: true,
+          duplicate: true,
+          message: `Duplicate webhook ignored: ${doctype}/${docname}/${modified}`,
+        });
+      }
     }
 
-    // Trigger queue recompute on appointment status changes
+    // 3. Revalidate specific patient tag if available
+    try {
+      const targetPatient = patient_id || (doctype === 'Patient' ? docname : null);
+      if (targetPatient) {
+        revalidateTag(`patient-${targetPatient}`, { expire: 0 });
+      }
+
+      // Revalidate general doctype tag
+      if (doctype) {
+        revalidateTag(`doctype-${doctype.toLowerCase().replace(/\s+/g, '_')}`, { expire: 0 });
+      }
+    } catch {
+      // Revalidation is best-effort and requires active Next.js static generation context
+    }
+
+    // 4. Trigger queue recompute on appointment status changes via Transactional Outbox
     if (
       doctype === 'Patient Appointment' &&
       ['Cancelled', 'Checked In', 'Closed'].includes(status) &&
@@ -69,26 +113,31 @@ export async function POST(req: NextRequest) {
       appointment_date
     ) {
       try {
-        const { getAppointmentQueue } = await import('@/lib/queue/client');
-        const queue = getAppointmentQueue();
-        await queue.add(
-          'recalculate-queue',
-          { practitionerId: practitioner, date: appointment_date },
-          {
-            jobId: `rq-${practitioner}-${appointment_date}`,
-            removeOnComplete: true,
-          }
-        );
+        await outboxRepo.insertEvent(null, {
+          tenantId,
+          eventType: 'appointment.recalculate',
+          aggregateType: 'PatientAppointment',
+          aggregateId: docname || null,
+          payloadJson: {
+            practitionerId: practitioner,
+            date: appointment_date,
+            tenantId,
+          },
+        });
       } catch (err) {
-        console.error('[ERPNext Webhook] Failed to enqueue queue recompute:', err);
+        console.error('[ERPNext Webhook] Failed to record appointment outbox event:', err);
       }
     }
 
-    // Dispatch to Workflows Center event bus
+    // 5. Dispatch to Workflows Center event bus
     if (doctype) {
       try {
-        const { publishDomainEvent } = await import('@/modules/workflows/infrastructure/event-bus.listener');
-        await publishDomainEvent(`erpnext.doctype.${doctype}`, payload);
+        const eventName =
+          event === 'after_rename' || payload.old_name
+            ? `erpnext.rename.${doctype}`
+            : `erpnext.doctype.${doctype}`;
+
+        await publishDomainEvent(eventName, payload, tenantId);
       } catch (wfErr) {
         console.error('[ERPNext Webhook] Failed to dispatch workflow event:', wfErr);
       }
@@ -96,7 +145,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: `Successfully revalidated tags for ${doctype || 'resource'} ${docname || ''}`,
+      message: `Successfully processed webhook for ${doctype || 'resource'} ${docname || ''}`,
     });
   } catch (err) {
     console.error('[ERPNext Webhook Processing Error]:', err);
