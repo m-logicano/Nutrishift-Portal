@@ -4,12 +4,13 @@ import React from 'react';
 import * as HoverCard from '@radix-ui/react-hover-card';
 import type { DayStatusSummary } from '@/modules/appointments/domain/appointment.types';
 import { APPOINTMENTS_COPY } from '@/copy/appointments';
+import { isArabicLocale } from '@/lib/formatters/time';
 import { Clock, Users, CheckCircle2, UserCheck, Stethoscope, XCircle, AlertTriangle } from 'lucide-react';
 
 interface DayCapacityTooltipProps {
   daySummary?: DayStatusSummary;
   children: React.ReactNode;
-  locale?: 'ar' | 'en';
+  locale?: string;
 }
 
 export function DayCapacityTooltip({
@@ -21,7 +22,9 @@ export function DayCapacityTooltip({
     return <>{children}</>;
   }
 
-  const copy = APPOINTMENTS_COPY[locale].dayStatus;
+  const isAr = isArabicLocale(locale);
+  const copy = isAr ? APPOINTMENTS_COPY.ar.dayStatus : APPOINTMENTS_COPY.en.dayStatus;
+  const calCopy = isAr ? APPOINTMENTS_COPY.ar.calendar : APPOINTMENTS_COPY.en.calendar;
 
   // Format hours & minutes
   const freeHours = Math.floor(daySummary.freeMinutes / 60);
@@ -73,7 +76,7 @@ export function DayCapacityTooltip({
           align="center"
           sideOffset={8}
           className="z-50 w-72 rounded-2xl border border-slate-200/90 bg-white/98 p-4 shadow-xl backdrop-blur-md text-right text-xs animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 ring-1 ring-slate-900/5 select-none"
-          dir={locale === 'ar' ? 'rtl' : 'ltr'}
+          dir={isAr ? 'rtl' : 'ltr'}
         >
           {/* Header */}
           <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 mb-3">
@@ -101,7 +104,7 @@ export function DayCapacityTooltip({
               {/* Occupancy bar */}
               <div>
                 <div className="flex items-center justify-between text-[10px] text-slate-500 font-medium mb-1">
-                  <span>نسبة الإشغال</span>
+                  <span>{calCopy.occupancy}</span>
                   <span className="font-mono font-bold text-slate-800">{occupancyPercent}%</span>
                 </div>
                 <div className="w-full bg-slate-200/80 h-2 rounded-full overflow-hidden">

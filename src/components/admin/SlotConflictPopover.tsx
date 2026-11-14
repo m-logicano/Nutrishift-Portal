@@ -11,7 +11,7 @@ import {
   Tag,
 } from 'lucide-react';
 import type { Slot } from '@/modules/appointments/types';
-import { formatSlotTime } from '@/lib/formatters/time';
+import { formatSlotTime, isArabicLocale } from '@/lib/formatters/time';
 import { APPOINTMENTS_COPY } from '@/copy/appointments';
 import { cn } from '@/lib/utils';
 
@@ -38,7 +38,7 @@ export function SlotConflictPopover({
     ? slot.endTime.split('T')[1]?.slice(0, 5) ?? ''
     : slot.endTime?.slice(0, 5);
 
-  const isAr = locale.startsWith('ar');
+  const isAr = isArabicLocale(locale);
   const dict = isAr ? APPOINTMENTS_COPY.ar.slots : APPOINTMENTS_COPY.en.slots;
   const conflicts = slot.conflicts || [];
   const hasConflicts = conflicts.length > 0;

@@ -143,4 +143,27 @@ describe('Quick Booking Form Customization Logic (US1 - T005)', () => {
     const firstAvailable = effective.find((i) => i.is_available_for_doctor);
     expect(firstAvailable?.id).toBe('new_visit');
   });
+
+  it('auto-selects first available service when initial selection is empty (null)', () => {
+    const mahmoudCustomization = resolveDoctorCustomization(
+      mockDefaults.practitionerCustomizations,
+      'dr-mahmoud-mostafa'
+    );
+    const effective = resolveEffectiveCatalogItems(catalog, mahmoudCustomization);
+    const practitionerFiltered = effective.filter((i) => i.is_available_for_doctor);
+
+    const selectedCatalogItemId: string | null = null;
+    const isCurrentValid =
+      !!selectedCatalogItemId &&
+      practitionerFiltered.some(
+        (i) => i.id === selectedCatalogItemId && i.is_available_for_doctor
+      );
+
+    expect(isCurrentValid).toBe(false);
+
+    const firstAvailable =
+      practitionerFiltered.find((i) => i.is_available_for_doctor) ||
+      practitionerFiltered[0];
+    expect(firstAvailable?.id).toBe('new_visit');
+  });
 });
