@@ -51,6 +51,26 @@ export const APPOINTMENTS_CONFIG = {
   },
 
   /**
+   * Duration-scoped Appointment Type master data & Redis cache settings
+   */
+  appointmentTypes: {
+    /** Fallback base ERPNext Appointment Type name */
+    baseTypeFallback: 'Nutrition Consultation',
+    /** Separator between base type and duration label */
+    durationNameSeparator: ' - ',
+    /** Unit suffix appended after duration minutes */
+    durationSuffix: 'm',
+    /** Maximum allowed schedulable appointment duration in minutes */
+    maxDurationMinutes: 480,
+    /** Pre-seeded clinical duration presets provisioned in ERPNext */
+    preseededDurationsMinutes: [5, 10, 15, 20, 25, 30, 40, 45, 60, 90],
+    /** Redis cache key prefix for resolved Appointment Type names */
+    cacheKeyPrefix: 'clinic:appointment-types:resolved:',
+    /** Redis cache TTL in seconds for resolved Appointment Type names */
+    cacheTtlSeconds: 300,
+  },
+
+  /**
    * Application routes related to appointments
    */
   routes: {

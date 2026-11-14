@@ -3,6 +3,15 @@ import { erpnext } from '@/lib/erpnext/client';
 import { APPOINTMENTS_CONFIG } from '@/config/appointments';
 import { TERMINAL_STATUSES } from '../domain/appointment.types';
 import type { BookedInterval } from '../domain/slot-generator';
+import { assertAppointmentSchemaError } from '@/lib/erpnext/appointment-schema-guard';
+import {
+  resolveAppointmentServiceLabel,
+  resolvePersistedAppointmentDuration,
+} from '../domain/appointment-duration-snapshot';
+import { loadCatalogNameMap } from '@/modules/catalog/infrastructure/catalog-name-map';
+
+const APPOINTMENT_DURATION_QUERY_FIELDS =
+  '["name","patient","patient_name","appointment_date","appointment_time","duration","custom_duration_minutes","custom_catalog_item_id","custom_price_snapshot","status","custom_confirmation_status","custom_payment_status","billing_item","appointment_type"]';
 
 const BookedAppointmentSchema = z.object({
   name: z.string().optional(),
@@ -11,6 +20,9 @@ const BookedAppointmentSchema = z.object({
   appointment_date: z.string().optional().nullable(),
   appointment_time: z.string(),
   duration: z.number().int().nonnegative().optional().nullable(), // native field — minutes
+  custom_duration_minutes: z.number().int().nonnegative().optional().nullable(),
+  custom_catalog_item_id: z.string().optional().nullable(),
+  custom_price_snapshot: z.string().optional().nullable(),
   status: z.string(),
   custom_confirmation_status: z.string().optional().nullable(),
   custom_payment_status: z.string().optional().nullable(),
@@ -18,9 +30,26 @@ const BookedAppointmentSchema = z.object({
   appointment_type: z.string().optional().nullable(),
 });
 
+async function fetchAppointmentsWithDurationGuard(endpoint: string) {
+  try {
+    return await erpnext.get(endpoint, z.array(BookedAppointmentSchema), { revalidate: 0 });
+  } catch (err) {
+    assertAppointmentSchemaError(err);
+    throw err;
+  }
+}
+
+function isAppointmentConfirmed(rec: z.infer<typeof BookedAppointmentSchema>): boolean {
+  return (
+    rec.custom_confirmation_status === 'Confirmed' ||
+    ['Checked In', 'In Examination', 'Closed'].includes(rec.status) ||
+    rec.custom_payment_status === 'Paid'
+  );
+}
+
 /**
  * Fetches booked appointments for overlap detection.
- * Returns pre-processed BookedInterval[] (minutes from midnight) enriched with appointment metadata.
+ * Returns pre-processed BookedInterval[] (minutes from midnight) enriched with authoritative duration & service labels.
  * Active states: Scheduled, Open, Checked In (exclude Cancelled and Closed).
  */
 export async function getBookedIntervals(
@@ -33,37 +62,34 @@ export async function getBookedIntervals(
     ['status', 'not in', [...TERMINAL_STATUSES]],
   ]);
 
-  const records = await erpnext.get(
-    `/api/resource/Patient Appointment` +
-      `?filters=${encodeURIComponent(filters)}` +
-      `&fields=["name","patient","patient_name","appointment_time","duration","status","custom_confirmation_status","custom_payment_status","billing_item","appointment_type"]` +
-      `&limit_page_length=${APPOINTMENTS_CONFIG.pagination.defaultBatchPageSize}`,
-    z.array(BookedAppointmentSchema),
-    { revalidate: 0 } // always fresh for slot availability
-  );
+  const [records, catalogNameByCode] = await Promise.all([
+    fetchAppointmentsWithDurationGuard(
+      `/api/resource/Patient Appointment?filters=${encodeURIComponent(filters)}&fields=${APPOINTMENT_DURATION_QUERY_FIELDS}&limit_page_length=${APPOINTMENTS_CONFIG.pagination.defaultBatchPageSize}`
+    ),
+    loadCatalogNameMap(),
+  ]);
 
   return (records || []).map((rec) => {
     const [h, m] = rec.appointment_time.split(':').map(Number);
     const startMinutes = (h || 0) * 60 + (m || 0);
-    const durationMinutes =
-      rec.duration && rec.duration > 0
-        ? rec.duration
-        : APPOINTMENTS_CONFIG.defaults.durationMinutes;
-
-    const isConfirmed =
-      rec.custom_confirmation_status === 'Confirmed' ||
-      ['Checked In', 'In Examination', 'Closed'].includes(rec.status) ||
-      rec.custom_payment_status === 'Paid';
+    const resolved = resolvePersistedAppointmentDuration(rec, {
+      appointmentId: rec.name,
+      allowLegacyNullFallback: true,
+    });
+    const serviceName = resolveAppointmentServiceLabel(rec, {
+      parsedSnapshot: resolved.parsedSnapshot,
+      catalogNameByCode,
+    });
 
     return {
       id: rec.name || '',
       patientId: rec.patient || '',
       patientName: rec.patient_name || 'مريض مسجل',
-      serviceName: rec.billing_item || rec.appointment_type || 'كشف عيادة',
+      serviceName,
       status: rec.status,
-      isConfirmed,
+      isConfirmed: isAppointmentConfirmed(rec),
       startMinutes,
-      endMinutes: startMinutes + durationMinutes,
+      endMinutes: startMinutes + resolved.durationMinutes,
     };
   });
 }
@@ -93,21 +119,22 @@ export async function getRangeBookedAppointments(
     ['appointment_date', 'between', [startDate, endDate]],
   ]);
 
-  const records = await erpnext.get(
-    `/api/resource/Patient Appointment` +
-      `?filters=${encodeURIComponent(filters)}` +
-      `&fields=["name","patient","patient_name","appointment_date","appointment_time","duration","status","custom_confirmation_status","custom_payment_status","billing_item","appointment_type"]` +
-      `&order_by=appointment_date asc, appointment_time asc` +
-      `&limit_page_length=500`,
-    z.array(BookedAppointmentSchema),
-    { revalidate: 0 }
-  );
+  const [records, catalogNameByCode] = await Promise.all([
+    fetchAppointmentsWithDurationGuard(
+      `/api/resource/Patient Appointment?filters=${encodeURIComponent(filters)}&fields=${APPOINTMENT_DURATION_QUERY_FIELDS}&order_by=appointment_date asc, appointment_time asc&limit_page_length=500`
+    ),
+    loadCatalogNameMap(),
+  ]);
 
   return (records || []).map((rec) => {
-    const isConfirmed =
-      rec.custom_confirmation_status === 'Confirmed' ||
-      ['Checked In', 'In Examination', 'Closed'].includes(rec.status) ||
-      rec.custom_payment_status === 'Paid';
+    const resolved = resolvePersistedAppointmentDuration(rec, {
+      appointmentId: rec.name,
+      allowLegacyNullFallback: true,
+    });
+    const serviceName = resolveAppointmentServiceLabel(rec, {
+      parsedSnapshot: resolved.parsedSnapshot,
+      catalogNameByCode,
+    });
 
     return {
       id: rec.name || '',
@@ -115,13 +142,10 @@ export async function getRangeBookedAppointments(
       patientName: rec.patient_name || 'مريض مسجل',
       appointmentDate: rec.appointment_date || '',
       appointmentTime: rec.appointment_time,
-      durationMinutes:
-        rec.duration && rec.duration > 0
-          ? rec.duration
-          : APPOINTMENTS_CONFIG.defaults.durationMinutes,
+      durationMinutes: resolved.durationMinutes,
       status: rec.status,
-      serviceName: rec.billing_item || rec.appointment_type || 'كشف عيادة',
-      isConfirmed,
+      serviceName,
+      isConfirmed: isAppointmentConfirmed(rec),
     };
   });
 }

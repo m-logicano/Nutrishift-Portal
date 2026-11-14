@@ -33,6 +33,8 @@ export const PatientDocSchema = z.object({
   status: z.string().default('Active'),
   primary_healthcare_practitioner: z.string().optional().nullable(),
   custom_subscription_tier: z.string().default('free'),
+  custom_family_role: z.string().optional().nullable(),
+  custom_primary_patient: z.string().optional().nullable(),
   creation: z.string().optional(),
   // Custom Insurance & Clinical Classification
   custom_insurance_company: z.string().optional().nullable(),
@@ -42,6 +44,12 @@ export const PatientDocSchema = z.object({
   custom_insurance_expiry: z.string().optional().nullable(),
   custom_job_company: z.string().optional().nullable(),
   custom_referral_source: z.string().optional().nullable(),
+  // Lifecycle & Intake Workflow Fields
+  workflow_state: z.string().optional().nullable(),
+  custom_intake_hash: z.string().optional().nullable(),
+  medical_history: z.string().optional().nullable(),
+  allergies: z.string().optional().nullable(),
+  occupation: z.string().optional().nullable(),
 });
 
 export type PatientDoc = z.infer<typeof PatientDocSchema>;
@@ -68,9 +76,25 @@ export const CreateWalkInPatientInputSchema = z.object({
   insuranceExpiry: z.string().optional().nullable(),
   jobCompany: z.string().optional().nullable(),
   referralSource: z.string().optional().nullable(),
+  // Family Account Linkage (US6)
+  isFamilyMember: z.boolean().default(false),
+  primaryCustomerId: z.string().optional().nullable(),
+  primaryPatientId: z.string().optional().nullable(),
+  familyRole: z.enum(['Primary Account Holder', 'Spouse', 'Child', 'Parent', 'Other']).optional().default('Child'),
 });
 
-export type CreateWalkInPatientInput = z.infer<typeof CreateWalkInPatientInputSchema>;
+export type CreateWalkInPatientInput = z.input<typeof CreateWalkInPatientInputSchema>;
+export type CreateWalkInPatientOutput = z.output<typeof CreateWalkInPatientInputSchema>;
+
+export const FamilyAccountLookupResultSchema = z.object({
+  patientId: z.string(),
+  patientName: z.string(),
+  customerId: z.string(),
+  mobile: z.string().optional().nullable(),
+  email: z.string().optional().nullable(),
+  familyMembersCount: z.number().default(0),
+});
+export type FamilyAccountLookupResult = z.infer<typeof FamilyAccountLookupResultSchema>;
 
 // Patient Appointment & Encounter Schema
 export const AppointmentDocSchema = z.object({
@@ -81,7 +105,14 @@ export const AppointmentDocSchema = z.object({
   appointment_time: z.string().optional(),
   encounter_date: z.string().optional(),
   encounter_time: z.string().optional(),
+  practitioner: z.string().optional().nullable(),
   practitioner_name: z.string().optional().nullable(),
+  duration: z.number().int().nonnegative().optional().nullable(),
+  custom_duration_minutes: z.number().int().nonnegative().optional().nullable(),
+  custom_catalog_item_id: z.string().optional().nullable(),
+  custom_price_snapshot: z.string().optional().nullable(),
+  billing_item: z.string().optional().nullable(),
+  appointment_type: z.string().optional().nullable(),
   status: z.string().default('Open'),
   custom_clinical_status: z.string().optional().nullable(),
   google_meet_link: z.string().optional().nullable(),
@@ -194,6 +225,7 @@ export const StoreProductItemSchema = z.object({
   digital_file_url: z.string().optional().nullable(),
   digital_files: z.string().optional().nullable(),
   item_slug: z.string().optional().nullable(),
+  standard_rate: z.number().optional().nullable(),
   standard_rate_egp: z.number().optional().nullable(),
   standard_rate_sar: z.number().optional().nullable(),
   standard_rate_usd: z.number().optional().nullable(),

@@ -21,7 +21,7 @@ export type PractitionerDoc = z.infer<typeof PractitionerDocSchema>;
 function normalizePractitionerId(id: string): string {
   return id
     .toLowerCase()
-    .replace(/^(dr|doc|doctor)[\s._-]*/i, '')
+    .replace(/^(doctor|doc|dr)[\s._-]*/i, '')
     .replace(/[^a-z0-9]/g, '');
 }
 

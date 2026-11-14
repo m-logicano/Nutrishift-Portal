@@ -55,6 +55,8 @@ export const SlotSchema = z.object({
   isHeld: z.boolean().optional().default(false),
   holdExpiresAt: z.number().optional(), // epoch ms if currently leased
   hasConfirmedConflict: z.boolean().optional(),
+  periodIndex: z.number().int().min(0).optional(),
+  periodName: z.string().optional(),
 });
 export type Slot = z.infer<typeof SlotSchema>;
 
@@ -73,6 +75,10 @@ export const AppointmentSchema = z.object({
   queueToken: z.number().int().optional(),
   googleMeetLink: z.string().optional(),
   notes: z.string().optional(),
+  assessmentUrl: z.string().optional(),
+  assessmentDispatchStatus: z
+    .enum(['pending', 'sent', 'partial', 'skipped_no_provider', 'failed'])
+    .optional(),
 });
 export type Appointment = z.infer<typeof AppointmentSchema>;
 

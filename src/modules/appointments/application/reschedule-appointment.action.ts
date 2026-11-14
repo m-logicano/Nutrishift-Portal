@@ -15,12 +15,27 @@ import { intervalsOverlap } from '../domain/slot-generator';
 import { canRescheduleAppointment } from '../domain/appointment.types';
 import { getClinicDefaults } from '@/modules/admin/clinic-settings';
 import { getNotificationQueue, getAppointmentQueue } from '@/lib/queue/client';
+import { getRequiredDefaultTenantId } from '@/config/communications';
 import { logAudit } from '@/lib/audit/logger';
-import { SlotUnavailableError } from '@/lib/errors';
+import { ServiceConfigurationError, SlotUnavailableError } from '@/lib/errors';
 import { formatTime12h } from '@/lib/formatters/time';
 import { QUEUE_CONFIG } from '@/config/queue';
+import { assertAppointmentSchemaError } from '@/lib/erpnext/appointment-schema-guard';
+import { ensureDurationAppointmentType } from '../infrastructure/appointment-type.repo';
+import {
+  OptionalNonNegativeIntSchema,
+  PersistedAppointmentWriteResponseSchema,
+  resolveBaseAppointmentType,
+  verifyPersistedDurationOrRollback,
+} from '../infrastructure/appointment-persistence-guard';
+import {
+  resolveAppointmentServiceLabel,
+  resolvePersistedAppointmentDuration,
+} from '../domain/appointment-duration-snapshot';
+import { loadCatalogNameMap } from '@/modules/catalog/infrastructure/catalog-name-map';
 
 const RescheduleInputSchema = z.object({
+  tenantId: z.string().min(1).optional(),
   appointmentId: z.string().min(1),
   newDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   newSlotStartTime: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/),
@@ -38,18 +53,15 @@ const ExistingAppointmentDetailSchema = z.object({
   practitioner_name: z.string().optional().nullable(),
   appointment_date: z.string(),
   appointment_time: z.string(),
-  duration: z.number().optional().nullable(),
+  duration: OptionalNonNegativeIntSchema,
+  custom_duration_minutes: OptionalNonNegativeIntSchema,
   status: z.string(),
+  billing_item: z.string().optional().nullable(),
   custom_catalog_item_id: z.string().optional().nullable(),
   custom_price_snapshot: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),
   service_unit: z.string().optional().nullable(),
   appointment_type: z.string().optional().nullable(),
-});
-
-const AppointmentMutationResponseSchema = z.object({
-  name: z.string(),
-  status: z.string().optional(),
 });
 
 export async function rescheduleAppointment(
@@ -61,16 +73,24 @@ export async function rescheduleAppointment(
   bookingSequenceNumber: number;
   newDate: string;
   newSlotStartTime: string;
+  durationMinutes: number;
+  serviceName: string;
 }> {
   const input = RescheduleInputSchema.parse(rawInput);
   const newSlotStartTime = input.newSlotStartTime.slice(0, 5); // ensure HH:mm
 
   // 1. Fetch old appointment
-  const oldAppointment = await erpnext.get(
-    `/api/resource/Patient Appointment/${encodeURIComponent(input.appointmentId)}`,
-    ExistingAppointmentDetailSchema,
-    { revalidate: 0 }
-  );
+  let oldAppointment;
+  try {
+    oldAppointment = await erpnext.get(
+      `/api/resource/Patient Appointment/${encodeURIComponent(input.appointmentId)}`,
+      ExistingAppointmentDetailSchema,
+      { revalidate: 0 }
+    );
+  } catch (err) {
+    assertAppointmentSchemaError(err);
+    throw err;
+  }
 
   if (!oldAppointment) {
     throw new Error(`الموعد المراد تغييره غير موجود: ${input.appointmentId}`);
@@ -92,22 +112,52 @@ export async function rescheduleAppointment(
   }
 
   const practitionerId = oldAppointment.practitioner;
-  const durationMinutes = oldAppointment.duration && oldAppointment.duration > 0 ? oldAppointment.duration : 30;
+  const resolvedDuration = resolvePersistedAppointmentDuration(oldAppointment, {
+    appointmentId: oldAppointment.name,
+    allowLegacyNullFallback: true,
+  });
+  const durationMinutes = resolvedDuration.durationMinutes;
+  if (!Number.isInteger(durationMinutes) || durationMinutes < 1) {
+    throw new ServiceConfigurationError(
+      oldAppointment.name,
+      `Rescheduled appointment duration must be at least 1 minute (got ${durationMinutes}m)`
+    );
+  }
 
-  // 4. Validate Practitioner + Schedule for the new date
-  const practitioner = await getPractitioner(practitionerId);
+  // 4. Validate Practitioner + Schedule + Duration-Matched Appointment Type
+  const [practitioner, defaults, catalogNameByCode] = await Promise.all([
+    getPractitioner(practitionerId),
+    getClinicDefaults(),
+    loadCatalogNameMap(),
+  ]);
   const workingWindows = await getPractitionerDaySchedule(practitioner, input.newDate);
   if (workingWindows.length === 0) {
     throw new Error(`لا توجد مواعيد عمل للطبيب ${practitioner.practitioner_name || practitioner.name} في هذا اليوم (${input.newDate}).`);
   }
 
-  // 5. Acquire Slot Hold on new date & time
+  const baseType = resolveBaseAppointmentType(
+    oldAppointment.appointment_type,
+    defaults.defaultAppointmentType
+  );
+  const resolvedAppointmentType = await ensureDurationAppointmentType(baseType, durationMinutes);
+  const serviceName = resolveAppointmentServiceLabel(oldAppointment, {
+    parsedSnapshot: resolvedDuration.parsedSnapshot,
+    catalogNameByCode,
+  });
+  const primaryCatalogItemId =
+    oldAppointment.custom_catalog_item_id ||
+    oldAppointment.billing_item ||
+    resolvedDuration.parsedSnapshot?.lines[0]?.service_id ||
+    undefined;
+
+  // 5. Acquire Duration-Aware Slot Hold on new date & time
   const acquired = await acquireSlotHold(
     practitionerId,
     input.newDate,
     newSlotStartTime,
     QUEUE_CONFIG.redisTtl.slotHoldSeconds,
-    patientEmail
+    patientEmail,
+    durationMinutes
   );
   if (!acquired) {
     throw new SlotUnavailableError(newSlotStartTime);
@@ -127,66 +177,76 @@ export async function rescheduleAppointment(
       throw new SlotUnavailableError(newSlotStartTime);
     }
 
-    // 7. Generate booking sequence number for new date
+    // 7. Create new appointment linked to previous one (verify BEFORE side effects & source cancel)
+    const appointmentTime = `${newSlotStartTime}:00`;
+    const expectSnapshot = Boolean(oldAppointment.custom_price_snapshot?.trim());
+
+    let createdNew;
+    try {
+      createdNew = await erpnext.post(
+        '/api/resource/Patient Appointment',
+        PersistedAppointmentWriteResponseSchema,
+        {
+          patient: oldAppointment.patient,
+          patient_name: oldAppointment.patient_name || oldAppointment.patient,
+          appointment_for: 'Practitioner',
+          practitioner: practitioner.name,
+          practitioner_name: practitioner.practitioner_name || practitioner.name,
+          department: practitioner.department || undefined,
+          appointment_date: input.newDate,
+          appointment_time: appointmentTime,
+          duration: durationMinutes,
+          custom_duration_minutes: durationMinutes,
+          status: 'Open',
+          appointment_type: resolvedAppointmentType.appointmentTypeName,
+          custom_catalog_item_id: primaryCatalogItemId,
+          billing_item: oldAppointment.billing_item || primaryCatalogItemId,
+          custom_price_snapshot: oldAppointment.custom_price_snapshot || undefined,
+          service_unit: oldAppointment.service_unit || resolveServiceUnit(practitioner) || undefined,
+          notes: input.reason
+            ? `إعادة جدولة: ${input.reason}`
+            : `إعادة جدولة من الموعد السابق ${input.appointmentId}`,
+        }
+      );
+    } catch (postErr) {
+      assertAppointmentSchemaError(postErr);
+      throw postErr;
+    }
+
+    // 8. Fail-loud persistence verification BEFORE cancelling old appointment or Redis INCR
+    await verifyPersistedDurationOrRollback(createdNew, durationMinutes, expectSnapshot);
+
+    // 9. Generate booking sequence number for new date now that persistence is verified
     const bookingSequenceNumber = await nextBookingSequence(
       practitionerId,
       input.newDate
     );
 
-    const defaults = await getClinicDefaults();
-    const appointmentTime = `${newSlotStartTime}:00`;
-
-    // 8. Create new appointment linked to previous one
-    const createdNew = await erpnext.post(
-      '/api/resource/Patient Appointment',
-      AppointmentMutationResponseSchema,
-      {
-        patient: oldAppointment.patient,
-        patient_name: oldAppointment.patient_name || oldAppointment.patient,
-        appointment_for: 'Practitioner',
-        practitioner: practitioner.name,
-        practitioner_name: practitioner.practitioner_name || practitioner.name,
-        department: practitioner.department || undefined,
-        appointment_date: input.newDate,
-        appointment_time: appointmentTime,
-        duration: durationMinutes,
-        status: 'Open',
-        appointment_type: oldAppointment.appointment_type || defaults.defaultAppointmentType || 'Nutrition Consultation',
-        service_unit: oldAppointment.service_unit || resolveServiceUnit(practitioner) || undefined,
-        notes: input.reason
-          ? `إعادة جدولة: ${input.reason}`
-          : `إعادة جدولة من الموعد السابق ${input.appointmentId}`,
-        position_in_queue: bookingSequenceNumber,
-      }
-    );
-
-    // 9. Update old appointment status to 'Rescheduled'
+    // 10. Update old appointment status to 'Rescheduled'
     const updatedOldNotes = oldAppointment.notes
       ? `${oldAppointment.notes} | تم إعادة الجدولة إلى: ${createdNew.name}`
       : `تم إعادة الجدولة إلى: ${createdNew.name}`;
 
     await erpnext.put(
       `/api/resource/Patient Appointment/${encodeURIComponent(input.appointmentId)}`,
-      AppointmentMutationResponseSchema,
+      PersistedAppointmentWriteResponseSchema,
       {
         status: 'Rescheduled',
         notes: updatedOldNotes,
       }
     );
 
-    // 10. Release Hold on new slot
+    // 11. Release Hold on new slot
     await releaseSlotHold(practitionerId, input.newDate, newSlotStartTime, patientEmail);
 
-    // 11. Recalculate queues (for both old and new dates)
+    // 12. Recalculate queues (for both old and new dates)
     try {
       const apptQueue = getAppointmentQueue();
-      // New date queue
       await apptQueue.add(
         'recalculate-queue',
         { practitionerId, date: input.newDate },
         { jobId: `rq-${practitionerId}-${input.newDate}`, removeOnComplete: true }
       );
-      // Old date queue (if old appointment was on a different date)
       if (oldAppointment.appointment_date !== input.newDate) {
         await apptQueue.add(
           'recalculate-queue',
@@ -198,27 +258,30 @@ export async function rescheduleAppointment(
       console.warn('[Reschedule] Queue recalculation enqueue notice:', qErr);
     }
 
-    // 12. Enqueue notification to patient
+    // 13. Enqueue notification to patient
     try {
       const notifQueue = getNotificationQueue();
       await notifQueue.add('appointment_rescheduled', {
+        tenantId: input.tenantId?.trim() || getRequiredDefaultTenantId(),
         channel: 'email',
         to: patientEmail,
         type: 'appointment_reminder',
         templateData: {
           patientName: oldAppointment.patient_name || 'عزيزي العميل',
-          serviceName: 'تعديل موعد استشارة',
+          serviceName,
           date: input.newDate,
           startTime: formatTime12h(newSlotStartTime, { locale: 'ar' }),
           durationMinutes: durationMinutes.toString(),
           bookingSequenceNumber: bookingSequenceNumber.toString(),
+          price: '—',
+          assessmentUrl: '',
         },
       });
     } catch (notifErr) {
       console.warn('[Reschedule] Notification notice:', notifErr);
     }
 
-    // 13. Audit Logging
+    // 14. Audit Logging
     await logAudit({
       actor: input.actorEmail || patientEmail,
       actorRole: input.actorRole || 'patient',
@@ -233,11 +296,13 @@ export async function rescheduleAppointment(
         oldTime: oldAppointment.appointment_time,
         newDate: input.newDate,
         newTime: newSlotStartTime,
+        durationMinutes,
+        serviceName,
         reason: input.reason,
       },
     });
 
-    // 14. Invalidate caches
+    // 15. Invalidate caches
     revalidateTag('doctype-appointment', { expire: 0 });
     revalidateTag(`patient-${oldAppointment.patient}`, { expire: 0 });
 
@@ -247,6 +312,8 @@ export async function rescheduleAppointment(
       bookingSequenceNumber,
       newDate: input.newDate,
       newSlotStartTime,
+      durationMinutes,
+      serviceName,
     };
   } catch (err) {
     // Always release slot hold on error

@@ -85,3 +85,41 @@ export class PackageEntitlementError extends Error {
     this.name = 'PackageEntitlementError';
   }
 }
+
+export interface AppointmentDurationPersistenceDetails {
+  appointmentId: string;
+  expectedDuration: number;
+  actualNativeDuration: number | null;
+  actualCustomDuration: number | null;
+  rollbackSucceeded: boolean;
+  remediationHint: string;
+}
+
+/**
+ * Thrown when ERPNext persists a duration or snapshot incompatible with the booked visit,
+ * triggering immediate compensatory cleanup before downstream side effects execute.
+ */
+export class AppointmentDurationPersistenceError extends AppError {
+  public readonly appointmentId: string;
+  public readonly expectedDuration: number;
+  public readonly actualNativeDuration: number | null;
+  public readonly actualCustomDuration: number | null;
+  public readonly rollbackSucceeded: boolean;
+  public readonly remediationHint: string;
+
+  constructor(details: AppointmentDurationPersistenceDetails) {
+    super(
+      `[Duration Persistence Mismatch] Appointment '${details.appointmentId}' expected ${details.expectedDuration}m, got native=${details.actualNativeDuration ?? 'null'}m custom=${details.actualCustomDuration ?? 'null'}m (rollback=${details.rollbackSucceeded ? 'ok' : 'failed'}). ${details.remediationHint}`,
+      'APPOINTMENT_DURATION_PERSISTENCE_ERROR',
+      500,
+      { ...details }
+    );
+    this.name = 'AppointmentDurationPersistenceError';
+    this.appointmentId = details.appointmentId;
+    this.expectedDuration = details.expectedDuration;
+    this.actualNativeDuration = details.actualNativeDuration;
+    this.actualCustomDuration = details.actualCustomDuration;
+    this.rollbackSucceeded = details.rollbackSucceeded;
+    this.remediationHint = details.remediationHint;
+  }
+}

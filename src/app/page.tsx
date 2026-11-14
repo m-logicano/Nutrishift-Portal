@@ -17,7 +17,13 @@ import {
   VitalSignRecord,
   PatientFileData,
   InvoiceRecord,
+  PendingPortalAssessment,
 } from '@/components/portal/UnifiedPortalApp';
+import { assessmentDispatchRepository } from '@/modules/assessments/infrastructure/repositories/assessment-dispatch.repo';
+import type { AppointmentAssessmentDispatch } from '@/modules/assessments/domain/assessment.types';
+import { CustomerWelcomeHub } from '@/components/portal/CustomerWelcomeHub';
+import { mapPortalAppointmentDoc } from '@/modules/appointments/domain/appointment-duration-snapshot';
+import { loadCatalogNameMap } from '@/modules/catalog/infrastructure/catalog-name-map';
 
 export default async function HomePage() {
   const session = await auth();
@@ -29,13 +35,6 @@ export default async function HomePage() {
     redirect('/admin/dashboard');
   }
 
-  let profileData: PatientProfileData | null = null;
-  let vitalSignsData: VitalSignRecord[] = [];
-  let filesData: PatientFileData[] = [];
-  let invoicesData: InvoiceRecord[] = [];
-  const appointmentsData: Appointment[] = [];
-  const encountersData: Encounter[] = [];
-  let purchasedProductsData: PurchasedDigitalProduct[] = [];
   let allStoreProducts: PublicStoreProduct[] = [];
 
   try {
@@ -44,14 +43,43 @@ export default async function HomePage() {
     console.warn('[HomePage] Store products fetch warning:', err);
   }
 
+  // Pure Customer Landing View (Decoupled Customer Access)
+  if (session?.user && (!patientId || rawUser?.kind === 'customer')) {
+    return (
+      <CustomerWelcomeHub
+        userName={session.user.name || 'عزيزنا المشترك'}
+        storeProducts={allStoreProducts}
+      />
+    );
+  }
+
+  let profileData: PatientProfileData | null = null;
+  let vitalSignsData: VitalSignRecord[] = [];
+  let filesData: PatientFileData[] = [];
+  let invoicesData: InvoiceRecord[] = [];
+  const appointmentsData: Appointment[] = [];
+  const encountersData: Encounter[] = [];
+  let purchasedProductsData: PurchasedDigitalProduct[] = [];
+  let pendingAssessmentData: PendingPortalAssessment | null = null;
+
   if (patientId) {
     try {
-      const [patientProfile, vitals, allFiles, rawAppointments] = await Promise.all([
-        getPatientProfile(patientId),
-        getPatientVitalSigns(patientId),
-        getPatientFiles(patientId),
-        getPatientAppointments(patientId),
-      ]);
+      const [patientProfile, vitals, allFiles, rawAppointments, patientDispatches, catalogNameByCode] =
+        await Promise.all([
+          getPatientProfile(patientId),
+          getPatientVitalSigns(patientId),
+          getPatientFiles(patientId),
+          getPatientAppointments(patientId),
+          assessmentDispatchRepository.findByPatientId(patientId).catch((err) => {
+            console.warn('[HomePage] Assessment dispatches fetch warning:', err);
+            return [] as AppointmentAssessmentDispatch[];
+          }),
+          loadCatalogNameMap(),
+        ]);
+
+      const dispatchByAppointment = new Map(
+        patientDispatches.map((d) => [d.appointmentId, d])
+      );
 
       if (rawAppointments && rawAppointments.length > 0) {
         rawAppointments.forEach((item) => {
@@ -67,23 +95,33 @@ export default async function HomePage() {
               googleMeetLink: item.google_meet_link || undefined,
             });
           } else {
-            appointmentsData.push({
-              id: item.name,
-              patientId: item.patient,
-              patientName: item.patient_name || '',
-              practitionerId: '',
-              practitionerName: item.practitioner_name || 'فريق التغذية العلاجية',
-              itemId: '',
-              serviceName: 'جلسة استشارة تغذية',
-              appointmentDate: item.appointment_date || '',
-              appointmentTime: item.appointment_time || '',
-              durationMinutes: 30,
-              status: item.status === 'Checked In' ? 'Checked In' : item.status === 'Closed' ? 'Closed' : item.status === 'Cancelled' ? 'Cancelled' : 'Scheduled',
-              notes: item.notes || undefined,
-              googleMeetLink: item.google_meet_link || undefined,
-            });
+            const matchedDispatch = dispatchByAppointment.get(item.name);
+            appointmentsData.push(
+              mapPortalAppointmentDoc(item, {
+                catalogNameByCode,
+                assessmentUrl: matchedDispatch?.assessmentUrl,
+                assessmentDispatchStatus: matchedDispatch?.dispatchStatus,
+              })
+            );
           }
         });
+      }
+
+      const openDispatch = patientDispatches.find(
+        (d) => !d.submittedAssessmentId && Boolean(d.assessmentUrl)
+      );
+      if (openDispatch) {
+        const linkedApt = appointmentsData.find((a) => a.id === openDispatch.appointmentId);
+        if (!linkedApt || (linkedApt.status !== 'Cancelled' && linkedApt.status !== 'Closed')) {
+          pendingAssessmentData = {
+            appointmentId: openDispatch.appointmentId,
+            patientId: openDispatch.patientId,
+            patientName: openDispatch.patientName,
+            assessmentUrl: openDispatch.assessmentUrl,
+            dispatchStatus: openDispatch.dispatchStatus,
+            submittedAssessmentId: openDispatch.submittedAssessmentId,
+          };
+        }
       }
 
       if (patientProfile) {
@@ -118,7 +156,7 @@ export default async function HomePage() {
 
       vitalSignsData = (vitals || []).map((v) => ({
         name: v.name,
-        date: v.signs_date || (v.creation ? v.creation.split(' ')[0] : '2026-10-25'),
+        date: v.signs_date || (v.creation ? v.creation.split(' ')[0] : '-'),
         time: v.signs_time || (v.creation ? v.creation.split(' ')[1] : undefined),
         weight: typeof v.weight === 'number' ? v.weight : Number(v.weight) || 0,
         height: typeof v.height === 'number' ? v.height : (v.height ? Number(v.height) : null),
@@ -160,6 +198,7 @@ export default async function HomePage() {
       encounters={encountersData}
       purchasedProducts={purchasedProductsData}
       storeProducts={availableStoreProducts}
+      pendingAssessment={pendingAssessmentData}
     />
   );
 }

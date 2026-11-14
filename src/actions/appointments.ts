@@ -57,6 +57,8 @@ export async function getAvailableSlotsAction(
       isHeld: s.isHeld,
       holdExpiresAt: s.holdExpiresAt,
       hasConfirmedConflict: s.hasConfirmedConflict,
+      periodIndex: s.periodIndex,
+      periodName: s.periodName,
     }));
 
     return {
@@ -119,7 +121,16 @@ export async function releaseSlotLeaseAction(
 }
 
 export async function bookAppointmentAction(data: unknown): Promise<
-  | { success: true; appointmentId: string; queueToken: number; appointment: Appointment }
+  | {
+      success: true;
+      appointmentId: string;
+      queueToken: number;
+      durationMinutes: number;
+      serviceName: string;
+      assessmentUrl?: string;
+      assessmentDispatchStatus?: Appointment['assessmentDispatchStatus'];
+      appointment: Appointment;
+    }
   | { success: false; error: string }
 > {
   try {
@@ -165,12 +176,18 @@ export async function bookAppointmentAction(data: unknown): Promise<
       status: 'Scheduled',
       queueToken: confirmation.bookingSequenceNumber,
       notes: confirmation.notes,
+      assessmentUrl: confirmation.assessmentUrl,
+      assessmentDispatchStatus: confirmation.assessmentDispatchStatus,
     };
 
     return {
       success: true,
       appointmentId: confirmation.appointmentId,
       queueToken: confirmation.bookingSequenceNumber,
+      durationMinutes: confirmation.durationMinutes,
+      serviceName: appointment.serviceName,
+      assessmentUrl: confirmation.assessmentUrl,
+      assessmentDispatchStatus: confirmation.assessmentDispatchStatus,
       appointment,
     };
   } catch (err) {
@@ -232,6 +249,8 @@ export async function rescheduleAppointmentAction(data: {
       bookingSequenceNumber: number;
       newDate: string;
       newSlotStartTime: string;
+      durationMinutes: number;
+      serviceName: string;
     }
   | { success: false; error: string }
 > {
@@ -252,6 +271,8 @@ export async function rescheduleAppointmentAction(data: {
       bookingSequenceNumber: result.bookingSequenceNumber,
       newDate: result.newDate,
       newSlotStartTime: result.newSlotStartTime,
+      durationMinutes: result.durationMinutes,
+      serviceName: result.serviceName,
     };
   } catch (err) {
     console.error('[Action rescheduleAppointmentAction] Error:', err);

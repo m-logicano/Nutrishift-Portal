@@ -1,11 +1,10 @@
 'use server';
 
-import { z } from 'zod';
 import { acquireSlotHold, releaseSlotHold } from '@/modules/appointments/infrastructure/queue.cache';
 import { getAvailableSlots } from '@/modules/appointments/application/get-available-slots.action';
 import { bookAppointment } from '@/modules/appointments/application/book-appointment.action';
 import { getCatalogItems } from '@/modules/catalog/service';
-import { searchPatients } from '@/modules/admin/patient-directory';
+import { resolvePatientIdentity } from '@/modules/patients/application/resolve-patient-identity';
 import { syncMemberWithERPNext } from '@/lib/erpnext/services';
 import { acquireIdempotencyLock } from '@/lib/redis/idempotency';
 import { formatTime12h } from '@/lib/formatters/time';
@@ -161,9 +160,16 @@ export async function releasePublicSlotLeaseAction(
 /**
  * Public Server Action: Book appointment online (Unauthenticated, creates Unconfirmed status)
  */
+export type PublicBookingActionWithAssessmentResult =
+  | (Extract<PublicBookingActionResult, { success: true }> & {
+      assessmentUrl?: string;
+      assessmentDispatchStatus?: 'pending' | 'sent' | 'partial' | 'skipped_no_provider' | 'failed';
+    })
+  | Extract<PublicBookingActionResult, { success: false }>;
+
 export async function publicBookAppointmentAction(
   input: PublicBookingInput
-): Promise<PublicBookingActionResult> {
+): Promise<PublicBookingActionWithAssessmentResult> {
   try {
     const validated = PublicBookingInputSchema.parse(input);
     const normalizedPhone = normalizeEgyptianPhone(validated.phone);
@@ -178,18 +184,23 @@ export async function publicBookAppointmentAction(
       };
     }
 
-    // 2. Resolve or Create Patient in ERPNext by normalized Egyptian Phone
+    // 2. Resolve or Create Patient in ERPNext by normalized Egyptian Phone via Centralized 3-Tier Resolver (T022)
     let patientId: string;
     let patientName: string;
     let patientEmail: string;
 
-    const matchedPatients = await searchPatients(normalizedPhone, 3);
-    const exactMatch = matchedPatients.find((p) => p.mobile === normalizedPhone);
+    const identityRes = await resolvePatientIdentity({
+      phone: normalizedPhone,
+      fullName: validated.patientName,
+      gender: validated.sex,
+    });
 
-    if (exactMatch && exactMatch.name) {
-      patientId = exactMatch.name;
-      patientName = exactMatch.patient_name || validated.patientName;
-      patientEmail = exactMatch.email || `${normalizedPhone}@portal.nutri-shift.com`;
+    if (identityRes.resolvedPatient) {
+      patientId = identityRes.resolvedPatient.patientId;
+      patientName = identityRes.resolvedPatient.patientName || validated.patientName;
+      patientEmail = validated.email && validated.email.trim()
+        ? validated.email.trim()
+        : `${normalizedPhone}@portal.nutri-shift.com`;
     } else {
       // Create or sync patient via syncMemberWithERPNext
       const emailForSync = validated.email && validated.email.trim()
@@ -214,13 +225,7 @@ export async function publicBookAppointmentAction(
       patientEmail = emailForSync;
     }
 
-    // 3. Resolve Catalog Service Details for confirmation response
-    const catalogServices = await getCatalogItems();
-    const service = catalogServices.find((s) => s.id === validated.catalogItemId);
-    const serviceName = service?.item_name || 'استشارة طبية';
-    const durationMinutes = service?.duration_minutes || 30;
-
-    // 4. Book appointment in ERPNext with Unconfirmed confirmation status
+    // 3. Book appointment in ERPNext with Unconfirmed confirmation status
     const cleanNotes = validated.notes && validated.notes.trim() ? validated.notes.trim() : undefined;
 
     const confirmation = await bookAppointment(
@@ -236,6 +241,14 @@ export async function publicBookAppointmentAction(
       },
       patientEmail
     );
+
+    let serviceName = confirmation.serviceName;
+    if (!serviceName) {
+      const catalogServices = await getCatalogItems();
+      const service = catalogServices.find((s) => s.id === validated.catalogItemId);
+      serviceName = service?.item_name || 'استشارة طبية';
+    }
+    const durationMinutes = confirmation.durationMinutes;
 
     const formattedTime = formatTime12h(validated.slotStartTime, { locale: 'ar' });
 
@@ -256,6 +269,8 @@ export async function publicBookAppointmentAction(
       formattedTime12h: formattedTime,
       confirmationStatus: 'Unconfirmed',
       notes: cleanNotes,
+      assessmentUrl: confirmation.assessmentUrl,
+      assessmentDispatchStatus: confirmation.assessmentDispatchStatus,
     };
   } catch (error) {
     console.error('[PublicBooking] publicBookAppointmentAction error:', error);
