@@ -1,7 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
 import { erpnext } from './client';
-import { SYSTEM_INSURANCE_PAYORS, type InsurancePayorDefinition } from '@/lib/insurance/system-insurances';
 
 export interface EnsurePatientPolicyParams {
   patientId: string;
@@ -62,21 +61,29 @@ export async function ensurePatientInsurancePolicy(
   }
 }
 
+interface PayorLookup {
+  name: string;
+}
+
+const PayorLookupSchema = z.object({
+  name: z.string(),
+});
+
 /**
  * Ensures an Insurance Payor exists in ERPNext
  */
 async function ensurePayorExists(payorName: string): Promise<void> {
   try {
-    const list = await erpnext.get<any[]>(
+    const list = await erpnext.get<PayorLookup[]>(
       `/api/resource/Insurance Payor?filters=[["insurance_payor_name","=","${encodeURIComponent(payorName)}"]]&fields=["name"]`,
-      z.array(z.any()),
+      z.array(PayorLookupSchema),
       { revalidate: 3600 }
     );
 
     if (!list || list.length === 0) {
-      await erpnext.post(
+      await erpnext.post<{ name: string }>(
         '/api/resource/Insurance Payor',
-        z.any(),
+        DocResponseSchema,
         {
           insurance_payor_name: payorName,
           disabled: 0,

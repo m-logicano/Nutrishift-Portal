@@ -6,15 +6,13 @@ import {
   Building2,
   Search,
   Filter,
-  FileText,
-  CheckCircle2,
-  Clock,
-  ExternalLink,
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { formatDateDDMMYYYY } from '@/lib/timezone';
 import type { SalesInvoiceRecord } from '@/modules/admin/financial-types';
+import { SYSTEM_INSURANCE_PAYORS } from '@/lib/insurance/system-insurances';
 
 export interface InsuranceLedgerViewProps {
   invoices?: SalesInvoiceRecord[];
@@ -38,7 +36,14 @@ export function InsuranceLedgerView({ invoices = [], branchName }: InsuranceLedg
         cust.includes('insurance') ||
         custName.includes('تأمين') ||
         custName.includes('insurance') ||
-        inv.items?.some((it) => (it.item_name || '').toLowerCase().includes('تأمين'));
+        inv.items?.some((it) => (it.item_name || '').toLowerCase().includes('تأمين')) ||
+        SYSTEM_INSURANCE_PAYORS.some(
+          (p) =>
+            remark.includes(p.id.toLowerCase()) ||
+            remark.includes(p.name.toLowerCase()) ||
+            cust.includes(p.id.toLowerCase()) ||
+            custName.includes(p.name.toLowerCase())
+        );
 
       if (!isInsurance) return false;
 
@@ -208,7 +213,7 @@ export function InsuranceLedgerView({ invoices = [], branchName }: InsuranceLedg
                           <span className="text-[10px] font-sans text-slate-500">{inv.currency || 'EGP'}</span>
                         </td>
                         <td className="py-3.5 px-4 text-slate-500">
-                          {inv.due_date || inv.posting_date}
+                          {formatDateDDMMYYYY(inv.due_date || inv.posting_date)}
                         </td>
                         <td className="py-3.5 px-4">
                           <Badge
