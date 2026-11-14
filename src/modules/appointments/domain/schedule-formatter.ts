@@ -13,7 +13,11 @@ export function formatWorkingWindows(
   if (!windows || windows.length === 0) {
     return isAr ? 'لا يوجد دوام في هذا اليوم' : 'No working hours on this day';
   }
-  return windows
+
+  // Ensure windows are displayed in logical chronological day order
+  const sorted = [...windows].sort((a, b) => a.fromTime.localeCompare(b.fromTime));
+
+  return sorted
     .map((w) => formatTimeRange12h(w.fromTime, w.toTime, { locale, separator: ' - ' }))
     .join(' | ');
 }

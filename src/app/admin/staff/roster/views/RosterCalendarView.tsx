@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   Calendar as CalendarIcon,
   Coffee,
@@ -29,12 +29,15 @@ import { RosterDayDetailsModal } from '@/components/admin/roster/RosterDayDetail
 import { resolveHolidayForDate } from '@/modules/roster/domain/holiday-resolver';
 import { formatStaffDisplayName } from '@/modules/roster/domain/schedule-formatter';
 import { formatTimeRange12h } from '@/lib/formatters/time';
+import { resolvePractitionerFromStaff } from '@/modules/roster/domain/practitioner-staff-mapper';
+import { getAllStaffSchedulesAction } from '@/modules/roster/application/staff-schedule.action';
 import type { StaffUserItem } from '@/modules/auth/application/staff-roles.action';
 import type {
   HolidayListDoc,
   LeaveApplication,
   DelayPermission,
   RosterStaff,
+  StaffWeeklySchedule,
 } from '@/modules/roster/domain/roster.types';
 
 interface RosterCalendarViewProps {
@@ -42,6 +45,7 @@ interface RosterCalendarViewProps {
   holidayLists: HolidayListDoc[];
   leaveApplications?: LeaveApplication[];
   delayPermissions?: DelayPermission[];
+  initialSchedulesMap?: Record<string, StaffWeeklySchedule>;
 }
 
 type RosterViewMode = 'calendar' | 'runningInstance' | 'directory';
@@ -69,9 +73,18 @@ export function RosterCalendarView({
   holidayLists,
   leaveApplications = [],
   delayPermissions = [],
+  initialSchedulesMap = {},
 }: RosterCalendarViewProps) {
   const [viewMode, setViewMode] = useState<RosterViewMode>('calendar');
   const [calendarResolution, setCalendarResolution] = useState<CalendarResolution>('month');
+  const [schedulesMap, setSchedulesMap] = useState<Record<string, StaffWeeklySchedule>>(initialSchedulesMap);
+
+  const refreshSchedules = useCallback(async () => {
+    const res = await getAllStaffSchedulesAction(staffList.map((s) => s.userId));
+    if (res.success && res.schedulesMap) {
+      setSchedulesMap(res.schedulesMap);
+    }
+  }, [staffList]);
 
   // Filters
   const [roleFilter, setRoleFilter] = useState<string>('all');
@@ -116,7 +129,7 @@ export function RosterCalendarView({
       email: s.email,
       fullName: s.fullName,
       role: (s.roleId as RosterStaff['role']) || 'staff',
-      practitionerId: s.roleId === 'dietitian' ? s.userId : null,
+      practitionerId: s.practitionerId || resolvePractitionerFromStaff(s.userId) || null,
       active: true,
     }));
   }, [staffList]);
@@ -464,7 +477,13 @@ export function RosterCalendarView({
               <div className="grid grid-cols-7 gap-1.5">
                 {calendarMonthDays.map((cell) => {
                   const holidayInfo = resolveHolidayForDate(cell.dateStr);
-                  const isFriday = cell.dayOfWeek === 5;
+
+                  const workingStaffForDay = filteredStaff.filter((s) => {
+                    const sched = schedulesMap[s.userId];
+                    if (!sched) return cell.dayOfWeek !== 5;
+                    const dayConf = sched.days.find((d) => d.dayNumber === cell.dayOfWeek);
+                    return dayConf ? dayConf.isWorkingDay : cell.dayOfWeek !== 5;
+                  });
 
                   return (
                     <div
@@ -508,14 +527,26 @@ export function RosterCalendarView({
                           <div className="text-[10px] text-amber-800 font-medium truncate bg-amber-50/80 p-1 rounded-md border border-amber-100">
                             {holidayInfo.holidayName}
                           </div>
-                        ) : isFriday ? (
+                        ) : workingStaffForDay.length === 0 ? (
                           <div className="text-[10px] text-slate-400 font-medium italic bg-slate-100/70 p-1 rounded-md text-center">
                             عطلة أسبوعية
                           </div>
                         ) : (
                           <div className="space-y-1">
-                            {filteredStaff.slice(0, 2).map((s) => {
+                            {workingStaffForDay.slice(0, 2).map((s) => {
                               const displayName = formatStaffDisplayName(s.fullName);
+                              const sched = schedulesMap[s.userId];
+                              const dayConf = sched?.days.find((d) => d.dayNumber === cell.dayOfWeek);
+                              const sortedPeriods = dayConf?.periods && dayConf.periods.length > 0
+                                ? [...dayConf.periods].sort((a, b) => a.fromTime.localeCompare(b.fromTime))
+                                : null;
+                              const timingLabel =
+                                sortedPeriods && sortedPeriods.length > 1
+                                  ? sortedPeriods.map((p) => `${p.fromTime.slice(0, 2)}-${p.toTime.slice(0, 2)}`).join(' | ')
+                                  : sortedPeriods && sortedPeriods.length === 1
+                                  ? `${sortedPeriods[0].fromTime.slice(0, 2)}-${sortedPeriods[0].toTime.slice(0, 2)}`
+                                  : `${(dayConf?.fromTime || '09:00').slice(0, 2)}-${(dayConf?.toTime || '17:00').slice(0, 2)}`;
+
                               return (
                                 <div
                                   key={s.userId}
@@ -526,14 +557,14 @@ export function RosterCalendarView({
                                     className="font-mono text-[9px] text-emerald-600 shrink-0"
                                     dir="ltr"
                                   >
-                                    09-17
+                                    {timingLabel}
                                   </span>
                                 </div>
                               );
                             })}
-                            {filteredStaff.length > 2 && (
+                            {workingStaffForDay.length > 2 && (
                               <div className="text-[9px] text-purple-600 font-bold text-center group-hover:underline">
-                                +{filteredStaff.length - 2} آخرين
+                                +{workingStaffForDay.length - 2} آخرين
                               </div>
                             )}
                           </div>
@@ -678,7 +709,11 @@ export function RosterCalendarView({
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                 {filteredStaff.map((staff) => {
                   const displayName = formatStaffDisplayName(staff.fullName);
-                  const isDoctor = staff.roleId === 'dietitian' || staff.roleId === 'admin';
+                  const sched = schedulesMap[staff.userId];
+                  const dayConf = sched?.days.find((d) => d.dayNumber === currentDate.getDay());
+                  const isWorking = dayConf ? dayConf.isWorkingDay : currentDate.getDay() !== 5;
+                  const dayBreaks = dayConf?.periods?.flatMap((p) => p.breaks || []) || [];
+
                   return (
                     <div
                       key={staff.userId}
@@ -704,30 +739,58 @@ export function RosterCalendarView({
                         </Badge>
                       </div>
 
-                      <div className="p-2 rounded-lg bg-emerald-50/60 border border-emerald-100 text-xs space-y-1">
-                        <div className="flex items-center justify-between font-sans font-semibold text-emerald-900">
-                          <span>وردية العمل:</span>
-                          <span>
-                            {formatTimeRange12h('09:00', '17:00', {
-                              locale: 'ar',
-                              padZero: true,
-                            })}
-                          </span>
+                      {isWorking ? (
+                        <div className="p-2 rounded-lg bg-emerald-50/60 border border-emerald-100 text-xs space-y-1.5">
+                          {(() => {
+                            const periods = dayConf?.periods && dayConf.periods.length > 0
+                              ? [...dayConf.periods].sort((a, b) => a.fromTime.localeCompare(b.fromTime))
+                              : [
+                                  {
+                                    id: 'def',
+                                    periodName: 'وردية العمل',
+                                    fromTime: dayConf?.fromTime || '09:00',
+                                    toTime: dayConf?.toTime || '17:00',
+                                    breaks: dayBreaks,
+                                  },
+                                ];
+
+                            return periods.map((p, pIdx) => (
+                              <div key={p.id || pIdx} className="space-y-1 border-b border-emerald-100/60 pb-1 last:border-b-0 last:pb-0">
+                                <div className="flex items-center justify-between font-sans font-semibold text-emerald-900">
+                                  <span>{p.periodName || `فترة ${pIdx + 1}`}:</span>
+                                  <span className="font-mono text-[11px]" dir="ltr">
+                                    {formatTimeRange12h(p.fromTime, p.toTime, { locale: 'ar', padZero: true })}
+                                  </span>
+                                </div>
+                                {p.breaks && p.breaks.length > 0 && (
+                                  <div className="space-y-0.5">
+                                    {p.breaks.map((b) => (
+                                      <div
+                                        key={b.id}
+                                        className="text-[10px] text-amber-800 flex items-center gap-1 font-sans"
+                                      >
+                                        <Coffee className="w-3 h-3 text-amber-600 shrink-0" />
+                                        <span>
+                                          استراحة:{' '}
+                                          {formatTimeRange12h(b.fromTime, b.toTime, {
+                                            locale: 'ar',
+                                            padZero: true,
+                                          })}{' '}
+                                          ({b.reason || 'صلاة وغداء'})
+                                        </span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            ));
+                          })()}
                         </div>
-                        {isDoctor && (
-                          <div className="text-[10px] text-amber-800 flex items-center gap-1 font-sans">
-                            <Coffee className="w-3 h-3 text-amber-600" />
-                            <span>
-                              استراحة:{' '}
-                              {formatTimeRange12h('12:00', '12:30', {
-                                locale: 'ar',
-                                padZero: true,
-                              })}{' '}
-                              (صلاة وغداء)
-                            </span>
-                          </div>
-                        )}
-                      </div>
+                      ) : (
+                        <div className="p-2 rounded-lg bg-slate-50 border border-slate-200 text-xs text-center text-slate-500 font-medium">
+                          عطلة أسبوعية في هذا اليوم
+                        </div>
+                      )}
 
                       <div className="flex items-center justify-end gap-1.5 pt-1">
                         <Button
@@ -763,7 +826,16 @@ export function RosterCalendarView({
       {/* ======================================================== */}
       {/* MODE 2: TODAY WORKING HOURS (مواعيد العمل)                */}
       {/* ======================================================== */}
-      {viewMode === 'runningInstance' && (
+      {viewMode === 'runningInstance' && (() => {
+        const todayDayIdx = new Date().getDay();
+        const onDutyCount = filteredStaff.filter((s) => {
+          const sc = schedulesMap[s.userId];
+          const conf = sc?.days.find((d) => d.dayNumber === todayDayIdx);
+          return conf ? conf.isWorkingDay : todayDayIdx !== 5;
+        }).length;
+        const offDutyCount = Math.max(0, filteredStaff.length - onDutyCount);
+
+        return (
         <div className="space-y-4">
           {/* Today KPI Gauges */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
@@ -771,7 +843,7 @@ export function RosterCalendarView({
               <div>
                 <p className="text-[11px] text-slate-500">{ROSTER_COPY_AR.calendarView.kpis.onDuty}</p>
                 <h4 className="text-xl font-bold text-emerald-700 mt-0.5">
-                  {Math.max(1, filteredStaff.length - 1)}
+                  {onDutyCount}
                 </h4>
               </div>
               <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
@@ -812,7 +884,7 @@ export function RosterCalendarView({
             <div className="p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex items-center justify-between">
               <div>
                 <p className="text-[11px] text-slate-500">{ROSTER_COPY_AR.calendarView.kpis.offDuty}</p>
-                <h4 className="text-xl font-bold text-slate-600 mt-0.5">1</h4>
+                <h4 className="text-xl font-bold text-slate-600 mt-0.5">{offDutyCount}</h4>
               </div>
               <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center font-bold">
                 <User className="w-5 h-5" />
@@ -839,6 +911,15 @@ export function RosterCalendarView({
               {filteredStaff.map((staff) => {
                 const displayName = formatStaffDisplayName(staff.fullName);
                 const isDoctor = staff.roleId === 'dietitian' || staff.roleId === 'admin';
+                const sched = schedulesMap[staff.userId];
+                const todayConfig = sched?.days.find((d) => d.dayNumber === todayDayIdx);
+                const isWorkingToday = todayConfig ? todayConfig.isWorkingDay : todayDayIdx !== 5;
+                const fromTime = todayConfig?.fromTime || '09:00';
+                const toTime = todayConfig?.toTime || '17:00';
+                const dutyLabel = isDoctor
+                  ? (todayConfig?.periods?.[0]?.periodName || 'دوام العيادة والكشف')
+                  : (todayConfig?.periods?.[0]?.periodName || 'وردية صباحية');
+
                 return (
                   <div
                     key={staff.userId}
@@ -856,18 +937,48 @@ export function RosterCalendarView({
                       </div>
                     </div>
 
-                    {/* Timeline bar */}
+                    {/* Timeline bar / Periods display */}
                     <div className="flex-1 flex items-center gap-2">
-                      <div className="w-full bg-slate-200 h-6 rounded-lg relative overflow-hidden flex items-center px-3">
-                        <div
-                          className="absolute inset-y-0 right-2 left-6 bg-emerald-500/80 rounded flex items-center justify-between px-2 text-[10px] text-white font-mono font-bold"
-                          title="دوام معتمد: 09:00 ص - 05:00 م"
-                        >
-                          <span>09:00 ص</span>
-                          <span>{isDoctor ? 'جلسات كشف 30 د' : 'وردية صباحية'}</span>
-                          <span>05:00 م</span>
+                      {isWorkingToday ? (
+                        (() => {
+                          const periods = todayConfig?.periods && todayConfig.periods.length > 0
+                            ? [...todayConfig.periods].sort((a, b) => a.fromTime.localeCompare(b.fromTime))
+                            : [
+                                {
+                                  id: 'single',
+                                  periodName: dutyLabel,
+                                  fromTime,
+                                  toTime,
+                                  breaks: [],
+                                },
+                              ];
+
+                          return (
+                            <div className="flex flex-wrap items-center gap-1.5 w-full">
+                              {periods.map((p, pIdx) => (
+                                <div
+                                  key={p.id || pIdx}
+                                  className="px-2 py-0.5 rounded-lg bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-[10px] font-medium flex items-center gap-1 shadow-2xs"
+                                >
+                                  <span className="font-bold text-emerald-950">{p.periodName || `فترة ${pIdx + 1}`}:</span>
+                                  <span className="font-mono font-bold" dir="ltr">
+                                    {formatTimeRange12h(p.fromTime, p.toTime, { locale: 'ar', padZero: true })}
+                                  </span>
+                                  {p.breaks && p.breaks.length > 0 && (
+                                    <span className="text-[9px] text-amber-700 bg-amber-50/80 px-1 rounded border border-amber-200/50 font-sans">
+                                      (استراحة {p.breaks.map((b) => formatTimeRange12h(b.fromTime, b.toTime, { locale: 'ar', padZero: true })).join(', ')})
+                                    </span>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          );
+                        })()
+                      ) : (
+                        <div className="w-full bg-slate-100 h-6 rounded-lg border border-slate-200/60 flex items-center justify-center text-[10px] text-slate-400 font-medium">
+                          <span>عطلة أسبوعية اليوم</span>
                         </div>
-                      </div>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -898,7 +1009,8 @@ export function RosterCalendarView({
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* ======================================================== */}
       {/* MODE 3: OPERATING SCHEDULES DIRECTORY (جداول التشغيل)    */}
@@ -908,6 +1020,25 @@ export function RosterCalendarView({
           {filteredStaff.map((staff) => {
             const displayName = formatStaffDisplayName(staff.fullName);
             const isDoctor = staff.roleId === 'dietitian' || staff.roleId === 'admin';
+            const sched = schedulesMap[staff.userId];
+            const workingDays = sched ? sched.days.filter((d) => d.isWorkingDay) : [];
+            const firstWork = workingDays[0];
+            const periodsSummary =
+              firstWork?.periods && firstWork.periods.length > 1
+                ? firstWork.periods
+                    .map((p) => `${p.periodName || 'فترة'}: ${formatTimeRange12h(p.fromTime, p.toTime, { locale: 'ar', padZero: true })}`)
+                    .join(' | ')
+                : formatTimeRange12h(firstWork?.fromTime || '09:00', firstWork?.toTime || '17:00', {
+                    locale: 'ar',
+                    padZero: true,
+                  });
+            const scheduleSummary = firstWork
+              ? `${periodsSummary} (${workingDays.length} أيام)`
+              : 'دوام افتراضي (09:00 ص - 05:00 م)';
+            const detailLabel = isDoctor
+              ? `دوام العيادة والكشف • ${scheduleSummary}`
+              : scheduleSummary;
+
             return (
               <div
                 key={staff.userId}
@@ -940,13 +1071,8 @@ export function RosterCalendarView({
                       <Clock className="w-3 h-3 text-slate-400" />
                       <span>الدوام المعتمد:</span>
                     </span>
-                    <span className="font-semibold text-slate-800">
-                      {isDoctor
-                        ? 'جلسات كشف 30 د'
-                        : `وردية صباحية (${formatTimeRange12h('09:00', '17:00', {
-                            locale: 'ar',
-                            padZero: true,
-                          })})`}
+                    <span className="font-semibold text-slate-800 text-right">
+                      {detailLabel}
                     </span>
                   </div>
                 </div>
@@ -1016,12 +1142,15 @@ export function RosterCalendarView({
           employeeName={scheduleModalTarget.fullName}
           role={scheduleModalTarget.roleId}
           practitionerId={
-            scheduleModalTarget.roleId === 'dietitian' ? scheduleModalTarget.userId : null
+            scheduleModalTarget.practitionerId ||
+            resolvePractitionerFromStaff(scheduleModalTarget.userId) ||
+            null
           }
           open={Boolean(scheduleModalTarget)}
           onOpenChange={(open) => {
             if (!open) setScheduleModalTarget(null);
           }}
+          onSaved={refreshSchedules}
         />
       )}
 
@@ -1034,7 +1163,9 @@ export function RosterCalendarView({
           email={viewScheduleTarget.email}
           role={viewScheduleTarget.roleId}
           practitionerId={
-            viewScheduleTarget.roleId === 'dietitian' ? viewScheduleTarget.userId : null
+            viewScheduleTarget.practitionerId ||
+            resolvePractitionerFromStaff(viewScheduleTarget.userId) ||
+            null
           }
           open={Boolean(viewScheduleTarget)}
           onOpenChange={(open) => {
@@ -1057,7 +1188,7 @@ export function RosterCalendarView({
           }}
           dateStr={selectedDateForDetails}
           staffList={rosterStaffList}
-          schedulesMap={{}}
+          schedulesMap={schedulesMap}
           holidayLists={holidayLists}
           leaveApplications={leaveApplications}
           delayPermissions={delayPermissions}

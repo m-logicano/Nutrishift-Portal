@@ -4,7 +4,6 @@ import React, { useState, useTransition, useEffect, useCallback, useMemo } from 
 import * as Dialog from '@radix-ui/react-dialog';
 import {
   Calendar,
-  Clock,
   X,
   Check,
   Copy,
@@ -208,8 +207,6 @@ export function DefineScheduleModal({
   );
   const [isPending, startTransition] = useTransition();
 
-  const isDoctor = role === 'dietitian' || Boolean(practitionerId);
-
   const dayValidations = useMemo<DayValidationResult[]>(() => {
     return days.map((d) => validateDayPeriods(d));
   }, [days]);
@@ -310,8 +307,8 @@ export function DefineScheduleModal({
   const handlePeriodChange = (
     dayIndex: number,
     periodId: string,
-    field: 'fromTime' | 'toTime' | 'slotDurationMinutes',
-    value: string | number
+    field: 'fromTime' | 'toTime',
+    value: string
   ) => {
     setDays((prev) => {
       const copy = [...prev];
@@ -452,14 +449,20 @@ export function DefineScheduleModal({
           periods: [],
         };
       }
-      const earliest = periods.reduce(
-        (min, p) => (p.fromTime < min ? p.fromTime : min),
-        periods[0]?.fromTime || '09:00'
-      );
-      const latest = periods.reduce(
-        (max, p) => (p.toTime > max ? p.toTime : max),
-        periods[0]?.toTime || '17:00'
-      );
+      const normalizedPeriods = periods.map((p) => {
+        // Normalize 00:00 end time to 23:59 if it starts earlier in the day
+        const toTime = p.toTime === '00:00' && p.fromTime > '00:00' ? '23:59' : p.toTime;
+        return {
+          ...p,
+          toTime,
+          slotDurationMinutes: p.slotDurationMinutes || 30,
+          breaks: p.breaks || [],
+        };
+      });
+      const sortedPeriods = [...normalizedPeriods].sort((a, b) => a.fromTime.localeCompare(b.fromTime));
+      const earliest = sortedPeriods[0]?.fromTime || '09:00';
+      const latest = sortedPeriods[sortedPeriods.length - 1]?.toTime || '17:00';
+
       return {
         dayOfWeek: day.dayOfWeek,
         dayNumber: day.dayNumber,
@@ -467,11 +470,7 @@ export function DefineScheduleModal({
         fromTime: earliest,
         toTime: latest,
         slotDurationMinutes: day.slotDurationMinutes || 30,
-        periods: periods.map((p) => ({
-          ...p,
-          slotDurationMinutes: p.slotDurationMinutes || 30,
-          breaks: p.breaks || [],
-        })),
+        periods: normalizedPeriods,
       };
     });
 
@@ -724,31 +723,6 @@ export function DefineScheduleModal({
                                       {formatTime12hArabic(period.toTime)}
                                     </Badge>
                                   </div>
-
-                                  {/* Slot duration (doctors) */}
-                                  {isDoctor && (
-                                    <div className="flex items-center gap-1.5 mr-2">
-                                      <Clock className="w-3 h-3 text-slate-400" />
-                                      <select
-                                        value={period.slotDurationMinutes || 30}
-                                        onChange={(e) =>
-                                          handlePeriodChange(
-                                            idx,
-                                            period.id,
-                                            'slotDurationMinutes',
-                                            Number(e.target.value)
-                                          )
-                                        }
-                                        className="h-7 px-2 rounded-lg border border-slate-200 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-purple-500"
-                                      >
-                                        <option value={15}>15 د</option>
-                                        <option value={20}>20 د</option>
-                                        <option value={30}>30 د</option>
-                                        <option value={45}>45 د</option>
-                                        <option value={60}>60 د</option>
-                                      </select>
-                                    </div>
-                                  )}
                                 </div>
 
                                 <div className="flex items-center gap-1">

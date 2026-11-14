@@ -9,8 +9,9 @@ import { formatWorkingWindows } from '@/modules/appointments/domain/schedule-for
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import { cn } from '@/lib/utils';
 import { getClinicToday } from '@/lib/timezone';
-import { formatSlotTime } from '@/lib/formatters/time';
+import { formatSlotTime, isArabicLocale } from '@/lib/formatters/time';
 import { APPOINTMENTS_COPY } from '@/copy/appointments';
+import { DateInput } from '@/components/ui/date-input';
 import { SlotConflictPopover } from './SlotConflictPopover';
 
 export { formatSlotTime };
@@ -56,7 +57,7 @@ export function ReceptionSlotGrid({
 }: Props) {
   const { t, locale } = useSafeLocale();
   const effectiveDuration = requiredDurationMinutes ?? durationMinutes ?? 30;
-  const isAr = locale.startsWith('ar');
+  const isAr = isArabicLocale(locale);
   const dict = isAr ? APPOINTMENTS_COPY.ar.slots : APPOINTMENTS_COPY.en.slots;
 
   const [slots, setSlots] = useState<Slot[]>([]);
@@ -104,10 +105,12 @@ export function ReceptionSlotGrid({
     return () => {
       isMounted = false;
     };
-  }, [practitionerId, selectedDate, effectiveDuration, locale, reloadToken, t.reception?.failedToLoadSlots, onSlotSelect]);
+  }, [practitionerId, selectedDate, effectiveDuration, locale, reloadToken, t.reception?.failedToLoadSlots, onSlotSelect, fetchSlotsAction]);
+
+  const isSlotBookable = (s: Slot) => Boolean(s.isAvailable || (s.status === 'partially_reserved' && s.canAccommodate));
 
   const handleSlotClick = (slot: Slot) => {
-    if (!slot.isAvailable) return;
+    if (!isSlotBookable(slot)) return;
     const timeHHmm = slot.startTime.includes('T')
       ? slot.startTime.split('T')[1]?.slice(0, 5) ?? ''
       : slot.startTime.slice(0, 5);
@@ -116,7 +119,7 @@ export function ReceptionSlotGrid({
 
   const isLoading = loading || isPending;
   const totalSlotsCount = slots.length;
-  const availableSlotsCount = slots.filter((s) => s.isAvailable).length;
+  const availableSlotsCount = slots.filter(isSlotBookable).length;
 
   return (
     <div className="space-y-6 pt-1.5">
@@ -127,8 +130,7 @@ export function ReceptionSlotGrid({
             <Calendar className="w-4 h-4 text-emerald-600 shrink-0" />
             <span>{t.reception?.appointmentDateLabel ?? 'تاريخ الموعد *'}</span>
           </label>
-          <input
-            type="date"
+          <DateInput
             value={selectedDate}
             min={today}
             onChange={(e) => onDateChange(e.target.value)}
@@ -200,11 +202,13 @@ export function ReceptionSlotGrid({
         <div className="min-h-[88px] p-5 flex items-center justify-center rounded-xl border border-dashed border-red-200 bg-red-50 text-xs text-red-700 text-center leading-relaxed font-medium mt-2">
           {error}
         </div>
-      ) : slots.length === 0 ? (
+      ) : slots.length === 0 || availableSlotsCount === 0 ? (
         <div className="min-h-[88px] p-5 flex items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-xs text-slate-500 text-center leading-relaxed font-medium mt-2">
           {isDayOff
             ? dict.schedule.offDuty
-            : (t.reception?.noSlotsAvailable ?? (locale === 'en' ? 'No slots available on this day for the selected practitioner' : 'لا توجد أوقات متاحة في هذا اليوم للطبيب المختار'))}
+            : slots.length === 0
+            ? (t.reception?.noSlotsAvailable ?? (isAr ? 'لا توجد أوقات متاحة في هذا اليوم للطبيب المختار' : 'No slots available on this day for the selected practitioner'))
+            : dict.capacity.fullyBookedNotice}
         </div>
       ) : (
         <div className="space-y-3.5 mt-2">
@@ -236,11 +240,17 @@ export function ReceptionSlotGrid({
           </div>
 
           {(() => {
+            const nightSlots = slots.filter((slot) => {
+              const timeHHmm = slot.startTime.includes('T')
+                ? slot.startTime.split('T')[1]?.slice(0, 5) ?? ''
+                : slot.startTime.slice(0, 5);
+              return timeHHmm < '07:00';
+            });
             const morningSlots = slots.filter((slot) => {
               const timeHHmm = slot.startTime.includes('T')
                 ? slot.startTime.split('T')[1]?.slice(0, 5) ?? ''
                 : slot.startTime.slice(0, 5);
-              return timeHHmm < '13:00';
+              return timeHHmm >= '07:00' && timeHHmm < '13:00';
             });
             const eveningSlots = slots.filter((slot) => {
               const timeHHmm = slot.startTime.includes('T')
@@ -332,18 +342,18 @@ export function ReceptionSlotGrid({
                         )}
                       >
                         {isSelected
-                          ? (locale === 'en' ? 'Selected' : 'تم الاختيار')
+                          ? (isAr ? 'تم الاختيار' : 'Selected')
                           : isPartial
-                          ? (slot.reservedMinutes ? `${slot.reservedMinutes}m` : (locale === 'en' ? 'Partial' : 'جزئي'))
+                          ? (slot.reservedMinutes ? `${slot.reservedMinutes}${isAr ? 'د' : 'm'}` : (isAr ? 'جزئي' : 'Partial'))
                           : isClickable
-                          ? (locale === 'en' ? `${effectiveDuration}m` : `د${effectiveDuration}`)
+                          ? (isAr ? `د${effectiveDuration}` : `${effectiveDuration}m`)
                           : isHeld
-                          ? (locale === 'en' ? 'Held' : 'محجوز')
+                          ? (isAr ? 'محجوز' : 'Held')
                           : isPending
-                          ? (locale === 'en' ? 'Pending' : 'قيد التأكيد')
+                          ? (isAr ? 'قيد التأكيد' : 'Pending')
                           : isReserved
-                          ? (locale === 'en' ? 'Booked' : 'مشغول')
-                          : (locale === 'en' ? 'Unavailable' : 'غير متاح')}
+                          ? (isAr ? 'مشغول' : 'Booked')
+                          : (isAr ? 'غير متاح' : 'Unavailable')}
                       </span>
                     </div>
                   </button>
@@ -351,14 +361,34 @@ export function ReceptionSlotGrid({
               );
             };
 
+            const nightAvailableCount = nightSlots.filter(isSlotBookable).length;
+            const morningAvailableCount = morningSlots.filter(isSlotBookable).length;
+            const eveningAvailableCount = eveningSlots.filter(isSlotBookable).length;
+
             return (
               <div className="space-y-4 pt-1.5">
-                {morningSlots.length > 0 && (
+                {nightAvailableCount > 0 && (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-xs font-bold text-slate-700 border-b border-purple-200/80 pb-1.5">
+                      <span className="flex items-center gap-1.5 text-purple-900">
+                        <span>{dict.timeBands?.night || (isAr ? 'فترة ما قبل الفجر (قبل 7:00 ص)' : 'Pre-Dawn Shift (Before 7:00 AM)')}</span>
+                      </span>
+                      <span className="text-[11px] font-mono font-medium text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full border border-purple-200/60">
+                        {dict.timeBands?.availableBadge(nightAvailableCount) || `${nightAvailableCount} ${isAr ? 'متاح' : 'available'}`}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5">
+                      {nightSlots.map(renderSlotBtn)}
+                    </div>
+                  </div>
+                )}
+
+                {morningAvailableCount > 0 && (
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-xs font-bold text-slate-700 border-b border-slate-200/80 pb-1.5">
-                      <span>{locale === 'en' ? 'Morning Slots (Before 1:00 PM)' : 'الفترة الصباحية (قبل 1:00 م)'}</span>
+                      <span>{dict.timeBands?.morning || (isAr ? 'الفترة الصباحية (7:00 ص - 1:00 م)' : 'Morning Shift (7:00 AM - 1:00 PM)')}</span>
                       <span className="text-[11px] font-mono font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/60">
-                        {morningSlots.filter((s) => s.isAvailable).length} {locale === 'en' ? 'available' : 'متاح'}
+                        {dict.timeBands?.availableBadge(morningAvailableCount) || `${morningAvailableCount} ${isAr ? 'متاح' : 'available'}`}
                       </span>
                     </div>
                     <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5">
@@ -367,12 +397,12 @@ export function ReceptionSlotGrid({
                   </div>
                 )}
 
-                {eveningSlots.length > 0 && (
+                {eveningAvailableCount > 0 && (
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-xs font-bold text-slate-700 border-b border-slate-200/80 pb-1.5">
-                      <span>{locale === 'en' ? 'Evening Slots (After 1:00 PM)' : 'الفترة المسائية (بعد 1:00 م)'}</span>
+                      <span>{dict.timeBands?.evening || (isAr ? 'الفترة المسائية (بعد 1:00 م)' : 'Evening Shift (After 1:00 PM)')}</span>
                       <span className="text-[11px] font-mono font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/60">
-                        {eveningSlots.filter((s) => s.isAvailable).length} {locale === 'en' ? 'available' : 'متاح'}
+                        {dict.timeBands?.availableBadge(eveningAvailableCount) || `${eveningAvailableCount} ${isAr ? 'متاح' : 'available'}`}
                       </span>
                     </div>
                     <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5">

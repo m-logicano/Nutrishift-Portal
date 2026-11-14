@@ -30,6 +30,8 @@ export interface AvailableSlot {
   isHeld: boolean;
   holdExpiresAt?: number; // epoch ms
   hasConfirmedConflict?: boolean;
+  periodIndex?: number;
+  periodName?: string;
 }
 
 export interface GenerateSlotsOptions {
@@ -186,7 +188,7 @@ export function generateAvailableSlots(
       const isBeforeApprovedDelay =
         options?.approvedDelayMinutes !== undefined && cursor < options.approvedDelayMinutes;
 
-      let canAccommodate = !hasBookingConflict && !isHeld && !hasBreak && !isBeforeApprovedDelay;
+      const canAccommodate = !hasBookingConflict && !isHeld && !hasBreak && !isBeforeApprovedDelay;
       let canAccommodateReason: string | undefined;
 
       if (hasBreak) {
@@ -246,6 +248,8 @@ export function generateAvailableSlots(
         isHeld,
         holdExpiresAt,
         hasConfirmedConflict: hasConfirmedInSlot,
+        periodIndex: window.periodIndex,
+        periodName: window.periodName,
       });
 
       slotCount++;
@@ -253,5 +257,6 @@ export function generateAvailableSlots(
     }
   }
 
-  return slots;
+  // Sort slots strictly ascending by startTime (guaranteeing monotonic day progression)
+  return slots.sort((a, b) => a.startTime.localeCompare(b.startTime));
 }
