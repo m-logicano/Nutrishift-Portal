@@ -28,10 +28,13 @@ import {
   UserCheck,
   Stethoscope,
   GitFork,
+  Share2,
+  Video,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
+import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 
 export interface AdminSidebarProps {
   staffRole?: string;
@@ -92,6 +95,8 @@ export function AdminSidebar({
 }: AdminSidebarProps) {
   const pathname = usePathname();
   const isCollapsed = useSyncExternalStore(subscribeSidebar, getSidebarSnapshot, getSidebarServerSnapshot);
+  const { locale, t } = useSafeLocale();
+  const isEn = locale === 'en';
 
   const toggleCollapse = () => {
     try {
@@ -104,123 +109,183 @@ export function AdminSidebar({
 
   const roleLabel =
     staffRole === 'admin'
-      ? 'مدير النظام'
+      ? t.adminShell.roles.admin
       : staffRole === 'receptionist'
-      ? 'مكتب الاستقبال'
+      ? t.adminShell.roles.receptionist
       : staffRole === 'dietitian'
-      ? 'أخصائي التغذية'
-      : 'طاقم العيادة';
+      ? t.adminShell.roles.dietitian
+      : t.adminShell.roles.staff;
 
   const navGroups: NavGroup[] = [
     {
       id: 'daily-ops',
-      title: 'العمليات والمتابعة اليومية',
+      title: t.adminShell.groups.dailyOps,
       accentColor: 'bg-emerald-500',
       items: [
         {
           href: '/admin/dashboard',
-          label: 'لوحة التحكم والمؤشرات',
+          label: t.adminShell.nav.dashboard,
           icon: LayoutDashboard,
           color: 'text-emerald-600',
         },
         {
           href: '/admin/appointments',
-          label: 'مكتب الاستقبال والحجوزات',
+          label: t.adminShell.nav.appointments,
           icon: CalendarDays,
           color: 'text-teal-600',
         },
         {
           href: '/admin/queue',
-          label: 'شاشة انتظار المرضى',
+          label: t.adminShell.nav.queue,
           icon: BellRing,
           color: 'text-amber-600',
-          badge: 'مباشر',
+          badge: t.adminShell.badges.live,
         },
         {
           href: '/admin/patients',
-          label: 'سجل المرضى والمشتركين',
+          label: t.adminShell.nav.patients,
           icon: Users,
           color: 'text-emerald-700',
         },
       ],
     },
     {
+      id: 'case-followups',
+      title: t.adminShell.groups.caseFollowups,
+      accentColor: 'bg-sky-500',
+      items: [
+        {
+          id: 'online-care-hub',
+          href: '/admin/online-care',
+          label: t.adminShell.nav.onlineCare,
+          icon: Video,
+          color: 'text-sky-600',
+          badge: t.adminShell.badges.remote,
+          subItems: [
+            { href: '/admin/online-care/sessions', label: t.adminShell.nav.onlineCareSessions },
+            { href: '/admin/online-care/assessments', label: t.adminShell.nav.onlineCareAssessments },
+            { href: '/admin/online-care/plans', label: t.adminShell.nav.onlineCarePlans },
+          ],
+        },
+        {
+          id: 'clinic-care-hub',
+          href: '/admin/clinic-care',
+          label: t.adminShell.nav.clinicCare,
+          icon: Stethoscope,
+          color: 'text-teal-600',
+          subItems: [
+            { href: '/admin/clinic-care/sessions', label: t.adminShell.nav.clinicCareSessions },
+            { href: '/admin/clinic-care/assessments', label: t.adminShell.nav.clinicCareAssessments },
+            { href: '/admin/clinic-care/plans', label: t.adminShell.nav.clinicCarePlans },
+          ],
+        },
+        {
+          id: 'vitals-hub',
+          href: '/admin/vitals',
+          label: t.adminShell.nav.vitalsHub,
+          icon: Activity,
+          color: 'text-rose-600',
+        },
+      ],
+    },
+    {
       id: 'communications-hub',
-      title: 'مركز التواصل',
+      title: t.adminShell.groups.communications,
       accentColor: 'bg-blue-500',
       items: [
         {
           id: 'notifications-hub',
           href: '/admin/notifications',
-          label: 'الاشعارات و التنبيهات',
+          label: t.adminShell.nav.notifications,
           icon: Bell,
           color: 'text-amber-600',
           subItems: [
-            { href: '/admin/notifications', label: 'صندوق الإشعارات والوارد' },
-            { href: '/admin/notifications/broadcast', label: 'استوديو إرسال الإشعارات' },
-            { href: '/admin/notifications/sent', label: 'سجل الإشعارات المرسلة' },
-            { href: '/admin/notifications/preferences', label: 'إعدادات القنوات والتفضيلات' },
+            { href: '/admin/notifications', label: t.adminShell.nav.notificationsInbox },
+            { href: '/admin/notifications/broadcast', label: t.adminShell.nav.notificationsBroadcast },
+            { href: '/admin/notifications/sent', label: t.adminShell.nav.notificationsSent },
+            { href: '/admin/notifications/preferences', label: t.adminShell.nav.notificationsPreferences },
           ],
         },
         {
           href: '/admin/communications',
-          label: 'الحملات و المراسلات',
+          label: t.adminShell.nav.communications,
           icon: MessagesSquare,
           color: 'text-blue-600',
           subItems: [
-            { href: '/admin/communications/chat', label: 'المحادثات المباشرة' },
-            { href: '/admin/communications/campaigns', label: 'الحملات والرسائل الجماعية' },
-            { href: '/admin/communications/logs', label: 'سجل الرسائل والتسليم' },
-            { href: '/admin/communications/providers', label: 'بوابات ومزودي الخدمة' },
+            { href: '/admin/communications/chat', label: t.adminShell.nav.commsChat },
+            { href: '/admin/communications/campaigns', label: t.adminShell.nav.commsCampaigns },
+            { href: '/admin/communications/logs', label: t.adminShell.nav.commsLogs },
+            { href: '/admin/communications/providers', label: t.adminShell.nav.commsProviders },
           ],
         },
         {
           id: 'workflows-center',
           href: '/admin/workflows',
-          label: 'مسارات العمل والأتمتة',
+          label: t.adminShell.nav.workflows,
           icon: GitFork,
           color: 'text-purple-600',
         },
       ],
     },
     {
+      id: 'referrals-center',
+      title: t.adminShell.groups.referrals,
+      accentColor: 'bg-indigo-500',
+      items: [
+        {
+          id: 'referral-hub',
+          href: '/admin/referrals/outbound',
+          label: t.adminShell.nav.referrals,
+          icon: Share2,
+          color: 'text-indigo-600',
+          badge: t.adminShell.badges.newBadge,
+          subItems: [
+            { href: '/admin/referrals/outbound', label: t.adminShell.nav.referralsOutbound },
+            { href: '/admin/referrals/inbound', label: t.adminShell.nav.referralsInbound },
+            { href: '/admin/referrals/directory', label: t.adminShell.nav.referralsDirectory },
+            { href: '/admin/referrals/analytics', label: t.adminShell.nav.referralsAnalytics },
+          ],
+        },
+      ],
+    },
+    {
       id: 'financial-hub',
-      title: 'مركز الإيرادات والخزينة',
+      title: t.adminShell.groups.financial,
       accentColor: 'bg-emerald-600',
       items: [
         {
           href: '/admin/financial/invoices',
-          label: 'سجل الفواتير',
+          label: t.adminShell.nav.invoices,
           icon: Receipt,
           color: 'text-purple-600',
         },
         {
           href: '/admin/financial/payments',
-          label: 'سجل المقبوضات',
+          label: t.adminShell.nav.payments,
           icon: CreditCard,
           color: 'text-emerald-600',
         },
         {
           href: '/admin/financial/refunds',
-          label: 'المرتجعات',
+          label: t.adminShell.nav.refunds,
           icon: RotateCcw,
           color: 'text-rose-600',
         },
         {
           href: '/admin/financial/closeout',
-          label: 'تقفيل الوردية',
+          label: t.adminShell.nav.closeout,
           icon: Lock,
           color: 'text-amber-600',
         },
         {
           href: '/admin/financial/insurance',
-          label: 'التأمين الطبي',
+          label: t.adminShell.nav.insurance,
           icon: Shield,
           color: 'text-blue-600',
         },
         {
           href: '/admin/financial/accruals',
-          label: 'مستحقات الأطباء',
+          label: t.adminShell.nav.accruals,
           icon: UserCheck,
           color: 'text-purple-600',
         },
@@ -228,24 +293,24 @@ export function AdminSidebar({
     },
     {
       id: 'catalog-hub',
-      title: 'كتالوج الخدمات والباقات',
+      title: t.adminShell.groups.catalog,
       accentColor: 'bg-purple-500',
       items: [
         {
           href: '/admin/catalog/services',
-          label: 'الخدمات الإكلينيكية',
+          label: t.adminShell.nav.catalogServices,
           icon: Stethoscope,
           color: 'text-teal-600',
         },
         {
           href: '/admin/catalog/packages',
-          label: 'الباقات العلاجية',
+          label: t.adminShell.nav.catalogPackages,
           icon: Package2,
           color: 'text-purple-600',
         },
         {
           href: '/admin/catalog/practitioners',
-          label: 'تخصيصات الأطباء',
+          label: t.adminShell.nav.catalogPractitioners,
           icon: Sliders,
           color: 'text-indigo-600',
         },
@@ -253,12 +318,12 @@ export function AdminSidebar({
     },
     {
       id: 'clinical-vault',
-      title: 'الخطط والمستندات الطبية',
+      title: t.adminShell.groups.clinicalVault,
       accentColor: 'bg-amber-500',
       items: [
         {
           href: '/admin/documents',
-          label: 'خزينة الخطط والمستندات',
+          label: t.adminShell.nav.clinicalDocuments,
           icon: FileText,
           color: 'text-amber-600',
         },
@@ -266,7 +331,7 @@ export function AdminSidebar({
     },
     {
       id: 'system-config',
-      title: 'الإعدادات العامة والتحكم',
+      title: t.adminShell.groups.systemConfig,
       accentColor: 'bg-purple-500',
       items: [
         ...(staffRole === 'admin'
@@ -274,71 +339,74 @@ export function AdminSidebar({
               {
                 id: 'settings-facility',
                 href: '/admin/settings/general',
-                label: 'إعدادات المنشأة والتشغيل',
+                label: t.adminShell.nav.settingsFacility,
                 icon: Building2,
                 color: 'text-purple-600',
                 adminOnly: true,
-                badge: 'مدير',
+                badge: t.adminShell.badges.adminBadge,
                 subItems: [
-                  { href: '/admin/settings/general', label: 'الملف التعريفي والمنشأة' },
-                  { href: '/admin/settings/queue-display', label: 'صالة الانتظار والشاشات' },
-                  { href: '/admin/settings/booking-policies', label: 'سياسات وقواعد الحجز' },
-                  { href: '/admin/settings/currencies', label: 'العملات وأسعار الصرف' },
+                  { href: '/admin/settings/general', label: t.adminShell.nav.settingsGeneral },
+                  { href: '/admin/settings/queue-display', label: t.adminShell.nav.settingsQueueDisplay },
+                  { href: '/admin/settings/booking-policies', label: t.adminShell.nav.settingsBookingPolicies },
+                  { href: '/admin/settings/currencies', label: t.adminShell.nav.settingsCurrencies },
                 ],
               },
               {
                 id: 'settings-staff',
                 href: '/admin/settings/privileges',
-                label: 'إدارة الطاقم والصلاحيات',
+                label: t.adminShell.nav.settingsStaff,
                 icon: ShieldCheck,
                 color: 'text-indigo-600',
                 adminOnly: true,
                 subItems: [
-                  { href: '/admin/settings/privileges', label: 'مصفوفة الأدوار والصلاحيات' },
-                  { href: '/admin/settings/staff', label: 'إدارة حسابات الطاقم' },
-                  { href: '/admin/staff/roster', label: 'جدول دوام الطاقم والورديات' },
-                  { href: '/admin/settings/holidays', label: 'العطلات الرسمية والإجازات' },
+                  { href: '/admin/settings/privileges', label: t.adminShell.nav.settingsPrivileges },
+                  { href: '/admin/settings/staff', label: t.adminShell.nav.settingsStaffAccounts },
+                  { href: '/admin/staff/roster', label: t.adminShell.nav.settingsStaffRoster },
+                  { href: '/admin/settings/holidays', label: t.adminShell.nav.settingsHolidays },
                 ],
               },
               {
                 id: 'settings-security',
                 href: '/admin/settings/audit',
-                label: 'الأمان والتكاملات والنظام',
+                label: t.adminShell.nav.settingsSecurity,
                 icon: Shield,
                 color: 'text-rose-600',
                 adminOnly: true,
                 subItems: [
-                  { href: '/admin/settings/audit', label: 'سجل العمليات والأمان' },
-                  { href: '/admin/settings/integrations', label: 'بوابات الربط والتكاملات' },
-                  { href: '/admin/settings/system', label: 'ملف التكوين والتشخيص' },
+                  { href: '/admin/settings/audit', label: t.adminShell.nav.settingsAudit },
+                  { href: '/admin/settings/integrations', label: t.adminShell.nav.settingsIntegrations },
+                  { href: '/admin/settings/system', label: t.adminShell.nav.settingsSystem },
                 ],
               },
             ]
           : []),
         {
           href: '/admin/ops',
-          label: 'حالة العمليات والخوادم',
+          label: t.adminShell.routes.ops,
           icon: Activity,
           color: 'text-cyan-600',
-          badge: 'نشط',
+          badge: t.adminShell.badges.live,
         },
       ],
     },
   ];
 
-  const userDisplayName = staffName || staffEmail || 'عضو الطاقم';
+  const userDisplayName = staffName || staffEmail || (isEn ? 'Staff Member' : 'عضو الطاقم');
   const initial = userDisplayName.trim().charAt(0).toUpperCase();
 
   return (
     <aside
-      className="admin-sidebar bg-white border-l border-slate-200/90 h-screen sticky top-0 flex flex-col justify-between transition-all duration-300 z-40 select-none shadow-xs shrink-0"
+      className={cn(
+        'admin-sidebar bg-white h-screen sticky top-0 flex flex-col justify-between transition-all duration-300 z-40 select-none shadow-xs shrink-0',
+        isEn ? 'border-r border-slate-200/90' : 'border-l border-slate-200/90'
+      )}
       style={{
         width: isCollapsed ? '72px' : '260px',
         minWidth: isCollapsed ? '72px' : '260px',
         maxWidth: isCollapsed ? '72px' : '260px',
       }}
-      aria-label="القائمة الجانبية للإدارة"
-      dir="rtl"
+      aria-label={isEn ? 'Admin Navigation Sidebar' : 'القائمة الجانبية للإدارة'}
+      dir={isEn ? 'ltr' : 'rtl'}
     >
       {/* 1. Header / Clinical Brand Card */}
       <div className="p-3.5 border-b border-slate-100 flex items-center justify-between gap-2 bg-gradient-to-b from-slate-50/50 to-white">
@@ -346,7 +414,7 @@ export function AdminSidebar({
           <Link
             href="/admin/dashboard"
             className="flex items-center gap-3 overflow-hidden group py-1"
-            title="نيوتري شيفت - المنظومة الطبية"
+            title={`${t.adminShell.drawer.brandName} - ${t.adminShell.drawer.consoleTagline}`}
           >
             <div className="relative w-11 h-11 rounded-2xl overflow-hidden border border-emerald-200 shadow-sm bg-white flex items-center justify-center p-1 group-hover:border-emerald-500 transition-colors shrink-0">
               <img
@@ -363,12 +431,12 @@ export function AdminSidebar({
             </div>
             <div className="flex flex-col min-w-0">
               <div className="font-bold text-sm tracking-tight text-slate-900 flex items-center gap-1.5 truncate">
-                <span>نيوتري شيفت</span>
+                <span>{t.adminShell.drawer.brandName}</span>
                 <Badge variant="gold" className="text-[10px] px-1.5 py-0 font-bold shadow-2xs">
-                  إدارة
+                  {t.adminShell.drawer.adminConsoleBadge}
                 </Badge>
               </div>
-              <p className="text-[11px] text-slate-500 truncate font-medium">المنظومة الإكلينيكية المتكاملة</p>
+              <p className="text-[11px] text-slate-500 truncate font-medium">{t.adminShell.drawer.consoleTagline}</p>
             </div>
           </Link>
         ) : (
@@ -376,7 +444,7 @@ export function AdminSidebar({
             <Link
               href="/admin/dashboard"
               className="relative w-11 h-11 rounded-2xl overflow-hidden border border-emerald-200 shadow-sm bg-white flex items-center justify-center p-1 hover:border-emerald-500 transition-colors"
-              title="نيوتري شيفت - لوحة الإدارة"
+              title={`${t.adminShell.drawer.brandName} - ${t.adminShell.drawer.adminConsoleBadge}`}
             >
               <img
                 src="/logo_Nutri-General_smooth_lines.jpg"
@@ -399,10 +467,10 @@ export function AdminSidebar({
           className={`p-1.5 rounded-xl border border-slate-200/80 bg-white hover:bg-slate-100 text-slate-400 hover:text-slate-800 transition shadow-2xs shrink-0 ${
             isCollapsed ? 'hidden' : 'block'
           }`}
-          title="تصغير القائمة"
-          aria-label="تصغير القائمة الجانبية"
+          title={isEn ? 'Collapse Sidebar' : 'تصغير القائمة'}
+          aria-label={isEn ? 'Collapse Sidebar' : 'تصغير القائمة الجانبية'}
         >
-          <ChevronRight className="w-4 h-4" />
+          {isEn ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
         </button>
       </div>
 
@@ -413,10 +481,10 @@ export function AdminSidebar({
             type="button"
             onClick={toggleCollapse}
             className="p-1.5 rounded-xl border border-slate-200/80 bg-white hover:bg-slate-100 text-slate-400 hover:text-slate-800 transition shadow-2xs"
-            title="توسيع القائمة"
-            aria-label="توسيع القائمة الجانبية"
+            title={isEn ? 'Expand Sidebar' : 'توسيع القائمة'}
+            aria-label={isEn ? 'Expand Sidebar' : 'توسيع القائمة الجانبية'}
           >
-            <ChevronLeft className="w-4 h-4" />
+            {isEn ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
           </button>
         </div>
       )}
@@ -451,11 +519,18 @@ export function AdminSidebar({
                       href={item.href}
                       title={isCollapsed ? item.label : undefined}
                       aria-label={item.label}
-                      className={`flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all group relative ${
+                      className={cn(
+                        'flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all group relative',
                         isActive
-                          ? 'bg-gradient-to-l from-emerald-500/10 via-emerald-500/5 to-transparent text-emerald-950 font-bold shadow-2xs border-r-[3px] border-emerald-600'
-                          : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900'
-                      } ${isCollapsed ? 'justify-center px-0' : ''}`}
+                          ? cn(
+                              'text-emerald-950 font-bold shadow-2xs',
+                              isEn
+                                ? 'bg-gradient-to-r from-emerald-500/10 via-emerald-500/5 to-transparent border-l-[3px] border-emerald-600'
+                                : 'bg-gradient-to-l from-emerald-500/10 via-emerald-500/5 to-transparent border-r-[3px] border-emerald-600'
+                            )
+                          : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900',
+                        isCollapsed ? 'justify-center px-0' : ''
+                      )}
                     >
                       <div
                         className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
@@ -472,15 +547,16 @@ export function AdminSidebar({
                       </div>
 
                       {!isCollapsed && (
-                        <span className="truncate flex-1 text-right">{item.label}</span>
+                        <span className={cn('truncate flex-1', isEn ? 'text-left' : 'text-right')}>{item.label}</span>
                       )}
 
                       {!isCollapsed && item.badge && (
                         <Badge
-                          variant={item.badge === 'مدير' ? 'gold' : 'default'}
+                          variant={item.badge === t.adminShell.badges.adminBadge ? 'gold' : 'default'}
                           className={cn(
-                            'text-[10px] px-2 py-0.5 font-bold shrink-0 mr-auto',
-                            item.badge === 'مباشر' && 'bg-amber-100 text-amber-800 border-amber-300'
+                            'text-[10px] px-2 py-0.5 font-bold shrink-0',
+                            isEn ? 'ml-auto' : 'mr-auto',
+                            item.badge === t.adminShell.badges.live && 'bg-amber-100 text-amber-800 border-amber-300'
                           )}
                         >
                           {item.badge}
@@ -489,7 +565,12 @@ export function AdminSidebar({
                     </Link>
 
                     {!isCollapsed && isActive && item.subItems && (
-                      <div className="mr-8 ml-2 my-1 space-y-1 border-r border-slate-200 pr-2">
+                      <div className={cn(
+                        'my-1 space-y-1',
+                        isEn
+                          ? 'ml-8 mr-2 pl-2 border-l border-slate-200'
+                          : 'mr-8 ml-2 pr-2 border-r border-slate-200'
+                      )}>
                         {item.subItems.map((sub) => {
                           const isSubActive = pathname === sub.href;
                           return (
@@ -499,7 +580,12 @@ export function AdminSidebar({
                               className={cn(
                                 'block px-2.5 py-1 text-[11px] font-medium rounded-lg transition',
                                 isSubActive
-                                  ? 'text-purple-700 bg-purple-50/80 font-bold border-r-2 border-purple-600 -mr-[9px] pr-2'
+                                  ? cn(
+                                      'text-purple-700 bg-purple-50/80 font-bold',
+                                      isEn
+                                        ? 'border-l-2 border-purple-600 -ml-[9px] pl-2'
+                                        : 'border-r-2 border-purple-600 -mr-[9px] pr-2'
+                                    )
                                   : 'text-slate-500 hover:text-emerald-700 hover:bg-slate-100/60'
                               )}
                             >
@@ -545,16 +631,17 @@ export function AdminSidebar({
               <Link
                 href="/dashboard"
                 className="flex-1 text-[11px] px-2.5 py-1.5 rounded-xl bg-slate-50 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 border border-slate-200/90 shadow-2xs transition flex items-center justify-center gap-1.5 font-semibold truncate"
-                title="الانتقال إلى بوابة المريض"
+                title={t.adminShell.topBar.patientPortalLink}
+                aria-label={t.adminShell.topBar.patientPortalLink}
               >
-                <span>بوابة المريض</span>
+                <span>{t.adminShell.topBar.patientPortalLink}</span>
                 <ExternalLink className="w-3 h-3 text-slate-400 group-hover:text-emerald-600" />
               </Link>
               <Link
                 href="/api/auth/signout"
                 className="p-1.5 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 border border-transparent hover:border-red-200 transition shrink-0"
-                title="تسجيل الخروج"
-                aria-label="تسجيل الخروج"
+                title={t.adminShell.topBar.logout}
+                aria-label={t.adminShell.topBar.logout}
               >
                 <LogOut className="w-4 h-4" />
               </Link>
@@ -574,16 +661,16 @@ export function AdminSidebar({
             <Link
               href="/dashboard"
               className="p-2 rounded-xl text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 transition border border-transparent hover:border-emerald-200"
-              title="بوابة المريض"
-              aria-label="بوابة المريض"
+              title={t.adminShell.topBar.patientPortalLink}
+              aria-label={t.adminShell.topBar.patientPortalLink}
             >
               <ExternalLink className="w-4 h-4" />
             </Link>
             <Link
               href="/api/auth/signout"
               className="p-2 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 transition border border-transparent hover:border-red-200"
-              title="تسجيل الخروج"
-              aria-label="تسجيل الخروج"
+              title={t.adminShell.topBar.logout}
+              aria-label={t.adminShell.topBar.logout}
             >
               <LogOut className="w-4 h-4" />
             </Link>

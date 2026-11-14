@@ -27,9 +27,13 @@ import {
   UserCheck,
   Stethoscope,
   Package2,
+  Video,
 } from 'lucide-react';
 import { NavLink } from './NavLink';
 import { Badge } from '@/components/ui/badge';
+import { useSafeLocale } from '@/lib/i18n/LocaleContext';
+import { AdminLanguageSwitcher } from './AdminLanguageSwitcher';
+import { cn } from '@/lib/utils';
 
 interface MobileNavDrawerProps {
   staffRole: string;
@@ -38,19 +42,23 @@ interface MobileNavDrawerProps {
 
 export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) {
   const [open, setOpen] = useState(false);
+  const { locale, t } = useSafeLocale();
+  const isEn = locale === 'en';
 
   const roleLabel =
     staffRole === 'admin'
-      ? 'مدير النظام (Admin)'
+      ? t.adminShell.roles.admin
       : staffRole === 'receptionist'
-      ? 'مكتب الاستقبال (Reception)'
-      : 'أخصائي التغذية (Dietitian)';
+      ? t.adminShell.roles.receptionist
+      : staffRole === 'dietitian'
+      ? t.adminShell.roles.dietitian
+      : t.adminShell.roles.staff;
 
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger asChild>
         <button
-          aria-label="فتح القائمة الرئيسية"
+          aria-label={t.adminShell.drawer.openMenuAria}
           className="p-2 rounded-xl bg-slate-100 text-slate-700 hover:text-slate-900 hover:bg-slate-200 border border-slate-200 transition"
         >
           <Menu className="w-5 h-5 text-emerald-600" />
@@ -60,8 +68,13 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
         <Dialog.Content
-          dir="rtl"
-          className="fixed inset-y-0 right-0 z-50 w-full max-w-xs bg-white border-l border-slate-200 p-6 flex flex-col justify-between shadow-2xl transition duration-300 ease-in-out data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right font-sans text-slate-900 overflow-y-auto max-h-screen"
+          dir={isEn ? 'ltr' : 'rtl'}
+          className={cn(
+            'fixed inset-y-0 z-50 w-full max-w-xs bg-white p-6 flex flex-col justify-between shadow-2xl transition duration-300 ease-in-out font-sans text-slate-900 overflow-y-auto max-h-screen',
+            isEn
+              ? 'left-0 border-r border-slate-200 data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left'
+              : 'right-0 border-l border-slate-200 data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right'
+          )}
         >
           <div className="space-y-6">
             {/* Header */}
@@ -81,18 +94,18 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                 </div>
                 <div>
                   <div className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
-                    نيوتري شيفت
+                    {t.adminShell.drawer.brandName}
                     <Badge variant="gold" className="text-[10px] px-1.5 py-0">
-                      لوحة الإدارة
+                      {t.adminShell.drawer.adminConsoleBadge}
                     </Badge>
                   </div>
-                  <p className="text-[11px] text-slate-500">Nutrishift Clinic Console</p>
+                  <p className="text-[11px] text-slate-500">{t.adminShell.drawer.consoleTagline}</p>
                 </div>
               </div>
 
               <Dialog.Close asChild>
                 <button
-                  aria-label="إغلاق القائمة"
+                  aria-label={t.adminShell.drawer.closeMenuAria}
                   className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
                 >
                   <X className="w-5 h-5" />
@@ -102,73 +115,164 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
 
             {/* Staff info card */}
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-              <div className="text-xs text-slate-500">المستخدم النشط:</div>
+              <div className="text-xs text-slate-500">{t.adminShell.drawer.activeUserPrefix}</div>
               <div className="text-sm font-bold text-slate-900">{staffName}</div>
               <div className="text-xs text-emerald-700 font-semibold">{roleLabel}</div>
+            </div>
+
+            {/* Language Switcher in Mobile Drawer */}
+            <div>
+              <AdminLanguageSwitcher variant="full" />
             </div>
 
             {/* Navigation Links */}
             <nav className="flex flex-col gap-1.5">
               <NavLink href="/admin/dashboard" onClick={() => setOpen(false)}>
                 <LayoutDashboard className="w-4 h-4 text-emerald-600" />
-                <span>الرئيسية والمتابعة اليومية</span>
+                <span>{t.adminShell.nav.dashboard}</span>
               </NavLink>
 
               <NavLink href="/admin/appointments" onClick={() => setOpen(false)}>
                 <CalendarDays className="w-4 h-4 text-teal-600" />
-                <span>مكتب الاستقبال والحجوزات</span>
+                <span>{t.adminShell.nav.appointments}</span>
               </NavLink>
 
               <NavLink href="/admin/queue" onClick={() => setOpen(false)}>
                 <BellRing className="w-4 h-4 text-amber-500" />
-                <span>شاشة انتظار المرضى</span>
+                <span>{t.adminShell.nav.queue}</span>
               </NavLink>
 
               <NavLink href="/admin/patients" onClick={() => setOpen(false)}>
                 <Users className="w-4 h-4 text-emerald-600" />
-                <span>سجل المرضى والملفات</span>
+                <span>{t.adminShell.nav.patients}</span>
               </NavLink>
 
-              {/* Communication Center (مركز التواصل) Mobile */}
+              {/* Case Follow-ups Mobile (متابعة الحالات) */}
               <div className="flex flex-col gap-1 pt-2 border-t border-slate-100">
                 <div className="text-[11px] font-bold text-slate-400 px-2 uppercase tracking-wider">
-                  مركز التواصل
+                  {t.adminShell.groups.caseFollowups}
+                </div>
+
+                {/* Online Care */}
+                <div className="flex flex-col">
+                  <NavLink href="/admin/online-care" onClick={() => setOpen(false)}>
+                    <Video className="w-4 h-4 text-sky-600" />
+                    <span>{t.adminShell.nav.onlineCare}</span>
+                  </NavLink>
+                  <div className={cn(
+                    'my-1 space-y-1',
+                    isEn ? 'ml-6 border-l border-slate-200 pl-2' : 'mr-6 border-r border-slate-200 pr-2'
+                  )}>
+                    <Link
+                      href="/admin/online-care/sessions"
+                      onClick={() => setOpen(false)}
+                      className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
+                    >
+                      {t.adminShell.nav.onlineCareSessions}
+                    </Link>
+                    <Link
+                      href="/admin/online-care/assessments"
+                      onClick={() => setOpen(false)}
+                      className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
+                    >
+                      {t.adminShell.nav.onlineCareAssessments}
+                    </Link>
+                    <Link
+                      href="/admin/online-care/plans"
+                      onClick={() => setOpen(false)}
+                      className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
+                    >
+                      {t.adminShell.nav.onlineCarePlans}
+                    </Link>
+                  </div>
+                </div>
+
+                {/* Clinic Care */}
+                <div className="flex flex-col">
+                  <NavLink href="/admin/clinic-care" onClick={() => setOpen(false)}>
+                    <Stethoscope className="w-4 h-4 text-teal-600" />
+                    <span>{t.adminShell.nav.clinicCare}</span>
+                  </NavLink>
+                  <div className={cn(
+                    'my-1 space-y-1',
+                    isEn ? 'ml-6 border-l border-slate-200 pl-2' : 'mr-6 border-r border-slate-200 pr-2'
+                  )}>
+                    <Link
+                      href="/admin/clinic-care/sessions"
+                      onClick={() => setOpen(false)}
+                      className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
+                    >
+                      {t.adminShell.nav.clinicCareSessions}
+                    </Link>
+                    <Link
+                      href="/admin/clinic-care/assessments"
+                      onClick={() => setOpen(false)}
+                      className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
+                    >
+                      {t.adminShell.nav.clinicCareAssessments}
+                    </Link>
+                    <Link
+                      href="/admin/clinic-care/plans"
+                      onClick={() => setOpen(false)}
+                      className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
+                    >
+                      {t.adminShell.nav.clinicCarePlans}
+                    </Link>
+                  </div>
+                </div>
+
+                {/* Vitals Hub */}
+                <NavLink href="/admin/vitals" onClick={() => setOpen(false)}>
+                  <Activity className="w-4 h-4 text-rose-600" />
+                  <span>{t.adminShell.nav.vitalsHub}</span>
+                </NavLink>
+              </div>
+
+              {/* Communication Center Mobile */}
+              <div className="flex flex-col gap-1 pt-2 border-t border-slate-100">
+                <div className="text-[11px] font-bold text-slate-400 px-2 uppercase tracking-wider">
+                  {t.adminShell.groups.communications}
                 </div>
 
                 {/* Notifications & Alerts */}
                 <div className="flex flex-col">
                   <NavLink href="/admin/notifications" onClick={() => setOpen(false)}>
                     <Bell className="w-4 h-4 text-amber-600" />
-                    <span>الاشعارات و التنبيهات</span>
+                    <span>{t.adminShell.nav.notifications}</span>
                   </NavLink>
-                  <div className="mr-6 my-1 space-y-1 border-r border-slate-200 pr-2">
+                  <div className={cn(
+                    'my-1 space-y-1',
+                    isEn
+                      ? 'ml-6 border-l border-slate-200 pl-2'
+                      : 'mr-6 border-r border-slate-200 pr-2'
+                  )}>
                     <Link
                       href="/admin/notifications"
                       onClick={() => setOpen(false)}
                       className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                     >
-                      • صندوق الإشعارات والوارد
+                      • {t.adminShell.nav.notificationsInbox}
                     </Link>
                     <Link
                       href="/admin/notifications/broadcast"
                       onClick={() => setOpen(false)}
                       className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                     >
-                      • استوديو إرسال الإشعارات
+                      • {t.adminShell.nav.notificationsBroadcast}
                     </Link>
                     <Link
                       href="/admin/notifications/sent"
                       onClick={() => setOpen(false)}
                       className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                     >
-                      • سجل الإشعارات المرسلة
+                      • {t.adminShell.nav.notificationsSent}
                     </Link>
                     <Link
                       href="/admin/notifications/preferences"
                       onClick={() => setOpen(false)}
                       className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                     >
-                      • إعدادات القنوات والتفضيلات
+                      • {t.adminShell.nav.notificationsPreferences}
                     </Link>
                   </div>
                 </div>
@@ -177,136 +281,146 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                 <div className="flex flex-col">
                   <NavLink href="/admin/communications" onClick={() => setOpen(false)}>
                     <MessagesSquare className="w-4 h-4 text-blue-600" />
-                    <span>الحملات و المراسلات</span>
+                    <span>{t.adminShell.nav.communications}</span>
                   </NavLink>
-                  <div className="mr-6 my-1 space-y-1 border-r border-slate-200 pr-2">
+                  <div className={cn(
+                    'my-1 space-y-1',
+                    isEn
+                      ? 'ml-6 border-l border-slate-200 pl-2'
+                      : 'mr-6 border-r border-slate-200 pr-2'
+                  )}>
                     <Link
                       href="/admin/communications/chat"
                       onClick={() => setOpen(false)}
                       className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                     >
-                      • المحادثات المباشرة
+                      • {t.adminShell.nav.commsChat}
                     </Link>
                     <Link
                       href="/admin/communications/campaigns"
                       onClick={() => setOpen(false)}
                       className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                     >
-                      • الحملات والرسائل الجماعية
+                      • {t.adminShell.nav.commsCampaigns}
                     </Link>
                     <Link
                       href="/admin/communications/logs"
                       onClick={() => setOpen(false)}
                       className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                     >
-                      • سجل الرسائل والتسليم
+                      • {t.adminShell.nav.commsLogs}
                     </Link>
                     <Link
                       href="/admin/communications/providers"
                       onClick={() => setOpen(false)}
                       className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                     >
-                      • بوابات ومزودي الخدمة
+                      • {t.adminShell.nav.commsProviders}
                     </Link>
                   </div>
                 </div>
               </div>
 
-              {/* Revenue & Treasury (مركز الإيرادات والخزينة) Direct items Mobile */}
+              {/* Revenue & Treasury Direct items Mobile */}
               <div className="flex flex-col gap-1 pt-2 border-t border-slate-100">
                 <div className="text-[11px] font-bold text-slate-400 px-2 uppercase tracking-wider">
-                  مركز الإيرادات والخزينة
+                  {t.adminShell.groups.financial}
                 </div>
                 <NavLink href="/admin/financial/invoices" onClick={() => setOpen(false)}>
                   <Receipt className="w-4 h-4 text-purple-600" />
-                  <span>سجل الفواتير</span>
+                  <span>{t.adminShell.nav.invoices}</span>
                 </NavLink>
                 <NavLink href="/admin/financial/payments" onClick={() => setOpen(false)}>
                   <CreditCard className="w-4 h-4 text-emerald-600" />
-                  <span>سجل المقبوضات</span>
+                  <span>{t.adminShell.nav.payments}</span>
                 </NavLink>
                 <NavLink href="/admin/financial/refunds" onClick={() => setOpen(false)}>
                   <RotateCcw className="w-4 h-4 text-rose-600" />
-                  <span>المرتجعات</span>
+                  <span>{t.adminShell.nav.refunds}</span>
                 </NavLink>
                 <NavLink href="/admin/financial/closeout" onClick={() => setOpen(false)}>
                   <Lock className="w-4 h-4 text-amber-600" />
-                  <span>تقفيل الوردية</span>
+                  <span>{t.adminShell.nav.closeout}</span>
                 </NavLink>
                 <NavLink href="/admin/financial/insurance" onClick={() => setOpen(false)}>
                   <Shield className="w-4 h-4 text-blue-600" />
-                  <span>التأمين الطبي</span>
+                  <span>{t.adminShell.nav.insurance}</span>
                 </NavLink>
                 <NavLink href="/admin/financial/accruals" onClick={() => setOpen(false)}>
                   <UserCheck className="w-4 h-4 text-purple-600" />
-                  <span>مستحقات الأطباء</span>
+                  <span>{t.adminShell.nav.accruals}</span>
                 </NavLink>
               </div>
 
-              {/* Catalog (كتالوج الخدمات والباقات) Direct items Mobile */}
+              {/* Catalog Direct items Mobile */}
               <div className="flex flex-col gap-1 pt-2 border-t border-slate-100">
                 <div className="text-[11px] font-bold text-slate-400 px-2 uppercase tracking-wider">
-                  كتالوج الخدمات والباقات
+                  {t.adminShell.groups.catalog}
                 </div>
                 <NavLink href="/admin/catalog/services" onClick={() => setOpen(false)}>
                   <Stethoscope className="w-4 h-4 text-teal-600" />
-                  <span>الخدمات الإكلينيكية</span>
+                  <span>{t.adminShell.nav.catalogServices}</span>
                 </NavLink>
                 <NavLink href="/admin/catalog/packages" onClick={() => setOpen(false)}>
                   <Package2 className="w-4 h-4 text-purple-600" />
-                  <span>الباقات العلاجية</span>
+                  <span>{t.adminShell.nav.catalogPackages}</span>
                 </NavLink>
                 <NavLink href="/admin/catalog/practitioners" onClick={() => setOpen(false)}>
                   <Sliders className="w-4 h-4 text-indigo-600" />
-                  <span>تخصيصات الأطباء</span>
+                  <span>{t.adminShell.nav.catalogPractitioners}</span>
                 </NavLink>
               </div>
 
               <NavLink href="/admin/documents" onClick={() => setOpen(false)}>
                 <FileText className="w-4 h-4 text-amber-600" />
-                <span>خزينة الخطط والمستندات</span>
+                <span>{t.adminShell.nav.clinicalDocuments}</span>
               </NavLink>
 
               {staffRole === 'admin' && (
                 <div className="flex flex-col gap-1 pt-2 border-t border-slate-100">
                   <div className="text-[11px] font-bold text-slate-400 px-2 uppercase tracking-wider">
-                    الإعدادات العامة والتحكم
+                    {t.adminShell.groups.systemConfig}
                   </div>
 
                   {/* 1. Facility & Ops */}
                   <div className="flex flex-col">
                     <NavLink href="/admin/settings/general" onClick={() => setOpen(false)}>
                       <Building2 className="w-4 h-4 text-purple-600" />
-                      <span>إعدادات المنشأة والتشغيل</span>
+                      <span>{t.adminShell.nav.settingsFacility}</span>
                     </NavLink>
-                    <div className="mr-6 my-1 space-y-1 border-r border-slate-200 pr-2">
+                    <div className={cn(
+                      'my-1 space-y-1',
+                      isEn
+                        ? 'ml-6 border-l border-slate-200 pl-2'
+                        : 'mr-6 border-r border-slate-200 pr-2'
+                    )}>
                       <Link
                         href="/admin/settings/general"
                         onClick={() => setOpen(false)}
                         className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                       >
-                        • الملف التعريفي والمنشأة
+                        • {t.adminShell.nav.settingsGeneral}
                       </Link>
                       <Link
                         href="/admin/settings/queue-display"
                         onClick={() => setOpen(false)}
                         className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                       >
-                        • صالة الانتظار والشاشات
+                        • {t.adminShell.nav.settingsQueueDisplay}
                       </Link>
                       <Link
                         href="/admin/settings/booking-policies"
                         onClick={() => setOpen(false)}
                         className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                       >
-                        • سياسات وقواعد الحجز
+                        • {t.adminShell.nav.settingsBookingPolicies}
                       </Link>
                       <Link
                         href="/admin/settings/currencies"
                         onClick={() => setOpen(false)}
                         className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                       >
-                        • العملات وأسعار الصرف
+                        • {t.adminShell.nav.settingsCurrencies}
                       </Link>
                     </div>
                   </div>
@@ -315,36 +429,41 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                   <div className="flex flex-col">
                     <NavLink href="/admin/settings/privileges" onClick={() => setOpen(false)}>
                       <ShieldCheck className="w-4 h-4 text-indigo-600" />
-                      <span>إدارة الطاقم والصلاحيات</span>
+                      <span>{t.adminShell.nav.settingsStaff}</span>
                     </NavLink>
-                    <div className="mr-6 my-1 space-y-1 border-r border-slate-200 pr-2">
+                    <div className={cn(
+                      'my-1 space-y-1',
+                      isEn
+                        ? 'ml-6 border-l border-slate-200 pl-2'
+                        : 'mr-6 border-r border-slate-200 pr-2'
+                    )}>
                       <Link
                         href="/admin/settings/privileges"
                         onClick={() => setOpen(false)}
                         className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                       >
-                        • مصفوفة الأدوار والصلاحيات
+                        • {t.adminShell.nav.settingsPrivileges}
                       </Link>
                       <Link
                         href="/admin/settings/staff"
                         onClick={() => setOpen(false)}
                         className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                       >
-                        • إدارة حسابات الطاقم
+                        • {t.adminShell.nav.settingsStaffAccounts}
                       </Link>
                       <Link
                         href="/admin/staff/roster"
                         onClick={() => setOpen(false)}
                         className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                       >
-                        • جدول دوام الطاقم والورديات
+                        • {t.adminShell.nav.settingsStaffRoster}
                       </Link>
                       <Link
                         href="/admin/settings/holidays"
                         onClick={() => setOpen(false)}
                         className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                       >
-                        • العطلات الرسمية والإجازات
+                        • {t.adminShell.nav.settingsHolidays}
                       </Link>
                     </div>
                   </div>
@@ -353,29 +472,34 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                   <div className="flex flex-col">
                     <NavLink href="/admin/settings/audit" onClick={() => setOpen(false)}>
                       <Shield className="w-4 h-4 text-rose-600" />
-                      <span>الأمان والتكاملات والنظام</span>
+                      <span>{t.adminShell.nav.settingsSecurity}</span>
                     </NavLink>
-                    <div className="mr-6 my-1 space-y-1 border-r border-slate-200 pr-2">
+                    <div className={cn(
+                      'my-1 space-y-1',
+                      isEn
+                        ? 'ml-6 border-l border-slate-200 pl-2'
+                        : 'mr-6 border-r border-slate-200 pr-2'
+                    )}>
                       <Link
                         href="/admin/settings/audit"
                         onClick={() => setOpen(false)}
                         className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                       >
-                        • سجل العمليات والأمان
+                        • {t.adminShell.nav.settingsAudit}
                       </Link>
                       <Link
                         href="/admin/settings/integrations"
                         onClick={() => setOpen(false)}
                         className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                       >
-                        • بوابات الربط والتكاملات
+                        • {t.adminShell.nav.settingsIntegrations}
                       </Link>
                       <Link
                         href="/admin/settings/system"
                         onClick={() => setOpen(false)}
                         className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                       >
-                        • ملف التكوين والتشخيص
+                        • {t.adminShell.nav.settingsSystem}
                       </Link>
                     </div>
                   </div>
@@ -384,7 +508,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
 
               <NavLink href="/admin/ops" onClick={() => setOpen(false)}>
                 <Activity className="w-4 h-4 text-cyan-600" />
-                <span>حالة الطوابير وعمليات النظام</span>
+                <span>{t.adminShell.routes.ops}</span>
               </NavLink>
             </nav>
           </div>
@@ -396,7 +520,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
               onClick={() => setOpen(false)}
               className="w-full py-2.5 px-3 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900 border border-slate-200 text-xs font-semibold flex items-center justify-center gap-2 transition"
             >
-              <span>الذهاب لبوابة المشتركين (Patient Portal)</span>
+              <span>{t.adminShell.topBar.patientPortalLink}</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </Link>
 
@@ -405,7 +529,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
               className="w-full py-2.5 px-3 rounded-xl bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 text-xs font-semibold flex items-center justify-center gap-2 transition"
             >
               <LogOut className="w-3.5 h-3.5" />
-              <span>تسجيل الخروج</span>
+              <span>{t.adminShell.topBar.logout}</span>
             </Link>
           </div>
         </Dialog.Content>

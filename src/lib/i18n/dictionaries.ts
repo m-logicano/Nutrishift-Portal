@@ -9,6 +9,126 @@ export interface PortalTopicArticle {
   slug: string;
 }
 
+export interface AdminShellTranslations {
+  roles: {
+    admin: string;
+    receptionist: string;
+    dietitian: string;
+    staff: string;
+  };
+  groups: {
+    dailyOps: string;
+    caseFollowups: string;
+    communications: string;
+    referrals: string;
+    financial: string;
+    catalog: string;
+    clinicalVault: string;
+    systemConfig: string;
+  };
+  nav: {
+    dashboard: string;
+    appointments: string;
+    queue: string;
+    patients: string;
+    onlineCare: string;
+    onlineCareSessions: string;
+    onlineCareAssessments: string;
+    onlineCarePlans: string;
+    clinicCare: string;
+    clinicCareSessions: string;
+    clinicCareAssessments: string;
+    clinicCarePlans: string;
+    vitalsHub: string;
+    notifications: string;
+    notificationsInbox: string;
+    notificationsBroadcast: string;
+    notificationsSent: string;
+    notificationsPreferences: string;
+    communications: string;
+    commsChat: string;
+    commsCampaigns: string;
+    commsLogs: string;
+    commsProviders: string;
+    workflows: string;
+    referrals: string;
+    referralsOutbound: string;
+    referralsInbound: string;
+    referralsDirectory: string;
+    referralsAnalytics: string;
+    invoices: string;
+    payments: string;
+    refunds: string;
+    closeout: string;
+    insurance: string;
+    accruals: string;
+    catalogServices: string;
+    catalogPackages: string;
+    catalogPractitioners: string;
+    clinicalDocuments: string;
+    settingsFacility: string;
+    settingsGeneral: string;
+    settingsQueueDisplay: string;
+    settingsBookingPolicies: string;
+    settingsCurrencies: string;
+    settingsStaff: string;
+    settingsPrivileges: string;
+    settingsStaffAccounts: string;
+    settingsStaffRoster: string;
+    settingsHolidays: string;
+    settingsSecurity: string;
+    settingsAudit: string;
+    settingsIntegrations: string;
+    settingsSystem: string;
+  };
+  badges: {
+    live: string;
+    newBadge: string;
+    remote: string;
+    adminBadge: string;
+  };
+  routes: {
+    appointments: string;
+    queue: string;
+    patients: string;
+    financial: string;
+    notifications: string;
+    communications: string;
+    catalog: string;
+    documents: string;
+    staff: string;
+    security: string;
+    settings: string;
+    ops: string;
+    dashboard: string;
+  };
+  topBar: {
+    connectedServer: string;
+    patientPortalLink: string;
+    shiftHoursPrefix: string;
+    commandPaletteTrigger: string;
+    commandPalettePlaceholder: string;
+    commandPaletteTitle: string;
+    commandPaletteEmpty: string;
+    commandPaletteLoading: string;
+    languageToggleAria: string;
+    languageArabic: string;
+    languageEnglish: string;
+    branchPrefix: string;
+    minutesShort: string;
+    visitShort: string;
+    logout: string;
+  };
+  drawer: {
+    activeUserPrefix: string;
+    openMenuAria: string;
+    closeMenuAria: string;
+    consoleTagline: string;
+    adminConsoleBadge: string;
+    brandName: string;
+  };
+}
+
 export interface PortalTranslations {
   sidebar: {
     hub: string;
@@ -307,11 +427,14 @@ export interface PortalTranslations {
     quoteDesc: string;
     quoteAuthor: string;
   };
-  reception?: {
+  reception: {
     deskTitle: string;
     deskSubtitle: string;
     tabDirectory: string;
+    tabCalendar: string;
     tabBooking: string;
+    quickAppointmentBtn: string;
+    noPatientsYet: string;
     appointmentDateLabel: string;
     doctorScheduleToday: string;
     checkingSchedule: string;
@@ -465,6 +588,7 @@ export interface PortalTranslations {
       return: string;
     };
   };
+  adminShell: AdminShellTranslations;
 }
 
 // ============================================================================
@@ -826,7 +950,10 @@ const saTranslations: PortalTranslations = {
     deskTitle: 'مكتب الاستقبال وإدارة الحجوزات',
     deskSubtitle: 'متابعة حضور ومواعيد اليوم، الفلترة والبحث المتقدم، وحجز المواعيد الفورية لفرع',
     tabDirectory: 'جدول وقائمة المواعيد',
+    tabCalendar: 'التقويم وسعة الأطباء',
     tabBooking: 'حجز موعد جديد',
+    quickAppointmentBtn: 'حجز موعد سريع',
+    noPatientsYet: 'لا يوجد مرضى مسجلين حتى الآن',
     appointmentDateLabel: 'تاريخ الموعد *',
     doctorScheduleToday: 'جدول دوام الطبيب اليوم',
     checkingSchedule: 'جاري فحص جدول الطبيب...',
@@ -978,6 +1105,125 @@ const saTranslations: PortalTranslations = {
       partlyPaid: 'مسددة جزئياً',
       overdue: 'متأخرة السداد',
       return: 'مرتجع / ملغاة',
+    },
+  },
+  adminShell: {
+    roles: {
+      admin: 'مدير النظام',
+      receptionist: 'مكتب الاستقبال',
+      dietitian: 'أخصائي التغذية',
+      staff: 'طاقم العيادة',
+    },
+    groups: {
+      dailyOps: 'العمليات والمتابعة اليومية',
+      caseFollowups: 'متابعة الحالات',
+      communications: 'مركز التواصل',
+      referrals: 'مركز الإحالات الطبية',
+      financial: 'مركز الإيرادات والخزينة',
+      catalog: 'كتالوج الخدمات والباقات',
+      clinicalVault: 'الخطط والمستندات الطبية',
+      systemConfig: 'الإعدادات العامة والتحكم',
+    },
+    nav: {
+      dashboard: 'لوحة التحكم والمؤشرات',
+      appointments: 'مكتب الاستقبال والحجوزات',
+      queue: 'شاشة انتظار المرضى',
+      patients: 'سجل المرضى والمشتركين',
+      onlineCare: 'المتابعات الأونلاين',
+      onlineCareSessions: 'جلسات الفيديو المباشرة',
+      onlineCareAssessments: 'تدقيق الاستبيانات',
+      onlineCarePlans: 'الخطط الغذائية المستحقة',
+      clinicCare: 'متابعات العيادات',
+      clinicCareSessions: 'كشوفات وجلسات العيادة',
+      clinicCareAssessments: 'استبيانات وفحوصات العيادة',
+      clinicCarePlans: 'الخطط الغذائية للعيادات',
+      vitalsHub: 'السجل الصحي والقياسات',
+      notifications: 'الاشعارات و التنبيهات',
+      notificationsInbox: 'صندوق الإشعارات والوارد',
+      notificationsBroadcast: 'استوديو إرسال الإشعارات',
+      notificationsSent: 'سجل الإشعارات المرسلة',
+      notificationsPreferences: 'إعدادات القنوات والتفضيلات',
+      communications: 'الحملات و المراسلات',
+      commsChat: 'المحادثات المباشرة',
+      commsCampaigns: 'الحملات والرسائل الجماعية',
+      commsLogs: 'سجل الرسائل والتسليم',
+      commsProviders: 'بوابات ومزودي الخدمة',
+      workflows: 'مسارات العمل والأتمتة',
+      referrals: 'مركز الإحالات والتوجيه',
+      referralsOutbound: 'الإحالات الصادرة والمتابعة',
+      referralsInbound: 'منصة فحص واستقبال الإحالات',
+      referralsDirectory: 'دليل المراكز والشبكة الطبية',
+      referralsAnalytics: 'مؤشرات الإنجاز وزمن الاستجابة',
+      invoices: 'سجل الفواتير',
+      payments: 'سجل المقبوضات',
+      refunds: 'المرتجعات',
+      closeout: 'تقفيل الوردية',
+      insurance: 'التأمين الطبي',
+      accruals: 'مستحقات الأطباء',
+      catalogServices: 'الخدمات الإكلينيكية',
+      catalogPackages: 'الباقات العلاجية',
+      catalogPractitioners: 'تخصيصات الأطباء',
+      clinicalDocuments: 'خزينة الخطط والمستندات',
+      settingsFacility: 'إعدادات المنشأة والتشغيل',
+      settingsGeneral: 'الملف التعريفي والمنشأة',
+      settingsQueueDisplay: 'صالة الانتظار والشاشات',
+      settingsBookingPolicies: 'سياسات وقواعد الحجز',
+      settingsCurrencies: 'العملات وأسعار الصرف',
+      settingsStaff: 'إدارة الطاقم والصلاحيات',
+      settingsPrivileges: 'مصفوفة الأدوار والصلاحيات',
+      settingsStaffAccounts: 'إدارة حسابات الطاقم',
+      settingsStaffRoster: 'جدول دوام الطاقم والورديات',
+      settingsHolidays: 'العطلات الرسمية والإجازات',
+      settingsSecurity: 'الأمان والتكاملات والنظام',
+      settingsAudit: 'سجل العمليات والأمان',
+      settingsIntegrations: 'بوابات الربط والتكاملات',
+      settingsSystem: 'ملف التكوين والتشخيص',
+    },
+    badges: {
+      live: 'مباشر',
+      newBadge: 'جديد',
+      remote: 'عن بُعد',
+      adminBadge: 'مدير',
+    },
+    routes: {
+      appointments: 'مكتب الاستقبال المباشر',
+      queue: 'شاشة انتظار المرضى',
+      patients: 'سجل المرضى والمشتركين',
+      financial: 'مركز الإيرادات والخزينة',
+      notifications: 'الاشعارات و التنبيهات',
+      communications: 'مركز التواصل والمراسلات',
+      catalog: 'كتالوج الخدمات والباقات',
+      documents: 'خزينة الخطط والمستندات',
+      staff: 'إدارة الطاقم والصلاحيات',
+      security: 'الأمان والتكاملات والنظام',
+      settings: 'إعدادات المنشأة والتشغيل',
+      ops: 'حالة العمليات والخوادم',
+      dashboard: 'لوحة التحكم والمؤشرات',
+    },
+    topBar: {
+      connectedServer: 'متصل بالخادم',
+      patientPortalLink: 'بوابة المرضى',
+      shiftHoursPrefix: 'الدوام:',
+      commandPaletteTrigger: 'بحث سريع...',
+      commandPalettePlaceholder: 'ابحث بالاسم، رقم الهاتف، البريد، أو كود المريض...',
+      commandPaletteTitle: 'بحث سريع عن مريض (Ctrl+K)',
+      commandPaletteEmpty: 'لم يتم العثور على مريض يطابق هذا البحث.',
+      commandPaletteLoading: 'جاري تحميل سجل المرضى...',
+      languageToggleAria: 'تغيير اللغة',
+      languageArabic: 'العربية',
+      languageEnglish: 'English',
+      branchPrefix: 'الفرع:',
+      minutesShort: 'دقيقة',
+      visitShort: 'كشف',
+      logout: 'تسجيل الخروج',
+    },
+    drawer: {
+      activeUserPrefix: 'المستخدم الحالي:',
+      openMenuAria: 'فتح القائمة الرئيسية',
+      closeMenuAria: 'إغلاق القائمة',
+      consoleTagline: 'Nutrishift Clinic Console',
+      adminConsoleBadge: 'لوحة الإدارة',
+      brandName: 'نيوتري شيفت',
     },
   },
 };
@@ -1341,7 +1587,10 @@ const egTranslations: PortalTranslations = {
     deskTitle: 'المواعيد و الحجوزات',
     deskSubtitle: 'متابعة حضور ومواعيد النهاردة، والبحث، وحجز المواعيد الفورية لفرع',
     tabDirectory: 'جدول ومواعيد النهاردة',
+    tabCalendar: 'التقويم وسعة الأطباء',
     tabBooking: 'حجز ميعاد جديد',
+    quickAppointmentBtn: 'حجز موعد سريع',
+    noPatientsYet: 'مفيش مرضى مسجلين لحد دلوقتي',
     appointmentDateLabel: 'تاريخ الميعاد *',
     doctorScheduleToday: 'جدول مواعيد الدكتور النهاردة',
     checkingSchedule: 'بنفحص جدول مواعيد الدكتور...',
@@ -1493,6 +1742,125 @@ const egTranslations: PortalTranslations = {
       partlyPaid: 'مسددة جزئياً',
       overdue: 'متأخرة السداد',
       return: 'مرتجع / ملغاة',
+    },
+  },
+  adminShell: {
+    roles: {
+      admin: 'مدير النظام',
+      receptionist: 'مكتب الاستقبال',
+      dietitian: 'أخصائي التغذية',
+      staff: 'طاقم العيادة',
+    },
+    groups: {
+      dailyOps: 'العمليات والمتابعة اليومية',
+      caseFollowups: 'متابعة الحالات',
+      communications: 'مركز التواصل',
+      referrals: 'مركز الإحالات الطبية',
+      financial: 'مركز الإيرادات والخزينة',
+      catalog: 'كتالوج الخدمات والباقات',
+      clinicalVault: 'الخطط والمستندات الطبية',
+      systemConfig: 'الإعدادات العامة والتحكم',
+    },
+    nav: {
+      dashboard: 'لوحة التحكم والمؤشرات',
+      appointments: 'مكتب الاستقبال والحجوزات',
+      queue: 'شاشة انتظار المرضى',
+      patients: 'سجل المرضى والمشتركين',
+      onlineCare: 'المتابعات الأونلاين',
+      onlineCareSessions: 'جلسات الفيديو المباشرة',
+      onlineCareAssessments: 'تدقيق الاستبيانات',
+      onlineCarePlans: 'الخطط الغذائية المستحقة',
+      clinicCare: 'متابعات العيادات',
+      clinicCareSessions: 'كشوفات وجلسات العيادة',
+      clinicCareAssessments: 'استبيانات وفحوصات العيادة',
+      clinicCarePlans: 'الخطط الغذائية للعيادات',
+      vitalsHub: 'السجل الصحي والقياسات',
+      notifications: 'الاشعارات و التنبيهات',
+      notificationsInbox: 'صندوق الإشعارات والوارد',
+      notificationsBroadcast: 'استوديو إرسال الإشعارات',
+      notificationsSent: 'سجل الإشعارات المرسلة',
+      notificationsPreferences: 'إعدادات القنوات والتفضيلات',
+      communications: 'الحملات و المراسلات',
+      commsChat: 'المحادثات المباشرة',
+      commsCampaigns: 'الحملات والرسائل الجماعية',
+      commsLogs: 'سجل الرسائل والتسليم',
+      commsProviders: 'بوابات ومزودي الخدمة',
+      workflows: 'مسارات العمل والأتمتة',
+      referrals: 'مركز الإحالات والتوجيه',
+      referralsOutbound: 'الإحالات الصادرة والمتابعة',
+      referralsInbound: 'منصة فحص واستقبال الإحالات',
+      referralsDirectory: 'دليل المراكز والشبكة الطبية',
+      referralsAnalytics: 'مؤشرات الإنجاز وزمن الاستجابة',
+      invoices: 'سجل الفواتير',
+      payments: 'سجل المقبوضات',
+      refunds: 'المرتجعات',
+      closeout: 'تقفيل الوردية',
+      insurance: 'التأمين الطبي',
+      accruals: 'مستحقات الأطباء',
+      catalogServices: 'الخدمات الإكلينيكية',
+      catalogPackages: 'الباقات العلاجية',
+      catalogPractitioners: 'تخصيصات الأطباء',
+      clinicalDocuments: 'خزينة الخطط والمستندات',
+      settingsFacility: 'إعدادات المنشأة والتشغيل',
+      settingsGeneral: 'الملف التعريفي والمنشأة',
+      settingsQueueDisplay: 'صالة الانتظار والشاشات',
+      settingsBookingPolicies: 'سياسات وقواعد الحجز',
+      settingsCurrencies: 'العملات وأسعار الصرف',
+      settingsStaff: 'إدارة الطاقم والصلاحيات',
+      settingsPrivileges: 'مصفوفة الأدوار والصلاحيات',
+      settingsStaffAccounts: 'إدارة حسابات الطاقم',
+      settingsStaffRoster: 'جدول دوام الطاقم والورديات',
+      settingsHolidays: 'العطلات الرسمية والإجازات',
+      settingsSecurity: 'الأمان والتكاملات والنظام',
+      settingsAudit: 'سجل العمليات والأمان',
+      settingsIntegrations: 'بوابات الربط والتكاملات',
+      settingsSystem: 'ملف التكوين والتشخيص',
+    },
+    badges: {
+      live: 'مباشر',
+      newBadge: 'جديد',
+      remote: 'عن بُعد',
+      adminBadge: 'مدير',
+    },
+    routes: {
+      appointments: 'مكتب الاستقبال المباشر',
+      queue: 'شاشة انتظار المرضى',
+      patients: 'سجل المرضى والمشتركين',
+      financial: 'مركز الإيرادات والخزينة',
+      notifications: 'الاشعارات و التنبيهات',
+      communications: 'مركز التواصل والمراسلات',
+      catalog: 'كتالوج الخدمات والباقات',
+      documents: 'خزينة الخطط والمستندات',
+      staff: 'إدارة الطاقم والصلاحيات',
+      security: 'الأمان والتكاملات والنظام',
+      settings: 'إعدادات المنشأة والتشغيل',
+      ops: 'حالة العمليات والخوادم',
+      dashboard: 'لوحة التحكم والمؤشرات',
+    },
+    topBar: {
+      connectedServer: 'متصل بالخادم',
+      patientPortalLink: 'بوابة المرضى',
+      shiftHoursPrefix: 'الدوام:',
+      commandPaletteTrigger: 'بحث سريع...',
+      commandPalettePlaceholder: 'ابحث بالاسم، رقم الهاتف، البريد، أو كود المريض...',
+      commandPaletteTitle: 'بحث سريع عن مريض (Ctrl+K)',
+      commandPaletteEmpty: 'لم يتم العثور على مريض يطابق هذا البحث.',
+      commandPaletteLoading: 'جاري تحميل سجل المرضى...',
+      languageToggleAria: 'تغيير اللغة',
+      languageArabic: 'العربية',
+      languageEnglish: 'English',
+      branchPrefix: 'الفرع:',
+      minutesShort: 'دقيقة',
+      visitShort: 'كشف',
+      logout: 'تسجيل الخروج',
+    },
+    drawer: {
+      activeUserPrefix: 'المستخدم الحالي:',
+      openMenuAria: 'فتح القائمة الرئيسية',
+      closeMenuAria: 'إغلاق القائمة',
+      consoleTagline: 'Nutrishift Clinic Console',
+      adminConsoleBadge: 'لوحة الإدارة',
+      brandName: 'نيوتري شيفت',
     },
   },
 };
@@ -2025,7 +2393,10 @@ const enTranslations: PortalTranslations = {
     deskTitle: 'Reception Desk & Appointments Management',
     deskSubtitle: "Monitor today's attendance, filter and advanced search, and register instant clinic bookings for branch",
     tabDirectory: 'Appointments Schedule',
+    tabCalendar: 'Calendar & Capacity',
     tabBooking: 'Book New Appointment',
+    quickAppointmentBtn: 'Quick Appointment',
+    noPatientsYet: 'No registered patients found yet',
     appointmentDateLabel: 'Appointment Date *',
     doctorScheduleToday: "Practitioner's Working Hours Today",
     checkingSchedule: 'Checking practitioner schedule...',
@@ -2177,6 +2548,125 @@ const enTranslations: PortalTranslations = {
       partlyPaid: 'Partly Paid',
       overdue: 'Overdue',
       return: 'Returned / Cancelled',
+    },
+  },
+  adminShell: {
+    roles: {
+      admin: 'System Admin',
+      receptionist: 'Reception Desk',
+      dietitian: 'Clinical Dietitian',
+      staff: 'Clinic Staff',
+    },
+    groups: {
+      dailyOps: 'Daily Operations',
+      caseFollowups: 'Case Follow-ups',
+      communications: 'Communications Hub',
+      referrals: 'Medical Referrals',
+      financial: 'Revenue & Treasury',
+      catalog: 'Services & Packages',
+      clinicalVault: 'Clinical Plans & Vault',
+      systemConfig: 'System Settings & Config',
+    },
+    nav: {
+      dashboard: 'Dashboard & Metrics',
+      appointments: 'Reception & Bookings',
+      queue: 'Live Patient Queue',
+      patients: 'Patients & Subscribers',
+      onlineCare: 'Online Care',
+      onlineCareSessions: 'Live Video Sessions',
+      onlineCareAssessments: 'Intake Assessments',
+      onlineCarePlans: 'Due Nutrition Plans',
+      clinicCare: 'Clinic Care',
+      clinicCareSessions: 'Clinic Consultations',
+      clinicCareAssessments: 'Clinic Assessments',
+      clinicCarePlans: 'Clinic Nutrition Plans',
+      vitalsHub: 'Vitals & Measurements',
+      notifications: 'Notifications & Alerts',
+      notificationsInbox: 'Notification Inbox',
+      notificationsBroadcast: 'Broadcast Studio',
+      notificationsSent: 'Sent History',
+      notificationsPreferences: 'Channels & Preferences',
+      communications: 'Campaigns & Messaging',
+      commsChat: 'Live Chat',
+      commsCampaigns: 'Broadcast Campaigns',
+      commsLogs: 'Delivery Logs',
+      commsProviders: 'Gateways & Providers',
+      workflows: 'Workflows & Automation',
+      referrals: 'Referrals & Routing',
+      referralsOutbound: 'Outbound Referrals',
+      referralsInbound: 'Inbound Referral Intake',
+      referralsDirectory: 'Medical Directory',
+      referralsAnalytics: 'Response Time & Metrics',
+      invoices: 'Invoices Ledger',
+      payments: 'Payments Ledger',
+      refunds: 'Refunds & Returns',
+      closeout: 'Shift Closeout',
+      insurance: 'Medical Insurance',
+      accruals: 'Practitioner Accruals',
+      catalogServices: 'Clinical Services',
+      catalogPackages: 'Treatment Packages',
+      catalogPractitioners: 'Practitioner Settings',
+      clinicalDocuments: 'Documents & Plans Vault',
+      settingsFacility: 'Facility & Operations',
+      settingsGeneral: 'Clinic Profile & Info',
+      settingsQueueDisplay: 'Waiting Area Display',
+      settingsBookingPolicies: 'Booking Policies',
+      settingsCurrencies: 'Currencies & Exchange',
+      settingsStaff: 'Staff & Permissions',
+      settingsPrivileges: 'Roles & Privileges Matrix',
+      settingsStaffAccounts: 'Staff Accounts',
+      settingsStaffRoster: 'Staff Roster & Shifts',
+      settingsHolidays: 'Holidays & Time Off',
+      settingsSecurity: 'Security & Integrations',
+      settingsAudit: 'Audit & Security Logs',
+      settingsIntegrations: 'Integrations & Webhooks',
+      settingsSystem: 'System Diagnostics',
+    },
+    badges: {
+      live: 'Live',
+      newBadge: 'New',
+      remote: 'Remote',
+      adminBadge: 'Admin',
+    },
+    routes: {
+      appointments: 'Live Reception Desk',
+      queue: 'Live Patient Queue',
+      patients: 'Patients & Subscribers',
+      financial: 'Revenue & Treasury Hub',
+      notifications: 'Notifications & Alerts',
+      communications: 'Communications Hub',
+      catalog: 'Services & Packages Catalog',
+      documents: 'Clinical Plans Vault',
+      staff: 'Staff & Privileges',
+      security: 'Security & System',
+      settings: 'Facility & Settings',
+      ops: 'Operations & Server Status',
+      dashboard: 'Dashboard & Metrics',
+    },
+    topBar: {
+      connectedServer: 'Server Connected',
+      patientPortalLink: 'Patient Portal',
+      shiftHoursPrefix: 'Shift:',
+      commandPaletteTrigger: 'Quick Search...',
+      commandPalettePlaceholder: 'Search by name, phone, email, or PAT-XXXXX...',
+      commandPaletteTitle: 'Quick Patient Search (Ctrl+K)',
+      commandPaletteEmpty: 'No patients found matching this search.',
+      commandPaletteLoading: 'Loading patient registry...',
+      languageToggleAria: 'Change Language',
+      languageArabic: 'العربية',
+      languageEnglish: 'English',
+      branchPrefix: 'Branch:',
+      minutesShort: 'mins',
+      visitShort: 'visit',
+      logout: 'Sign Out',
+    },
+    drawer: {
+      activeUserPrefix: 'Current User:',
+      openMenuAria: 'Open main navigation',
+      closeMenuAria: 'Close menu',
+      consoleTagline: 'Nutrishift Clinic Console',
+      adminConsoleBadge: 'Admin Console',
+      brandName: 'NutriShift',
     },
   },
 };
