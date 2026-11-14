@@ -1,0 +1,72 @@
+-- Migration 034: Durable Assessment Dispatch & Clinical Ledger Tables (Feature 057)
+
+CREATE TABLE IF NOT EXISTS appointment_assessment_dispatches (
+  id CHAR(36) PRIMARY KEY,
+  appointment_id VARCHAR(140) NOT NULL UNIQUE,
+  patient_id VARCHAR(140) NOT NULL,
+  patient_name VARCHAR(255) NOT NULL,
+  patient_phone VARCHAR(64) NULL,
+  patient_email VARCHAR(255) NULL,
+  form_id VARCHAR(64) NOT NULL,
+  assessment_url TEXT NOT NULL,
+  primary_channel ENUM('whatsapp', 'email') NOT NULL DEFAULT 'whatsapp',
+  dispatch_status ENUM(
+    'pending',
+    'sent',
+    'partial',
+    'skipped_no_provider',
+    'failed'
+  ) NOT NULL DEFAULT 'pending',
+  channel_results_json JSON NOT NULL,
+  provider_message_id VARCHAR(140) NULL,
+  attempt_count INT NOT NULL DEFAULT 0,
+  last_error TEXT NULL,
+  submitted_assessment_id CHAR(36) NULL,
+  last_dispatched_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_dispatch_patient (patient_id, created_at),
+  INDEX idx_dispatch_status (dispatch_status, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS patient_assessments (
+  id CHAR(36) PRIMARY KEY,
+  external_submission_id VARCHAR(140) NOT NULL UNIQUE,
+  form_id VARCHAR(64) NOT NULL,
+  appointment_id VARCHAR(140) NULL,
+  dispatch_id CHAR(36) NULL,
+  patient_id VARCHAR(140) NULL,
+  patient_name_submitted VARCHAR(255) NULL,
+  patient_phone_submitted VARCHAR(64) NULL,
+  patient_email_submitted VARCHAR(255) NULL,
+  status ENUM(
+    'Submitted',
+    'In_Review',
+    'Approved',
+    'Archived',
+    'Conflict'
+  ) NOT NULL DEFAULT 'Submitted',
+  modality ENUM('online-care', 'physical-clinic', 'unassigned') NOT NULL DEFAULT 'unassigned',
+  assessment_type ENUM('intake', 'weekly_checkin', 'monthly_reassessment') NOT NULL DEFAULT 'intake',
+  identity_tier VARCHAR(64) NOT NULL,
+  conflict_reason VARCHAR(128) NULL,
+  warnings_json JSON NOT NULL,
+  vitals_json JSON NOT NULL,
+  clinical_flags_json JSON NOT NULL,
+  sections_json JSON NOT NULL,
+  raw_unmapped_json JSON NOT NULL,
+  sync_status_json JSON NOT NULL,
+  erpnext_assessment_name VARCHAR(140) NULL,
+  erpnext_vitals_name VARCHAR(140) NULL,
+  staff_notes TEXT NULL,
+  reviewed_by VARCHAR(140) NULL,
+  reviewed_at DATETIME NULL,
+  version INT NOT NULL DEFAULT 1,
+  submitted_at DATETIME NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_assessment_queue (status, modality, submitted_at),
+  INDEX idx_assessment_patient (patient_id, submitted_at),
+  INDEX idx_assessment_appointment (appointment_id),
+  INDEX idx_assessment_phone (patient_phone_submitted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

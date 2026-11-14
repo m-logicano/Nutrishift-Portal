@@ -13,9 +13,11 @@ import {
   releaseSlotLeaseAction,
   bookAppointmentAction,
 } from '@/actions/appointments';
-import { getClinicToday } from '@/lib/timezone';
+import { getClinicToday, formatDateDDMMYYYY } from '@/lib/timezone';
 import { formatTime12h } from '@/lib/formatters/time';
+import { DateInput } from '@/components/ui/date-input';
 import { SlotConflictPopover } from '@/components/admin/SlotConflictPopover';
+import { AssessmentLinkActions } from '@/components/assessments/AssessmentLinkActions';
 
 interface AppointmentBookingModalProps {
   isOpen: boolean;
@@ -245,6 +247,18 @@ export function AppointmentBookingModal({
                 <p><strong>التاريخ:</strong> {bookingSuccess.appointmentDate}</p>
                 <p><strong>الوقت:</strong> {bookingSuccess.appointmentTime}</p>
               </div>
+              <div className="pt-2">
+                <AssessmentLinkActions
+                  variant="patient-cta"
+                  theme="dark"
+                  allowWhatsAppDispatch={false}
+                  appointmentId={bookingSuccess.id}
+                  patientId={bookingSuccess.patientId}
+                  patientName={bookingSuccess.patientName}
+                  assessmentUrl={bookingSuccess.assessmentUrl}
+                  dispatchStatus={bookingSuccess.assessmentDispatchStatus}
+                />
+              </div>
               <div>
                 <button
                   onClick={handleClose}
@@ -317,8 +331,7 @@ export function AppointmentBookingModal({
                         <Calendar className="w-3.5 h-3.5 text-[#C59B48]" />
                         <span>اختر يوم الاستشارة</span>
                       </label>
-                      <input
-                        type="date"
+                      <DateInput
                         min={getClinicToday()}
                         value={selectedDate}
                         onChange={e => setSelectedDate(e.target.value)}
@@ -567,7 +580,7 @@ export function AppointmentBookingModal({
                     </div>
                     <div className="flex justify-between border-b border-slate-800 pb-2">
                       <span className="text-slate-400">التاريخ:</span>
-                      <span className="font-semibold text-slate-200">{selectedDate}</span>
+                      <span className="font-semibold text-slate-200">{formatDateDDMMYYYY(selectedDate)}</span>
                     </div>
                     <div className="flex justify-between border-b border-slate-800 pb-2">
                       <span className="text-slate-400">الوقت:</span>

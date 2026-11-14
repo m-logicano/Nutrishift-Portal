@@ -1,5 +1,7 @@
 'use client';
 
+import { AssessmentLinkActions } from '@/components/assessments/AssessmentLinkActions';
+
 import React, { useState, useEffect } from 'react';
 import type { Appointment, Encounter, Slot } from '@/modules/appointments/types';
 import {
@@ -23,6 +25,7 @@ import {
 } from 'lucide-react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { formatTime12h } from '@/lib/formatters/time';
+import { DateInput } from '@/components/ui/date-input';
 
 interface AppointmentsWidgetProps {
   appointments: Appointment[];
@@ -298,7 +301,22 @@ export function AppointmentsWidget({
                   </div>
                 </div>
 
-                <div className="mt-4 pt-3 border-t border-slate-700/50 flex items-center justify-between">
+                {(apt.status === 'Scheduled' || apt.status === 'Checked In' || apt.status === 'Open') && (
+                  <div className="mt-3">
+                    <AssessmentLinkActions
+                      variant="patient-cta"
+                      theme="dark"
+                      allowWhatsAppDispatch={false}
+                      appointmentId={apt.id}
+                      patientId={apt.patientId}
+                      patientName={apt.patientName}
+                      assessmentUrl={apt.assessmentUrl}
+                      dispatchStatus={apt.assessmentDispatchStatus}
+                    />
+                  </div>
+                )}
+
+                <div className="mt-4 pt-3 border-t border-slate-700/50 flex flex-wrap items-center justify-between gap-2">
                   {apt.googleMeetLink ? (
                     <a
                       href={apt.googleMeetLink}
@@ -495,8 +513,7 @@ export function AppointmentsWidget({
                   <label className="block text-xs font-medium text-slate-300 mb-1.5">
                     اختر التاريخ الجديد:
                   </label>
-                  <input
-                    type="date"
+                  <DateInput
                     min={new Date().toISOString().split('T')[0]}
                     value={rescheduleDate}
                     onChange={(e) => {

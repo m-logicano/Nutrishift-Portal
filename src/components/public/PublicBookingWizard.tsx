@@ -21,7 +21,8 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
-import { getClinicToday } from '@/lib/timezone';
+import { getClinicToday, formatDateDDMMYYYY } from '@/lib/timezone';
+import { isArabicLocale } from '@/lib/formatters/time';
 import type { ClinicDefaults } from '@/modules/admin/clinic-settings';
 import type { CatalogItem } from '@/modules/catalog/types';
 import { ReceptionSlotGrid } from '@/components/admin/ReceptionSlotGrid';
@@ -33,6 +34,15 @@ import {
   publicBookAppointmentAction,
 } from '@/actions/public-booking';
 import type { PublicBookingSuccess } from '../../../specs/020-public-booking-and-confirmation-toggle/contracts/public-booking.contract';
+import { AssessmentLinkActions } from '@/components/assessments/AssessmentLinkActions';
+import type { DispatchStatus } from '@/modules/assessments/domain/assessment.types';
+
+type PublicBookingSuccessState = PublicBookingSuccess & {
+  patientId?: string;
+  patientPhone?: string;
+  assessmentUrl?: string;
+  assessmentDispatchStatus?: DispatchStatus;
+};
 
 interface Props {
   defaults: ClinicDefaults;
@@ -40,7 +50,7 @@ interface Props {
 }
 
 export function PublicBookingWizard({ defaults, locale = 'ar' }: Props) {
-  const isAr = locale.startsWith('ar');
+  const isAr = isArabicLocale(locale);
   const copy = isAr ? APPOINTMENTS_COPY.ar.publicBooking : APPOINTMENTS_COPY.en.publicBooking;
 
   // Wizard Steps: 1: Doctor, 2: Service, 3: Slot, 4: Details, 5: Success
@@ -69,7 +79,7 @@ export function PublicBookingWizard({ defaults, locale = 'ar' }: Props) {
 
   // Validation & Error States
   const [error, setError] = useState<string | null>(null);
-  const [successData, setSuccessData] = useState<PublicBookingSuccess | null>(null);
+  const [successData, setSuccessData] = useState<PublicBookingSuccessState | null>(null);
 
   // Selected Entities
   const selectedDoctor = activeDoctors.find((d) => d.id === practitionerId) || activeDoctors[0];
@@ -193,7 +203,7 @@ export function PublicBookingWizard({ defaults, locale = 'ar' }: Props) {
 - الاسم: ${successData.patientName}
 - الطبيب: ${successData.practitionerName}
 - الخدمة: ${successData.serviceName}
-- التاريخ: ${successData.appointmentDate}
+- التاريخ: ${formatDateDDMMYYYY(successData.appointmentDate)}
 - الموعد: ${successData.formattedTime12h}
 - رقم التسلسل: #${successData.queueToken}
 - الرمز المرجعي: ${successData.appointmentId}
@@ -251,7 +261,7 @@ export function PublicBookingWizard({ defaults, locale = 'ar' }: Props) {
             <div className="flex justify-between items-center py-1 border-b border-slate-200/60">
               <span className="text-slate-500">{copy.stepSlot}:</span>
               <span className="font-mono font-bold text-emerald-800 text-sm">
-                {successData.appointmentDate} · {successData.formattedTime12h}
+                {formatDateDDMMYYYY(successData.appointmentDate)} · {successData.formattedTime12h}
               </span>
             </div>
             <div className="flex justify-between items-center py-1">
@@ -272,6 +282,18 @@ export function PublicBookingWizard({ defaults, locale = 'ar' }: Props) {
               </span>
             </div>
           </div>
+
+          <AssessmentLinkActions
+            variant="patient-cta"
+            allowWhatsAppDispatch={false}
+            appointmentId={successData.appointmentId}
+            patientId={successData.patientId ?? ''}
+            patientName={successData.patientName}
+            patientPhone={successData.patientPhone}
+            assessmentUrl={successData.assessmentUrl}
+            dispatchStatus={successData.assessmentDispatchStatus}
+            locale={isAr ? 'ar' : 'en'}
+          />
 
           {/* Action Buttons */}
           <div className="space-y-2 pt-2">
@@ -566,7 +588,7 @@ export function PublicBookingWizard({ defaults, locale = 'ar' }: Props) {
                 </div>
                 <div>
                   <span className="text-slate-500 block text-[10px]">الموعد المختار:</span>
-                  <span className="font-bold font-mono text-emerald-900">{selectedDate} · {selectedSlot}</span>
+                  <span className="font-bold font-mono text-emerald-900">{formatDateDDMMYYYY(selectedDate)} · {selectedSlot}</span>
                 </div>
                 <div>
                   <span className="text-slate-500 block text-[10px]">الرسوم المقررة:</span>

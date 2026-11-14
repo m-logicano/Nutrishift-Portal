@@ -3,6 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import { signOut } from 'next-auth/react';
 import { useLocale } from '@/lib/i18n/LocaleContext';
+import type { SupportedLocale } from '@/lib/i18n/types';
+import { formatDateDDMMYYYY } from '@/lib/timezone';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
 import { NutriAuthModal } from '@/components/portal/NutriAuthModal';
@@ -12,6 +14,10 @@ import { AppointmentsWidget } from '@/components/portal/AppointmentsWidget';
 import { AppointmentBookingModal } from '@/components/portal/AppointmentBookingModal';
 import { PatientUploadDocumentModal } from '@/components/portal/PatientUploadDocumentModal';
 import { DocumentPreviewDialog, PreviewableDocument } from '@/components/admin/DocumentPreviewDialog';
+import { AssessmentLinkActions } from '@/components/assessments/AssessmentLinkActions';
+import { assessmentsCopyAr } from '@/copy/assessments.ar';
+import { assessmentsCopyEn } from '@/copy/assessments.en';
+import type { DispatchStatus } from '@/modules/assessments/domain/assessment.types';
 import type { Appointment, Encounter } from '@/modules/appointments/types';
 import type { PublicStoreProduct, PurchasedDigitalProduct } from '@/lib/erpnext/types';
 
@@ -59,6 +65,15 @@ export interface InvoiceRecord {
   status: string;
 }
 
+export interface PendingPortalAssessment {
+  appointmentId: string;
+  patientId: string;
+  patientName?: string;
+  assessmentUrl: string;
+  dispatchStatus?: DispatchStatus;
+  submittedAssessmentId?: string | null;
+}
+
 interface UnifiedPortalAppProps {
   sessionUser?: {
     name?: string | null;
@@ -75,6 +90,7 @@ interface UnifiedPortalAppProps {
   encounters?: Encounter[];
   purchasedProducts?: PurchasedDigitalProduct[];
   storeProducts?: PublicStoreProduct[];
+  pendingAssessment?: PendingPortalAssessment | null;
 }
 
 export function UnifiedPortalApp({
@@ -87,6 +103,7 @@ export function UnifiedPortalApp({
   encounters = [],
   purchasedProducts = [],
   storeProducts: initialStoreProducts,
+  pendingAssessment = null,
 }: UnifiedPortalAppProps) {
   // Internationalization & Context
   const { locale, config, t, setLocale } = useLocale();
@@ -109,11 +126,6 @@ export function UnifiedPortalApp({
   const [previewDoc, setPreviewDoc] = useState<PreviewableDocument | null>(null);
   const [portalAppointments, setPortalAppointments] = useState<Appointment[]>(appointments);
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceRecord | null>(null);
-
-  // Magic Link Form State in Guest Gate
-  const [magicEmail, setMagicEmail] = useState('');
-  const [magicSending, setMagicSending] = useState(false);
-  const [magicSent, setMagicSent] = useState(false);
 
   // Sync hash routing on mount
   useEffect(() => {
@@ -142,7 +154,10 @@ export function UnifiedPortalApp({
 
   // Language change handler delegated to LocaleContext
   const handleLangChange = (lang: string) => {
-    setLocale(lang as any);
+    const validLocales: SupportedLocale[] = ['sa', 'eg', 'ae', 'ar', 'en'];
+    if (validLocales.includes(lang as SupportedLocale)) {
+      setLocale(lang as SupportedLocale);
+    }
   };
 
   // Switch Tab smoothly
@@ -160,50 +175,59 @@ export function UnifiedPortalApp({
     await signOut({ callbackUrl: '/' });
   };
 
-  // Magic link submit
-  const handleMagicLinkSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!magicEmail) return;
-    setMagicSending(true);
-    setTimeout(() => {
-      setMagicSending(false);
-      setMagicSent(true);
-    }, 900);
-  };
-
-  // Derived patient data (real ERPNext or clean preview defaults)
+  // Derived patient data (real ERPNext records only — never fake vitals or identity defaults)
   const isWorkspaceVisible = Boolean(sessionUser || isDemoMode);
-  const patientDisplayName = profile?.patientName || sessionUser?.name || 'Mahmoud Mostafa';
-  const erpCode = profile?.patientId || sessionUser?.patientId || '#NS-9842';
+  const isEn = locale === 'en';
+  const assessmentsCopy = isEn ? assessmentsCopyEn : assessmentsCopyAr;
+  const patientDisplayName = profile?.patientName || sessionUser?.name || (isEn ? 'Valued Patient' : 'عزيزنا المشترك');
+  const erpCode = profile?.patientId || sessionUser?.patientId || '--';
   const bloodGroup = profile?.bloodGroup || 'غير محدد';
   const country = profile?.country || 'Egypt';
   const followUpStatus = profile?.status || 'Active';
 
-  // Latest Vitals Computation
+  // Latest Vitals Computation (strictly from real records; null when empty)
   const latestVital = vitalSigns[0] || null;
   const prevVital = vitalSigns[1] || null;
-  const currentWeight = latestVital?.weight || 155;
+  const hasVitals = vitalSigns.length > 0 && latestVital !== null;
+  const currentWeight = latestVital ? latestVital.weight : null;
   const currentBmi = latestVital?.bmi
     ? latestVital.bmi.toFixed(2)
     : latestVital?.weight && latestVital?.height
     ? (latestVital.weight / Math.pow(latestVital.height / 100, 2)).toFixed(2)
-    : '47.84';
+    : null;
 
-  const upperWaist = latestVital?.upperWaist || 130;
-  const lowerWaist = latestVital?.lowerWaist || 163;
-  const currentWhtr = latestVital?.height
-    ? (upperWaist / latestVital.height).toFixed(2)
-    : '0.91';
+  const upperWaist = latestVital?.upperWaist ?? null;
+  const lowerWaist = latestVital?.lowerWaist ?? null;
+  const currentWhtr =
+    upperWaist !== null && latestVital?.height
+      ? (upperWaist / latestVital.height).toFixed(2)
+      : null;
 
-  let weightDelta = '▲ +25 كجم';
+  let weightDelta: string | null = null;
   if (latestVital && prevVital) {
     const diff = Math.round((latestVital.weight - prevVital.weight) * 10) / 10;
-    if (diff < 0) weightDelta = `▼ ${diff} كجم هذا الشهر`;
-    else if (diff > 0) weightDelta = `▲ +${diff} كجم`;
-    else weightDelta = 'ثبات';
+    if (diff < 0) weightDelta = isEn ? `▼ ${diff} kg` : `▼ ${diff} كجم هذا الشهر`;
+    else if (diff > 0) weightDelta = isEn ? `▲ +${diff} kg` : `▲ +${diff} كجم`;
+    else weightDelta = isEn ? 'Stable' : 'ثبات';
   }
 
-  const isEn = locale === 'en';
+  const upcomingAssessmentApt = portalAppointments.find(
+    (apt) =>
+      (apt.status === 'Scheduled' || apt.status === 'Checked In' || apt.status === 'Open') &&
+      Boolean(apt.assessmentUrl)
+  );
+  const activePendingAssessment: PendingPortalAssessment | null =
+    pendingAssessment ??
+    (upcomingAssessmentApt && upcomingAssessmentApt.assessmentUrl
+      ? {
+          appointmentId: upcomingAssessmentApt.id,
+          patientId: upcomingAssessmentApt.patientId,
+          patientName: upcomingAssessmentApt.patientName,
+          assessmentUrl: upcomingAssessmentApt.assessmentUrl,
+          dispatchStatus: upcomingAssessmentApt.assessmentDispatchStatus,
+          submittedAssessmentId: null,
+        }
+      : null);
 
   // Active Plan details
   const activePlanTitle = profile?.planName || t.packagesTab.activePlanDefaultName;
@@ -303,64 +327,7 @@ export function UnifiedPortalApp({
     },
   ];
 
-  // Fallback Store Products data if no ERPNext products supplied
-  const defaultStoreProducts = [
-    {
-      id: 'ideal-weight-secrets-no-diet',
-      itemCode: 'prod_ideal-weight-secrets-no-diet',
-      title: t.productsTab.guide1Title,
-      sub: t.productsTab.guide1Sub,
-      type: t.productsTab.guide1Type,
-      bestseller: true,
-      prices: {
-        SAR: { current: '15 ر.س', original: '75 ر.س', save: t.productsTab.saveText },
-        EGP: { current: '199 ج.م', original: '1,000 ج.م', save: t.productsTab.saveText },
-        AED: { current: '15 د.إ', original: '75 د.إ', save: t.productsTab.saveText },
-        USD: { current: '$4', original: '$20', save: 'Save 80%' },
-      },
-      officialUrl: 'https://nutri-shift.com/products/ideal-weight-secrets-no-diet',
-      highlights: t.productsTab.guide1Highlights,
-      waText: t.productsTab.guide1WaText,
-    },
-    {
-      id: 'magical-tool-for-controlling-emotional-eating',
-      itemCode: 'prod_magical-tool-for-controlling-emotional-eating',
-      title: t.productsTab.guide3Title,
-      sub: t.productsTab.guide3Sub,
-      type: t.productsTab.guide3Type,
-      bestseller: false,
-      prices: {
-        SAR: { current: '15 ر.س', original: '75 ر.س', save: t.productsTab.saveText },
-        EGP: { current: '199 ج.م', original: '1,000 ج.م', save: t.productsTab.saveText },
-        AED: { current: '15 د.إ', original: '75 د.إ', save: t.productsTab.saveText },
-        USD: { current: '$4', original: '$20', save: 'Save 80%' },
-      },
-      officialUrl: 'https://nutri-shift.com/products/magical-tool-for-controlling-emotional-eating',
-      highlights: t.productsTab.guide3Highlights,
-      waText: t.productsTab.guide3WaText,
-    },
-    {
-      id: 'ideal-weight-without-harsh-diet',
-      itemCode: 'prod_ideal-weight-without-harsh-diet',
-      title: t.productsTab.guide2Title,
-      sub: t.productsTab.guide2Sub,
-      type: t.productsTab.guide2Type,
-      bestseller: false,
-      prices: {
-        SAR: { current: '15 ر.س', original: '75 ر.س', save: t.productsTab.saveText },
-        EGP: { current: '199 ج.م', original: '1,000 ج.م', save: t.productsTab.saveText },
-        AED: { current: '15 د.إ', original: '75 د.إ', save: t.productsTab.saveText },
-        USD: { current: '$4', original: '$20', save: 'Save 80%' },
-      },
-      officialUrl: 'https://nutri-shift.com/products/ideal-weight-without-harsh-diet',
-      highlights: t.productsTab.guide2Highlights,
-      waText: t.productsTab.guide2WaText,
-    },
-  ];
-
-  const storeProducts = (initialStoreProducts && initialStoreProducts.length > 0)
-    ? initialStoreProducts
-    : defaultStoreProducts;
+  const storeProducts = initialStoreProducts || [];
 
   return (
     <>
@@ -425,37 +392,6 @@ export function UnifiedPortalApp({
                   </span>
                 </button>
               </div>
-
-              <div className="ns-auth-divider" style={{ margin: '12px 0' }}>
-                <span data-ns-i18n="or_send_magic_link">
-                  {t.authGate.dividerOrMagicLink}
-                </span>
-              </div>
-
-              <form onSubmit={handleMagicLinkSubmit} className="gh-portal-magic-form" id="portal-magic-form">
-                <div className="gh-portal-form-row">
-                  <input
-                    type="email"
-                    placeholder={t.authGate.emailPlaceholder}
-                    data-ns-i18n="email_placeholder"
-                    required
-                    autoComplete="email"
-                    value={magicEmail}
-                    onChange={(e) => setMagicEmail(e.target.value)}
-                    className="gh-portal-input"
-                  />
-                  <button type="submit" className="gh-portal-btn-submit" disabled={magicSending}>
-                    <span className="btn-text" data-ns-i18n="btn_magic_link">
-                      {magicSending ? t.authGate.sendingText : t.authGate.sendLinkBtn}
-                    </span>
-                  </button>
-                </div>
-                {magicSent && (
-                  <div className="gh-portal-feedback-msg message-success" data-ns-i18n="msg_magic_success" style={{ display: 'block' }}>
-                    {t.authGate.magicSuccessMsg}
-                  </div>
-                )}
-              </form>
 
               <div className="gh-portal-gate-links">
                 <span data-ns-i18n="no_account_yet">{t.authGate.noAccount}</span>
@@ -650,46 +586,91 @@ export function UnifiedPortalApp({
                   </div>
 
                   <div className="hero-stats-side">
-                    <div className="stat-mini-card">
-                      <div className="stat-header" data-ns-i18n="stat_last_weight">{t.hubTab.statLastWeight}</div>
-                      <div className="stat-row-inline">
-                        <div className="stat-number">
-                          <span id="erp-latest-weight">{currentWeight}</span>{' '}
-                          <span className="stat-unit" data-ns-i18n="stat_kg">{t.hubTab.statKg}</span>
+                    {hasVitals ? (
+                      <>
+                        <div className="stat-mini-card">
+                          <div className="stat-header" data-ns-i18n="stat_last_weight">{t.hubTab.statLastWeight}</div>
+                          <div className="stat-row-inline">
+                            <div className="stat-number">
+                              <span id="erp-latest-weight">{currentWeight}</span>{' '}
+                              <span className="stat-unit" data-ns-i18n="stat_kg">{t.hubTab.statKg}</span>
+                            </div>
+                            {weightDelta && (
+                              <div className="stat-delta" id="erp-weight-delta">
+                                <span className="neutral" style={{ color: '#ca8a04', fontWeight: 700 }}>{weightDelta}</span>
+                              </div>
+                            )}
+                          </div>
                         </div>
-                        <div className="stat-delta" id="erp-weight-delta">
-                          <span className="neutral" style={{ color: '#ca8a04', fontWeight: 700 }}>{weightDelta}</span>
-                        </div>
-                      </div>
-                    </div>
 
-                    <div className="stat-mini-card">
-                      <div className="stat-header">{t.hubTab.statBmi}</div>
-                      <div className="stat-row-inline">
-                        <div className="stat-number">
-                          <span id="erp-latest-bmi">{currentBmi}</span>
+                        <div className="stat-mini-card">
+                          <div className="stat-header">{t.hubTab.statBmi}</div>
+                          <div className="stat-row-inline">
+                            <div className="stat-number">
+                              <span id="erp-latest-bmi">{currentBmi ?? '--'}</span>
+                            </div>
+                            {currentBmi !== null && Number(currentBmi) >= 30 && (
+                              <div className="stat-delta">
+                                <span
+                                  id="erp-latest-bmi-badge"
+                                  style={{
+                                    padding: '4px 10px',
+                                    borderRadius: '8px',
+                                    fontWeight: 800,
+                                    fontSize: '13.5px',
+                                    background: 'rgb(254, 226, 226)',
+                                    color: 'rgb(153, 27, 27)',
+                                    border: '1.5px solid rgb(248, 113, 113)',
+                                    boxShadow: 'rgba(220, 38, 38, 0.15) 0px 2px 6px',
+                                  }}
+                                >
+                                  <span className="bmi-danger-icon" style={{ marginLeft: '4px' }}>🚨</span> {t.hubTab.statBmiDanger}
+                                </span>
+                              </div>
+                            )}
+                          </div>
                         </div>
-                        <div className="stat-delta">
-                          <span
-                            id="erp-latest-bmi-badge"
-                            style={{
-                              padding: '4px 10px',
-                              borderRadius: '8px',
-                              fontWeight: 800,
-                              fontSize: '13.5px',
-                              background: 'rgb(254, 226, 226)',
-                              color: 'rgb(153, 27, 27)',
-                              border: '1.5px solid rgb(248, 113, 113)',
-                              boxShadow: 'rgba(220, 38, 38, 0.15) 0px 2px 6px',
-                            }}
-                          >
-                            <span className="bmi-danger-icon" style={{ marginLeft: '4px' }}>🚨</span> {t.hubTab.statBmiDanger}
-                          </span>
+                      </>
+                    ) : (
+                      <div className="stat-mini-card" style={{ width: '100%' }}>
+                        <div className="stat-header" style={{ fontWeight: 700, color: '#0f172a' }}>
+                          {assessmentsCopy.portalEmpty.title}
                         </div>
+                        <p style={{ fontSize: '13px', color: '#475569', lineHeight: 1.6, marginTop: '6px' }}>
+                          {assessmentsCopy.portalEmpty.subtitle}
+                        </p>
                       </div>
-                    </div>
+                    )}
                   </div>
                 </div>
+
+                {activePendingAssessment && !activePendingAssessment.submittedAssessmentId && (
+                  <div
+                    style={{
+                      marginBottom: '20px',
+                      padding: '16px 20px',
+                      borderRadius: '14px',
+                      background: '#ECFDF5',
+                      border: '1px solid #A7F3D0',
+                    }}
+                  >
+                    <p style={{ fontSize: '14px', fontWeight: 700, color: '#065F46', marginBottom: '10px' }}>
+                      {assessmentsCopy.portalEmpty.pendingAssessmentCta}
+                    </p>
+                    <AssessmentLinkActions
+                      variant="patient-cta"
+                      theme="light"
+                      allowWhatsAppDispatch={false}
+                      locale={isEn ? 'en' : 'ar'}
+                      appointmentId={activePendingAssessment.appointmentId}
+                      patientId={activePendingAssessment.patientId}
+                      patientName={activePendingAssessment.patientName || patientDisplayName}
+                      assessmentUrl={activePendingAssessment.assessmentUrl}
+                      dispatchStatus={activePendingAssessment.dispatchStatus}
+                      submittedAssessmentId={activePendingAssessment.submittedAssessmentId}
+                    />
+                  </div>
+                )}
 
                 {/* Cards Grid */}
                 <div className="gh-portal-cards-grid">
@@ -704,17 +685,23 @@ export function UnifiedPortalApp({
                       <div className="metric-row">
                         <span className="metric-title">{t.hubTab.metricWaistTitle}</span>
                         <span className="metric-val">
-                          <span id="erp-latest-upper-waist">{upperWaist} سم</span> / <span id="erp-latest-lower-waist">{lowerWaist} سم</span>
+                          <span id="erp-latest-upper-waist">
+                            {upperWaist !== null ? `${upperWaist} ${isEn ? 'cm' : 'سم'}` : '--'}
+                          </span>{' '}
+                          /{' '}
+                          <span id="erp-latest-lower-waist">
+                            {lowerWaist !== null ? `${lowerWaist} ${isEn ? 'cm' : 'سم'}` : '--'}
+                          </span>
                         </span>
                       </div>
                       <div className="metric-row">
                         <span className="metric-title">{t.hubTab.metricWhtrTitle}</span>
-                        <span className="metric-val" id="erp-latest-whtr">{currentWhtr}</span>
+                        <span className="metric-val" id="erp-latest-whtr">{currentWhtr ?? '--'}</span>
                       </div>
                       <div className="metric-row">
                         <span className="metric-title">{t.hubTab.metricMetabolicClassTitle}</span>
                         <span className="metric-val" id="erp-latest-body-mass-class" style={{ fontWeight: 700, color: 'var(--ns-forest)' }}>
-                          {t.hubTab.metricMetabolicClassVal}
+                          {hasVitals ? t.hubTab.metricMetabolicClassVal : '--'}
                         </span>
                       </div>
                     </div>
@@ -1030,7 +1017,7 @@ export function UnifiedPortalApp({
                             return (
                               <tr key={index}>
                                 <td>
-                                  <strong style={{ fontSize: '13.5px', color: '#1e293b' }}>{record.date}</strong>
+                                  <strong style={{ fontSize: '13.5px', color: '#1e293b' }}>{formatDateDDMMYYYY(record.date)}</strong>
                                   {record.time && (
                                     <small style={{ color: '#64748b', fontSize: '11.5px', display: 'block', marginTop: '2px' }}>
                                       {record.time}
@@ -1079,27 +1066,14 @@ export function UnifiedPortalApp({
                           })
                         ) : (
                           <tr>
-                            <td>
-                              <strong style={{ fontSize: '13.5px', color: '#1e293b' }}>2026-10-25</strong>
-                              <small style={{ color: '#64748b', fontSize: '11.5px', display: 'block', marginTop: '2px' }}>23:39:47</small>
+                            <td colSpan={7} style={{ textAlign: 'center', padding: '24px 16px', color: '#64748b' }}>
+                              <strong style={{ display: 'block', fontSize: '14.5px', color: '#1e293b', marginBottom: '4px' }}>
+                                {assessmentsCopy.portalEmpty.title}
+                              </strong>
+                              <span style={{ fontSize: '13px', display: 'block' }}>
+                                {assessmentsCopy.portalEmpty.subtitle}
+                              </span>
                             </td>
-                            <td>
-                              <strong style={{ color: 'var(--ns-forest)', fontSize: '16px', fontWeight: 800 }}>155</strong>
-                            </td>
-                            <td style={{ fontSize: '14.5px', fontWeight: 700, color: '#334155' }}>130</td>
-                            <td style={{ fontSize: '14.5px', fontWeight: 700, color: '#334155' }}>163</td>
-                            <td>
-                              <div className="ns-bmi-badge-wrap">
-                                <span className="ns-bmi-badge" style={{ background: '#FEE2E2', color: '#991B1B', border: '1.5px solid #F87171', boxShadow: '0 2px 6px rgba(220, 38, 38, 0.15)' }}>
-                                  <span className="bmi-danger-icon">🚨</span>
-                                  <strong style={{ fontSize: '14px', fontWeight: 900 }}>47.84</strong>
-                                </span>
-                              </div>
-                            </td>
-                            <td>
-                              <span style={{ display: 'inline-flex', alignItems: 'center', background: '#DCFCE7', color: '#166534', border: '1px solid #86EFAC', fontSize: '12.5px', fontWeight: 800, padding: '3px 10px', borderRadius: '12px' }}>مسجل ✓</span>
-                            </td>
-                            <td style={{ color: '#334155', fontSize: '13.5px', lineHeight: 1.5, fontWeight: 500 }}>-</td>
                           </tr>
                         )}
                       </tbody>
@@ -1145,7 +1119,7 @@ export function UnifiedPortalApp({
                   </div>
                   <div className="plan-banner-actions">
                     <a
-                      href="`https://wa.me/nutrishift?text=${t.contactTab.waContactMsg}`"
+                      href={`https://wa.me/nutrishift?text=${t.contactTab.waContactMsg}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="gh-btn-accent"
@@ -1202,7 +1176,7 @@ export function UnifiedPortalApp({
                             {invoices.map((inv, idx) => (
                               <tr key={idx}>
                                 <td><strong>{inv.id}</strong></td>
-                                <td>{inv.date}</td>
+                                <td>{formatDateDDMMYYYY(inv.date)}</td>
                                 <td>{inv.planName}</td>
                                 <td><strong>{inv.amount}</strong></td>
                                 <td>
@@ -1396,7 +1370,7 @@ export function UnifiedPortalApp({
                             </div>
                             {item.purchaseDate && (
                               <span style={{ fontSize: '8.5px', color: 'var(--ns-text-muted)' }}>
-                                {item.purchaseDate}
+                                {formatDateDDMMYYYY(item.purchaseDate)}
                               </span>
                             )}
                           </div>
@@ -1471,8 +1445,11 @@ export function UnifiedPortalApp({
                     {storeProducts.map((prod) => {
                       const curPrices = (prod.prices && prod.prices[activeCurrency])
                         || (prod.prices && prod.prices.SAR)
-                        || (prod.prices && Object.values(prod.prices)[0])
-                        || { current: '199 ج.م', original: '1,000 ج.م', save: 'وفر 80%' };
+                        || (prod.prices && prod.prices.EGP)
+                        || (prod.prices && Object.values(prod.prices)[0]);
+
+                      if (!curPrices) return null;
+
                       return (
                         <div key={prod.id} className={`store-item-card ${prod.bestseller ? 'featured-guide' : ''}`}>
                           <div className="store-tag-row">
@@ -1482,7 +1459,7 @@ export function UnifiedPortalApp({
                                 <span className="store-bestseller-pill">{t.productsTab.bestsellerBadge}</span>
                               )}
                             </div>
-                            <span className="store-sale-pill">{curPrices.save}</span>
+                            {curPrices.save ? <span className="store-sale-pill">{curPrices.save}</span> : null}
                           </div>
 
                           <h4 className="store-item-title">
@@ -1505,8 +1482,10 @@ export function UnifiedPortalApp({
 
                           <div className="store-price-container">
                             <div className="store-price-current">{curPrices.current}</div>
-                            <div className="store-price-original">{curPrices.original}</div>
-                            <span className="store-discount-save">{curPrices.save}</span>
+                            {curPrices.original && curPrices.original !== curPrices.current ? (
+                              <div className="store-price-original">{curPrices.original}</div>
+                            ) : null}
+                            {curPrices.save ? <span className="store-discount-save">{curPrices.save}</span> : null}
                           </div>
 
                           <div className="store-card-actions">

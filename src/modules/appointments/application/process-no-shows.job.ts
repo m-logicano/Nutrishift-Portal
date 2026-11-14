@@ -6,6 +6,7 @@ import { canMarkNoShow, NO_SHOW_ELIGIBLE_STATUSES } from '../domain/appointment.
 import { APPOINTMENTS_CONFIG } from '@/config/appointments';
 import { logAudit } from '@/lib/audit/logger';
 import { getNotificationQueue, getAppointmentQueue } from '@/lib/queue/client';
+import { getRequiredDefaultTenantId } from '@/config/communications';
 
 const CandidateAppointmentSchema = z.object({
   name: z.string(),
@@ -35,7 +36,8 @@ export interface ProcessNoShowsResult {
  */
 export async function processEndOfDayNoShows(
   targetDate?: string,
-  actor = 'system-cron'
+  actor = 'system-cron',
+  tenantId?: string
 ): Promise<ProcessNoShowsResult> {
   const date = targetDate || getClinicToday();
 
@@ -94,6 +96,7 @@ export async function processEndOfDayNoShows(
       try {
         const notifQueue = getNotificationQueue();
         await notifQueue.add('appointment_no_show', {
+          tenantId: tenantId?.trim() || getRequiredDefaultTenantId(),
           channel: 'email',
           to: appt.patient,
           type: 'appointment_reminder',
@@ -102,6 +105,9 @@ export async function processEndOfDayNoShows(
             serviceName: 'تذكير بالموعد الفائت',
             date: appt.appointment_date,
             startTime: appt.appointment_time.slice(0, 5),
+            bookingSequenceNumber: '—',
+            price: '—',
+            assessmentUrl: '',
           },
         });
       } catch (notifErr) {

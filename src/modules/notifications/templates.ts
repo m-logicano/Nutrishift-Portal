@@ -33,10 +33,22 @@ const TEMPLATES: Record<NotificationType, TemplateEntry> = {
           <p><strong>الخدمة:</strong> {{serviceName}}</p>
           <p><strong>التاريخ:</strong> {{date}}</p>
           <p><strong>الوقت:</strong> {{startTime}}</p>
-          <p><strong>رقمك في قائمة الانتظار:</strong> #{{queueToken}}</p>
+          <p><strong>رقمك في قائمة الانتظار:</strong> #{{bookingSequenceNumber}}</p>
           <p><strong>التكلفة:</strong> {{price}}</p>
         </div>
+        <p>رابط استمارة التقييم الإكلينيكي قبل الجلسة: <a href="{{assessmentUrl}}">{{assessmentUrl}}</a></p>
         <p>يرجى التواجد أو الدخول قبل الموعد بـ 5 دقائق.</p>
+      </div>
+    `,
+  },
+  assessment_invitation: {
+    subjectAr: 'استمارة التقييم الإكلينيكي قبل زيارتك — نيوتري شيفت',
+    subjectEn: 'Pre-Visit Clinical Assessment Form — Nutrishift',
+    bodyTemplate: `
+      <div dir="rtl" style="font-family: Arial, sans-serif; color: #1e293b; line-height: 1.6;">
+        <h2 style="color: #0f172a;">مرحباً {{patientName}}،</h2>
+        <p>لتجهيز ملفك الغذائي والطبي قبل الجلسة، يرجى تعبئة استمارة التقييم الإكلينيكي المخصصة لك من خلال الرابط التالي:</p>
+        <p style="margin: 16px 0;"><a href="{{assessmentUrl}}" style="color: #0f766e; font-weight: bold;">ابدأ التقييم الصحي الآن: {{assessmentUrl}}</a></p>
       </div>
     `,
   },
@@ -98,5 +110,22 @@ export function renderTemplate(
     subject = subject.replace(pattern, value || '');
   }
 
+  // Strip any optional unprovided placeholders so literal {{token}} strings never leak
+  body = body.replace(/\{\{[a-zA-Z0-9_]+\}\}/g, '');
+  subject = subject.replace(/\{\{[a-zA-Z0-9_]+\}\}/g, '');
+
   return { subject, body };
+}
+
+export function renderWhatsAppAssessmentMessage(data: {
+  patientName: string;
+  assessmentUrl: string;
+}): string {
+  const safeName = data.patientName.trim() || 'عزيزي المشترك';
+  return [
+    `مرحباً ${safeName}،`,
+    'لتجهيز خطتك الغذائية بدقة قبل الموعد، يرجى تعبئة استمارة التقييم الإكلينيكي المخصصة لك عبر الرابط التالي:',
+    data.assessmentUrl,
+    'فريق نيوتري شيفت معك دائماً.',
+  ].join('\n');
 }

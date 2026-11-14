@@ -1,0 +1,192 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
+import { ASSESSMENT_CONFIG } from '@/config/assessments';
+import { logAudit } from '@/lib/audit/logger';
+import { requireStaff } from '@/lib/auth/guards';
+import { resolvePatientIdentity } from '@/modules/patients/application/resolve-patient-identity';
+import { ERPNextPatientGateway } from '@/modules/patients/infrastructure/erpnext-patient.gateway';
+import { AssessmentConflictError } from '../domain/assessment.types';
+import { ERPNextAssessmentGateway } from '../infrastructure/erpnext-assessment.gateway';
+import { assessmentDispatchRepository } from '../infrastructure/repositories/assessment-dispatch.repo';
+import { assessmentLedgerRepository } from '../infrastructure/repositories/assessment-ledger.repo';
+import { erpnextAssessmentSyncProjector } from '../infrastructure/sync/erpnext-assessment-sync.projector';
+import type {
+  IAssessmentDispatchRepository,
+  IAssessmentLedgerRepository,
+  IAssessmentSyncProjector,
+} from './ports/assessment.ports';
+
+const ResolveConflictSchema = z.object({
+  assessmentId: z.string().min(1),
+  resolutionAction: z.enum([
+    'link_existing_patient',
+    'create_family_member',
+    'create_new_patient',
+    'correct_phone_and_retry',
+  ]),
+  selectedPatientId: z.string().optional(),
+  targetCustomerName: z.string().optional(),
+  newPatientName: z.string().optional(),
+  familyRole: z.string().optional(),
+  correctedPhone: z.string().optional(),
+  staffNotes: z.string().max(ASSESSMENT_CONFIG.review.maxStaffNotesLength).optional(),
+  expectedVersion: z.number().int().positive().optional(),
+});
+
+export type ResolveConflictInput = z.infer<typeof ResolveConflictSchema>;
+
+export interface ResolveConflictDeps {
+  ledgerRepo?: IAssessmentLedgerRepository;
+  dispatchRepo?: IAssessmentDispatchRepository;
+  syncProjector?: IAssessmentSyncProjector;
+  assessmentGateway?: ERPNextAssessmentGateway;
+  patientGateway?: ERPNextPatientGateway;
+}
+
+export async function resolveAssessmentConflictAction(
+  input: ResolveConflictInput,
+  deps: ResolveConflictDeps = {}
+): Promise<{ success: boolean; message: string; patientId?: string }> {
+  const parsed = ResolveConflictSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, message: parsed.error.issues[0]?.message || 'بيانات غير صالحة' };
+  }
+
+  const staff = await requireStaff('admin', 'dietitian', 'receptionist');
+
+  const {
+    ledgerRepo = assessmentLedgerRepository,
+    dispatchRepo = assessmentDispatchRepository,
+    syncProjector = erpnextAssessmentSyncProjector,
+    assessmentGateway = new ERPNextAssessmentGateway(),
+    patientGateway = new ERPNextPatientGateway(),
+  } = deps;
+
+  const {
+    assessmentId,
+    resolutionAction,
+    selectedPatientId,
+    targetCustomerName,
+    newPatientName,
+    familyRole,
+    correctedPhone,
+    staffNotes,
+    expectedVersion,
+  } = parsed.data;
+
+  try {
+    let resolvedPatientId = selectedPatientId;
+
+    if (resolutionAction === 'create_new_patient' && newPatientName && targetCustomerName) {
+      const patient = await patientGateway.createPatient({
+        first_name: newPatientName.split(' ')[0] || newPatientName,
+        patient_name: newPatientName,
+        customer: targetCustomerName,
+        custom_family_role: 'Primary Account Holder',
+      });
+      resolvedPatientId = patient.name;
+    } else if (resolutionAction === 'create_family_member' && newPatientName && targetCustomerName) {
+      const patient = await patientGateway.createPatient({
+        first_name: newPatientName.split(' ')[0] || newPatientName,
+        patient_name: newPatientName,
+        customer: targetCustomerName,
+        custom_family_role: familyRole || 'Spouse',
+      });
+      resolvedPatientId = patient.name;
+    } else if (resolutionAction === 'correct_phone_and_retry') {
+      if (!correctedPhone || !correctedPhone.trim()) {
+        return { success: false, message: 'يرجى إدخال رقم الهاتف المصحح' };
+      }
+      const retryResult = await resolvePatientIdentity({ phone: correctedPhone }, patientGateway);
+      if (retryResult.resolvedPatient) {
+        resolvedPatientId = retryResult.resolvedPatient.patientId;
+      } else {
+        return {
+          success: false,
+          message: 'لم يتم العثور على مريض مسجل بهذا الرقم بعد التصحيح',
+        };
+      }
+    }
+
+    if (!resolvedPatientId) {
+      return { success: false, message: 'يجب اختيار أو إنشاء مريض لربط التقييم به' };
+    }
+
+    const existing = await ledgerRepo.findById(assessmentId);
+    if (existing) {
+      const updated = await ledgerRepo.transitionStatusWithLock({
+        id: existing.id,
+        expectedVersion: expectedVersion ?? existing.version,
+        nextStatus: 'Submitted',
+        patientId: resolvedPatientId,
+        staffNotes: staffNotes ?? null,
+        reviewedBy: staff.email,
+        conflictReason: null,
+      });
+
+      if (updated.appointmentId) {
+        try {
+          await dispatchRepo.linkSubmission(updated.appointmentId, updated.id);
+        } catch (linkErr) {
+          console.warn('[Resolve Conflict] Failed linking dispatch submission:', linkErr);
+        }
+      }
+
+      const syncState = await syncProjector.syncResolvedAssessment(updated);
+      await ledgerRepo.updateSyncStatus(updated.id, syncState, {
+        erpnextAssessmentName: syncState.erpnext_assessment.remoteId ?? null,
+        erpnextVitalsName: syncState.erpnext_vitals.remoteId ?? null,
+      });
+
+      await logAudit({
+        actor: staff.email,
+        actorRole: staff.staffRole,
+        action: 'RESOLVE_ASSESSMENT_CONFLICT',
+        targetId: existing.id,
+        targetType: 'patient_assessments',
+        metadata: {
+          resolvedPatientId,
+          resolutionAction,
+          staffNotes: staffNotes || null,
+          syncStatus: syncState,
+        },
+      });
+    } else {
+      await assessmentGateway.updateAssessmentStatus(assessmentId, 'Submitted', {
+        patientId: resolvedPatientId,
+        notes: staffNotes,
+      });
+
+      await logAudit({
+        actor: staff.email,
+        actorRole: staff.staffRole,
+        action: 'RESOLVE_ASSESSMENT_CONFLICT',
+        targetId: assessmentId,
+        targetType: 'Patient Assessment',
+        metadata: { resolvedPatientId, resolutionAction, staffNotes: staffNotes || null },
+      });
+    }
+
+    revalidatePath('/admin/online-care/assessments');
+    revalidatePath('/admin/clinic-care/assessments');
+    revalidatePath(`/admin/online-care/assessments/${encodeURIComponent(assessmentId)}`);
+    revalidatePath(`/admin/patients/${encodeURIComponent(resolvedPatientId)}/assessments`);
+
+    return {
+      success: true,
+      message: 'تم حل التعارض وربط التقييم ومزامنة القياسات بنجاح',
+      patientId: resolvedPatientId,
+    };
+  } catch (err) {
+    if (err instanceof AssessmentConflictError) {
+      return {
+        success: false,
+        message: 'تم تحديث هذا التقييم بواسطة موظف آخر. يرجى تحديث الصفحة والمحاولة مرة أخرى.',
+      };
+    }
+    console.error('[Resolve Conflict Action] Error:', err);
+    return { success: false, message: 'حدث خطأ أثناء معالجة التعارض' };
+  }
+}
