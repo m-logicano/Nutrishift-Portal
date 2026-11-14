@@ -1,7 +1,7 @@
 ﻿item_code,item_name,item_group,standard_rate,duration_minutes,is_stock_item,is_sales_item,is_service_item,stock_uom,description
-new_visit,كشف جديد,استشارات عامة,200.0,15,0,1,1,Nos,New patient consultation
-1st_revisit,اعادة كشف ( اول مرة ),استشارات عامة,50.0,5,0,1,1,Nos,First follow-up visit
-2nd_revisit,اعادة كشف ( ثاني مرة ),استشارات عامة,100.0,5,0,1,1,Nos,Second follow-up visit
+new_visit,كشف تغذية,استشارات عامة,200.0,30,0,1,1,Nos,Nutrition initial consultation
+1st_revisit,متابعة تغذية أولى,استشارات عامة,100.0,20,0,1,1,Nos,First nutrition follow-up visit
+2nd_revisit,متابعة تغذية ثانية,استشارات عامة,100.0,20,0,1,1,Nos,Second nutrition follow-up visit
 vip_visit,كشف مميز,استشارات عامة,300.0,15,0,1,1,Nos,VIP premium consultation
 free_visit,كشف مجاني,استشارات عامة,0.0,15,0,1,1,Nos,Free consultation
 cardio_consultation,استشارة قلب,القلب والأوعية الدموية,350.0,30,0,1,1,Nos,Cardiology consultation
