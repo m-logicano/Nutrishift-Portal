@@ -1,14 +1,23 @@
 import type { CommunicationChannel, CommunicationProviderType } from '@/config/communications';
 
-export type FieldType = 'text' | 'password' | 'number' | 'email' | 'url' | 'select' | 'textarea';
+export type FieldType =
+  | 'text'
+  | 'password'
+  | 'number'
+  | 'email'
+  | 'url'
+  | 'select'
+  | 'textarea'
+  | 'boolean';
 
 export interface ProviderField {
-  /** Matches the key in the provider config object */
+  /** Matches the key or dot-path in the provider config object (e.g. 'auth.user') */
   key: string;
   /** Human-readable label (Arabic/English) */
   label: string;
   type: FieldType;
   required: boolean;
+  defaultValue?: string | number | boolean;
   placeholder?: string;
   min?: number;
   max?: number;
@@ -39,6 +48,8 @@ export const PROVIDER_FIELD_SCHEMAS = {
       { key: 'phoneNumberId', label: 'Phone Number ID', type: 'text', required: true, placeholder: '1006092xxxxxxxx' },
       { key: 'wabaId', label: 'WhatsApp Business Account ID (WABA)', type: 'text', required: true, placeholder: '1054321xxxxxxxx' },
       { key: 'accessToken', label: 'Permanent System User Token', type: 'password', required: true },
+      { key: 'appSecret', label: 'Meta App Secret (HMAC Webhook)', type: 'password', required: false },
+      { key: 'verifyToken', label: 'Webhook Verify Token', type: 'password', required: false },
     ],
   },
   twilio_whatsapp: {
@@ -56,7 +67,7 @@ export const PROVIDER_FIELD_SCHEMAS = {
     fields: [
       { key: 'accountSid', label: 'Account SID (AC...)', type: 'text', required: true, placeholder: 'ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' },
       { key: 'authToken', label: 'Auth Token', type: 'password', required: true },
-      { key: 'fromNumber', label: 'Sender Phone Number / Alphanumeric ID', type: 'text', required: true, placeholder: '+1XXXXXXXXXX or Nutrishift' },
+      { key: 'fromNumber', label: 'Sender Phone Number / Alphanumeric ID', type: 'text', required: true, placeholder: '+2010XXXXXXXX or ClinicName' },
     ],
   },
   resend: {
@@ -64,20 +75,21 @@ export const PROVIDER_FIELD_SCHEMAS = {
     channel: 'email',
     fields: [
       { key: 'apiKey', label: 'Resend API Key (re_...)', type: 'password', required: true, placeholder: 're_123456789' },
-      { key: 'fromEmail', label: 'Sender Email Address', type: 'email', required: true, placeholder: 'billing@nutrishift.com' },
-      { key: 'fromName', label: 'Sender Display Name', type: 'text', required: true, placeholder: 'Nutrishift Clinic' },
+      { key: 'fromEmail', label: 'Sender Email Address', type: 'email', required: true, placeholder: 'no-reply@clinic.example.com' },
+      { key: 'fromName', label: 'Sender Display Name', type: 'text', required: true, placeholder: 'Clinic Portal' },
     ],
   },
   smtp: {
     label: 'Custom SMTP Server',
     channel: 'email',
     fields: [
-      { key: 'host', label: 'SMTP Host', type: 'text', required: true, placeholder: 'smtp.office365.com' },
-      { key: 'port', label: 'Port', type: 'number', required: true, min: 1, max: 65535, placeholder: '587' },
-      { key: 'user', label: 'Username', type: 'text', required: true },
-      { key: 'pass', label: 'Password', type: 'password', required: true },
-      { key: 'fromEmail', label: 'Sender Email Address', type: 'email', required: true },
-      { key: 'fromName', label: 'Sender Display Name', type: 'text', required: true },
+      { key: 'host', label: 'SMTP Host', type: 'text', required: true, placeholder: 'mail.clinic.example.com' },
+      { key: 'port', label: 'Port', type: 'number', required: true, defaultValue: 465, min: 1, max: 65535, placeholder: '465' },
+      { key: 'secure', label: 'Use SMTPS / TLS (Port 465)', type: 'boolean', required: false, defaultValue: true, helpText: 'Enable implicit TLS encryption (standard for port 465)' },
+      { key: 'auth.user', label: 'SMTP Username', type: 'text', required: true, placeholder: 'no-reply@clinic.example.com' },
+      { key: 'auth.pass', label: 'SMTP Password', type: 'password', required: true },
+      { key: 'fromEmail', label: 'Sender Email Address', type: 'email', required: true, placeholder: 'no-reply@clinic.example.com' },
+      { key: 'fromName', label: 'Sender Display Name', type: 'text', required: true, placeholder: 'Clinic Portal' },
     ],
   },
 
@@ -93,13 +105,14 @@ export const PROVIDER_FIELD_SCHEMAS = {
         label: 'رابط المزود (Endpoint URL)',
         type: 'url',
         required: true,
-        placeholder: 'https://api.smsmisr.com/v2/send/ or https://api.unifonic.com/rest/Messages/Send',
+        placeholder: 'https://api.sms-gateway.example.com/v2/send/',
       },
       {
         key: 'httpMethod',
         label: 'طريقة الإرسال (HTTP Method)',
         type: 'select',
         required: true,
+        defaultValue: 'POST_JSON',
         options: [
           { label: 'POST (JSON Payload)', value: 'POST_JSON' },
           { label: 'POST (Form URL-Encoded)', value: 'POST_FORM' },
@@ -140,40 +153,96 @@ export const PROVIDER_FIELD_SCHEMAS = {
       },
     ],
   },
-
-  // Known legacy / secondary types
-  unifonic: {
-    label: 'Unifonic SMS (Direct API)',
-    channel: 'sms',
+  evolution_api: {
+    label: 'Evolution API (Self-Hosted WhatsApp VPS)',
+    channel: 'whatsapp',
     fields: [
-      { key: 'appSid', label: 'Application SID', type: 'text', required: true },
-      { key: 'senderId', label: 'Sender ID (1–11 chars)', type: 'text', required: true, maxLength: 11 },
+      { key: 'baseUrl', label: 'رابط الخادم (Base URL)', type: 'url', required: true, placeholder: 'https://evolution.mdibridge.com' },
+      { key: 'apiKey', label: 'مفتاح الواجهة (API Key)', type: 'password', required: true },
+      { key: 'instanceName', label: 'اسم النسخة (Instance Name)', type: 'text', required: true, placeholder: 'clinic-main' },
+      { key: 'webhookUrl', label: 'رابط الإشعارات (Webhook URL)', type: 'url', required: false, placeholder: 'https://portal.example.com/api/webhooks/communications/evolution_api' },
+      { key: 'webhookSecret', label: 'Webhook Secret (apikey / x-api-key)', type: 'password', required: false },
     ],
   },
-  infobip: {
-    label: 'Infobip SMS (Direct API)',
-    channel: 'sms',
+  chatwoot: {
+    label: 'Chatwoot Omnichannel Suite',
+    channel: 'whatsapp',
     fields: [
-      { key: 'baseUrl', label: 'API Base URL', type: 'url', required: true, placeholder: 'https://XXXXXX.api.infobip.com' },
-      { key: 'apiKey', label: 'API Key', type: 'password', required: true },
-      { key: 'senderId', label: 'Sender ID (1–11 chars)', type: 'text', required: true, maxLength: 11 },
+      { key: 'baseUrl', label: 'رابط خادم Chatwoot', type: 'url', required: true, placeholder: 'https://chatwoot.mdibridge.com' },
+      { key: 'apiAccessToken', label: 'رمز الوصول (API Access Token)', type: 'password', required: true },
+      { key: 'accountId', label: 'رقم الحساب (Account ID)', type: 'number', required: true, placeholder: '1' },
+      { key: 'inboxId', label: 'رقم صندوق الوارد (Inbox ID)', type: 'number', required: false, placeholder: '1' },
+      { key: 'webhookSecret', label: 'Chatwoot Webhook Secret', type: 'password', required: false },
     ],
   },
-  sendgrid: {
-    label: 'SendGrid Email',
-    channel: 'email',
+  telegram_bot: {
+    label: 'Telegram Bot API (رسمي)',
+    channel: 'telegram',
     fields: [
-      { key: 'apiKey', label: 'SendGrid API Key', type: 'password', required: true },
-      { key: 'fromEmail', label: 'Sender Email Address', type: 'email', required: true },
-      { key: 'fromName', label: 'Sender Display Name', type: 'text', required: true },
-    ],
-  },
-  fcm: {
-    label: 'Firebase Cloud Messaging (FCM Push)',
-    channel: 'push',
-    fields: [
-      { key: 'projectId', label: 'Firebase Project ID', type: 'text', required: true },
-      { key: 'serviceAccountJson', label: 'Service Account JSON', type: 'password', required: true },
+      { key: 'botToken', label: 'رمز البوت (Bot Token)', type: 'password', required: true, placeholder: '123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11' },
+      {
+        key: 'parseMode',
+        label: 'نمط التنسيق (Parse Mode)',
+        type: 'select',
+        required: true,
+        defaultValue: 'HTML',
+        options: [
+          { label: 'HTML', value: 'HTML' },
+          { label: 'MarkdownV2', value: 'MarkdownV2' },
+          { label: 'Markdown', value: 'Markdown' },
+        ],
+      },
+      { key: 'secretToken', label: 'Webhook Secret Token', type: 'password', required: false },
     ],
   },
 } satisfies ProviderFieldSchemas;
+
+export function getNestedFieldValue(source: Record<string, unknown>, dotPath: string): unknown {
+  const segments = dotPath.split('.');
+  let current: unknown = source;
+  for (const segment of segments) {
+    if (!current || typeof current !== 'object' || Array.isArray(current)) {
+      return undefined;
+    }
+    current = (current as Record<string, unknown>)[segment];
+  }
+  return current;
+}
+
+export function setNestedFieldValue(
+  source: Record<string, unknown>,
+  dotPath: string,
+  value: unknown
+): Record<string, unknown> {
+  const segments = dotPath.split('.');
+  if (segments.length === 1) {
+    return { ...source, [segments[0]]: value };
+  }
+  const [head, ...rest] = segments;
+  const existingChild = source[head];
+  const childObj =
+    existingChild && typeof existingChild === 'object' && !Array.isArray(existingChild)
+      ? (existingChild as Record<string, unknown>)
+      : {};
+  return {
+    ...source,
+    [head]: setNestedFieldValue(childObj, rest.join('.'), value),
+  };
+}
+
+export function buildInitialProviderConfig(
+  providerType: CommunicationProviderType,
+  initialConfig?: Record<string, unknown> | null
+): Record<string, unknown> {
+  const schema: ProviderFieldSchema = PROVIDER_FIELD_SCHEMAS[providerType];
+  let result: Record<string, unknown> = {};
+  for (const field of schema.fields) {
+    const provided = initialConfig ? getNestedFieldValue(initialConfig, field.key) : undefined;
+    if (provided !== undefined) {
+      result = setNestedFieldValue(result, field.key, provided);
+    } else if (field.defaultValue !== undefined) {
+      result = setNestedFieldValue(result, field.key, field.defaultValue);
+    }
+  }
+  return result;
+}

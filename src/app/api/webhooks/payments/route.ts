@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidateTag } from 'next/cache';
 import { verifyWebhookSignature } from '@/modules/payments/stripe';
-import { recordPayment, updatePatientTier } from '@/modules/billing/service';
+import { recordDigitalCheckoutInvoice, updatePatientTier } from '@/modules/billing/service';
 import { acquireIdempotencyLock } from '@/lib/redis/idempotency';
 import { sendNotification } from '@/modules/notifications/service';
 import Stripe from 'stripe';
@@ -32,29 +32,66 @@ export async function POST(req: NextRequest) {
     switch (event.type) {
       case 'checkout.session.completed': {
         const session = event.data.object as Stripe.Checkout.Session;
-        const patientId = session.metadata?.patient_id;
-        const customerId = session.metadata?.customer_id;
+        const patientId = session.metadata?.patient_id || session.metadata?.customer_id;
+        const customerId =
+          session.metadata?.customer_id ||
+          session.metadata?.patient_id ||
+          (typeof session.customer === 'string' ? session.customer : undefined);
 
         if (patientId && customerId) {
-          const paymentResult = await recordPayment({
+          const rawCategory = session.metadata?.category || session.metadata?.type;
+          const category: 'subscription' | 'digital_product' | 'telehealth' =
+            rawCategory === 'digital_product' || rawCategory === 'product'
+              ? 'digital_product'
+              : rawCategory === 'telehealth' || rawCategory === 'consultation'
+              ? 'telehealth'
+              : 'subscription';
+
+          const planTier = session.metadata?.plan_tier || 'paid';
+          const itemCode =
+            session.metadata?.item_code ||
+            (category === 'digital_product'
+              ? 'DIGITAL-PRODUCT-GUIDE'
+              : category === 'telehealth'
+              ? 'TELEHEALTH-VIDEO-CONSULT'
+              : `SUB-${planTier.toUpperCase()}`);
+
+          const itemName =
+            session.metadata?.item_name ||
+            (category === 'digital_product'
+              ? 'دليل وتطبيقات نيوتري شيفت الرقمية'
+              : category === 'telehealth'
+              ? 'استشارة طبية فيديو عن بعد'
+              : `اشتراك باقة نيوتري شيفت - ${planTier.toUpperCase()}`);
+
+          const checkoutResult = await recordDigitalCheckoutInvoice({
             patientId,
             customerId,
             amount: (session.amount_total || 0) / 100,
             currency: (session.currency || 'USD').toUpperCase(),
-            paymentMethod: 'Credit Card (Stripe)',
+            itemCode,
+            itemName,
+            category,
             gatewayTransactionId: (session.payment_intent as string) || session.id,
             idempotencyKey: `stripe-checkout:${session.id}`,
+            notes: `Stripe Checkout Session ${session.id}`,
           });
 
-          const planTier = session.metadata?.plan_tier || 'paid';
-          await updatePatientTier(patientId, planTier);
+          if (category === 'subscription') {
+            await updatePatientTier(patientId, planTier);
+          }
+
           revalidateTag(`patient-${patientId}`, { expire: 0 });
           revalidateTag('doctype-sales_invoice', { expire: 0 });
+          revalidateTag('doctype-payment_entry', { expire: 0 });
 
           // Non-blocking asynchronous dispatch via BullMQ
           const patientEmail = session.customer_details?.email || session.customer_email;
           if (patientEmail) {
+            const { getRequiredDefaultTenantId } = await import('@/config/communications');
+            const tenantId = session.metadata?.tenant_id?.trim() || getRequiredDefaultTenantId();
             await sendNotification({
+              tenantId,
               channel: 'email',
               type: 'payment_receipt',
               to: patientEmail,
@@ -63,10 +100,15 @@ export async function POST(req: NextRequest) {
                 patientName: session.customer_details?.name || 'مشترك نيوتري شيفت',
                 amount: String((session.amount_total || 0) / 100),
                 currency: (session.currency || 'USD').toUpperCase(),
-                invoiceId: paymentResult.paymentEntryId || session.id,
+                invoiceId: checkoutResult.salesInvoiceId || session.id,
               },
             });
           }
+        } else {
+          console.error(
+            `[Stripe Webhook Error] checkout.session.completed received without required patient/customer metadata for session ${session.id}`,
+            { metadata: session.metadata }
+          );
         }
         break;
       }

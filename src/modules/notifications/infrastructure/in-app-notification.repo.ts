@@ -6,7 +6,8 @@ import {
   formatMariaDbDateTime,
 } from '@/server/db/schema';
 import type { NotificationCategory, NotificationPriority } from '@/config/notifications';
-import { getMariaDbPool } from '@/server/db/pool';
+import { assertMariaDbOrTest, getMariaDbPool } from '@/server/db/pool';
+import { requireTenantId } from '@/lib/db/tenant-guard';
 
 export interface CreateInAppNotificationInput {
   id?: string;
@@ -65,6 +66,7 @@ class InAppNotificationRepository {
   }
 
   async create(input: CreateInAppNotificationInput): Promise<InAppNotificationEntity> {
+    requireTenantId(input.tenantId, 'InAppNotificationRepository.create');
     const id = input.id || crypto.randomUUID();
     const now = formatMariaDbDateTime(new Date());
 
@@ -109,14 +111,19 @@ class InAppNotificationRepository {
         record.created_at,
       ];
       await pool.execute(sql, params);
+      return record;
     }
 
+    assertMariaDbOrTest(pool, 'InAppNotificationRepository');
     this.inMemoryStore.set(id, record);
     return record;
   }
 
   async createBatch(inputs: CreateInAppNotificationInput[]): Promise<InAppNotificationEntity[]> {
     if (inputs.length === 0) return [];
+    for (const input of inputs) {
+      requireTenantId(input.tenantId, 'InAppNotificationRepository.createBatch');
+    }
 
     const now = formatMariaDbDateTime(new Date());
     const records: InAppNotificationEntity[] = inputs.map((input) => {
@@ -171,8 +178,10 @@ class InAppNotificationRepository {
         }
         await pool.execute(sql, flatParams);
       }
+      return records;
     }
 
+    assertMariaDbOrTest(pool, 'InAppNotificationRepository');
     for (const record of records) {
       this.inMemoryStore.set(record.id, record);
     }
@@ -215,7 +224,7 @@ class InAppNotificationRepository {
       return { notifications, unreadCount };
     }
 
-    // In-Memory Fallback
+    assertMariaDbOrTest(pool, 'InAppNotificationRepository');
     let totalUnread = 0;
     const userNotifications: InAppNotificationEntity[] = [];
 
@@ -259,6 +268,7 @@ class InAppNotificationRepository {
       return result.affectedRows > 0;
     }
 
+    assertMariaDbOrTest(pool, 'InAppNotificationRepository');
     const record = this.inMemoryStore.get(id);
     if (!record || record.recipient_user_id !== userId) {
       return false;
@@ -284,6 +294,7 @@ class InAppNotificationRepository {
       return result.affectedRows;
     }
 
+    assertMariaDbOrTest(pool, 'InAppNotificationRepository');
     let count = 0;
     for (const record of this.inMemoryStore.values()) {
       if (record.recipient_user_id === userId && !record.read_at && !record.dismissed_at) {
@@ -308,6 +319,7 @@ class InAppNotificationRepository {
       return result.affectedRows > 0;
     }
 
+    assertMariaDbOrTest(pool, 'InAppNotificationRepository');
     const record = this.inMemoryStore.get(id);
     if (!record || record.recipient_user_id !== userId) {
       return false;

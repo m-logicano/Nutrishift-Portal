@@ -70,41 +70,17 @@ export class CohortFilterService {
       filters.tier = criteria.subscriptionTier;
     }
 
-    try {
-      const result = await listPatients(filters);
+    const result = await listPatients(filters);
 
-      let filtered = result.patients;
-      if (criteria.gender) {
-        filtered = filtered.filter((p) => p.sex === criteria.gender);
-      }
-
-      return {
-        recipients: filtered,
-        total: criteria.gender ? filtered.length : result.total,
-      };
-    } catch {
-      // Fallback for offline/test environments: generate mock sample
-      const mockPatients = [
-        { name: 'PAT-001', patient_name: 'أحمد محمود', mobile: '01012345678', email: 'ahmed@example.com', sex: 'Male', custom_subscription_tier: 'paid' },
-        { name: 'PAT-002', patient_name: 'سارة إبراهيم', mobile: '01123456789', email: 'sara@example.com', sex: 'Female', custom_subscription_tier: 'paid' },
-        { name: 'PAT-003', patient_name: 'كريم عادل', mobile: '01234567890', email: 'karim@example.com', sex: 'Male', custom_subscription_tier: 'free' },
-        { name: 'PAT-004', patient_name: 'منى يوسف', mobile: '01543216789', email: 'mona@example.com', sex: 'Female', custom_subscription_tier: 'free' },
-      ];
-
-      let subset = mockPatients;
-      if (criteria.subscriptionTier || criteria.audienceType === 'active_subscribers') {
-        const targetTier = criteria.subscriptionTier || 'paid';
-        subset = subset.filter((p) => p.custom_subscription_tier === targetTier);
-      }
-      if (criteria.gender) {
-        subset = subset.filter((p) => p.sex === criteria.gender);
-      }
-
-      return {
-        recipients: subset,
-        total: subset.length,
-      };
+    let filtered = result.patients;
+    if (criteria.gender) {
+      filtered = filtered.filter((p) => p.sex === criteria.gender);
     }
+
+    return {
+      recipients: filtered,
+      total: criteria.gender ? filtered.length : result.total,
+    };
   }
 }
 

@@ -16,7 +16,7 @@ const SaveProviderAccountSchema = z.object({
   tenantId: z.string().nullable().optional(),
   branchId: z.string().nullable().optional(),
   userId: z.string().nullable().optional(),
-  channel: z.enum(['email', 'sms', 'whatsapp', 'push']),
+  channel: z.enum(['email', 'sms', 'whatsapp', 'push', 'telegram']),
   providerType: z.string().min(1),
   accountName: z.string().min(1),
   senderIdentity: z.string().min(1),
@@ -105,15 +105,15 @@ export async function getConversationsAction(tenantId: string): Promise<ChatConv
   const conversationsMap = new Map<string, ChatConversationSummary>();
 
   for (const msg of rawList) {
-    if (msg.tenant_id !== tenantId && tenantId !== 'clinic_default') {
+    if (msg.tenant_id !== tenantId) {
       continue;
     }
 
     const key = msg.recipient_id;
     const existing = conversationsMap.get(key);
 
-    const isIncoming = msg.source_module === 'chat' && (Boolean(msg.body) || Boolean(msg.error_message));
-    const previewText = msg.body || msg.error_message || 'رسالة صادرة';
+    const isIncoming = msg.source_module === 'chat' && Boolean(msg.body);
+    const previewText = msg.body || 'رسالة صادرة';
     const messageTime = msg.dispatched_at || msg.created_at;
 
     if (!existing) {
@@ -151,21 +151,23 @@ export async function getConversationThreadAction(
 ): Promise<ChatMessageItem[]> {
   const records = await communicationMessageRepo.findByRecipient(patientId);
 
-  const items: ChatMessageItem[] = records.map((rec) => {
-    const isPatient = rec.source_module === 'chat' && (Boolean(rec.body) || Boolean(rec.error_message));
-    const bodyText = rec.body || rec.error_message || 'رسالة صادرة من العيادة';
+  const items: ChatMessageItem[] = records
+    .filter((rec) => rec.tenant_id === tenantId)
+    .map((rec) => {
+      const isPatient = rec.source_module === 'chat' && Boolean(rec.body);
+      const bodyText = rec.body || 'رسالة صادرة من العيادة';
 
-    return {
-      id: rec.id,
-      conversationId: patientId,
-      sender: isPatient ? 'patient' : 'doctor',
-      channel: rec.channel === 'sms' ? 'sms' : 'whatsapp',
-      text: bodyText,
-      status: rec.status === 'bounced' ? 'failed' : rec.status,
-      timestamp: rec.dispatched_at || rec.created_at,
-      providerMessageId: rec.provider_message_id,
-    };
-  });
+      return {
+        id: rec.id,
+        conversationId: patientId,
+        sender: isPatient ? 'patient' : 'doctor',
+        channel: rec.channel === 'sms' ? 'sms' : 'whatsapp',
+        text: bodyText,
+        status: rec.status === 'bounced' ? 'failed' : rec.status,
+        timestamp: rec.dispatched_at || rec.created_at,
+        providerMessageId: rec.provider_message_id,
+      };
+    });
 
   return items.sort((a, b) => a.timestamp.localeCompare(b.timestamp));
 }
@@ -191,6 +193,6 @@ export async function sendChatMessageAction(rawInput: unknown): Promise<SendChat
     success: true,
     messageId: res.messageId,
     status: res.status,
-    sentAt: res.dispatchedAt.toISOString(),
+    sentAt: (res.dispatchedAt ?? new Date()).toISOString(),
   };
 }

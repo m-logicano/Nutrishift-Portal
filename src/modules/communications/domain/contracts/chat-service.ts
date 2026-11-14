@@ -7,7 +7,7 @@ export interface ChatMessageItem {
   conversationId: string;
   sender: 'patient' | 'doctor' | 'system';
   authorName?: string;
-  channel: 'whatsapp' | 'sms';
+  channel: 'whatsapp' | 'sms' | 'telegram';
   text: string;
   status: 'queued' | 'dispatched' | 'delivered' | 'read' | 'failed';
   timestamp: string; // 'YYYY-MM-DD HH:mm:ss' Cairo time
@@ -21,14 +21,14 @@ export interface ChatConversationSummary {
   lastMessage: string;
   lastMessageTime: string;
   unreadCount: number;
-  channel: 'whatsapp' | 'sms';
+  channel: 'whatsapp' | 'sms' | 'telegram';
 }
 
 export interface SendChatMessageRequest {
   tenantId: string;
   patientId: string;
   destination: string;
-  channel: 'whatsapp' | 'sms';
+  channel: 'whatsapp' | 'sms' | 'telegram';
   text: string;
   authorUserId?: string | null;
 }
@@ -44,10 +44,11 @@ export interface InboundChatMessageEvent {
   type: 'COMMUNICATION_INBOUND_RECEIVED';
   data: {
     id: string;
+    tenantId?: string;
     patientId: string;
     patientName?: string;
     senderPhone: string;
-    channel: 'whatsapp' | 'sms';
+    channel: 'whatsapp' | 'sms' | 'telegram';
     body: string;
     timestamp: string;
   };

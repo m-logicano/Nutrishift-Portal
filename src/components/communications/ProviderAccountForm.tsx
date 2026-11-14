@@ -7,7 +7,10 @@ import {
   updateProviderAccountAction,
 } from '@/actions/communications';
 import {
+  buildInitialProviderConfig,
+  getNestedFieldValue,
   PROVIDER_FIELD_SCHEMAS,
+  setNestedFieldValue,
   type ProviderField,
 } from '@/modules/communications/domain/provider-field-schemas';
 import type { ProviderAccountDTO } from '@/modules/communications/domain/provider-account.types';
@@ -20,6 +23,7 @@ interface ProviderAccountFormProps {
   userId?: string | null;
   branchId?: string | null;
   editingAccount?: ProviderAccountDTO | null;
+  initialConfig?: Record<string, unknown> | null;
   onSaved?: () => void;
 }
 
@@ -29,15 +33,24 @@ const ProviderAccountModalContent: React.FC<Omit<ProviderAccountFormProps, 'isOp
   userId,
   branchId,
   editingAccount,
+  initialConfig,
   onSaved,
 }) => {
-  const [channel, setChannel] = useState<CommunicationChannel>(editingAccount?.channel ?? 'whatsapp');
-  const [providerType, setProviderType] = useState<CommunicationProviderType>(editingAccount?.providerType ?? 'meta_whatsapp');
+  const initialChannel: CommunicationChannel = editingAccount?.channel ?? 'whatsapp';
+  const initialProvider: CommunicationProviderType = editingAccount?.providerType ?? 'meta_whatsapp';
+
+  const [channel, setChannel] = useState<CommunicationChannel>(initialChannel);
+  const [providerType, setProviderType] = useState<CommunicationProviderType>(initialProvider);
   const [accountName, setAccountName] = useState(editingAccount?.accountName ?? '');
   const [senderIdentity, setSenderIdentity] = useState(editingAccount?.senderIdentity ?? '');
   const [isDefault, setIsDefault] = useState(editingAccount?.isDefault ?? true);
   const [priority, setPriority] = useState(editingAccount?.priority ?? 10);
-  const [configValues, setConfigValues] = useState<Record<string, unknown>>({});
+  const [configValues, setConfigValues] = useState<Record<string, unknown>>(() => {
+    if (initialConfig) {
+      return buildInitialProviderConfig(initialProvider, initialConfig);
+    }
+    return editingAccount ? {} : buildInitialProviderConfig(initialProvider);
+  });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +62,12 @@ const ProviderAccountModalContent: React.FC<Omit<ProviderAccountFormProps, 'isOp
   const activeSchema = PROVIDER_FIELD_SCHEMAS[providerType];
 
   const handleFieldChange = (key: string, value: unknown) => {
-    setConfigValues((prev) => ({ ...prev, [key]: value }));
+    setConfigValues((prev) => setNestedFieldValue(prev, key, value));
+  };
+
+  const handleProviderChange = (nextProvider: CommunicationProviderType) => {
+    setProviderType(nextProvider);
+    setConfigValues(editingAccount ? {} : buildInitialProviderConfig(nextProvider));
   };
 
   const handleChannelChange = (newChannel: CommunicationChannel) => {
@@ -59,8 +77,10 @@ const ProviderAccountModalContent: React.FC<Omit<ProviderAccountFormProps, 'isOp
     ).find(([, schema]) => schema.channel === newChannel);
     if (firstProvider) {
       setProviderType(firstProvider[0]);
+      setConfigValues(editingAccount ? {} : buildInitialProviderConfig(firstProvider[0]));
+    } else {
+      setConfigValues({});
     }
-    setConfigValues({});
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -156,7 +176,7 @@ const ProviderAccountModalContent: React.FC<Omit<ProviderAccountFormProps, 'isOp
                   <option value="whatsapp">واتساب (WhatsApp)</option>
                   <option value="sms">رسائل نصية (SMS)</option>
                   <option value="email">بريد إلكتروني (Email)</option>
-                  <option value="push">إشعارات Push (Mobile)</option>
+                  <option value="telegram">تيليجرام (Telegram Bot)</option>
                 </select>
               </div>
 
@@ -164,10 +184,7 @@ const ProviderAccountModalContent: React.FC<Omit<ProviderAccountFormProps, 'isOp
                 <label className="text-xs font-semibold text-muted-foreground block mb-1">مزود الخدمة</label>
                 <select
                   value={providerType}
-                  onChange={(e) => {
-                    setProviderType(e.target.value as CommunicationProviderType);
-                    setConfigValues({});
-                  }}
+                  onChange={(e) => handleProviderChange(e.target.value as CommunicationProviderType)}
                   className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm font-medium"
                 >
                   {availableProviders.map(([typeKey, pSchema]) => (
@@ -210,54 +227,82 @@ const ProviderAccountModalContent: React.FC<Omit<ProviderAccountFormProps, 'isOp
             <div className="space-y-3 pt-3 border-t border-border/60">
               <h4 className="text-xs font-bold text-foreground">بيانات الاعتماد وإعدادات المزود:</h4>
               {activeSchema.fields.map((field: ProviderField) => {
-                const val = (configValues[field.key] as string) ?? '';
+                const rawVal = getNestedFieldValue(configValues, field.key);
+                const val =
+                  rawVal === undefined || rawVal === null
+                    ? ''
+                    : typeof rawVal === 'boolean'
+                      ? rawVal
+                      : String(rawVal);
                 const isFieldRequired = editingAccount ? false : field.required;
 
                 return (
                   <div key={field.key} className="space-y-1">
-                    <label className="text-xs font-semibold text-muted-foreground block">
-                      {field.label} {isFieldRequired && <span className="text-red-500">*</span>}
-                    </label>
-
-                    {field.type === 'textarea' ? (
-                      <textarea
-                        rows={3}
-                        required={isFieldRequired}
-                        value={val}
-                        placeholder={field.placeholder}
-                        onChange={(e) => handleFieldChange(field.key, e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl border border-border bg-background text-xs font-mono"
-                      />
-                    ) : field.type === 'select' ? (
-                      <select
-                        required={isFieldRequired}
-                        value={val || (field.options?.[0]?.value ?? '')}
-                        onChange={(e) => handleFieldChange(field.key, e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm font-medium"
-                      >
-                        {field.options?.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
+                    {field.type === 'boolean' ? (
+                      <label className="flex items-center gap-2 text-xs font-semibold text-muted-foreground cursor-pointer py-1">
+                        <input
+                          type="checkbox"
+                          checked={
+                            typeof rawVal === 'boolean'
+                              ? rawVal
+                              : !editingAccount && Boolean(field.defaultValue)
+                          }
+                          onChange={(e) => handleFieldChange(field.key, e.target.checked)}
+                          className="rounded border-border text-primary focus:ring-primary w-4 h-4"
+                        />
+                        <span>{field.label}</span>
+                      </label>
                     ) : (
-                      <input
-                        type={field.type}
-                        required={isFieldRequired}
-                        value={val}
-                        min={field.min}
-                        max={field.max}
-                        maxLength={field.maxLength}
-                        placeholder={field.placeholder}
-                        onChange={(e) =>
-                          handleFieldChange(
-                            field.key,
-                            field.type === 'number' ? Number(e.target.value) : e.target.value
-                          )
-                        }
-                        className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm font-medium"
-                      />
+                      <>
+                        <label className="text-xs font-semibold text-muted-foreground block">
+                          {field.label} {isFieldRequired && <span className="text-red-500">*</span>}
+                        </label>
+
+                        {field.type === 'textarea' ? (
+                          <textarea
+                            rows={3}
+                            required={isFieldRequired}
+                            value={String(val)}
+                            placeholder={field.placeholder}
+                            onChange={(e) => handleFieldChange(field.key, e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl border border-border bg-background text-xs font-mono"
+                          />
+                        ) : field.type === 'select' ? (
+                          <select
+                            required={isFieldRequired}
+                            value={String(val) || (field.options?.[0]?.value ?? '')}
+                            onChange={(e) => handleFieldChange(field.key, e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm font-medium"
+                          >
+                            {field.options?.map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input
+                            type={field.type}
+                            required={isFieldRequired}
+                            value={String(val)}
+                            min={field.min}
+                            max={field.max}
+                            maxLength={field.maxLength}
+                            placeholder={field.placeholder}
+                            onChange={(e) =>
+                              handleFieldChange(
+                                field.key,
+                                field.type === 'number'
+                                  ? e.target.value === ''
+                                    ? ''
+                                    : Number(e.target.value)
+                                  : e.target.value
+                              )
+                            }
+                            className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm font-medium"
+                          />
+                        )}
+                      </>
                     )}
 
                     {field.helpText && (

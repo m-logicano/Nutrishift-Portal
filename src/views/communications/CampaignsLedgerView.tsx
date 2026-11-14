@@ -7,12 +7,12 @@ import { Badge } from '@/components/ui/badge';
 import type { CommunicationCampaignEntity } from '@/server/db/schema';
 
 interface CampaignsLedgerViewProps {
-  tenantId?: string;
+  tenantId: string;
   initialCampaigns: CommunicationCampaignEntity[];
 }
 
 export const CampaignsLedgerView: React.FC<CampaignsLedgerViewProps> = ({
-  tenantId = 'nutrishift',
+  tenantId,
   initialCampaigns,
 }) => {
   const [campaigns] = useState<CommunicationCampaignEntity[]>(initialCampaigns);

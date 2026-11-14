@@ -4,9 +4,11 @@ import { logAudit } from '@/lib/audit/logger';
 import { revalidateTag } from 'next/cache';
 import { sendNotification } from '@/modules/notifications/service';
 import { getPatientProfile } from '@/lib/erpnext/services';
+import { getRequiredDefaultTenantId } from '@/config/communications';
 import { z } from 'zod';
 
 export interface UpdateDocumentStatusInput {
+  tenantId?: string;
   documentId: string;
   patientId: string;
   status: 'approved' | 'rejected';
@@ -20,7 +22,7 @@ export interface UpdateDocumentStatusInput {
 export async function updateDocumentStatusService(
   input: UpdateDocumentStatusInput
 ): Promise<boolean> {
-  const { documentId, patientId, status, notes, actor } = input;
+  const { documentId, patientId, status, notes, actor, tenantId } = input;
 
   try {
     await erpnext.put(
@@ -52,7 +54,7 @@ export async function updateDocumentStatusService(
     });
 
     if (status === 'approved') {
-      await dispatchDietPlanNotification(patientId);
+      await dispatchDietPlanNotification(patientId, tenantId);
     }
 
     return true;
@@ -62,13 +64,18 @@ export async function updateDocumentStatusService(
   }
 }
 
-async function dispatchDietPlanNotification(patientId: string): Promise<void> {
+async function dispatchDietPlanNotification(
+  patientId: string,
+  explicitTenantId?: string
+): Promise<void> {
   try {
     const patient = await getPatientProfile(patientId);
     const targetEmail = patient?.email;
 
     if (targetEmail) {
+      const tenantId = explicitTenantId?.trim() || getRequiredDefaultTenantId();
       await sendNotification({
+        tenantId,
         channel: 'email',
         type: 'diet_plan_ready',
         to: targetEmail,

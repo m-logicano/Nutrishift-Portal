@@ -9,7 +9,7 @@ import type {
   ChatConversationSummary,
   ChatMessageItem,
   InboundChatMessageEvent,
-} from '../../../specs/017-omnichannel-notifications/contracts/chat-service.contract';
+} from '@/modules/communications/domain/contracts/chat-service';
 
 interface DoctorPatientChatViewProps {
   tenantId: string;

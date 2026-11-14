@@ -12,12 +12,8 @@ export default async function AdminCommunicationLogsPage() {
   const reqHeaders = await headers();
   let tenantId = (staff as unknown as { tenantId?: string })?.tenantId;
   if (!tenantId) {
-    try {
-      const resolved = await tenantResolverService.resolveFromRequest(reqHeaders);
-      tenantId = resolved.tenantId;
-    } catch {
-      tenantId = 'nutrishift';
-    }
+    const resolved = await tenantResolverService.resolveFromRequest(reqHeaders);
+    tenantId = resolved.tenantId;
   }
 
   const logs = await listCommunicationLogsAction(tenantId);

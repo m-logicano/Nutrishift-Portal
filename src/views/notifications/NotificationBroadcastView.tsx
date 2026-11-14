@@ -7,12 +7,12 @@ import { NotificationBroadcastForm } from '@/components/notifications/Notificati
 import { NOTIFICATIONS_COPY_AR } from '@/copy/notifications.ar';
 
 interface NotificationBroadcastViewProps {
-  tenantId?: string;
+  tenantId: string;
   senderUserId?: string;
 }
 
 export const NotificationBroadcastView: React.FC<NotificationBroadcastViewProps> = ({
-  tenantId = 'nutrishift',
+  tenantId,
   senderUserId = 'admin',
 }) => {
   const copy = NOTIFICATIONS_COPY_AR.broadcast;

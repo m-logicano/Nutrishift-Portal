@@ -7,7 +7,8 @@ import {
   CampaignRecipientEntitySchema,
   formatMariaDbDateTime,
 } from '@/server/db/schema';
-import { getMariaDbPool } from '@/server/db/pool';
+import { assertMariaDbOrTest, getMariaDbPool } from '@/server/db/pool';
+import { requireTenantId } from '@/lib/db/tenant-guard';
 
 /**
  * Dual-Driver Campaign Repository.
@@ -53,6 +54,7 @@ class CampaignRepository {
   async createCampaign(
     input: Omit<CommunicationCampaignEntity, 'id' | 'created_at'>
   ): Promise<CommunicationCampaignEntity> {
+    requireTenantId(input.tenant_id, 'CampaignRepository.createCampaign');
     const id = crypto.randomUUID();
     const now = formatMariaDbDateTime(new Date());
 
@@ -86,13 +88,16 @@ class CampaignRepository {
         record.created_at,
       ];
       await pool.execute(sql, params);
+      return record;
     }
 
+    assertMariaDbOrTest(pool, 'CampaignRepository');
     this.campaigns.set(id, record);
     return record;
   }
 
   async listCampaigns(tenantId: string): Promise<CommunicationCampaignEntity[]> {
+    requireTenantId(tenantId, 'CampaignRepository.listCampaigns');
     const pool = getMariaDbPool();
     if (pool) {
       const sql = `
@@ -103,6 +108,7 @@ class CampaignRepository {
       const [rows] = await pool.query<RowDataPacket[]>(sql, [tenantId]);
       return rows.map((r) => this.mapRowToCampaign(r as Record<string, unknown>));
     }
+    assertMariaDbOrTest(pool, 'CampaignRepository');
     return Array.from(this.campaigns.values())
       .filter((c) => c.tenant_id === tenantId)
       .sort((a, b) => b.created_at.localeCompare(a.created_at));
@@ -112,10 +118,14 @@ class CampaignRepository {
     campaignId: string,
     targets: Array<{ recipientId: string; destination: string }>
   ): Promise<number> {
+    if (targets.length === 0) {
+      return 0;
+    }
+
     const pool = getMariaDbPool();
     let count = 0;
 
-    if (pool && targets.length > 0) {
+    if (pool) {
       const connection = await pool.getConnection();
       try {
         await connection.beginTransaction();
@@ -127,18 +137,6 @@ class CampaignRepository {
               id, campaign_id, recipient_id, destination, status, message_id
             ) VALUES (?, ?, ?, ?, 'pending', NULL)`,
             [id, campaignId, t.recipientId, t.destination]
-          );
-
-          this.recipients.set(
-            id,
-            CampaignRecipientEntitySchema.parse({
-              id,
-              campaign_id: campaignId,
-              recipient_id: t.recipientId,
-              destination: t.destination,
-              status: 'pending',
-              message_id: null,
-            })
           );
           count++;
         }
@@ -157,20 +155,22 @@ class CampaignRepository {
       } finally {
         connection.release();
       }
-    } else {
-      for (const t of targets) {
-        const id = crypto.randomUUID();
-        const rec: CampaignRecipientEntity = CampaignRecipientEntitySchema.parse({
-          id,
-          campaign_id: campaignId,
-          recipient_id: t.recipientId,
-          destination: t.destination,
-          status: 'pending',
-          message_id: null,
-        });
-        this.recipients.set(id, rec);
-        count++;
-      }
+      return count;
+    }
+
+    assertMariaDbOrTest(pool, 'CampaignRepository');
+    for (const t of targets) {
+      const id = crypto.randomUUID();
+      const rec: CampaignRecipientEntity = CampaignRecipientEntitySchema.parse({
+        id,
+        campaign_id: campaignId,
+        recipient_id: t.recipientId,
+        destination: t.destination,
+        status: 'pending',
+        message_id: null,
+      });
+      this.recipients.set(id, rec);
+      count++;
     }
 
     const campaign = this.campaigns.get(campaignId);
@@ -193,6 +193,7 @@ class CampaignRepository {
       return null;
     }
 
+    assertMariaDbOrTest(pool, 'CampaignRepository');
     return this.campaigns.get(id) || null;
   }
 
@@ -210,6 +211,7 @@ class CampaignRepository {
       return rows.map((r) => this.mapRowToRecipient(r as Record<string, unknown>));
     }
 
+    assertMariaDbOrTest(pool, 'CampaignRepository');
     const list: CampaignRecipientEntity[] = [];
     for (const r of this.recipients.values()) {
       if (r.campaign_id === campaignId && (!status || r.status === status)) {
@@ -245,8 +247,10 @@ class CampaignRepository {
         id,
       ];
       await pool.execute(sql, params);
+      return;
     }
 
+    assertMariaDbOrTest(pool, 'CampaignRepository');
     const campaign = this.campaigns.get(id);
     if (campaign) {
       campaign.status = status;
@@ -277,8 +281,10 @@ class CampaignRepository {
       `;
       const params = [status, messageId || null, recipientRecordId];
       await pool.execute(sql, params);
+      return;
     }
 
+    assertMariaDbOrTest(pool, 'CampaignRepository');
     const r = this.recipients.get(recipientRecordId);
     if (r) {
       r.status = status;

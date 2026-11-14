@@ -22,10 +22,10 @@ describe('Provider Account Update, Delete & Branch Filtering', () => {
       channel: 'email',
       providerType: 'resend',
       accountName: 'Initial Resend',
-      senderIdentity: 'billing@nutrishift.com',
+      senderIdentity: 'billing@nutri-shift.com',
       unencryptedConfig: {
         apiKey: 're_original_key_123',
-        fromEmail: 'billing@nutrishift.com',
+        fromEmail: 'billing@nutri-shift.com',
         fromName: 'Nutrishift Initial',
       },
       priority: 10,

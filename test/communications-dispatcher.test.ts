@@ -20,8 +20,9 @@ describe('Unified Dispatcher via CommunicationService & notificationPayloadToSen
     process.env.COMMUNICATION_VAULT_KEY = originalEnv;
   });
 
-  it('correctly maps NotificationPayload to SendMessageRequest with default tenant', () => {
+  it('correctly maps NotificationPayload to SendMessageRequest with explicit tenantId and no allowFallback', () => {
     const payload: NotificationPayload = {
+      tenantId: 'clinic_cairo',
       type: 'appointment_reminder',
       channel: 'sms',
       to: '+201012345678',
@@ -36,7 +37,7 @@ describe('Unified Dispatcher via CommunicationService & notificationPayloadToSen
       'Your appointment is at 4:00 PM'
     );
 
-    expect(request.tenantId).toBe('nutrishift');
+    expect(request.tenantId).toBe('clinic_cairo');
     expect(request.sourceModule).toBe('notifications');
     expect(request.correlationId).toBe('app_555');
     expect(request.recipientId).toBe('pat_101');
@@ -45,7 +46,19 @@ describe('Unified Dispatcher via CommunicationService & notificationPayloadToSen
     expect(request.subject).toBe('Appointment Reminder');
     expect(request.body).toBe('Your appointment is at 4:00 PM');
     expect(request.priority).toBe(1);
-    expect(request.allowFallback).toBe(true);
+    expect('allowFallback' in request).toBe(false);
+  });
+
+  it('fails loudly when NotificationPayload omits tenantId', () => {
+    const payload = {
+      type: 'appointment_reminder',
+      channel: 'sms',
+      to: '+201012345678',
+    } as NotificationPayload;
+
+    expect(() =>
+      notificationPayloadToSendRequest(payload, 'Appointment Reminder', 'Missing tenant')
+    ).toThrow();
   });
 
   it('preserves custom tenantId when present in NotificationPayload', () => {
@@ -68,19 +81,20 @@ describe('Unified Dispatcher via CommunicationService & notificationPayloadToSen
       channel: 'email',
       providerType: 'smtp',
       accountName: 'Platform SMTP',
-      senderIdentity: 'notifications@nutrishift.com',
+      senderIdentity: 'no-reply@nutri-shift.com',
       unencryptedConfig: {
-        host: 'smtp.nutrishift.com',
-        port: 587,
+        host: 'mail.nutri-shift.com',
+        port: 465,
         secure: true,
-        auth: { user: 'notif', pass: 'secret' },
-        fromEmail: 'notifications@nutrishift.com',
+        auth: { user: 'no-reply@nutri-shift.com', pass: 'secret' },
+        fromEmail: 'no-reply@nutri-shift.com',
         fromName: 'Nutrishift',
       },
       isDefault: true,
     });
 
     const payload: NotificationPayload = {
+      tenantId: 'clinic_cairo',
       type: 'welcome',
       channel: 'email',
       to: 'newpatient@example.com',

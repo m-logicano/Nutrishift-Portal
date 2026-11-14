@@ -1,9 +1,11 @@
 import 'server-only';
 import { redis } from '@/lib/redis/client';
 import { getNotificationQueue } from '@/lib/queue/client';
+import { getRequiredDefaultTenantId, getRequiredEnvValue } from '@/config/communications';
 import { z } from 'zod';
 
 export const ManualPaymentRequestSchema = z.object({
+  tenantId: z.string().min(1).optional(),
   patientId: z.string(),
   patientName: z.string(),
   email: z.string().email(),
@@ -47,11 +49,13 @@ export async function createManualPaymentRequest(
   // Add to patient's manual payment index
   await redis.sadd(`patient-manual-payments:${parsed.patientId}`, requestId);
 
-  // 2. Notify clinic operations / billing email
-  const adminEmail = process.env.ADMIN_EMAIL || 'billing@nutri-shift.com';
+  // 2. Notify clinic operations / billing email (fail loud if config missing)
+  const adminEmail = getRequiredEnvValue('ADMIN_EMAIL', 'Manual Payment');
+  const tenantId = parsed.tenantId?.trim() || getRequiredDefaultTenantId();
   try {
     const queue = getNotificationQueue();
     await queue.add('admin_manual_payment_alert', {
+      tenantId,
       channel: 'email',
       to: adminEmail,
       type: 'marketing',

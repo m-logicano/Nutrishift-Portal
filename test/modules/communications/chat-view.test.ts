@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import crypto from 'crypto';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import {
   getConversationsAction,
@@ -6,14 +7,38 @@ import {
   sendChatMessageAction,
 } from '@/actions/communications';
 import { communicationMessageRepo } from '@/modules/communications/infrastructure/communication-message.repo';
+import { providerAccountRepo } from '@/modules/communications/infrastructure/provider-account.repo';
 import { communicationService } from '@/modules/communications/application/communication.service';
 import { notificationSseBroker } from '@/modules/notifications/infrastructure/sse-broker';
 import { POST } from '@/app/api/webhooks/communications/[provider]/route';
 
+const TEST_VAULT_KEY = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+
+function signMetaPayload(rawBody: string, secret: string): string {
+  return `sha256=${crypto.createHmac('sha256', secret).update(rawBody, 'utf-8').digest('hex')}`;
+}
+
+function signTwilioParams(url: string, params: Record<string, string>, authToken: string): string {
+  const sortedKeys = Object.keys(params).sort();
+  let data = url;
+  for (const key of sortedKeys) {
+    data += key + params[key];
+  }
+  return crypto.createHmac('sha1', authToken).update(data, 'utf-8').digest('base64');
+}
+
 describe('Two-Way Doctor-Patient Chat UI & Webhook Ingestion (Phase 12 / Priority 3)', () => {
+  const originalVaultKey = process.env.COMMUNICATION_VAULT_KEY;
+
   beforeEach(() => {
     vi.restoreAllMocks();
+    process.env.COMMUNICATION_VAULT_KEY = TEST_VAULT_KEY;
     communicationMessageRepo.clear();
+    providerAccountRepo.clear();
+  });
+
+  afterEach(() => {
+    process.env.COMMUNICATION_VAULT_KEY = originalVaultKey;
   });
 
   describe('getConversationsAction()', () => {
@@ -27,7 +52,8 @@ describe('Two-Way Doctor-Patient Chat UI & Webhook Ingestion (Phase 12 / Priorit
         channel: 'whatsapp',
         providerType: 'meta_whatsapp',
         status: 'delivered',
-        errorMessage: 'مساء الخير دكتور، هل يمكن تغيير موعد الدايت؟',
+        body: 'مساء الخير دكتور، هل يمكن تغيير موعد الدايت؟',
+        errorMessage: null,
         dispatchedAt: '2026-11-05 10:00:00',
       });
 
@@ -53,7 +79,8 @@ describe('Two-Way Doctor-Patient Chat UI & Webhook Ingestion (Phase 12 / Priorit
         channel: 'sms',
         providerType: 'twilio_sms',
         status: 'delivered',
-        errorMessage: 'تم استلام كود الحجز شكراً',
+        body: 'تم استلام كود الحجز شكراً',
+        errorMessage: null,
         dispatchedAt: '2026-11-05 11:30:00',
       });
 
@@ -90,7 +117,7 @@ describe('Two-Way Doctor-Patient Chat UI & Webhook Ingestion (Phase 12 / Priorit
         dispatchedAt: '2026-11-05 08:00:00',
       });
 
-      // 2. Patient reply (incoming text stored in errorMessage)
+      // 2. Patient reply (incoming text stored in body column)
       await communicationMessageRepo.create({
         tenantId: 'clinic_main',
         sourceModule: 'chat',
@@ -99,7 +126,8 @@ describe('Two-Way Doctor-Patient Chat UI & Webhook Ingestion (Phase 12 / Priorit
         channel: 'whatsapp',
         providerType: 'meta_whatsapp',
         status: 'delivered',
-        errorMessage: 'أهلاً دكتور، ما هو بديل الشوفان في وجبة الإفطار؟',
+        body: 'أهلاً دكتور، ما هو بديل الشوفان في وجبة الإفطار؟',
+        errorMessage: null,
         dispatchedAt: '2026-11-05 08:15:00',
       });
 
@@ -170,6 +198,22 @@ describe('Two-Way Doctor-Patient Chat UI & Webhook Ingestion (Phase 12 / Priorit
   describe('Inbound Webhook ➔ SSE Real-time Live Bridge', () => {
     it('ingests Meta WhatsApp incoming patient message, saves audit record, and broadcasts SSE event', async () => {
       const publishSpy = vi.spyOn(notificationSseBroker, 'publish').mockResolvedValue(undefined);
+      const appSecret = 'meta_chat_app_secret_123';
+
+      await providerAccountRepo.saveAccount({
+        tenantId: 'clinic_main',
+        channel: 'whatsapp',
+        providerType: 'meta_whatsapp',
+        accountName: 'Main Clinic Meta WhatsApp',
+        senderIdentity: '201000000001',
+        unencryptedConfig: {
+          phoneNumberId: 'phone_id_main_1',
+          wabaId: 'waba_main_1',
+          accessToken: 'EAAB_test_token_123',
+          appSecret,
+        },
+        isDefault: true,
+      });
 
       const metaWebhookPayload = {
         entry: [
@@ -177,6 +221,10 @@ describe('Two-Way Doctor-Patient Chat UI & Webhook Ingestion (Phase 12 / Priorit
             changes: [
               {
                 value: {
+                  metadata: {
+                    display_phone_number: '201000000001',
+                    phone_number_id: 'phone_id_main_1',
+                  },
                   contacts: [{ profile: { name: 'Sara Mahmoud' }, wa_id: '201055544433' }],
                   messages: [
                     {
@@ -194,10 +242,14 @@ describe('Two-Way Doctor-Patient Chat UI & Webhook Ingestion (Phase 12 / Priorit
         ],
       };
 
+      const rawBody = JSON.stringify(metaWebhookPayload);
       const req = new NextRequest('http://localhost:3000/api/webhooks/communications/meta_whatsapp', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(metaWebhookPayload),
+        headers: {
+          'Content-Type': 'application/json',
+          'x-hub-signature-256': signMetaPayload(rawBody, appSecret),
+        },
+        body: rawBody,
       });
 
       const res = await POST(req, {
@@ -210,7 +262,8 @@ describe('Two-Way Doctor-Patient Chat UI & Webhook Ingestion (Phase 12 / Priorit
       const records = await communicationMessageRepo.findByRecipient('+201055544433');
       expect(records.length).toBe(1);
       expect(records[0].source_module).toBe('chat');
-      expect(records[0].error_message).toBe('السلام عليكم دكتور، وزني نزل 2 كيلو هذا الأسبوع!');
+      expect(records[0].body).toBe('السلام عليكم دكتور، وزني نزل 2 كيلو هذا الأسبوع!');
+      expect(records[0].error_message).toBeNull();
 
       // Verify SSE event was published
       expect(publishSpy).toHaveBeenCalledWith(
@@ -229,15 +282,39 @@ describe('Two-Way Doctor-Patient Chat UI & Webhook Ingestion (Phase 12 / Priorit
 
     it('ingests Twilio SMS/WhatsApp reply and triggers real-time broadcast', async () => {
       const publishSpy = vi.spyOn(notificationSseBroker, 'publish').mockResolvedValue(undefined);
+      const authToken = 'twilio_chat_auth_token_123456';
 
-      const formData = new FormData();
-      formData.set('MessageSid', 'SM_test_twilio_123');
-      formData.set('From', 'whatsapp:+201099988877');
-      formData.set('Body', 'شكراً جزيلاً يا دكتور');
+      await providerAccountRepo.saveAccount({
+        tenantId: 'clinic_main',
+        channel: 'whatsapp',
+        providerType: 'twilio_whatsapp',
+        accountName: 'Main Clinic Twilio WhatsApp',
+        senderIdentity: '+201000000002',
+        unencryptedConfig: {
+          accountSid: 'ACtest_chat_sid_123456',
+          authToken,
+          fromNumber: '+201000000002',
+        },
+        isDefault: true,
+      });
 
-      const req = new NextRequest('http://localhost:3000/api/webhooks/communications/twilio_whatsapp', {
+      const webhookUrl = 'http://localhost:3000/api/webhooks/communications/twilio_whatsapp';
+      const params: Record<string, string> = {
+        MessageSid: 'SM_test_twilio_123',
+        From: 'whatsapp:+201099988877',
+        To: 'whatsapp:+201000000002',
+        Body: 'شكراً جزيلاً يا دكتور',
+      };
+      const formBody = new URLSearchParams(params).toString();
+      const signature = signTwilioParams(webhookUrl, params, authToken);
+
+      const req = new NextRequest(webhookUrl, {
         method: 'POST',
-        body: formData,
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'x-twilio-signature': signature,
+        },
+        body: formBody,
       });
 
       const res = await POST(req, {
@@ -245,6 +322,11 @@ describe('Two-Way Doctor-Patient Chat UI & Webhook Ingestion (Phase 12 / Priorit
       });
 
       expect(res.status).toBe(200);
+
+      const records = await communicationMessageRepo.findByRecipient('+201099988877');
+      expect(records.length).toBe(1);
+      expect(records[0].body).toBe('شكراً جزيلاً يا دكتور');
+      expect(records[0].error_message).toBeNull();
 
       expect(publishSpy).toHaveBeenCalledWith(
         '+201099988877',

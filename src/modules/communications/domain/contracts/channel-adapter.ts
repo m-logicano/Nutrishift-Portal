@@ -4,7 +4,7 @@
  * implements this strict interface.
  */
 
-export type ChannelType = 'in_app' | 'email' | 'sms' | 'whatsapp' | 'push';
+export type ChannelType = 'in_app' | 'email' | 'sms' | 'whatsapp' | 'push' | 'telegram';
 
 export interface MessageAttachmentPayload {
   filename: string;

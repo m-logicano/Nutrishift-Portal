@@ -1,5 +1,6 @@
 import { decryptCredentials } from '@/lib/crypto/vault';
 import { ERPNEXT_CONFIG } from '@/config/erpnext';
+import { getRequiredDefaultTenantId, getRequiredEnvValue } from '@/config/communications';
 import {
   type ITenantRepository,
   type ITenantResolverService,
@@ -35,8 +36,6 @@ export class TenantResolverService implements ITenantResolverService {
       throw new Error(`Tenant Resolution Error: Tenant "${cleanId}" is deactivated.`);
     }
 
-    const defaultUrl = process.env.ERPNEXT_URL?.replace(/\/$/, '') || 'https://erpn.nutri-shift.com';
-
     if (tenant.backendStrategy === 'database_per_tenant') {
       if (!tenant.erpnextSiteUrl) {
         throw new Error(
@@ -61,6 +60,8 @@ export class TenantResolverService implements ITenantResolverService {
         erpnextApiSecret: this.decryptSecret(tenant.erpnextApiSecretEncrypted, tenant.id),
       };
     }
+
+    const defaultUrl = getRequiredEnvValue('ERPNEXT_URL', 'Tenant Resolution Error').replace(/\/$/, '');
 
     // single_db_company strategy
     let apiKey = process.env.ERPNEXT_ADMIN_API_KEY;
@@ -103,8 +104,8 @@ export class TenantResolverService implements ITenantResolverService {
       }
     }
 
-    // 3. Fallback to default platform tenant
-    const defaultTenantId = process.env.DEFAULT_TENANT_ID || 'nutrishift';
+    // 3. Explicit default portal tenant resolved strictly from environment
+    const defaultTenantId = getRequiredDefaultTenantId();
     return this.resolveContext(defaultTenantId);
   }
 }

@@ -1,8 +1,8 @@
 export type Channel = 'email' | 'whatsapp' | 'sms';
 
-export type WhatsAppProvider = 'meta_whatsapp' | 'twilio_whatsapp';
-export type SMSProvider = 'unifonic' | 'twilio_sms';
-export type EmailProvider = 'resend';
+export type WhatsAppProvider = 'meta_whatsapp' | 'twilio_whatsapp' | 'evolution_api' | 'chatwoot';
+export type SMSProvider = 'generic_http_sms' | 'twilio_sms';
+export type EmailProvider = 'resend' | 'smtp';
 
 export interface DispatchMessagePayload {
   channel: Channel;

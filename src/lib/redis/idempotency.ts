@@ -42,3 +42,15 @@ export async function isAlreadyProcessed(key: string): Promise<boolean> {
     return false;
   }
 }
+
+/**
+ * Explicitly releases an idempotency lock when transient processing fails (e.g., 500 error)
+ * so webhook retries can be processed cleanly instead of falsely deduplicated.
+ */
+export async function releaseIdempotencyLock(key: string): Promise<void> {
+  try {
+    await redis.del(`idempotency:${key}`);
+  } catch (err) {
+    console.error('[Redis Idempotency] Failed to release lock:', err);
+  }
+}

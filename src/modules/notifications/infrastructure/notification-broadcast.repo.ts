@@ -5,7 +5,8 @@ import {
   NotificationBroadcastEntitySchema,
   formatMariaDbDateTime,
 } from '@/server/db/schema';
-import { getMariaDbPool } from '@/server/db/pool';
+import { assertMariaDbOrTest, getMariaDbPool } from '@/server/db/pool';
+import { requireTenantId } from '@/lib/db/tenant-guard';
 import type { BroadcastSummaryDTO } from '../domain/broadcast.types';
 
 export interface CreateBroadcastInput {
@@ -54,6 +55,7 @@ export class NotificationBroadcastRepository {
   }
 
   async createBroadcast(input: CreateBroadcastInput): Promise<NotificationBroadcastEntity> {
+    requireTenantId(input.tenantId, 'NotificationBroadcastRepository.createBroadcast');
     const id = input.id || crypto.randomUUID();
     const now = formatMariaDbDateTime(new Date());
 
@@ -93,13 +95,16 @@ export class NotificationBroadcastRepository {
         record.created_at,
       ];
       await pool.execute(sql, params);
+      return record;
     }
 
+    assertMariaDbOrTest(pool, 'NotificationBroadcastRepository');
     this.inMemoryStore.set(id, record);
     return record;
   }
 
   async listBroadcastsWithReadStats(tenantId: string): Promise<BroadcastSummaryDTO[]> {
+    requireTenantId(tenantId, 'NotificationBroadcastRepository.listBroadcastsWithReadStats');
     const pool = getMariaDbPool();
     if (pool) {
       const sql = `
@@ -143,7 +148,7 @@ export class NotificationBroadcastRepository {
       });
     }
 
-    // In-memory fallback
+    assertMariaDbOrTest(pool, 'NotificationBroadcastRepository');
     const list = Array.from(this.inMemoryStore.values()).filter(
       (b) => b.tenant_id === tenantId
     );
@@ -170,6 +175,8 @@ export class NotificationBroadcastRepository {
       if (rows.length === 0) return null;
       return this.mapRowToEntity(rows[0] as Record<string, unknown>);
     }
+
+    assertMariaDbOrTest(pool, 'NotificationBroadcastRepository');
     return this.inMemoryStore.get(id) || null;
   }
 }

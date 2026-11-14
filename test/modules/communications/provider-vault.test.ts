@@ -1,23 +1,27 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { providerAccountRepo } from '@/modules/communications/infrastructure/provider-account.repo';
+import { userAccessRepo } from '@/modules/communications/infrastructure/user-access.repo';
+import { usageTrackingRepo } from '@/modules/communications/infrastructure/usage-tracking.repo';
 import { providerVaultService } from '@/modules/communications/application/provider-vault.service';
+import { userAccessService } from '@/modules/communications/application/user-access.service';
 
 const TEST_VAULT_KEY = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 
-describe('Provider Vault 3-Tier Hierarchical Account Resolution', () => {
+describe('Provider Vault 4-Tier Hierarchical Account Resolution & Fail-Closed RBAC', () => {
   const originalEnv = process.env.COMMUNICATION_VAULT_KEY;
 
   beforeEach(() => {
     process.env.COMMUNICATION_VAULT_KEY = TEST_VAULT_KEY;
     providerAccountRepo.clear();
+    userAccessRepo.clear();
+    usageTrackingRepo.clear();
   });
 
   afterEach(() => {
     process.env.COMMUNICATION_VAULT_KEY = originalEnv;
   });
 
-  it('resolves Doctor BYOK account first when configured (Tier 1)', async () => {
-    // 1. Setup Platform Default
+  it('resolves Doctor BYOK account first when configured (Tier 1) and respects explicit revocation', async () => {
     await providerAccountRepo.saveAccount({
       tenantId: null,
       userId: null,
@@ -34,7 +38,6 @@ describe('Provider Vault 3-Tier Hierarchical Account Resolution', () => {
       priority: 10,
     });
 
-    // 2. Setup Clinic Shared Account
     await providerAccountRepo.saveAccount({
       tenantId: 'clinic_cairo',
       userId: null,
@@ -51,8 +54,7 @@ describe('Provider Vault 3-Tier Hierarchical Account Resolution', () => {
       priority: 5,
     });
 
-    // 3. Setup Doctor BYOK Account
-    await providerAccountRepo.saveAccount({
+    const saraAccount = await providerAccountRepo.saveAccount({
       tenantId: 'clinic_cairo',
       userId: 'doc_sara',
       channel: 'whatsapp',
@@ -68,7 +70,6 @@ describe('Provider Vault 3-Tier Hierarchical Account Resolution', () => {
       priority: 1,
     });
 
-    // Resolve for Dr. Sara
     const resolved = await providerVaultService.resolveAccount<{ phoneNumberId: string }>({
       channel: 'whatsapp',
       tenantId: 'clinic_cairo',
@@ -78,10 +79,21 @@ describe('Provider Vault 3-Tier Hierarchical Account Resolution', () => {
     expect(resolved.tier).toBe('user_byok');
     expect(resolved.senderIdentity).toBe('+201111111111');
     expect(resolved.decryptedConfig.phoneNumberId).toBe('phone_sara_99');
+
+    // Explicit revocation disables even Tier 1 BYOK access fail-closed
+    await userAccessService.grantAccess('clinic_cairo', saraAccount.id, 'doc_sara', 'send');
+    await userAccessService.revokeAccess('clinic_cairo', saraAccount.id, 'doc_sara');
+
+    await expect(
+      providerVaultService.resolveAccount({
+        channel: 'whatsapp',
+        tenantId: 'clinic_cairo',
+        userId: 'doc_sara',
+      })
+    ).rejects.toThrow(/Authorization denials/);
   });
 
-  it('resolves Branch Override account when branchId is provided and doctor has no BYOK (Tier 2)', async () => {
-    // 1. Setup Tenant Default
+  it('resolves Branch Override account for system dispatches and enforces user grants when userId is passed (Tier 2)', async () => {
     await providerAccountRepo.saveAccount({
       tenantId: 'clinic_cairo',
       branchId: null,
@@ -99,8 +111,7 @@ describe('Provider Vault 3-Tier Hierarchical Account Resolution', () => {
       priority: 10,
     });
 
-    // 2. Setup Branch Override for Maadi
-    await providerAccountRepo.saveAccount({
+    const branchAcc = await providerAccountRepo.saveAccount({
       tenantId: 'clinic_cairo',
       branchId: 'branch_maadi',
       userId: null,
@@ -117,21 +128,35 @@ describe('Provider Vault 3-Tier Hierarchical Account Resolution', () => {
       priority: 5,
     });
 
-    // Resolve for branch_maadi with no doctor BYOK
-    const resolved = await providerVaultService.resolveAccount<{ accountSid: string }>({
+    const systemResolved = await providerVaultService.resolveAccount<{ accountSid: string }>({
       channel: 'sms',
       tenantId: 'clinic_cairo',
       branchId: 'branch_maadi',
     });
+    expect(systemResolved.tier).toBe('branch_override');
+    expect(systemResolved.decryptedConfig.accountSid).toBe('ACmaadioverride123');
 
-    expect(resolved.tier).toBe('branch_override');
-    expect(resolved.senderIdentity).toBe('+201000000099');
-    expect(resolved.decryptedConfig.accountSid).toBe('ACmaadioverride123');
+    await expect(
+      providerVaultService.resolveAccount({
+        channel: 'sms',
+        tenantId: 'clinic_cairo',
+        branchId: 'branch_maadi',
+        userId: 'staff_ungranted',
+      })
+    ).rejects.toThrow(/No active access grant/);
+
+    await userAccessService.grantAccess('clinic_cairo', branchAcc.id, 'staff_granted', 'send', 20, 200);
+    const staffResolved = await providerVaultService.resolveAccount<{ accountSid: string }>({
+      channel: 'sms',
+      tenantId: 'clinic_cairo',
+      branchId: 'branch_maadi',
+      userId: 'staff_granted',
+    });
+    expect(staffResolved.tier).toBe('branch_override');
   });
 
-  it('falls back to Clinic Shared account when Doctor has no BYOK key (Tier 3)', async () => {
-    // Setup Clinic Shared Account
-    await providerAccountRepo.saveAccount({
+  it('enforces fail-closed access grants and monthly quotas on Tier 3 Tenant Shared and Tier 4 Platform Default accounts', async () => {
+    const clinicAcc = await providerAccountRepo.saveAccount({
       tenantId: 'clinic_cairo',
       userId: null,
       channel: 'sms',
@@ -147,46 +172,82 @@ describe('Provider Vault 3-Tier Hierarchical Account Resolution', () => {
       priority: 5,
     });
 
-    // Resolve for Dr. Ahmed (who has no BYOK)
-    const resolved = await providerVaultService.resolveAccount<{ accountSid: string }>({
-      channel: 'sms',
-      tenantId: 'clinic_cairo',
-      userId: 'doc_ahmed',
-    });
-
-    expect(resolved.tier).toBe('tenant_shared');
-    expect(resolved.senderIdentity).toBe('+201000000002');
-    expect(resolved.decryptedConfig.accountSid).toBe('ACclinic1234567890');
-  });
-
-  it('falls back to Platform Default when neither Doctor nor Clinic has an account (Tier 4)', async () => {
-    // Setup Platform Default
-    await providerAccountRepo.saveAccount({
+    const platformEmailAcc = await providerAccountRepo.saveAccount({
       tenantId: null,
       userId: null,
       channel: 'email',
-      providerType: 'resend',
-      accountName: 'Nutrishift Platform Resend',
-      senderIdentity: 'notifications@nutrishift.com',
+      providerType: 'smtp',
+      accountName: 'Platform SMTP',
+      senderIdentity: 'no-reply@nutri-shift.com',
       unencryptedConfig: {
-        apiKey: 're_platform_test_key_123',
-        fromEmail: 'notifications@nutrishift.com',
-        fromName: 'Nutrishift Portal',
+        host: 'mail.nutri-shift.com',
+        port: 465,
+        secure: true,
+        auth: { user: 'no-reply@nutri-shift.com', pass: 'secret' },
+        fromEmail: 'no-reply@nutri-shift.com',
+        fromName: 'Nutrishift Mail',
       },
       isDefault: true,
       priority: 10,
     });
 
-    // Resolve for an unknown tenant/user
-    const resolved = await providerVaultService.resolveAccount<{ apiKey: string }>({
+    // Without userId (automated system notification), Tier 4 resolves cleanly
+    const autoEmail = await providerVaultService.resolveAccount<{ host: string }>({
       channel: 'email',
-      tenantId: 'new_unknown_tenant',
-      userId: 'random_user',
+      tenantId: 'new_tenant',
+    });
+    expect(autoEmail.tier).toBe('system_default');
+
+    // Doctor without grant CANNOT dispatch on Tier 3 or Tier 4
+    await expect(
+      providerVaultService.resolveAccount({
+        channel: 'sms',
+        tenantId: 'clinic_cairo',
+        userId: 'doc_ahmed',
+      })
+    ).rejects.toThrow(/No active access grant/);
+
+    await expect(
+      providerVaultService.resolveAccount({
+        channel: 'email',
+        tenantId: 'new_tenant',
+        userId: 'random_user',
+      })
+    ).rejects.toThrow(/No active access grant/);
+
+    // Grant access with monthly_limit = 1 on Tier 3, then exhaust quota
+    await userAccessService.grantAccess('clinic_cairo', clinicAcc.id, 'doc_ahmed', 'send', 10, 1);
+    const permitted = await providerVaultService.resolveAccount({
+      channel: 'sms',
+      tenantId: 'clinic_cairo',
+      userId: 'doc_ahmed',
+    });
+    expect(permitted.tier).toBe('tenant_shared');
+
+    await usageTrackingRepo.recordUsage({
+      tenantId: 'clinic_cairo',
+      providerAccountId: clinicAcc.id,
+      userId: 'doc_ahmed',
+      channelType: 'sms',
+      successful: true,
     });
 
-    expect(resolved.tier).toBe('system_default');
-    expect(resolved.senderIdentity).toBe('notifications@nutrishift.com');
-    expect(resolved.decryptedConfig.apiKey).toBe('re_platform_test_key_123');
+    await expect(
+      providerVaultService.resolveAccount({
+        channel: 'sms',
+        tenantId: 'clinic_cairo',
+        userId: 'doc_ahmed',
+      })
+    ).rejects.toThrow(/MONTHLY_USER_LIMIT_EXCEEDED/);
+
+    // Explicit grant allows Tier 4 resolution for user
+    await userAccessService.grantAccess('new_tenant', platformEmailAcc.id, 'doc_new', 'send');
+    const permittedTier4 = await providerVaultService.resolveAccount({
+      channel: 'email',
+      tenantId: 'new_tenant',
+      userId: 'doc_new',
+    });
+    expect(permittedTier4.tier).toBe('system_default');
   });
 
   it('fails loud when no provider account exists at any tier', async () => {

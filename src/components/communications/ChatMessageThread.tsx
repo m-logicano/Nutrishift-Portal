@@ -5,7 +5,7 @@ import { Send, Check, CheckCheck, AlertCircle, MessageSquare, Smartphone, Clock 
 import type {
   ChatConversationSummary,
   ChatMessageItem,
-} from '../../../specs/017-omnichannel-notifications/contracts/chat-service.contract';
+} from '@/modules/communications/domain/contracts/chat-service';
 
 interface ChatMessageThreadProps {
   conversation: ChatConversationSummary | null;

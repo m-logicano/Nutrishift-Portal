@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { providerAccountRepo } from '@/modules/communications/infrastructure/provider-account.repo';
 import { communicationMessageRepo } from '@/modules/communications/infrastructure/communication-message.repo';
 import { communicationService } from '@/modules/communications/application/communication.service';
+import { campaignRepo } from '@/modules/communications/infrastructure/campaign.repo';
 import { notificationPayloadToSendRequest } from '@/lib/queue/workers';
 import type { NotificationPayload } from '@/modules/notifications/types';
 
@@ -27,13 +28,13 @@ describe('Standalone CommunicationService Integration', () => {
       channel: 'email',
       providerType: 'smtp',
       accountName: 'Cairo Clinic SMTP',
-      senderIdentity: 'billing@nutrishift.com',
+      senderIdentity: 'billing@nutri-shift.com',
       unencryptedConfig: {
-        host: 'smtp.nutrishift.com',
-        port: 587,
+        host: 'mail.nutri-shift.com',
+        port: 465,
         secure: true,
-        auth: { user: 'billing', pass: 'secret' },
-        fromEmail: 'billing@nutrishift.com',
+        auth: { user: 'billing@nutri-shift.com', pass: 'secret' },
+        fromEmail: 'billing@nutri-shift.com',
         fromName: 'Nutrishift Billing',
       },
       isDefault: true,
@@ -113,19 +114,20 @@ describe('Standalone CommunicationService Integration', () => {
       channel: 'email',
       providerType: 'smtp',
       accountName: 'Platform SMTP',
-      senderIdentity: 'no-reply@nutrishift.com',
+      senderIdentity: 'no-reply@nutri-shift.com',
       unencryptedConfig: {
-        host: 'smtp.nutrishift.com',
-        port: 587,
+        host: 'mail.nutri-shift.com',
+        port: 465,
         secure: true,
-        auth: { user: 'user', pass: 'pass' },
-        fromEmail: 'no-reply@nutrishift.com',
+        auth: { user: 'no-reply@nutri-shift.com', pass: 'pass' },
+        fromEmail: 'no-reply@nutri-shift.com',
         fromName: 'Nutrishift',
       },
       isDefault: true,
     });
 
     const payload: NotificationPayload = {
+      tenantId: 'clinic_cairo',
       type: 'appointment_reminder',
       channel: 'email',
       to: 'patient@example.com',
@@ -155,7 +157,7 @@ describe('Standalone CommunicationService Integration', () => {
 
   it('verifies communicationMessageRepo.create writes to body and keeps error_message null on success', async () => {
     const record = await communicationMessageRepo.create({
-      tenantId: 'nutrishift',
+      tenantId: 'clinic_cairo',
       sourceModule: 'marketing',
       recipientId: 'pat_test_999',
       channel: 'sms',
@@ -172,5 +174,34 @@ describe('Standalone CommunicationService Integration', () => {
     expect(fetched).not.toBeNull();
     expect(fetched?.body).toBe('Your nutrition tip for today is ready!');
     expect(fetched?.error_message).toBeNull();
+  });
+
+  it('persists campaign and recipients to campaignRepo when createCampaign is invoked', async () => {
+    campaignRepo.clear();
+
+    const campaignResponse = await communicationService.createCampaign({
+      tenantId: 'clinic_giza',
+      name: 'Spring Health Challenge',
+      channel: 'whatsapp',
+      templateId: 'tpl_spring_health',
+      targetRecipientIds: ['pat_spring_1', 'pat_spring_2'],
+      recipients: [
+        { recipientId: 'pat_spring_1', destination: '+201012345678' },
+        { recipientId: 'pat_spring_2', destination: '+201087654321' },
+      ],
+    });
+
+    expect(campaignResponse.campaignId).toBeDefined();
+    expect(campaignResponse.status).toBe('scheduled');
+    expect(campaignResponse.totalRecipients).toBe(2);
+
+    const persisted = await campaignRepo.getCampaign(campaignResponse.campaignId);
+    expect(persisted).not.toBeNull();
+    expect(persisted?.name).toBe('Spring Health Challenge');
+    expect(persisted?.channel).toBe('whatsapp');
+
+    const recipients = await campaignRepo.getRecipients(campaignResponse.campaignId);
+    expect(recipients.length).toBe(2);
+    expect(recipients[0].destination).toBe('+201012345678');
   });
 });

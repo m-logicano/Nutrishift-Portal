@@ -1,3 +1,5 @@
+import nodemailer from 'nodemailer';
+import { DEFAULT_NOTIFICATION_SUBJECT } from '@/config/communications';
 import type {
   IChannelAdapter,
   ChannelDispatchPayload,
@@ -29,7 +31,7 @@ export class ResendEmailAdapter implements IChannelAdapter<ResendConfig> {
     const requestBody: Record<string, unknown> = {
       from,
       to: [payload.destination],
-      subject: payload.subject || 'Nutrishift Clinic Notification',
+      subject: payload.subject || DEFAULT_NOTIFICATION_SUBJECT,
       html: payload.body,
       reply_to: config.replyTo || undefined,
     };
@@ -89,32 +91,74 @@ export class CustomSmtpAdapter implements IChannelAdapter<SmtpConfig> {
   readonly providerType = 'smtp';
 
   async dispatch(
-    _config: SmtpConfig,
+    config: SmtpConfig,
     payload: ChannelDispatchPayload
   ): Promise<ChannelDispatchResponse> {
-    // Validate attachments if present
-    const attachments = (payload.attachments || []).map((att) => validateAttachment(att, 'email'));
+    const attachments = (payload.attachments || []).map((att) => {
+      const validated = validateAttachment(att, 'email');
+      return {
+        filename: validated.filename,
+        content: Buffer.from(validated.base64, 'base64'),
+        contentType: validated.mimeType,
+      };
+    });
 
-    // In node environment without nodemailer external library, simulate authenticated SMTP dispatch
-    const messageId = `smtp-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+    const transporter = nodemailer.createTransport({
+      host: config.host,
+      port: config.port,
+      secure: config.secure,
+      auth: {
+        user: config.auth.user,
+        pass: config.auth.pass,
+      },
+    });
+
+    const from = `${config.fromName} <${config.fromEmail}>`;
+    const mailOptions = {
+      from,
+      to: payload.destination,
+      subject: payload.subject || DEFAULT_NOTIFICATION_SUBJECT,
+      html: payload.body,
+      attachments: attachments.length > 0 ? attachments : undefined,
+    };
+
+    const info = await transporter.sendMail(mailOptions);
+
     return {
       success: true,
-      providerMessageId: messageId,
+      providerMessageId: info.messageId || `smtp-${Date.now()}`,
       dispatchedAt: new Date(),
-      rawResponse: {
-        destination: payload.destination,
-        status: 'dispatched',
-        attachmentsCount: attachments.length,
-      },
+      rawResponse: info,
     };
   }
 
   async checkHealth(config: SmtpConfig): Promise<ChannelHealthCheckResult> {
-    return {
-      isHealthy: Boolean(config.host && config.port && config.auth.user),
-      latencyMs: 10,
-      message: 'SMTP Configuration Valid',
-    };
+    const start = Date.now();
+    try {
+      const transporter = nodemailer.createTransport({
+        host: config.host,
+        port: config.port,
+        secure: config.secure,
+        auth: {
+          user: config.auth.user,
+          pass: config.auth.pass,
+        },
+      });
+
+      await transporter.verify();
+      const latencyMs = Date.now() - start;
+      return {
+        isHealthy: true,
+        latencyMs,
+        message: 'SMTP connection verified',
+      };
+    } catch (err) {
+      return {
+        isHealthy: false,
+        latencyMs: Date.now() - start,
+        message: (err as Error).message,
+      };
+    }
   }
 }
 

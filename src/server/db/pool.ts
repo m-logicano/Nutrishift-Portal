@@ -65,7 +65,7 @@ export function isMariaDbConfigured(): boolean {
  * Returns null if MariaDB connection credentials are not configured.
  */
 export function getMariaDbPool(): Pool | null {
-  if (globalForDb.mariaDbPool !== undefined) {
+  if (globalForDb.mariaDbPool) {
     return globalForDb.mariaDbPool;
   }
 
@@ -83,6 +83,28 @@ export function getMariaDbPool(): Pool | null {
   }
 
   return globalForDb.mariaDbPool;
+}
+
+/**
+ * Returns true only when executing inside the automated Vitest runner.
+ */
+export function isVitestRuntime(): boolean {
+  return process.env.NODE_ENV === 'test' && process.env.VITEST === 'true';
+}
+
+/**
+ * Enforces fail-loud database persistence outside automated unit tests.
+ * Repositories may only fall back to ephemeral memory inside Vitest.
+ */
+export function assertMariaDbOrTest(pool: mysql.Pool | null, repositoryName: string): void {
+  if (pool) {
+    return;
+  }
+  if (!isVitestRuntime()) {
+    throw new Error(
+      `[Database Error] MariaDB pool unavailable outside test runner (${repositoryName})`
+    );
+  }
 }
 
 /**

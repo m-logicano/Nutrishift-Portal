@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { MessageSquare, Smartphone, Search, User } from 'lucide-react';
-import type { ChatConversationSummary } from '../../../specs/017-omnichannel-notifications/contracts/chat-service.contract';
+import type { ChatConversationSummary } from '@/modules/communications/domain/contracts/chat-service';
 
 interface ChatConversationListProps {
   conversations: ChatConversationSummary[];

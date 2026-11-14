@@ -8,7 +8,8 @@ export const MetaWhatsAppConfigSchema = z.object({
   phoneNumberId: z.string().min(1, 'Phone Number ID is required'),
   wabaId: z.string().min(1, 'WhatsApp Business Account ID is required'),
   accessToken: z.string().min(1, 'Graph API Access Token is required'),
-  webhookVerifyToken: z.string().optional(),
+  appSecret: z.string().min(1).optional(),
+  verifyToken: z.string().min(1).optional(),
   apiVersion: z.string().default('v20.0'),
 });
 export type MetaWhatsAppConfig = z.infer<typeof MetaWhatsAppConfigSchema>;
@@ -39,7 +40,7 @@ export type ResendConfig = z.infer<typeof ResendConfigSchema>;
  */
 export const SmtpConfigSchema = z.object({
   host: z.string().min(1, 'SMTP host is required'),
-  port: z.number().int().min(1).max(65535),
+  port: z.coerce.number().int().min(1).max(65535),
   secure: z.boolean().default(true),
   auth: z.object({
     user: z.string().min(1, 'SMTP username is required'),
@@ -51,26 +52,41 @@ export const SmtpConfigSchema = z.object({
 export type SmtpConfig = z.infer<typeof SmtpConfigSchema>;
 
 /**
- * 5. Infobip SMS Config Schema
+ * 7. Evolution API (Self-Hosted WhatsApp) Config Schema
  */
-export const InfobipSmsConfigSchema = z.object({
-  baseUrl: z.string().url('Valid Infobip API Base URL is required'),
-  apiKey: z.string().min(1, 'Infobip API Key is required'),
-  senderId: z.string().min(1).max(11, 'Sender ID must be 1 to 11 alphanumeric characters'),
+export const EvolutionApiConfigSchema = z.object({
+  baseUrl: z.string().url('Evolution API Base URL must be a valid URL'),
+  apiKey: z.string().min(1, 'Evolution API Global or Instance Key is required'),
+  instanceName: z.string().min(1, 'Instance name is required'),
+  webhookUrl: z.string().url().optional().nullable(),
+  webhookSecret: z.string().min(1).optional(),
 });
-export type InfobipSmsConfig = z.infer<typeof InfobipSmsConfigSchema>;
+export type EvolutionApiConfig = z.infer<typeof EvolutionApiConfigSchema>;
 
 /**
- * 6. Unifonic SMS Config Schema
+ * 8. Chatwoot Omnichannel Config Schema
  */
-export const UnifonicSmsConfigSchema = z.object({
-  appSid: z.string().min(1, 'Unifonic App SID is required'),
-  senderId: z.string().min(1).max(11, 'Sender ID must be 1 to 11 characters'),
+export const ChatwootConfigSchema = z.object({
+  baseUrl: z.string().url('Chatwoot Base URL must be a valid URL'),
+  apiAccessToken: z.string().min(1, 'Chatwoot User or Bot API Access Token is required'),
+  accountId: z.coerce.number().int().positive('Chatwoot Account ID must be a positive integer'),
+  inboxId: z.coerce.number().int().positive().optional().nullable(),
+  webhookSecret: z.string().min(1).optional(),
 });
-export type UnifonicSmsConfig = z.infer<typeof UnifonicSmsConfigSchema>;
+export type ChatwootConfig = z.infer<typeof ChatwootConfigSchema>;
 
 /**
- * Unified Provider Account Representation
+ * 9. Telegram Bot API Config Schema
+ */
+export const TelegramBotConfigSchema = z.object({
+  botToken: z.string().min(1, 'Telegram Bot Token from @BotFather is required'),
+  parseMode: z.enum(['HTML', 'MarkdownV2', 'Markdown']).default('HTML'),
+  secretToken: z.string().min(1).optional(),
+});
+export type TelegramBotConfig = z.infer<typeof TelegramBotConfigSchema>;
+
+/**
+ * 10. Generic HTTP / REST SMS Config Schema
  */
 export const GenericHttpConfigSchema = z.object({
   endpointUrl: z.string().url('A valid URL endpoint is required'),
@@ -119,10 +135,12 @@ export function validateProviderConfig(
       return SmtpConfigSchema.parse(config);
     case 'generic_http_sms':
       return GenericHttpConfigSchema.parse(config);
-    case 'infobip':
-      return InfobipSmsConfigSchema.parse(config);
-    case 'unifonic':
-      return UnifonicSmsConfigSchema.parse(config);
+    case 'evolution_api':
+      return EvolutionApiConfigSchema.parse(config);
+    case 'chatwoot':
+      return ChatwootConfigSchema.parse(config);
+    case 'telegram_bot':
+      return TelegramBotConfigSchema.parse(config);
     default:
       throw new Error(`Unsupported provider config type: "${providerType}"`);
   }

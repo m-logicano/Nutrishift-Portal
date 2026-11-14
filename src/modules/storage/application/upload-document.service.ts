@@ -10,9 +10,11 @@ import { logAudit } from '@/lib/audit/logger';
 import { revalidateTag } from 'next/cache';
 import { sendNotification } from '@/modules/notifications/service';
 import { getPatientProfile } from '@/lib/erpnext/services';
+import { getRequiredDefaultTenantId } from '@/config/communications';
 import { z } from 'zod';
 
 export interface UploadDocumentServiceInput {
+  tenantId?: string;
   fileBuffer: Buffer;
   fileName: string;
   patientId: string;
@@ -131,7 +133,7 @@ export async function uploadDocumentService(
 
   // 8. If approved immediately and is Diet Plan, notify patient
   if (status === 'approved' && category === 'Diet Plan') {
-    await dispatchDietPlanNotification(patientId);
+    await dispatchDietPlanNotification(patientId, input.tenantId);
   }
 
   return {
@@ -158,13 +160,18 @@ export async function uploadDocumentService(
   };
 }
 
-async function dispatchDietPlanNotification(patientId: string): Promise<void> {
+async function dispatchDietPlanNotification(
+  patientId: string,
+  explicitTenantId?: string
+): Promise<void> {
   try {
     const patient = await getPatientProfile(patientId);
     const targetEmail = patient?.email;
 
     if (targetEmail) {
+      const tenantId = explicitTenantId?.trim() || getRequiredDefaultTenantId();
       await sendNotification({
+        tenantId,
         channel: 'email',
         type: 'diet_plan_ready',
         to: targetEmail,

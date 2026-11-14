@@ -25,7 +25,11 @@ export class ProviderHealthService {
     );
 
     const result = await adapter.checkHealth(decryptedConfig);
-    const newStatus = result.isHealthy ? 'healthy' : 'failing';
+    const newStatus = !result.isHealthy
+      ? 'failing'
+      : result.latencyMs && result.latencyMs > 2000
+      ? 'degraded'
+      : 'healthy';
 
     await providerAccountRepo.updateHealthStatus(accountId, newStatus);
     return result;

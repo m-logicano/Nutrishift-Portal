@@ -11,7 +11,8 @@ import {
 } from '@/config/communications';
 import { encryptCredentials } from '@/lib/crypto/vault';
 import { validateProviderConfig, type ProviderAccountDTO } from '../domain/provider-account.types';
-import { getMariaDbPool } from '@/server/db/pool';
+import { assertMariaDbOrTest, getMariaDbPool } from '@/server/db/pool';
+import { requireTenantId } from '@/lib/db/tenant-guard';
 
 export interface CreateProviderAccountInput {
   tenantId?: string | null;
@@ -152,6 +153,7 @@ class ProviderAccountRepository {
       ];
       await pool.execute(sql, params);
     } else {
+      assertMariaDbOrTest(pool, 'ProviderAccountRepository');
       this.inMemoryStore.set(id, record);
     }
 
@@ -214,6 +216,7 @@ class ProviderAccountRepository {
       ];
       await pool.execute(sql, params);
     } else {
+      assertMariaDbOrTest(pool, 'ProviderAccountRepository');
       this.inMemoryStore.set(updatedEntity.id, updatedEntity);
     }
 
@@ -229,6 +232,7 @@ class ProviderAccountRepository {
       const [result] = await pool.execute('DELETE FROM communication_provider_accounts WHERE id = ?', [id]);
       return (result as { affectedRows?: number })?.affectedRows ? true : false;
     }
+    assertMariaDbOrTest(pool, 'ProviderAccountRepository');
     return this.inMemoryStore.delete(id);
   }
 
@@ -269,7 +273,7 @@ class ProviderAccountRepository {
       return rows.map((r) => this.mapRowToEntity(r as Record<string, unknown>));
     }
 
-    // In-memory fallback
+    assertMariaDbOrTest(pool, 'ProviderAccountRepository');
     const results: ProviderAccountEntity[] = [];
     for (const record of this.inMemoryStore.values()) {
       if (record.channel !== channel || !record.is_enabled) {
@@ -318,6 +322,7 @@ class ProviderAccountRepository {
       return null;
     }
 
+    assertMariaDbOrTest(pool, 'ProviderAccountRepository');
     return this.inMemoryStore.get(id) || null;
   }
 
@@ -335,8 +340,10 @@ class ProviderAccountRepository {
          WHERE id = ?`,
         [healthStatus, now, now, id]
       );
+      return;
     }
 
+    assertMariaDbOrTest(pool, 'ProviderAccountRepository');
     const record = this.inMemoryStore.get(id);
     if (record) {
       record.health_status = healthStatus;
@@ -346,6 +353,7 @@ class ProviderAccountRepository {
   }
 
   async listByTenant(tenantId: string): Promise<ProviderAccountDTO[]> {
+    requireTenantId(tenantId, 'ProviderAccountRepository.listByTenant');
     const pool = getMariaDbPool();
     if (pool) {
       const sql = `
@@ -376,6 +384,7 @@ class ProviderAccountRepository {
       });
     }
 
+    assertMariaDbOrTest(pool, 'ProviderAccountRepository');
     const list: ProviderAccountDTO[] = [];
     for (const r of this.inMemoryStore.values()) {
       if (r.tenant_id === tenantId || (!r.tenant_id && !r.user_id)) {
@@ -399,6 +408,64 @@ class ProviderAccountRepository {
       }
     }
     return list;
+  }
+
+  /**
+   * Finds an active account by sender identity (phone number or ID).
+   */
+  async findBySenderIdentity(
+    senderIdentity: string,
+    channel?: CommunicationChannel
+  ): Promise<ProviderAccountEntity | null> {
+    const cleanIdentity = senderIdentity.replace(/^whatsapp:/, '').trim();
+    const pool = getMariaDbPool();
+    if (pool) {
+      let sql = 'SELECT * FROM communication_provider_accounts WHERE (sender_identity = ? OR sender_identity = ?) AND is_enabled = 1';
+      const params: (string | number)[] = [senderIdentity, cleanIdentity];
+      if (channel) {
+        sql += ' AND channel = ?';
+        params.push(channel);
+      }
+      sql += ' ORDER BY is_default DESC, priority ASC LIMIT 1';
+      const [rows] = await pool.execute<RowDataPacket[]>(sql, params);
+      if (rows && rows.length > 0) {
+        return this.mapRowToEntity(rows[0] as Record<string, unknown>);
+      }
+      return null;
+    }
+
+    assertMariaDbOrTest(pool, 'ProviderAccountRepository');
+    for (const r of this.inMemoryStore.values()) {
+      if (!r.is_enabled) continue;
+      const rClean = r.sender_identity.replace(/^whatsapp:/, '').trim();
+      if ((r.sender_identity === senderIdentity || rClean === cleanIdentity) && (!channel || r.channel === channel)) {
+        return r;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Lists enabled provider accounts for a given provider type ordered by precedence.
+   */
+  async findEnabledByProviderType(
+    providerType: CommunicationProviderType
+  ): Promise<ProviderAccountEntity[]> {
+    const pool = getMariaDbPool();
+    if (pool) {
+      const sql = `
+        SELECT * FROM communication_provider_accounts
+        WHERE provider_type = ? AND is_enabled = 1
+        ORDER BY is_default DESC, priority ASC, created_at ASC
+      `;
+      const [rows] = await pool.execute<RowDataPacket[]>(sql, [providerType]);
+      return rows.map((r) => this.mapRowToEntity(r as Record<string, unknown>));
+    }
+
+    assertMariaDbOrTest(pool, 'ProviderAccountRepository');
+    return Array.from(this.inMemoryStore.values())
+      .filter((r) => r.provider_type === providerType && r.is_enabled)
+      .sort((a, b) => Number(b.is_default) - Number(a.is_default) || a.priority - b.priority);
   }
 
   /**

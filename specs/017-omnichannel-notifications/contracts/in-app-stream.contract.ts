@@ -30,10 +30,11 @@ export type InAppStreamEvent =
       type: 'COMMUNICATION_INBOUND_RECEIVED';
       data: {
         id: string;
+        tenantId?: string;
         patientId: string;
         patientName?: string;
         senderPhone: string;
-        channel: 'whatsapp' | 'sms';
+        channel: 'whatsapp' | 'sms' | 'telegram';
         body: string;
         timestamp: string;
       };

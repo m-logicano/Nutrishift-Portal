@@ -1,20 +1,44 @@
-import { decryptCredentials, encryptCredentials } from '@/lib/crypto/vault';
 import type { CommunicationChannel } from '@/config/communications';
-import { providerAccountRepo } from '../infrastructure/provider-account.repo';
+import { decryptCredentials, encryptCredentials } from '@/lib/crypto/vault';
+import type { ProviderAccountEntity } from '@/server/db/schema';
 import type { ChannelType } from '../domain/contracts/channel-adapter';
 import type {
   IProviderVaultService,
   ProviderAccountResolutionContext,
   ResolvedProviderAccount,
 } from '../domain/contracts/provider-vault';
+import { providerAccountRepo } from '../infrastructure/provider-account.repo';
+import { userAccessService } from './user-access.service';
 
 export class ProviderVaultService implements IProviderVaultService {
+  private async filterAuthorizedAccounts(
+    tenantId: string,
+    accounts: ProviderAccountEntity[],
+    userId: string,
+    allowImplicitByokOwner: boolean,
+    denialReasons: string[]
+  ): Promise<ProviderAccountEntity[]> {
+    const eligible: ProviderAccountEntity[] = [];
+    for (const acc of accounts) {
+      const access = await userAccessService.canUserSend(tenantId, acc.id, userId);
+      if (access.canSend || (allowImplicitByokOwner && access.code === 'NO_GRANT')) {
+        eligible.push(acc);
+      } else if (access.reason) {
+        denialReasons.push(`${acc.account_name} (${acc.id}): ${access.reason}`);
+      }
+    }
+    return eligible;
+  }
+
   /**
    * Resolves the active provider account according to strict 4-tier precedence:
    * 1. Tier 1: Doctor / User BYOK override (scoped to tenant_id + user_id)
    * 2. Tier 2: Branch location override (scoped to tenant_id + branch_id)
    * 3. Tier 3: Clinic / Tenant shared account (scoped to tenant_id)
    * 4. Tier 4: Platform system global default (scoped to global / null tenant)
+   *
+   * When `userId` is provided alongside `tenantId`, shared accounts across Tiers 2–4
+   * enforce fail-closed authorization and daily/monthly quotas via `userAccessService`.
    */
   async resolveAccount<TConfig = unknown>(
     context: ProviderAccountResolutionContext
@@ -25,65 +49,80 @@ export class ProviderVaultService implements IProviderVaultService {
       context.userId,
       context.branchId
     );
+    const denialReasons: string[] = [];
 
-    // 1. Tier 1: Check Doctor / Staff User BYOK
-    if (context.userId && context.tenantId) {
-      const userAccounts = candidates.filter(
-        (c) => c.user_id === context.userId && c.tenant_id === context.tenantId
-      );
-      if (userAccounts.length > 0) {
-        const selected = this.selectBestCandidate(userAccounts, context.preferredProviderType);
-        return this.buildResolvedAccount<TConfig>(selected, 'user_byok');
+    const tiers: Array<{
+      tier: 'user_byok' | 'branch_override' | 'tenant_shared' | 'system_default';
+      accounts: ProviderAccountEntity[];
+      allowImplicitByokOwner: boolean;
+    }> = [
+      {
+        tier: 'user_byok',
+        accounts:
+          context.userId && context.tenantId
+            ? candidates.filter((c) => c.user_id === context.userId && c.tenant_id === context.tenantId)
+            : [],
+        allowImplicitByokOwner: true,
+      },
+      {
+        tier: 'branch_override',
+        accounts:
+          context.branchId && context.tenantId
+            ? candidates.filter(
+                (c) => c.branch_id === context.branchId && c.tenant_id === context.tenantId && !c.user_id
+              )
+            : [],
+        allowImplicitByokOwner: false,
+      },
+      {
+        tier: 'tenant_shared',
+        accounts: context.tenantId
+          ? candidates.filter((c) => c.tenant_id === context.tenantId && !c.user_id && !c.branch_id)
+          : [],
+        allowImplicitByokOwner: false,
+      },
+      {
+        tier: 'system_default',
+        accounts: candidates.filter((c) => !c.tenant_id && !c.user_id),
+        allowImplicitByokOwner: false,
+      },
+    ];
+
+    for (const group of tiers) {
+      if (group.accounts.length === 0) continue;
+
+      const eligible =
+        context.userId && context.tenantId
+          ? await this.filterAuthorizedAccounts(
+              context.tenantId,
+              group.accounts,
+              context.userId,
+              group.allowImplicitByokOwner,
+              denialReasons
+            )
+          : group.accounts;
+
+      if (eligible.length > 0) {
+        const selected = this.selectBestCandidate(eligible, context.preferredProviderType);
+        return this.buildResolvedAccount<TConfig>(selected, group.tier);
       }
     }
 
-    // 2. Tier 2: Check Branch Override
-    if (context.branchId && context.tenantId) {
-      const branchAccounts = candidates.filter(
-        (c) => c.branch_id === context.branchId && c.tenant_id === context.tenantId && !c.user_id
-      );
-      if (branchAccounts.length > 0) {
-        const selected = this.selectBestCandidate(branchAccounts, context.preferredProviderType);
-        return this.buildResolvedAccount<TConfig>(selected, 'branch_override');
-      }
-    }
-
-    // 3. Tier 3: Check Clinic / Tenant Shared Account
-    if (context.tenantId) {
-      const tenantAccounts = candidates.filter(
-        (c) => c.tenant_id === context.tenantId && !c.user_id && !c.branch_id
-      );
-      if (tenantAccounts.length > 0) {
-        const selected = this.selectBestCandidate(tenantAccounts, context.preferredProviderType);
-        return this.buildResolvedAccount<TConfig>(selected, 'tenant_shared');
-      }
-    }
-
-    // 4. Tier 4: Check Platform Global Fallback
-    const globalAccounts = candidates.filter((c) => !c.tenant_id && !c.user_id);
-    if (globalAccounts.length > 0) {
-      const selected = this.selectBestCandidate(globalAccounts, context.preferredProviderType);
-      return this.buildResolvedAccount<TConfig>(selected, 'system_default');
-    }
-
-    // Fail Loud: No account found
+    const detail = denialReasons.length > 0 ? ` Authorization denials: ${denialReasons.join('; ')}` : '';
     throw new Error(
-      `Provider Resolution Error: No active provider account found for channel "${context.channel}" (Tenant: "${context.tenantId || 'null'}", Branch: "${context.branchId || 'N/A'}", User: "${context.userId || 'N/A'}").`
+      `Provider Resolution Error: No active provider account found for channel "${context.channel}" (Tenant: "${context.tenantId || 'null'}", Branch: "${context.branchId || 'N/A'}", User: "${context.userId || 'N/A'}").${detail}`
     );
   }
 
   private selectBestCandidate(
-    candidates: ReturnType<typeof providerAccountRepo.findCandidates> extends Promise<infer U>
-      ? U
-      : never,
+    candidates: ProviderAccountEntity[],
     preferredProviderType?: string
-  ) {
+  ): ProviderAccountEntity {
     if (preferredProviderType) {
       const preferred = candidates.find((c) => c.provider_type === preferredProviderType);
       if (preferred) return preferred;
     }
 
-    // Sort: is_default first, then lower priority number (higher priority)
     return [...candidates].sort((a, b) => {
       if (a.is_default && !b.is_default) return -1;
       if (!a.is_default && b.is_default) return 1;
@@ -92,7 +131,7 @@ export class ProviderVaultService implements IProviderVaultService {
   }
 
   private buildResolvedAccount<TConfig>(
-    record: Awaited<ReturnType<typeof providerAccountRepo.findById>> extends infer U ? NonNullable<U> : never,
+    record: ProviderAccountEntity,
     tier: 'user_byok' | 'branch_override' | 'tenant_shared' | 'system_default'
   ): ResolvedProviderAccount<TConfig> {
     const decryptedConfig = decryptCredentials<TConfig>(
