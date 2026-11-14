@@ -3,44 +3,56 @@
  * Run standalone on VPS: npx tsx src/lib/queue/workers.ts
  * Or via npm script: pnpm worker
  */
-import { Worker, type Job } from 'bullmq';
+import { Worker, Queue, type Job } from 'bullmq';
 import Redis from 'ioredis';
 import { queueConnection } from './client';
-import type { NotificationPayload } from '@/modules/notifications/types';
+import { COMMUNICATION_QUEUES, DEFAULT_NOTIFICATION_SUBJECT } from '@/config/communications';
+import { NotificationPayloadSchema, type NotificationPayload } from '@/modules/notifications/types';
 import { renderTemplate } from '@/modules/notifications/templates';
 import { communicationService } from '@/modules/communications/application/communication.service';
 import type { SendMessageRequest } from '@/modules/communications/domain/contracts/communication-service';
+import { bootstrapAllWorkflowActions } from '@/lib/bootstrap/register-workflow-actions';
+import { workflowRegistry } from '@/modules/workflows/application/workflow-registry.service';
+import { outboxPollerService } from '@/lib/outbox/outbox-poller.service';
+import { createCommunicationWorker } from '@/modules/communications/infrastructure/worker';
 
 export function notificationPayloadToSendRequest(
   payload: NotificationPayload,
   subject: string,
   body: string
 ): SendMessageRequest {
+  const validated = NotificationPayloadSchema.parse(payload);
   return {
-    tenantId: payload.tenantId ?? 'nutrishift',
+    tenantId: validated.tenantId,
     sourceModule: 'notifications',
-    correlationId: payload.correlationId ?? null,
-    recipientId: payload.recipientId ?? payload.to,
-    channel: payload.channel,
-    destination: payload.to,
+    correlationId: validated.correlationId ?? null,
+    recipientId: validated.recipientId ?? validated.to,
+    channel: validated.channel,
+    destination: validated.to,
     subject,
     body,
-    priority: payload.priority ?? 5,
-    allowFallback: true,
+    priority: validated.priority ?? 5,
+    dispatchMode: 'sync',
   };
 }
 
 export function startWorkers() {
   console.log('🚀 [Nutrishift Worker] Initializing BullMQ Worker processes...');
 
+  // Initialize composition root for workflow action registry
+  bootstrapAllWorkflowActions(workflowRegistry);
+
+  // Start Transactional Outbox Poller
+  outboxPollerService.start();
+
   const notificationWorker = new Worker(
     'notifications',
     async (job: Job<NotificationPayload>) => {
-      const payload = job.data;
+      const payload = NotificationPayloadSchema.parse(job.data);
       console.log(`[Worker] Processing ${payload.type} for ${payload.to} via ${payload.channel}...`);
 
       const { subject, body } = renderTemplate(payload.type, payload.templateData || {});
-      const emailSubject = subject || payload.subject || 'Nutrishift Notification';
+      const emailSubject = subject || payload.subject || DEFAULT_NOTIFICATION_SUBJECT;
       const messageContent = body || payload.body || '';
 
       // Route to vault-aware CommunicationService
@@ -72,11 +84,11 @@ export function startWorkers() {
     'appointment-queue',
     async (job: Job) => {
       if (job.name === 'process-end-of-day-no-shows') {
-        const { date } = (job.data as { date?: string }) || {};
+        const { date, tenantId } = (job.data as { date?: string; tenantId?: string }) || {};
         const { processEndOfDayNoShows } = await import(
           '@/modules/appointments/application/process-no-shows.job'
         );
-        return await processEndOfDayNoShows(date);
+        return await processEndOfDayNoShows(date, undefined, tenantId);
       }
 
       // Default: recalculate-queue
@@ -101,6 +113,64 @@ export function startWorkers() {
     console.error(`✗ [Queue Worker] Job ${job?.id} failed:`, err);
   });
 
+  // Daily PHI Retention and Cleanup Worker (03:00 Africa/Cairo)
+  const maintenanceQueue = new Queue('maintenance', { connection: queueConnection });
+  maintenanceQueue
+    .upsertJobScheduler(
+      'daily-retention-purge',
+      { pattern: '0 3 * * *', tz: 'Africa/Cairo' },
+      {
+        name: 'retention-purge',
+        data: {},
+      }
+    )
+    .catch((err) => {
+      console.warn('[Nutrishift Worker] Could not schedule repeatable retention purge:', err.message);
+    });
+
+  const maintenanceWorker = new Worker(
+    'maintenance',
+    async (job: Job) => {
+      if (job.name === 'retention-purge') {
+        const { runRetentionPurge } = await import('@/lib/maintenance/retention-purge.job');
+        console.log('🧹 [Maintenance Worker] Running scheduled PHI retention purge...');
+        const summary = await runRetentionPurge();
+        console.log('🧹 [Maintenance Worker] Retention purge complete:', summary);
+        return summary;
+      }
+      return null;
+    },
+    {
+      connection: queueConnection,
+      concurrency: 1,
+    }
+  );
+
+  // Communication queue workers (standard, immediate, batch)
+  const commStandardWorker = createCommunicationWorker(COMMUNICATION_QUEUES.standard, 10);
+  commStandardWorker.on('completed', (job) => {
+    console.log(`✓ [Comm Worker: standard] Job ${job.id} completed successfully.`);
+  });
+  commStandardWorker.on('failed', (job, err) => {
+    console.error(`✗ [Comm Worker: standard] Job ${job?.id} failed:`, err.message);
+  });
+
+  const commImmediateWorker = createCommunicationWorker(COMMUNICATION_QUEUES.immediate, 10);
+  commImmediateWorker.on('completed', (job) => {
+    console.log(`✓ [Comm Worker: immediate] Job ${job.id} completed successfully.`);
+  });
+  commImmediateWorker.on('failed', (job, err) => {
+    console.error(`✗ [Comm Worker: immediate] Job ${job?.id} failed:`, err.message);
+  });
+
+  const commBatchWorker = createCommunicationWorker(COMMUNICATION_QUEUES.batch, 5);
+  commBatchWorker.on('completed', (job) => {
+    console.log(`✓ [Comm Worker: batch] Job ${job.id} completed successfully.`);
+  });
+  commBatchWorker.on('failed', (job, err) => {
+    console.error(`✗ [Comm Worker: batch] Job ${job?.id} failed:`, err.message);
+  });
+
   // Worker Liveness Heartbeat in Redis
   const REDIS_URL = process.env.REDIS_URL || 'redis://127.0.0.1:6379';
   const heartbeatRedis = new Redis(REDIS_URL, { maxRetriesPerRequest: 1, lazyConnect: true });
@@ -117,11 +187,24 @@ export function startWorkers() {
 
   // Initial heartbeat and 30s recurring interval
   sendHeartbeat();
-  setInterval(sendHeartbeat, 30_000);
+  const heartbeatInterval = setInterval(sendHeartbeat, 30_000);
+  if (heartbeatInterval.unref) {
+    heartbeatInterval.unref();
+  }
 
   console.log('⚡ [Nutrishift Worker] Listening for BullMQ jobs on Redis (Heartbeat active)...');
 
-  return { notificationWorker, appointmentQueueWorker, heartbeatRedis };
+  return {
+    notificationWorker,
+    appointmentQueueWorker,
+    maintenanceWorker,
+    commStandardWorker,
+    commImmediateWorker,
+    commBatchWorker,
+    heartbeatRedis,
+    heartbeatInterval,
+    outboxPoller: outboxPollerService,
+  };
 }
 
 // Auto-start when executed as standalone script

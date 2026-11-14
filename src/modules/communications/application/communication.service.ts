@@ -1,5 +1,4 @@
 import crypto from 'node:crypto';
-import * as Sentry from '@sentry/nextjs';
 import type {
   ICommunicationService,
   SendMessageRequest,
@@ -8,15 +7,28 @@ import type {
   CampaignSummaryResponse,
 } from '../domain/contracts/communication-service';
 import type { ChannelDispatchPayload } from '../domain/contracts/channel-adapter';
+import {
+  CommunicationRateLimitError,
+  CommunicationRateLimitUnavailableError,
+} from '../domain/contracts/rate-limiter';
 import { providerVaultService } from './provider-vault.service';
 import { providerAdapterRegistry } from '../infrastructure/provider-adapter.registry';
+import { providerAccountRepo } from '../infrastructure/provider-account.repo';
 import { communicationMessageRepo } from '../infrastructure/communication-message.repo';
-import { resolveEscalationPolicy, type CommunicationChannel } from '@/config/communications';
+import { rateLimiterService } from './rate-limiter.service';
+import { usageTrackingService } from './usage-tracking.service';
+import { campaignRepo } from '../infrastructure/campaign.repo';
+import { outboxRepo } from '@/lib/outbox/outbox.repo';
+import { formatMariaDbDateTime } from '@/server/db/schema';
+import {
+  CommunicationOutboxPayloadSchema,
+  type CommunicationOutboxPayload,
+} from '../domain/outbox-payload.types';
 
 export class CommunicationService implements ICommunicationService {
   /**
    * Dispatches a single message via the resolved provider account.
-   * Can execute immediately or queue for asynchronous delivery.
+   * Primary failures are audited and propagated loudly without cross-channel escalation.
    */
   async sendMessage(request: SendMessageRequest): Promise<SendMessageResponse> {
     const messageId = crypto.randomUUID();
@@ -29,7 +41,7 @@ export class CommunicationService implements ICommunicationService {
       userId: request.authorUserId,
     });
 
-    // 2. Audit log entry: record message intention with fallback reason if escalated
+    // 2. Audit log entry: record message intention
     await communicationMessageRepo.create({
       id: messageId,
       tenantId: request.tenantId,
@@ -43,7 +55,7 @@ export class CommunicationService implements ICommunicationService {
       destination: request.destination,
       body: request.body || null,
       status: 'queued',
-      errorMessage: request.fallbackReason ? `[FALLBACK] ${request.fallbackReason}` : null,
+      errorMessage: null,
     });
 
     // 3. Resolve adapter from registry
@@ -66,7 +78,61 @@ export class CommunicationService implements ICommunicationService {
       idempotencyKey: request.idempotencyKey || `idem-${messageId}`,
     };
 
+    const priority = request.priority;
+    const isSync =
+      request.dispatchMode === 'sync' ||
+      (request.dispatchMode !== 'outbox' && (priority === 1 || priority === undefined));
+
+    if (!isSync) {
+      const outboxPayloadRaw = {
+        messageId,
+        tenantId: request.tenantId,
+        channel: request.channel,
+        providerAccountId: resolved.accountId,
+        providerType: resolved.providerType,
+        destination: request.destination,
+        priority,
+        dispatchPayload,
+      };
+
+      // Strict boundary validation: Fail loud if outbox payload violates schema (Principle I & VI)
+      const validatedOutboxPayload = CommunicationOutboxPayloadSchema.parse(outboxPayloadRaw);
+
+      // Defer to Transactional Outbox for asynchronous queue dispatch
+      await outboxRepo.insertEvent(null, {
+        tenantId: request.tenantId,
+        eventType: priority === 1 ? 'comm.dispatch.immediate' : 'comm.dispatch.standard',
+        aggregateType: 'CommunicationMessage',
+        aggregateId: messageId,
+        payloadJson: validatedOutboxPayload,
+      });
+
+      return {
+        messageId,
+        status: 'queued',
+        channel: request.channel,
+        providerType: resolved.providerType,
+        providerAccountId: resolved.accountId,
+        dispatchedAt: null,
+      };
+    }
+
     try {
+      // 3.5 Check rate limit if configured on account (fail-closed)
+      if (resolved.rateLimitPerMinute) {
+        const rateLimitRes = await rateLimiterService.checkAndIncrement(
+          resolved.accountId,
+          resolved.rateLimitPerMinute
+        );
+        if (!rateLimitRes.allowed) {
+          throw new CommunicationRateLimitError(
+            resolved.accountId,
+            resolved.rateLimitPerMinute,
+            rateLimitRes.retryAfterSeconds ?? 60
+          );
+        }
+      }
+
       // 4. Execute physical dispatch via adapter
       const dispatchResult = await adapter.dispatch(
         resolved.decryptedConfig,
@@ -74,9 +140,23 @@ export class CommunicationService implements ICommunicationService {
       );
 
       // 5. Update audit log to 'dispatched'
-      await communicationMessageRepo.updateStatus(messageId, {
+      const statusUpdate = await communicationMessageRepo.updateStatus(messageId, {
         status: 'dispatched',
         providerMessageId: dispatchResult.providerMessageId,
+      });
+      if (!statusUpdate.updated) {
+        console.warn(
+          `[CommunicationService] Message ${messageId} status update to 'dispatched' skipped: ${statusUpdate.reason}`
+        );
+      }
+
+      // Record successful usage
+      await usageTrackingService.recordUsage({
+        tenantId: request.tenantId,
+        providerAccountId: resolved.accountId,
+        userId: request.authorUserId,
+        channelType: request.channel,
+        successful: true,
       });
 
       return {
@@ -86,77 +166,172 @@ export class CommunicationService implements ICommunicationService {
         providerType: resolved.providerType,
         providerAccountId: resolved.accountId,
         dispatchedAt: dispatchResult.dispatchedAt,
-        isFallback: request.isFallbackAttempt ?? false,
-        fallbackFromMessageId: request.fallbackFromMessageId,
       };
     } catch (err) {
       // Fail Loud: Log error to audit trail
       const errMsg = (err as Error).message;
+      const errorCode =
+        err instanceof CommunicationRateLimitError
+          ? err.code
+          : err instanceof CommunicationRateLimitUnavailableError
+            ? err.code
+            : 'DISPATCH_ERROR';
+
+      const failUpdate = await communicationMessageRepo.updateStatus(messageId, {
+        status: 'failed',
+        errorCode,
+        errorMessage: errMsg,
+      });
+      if (!failUpdate.updated) {
+        console.warn(
+          `[CommunicationService] Message ${messageId} status update to 'failed' skipped: ${failUpdate.reason}`
+        );
+      }
+
+      // Record failed usage
+      await usageTrackingService.recordUsage({
+        tenantId: request.tenantId,
+        providerAccountId: resolved.accountId,
+        userId: request.authorUserId,
+        channelType: request.channel,
+        successful: false,
+      });
+
+      if (
+        err instanceof CommunicationRateLimitError ||
+        err instanceof CommunicationRateLimitUnavailableError
+      ) {
+        throw err;
+      }
+
+      throw new Error(
+        `Communication Dispatch Failed [${request.channel}:${resolved.providerType}] to "${request.destination}": ${errMsg}`
+      );
+    }
+  }
+
+  /**
+   * Consumes an outbox job payload, executes physical dispatch via the resolved provider adapter,
+   * updates the existing message row to 'dispatched', and enforces idempotency against replay.
+   */
+  async dispatchOutboxMessage(payload: CommunicationOutboxPayload): Promise<SendMessageResponse> {
+    const validated = CommunicationOutboxPayloadSchema.parse(payload);
+    const { messageId, tenantId, channel, providerAccountId, providerType, destination, dispatchPayload } = validated;
+
+    // 1. Idempotency Guard: Inspect message status in MariaDB before re-dispatching
+    const existingMessage = await communicationMessageRepo.findById(messageId);
+    if (!existingMessage) {
+      throw new Error(
+        `[CommunicationService] Cannot dispatch outbox message ${messageId}: record not found in communication_messages`
+      );
+    }
+
+    if (
+      existingMessage.status === 'dispatched' ||
+      existingMessage.status === 'delivered' ||
+      existingMessage.status === 'read'
+    ) {
+      console.info(
+        `[CommunicationService] Idempotency Guard: Message ${messageId} already in status '${existingMessage.status}'. Skipping physical carrier dispatch.`
+      );
+      return {
+        messageId,
+        status: 'dispatched',
+        channel,
+        providerType,
+        providerAccountId,
+        dispatchedAt: existingMessage.dispatched_at ? new Date(existingMessage.dispatched_at) : new Date(),
+      };
+    }
+
+    // 2. Resolve provider account & decrypt credentials from vault
+    const account = await providerAccountRepo.findById(providerAccountId);
+    if (!account) {
+      throw new Error(
+        `[CommunicationService] Provider account "${providerAccountId}" not found for outbox message ${messageId}`
+      );
+    }
+
+    const decryptedConfig = await providerVaultService.decryptCredentials(
+      account.credentials_encrypted,
+      account.tenant_id || 'system_global'
+    );
+
+    // 3. Resolve channel adapter
+    const adapter = providerAdapterRegistry.getAdapter(channel, providerType);
+    if (!adapter) {
+      throw new Error(
+        `[CommunicationService] No adapter registered for channel "${channel}" and provider type "${providerType}"`
+      );
+    }
+
+    // 4. Check rate limits if configured on the account
+    if (account.rate_limit_per_minute) {
+      const rateLimitRes = await rateLimiterService.checkAndIncrement(
+        account.id,
+        account.rate_limit_per_minute
+      );
+      if (!rateLimitRes.allowed) {
+        throw new CommunicationRateLimitError(
+          account.id,
+          account.rate_limit_per_minute,
+          rateLimitRes.retryAfterSeconds ?? 60
+        );
+      }
+    }
+
+    try {
+      // 5. Execute physical dispatch via adapter
+      const dispatchResult = await adapter.dispatch(decryptedConfig, dispatchPayload);
+
+      // 6. Monotonically update status to 'dispatched'
+      await communicationMessageRepo.updateStatus(messageId, {
+        status: 'dispatched',
+        providerMessageId: dispatchResult.providerMessageId,
+      });
+
+      // 7. Track successful usage
+      await usageTrackingService.recordUsage({
+        tenantId,
+        providerAccountId: account.id,
+        userId: undefined,
+        channelType: channel,
+        successful: true,
+      });
+
+      return {
+        messageId,
+        status: 'dispatched',
+        channel,
+        providerType,
+        providerAccountId: account.id,
+        dispatchedAt: dispatchResult.dispatchedAt,
+      };
+    } catch (err) {
+      const errMsg = (err as Error).message;
+      const errorCode =
+        err instanceof CommunicationRateLimitError
+          ? err.code
+          : err instanceof CommunicationRateLimitUnavailableError
+            ? err.code
+            : 'DISPATCH_ERROR';
+
       await communicationMessageRepo.updateStatus(messageId, {
         status: 'failed',
-        errorCode: 'DISPATCH_ERROR',
+        errorCode,
         errorMessage: errMsg,
       });
 
-      // 6. Rule-Governed Non-Silent Fallback Matrix (Priority 5)
-      const allowFallback = request.allowFallback !== false && !request.isFallbackAttempt;
-      const escalationPolicy = allowFallback
-        ? resolveEscalationPolicy(
-            request.channel as CommunicationChannel,
-            request.sourceModule,
-            request.priority ?? 5
-          )
-        : null;
+      await usageTrackingService.recordUsage({
+        tenantId,
+        providerAccountId: account.id,
+        userId: undefined,
+        channelType: channel,
+        successful: false,
+      });
 
-      if (escalationPolicy) {
-        // Trigger Sentry Alert on Escalation
-        Sentry.captureMessage(
-          `[Communications Fallback] Primary channel "${request.channel}" failed for tenant "${request.tenantId}". Escalating to "${escalationPolicy.fallbackChannel}".`,
-          {
-            level: 'warning',
-            tags: {
-              subsystem: 'communications',
-              policy: escalationPolicy.id,
-              primaryChannel: request.channel,
-              fallbackChannel: escalationPolicy.fallbackChannel,
-              tenantId: request.tenantId,
-              sourceModule: request.sourceModule,
-            },
-            extra: {
-              primaryMessageId: messageId,
-              destination: request.destination,
-              primaryError: errMsg,
-            },
-          }
-        );
-
-        // Execute secondary dispatch with correlation linking
-        const fallbackRequest: SendMessageRequest = {
-          ...request,
-          channel: escalationPolicy.fallbackChannel,
-          correlationId: request.correlationId || messageId,
-          idempotencyKey: `fallback-${messageId}`,
-          // Strip HSM template or binary attachment if migrating to SMS
-          ...(escalationPolicy.fallbackChannel === 'sms'
-            ? { templateKey: undefined, templateVariables: undefined, attachments: undefined }
-            : {}),
-          isFallbackAttempt: true,
-          fallbackFromMessageId: messageId,
-          fallbackReason: `Primary channel "${request.channel}" failed: ${errMsg}`,
-        };
-
-        const fallbackResult = await this.sendMessage(fallbackRequest);
-
-        return {
-          ...fallbackResult,
-          isFallback: true,
-          fallbackFromMessageId: messageId,
-        };
-      }
-
-      // No policy applies or fallback forbidden: throw loudly with full context
       throw new Error(
-        `Communication Dispatch Failed [${request.channel}:${resolved.providerType}] to "${request.destination}": ${errMsg}`
+        `Outbox Dispatch Failed [${channel}:${providerType}] to "${destination}": ${errMsg}`
       );
     }
   }
@@ -174,15 +349,36 @@ export class CommunicationService implements ICommunicationService {
   }
 
   /**
-   * Schedules a bulk campaign (extended in User Story 4).
+   * Schedules a bulk campaign and persists it via CampaignRepository.
    */
   async createCampaign(request: CreateCampaignRequest): Promise<CampaignSummaryResponse> {
-    const campaignId = crypto.randomUUID();
-    return {
-      campaignId,
+    const campaign = await campaignRepo.createCampaign({
+      tenant_id: request.tenantId,
+      name: request.name,
+      channel: request.channel,
+      template_id: request.templateId,
       status: 'scheduled',
-      totalRecipients: request.targetRecipientIds.length,
-      queuedCount: request.targetRecipientIds.length,
+      total_recipients: 0,
+      sent_count: 0,
+      failed_count: 0,
+      scheduled_at: request.scheduledAt ? formatMariaDbDateTime(request.scheduledAt) : null,
+      completed_at: null,
+    });
+
+    const targets = request.recipients || request.targetRecipientIds.map((id) => ({
+      recipientId: id,
+      destination: id,
+    }));
+
+    if (targets.length > 0) {
+      await campaignRepo.addRecipients(campaign.id, targets);
+    }
+
+    return {
+      campaignId: campaign.id,
+      status: 'scheduled',
+      totalRecipients: campaign.total_recipients,
+      queuedCount: campaign.total_recipients,
     };
   }
 }

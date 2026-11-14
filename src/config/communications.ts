@@ -5,32 +5,31 @@ import { z } from 'zod';
  * Adheres strictly to Principle II (No Hardcoded Values)
  */
 
-export const COMMUNICATION_CHANNELS = ['email', 'sms', 'whatsapp', 'push'] as const;
+export const COMMUNICATION_CHANNELS = ['email', 'sms', 'whatsapp', 'push', 'telegram'] as const;
 export type CommunicationChannel = (typeof COMMUNICATION_CHANNELS)[number];
 
 export const PROVIDER_TYPES = [
   'meta_whatsapp',
   'twilio_whatsapp',
+  'evolution_api',
+  'chatwoot',
+  'telegram_bot',
   'twilio_sms',
   'generic_http_sms',
-  'unifonic',
-  'infobip',
   'resend',
-  'sendgrid',
   'smtp',
-  'fcm',
 ] as const;
 export type CommunicationProviderType = (typeof PROVIDER_TYPES)[number];
 
 export const COMMUNICATION_QUEUES = {
   /** High priority / immediate: OTPs, Password Resets, Emergency Delay alerts */
-  immediate: 'comm:immediate',
+  immediate: 'comm-immediate',
   /** Standard priority: Appointment reminders, Invoices, In-App fan-out */
-  standard: 'comm:standard',
+  standard: 'comm-standard',
   /** Batch / Low priority: Marketing campaigns, Educational tips */
-  batch: 'comm:batch',
+  batch: 'comm-batch',
   /** Dead Letter Queue: Exhausted failed deliveries for Sentry inspection */
-  dlq: 'comm:dlq',
+  dlq: 'comm-dlq',
 } as const;
 
 export const COMMUNICATION_CONFIG = {
@@ -45,6 +44,7 @@ export const COMMUNICATION_CONFIG = {
     metaWhatsAppDefaultPerMinute: 80,
     smsDefaultPerMinute: 30,
     emailDefaultPerMinute: 120,
+    telegramDefaultPerMinute: 30,
   },
   retention: {
     completedJobsCount: 2000,
@@ -66,72 +66,61 @@ export const COMMUNICATION_CONFIG = {
     maxSizeBytes: {
       whatsapp: 16 * 1024 * 1024, // 16 MB Meta WhatsApp Cloud API document limit
       email: 25 * 1024 * 1024,    // 25 MB standard email provider limit
+      telegram: 50 * 1024 * 1024, // 50 MB Telegram Bot document limit
       default: 16 * 1024 * 1024,
     },
   },
 } as const;
 
-// ============================================================================
-// Rule-Governed Non-Silent Fallback Matrix Policies (Phase 14 / Priority 5)
-// ============================================================================
+export const WHATSAPP_CONFIG = {
+  waBaseUrl: 'https://wa.me',
+  defaultCountryCode: '20', // Egypt
+} as const;
 
-export const EscalationPolicySchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  primaryChannel: z.enum(COMMUNICATION_CHANNELS),
-  fallbackChannel: z.enum(COMMUNICATION_CHANNELS),
-  allowedSourceModules: z.array(z.string()),
-  maxPriority: z.number().int().min(1).max(10).default(5), // only escalate if priority <= maxPriority
-  alertOnEscalation: z.boolean().default(true),
-  enabled: z.boolean().default(true),
-});
-export type EscalationPolicy = z.infer<typeof EscalationPolicySchema>;
-
-export const ESCALATION_POLICIES: Record<string, EscalationPolicy> = {
-  whatsapp_to_sms: {
-    id: 'whatsapp_to_sms',
-    name: 'WhatsApp ➔ SMS Critical Escalation',
-    primaryChannel: 'whatsapp',
-    fallbackChannel: 'sms',
-    allowedSourceModules: ['auth', 'appointments', 'billing', 'notifications', 'chat'],
-    maxPriority: 5,
-    alertOnEscalation: true,
-    enabled: true,
-  },
-  email_to_sms: {
-    id: 'email_to_sms',
-    name: 'Email ➔ SMS High-Priority Escalation',
-    primaryChannel: 'email',
-    fallbackChannel: 'sms',
-    allowedSourceModules: ['auth', 'billing'],
-    maxPriority: 1, // Only emergency OTPs & urgent billing notices
-    alertOnEscalation: true,
-    enabled: true,
-  },
-};
+// ============================================================================
+// Communication Environment Schemas & Resolvers
+// ============================================================================
 
 /**
- * Resolves whether an escalation fallback policy governs the failed dispatch attempt.
- * Returns null if no active policy applies or priority does not qualify for escalation.
+ * Resolves the configured default portal tenant ID when an explicit tenant context
+ * is strictly expected from runtime configuration. Fails loud if unset.
  */
-export function resolveEscalationPolicy(
-  channel: CommunicationChannel,
-  sourceModule: string,
-  priority: number = 5
-): EscalationPolicy | null {
-  for (const policy of Object.values(ESCALATION_POLICIES)) {
-    if (!policy.enabled) continue;
-    if (policy.primaryChannel !== channel) continue;
-    if (priority > policy.maxPriority) continue;
-
-    const matchesModule =
-      policy.allowedSourceModules.includes('*') ||
-      policy.allowedSourceModules.includes(sourceModule);
-
-    if (matchesModule) {
-      return policy;
-    }
+export function getRequiredDefaultTenantId(): string {
+  const tenantId = process.env.DEFAULT_TENANT_ID?.trim();
+  if (!tenantId) {
+    throw new Error('[Communications Config] DEFAULT_TENANT_ID environment variable is required');
   }
-
-  return null;
+  return tenantId;
 }
+
+/**
+ * Resolves a required configuration string from environment variables or throws loudly.
+ */
+export function getRequiredEnvValue(envName: string, scope: string = 'Communications Config'): string {
+  const value = process.env[envName]?.trim();
+  if (!value) {
+    throw new Error(`[${scope}] ${envName} environment variable is required`);
+  }
+  return value;
+}
+
+export const DEFAULT_NOTIFICATION_SUBJECT = 'Nutrishift Portal Notification';
+
+export const EvolutionEnvSchema = z.object({
+  baseUrl: z.string().url('Invalid EVOLUTION_API_BASE_URL'),
+  apiKey: z.string().min(1, 'EVOLUTION_API_KEY is required'),
+  instanceName: z.string().min(1, 'EVOLUTION_INSTANCE_NAME is required'),
+  senderPhone: z.string().min(8, 'EVOLUTION_SENDER_PHONE must be a valid phone string'),
+});
+
+export const ChatwootEnvSchema = z.object({
+  baseUrl: z.string().url('Invalid CHATWOOT_BASE_URL'),
+  apiToken: z.string().min(1, 'CHATWOOT_API_TOKEN is required'),
+  accountId: z.coerce.number().int().positive('CHATWOOT_ACCOUNT_ID must be a positive integer'),
+  inboxId: z.coerce.number().int().positive().optional(),
+});
+
+export const TelegramEnvSchema = z.object({
+  botToken: z.string().min(1, 'TELEGRAM_BOT_TOKEN is required'),
+});
+
