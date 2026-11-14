@@ -49,6 +49,9 @@ import { metaWhatsAppAdapter } from './adapters/meta-whatsapp.adapter';
 import { twilioSmsAdapter, twilioWhatsAppAdapter } from './adapters/twilio.adapter';
 import { resendEmailAdapter, customSmtpAdapter } from './adapters/email.adapter';
 import { genericHttpSmsAdapter } from './adapters/generic-http.adapter';
+import { evolutionApiAdapter } from './adapters/evolution-api.adapter';
+import { telegramBotAdapter } from './adapters/telegram-bot.adapter';
+import { chatwootAdapter } from './adapters/chatwoot.adapter';
 
 providerAdapterRegistry.registerAdapter(metaWhatsAppAdapter);
 providerAdapterRegistry.registerAdapter(twilioSmsAdapter);
@@ -56,3 +59,6 @@ providerAdapterRegistry.registerAdapter(twilioWhatsAppAdapter);
 providerAdapterRegistry.registerAdapter(resendEmailAdapter);
 providerAdapterRegistry.registerAdapter(customSmtpAdapter);
 providerAdapterRegistry.registerAdapter(genericHttpSmsAdapter);
+providerAdapterRegistry.registerAdapter(evolutionApiAdapter);
+providerAdapterRegistry.registerAdapter(telegramBotAdapter);
+providerAdapterRegistry.registerAdapter(chatwootAdapter);
