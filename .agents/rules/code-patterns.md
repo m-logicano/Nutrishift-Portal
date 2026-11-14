@@ -165,3 +165,68 @@ describe('PatientForm', () => {
 - **Vitest** for unit and integration tests
 - **Testing Library** for component tests
 - **Mock** ERPNext at the repository interface level — never mock `fetch` directly
+
+---
+
+## Extensible Port & Adapter Registry (Open/Closed + DIP)
+
+When a module dispatches operations across extensible targets or domain calculators, **never** import concrete implementations inside a central `switch` statement. Define a small Port interface (`domain/`), a central Registry (`infrastructure/`), and let each adapter register itself.
+
+```typescript
+// domain/sync-target.port.ts
+export interface TargetSyncResult {
+  externalId?: string;
+}
+
+export interface ITargetSyncAdapter<TContext = Record<string, unknown>> {
+  readonly targetId: string;
+  sync(sourceId: string, verifiedPayload: Record<string, unknown>, context: TContext): Promise<TargetSyncResult>;
+}
+
+// infrastructure/sync-adapter-registry.ts
+const adapters = new Map<string, ITargetSyncAdapter>();
+
+export function registerSyncAdapter(adapter: ITargetSyncAdapter): void {
+  if (adapters.has(adapter.targetId)) {
+    throw new Error(`[SyncAdapterRegistry] Duplicate adapter targetId="${adapter.targetId}"`);
+  }
+  adapters.set(adapter.targetId, adapter);
+}
+
+export function getSyncAdapter(targetId: string): ITargetSyncAdapter {
+  const adapter = adapters.get(targetId);
+  if (!adapter) {
+    throw new Error(`[SyncAdapterRegistry] No adapter registered for targetId="${targetId}"`);
+  }
+  return adapter;
+}
+```
+
+---
+
+## Multi-Target Idempotent Sync & Optimistic Locking
+
+1. **Governance before Side Effects**: Promote/verify the record in its own service using optimistic concurrency (`version` or `updatedAt` guard), persisting an immutable diff audit before triggering projections.
+2. **Idempotent Per-Target Execution**: Separate sync orchestration into its own service. Pass `sourceId` as the idempotency key to each adapter and record per-target state (`pending | synced | failed`) so retries never duplicate downstream records.
+
+```typescript
+// Expected state check (optimistic lock)
+const affectedRows = await repo.markVerifiedIfVersionMatches({
+  id: recordId,
+  expectedVersion,
+  auditSnapshot,
+});
+if (affectedRows === 0) {
+  throw new ConflictError(`[Verify] Record ${recordId} was modified by another actor.`);
+}
+```
+
+---
+
+## Schema-Driven AI / External Pipeline Resilience
+
+- **Prompt & Schema Generation**: Build JSON schemas (`z.toJSONSchema()`) and structured prompt field lists directly from authoritative domain field registries; prose instructions may only act as optional supplementary context.
+- **Explicit Failure Classification**:
+  - *Expected domain failure* (unreadable document, unparseable output): transition record to an explicit failed/manual state and prompt the operator.
+  - *Transient infrastructure failure*: 5xx/timeout retries strictly bounded with backoff; **HTTP 429 / quota exhaustion MUST NOT retry immediately** — fail loud or enqueue deferred job and alert Sentry.
+  - *Unexpected schema/invariant error*: throw with full structured context and capture in Sentry.

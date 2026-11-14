@@ -199,3 +199,28 @@ The agent confused the **feature** (toggle availability) with the **bad implemen
 > Optimization for "fewest files touched" during an architectural refactor leads directly to the Dependency Shield error — it causes the agent to find any reason to avoid touching additional files, even when those files are part of the problem.
 >
 > An architectural refactor that touches 6 files correctly is strictly better than one that touches 2 files and leaves 4 architecturally wrong.
+
+---
+
+## General Anti-Pattern Guardrails (Learned from Architecture Reviews)
+
+> These are universal architectural failure modes identified during design reviews. Always screen specs, plans, and interfaces against them before writing code.
+
+### Anti-Pattern #003: Legacy Tab-Shell Coexistence ("Bolting Routes Onto Monoliths")
+- **Anti-Pattern**: Introducing clean App Router nested sub-routes under an entity layout whose parent view still renders a monolithic `*Tabs.tsx` or `?tab=...` switcher — leaving two conflicting navigation paradigms on the same screen.
+- **Rule 9 (Fix the Shell First)**: Whenever adding new nested sub-routes beneath an entity whose existing views still live in a client tab monolith, **refactoring the parent container into a Server Layout + nested sub-routes MUST be scheduled as a prerequisite step**, not deferred to "later".
+
+### Anti-Pattern #004: Stringly-Typed Extensibility Illusion
+- **Anti-Pattern**: Designing "dynamic/configurable" architectures backed by `Record<string, string>` field mappings, unconstrained `algorithm?: string` dispatchers, duplicated inline literal unions mirroring `src/config/`, or string-matched `if/else` imports across concrete adapters.
+- **Rule 10 (Typed Ports, Registries & Semantic Scalars)**:
+  1. Constrain cross-boundary mappings via discriminated unions targeting typed destination schemas or startup Zod manifest validation — never `Record<string, string>`.
+  2. Route pluggable behaviors and downstream adapters through typed Port interfaces + self-registering Registries — never central `switch` statements importing concrete classes.
+  3. Distinguish domain scalar semantics (`integer`, `decimal`, `percentage`, `ratio`, `date`) instead of flattening quantitative inputs into coarse `'number' | 'string'` primitives.
+
+### Anti-Pattern #005: Happy-Path External Pipelines & Unprotected Promotion
+- **Anti-Pattern**: Designing AI extraction, multi-target sync, or human-reviewed approval flows assuming 100% valid model output, single-actor edits, cross-database atomicity, and unlinked orphan workflow states.
+- **Rule 11 (Classification, Provenance, Concurrency & Recovery)**:
+  1. Derive AI extraction prompts and schemas directly from authoritative field definitions; classify expected failures, rate limits (no immediate 429 retry loops), and schema violations explicitly.
+  2. Separate **governance/verification** services from **downstream synchronization** services; capture immutable before/after verification audits and guard mutable drafts with optimistic locking (`version` / `updatedAt`).
+  3. Treat multi-store updates (SQL + REST/ERP) as eventually consistent: require adapter idempotency keys and track per-target sync status with targeted retry support.
+  4. When a workflow state machine permits bypassing upstream creation steps (ad-hoc/direct uploads), explicitly specify nullable upstream link and downstream billing/ownership invariants in the spec and data model.

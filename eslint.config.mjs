@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "public/**",
     "next-env.d.ts",
     "scratch/**",
+    "scripts/**",
+    "erpnext_hms_seeders/**",
   ]),
 ]);
 

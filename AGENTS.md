@@ -85,6 +85,18 @@ A consumer that reads from the wrong location is itself wrong and must be fixed 
 Relabeling misplaced parameters or adding comments is not a fix — it is concealment.
 → Full rules: `architectural-errors-log.md #002` (Rules 5–8)
 
+### 🔴 Fix the Legacy Shell Before Adding Nested Sub-Routes
+Never bolt clean nested routes alongside a monolithic legacy `*Tabs.tsx` / `?tab=...` container. Decompose the parent shell into a Server Layout + nested sub-routes first so two competing navigation paradigms never coexist.
+→ Full rules: `architectural-errors-log.md` (Rule 9)
+
+### 🔴 Port/Registry Pattern Over Stringly-Typed Dispatch
+Never use `Record<string, string>` cross-boundary field maps, magic formula/processor selector strings, inline copies of centralized config unions, or string-matched `switch` imports across adapters. Use Port interfaces, self-registering Adapter/Function Registries, and typed discriminated unions.
+→ Full rules: `engineering-principles.md §2, §5, §7` and `code-patterns.md`
+
+### 🔴 Failure Taxonomy, Optimistic Locking & Idempotent Multi-Target Sync
+Every AI or external integration pipeline must derive extraction schemas dynamically from authoritative domain definitions and handle expected, transient/429, and unexpected failures explicitly. Multi-actor drafts require optimistic locking + immutable verification diff audits. Cross-store projections must separate governance verification from sync, enforce idempotency keys, and track per-target sync state.
+→ Full rules: `engineering-principles.md §9` and `code-patterns.md`
+
 ---
 
 ## Verification Gate

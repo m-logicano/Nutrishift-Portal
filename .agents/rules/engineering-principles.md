@@ -48,6 +48,8 @@ type Result<T, E = Error> = { ok: true; data: T } | { ok: false; error: E };
 - All UI labels, messages, error strings → `/src/copy/` or i18n keys
 - All numeric thresholds (timeouts, limits, retries) → named constants with explanatory comments
 - All API endpoints → a centralized API route registry
+- **Single Source of Truth for Config Unions**: Never duplicate inline string literal unions that mirror sets already defined in `src/config/`. Always derive the TypeScript/Zod union directly from the canonical config tuple (`typeof CONFIG.ITEMS[number]`).
+- **No Magic Dispatch Strings**: Never select algorithms, formulas, or downstream targets via unconstrained `string` identifiers (`formula?: string`) routed through `switch`/`if-else` chains. Use typed key constants (`as const`) paired with a self-registering Map/Registry of pure functions or Port adapters.
 
 ### Pattern: Constants File
 ```typescript
@@ -158,6 +160,8 @@ interface PatientRepository {
 - All API responses validated with **Zod** at the boundary before use.
 - Never trust external data (ERPNext, user input, env vars) until validated.
 - Use `satisfies` and `as const` to tighten inference; avoid `as` casts.
+- **No Stringly-Typed Cross-Boundary Mappings**: Never represent source-to-target field projections as open `Record<string, string>` maps whose keys fail silently on typo. Constrain mappings with discriminated unions over `keyof TargetSchema` and validate template registrations fail-fast at startup/registration.
+- **Semantic Scalar Granularity**: Distinguish domain scalar kinds (`integer`, `decimal`, `percentage`, `ratio`, `date`) instead of flattening quantitative schemas into generic `'number' | 'string'`, ensuring form controls, range validation, and automated extraction share exact precision semantics.
 
 ```typescript
 // ❌ Trust without validation
@@ -175,6 +179,7 @@ const patient = PatientSchema.parse(rawData); // throws if invalid
 ### The "Same Data Object" Tab Test
 - **When to use query tabs (`?tab=...`):** ONLY when all tabs operate on the *exact same pre-fetched data object* (e.g., viewing different sections of a single patient's file: General Info vs Medical History).
 - **When to use Nested Sub-routes (`/parent/child`):** Whenever views represent distinct domain entities, sub-ledgers (Invoices vs Payments vs Refunds), different database tables, or need independent URLs for bookmarking and side-by-side multi-window comparison.
+- **Decompose Legacy Shells First**: Never bolt new nested sub-routes beside an existing monolithic client `*Tabs.tsx` component; migrate the parent container to a Server Layout + nested sub-routes as a prerequisite.
 
 ### Component vs View Separation
 - `src/components/` is **strictly for reusable, presentational UI widgets** (tables, form controls, modals, badge components, metric cards).
@@ -185,3 +190,15 @@ const patient = PatientSchema.parse(rawData); // throws if invalid
 - Domain files, views, and components must be named after **what they are**, not **how they are rendered**.
 - ❌ **Forbidden**: `PaymentsTab.tsx`, `InvoicesTab.tsx`, `PatientAccordionItem.tsx`, `BillingModalContent.tsx`.
 - ✅ **Required**: `PaymentsLedgerView.tsx`, `InvoicesLedgerView.tsx`, `PatientSummaryCard.tsx`, `BillingForm.tsx`.
+
+---
+
+## 9. Automated Pipelines, Concurrency & Multi-Target Sync
+
+1. **Failure Taxonomy for Nondeterministic / External Pipelines**: Every AI, OCR, or external integration flow MUST classify and handle expected domain failures (e.g., unreadable input → explicit manual-entry status), transient infrastructure errors (bounded backoff; never immediate retry loops on HTTP 429 quota exhaustion), and unexpected schema failures (throw with context + Sentry capture).
+2. **Schema-Driven Generation**: Derive structured extraction JSON schemas and field prompts automatically from authoritative domain definitions; free-form text hints may only supplement, never replace, typed schemas.
+3. **Separate Governance from Side Effects**: State promotion/human verification MUST reside in its own service separate from downstream projection/synchronization services.
+4. **Immutable Verification Diff Audit**: Promoting automated/external drafts into canonical records MUST persist an audit snapshot containing original extracted values, human-edited keys, final canonical values, actor identity/role, and timestamp.
+5. **Optimistic Concurrency Control**: Multi-actor mutable drafts MUST include a monotonic `version` (or `updated_at`) token verified atomically on update, raising a loud `ConflictError` on stale writes.
+6. **Idempotent Multi-Target Sync**: Heterogeneous storage projections (e.g., local SQL + ERPNext) cannot share a transaction. Adapters MUST enforce idempotency keys (`upsert`) and track per-target sync status (`pending | synced | failed`) with isolated per-target retry.
+7. **Ad-Hoc / Bypass State Invariants**: Any state machine permitting entry mid-lifecycle (bypassing upstream creation) MUST explicitly specify nullable upstream linkage and downstream billing/ownership invariants in its spec and data model.
