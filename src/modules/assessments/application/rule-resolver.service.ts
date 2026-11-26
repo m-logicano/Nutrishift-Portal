@@ -26,6 +26,9 @@ export interface ResolvedFormAssignment {
   assignmentMode: AssignmentMode;
   dispatchChannels: DispatchChannel[];
   priority: number;
+  baseUrl?: string;
+  urlParams?: AssessmentFormDefinition['urlParams'];
+  formSchema?: AssessmentFormDefinition['formSchema'];
 }
 
 export class AssessmentRuleResolverService {
@@ -51,8 +54,8 @@ export class AssessmentRuleResolverService {
       return [];
     }
 
-    const activeFormIdSet = new Set(
-      activeForms.map((f: AssessmentFormDefinition) => f.formId)
+    const formDefMap = new Map<string, AssessmentFormDefinition>(
+      activeForms.map((f: AssessmentFormDefinition) => [f.formId, f])
     );
 
     // Normalize input modality
@@ -67,7 +70,8 @@ export class AssessmentRuleResolverService {
     const matchedAssignments: ResolvedFormAssignment[] = [];
 
     for (const rule of activeRules) {
-      if (!rule.isActive || !activeFormIdSet.has(rule.formId)) {
+      const formDef = formDefMap.get(rule.formId);
+      if (!rule.isActive || !formDef) {
         continue;
       }
 
@@ -80,6 +84,9 @@ export class AssessmentRuleResolverService {
           assignmentMode: rule.assignmentMode,
           dispatchChannels: rule.dispatchChannels,
           priority: rule.priority,
+          baseUrl: formDef.baseUrl,
+          urlParams: formDef.urlParams,
+          formSchema: formDef.formSchema,
         });
       }
     }

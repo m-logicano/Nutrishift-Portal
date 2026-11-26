@@ -129,14 +129,20 @@ export function FormDefinitionDialog({
           descriptionEn: undefined,
           platform: formKind === 'internal' ? 'internal' : platform,
           baseUrl: finalBaseUrl,
-          urlParams: {
+          urlParams: form?.urlParams ?? {
             codeKey: 'code',
             appointmentKey: 'appointment',
             phoneKey: 'phone',
             nameKey: 'name',
           },
           erpnextTemplateName: erpnextTemplateName.trim() || undefined,
-          formSchema: formKind === 'internal' ? importedSchema : undefined,
+          formSchema: formKind === 'internal' ? importedSchema : form?.formSchema ?? undefined,
+          schemaAdapterKey:
+            platform === 'google_forms'
+              ? 'google_forms_v1'
+              : formKind === 'internal'
+              ? 'internal_form_v1'
+              : form?.schemaAdapterKey || 'generic_qa_v1',
           isActive,
           sortOrder: form?.sortOrder ?? 100,
         });
@@ -225,23 +231,7 @@ export function FormDefinitionDialog({
               </div>
             )}
 
-            {/* Form ID */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700">
-                {copy.formIdLabel} <span className="text-rose-500">*</span>
-              </label>
-              <Input
-                value={formId}
-                onChange={(e) => setFormId(e.target.value)}
-                placeholder="primary_diet_intake_v1"
-                disabled={isEditing || isPending}
-                className="font-mono text-xs text-left"
-                dir="ltr"
-              />
-              <p className="text-[11px] text-slate-400">{copy.formIdHint}</p>
-            </div>
-
-            {/* Form Titles */}
+            {/* 1. Clinical Titles & Identity */}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-700">
@@ -250,7 +240,7 @@ export function FormDefinitionDialog({
                 <Input
                   value={titleAr}
                   onChange={(e) => setTitleAr(e.target.value)}
-                  placeholder="استمارة التقييم الأولي"
+                  placeholder="تقييم حالة التغذية الأساسي"
                   disabled={isPending}
                   className="text-xs"
                 />
@@ -258,12 +248,12 @@ export function FormDefinitionDialog({
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-700">
-                  الاسم بالإنجليزية (Title EN)
+                  {copy.titleEnLabel || 'الاسم بالإنجليزية (Title EN)'}
                 </label>
                 <Input
                   value={titleEn}
                   onChange={(e) => setTitleEn(e.target.value)}
-                  placeholder="Initial Assessment Form"
+                  placeholder="Primary Nutritional Assessment"
                   disabled={isPending}
                   className="text-xs text-left font-mono"
                   dir="ltr"
@@ -271,7 +261,22 @@ export function FormDefinitionDialog({
               </div>
             </div>
 
-            {/* Kind & Platform */}
+            {/* Description / Clinical Notes */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-700">
+                {copy.descriptionLabel}
+              </label>
+              <Textarea
+                value={descriptionAr}
+                onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setDescriptionAr(e.target.value)}
+                rows={2}
+                placeholder="استمارة تقييم شاملة للعادات الغذائية، التاريخ المرضي، والقياسات الحيوية..."
+                disabled={isPending}
+                className="text-xs resize-none"
+              />
+            </div>
+
+            {/* 2. Kind & Platform */}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-700">
@@ -307,11 +312,12 @@ export function FormDefinitionDialog({
                   className="w-full text-xs h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:bg-slate-50 disabled:text-slate-400"
                 >
                   {formKind === 'internal' ? (
-                    <option value="internal">نظام نوتري شفت الداخلي</option>
+                    <option value="internal">{copy.platforms.internal}</option>
                   ) : (
                     <>
-                      <option value="fillout">Fillout</option>
-                      <option value="tally">Tally</option>
+                      <option value="fillout">{copy.platforms.fillout}</option>
+                      <option value="tally">{copy.platforms.tally}</option>
+                      <option value="google_forms">{copy.platforms.google_forms}</option>
                     </>
                   )}
                 </select>
@@ -327,7 +333,7 @@ export function FormDefinitionDialog({
                 <Input
                   value={baseUrl}
                   onChange={(e) => setBaseUrl(e.target.value)}
-                  placeholder="https://forms.nutrishift.com/t/..."
+                  placeholder="https://forms.fillout.com/t/..."
                   disabled={isPending}
                   className="font-mono text-xs text-left"
                   dir="ltr"
@@ -363,26 +369,35 @@ export function FormDefinitionDialog({
               <Input
                 value={erpnextTemplateName}
                 onChange={(e) => setErpnextTemplateName(e.target.value)}
-                placeholder="NutriShift Initial Nutrition Assessment"
+                placeholder="Nutrition Assessment Template"
                 disabled={isPending}
                 className="text-xs"
               />
               <p className="text-[11px] text-slate-400">{copy.erpnextTemplateHint}</p>
             </div>
 
-            {/* Description */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700">
-                {copy.descriptionLabel}
-              </label>
-              <Textarea
-                value={descriptionAr}
-                onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setDescriptionAr(e.target.value)}
-                rows={2}
-                placeholder="ملاحظات أو تعليمات إكلينيكية حول النموذج..."
-                disabled={isPending}
-                className="text-xs resize-none"
+            {/* 3. Technical Identifier & Integration Section */}
+            <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold text-slate-800">
+                  {formKind === 'external' ? copy.formIdLabelExternal : copy.formIdLabelInternal}
+                  <span className="text-rose-500"> *</span>
+                </label>
+                <span className="text-[10px] text-slate-400 font-mono">
+                  {isEditing ? 'معرف غير قابل للتعديل' : 'معرف فريد'}
+                </span>
+              </div>
+              <Input
+                value={formId}
+                onChange={(e) => setFormId(e.target.value)}
+                placeholder={formKind === 'external' ? 'evu5SnvQzaus' : 'primary_diet_intake_v1'}
+                disabled={isEditing || isPending}
+                className="font-mono text-xs text-left bg-white"
+                dir="ltr"
               />
+              <p className="text-[11px] text-slate-500 leading-relaxed">
+                {formKind === 'external' ? copy.formIdHintExternal : copy.formIdHintInternal}
+              </p>
             </div>
 
             {/* Active Toggle */}

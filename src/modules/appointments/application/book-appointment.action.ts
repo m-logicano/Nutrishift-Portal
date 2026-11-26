@@ -36,6 +36,10 @@ import { CARE_CONFIG } from '@/config/care';
 import { ASSESSMENT_CONFIG } from '@/config/assessments';
 import { formatTime12h } from '@/lib/formatters/time';
 import { AssessmentDispatcherService } from '@/modules/assessments/application/dispatch-assessment-link.service';
+import {
+  buildDemographicsOnlyVitals,
+  extractPatientDemographicsPrefill,
+} from '@/modules/assessments/domain/prefill-vitals';
 import { assessmentDispatchRepository } from '@/modules/assessments/infrastructure/repositories/assessment-dispatch.repo';
 import { assessmentRuleResolverService } from '@/modules/assessments/application/rule-resolver.service';
 import { onAppointmentScheduledListener } from './listeners/appointment-scheduled.listener';
@@ -365,27 +369,49 @@ export async function bookAppointment(
       .toLowerCase()
       .endsWith(ASSESSMENT_CONFIG.syntheticEmailDomain);
 
-    let resolvedFormAssignments = await assessmentRuleResolverService.resolveFormsForAppointment({
+    const primaryServiceDef = catalogServices.find(
+      (s) => s.id === primaryLine.service_id || s.item_code === primaryLine.service_id
+    );
+    if (!primaryServiceDef) {
+      throw new CatalogError(
+        primaryLine.service_id,
+        `[Book Appointment] Primary service '${primaryLine.service_id}' not found in catalog`
+      );
+    }
+    if (!primaryServiceDef.service_type) {
+      console.warn(
+        `[Book Appointment] Warning: Service '${primaryServiceDef.id}' does not have a configured service_type.`
+      );
+    }
+
+    const allServiceTypes: string[] = appointmentLines
+      .map((l) => {
+        const s = catalogServices.find(
+          (cs) => cs.id === l.service_id || cs.item_code === l.service_id
+        );
+        return s?.service_type;
+      })
+      .filter((st): st is NonNullable<typeof st> => Boolean(st));
+
+    const resolvedFormAssignments = await assessmentRuleResolverService.resolveFormsForAppointment({
       serviceId: primaryLine.service_id,
+      serviceType: primaryServiceDef.service_type,
+      serviceTypes: allServiceTypes,
       modality: input.custom_modality === 'Telehealth' ? 'online-care' : 'physical-clinic',
       appointmentType: created.appointment_type,
     });
 
     if (resolvedFormAssignments.length === 0) {
-      resolvedFormAssignments = [
-        {
-          formId: ASSESSMENT_CONFIG.primaryFormId,
-          ruleId: 'fallback',
-          ruleName: 'Default Primary Fallback',
-          assignmentMode: 'auto_on_booking',
-          dispatchChannels: ['whatsapp'],
-          priority: 100,
-        },
-      ];
+      console.warn(
+        `[Book Appointment:AssessmentRuleResolver] Warning: No active assessment assignment rules matched appointment ${created.name} (serviceId=${primaryLine.service_id}, serviceType=${primaryServiceDef.service_type}, modality=${input.custom_modality}, appointmentType=${created.appointment_type}). No forms attached.`
+      );
     }
 
     let primaryAssessmentUrl = '';
     let assessmentDispatchStatus: BookingConfirmation['assessmentDispatchStatus'] = 'pending';
+    const patientDemographics = extractPatientDemographicsPrefill(patient);
+    const bookingPrefillVitals = buildDemographicsOnlyVitals(patientDemographics);
+    const nonSyntheticEmail = isSyntheticEmail ? null : rawPatientEmail;
 
     for (let i = 0; i < resolvedFormAssignments.length; i++) {
       const assignment = resolvedFormAssignments[i];
@@ -394,7 +420,12 @@ export async function bookAppointment(
         patientId: patient.name,
         patientName: patientDisplayName,
         patientPhone,
+        patientEmail: nonSyntheticEmail,
+        vitals: bookingPrefillVitals,
         formId: assignment.formId,
+        baseFormUrl: assignment.baseUrl,
+        urlParamsMapping: assignment.urlParams,
+        formSchema: assignment.formSchema,
       });
 
       if (i === 0) {
@@ -407,7 +438,7 @@ export async function bookAppointment(
           patientId: patient.name,
           patientName: patientDisplayName,
           patientPhone: patientPhone || null,
-          patientEmail: isSyntheticEmail ? null : rawPatientEmail,
+          patientEmail: nonSyntheticEmail,
           formId: assignment.formId,
           assessmentUrl: formUrl,
           primaryChannel: assignment.dispatchChannels[0] || ASSESSMENT_CONFIG.dispatch.primaryChannel,
@@ -433,10 +464,14 @@ export async function bookAppointment(
           patientId: patient.name,
           patientName: patientDisplayName,
           patientPhone,
-          patientEmail: isSyntheticEmail ? null : rawPatientEmail,
+          patientEmail: nonSyntheticEmail,
           customerId: patient.customer || '',
           tenantId: input.tenantId?.trim() || undefined,
           formId: assignment.formId,
+          baseFormUrl: assignment.baseUrl,
+          urlParamsMapping: assignment.urlParams,
+          formSchema: assignment.formSchema,
+          vitals: bookingPrefillVitals,
           channel: assignment.dispatchChannels[0] || 'whatsapp',
         }).catch((err) => {
           console.error(`[Book Appointment] Assessment dispatch listener failure for ${assignment.formId}:`, err);

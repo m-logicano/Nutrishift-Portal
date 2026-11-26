@@ -104,8 +104,7 @@ export function FormsCatalogView({ initialForms }: Props) {
               <table className="w-full text-right text-xs">
                 <thead>
                   <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-600 font-semibold">
-                    <th className="py-3 px-4">{copy.table.id}</th>
-                    <th className="py-3 px-4">{copy.table.title}</th>
+                    <th className="py-3 px-4">{copy.table.formAndPurpose}</th>
                     <th className="py-3 px-4">{copy.table.kind}</th>
                     <th className="py-3 px-4">{copy.table.platform}</th>
                     <th className="py-3 px-4">{copy.table.template}</th>
@@ -121,19 +120,32 @@ export function FormsCatalogView({ initialForms }: Props) {
                         !item.isActive ? 'opacity-60 bg-slate-50/30' : ''
                       }`}
                     >
-                      {/* ID */}
-                      <td className="py-3.5 px-4 font-mono text-[11px] text-slate-700 font-medium">
-                        {item.formId}
-                      </td>
-
-                      {/* Title & Description */}
+                      {/* Title, Clinical Purpose & External/Internal ID */}
                       <td className="py-3.5 px-4">
-                        <div className="font-semibold text-slate-900">{item.titleAr}</div>
+                        <div className="font-semibold text-slate-900 text-sm">{item.titleAr}</div>
+                        {item.titleEn && (
+                          <div className="text-[11px] text-slate-400 font-medium">
+                            {item.titleEn}
+                          </div>
+                        )}
                         {item.descriptionAr && (
                           <div className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">
                             {item.descriptionAr}
                           </div>
                         )}
+                        <div className="mt-1.5 flex items-center gap-1.5">
+                          {item.formKind === 'external' ? (
+                            <span className="inline-flex items-center gap-1 font-mono text-[10px] text-slate-600 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                              <span className="text-slate-400 font-sans">{copy.table.externalIdBadge}:</span>
+                              <span className="font-semibold text-slate-800">{item.formId}</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 font-mono text-[10px] text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                              <span className="text-emerald-600 font-sans">{copy.table.internalIdBadge}:</span>
+                              <span className="font-semibold">{item.formId}</span>
+                            </span>
+                          )}
+                        </div>
                       </td>
 
                       {/* Kind Badge */}
@@ -158,7 +170,7 @@ export function FormsCatalogView({ initialForms }: Props) {
                             <Globe className="w-3.5 h-3.5 text-sky-600" />
                           )}
                           <span className="capitalize font-medium text-slate-700">
-                            {item.platform}
+                            {item.platform === 'google_forms' ? 'Google Forms' : item.platform}
                           </span>
                           {item.baseUrl && item.formKind === 'external' && (
                             <a

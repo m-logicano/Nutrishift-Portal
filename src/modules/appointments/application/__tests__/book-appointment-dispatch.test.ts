@@ -99,6 +99,8 @@ describe('bookAppointment outbound assessment dispatch (Spec 057 & Spec 061 US5)
       patient_name: 'أمل محمود',
       mobile: '01012345678',
       email: 'amal@example.com',
+      dob: '1995-01-01',
+      sex: 'Female',
       customer: 'CUST-001',
     });
     mocks.getCatalogServicesFromCache.mockResolvedValue([
@@ -106,6 +108,7 @@ describe('bookAppointment outbound assessment dispatch (Spec 057 & Spec 061 US5)
         id: 'SRV-1',
         item_code: 'SRV-1',
         item_name: 'كشف تغذية',
+        service_type: 'consultation',
         duration_minutes: 30,
         standard_rate_egp: 500,
       },
@@ -140,6 +143,21 @@ describe('bookAppointment outbound assessment dispatch (Spec 057 & Spec 061 US5)
     mocks.resolveFormsForAppointment.mockResolvedValue([
       {
         formId: 'primary_diet_v1',
+        baseUrl: 'https://forms.nutrishift.com/t/primary_diet_v1',
+        urlParams: {
+          codeKey: 'code',
+          appointmentKey: 'appointment',
+          phoneKey: 'phone',
+          nameKey: 'name',
+        },
+        formSchema: {
+          sections: [],
+          prefillBindings: [
+            { source: 'patientEmail', urlParamKey: 'email' },
+            { source: 'age', urlParamKey: 'age' },
+            { source: 'gender', urlParamKey: 'gender' },
+          ],
+        },
         ruleId: 'rule_1',
         ruleName: 'Primary Rule',
         assignmentMode: 'auto_on_booking',
@@ -148,6 +166,7 @@ describe('bookAppointment outbound assessment dispatch (Spec 057 & Spec 061 US5)
       },
       {
         formId: 'followup_diet_v1',
+        baseUrl: 'https://forms.nutrishift.com/t/followup_diet_v1',
         ruleId: 'rule_2',
         ruleName: 'Followup Rule',
         assignmentMode: 'auto_attach_manual_send',
@@ -174,6 +193,17 @@ describe('bookAppointment outbound assessment dispatch (Spec 057 & Spec 061 US5)
     expect(res.assessmentUrl).toContain('primary_diet_v1');
     expect(res.assessmentUrl).toContain('code=PAT-001');
     expect(res.assessmentUrl).toContain('appointment=APT-2026-0999');
+    expect(res.assessmentUrl).toContain('email=amal%40example.com');
+    expect(res.assessmentUrl).toContain('gender=Female');
+
+    // Asserts serviceType is passed to rule resolver to avoid missing rules
+    expect(mocks.resolveFormsForAppointment).toHaveBeenCalledWith(
+      expect.objectContaining({
+        serviceId: 'SRV-1',
+        serviceType: 'consultation',
+        serviceTypes: ['consultation'],
+      })
+    );
 
     // Both forms should be persisted to dispatches
     expect(mocks.upsertForAppointmentForm).toHaveBeenCalledTimes(2);
@@ -211,5 +241,41 @@ describe('bookAppointment outbound assessment dispatch (Spec 057 & Spec 061 US5)
         }),
       })
     );
+  });
+
+  it('attaches nutrishift-food-recall-72h in pending status with auto_attach_manual_send without auto-dispatching it', async () => {
+    mocks.resolveFormsForAppointment.mockResolvedValueOnce([
+      {
+        formId: 'nutrishift-food-recall-72h',
+        ruleId: 'rule_seed_food_recall_auto_attach',
+        ruleName: 'استدعاء الوجبات (72 ساعة) — إرفاق تلقائي بالموعد وإرسال يدوي',
+        assignmentMode: 'auto_attach_manual_send',
+        dispatchChannels: ['whatsapp'],
+        priority: 45,
+      },
+    ]);
+
+    const res = await bookAppointment(
+      {
+        practitionerId: 'DOC-1',
+        patientId: 'PAT-001',
+        catalogItemId: 'SRV-1',
+        appointmentDate: '2026-11-20',
+        slotStartTime: '14:00',
+      },
+      'amal@example.com'
+    );
+
+    expect(res.appointmentId).toBe('APT-2026-0999');
+    expect(mocks.upsertForAppointmentForm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        appointmentId: 'APT-2026-0999',
+        formId: 'nutrishift-food-recall-72h',
+        assignmentSource: 'rule_auto',
+      })
+    );
+
+    // Because assignmentMode is auto_attach_manual_send, auto-listener MUST NOT be invoked
+    expect(mocks.onAppointmentScheduledListener).not.toHaveBeenCalled();
   });
 });
