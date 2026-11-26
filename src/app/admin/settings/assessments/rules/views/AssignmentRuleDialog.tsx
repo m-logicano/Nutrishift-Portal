@@ -231,11 +231,15 @@ export function AssignmentRuleDialog({
                 disabled={isPending}
                 className="w-full text-xs h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-purple-500"
               >
-                {availableForms.map((f) => (
-                  <option key={f.formId} value={f.formId}>
-                    {f.titleAr} ({f.formId})
-                  </option>
-                ))}
+                {availableForms.map((f) => {
+                  const platformBadge = f.formKind === 'internal' ? 'داخلي' : f.platform;
+                  const idNote = f.formKind === 'external' ? `خارجي: ${f.formId}` : f.formId;
+                  return (
+                    <option key={f.formId} value={f.formId}>
+                      {f.titleAr} [{platformBadge}] — ({idNote})
+                    </option>
+                  );
+                })}
               </select>
             </div>
 

@@ -193,4 +193,32 @@ describe('POST /api/webhooks/assessments — Fail-Closed Security & Retry Safety
     expect(mockAcquireLock).not.toHaveBeenCalled();
     expect(mockIngestAssessment).not.toHaveBeenCalled();
   });
+
+  it('acknowledges Fillout Test button sample payload (empty submission.submissionId) with 200 without ingesting', async () => {
+    const testButtonPayload = {
+      formId: 'evu5SnvQzaus',
+      formName: '1 -Primary assessment survey',
+      submission: {
+        submissionId: '',
+        submissionTime: '2026-11-25T15:22:43.058Z',
+        questions: [],
+        urlParameters: [],
+      },
+    };
+
+    const req = new NextRequest('http://localhost:3000/api/webhooks/assessments', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(testButtonPayload),
+    });
+
+    const res = await POST(req);
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json.success).toBe(true);
+    expect(json.message).toContain('verified successfully');
+    expect(mockAcquireLock).not.toHaveBeenCalled();
+    expect(mockIngestAssessment).not.toHaveBeenCalled();
+  });
 });

@@ -43,6 +43,16 @@ const MIGRATION_FILES = [
   '034-create-patient-assessments-table.sql',
   '035-assessment-forms-and-rules.sql',
   '036-create-outbox-and-webhook-dedup-tables.sql',
+  '037-create-clinical-action-rules.sql',
+  '038-food-recall-extensions.sql',
+  '039-google-forms-platform.sql',
+  '040-seed-google-forms-food-recall-and-rule.sql',
+  '041-update-primary-assessment-title.sql',
+  '042-seed-3-symptoms-complaint-form-and-rules.sql',
+  '043-set-all-seeded-rules-to-auto-attach-and-add-symptoms-consultation.sql',
+  '044-inbody-collective-import-extensions.sql',
+  '045-update-assessment-form-url-params.sql',
+  '046-update-assessment-form-titles.sql',
 ] as const;
 
 function parseSqlStatements(sql: string): string[] {

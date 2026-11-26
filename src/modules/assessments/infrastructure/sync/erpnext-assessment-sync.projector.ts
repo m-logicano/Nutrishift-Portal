@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { erpnext } from '@/lib/erpnext/client';
 import { formatMariaDbDateTime } from '@/server/db/schema';
+import { assessmentFormCatalogRepository } from '../repositories/assessment-form-catalog.repo';
 import type { IAssessmentSyncProjector } from '../../application/ports/assessment.ports';
 import type {
   AssessmentSyncState,
@@ -40,6 +41,37 @@ function buildVerifiedAssessmentDescription(entry: PatientAssessmentLedgerEntry)
     vitalsParts.length > 0 ? `Vitals: ${vitalsParts.join(' | ')}` : null,
     flagParts.length > 0 ? `Clinical Flags: ${flagParts.join(', ')}` : null,
   ].filter((line): line is string => Boolean(line));
+
+  const complaints = entry.sections.chiefComplaints as
+    | {
+        items?: Array<{
+          order: number;
+          symptom: string;
+          severity?: number | string | null;
+          duration?: string | null;
+          aggravatingFactors?: string | null;
+          relievingFactors?: string | null;
+          notes?: string | null;
+        }>;
+        patientGeneralRemarks?: string | null;
+      }
+    | undefined;
+
+  if (complaints?.items && complaints.items.length > 0) {
+    lines.push('--- Chief Complaints ---');
+    for (const c of complaints.items) {
+      const details: string[] = [];
+      if (c.severity != null) details.push(`Severity: ${c.severity}/10`);
+      if (c.duration) details.push(`Duration: ${c.duration}`);
+      if (c.aggravatingFactors) details.push(`Triggers: ${c.aggravatingFactors}`);
+      if (c.relievingFactors) details.push(`Relief: ${c.relievingFactors}`);
+      const detailStr = details.length > 0 ? ` (${details.join(', ')})` : '';
+      lines.push(`${c.order}. ${c.symptom}${detailStr}`);
+    }
+    if (complaints.patientGeneralRemarks) {
+      lines.push(`Remarks: ${complaints.patientGeneralRemarks}`);
+    }
+  }
 
   return lines.join('\n');
 }
@@ -148,10 +180,21 @@ export class ERPNextAssessmentSyncProjector implements IAssessmentSyncProjector 
 
     const assessmentDatetime = formatMariaDbDateTime(entry.submittedAt);
     const readings = extractReadingsFromEntry(entry);
+
+    let templateName = 'Nutrition Assessment Template';
+    try {
+      const formDef = await assessmentFormCatalogRepository.findByFormId(entry.formId);
+      if (formDef?.erpnextTemplateName) {
+        templateName = formDef.erpnextTemplateName;
+      }
+    } catch {
+      // Fall back to seeded Nutrition Assessment Template
+    }
+
     const postPayload: Record<string, unknown> = {
       patient: patientId,
       assessment_datetime: assessmentDatetime,
-      assessment_template: entry.formId,
+      assessment_template: templateName,
       assessment_description: buildVerifiedAssessmentDescription(entry),
     };
     if (readings.length > 0) {

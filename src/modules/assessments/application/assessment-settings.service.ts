@@ -69,7 +69,14 @@ export class AssessmentSettingsService {
       },
       erpnextTemplateName: input.erpnextTemplateName?.trim() || null,
       formSchema: input.formSchema ?? null,
-      schemaAdapterKey: input.schemaAdapterKey || 'generic_qa_v1',
+      schemaAdapterKey:
+        input.schemaAdapterKey && input.schemaAdapterKey !== 'generic_qa_v1'
+          ? input.schemaAdapterKey
+          : input.platform === 'google_forms'
+          ? 'google_forms_v1'
+          : input.platform === 'internal'
+          ? 'internal_form_v1'
+          : 'generic_qa_v1',
       allowMultiplePerAppointment: input.allowMultiplePerAppointment ?? false,
       isDefaultFallback: input.isDefaultFallback ?? false,
       isActive: input.isActive ?? true,

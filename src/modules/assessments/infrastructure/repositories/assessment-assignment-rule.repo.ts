@@ -160,11 +160,20 @@ export class MariaDbAssessmentAssignmentRuleRepository {
 
     for (const r of rules) {
       const res = await executeQuery<ResultSetHeader>(
-        `INSERT IGNORE INTO assessment_assignment_rules (
+        `INSERT INTO assessment_assignment_rules (
           id, form_id, rule_name, assignment_mode, match_scope, match_value,
           priority, trigger_timing, dispatch_channels_json, is_active, updated_by,
           created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE
+          rule_name = VALUES(rule_name),
+          assignment_mode = VALUES(assignment_mode),
+          match_scope = VALUES(match_scope),
+          match_value = VALUES(match_value),
+          priority = VALUES(priority),
+          trigger_timing = VALUES(trigger_timing),
+          dispatch_channels_json = VALUES(dispatch_channels_json),
+          updated_at = VALUES(updated_at)`,
         [
           r.id,
           r.formId,

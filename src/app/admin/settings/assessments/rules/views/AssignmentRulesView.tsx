@@ -73,11 +73,6 @@ export function AssignmentRulesView({
     router.refresh();
   };
 
-  const getFormTitle = (formId: string) => {
-    const f = availableForms.find((item) => item.formId === formId);
-    return f ? f.titleAr : formId;
-  };
-
   return (
     <div className="space-y-4">
       {/* View Sub-Header */}
@@ -149,12 +144,52 @@ export function AssignmentRulesView({
 
                       {/* Target Form */}
                       <td className="py-3.5 px-4">
-                        <div className="font-medium text-purple-900">
-                          {getFormTitle(rule.formId)}
-                        </div>
-                        <div className="font-mono text-[10px] text-purple-600">
-                          {rule.formId}
-                        </div>
+                        {(() => {
+                          const targetForm = availableForms.find((item) => item.formId === rule.formId);
+                          if (!targetForm) {
+                            return (
+                              <div className="font-mono text-xs text-purple-700">
+                                {rule.formId}
+                              </div>
+                            );
+                          }
+                          return (
+                            <div>
+                              <div className="font-semibold text-slate-900 text-xs">
+                                {targetForm.titleAr}
+                              </div>
+                              {targetForm.titleEn && (
+                                <div className="text-[10px] text-slate-400 font-medium">
+                                  {targetForm.titleEn}
+                                </div>
+                              )}
+                              <div className="mt-1 flex items-center gap-1.5 text-[10px]">
+                                {targetForm.formKind === 'external' ? (
+                                  <span className="inline-flex items-center gap-1 font-mono text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
+                                    <span className="text-slate-400 font-sans">
+                                      {copy.table.externalIdLabel || 'المعرف الخارجي'}:
+                                    </span>
+                                    <span className="font-semibold text-slate-800">
+                                      {rule.formId}
+                                    </span>
+                                    <span className="text-slate-400 font-sans">
+                                      ({targetForm.platform})
+                                    </span>
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 font-mono text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                                    <span className="text-emerald-600 font-sans">
+                                      {copy.table.internalIdLabel || 'المعرف الداخلي'}:
+                                    </span>
+                                    <span className="font-semibold">
+                                      {rule.formId}
+                                    </span>
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })()}
                       </td>
 
                       {/* Match Scope & Value */}

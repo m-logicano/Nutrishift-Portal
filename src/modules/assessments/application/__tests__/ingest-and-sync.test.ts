@@ -250,7 +250,7 @@ describe('T024 Ingestion, Identity Error Separation & ERPNext Sync Projector', (
       expect(result.status).toBe('Submitted');
       expect(result.patientId).toBe('PAT-00100');
       expect(result.vitalsRecorded).toBe(true);
-      expect(dispatchRepo.linkSubmission).toHaveBeenCalledWith('APT-2026-0042', result.assessmentId);
+      expect(dispatchRepo.linkSubmission).toHaveBeenCalledWith('APT-2026-0042', 'evu5SnvQzaus', result.assessmentId);
 
       // Vital Signs + Patient Assessment calls
       expect(mockErpPost).toHaveBeenCalledTimes(2);

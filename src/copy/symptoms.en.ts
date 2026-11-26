@@ -1,0 +1,68 @@
+export const SYMPTOMS_COPY_EN = {
+  pinnedCard: {
+    cardTitle: 'Pinned Chief Symptoms & Complaints',
+    cardSubtitle: 'Approved reference summary of patient-reported symptoms and complaints',
+    noPinnedTitle: 'No Symptoms Assessment Pinned Yet',
+    noPinnedDesc: 'You can pin an approved symptoms assessment from the table below to feature it as a reference in the clinical dossier.',
+    pinnedBadge: 'Pinned to Dossier',
+    unpinButton: 'Unpin Summary',
+    unpinConfirmTitle: 'Confirm Unpin',
+    unpinConfirmDesc: 'Are you sure you want to unpin the symptoms assessment summary from the patient dossier?',
+    cancel: 'Cancel',
+    confirmUnpin: 'Yes, Unpin',
+    reportedComplaints: 'Reported Complaints',
+    severityLabel: 'Severity Score',
+    durationLabel: 'Duration & Timeline',
+    aggravatingLabel: 'Aggravating Factors',
+    relievingLabel: 'Relieving Factors',
+    notesLabel: 'Additional Notes',
+    remarksTitle: 'Patient General Remarks',
+    pinnedMeta: (by: string, at: string) => `Pinned by ${by} on ${at}`,
+    severityLevels: {
+      mild: 'Mild (1-3)',
+      moderate: 'Moderate (4-6)',
+      severe: 'Severe (7-10)',
+    },
+  },
+
+  table: {
+    title: 'Submitted Symptoms Assessments Ledger',
+    description: 'Longitudinal record of symptoms and chief complaints forms submitted by the patient',
+    date: 'Submission Date',
+    totalReported: 'Complaints',
+    complaintsSummary: 'Reported Chief Complaints',
+    status: 'Status',
+    actions: 'Actions',
+    emptyTitle: 'No Symptoms Assessments Found',
+    emptyDescription: 'No symptoms or complaints assessments have been submitted for this patient yet.',
+    viewDocument: 'View Full Form',
+    pinAction: 'Pin to Dossier',
+    unpinAction: 'Unpin',
+    pinnedBadge: 'Pinned',
+    severityBadge: (score: string | number) => `Severity: ${score}/10`,
+  },
+
+  documentModal: {
+    title: 'Clinical Symptoms & Complaints Questionnaire',
+    patientTitle: (name: string, code: string) => `Patient: ${name} (${code})`,
+    close: 'Close',
+    printReport: 'Print Report',
+    submissionMeta: 'Submission Details',
+    submittedAt: 'Submitted At',
+    externalId: 'Submission ID',
+    status: 'Clinical Status',
+    complaintCardTitle: (order: number) => `Chief Complaint #${order}`,
+    generalRemarks: 'Patient General Remarks',
+    noRemarks: 'No additional general remarks reported by the patient.',
+    notRecorded: 'Not recorded',
+  },
+
+  messages: {
+    pinSuccess: 'Symptoms assessment successfully pinned to patient dossier',
+    unpinSuccess: 'Symptoms assessment successfully unpinned from patient dossier',
+    pinError: 'Failed to pin symptoms assessment',
+    unpinError: 'Failed to unpin symptoms assessment',
+  },
+};
+
+export type SymptomsCopy = typeof SYMPTOMS_COPY_EN;

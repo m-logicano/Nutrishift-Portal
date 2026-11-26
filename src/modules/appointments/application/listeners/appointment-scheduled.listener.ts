@@ -5,7 +5,10 @@ import {
 } from '@/modules/assessments/application/dispatch-assessment-link.service';
 import type {
   AssessmentDispatchPayload,
+  AssessmentPrefillVitals,
   DispatchChannel,
+  InternalFormSchemaDefinition,
+  UrlParamsMapping,
 } from '@/modules/assessments/domain/assessment.types';
 import { assessmentDispatchRepository } from '@/modules/assessments/infrastructure/repositories/assessment-dispatch.repo';
 
@@ -19,6 +22,10 @@ export interface AppointmentScheduledEvent {
   tenantId?: string;
   branchId?: string | null;
   formId?: string;
+  baseFormUrl?: string;
+  urlParamsMapping?: Partial<UrlParamsMapping>;
+  formSchema?: InternalFormSchemaDefinition | null;
+  vitals?: AssessmentPrefillVitals | null;
   channel?: DispatchChannel;
   targetChannels?: DispatchChannel[];
 }
@@ -48,6 +55,10 @@ export async function onAppointmentScheduledListener(
     branchId: event.branchId ?? null,
     customerId: event.customerId || '',
     formId: targetFormId,
+    baseFormUrl: event.baseFormUrl,
+    urlParamsMapping: event.urlParamsMapping,
+    formSchema: event.formSchema,
+    vitals: event.vitals,
     targetChannels,
   };
 

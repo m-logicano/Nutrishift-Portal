@@ -51,6 +51,7 @@ describe('AssessmentDispatcherService Status Mapping (US4 - T020)', () => {
     expect(result.dispatchStatus).toBe('pending');
     expect(mockDispatchRepo.markAttemptOutcome).toHaveBeenCalledWith(
       'apt-test-1',
+      'form-1',
       expect.objectContaining({
         dispatchStatus: 'pending',
         channelResults: expect.objectContaining({
@@ -88,8 +89,15 @@ describe('AssessmentDispatcherService Status Mapping (US4 - T020)', () => {
       patientPhone: '+201277831932',
       targetChannels: ['whatsapp'],
       tenantId: 'nutrishift',
+      dispatchMode: 'sync',
     });
 
+    expect(mockCommService.sendMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        dispatchMode: 'sync',
+        priority: 1,
+      })
+    );
     expect(result.channelOutcomes.whatsapp?.status).toBe('sent');
     expect(result.channelResults.whatsapp).toBe(true);
     expect(result.dispatchStatus).toBe('sent');

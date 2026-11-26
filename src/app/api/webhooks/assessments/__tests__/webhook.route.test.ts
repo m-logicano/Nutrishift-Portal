@@ -76,4 +76,42 @@ describe('POST /api/webhooks/assessments', () => {
     expect(json.message).toContain('Duplicate submission already acknowledged');
     expect(ingestAssessmentAction).not.toHaveBeenCalled();
   });
+
+  it('successfully receives and processes Google Forms submission payload via Apps Script format', async () => {
+    const googleFormsPayload = {
+      submissionId: 'gf_resp_123456789',
+      formId: 'nutrishift-google-form-intake',
+      formName: 'Nutrishift Google Forms Intake',
+      submittedAt: '2026-11-21T14:30:00Z',
+      urlParameters: {
+        code: 'PAT-00999',
+        appointment: 'APT-2026-9999',
+      },
+      questions: [
+        { id: 'entry.101', name: 'الوزن الحالي', type: 'TEXT', value: '79' },
+        { id: 'entry.102', name: 'الطول', type: 'TEXT', value: '174' },
+      ],
+    };
+
+    const req = new NextRequest('http://localhost:3000/api/webhooks/assessments', {
+      method: 'POST',
+      body: JSON.stringify(googleFormsPayload),
+    });
+
+    const res = await POST(req);
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json.success).toBe(true);
+    expect(ingestAssessmentAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        submissionId: 'gf_resp_123456789',
+        formId: 'nutrishift-google-form-intake',
+        urlParameters: {
+          code: 'PAT-00999',
+          appointment: 'APT-2026-9999',
+        },
+      })
+    );
+  });
 });
