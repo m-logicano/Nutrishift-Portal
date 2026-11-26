@@ -4,7 +4,8 @@ export type SubscriptionState =
   | 'past_due' // Grace period: 3 days for dunning
   | 'paused'
   | 'canceled'
-  | 'unpaid';
+  | 'unpaid'
+  | 'expired';
 
 export type PlanTier = 'starter' | 'vip' | 'intensive' | 'elite';
 

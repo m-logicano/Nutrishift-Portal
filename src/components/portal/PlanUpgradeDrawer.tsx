@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { X, ArrowUpRight, Check, AlertCircle, Loader2 } from 'lucide-react';
+import { X, ArrowUpRight, AlertCircle, Loader2 } from 'lucide-react';
 import { PLANS } from '@/modules/subscriptions/plans';
 import type { PlanTier } from '@/modules/subscriptions/types';
 import type { ProrationResult } from '@/modules/subscriptions/proration';
@@ -17,14 +17,25 @@ interface PlanUpgradeDrawerProps {
   currency?: 'EGP' | 'USD';
 }
 
+function getDefaultCycleWindow(): { start: string; end: string } {
+  const now = Date.now();
+  return {
+    start: new Date(now - 15 * 86400000).toISOString(),
+    end: new Date(now + 15 * 86400000).toISOString(),
+  };
+}
+
 export function PlanUpgradeDrawer({
   isOpen,
   onClose,
   currentPlanId = 'starter',
-  cycleStartDate = new Date(Date.now() - 15 * 86400000).toISOString(),
-  cycleEndDate = new Date(Date.now() + 15 * 86400000).toISOString(),
+  cycleStartDate,
+  cycleEndDate,
   currency = 'EGP',
 }: PlanUpgradeDrawerProps) {
+  const [defaultCycle] = useState(getDefaultCycleWindow);
+  const resolvedStartDate = cycleStartDate ?? defaultCycle.start;
+  const resolvedEndDate = cycleEndDate ?? defaultCycle.end;
   const [selectedPlanId, setSelectedPlanId] = useState<PlanTier>('vip');
   const [proration, setProration] = useState<ProrationResult | null>(null);
   const [loading, setLoading] = useState(false);
@@ -32,21 +43,38 @@ export function PlanUpgradeDrawer({
 
   // Compute proration when target plan changes
   useEffect(() => {
-    if (isOpen && selectedPlanId && selectedPlanId !== currentPlanId) {
-      setLoading(true);
-      setError(null);
+    if (!isOpen || !selectedPlanId || selectedPlanId === currentPlanId) return;
+    let cancelled = false;
 
-      computePlanProrationAction(selectedPlanId, currentPlanId, cycleStartDate, cycleEndDate)
-        .then(res => {
-          if (res.success) {
-            setProration(res.proration);
-          } else {
-            setError(res.error);
-          }
-        })
-        .finally(() => setLoading(false));
-    }
-  }, [isOpen, selectedPlanId, currentPlanId, cycleStartDate, cycleEndDate]);
+    queueMicrotask(() => {
+      if (!cancelled) {
+        setLoading(true);
+        setError(null);
+      }
+    });
+
+    computePlanProrationAction(
+      selectedPlanId,
+      currentPlanId,
+      resolvedStartDate,
+      resolvedEndDate
+    )
+      .then((res) => {
+        if (cancelled) return;
+        if (res.success) {
+          setProration(res.proration);
+        } else {
+          setError(res.error);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, selectedPlanId, currentPlanId, resolvedStartDate, resolvedEndDate]);
 
   const handleProceed = async () => {
     setLoading(true);

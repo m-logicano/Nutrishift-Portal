@@ -10,6 +10,7 @@ const VALID_TRANSITIONS: Record<SubscriptionState, SubscriptionState[]> = {
   paused: ['active', 'canceled'],
   canceled: ['active'], // Re-subscription
   unpaid: ['active', 'canceled'],
+  expired: ['active'],
 };
 
 /**

@@ -11,10 +11,21 @@ const GRACE_PERIOD_STATES: SubscriptionState[] = ['active', 'past_due', 'trialin
 export function computeEntitlements(
   state: SubscriptionState | 'none',
   tier: PlanTier | 'free',
-  kind: 'customer' | 'patient' | 'staff' = 'patient'
+  kind: 'customer' | 'patient' | 'staff' = 'patient',
+  expiresAt?: string | null
 ): PatientEntitlements {
-  const isHealthySubscription = GRACE_PERIOD_STATES.includes(state as SubscriptionState);
-  const plan = tier !== 'free' ? PLANS[tier as PlanTier] : null;
+  let isExpired = state === 'expired';
+  if (!isExpired && expiresAt) {
+    const expiryTime = new Date(expiresAt).getTime();
+    if (!Number.isNaN(expiryTime) && expiryTime < Date.now()) {
+      isExpired = true;
+    }
+  }
+
+  const effectiveState = isExpired ? 'expired' : state;
+  const effectiveTier = isExpired ? 'free' : tier;
+  const isHealthySubscription = !isExpired && GRACE_PERIOD_STATES.includes(effectiveState as SubscriptionState);
+  const plan = effectiveTier !== 'free' ? PLANS[effectiveTier as PlanTier] : null;
 
   const defaultLimits = {
     aiTokensPerDay: 0,
@@ -28,14 +39,14 @@ export function computeEntitlements(
     canAccessPortal: true, // All registered users can access portal
     canAccessCustomerHub: kind === 'customer',
     canAccessClinicalChart: kind !== 'customer',
-    canViewDietPlan: (isHealthySubscription || tier === 'free') && kind !== 'customer', // Diet plans require clinical profile
-    canBookConsultation: isHealthySubscription && tier !== 'free',
+    canViewDietPlan: (isHealthySubscription || effectiveTier === 'free') && kind !== 'customer', // Diet plans require clinical profile
+    canBookConsultation: isHealthySubscription && effectiveTier !== 'free',
     canUseAiNutritionist: isHealthySubscription && limits.aiTokensPerDay > 0,
-    canAccessPremiumContent: isHealthySubscription && tier !== 'free',
+    canAccessPremiumContent: isHealthySubscription && effectiveTier !== 'free',
     maxAiTokensPerDay: isHealthySubscription ? limits.aiTokensPerDay : 0,
     maxAppointmentsPerMonth: isHealthySubscription ? limits.appointmentsPerMonth : 0,
     supportResponseHours: limits.supportResponseHours,
-    currentTier: tier,
-    subscriptionState: state,
+    currentTier: effectiveTier,
+    subscriptionState: effectiveState,
   };
 }

@@ -30,6 +30,7 @@ describe('patient-directory queries & fail-loud error handling', () => {
     const result = await listPatients({ page: 0, pageSize: 20 });
 
     expect(decodeURIComponent(patientListEndpoint)).toContain('custom_subscription_tier');
+    expect(decodeURIComponent(patientListEndpoint)).not.toContain('custom_subscription_expires_at');
     expect(result.patients).toHaveLength(1);
     expect(result.patients[0].custom_subscription_tier).toBe('vip');
     expect(result.total).toBe(1);

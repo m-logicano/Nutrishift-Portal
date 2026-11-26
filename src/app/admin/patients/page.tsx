@@ -2,6 +2,8 @@ import React from 'react';
 import { requireStaff } from '@/lib/auth/guards';
 import { listPatients } from '@/modules/admin/patient-directory';
 import { getClinicDefaults } from '@/modules/admin/clinic-settings';
+import { erpnextSubscriptionGateway } from '@/modules/subscriptions/infrastructure/erpnext-subscription.gateway';
+import type { CustomerSubscriptionRecord } from '@/modules/subscriptions/domain/customer-subscription.port';
 import { PatientSearchInput } from '@/components/admin/PatientSearchInput';
 import { PatientDirectoryTable } from '@/components/admin/PatientDirectoryTable';
 import { PatientsHeaderActions } from '@/components/admin/PatientsHeaderActions';
@@ -38,13 +40,21 @@ export default async function AdminPatientsPage({ searchParams }: PageProps) {
     getClinicDefaults(),
   ]);
 
+  const customerIds = result.patients
+    .map((p) => p.customer)
+    .filter((id): id is string => Boolean(id));
+  const subscriptionsMap =
+    await erpnextSubscriptionGateway.getActiveSubscriptionsByCustomers(customerIds);
+  const subscriptionsByCustomer: Record<string, CustomerSubscriptionRecord> =
+    Object.fromEntries(subscriptionsMap);
+
   return (
     <div className="space-y-6">
       {/* Page Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/90 pb-6">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 shrink-0 shadow-2xs">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-800 shrink-0 shadow-2xs">
               <Users className="w-5 h-5" />
             </div>
             <div>
@@ -75,7 +85,7 @@ export default async function AdminPatientsPage({ searchParams }: PageProps) {
               <div className="text-xs text-slate-700 font-bold uppercase tracking-wider">إجمالي المرضى بالمنظومة</div>
               <div className="text-3xl font-black text-slate-950 mt-1">{result.total}</div>
             </div>
-            <div className="w-11 h-11 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
+            <div className="w-11 h-11 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-800">
               <Users className="w-5 h-5" />
             </div>
           </CardContent>
@@ -87,7 +97,7 @@ export default async function AdminPatientsPage({ searchParams }: PageProps) {
               <div className="text-xs text-slate-700 font-bold uppercase tracking-wider">المرضى بالصفحة الحالية</div>
               <div className="text-3xl font-black text-emerald-800 mt-1">{result.patients.length}</div>
             </div>
-            <div className="w-11 h-11 rounded-2xl bg-teal-50 border border-teal-200 flex items-center justify-center text-teal-700">
+            <div className="w-11 h-11 rounded-2xl bg-teal-50 border border-teal-200 flex items-center justify-center text-teal-800">
               <UserCheck className="w-5 h-5" />
             </div>
           </CardContent>
@@ -114,6 +124,7 @@ export default async function AdminPatientsPage({ searchParams }: PageProps) {
       {/* Patients Table */}
       <PatientDirectoryTable
         patients={result.patients}
+        subscriptionsByCustomer={subscriptionsByCustomer}
         total={result.total}
         page={result.page}
         pageSize={result.pageSize}
