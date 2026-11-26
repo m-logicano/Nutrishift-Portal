@@ -2,8 +2,10 @@ import 'server-only';
 import { auth } from '@/auth';
 import { redirect } from 'next/navigation';
 import {
+  PERMISSION_KEYS,
   type PermissionKey,
   RESTRICTED_IMPERSONATION_PERMISSIONS,
+  SUPER_ADMIN_ROLE_ID,
 } from '@/config/permissions';
 import {
   getRolePolicies,
@@ -25,12 +27,22 @@ export class UnauthorizedError extends Error {
 
 /**
  * Resolves all effective permissions for a given user identity.
+ * Super Admin (`admin`) receives every permission in `PERMISSION_KEYS` when not impersonating.
  */
 export async function resolveEffectivePermissions(
   userId: string,
   baseRole: string,
   isImpersonating = false
 ): Promise<EffectivePermissionContext> {
+  if (baseRole === SUPER_ADMIN_ROLE_ID && !isImpersonating) {
+    return {
+      userId,
+      roleId: baseRole,
+      permissions: [...PERMISSION_KEYS],
+      isImpersonating: false,
+    };
+  }
+
   const [policies, overrides] = await Promise.all([
     getRolePolicies(),
     getStaffOverrides(),

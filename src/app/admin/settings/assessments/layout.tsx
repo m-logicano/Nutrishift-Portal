@@ -1,7 +1,7 @@
 import React from 'react';
 import { requirePermission } from '@/modules/auth/application/permission-engine';
 import { NavLink } from '@/components/admin/NavLink';
-import { FileText, Sliders, ClipboardCheck } from 'lucide-react';
+import { FileText, Sliders, ClipboardCheck, Sparkles } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { assessmentsCopyAr } from '@/copy/assessments.ar';
 import { ReseedDefaultsButton } from './ReseedDefaultsButton';
@@ -59,6 +59,14 @@ export default async function AssessmentsSettingsLayout({
         >
           <Sliders className="w-4 h-4 text-purple-600" />
           <span>{copy.navRules}</span>
+        </NavLink>
+
+        <NavLink
+          href="/admin/settings/assessments/clinical-actions"
+          activeClassName="bg-purple-50 text-purple-900 border-purple-300 font-bold shadow-sm"
+        >
+          <Sparkles className="w-4 h-4 text-purple-600" />
+          <span>{assessmentsCopyAr.clinicalActions.tabTitle}</span>
         </NavLink>
       </div>
 

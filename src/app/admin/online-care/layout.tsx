@@ -1,4 +1,5 @@
 import React from 'react';
+import { cookies } from 'next/headers';
 import { requireStaff } from '@/lib/auth/guards';
 import { NavLink } from '@/components/admin/NavLink';
 import { Video, FileText, ClipboardList } from 'lucide-react';
@@ -13,21 +14,24 @@ export interface OnlineCareLayoutProps {
 export default async function OnlineCareLayout({ children }: OnlineCareLayoutProps) {
   await requireStaff('admin', 'receptionist', 'dietitian');
 
-  const copy = CARE_COPY.ar.online;
+  const cookieStore = await cookies();
+  const rawLocale = cookieStore.get('NEXT_LOCALE')?.value || cookieStore.get('NS_LOCALE')?.value;
+  const isEn = rawLocale?.toLowerCase() === 'en';
+  const copy = CARE_COPY[isEn ? 'en' : 'ar'].online;
   const routes = CARE_CONFIG.routes.online;
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="space-y-4 pb-8">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 pb-5">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-200/80 pb-3">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-sky-100 flex items-center justify-center text-sky-700 shadow-sm border border-sky-200">
-              <Video className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-xl bg-sky-100 flex items-center justify-center text-sky-700 shadow-sm border border-sky-200">
+              <Video className="w-4.5 h-4.5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+                <h1 className="text-xl font-bold text-slate-900 tracking-tight">
                   {copy.title}
                 </h1>
                 <Badge variant="outline" className="text-[11px] px-2 py-0.5 border-sky-300 text-sky-800 bg-sky-50 font-semibold">
@@ -43,7 +47,7 @@ export default async function OnlineCareLayout({ children }: OnlineCareLayoutPro
       </div>
 
       {/* Sub-Navigation Bar (Nested Routes over Query Tabs) */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-3 overflow-x-auto">
+      <div className="flex items-center gap-2 border-b border-slate-200/80 pb-2.5 overflow-x-auto">
         <NavLink
           href={routes.sessions}
           activeClassName="bg-sky-50 text-sky-900 border-sky-300 font-bold shadow-sm"

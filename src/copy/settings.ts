@@ -132,6 +132,34 @@ export const PERMISSION_COPY: Record<PermissionKey, { title: string; description
     title: 'عرض سجل قياسات InBody للمريض',
     description: 'الاطلاع على سجل تقييمات مكونات الجسم والكتلة العضلية والدهون المعتمدة',
   },
+  'clinical:investigations:read': {
+    title: 'عرض التحاليل والأشعة والتقارير التشخيصية',
+    description: 'الاطلاع على طلبات التحاليل والنتائج المستخرجة ومنحنيات المؤشرات الحيوية للمرضى',
+  },
+  'clinical:investigations:order': {
+    title: 'طلب تحاليل وأشعة للمرضى',
+    description: 'إنشاء طلبات الفحوصات الخارجية وإصدار نماذج الطلب المطبوعة وروابط الرفع للمرضى',
+  },
+  'clinical:investigations:ingest': {
+    title: 'رفع واستخراج ملفات التحاليل والأشعة',
+    description: 'رفع مستندات الفحوصات الخارجية وتشغيل الاستخراج الذكي وربطها بالطلبات القائمة',
+  },
+  'clinical:investigations:verify': {
+    title: 'اعتماد نتائج التحاليل والأشعة',
+    description: 'مراجعة واعتماد نتائج الفحوصات وترحيل المؤشرات الحيوية وسجل Marely HMS',
+  },
+  'clinical:investigations:amend': {
+    title: 'تعديل نتائج التحاليل المعتمدة',
+    description: 'إجراء تعديلات موثقة على تقارير التحاليل والأشعة المعتمدة مع تسجيل سجل التدقيق',
+  },
+  'clinical:investigations:catalog_manage': {
+    title: 'إدارة كتالوج التحاليل والمعدلات المرجعية',
+    description: 'إضافة وتعديل الفحوصات والمرادفات والوحدات والقيم المرجعية ومجموعات الطلب',
+  },
+  'clinical:investigations:export': {
+    title: 'تصدير وطباعة تقارير الفحوصات المعتمدة',
+    description: 'إصدار وطباعة تقارير الفحوصات المعتمدة وأوراق طلب التحاليل للمرضى',
+  },
 
   // Financial
   'financial:invoices:read': {
@@ -236,6 +264,7 @@ export const SETTINGS_COPY = {
   },
   tabs: {
     general: 'الملف التعريفي والمنشأة',
+    branches: 'فروع ومقرات المنشأة',
     queueDisplay: 'صالة الانتظار والشاشات',
     bookingPolicies: 'سياسات وقواعد الحجز',
     currencies: 'العملات وأسعار الصرف',
@@ -249,7 +278,8 @@ export const SETTINGS_COPY = {
     system: 'ملف التكوين والتشخيص',
   },
   tabDescriptions: {
-    general: 'إدارة هوية العيادة، الشعار، بيانات الاتصال، العنوان وساعات عمل المقر الفيزيائي',
+    general: 'إدارة هوية الشركة والمقر القانوني، الشعار، والبيانات الرسمية الموحدة للمنشأة',
+    branches: 'إدارة الفروع والمقرات الفيزيائية، مواعيد فتح وإغلاق الأبواب، وغرف الكشف ومراكز التكلفة',
     queueDisplay: 'ضبط معايير وتوقيتات طابور الانتظار وتنبيهات الطبيب وشريط إعلانات شاشة التلفزيون',
     bookingPolicies: 'تحديد مدد الكشوفات، الفواصل الزمنية، المهل المسموحة للإلغاء وقيم الحجز المسبق',
     assessments: 'إدارة وتخصيص استبيانات التقييم الإكلينيكية، قواعد التعيين التلقائي، والمزامنة مع ERPNext',
@@ -277,7 +307,7 @@ export const SETTINGS_COPY = {
     email: 'البريد الإلكتروني للعيادة',
     supportEmail: 'بريد الدعم والاستقبال',
     website: 'الموقع الإلكتروني',
-    addressStreet: 'عنوان الشارع والمقر',
+    addressStreet: 'عنوان الشارع والمقر الرئيسي',
     city: 'المدينة / المحافظة',
     country: 'الدولة',
     googleMapsUrl: 'رابط الموقع على خرائط Google',
@@ -286,7 +316,56 @@ export const SETTINGS_COPY = {
     doorsOpen: 'فتح الأبواب (صباحاً)',
     doorsClose: 'إغلاق الأبواب (مساءً)',
     defaultDuration: 'مدة الكشف الافتراضية (بالدقائق)',
-    saveButton: 'حفظ الملف التعريفي والمنشأة',
+    saveButton: 'حفظ الملف التعريفي للمنشأة',
+  },
+  branches: {
+    title: 'فروع ومقرات المنشأة والتشغيل',
+    desc: 'إدارة الفروع الفيزيائية التابعة للمنشأة، تحديد مواعيد العمل لكل مقر، وتخصيص غرف الكشف ومراكز التكلفة.',
+    addBranchButton: 'إضافة فرع جديد',
+    primaryBadge: 'الفرع الرئيسي',
+    activeStatus: 'نشط',
+    inactiveStatus: 'غير نشط',
+    roomsCount: 'غرف الكشف',
+    roomsCountSuffix: 'غرف',
+    costCenterLabel: 'مركز التكلفة بـ ERPNext',
+    operatingHoursLabel: 'أوقات العمل واستقبال المراجعين',
+    workingDaysLabel: 'أيام العمل',
+    dialog: {
+      createTitle: 'إضافة فرع فيزيائي جديد',
+      editTitle: 'تعديل بيانات الفرع',
+      nameAr: 'اسم الفرع (بالعربية)',
+      nameEn: 'اسم الفرع (بالإنجليزية)',
+      code: 'رمز الفرع (الكود المختصر، مثل: MDI, ZAY)',
+      isPrimary: 'تعيين كفرع رئيسي افتراضي للمنظومة',
+      isActive: 'الفرع نشط ومتاح للحجز',
+      phone: 'رقم هاتف الاستقبال المباشر للفرع',
+      addressStreet: 'عنوان المقر التفصيلي',
+      city: 'المدينة / المحافظة',
+      googleMapsUrl: 'رابط الموقع على خرائط Google',
+      doorsOpen: 'فتح الأبواب (صباحاً)',
+      doorsClose: 'إغلاق الأبواب (مساءً)',
+      costCenter: 'مركز التكلفة في ERPNext',
+      roomsSectionTitle: 'غرف الكشف والوحدات السريرية (Service Units)',
+      addRoomButton: 'إضافة غرفة كشف',
+      roomNameAr: 'اسم الغرفة (مثال: عيادة كشف 1)',
+      roomType: 'نوع الوحدة السريرية',
+      roomTypes: {
+        consultation: 'عيادة كشف واستشارة',
+        inbody: 'غرفة فحص InBody',
+        procedure: 'غرفة إجراءات وسحب عينات',
+        triage: 'غرفة فرز وقياسات حيوية',
+      },
+      serviceUnitDocName: 'اسم الوحدة في ERPNext (Healthcare Service Unit)',
+      saveButton: 'حفظ بيانات الفرع',
+      cancelButton: 'إلغاء',
+    },
+    alerts: {
+      createdSuccess: 'تم إضافة الفرع الجديد بنجاح.',
+      updatedSuccess: 'تم تحديث بيانات الفرع بنجاح.',
+      deletedSuccess: 'تم حذف الفرع بنجاح.',
+      cannotDeletePrimary: 'لا يمكن حذف الفرع الرئيسي للمنظومة.',
+      confirmDelete: 'هل أنت متأكد من رغبتك في حذف هذا الفرع؟',
+    },
   },
   queueDisplay: {
     title: 'إعدادات صالة الانتظار والشاشة الرقمية',
@@ -323,6 +402,25 @@ export const SETTINGS_COPY = {
     defaultCustomerGroup: 'فئة العميل الافتراضية',
     saveButton: 'حفظ سياسات الحجز',
   },
+  manualPayments: {
+    title: 'قنوات وطرق الدفع اليدوي المباشر (مصر)',
+    desc: 'إدارة حسابات ومحافظ التحويل المباشر (إنستاباي، فودافون كاش، تحويل بنكي) لإتاحة الدفع المسبق للمرضى وتأكيد الحجز الفوري.',
+    enableAdvancePayments: 'تفعيل خيار الدفع المسبق على قسيمة الحجز الإلكتروني',
+    addChannelBtn: 'إضافة قناة تحويل جديدة',
+    channelNameLabel: 'اسم القناة / الخدمة',
+    channelTypeLabel: 'نوع القناة',
+    types: {
+      instapay: 'إنستاباي (InstaPay)',
+      vodafone_cash: 'فودافون كاش / محفظة إلكترونية',
+      bank_transfer: 'تحويل بنكي مباشر (CIB / البنك الأهلي)',
+      other: 'أخرى',
+    },
+    accountIdentifierLabel: 'عنوان التحويل / رقم المحفظة / IBAN',
+    accountHolderLabel: 'اسم المستلم / صاحب الحساب',
+    instructionsLabel: 'إرشادات التحويل للمريض',
+    activeToggle: 'مفعلة للحجز',
+    saveSuccess: 'تم تحديث قنوات الدفع اليدوي بنجاح.',
+  },
   currencies: {
     title: 'العملات وأسعار الصرف (FX Rates)',
     desc: 'تحديد العملة الأساسية للحسابات وإدارة أسعار تحويل العملات الإضافية.',
@@ -355,5 +453,12 @@ export const SETTINGS_COPY = {
     bannerNotice: 'تتصفح حالياً بصلاحية:',
     exitButton: 'إنهاء المحاكاة والعودة كمدير',
     restrictedAlert: 'غير مصرح: لا يمكن تنفيذ هذه العملية أثناء وضع المحاكاة.',
+  },
+  privileges: {
+    superAdminLockedBadge: 'مغلق لمدير النظام',
+    superAdminImmutableFeedback:
+      'صلاحيات مدير النظام (Super Admin) شاملة وثابتة ولا يمكن تعديلها أو سحب أي منها.',
+    superAdminImmutableBanner:
+      'يمتلك مدير النظام (Super Admin) جميع صلاحيات المنظومة بشكل دائم ولا يمكن تعطيل أي صلاحية منه.',
   },
 };

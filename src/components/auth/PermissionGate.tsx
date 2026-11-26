@@ -3,7 +3,7 @@
 import React from 'react';
 import { useSession } from 'next-auth/react';
 import type { PermissionKey } from '@/config/permissions';
-import { DEFAULT_ROLE_PERMISSIONS } from '@/config/permissions';
+import { DEFAULT_ROLE_PERMISSIONS, SUPER_ADMIN_ROLE_ID } from '@/config/permissions';
 
 interface PermissionGateProps {
   permission: PermissionKey;
@@ -33,7 +33,7 @@ export function PermissionGate({
                (session.user as { role?: string }).role || 'free';
 
   // SuperAdmin has universal client visibility
-  if (role === 'admin') {
+  if (role === SUPER_ADMIN_ROLE_ID) {
     return <>{children}</>;
   }
 

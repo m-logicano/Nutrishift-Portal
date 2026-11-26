@@ -4,12 +4,14 @@ import React, { useState, useTransition } from 'react';
 import {
   PERMISSION_DOMAINS,
   PERMISSION_DEFINITIONS,
+  SUPER_ADMIN_ROLE_ID,
   type PermissionKey,
 } from '@/config/permissions';
 import {
   DOMAIN_LABELS,
   RISK_LEVEL_LABELS,
   PERMISSION_COPY,
+  SETTINGS_COPY,
 } from '@/copy/settings';
 import { RolePoliciesRegistry, RolePolicy } from '@/modules/auth/domain/permissions.types';
 import { updateRolePolicyAction } from '@/modules/auth/application/role-policies.action';
@@ -46,18 +48,16 @@ export function PrivilegesMatrixTable({ initialRegistry }: PrivilegesMatrixTable
 
   const roles = Object.values(registry);
   const activeRole = registry[selectedRoleId] || roles[0];
+  const isSuperAdminRole = activeRole?.roleId === SUPER_ADMIN_ROLE_ID;
 
   const handleToggle = (permissionKey: PermissionKey) => {
     if (!activeRole) return;
 
-    // Admin locked permissions safeguard
-    if (
-      activeRole.roleId === 'admin' &&
-      permissionKey.startsWith('admin:')
-    ) {
+    // SuperAdmin holds all permissions immutably across every domain (Spec 023)
+    if (activeRole.roleId === SUPER_ADMIN_ROLE_ID) {
       setFeedback({
         type: 'error',
-        message: 'لا يمكن سحب الصلاحيات الإدارية الحيوية من مدير النظام',
+        message: SETTINGS_COPY.privileges.superAdminImmutableFeedback,
       });
       return;
     }
@@ -134,7 +134,7 @@ export function PrivilegesMatrixTable({ initialRegistry }: PrivilegesMatrixTable
               variant="outline"
               size="sm"
               onClick={handleResetToInitial}
-              disabled={isPending}
+              disabled={isPending || isSuperAdminRole}
               className="text-xs gap-1.5"
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -143,7 +143,7 @@ export function PrivilegesMatrixTable({ initialRegistry }: PrivilegesMatrixTable
             <Button
               size="sm"
               onClick={handleSave}
-              disabled={isPending}
+              disabled={isPending || isSuperAdminRole}
               className="bg-purple-600 hover:bg-purple-700 text-white text-xs gap-1.5 font-bold shadow-xs"
             >
               <Save className="w-3.5 h-3.5" />
@@ -179,6 +179,14 @@ export function PrivilegesMatrixTable({ initialRegistry }: PrivilegesMatrixTable
           })}
         </div>
       </div>
+
+      {/* Super Admin Immutable Notice */}
+      {isSuperAdminRole && (
+        <div className="p-3.5 rounded-xl border border-amber-200 bg-amber-50 text-amber-900 flex items-center gap-2.5 text-xs font-medium">
+          <Lock className="w-4 h-4 text-amber-600 shrink-0" />
+          <span>{SETTINGS_COPY.privileges.superAdminImmutableBanner}</span>
+        </div>
+      )}
 
       {/* Feedback Banner */}
       {feedback && (
@@ -231,8 +239,8 @@ export function PrivilegesMatrixTable({ initialRegistry }: PrivilegesMatrixTable
                   const def = PERMISSION_DEFINITIONS[permKey];
                   const copy = PERMISSION_COPY[permKey];
                   const riskMeta = RISK_LEVEL_LABELS[def.risk];
-                  const isGranted = activeRole.permissions.includes(permKey);
-                  const isLocked = activeRole.roleId === 'admin' && permKey.startsWith('admin:');
+                  const isGranted = isSuperAdminRole || activeRole.permissions.includes(permKey);
+                  const isLocked = isSuperAdminRole;
 
                   return (
                     <div
@@ -251,7 +259,7 @@ export function PrivilegesMatrixTable({ initialRegistry }: PrivilegesMatrixTable
                           {isLocked && (
                             <span className="text-[10px] text-amber-600 flex items-center gap-0.5 font-bold">
                               <Lock className="w-3 h-3" />
-                              <span>مغلق لمدير النظام</span>
+                              <span>{SETTINGS_COPY.privileges.superAdminLockedBadge}</span>
                             </span>
                           )}
                         </div>

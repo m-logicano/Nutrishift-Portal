@@ -15,7 +15,11 @@ import {
   RolePoliciesRegistry,
   RolePolicy,
 } from '../domain/permissions.types';
-import type { PermissionKey } from '@/config/permissions';
+import {
+  PERMISSION_KEYS,
+  SUPER_ADMIN_ROLE_ID,
+} from '@/config/permissions';
+import { SETTINGS_COPY } from '@/copy/settings';
 
 const UpdateRolePolicyInputSchema = z.object({
   roleId: z.string().min(2),
@@ -67,24 +71,12 @@ export async function updateRolePolicyAction(
       return { success: false, error: `الدور الوظيفي [${parsed.roleId}] غير موجود بالمنظومة` };
     }
 
-    // 3. SuperAdmin Safeguard: Admin MUST retain all admin:* permissions
-    if (parsed.roleId === 'admin') {
-      const requiredAdminPerms: PermissionKey[] = [
-        'admin:settings:general',
-        'admin:settings:privileges',
-        'admin:settings:staff_roles',
-        'admin:settings:audit_logs',
-        'admin:impersonation:assume',
-      ];
-
-      for (const required of requiredAdminPerms) {
-        if (!parsed.permissions.includes(required)) {
-          return {
-            success: false,
-            error: `لا يمكن سحب الصلاحية الإدارية الحيوية [${required}] من مدير النظام لمنع الإغلاق الذاتي للنظام`,
-          };
-        }
-      }
+    // 3. SuperAdmin Safeguard: Admin role holds all permissions immutably (Spec 023)
+    if (parsed.roleId === SUPER_ADMIN_ROLE_ID) {
+      return {
+        success: false,
+        error: SETTINGS_COPY.privileges.superAdminImmutableFeedback,
+      };
     }
 
     const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
@@ -92,6 +84,7 @@ export async function updateRolePolicyAction(
     const updatedRole: RolePolicy = {
       ...current,
       permissions: parsed.permissions,
+      knownPermissions: [...PERMISSION_KEYS],
       updatedAt: now,
       updatedBy: actorEmail,
     };

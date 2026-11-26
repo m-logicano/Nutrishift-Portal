@@ -9,8 +9,11 @@ import {
   StaffOverridesRegistry,
   StaffOverridesRegistrySchema,
 } from '../domain/permissions.types';
+import { reconcileRolePolicies } from '../domain/policy-reconciliation';
 import {
   DEFAULT_ROLE_PERMISSIONS,
+  PERMISSION_KEYS,
+  RBAC_STORAGE_CONFIG,
 } from '@/config/permissions';
 import { ROLE_LABELS } from '@/copy/settings';
 
@@ -20,14 +23,19 @@ const NOTE_DOC_SCHEMA = z.object({
   content: z.string().optional().nullable(),
 });
 
-const ERPNEXT_POLICIES_NOTE = 'nutrishift_role_policies';
-const ERPNEXT_OVERRIDES_NOTE = 'nutrishift_staff_overrides';
+function buildLatestNoteEndpoint(title: string, fields: readonly string[]): string {
+  const params = new URLSearchParams({
+    filters: JSON.stringify([['title', '=', title]]),
+    fields: JSON.stringify(fields),
+    order_by: RBAC_STORAGE_CONFIG.noteOrderBy,
+    limit_page_length: String(RBAC_STORAGE_CONFIG.noteLimit),
+  });
+  return `/api/resource/Note?${params.toString()}`;
+}
 
-const REDIS_POLICIES_KEY = 'auth:role_policies';
-const REDIS_OVERRIDES_KEY = 'auth:staff_overrides';
-const REDIS_VERSION_KEY = 'auth:permissions:version';
-const REDIS_TTL_SECONDS = 86400; // 24 hours
-
+/**
+ * Generates initial system role policies stamped with the current permission catalog.
+ */
 export function generateInitialRolePolicies(): RolePoliciesRegistry {
   const registry: RolePoliciesRegistry = {};
   const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
@@ -40,6 +48,7 @@ export function generateInitialRolePolicies(): RolePoliciesRegistry {
       description: meta.description,
       isSystem: true,
       permissions: [...permissions],
+      knownPermissions: [...PERMISSION_KEYS],
       updatedAt: now,
       updatedBy: 'system',
     };
@@ -50,42 +59,98 @@ export function generateInitialRolePolicies(): RolePoliciesRegistry {
 
 export const INITIAL_ROLE_POLICIES = generateInitialRolePolicies();
 
-/**
- * Loads all role policies from Redis -> ERPNext Note -> Default fallback with auto-bootstrap.
- */
-export async function getRolePolicies(): Promise<RolePoliciesRegistry> {
-  // 1. Redis Cache
+async function cachePoliciesInRedis(registry: RolePoliciesRegistry): Promise<void> {
   try {
-    const cached = await redis.get(REDIS_POLICIES_KEY);
-    if (cached) {
-      const parsed = JSON.parse(cached);
-      return RolePoliciesRegistrySchema.parse(parsed);
+    await redis.set(
+      RBAC_STORAGE_CONFIG.redisPoliciesKey,
+      JSON.stringify(registry),
+      'EX',
+      RBAC_STORAGE_CONFIG.redisTtlSeconds
+    );
+  } catch (err) {
+    console.warn('[Role Policy Repo] Failed to update Redis policies cache:', err);
+  }
+}
+
+async function persistReconciledPoliciesToERPNext(
+  registry: RolePoliciesRegistry,
+  existingNoteName?: string
+): Promise<void> {
+  const serialized = JSON.stringify(registry, null, 2);
+  try {
+    let targetName = existingNoteName;
+    if (!targetName) {
+      const existing = await erpnext.get<Array<z.infer<typeof NOTE_DOC_SCHEMA>>>(
+        buildLatestNoteEndpoint(RBAC_STORAGE_CONFIG.erpnextPoliciesNote, ['name', 'title']),
+        z.array(NOTE_DOC_SCHEMA),
+        { cache: 'no-store' }
+      );
+      targetName = existing[0]?.name;
     }
+
+    if (targetName) {
+      await erpnext.put(`/api/resource/Note/${encodeURIComponent(targetName)}`, z.unknown(), {
+        content: serialized,
+      });
+      return;
+    }
+
+    await erpnext.post('/api/resource/Note', z.unknown(), {
+      title: RBAC_STORAGE_CONFIG.erpnextPoliciesNote,
+      content: serialized,
+      public: 0,
+    });
+  } catch (err) {
+    console.error('[Role Policy Repo] Failed to self-heal reconciled policies in ERPNext:', {
+      existingNoteName,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
+
+async function readPoliciesFromRedis(): Promise<RolePoliciesRegistry | null> {
+  try {
+    const cached = await redis.get(RBAC_STORAGE_CONFIG.redisPoliciesKey);
+    if (!cached) return null;
+    const parsed = RolePoliciesRegistrySchema.parse(JSON.parse(cached));
+    const reconciled = reconcileRolePolicies(parsed);
+    if (reconciled.changed) {
+      await cachePoliciesInRedis(reconciled.registry);
+      await persistReconciledPoliciesToERPNext(reconciled.registry);
+    }
+    return reconciled.registry;
   } catch (err) {
     console.warn('[Role Policy Repo] Redis read notice:', err);
+    return null;
   }
+}
 
-  // 2. Fetch from ERPNext Note
+/**
+ * Loads all role policies from Redis -> ERPNext Note -> Default fallback with auto-bootstrap
+ * and automatic catalog reconciliation.
+ */
+export async function getRolePolicies(): Promise<RolePoliciesRegistry> {
+  const cached = await readPoliciesFromRedis();
+  if (cached) return cached;
+
   try {
     const notes = await erpnext.get<Array<z.infer<typeof NOTE_DOC_SCHEMA>>>(
-      `/api/resource/Note?filters=[["title","=","${ERPNEXT_POLICIES_NOTE}"]]&fields=["name","title","content"]`,
+      buildLatestNoteEndpoint(RBAC_STORAGE_CONFIG.erpnextPoliciesNote, ['name', 'title', 'content']),
       z.array(NOTE_DOC_SCHEMA),
       { revalidate: 60, tags: ['permissions'] }
     );
 
     if (notes && notes.length > 0 && notes[0].content) {
-      try {
-        const rawJson = JSON.parse(notes[0].content);
-        const validated = RolePoliciesRegistrySchema.parse(rawJson);
-        await redis.set(REDIS_POLICIES_KEY, JSON.stringify(validated), 'EX', REDIS_TTL_SECONDS);
-        return validated;
-      } catch (jsonErr) {
-        console.error('[Role Policy Repo] Corrupted JSON in ERPNext Note:', jsonErr);
+      const parsed = RolePoliciesRegistrySchema.parse(JSON.parse(notes[0].content));
+      const reconciled = reconcileRolePolicies(parsed);
+      await cachePoliciesInRedis(reconciled.registry);
+      if (reconciled.changed) {
+        await persistReconciledPoliciesToERPNext(reconciled.registry, notes[0].name);
       }
-    } else {
-      // Auto-bootstrap
-      await bootstrapRolePoliciesInERPNext();
+      return reconciled.registry;
     }
+
+    await bootstrapRolePoliciesInERPNext();
   } catch (err) {
     console.warn('[Role Policy Repo] ERPNext Note fetch error, using initial defaults:', err);
   }
@@ -94,24 +159,33 @@ export async function getRolePolicies(): Promise<RolePoliciesRegistry> {
 }
 
 /**
- * Auto-bootstraps role policies into ERPNext Note.
+ * Auto-bootstraps role policies into ERPNext Note guarded by an atomic Redis NX lock.
  */
 async function bootstrapRolePoliciesInERPNext(): Promise<void> {
   const content = JSON.stringify(INITIAL_ROLE_POLICIES, null, 2);
   try {
+    const lockAcquired = await redis.set(
+      RBAC_STORAGE_CONFIG.redisBootstrapLockKey,
+      '1',
+      'EX',
+      RBAC_STORAGE_CONFIG.bootstrapLockTtlSeconds,
+      'NX'
+    );
+    if (!lockAcquired) return;
+
     await erpnext.post('/api/resource/Note', z.unknown(), {
-      title: ERPNEXT_POLICIES_NOTE,
+      title: RBAC_STORAGE_CONFIG.erpnextPoliciesNote,
       content,
       public: 0,
     });
-    await redis.set(REDIS_POLICIES_KEY, JSON.stringify(INITIAL_ROLE_POLICIES), 'EX', REDIS_TTL_SECONDS);
+    await cachePoliciesInRedis(INITIAL_ROLE_POLICIES);
   } catch (err) {
     console.warn('[Role Policy Repo] Failed to auto-bootstrap policies in ERPNext:', err);
   }
 }
 
 /**
- * Persists updated role policies into ERPNext and invalidates caches.
+ * Persists updated role policies into the latest ERPNext Note and invalidates caches.
  */
 export async function saveRolePolicies(
   registry: RolePoliciesRegistry
@@ -119,10 +193,9 @@ export async function saveRolePolicies(
   const validated = RolePoliciesRegistrySchema.parse(registry);
   const serialized = JSON.stringify(validated, null, 2);
 
-  // 1. Upsert ERPNext Note
   try {
     const existing = await erpnext.get<Array<z.infer<typeof NOTE_DOC_SCHEMA>>>(
-      `/api/resource/Note?filters=[["title","=","${ERPNEXT_POLICIES_NOTE}"]]&fields=["name","title"]`,
+      buildLatestNoteEndpoint(RBAC_STORAGE_CONFIG.erpnextPoliciesNote, ['name', 'title']),
       z.array(NOTE_DOC_SCHEMA),
       { cache: 'no-store' }
     );
@@ -133,7 +206,7 @@ export async function saveRolePolicies(
       });
     } else {
       await erpnext.post('/api/resource/Note', z.unknown(), {
-        title: ERPNEXT_POLICIES_NOTE,
+        title: RBAC_STORAGE_CONFIG.erpnextPoliciesNote,
         content: serialized,
         public: 0,
       });
@@ -143,17 +216,19 @@ export async function saveRolePolicies(
     throw new Error('فشل في حفظ سياسات الصلاحيات في ERPNext');
   }
 
-  // 2. Update Redis Cache & Bump version
   try {
-    await redis.set(REDIS_POLICIES_KEY, JSON.stringify(validated), 'EX', REDIS_TTL_SECONDS);
-    await redis.incr(REDIS_VERSION_KEY);
+    await redis.set(
+      RBAC_STORAGE_CONFIG.redisPoliciesKey,
+      JSON.stringify(validated),
+      'EX',
+      RBAC_STORAGE_CONFIG.redisTtlSeconds
+    );
+    await redis.incr(RBAC_STORAGE_CONFIG.redisVersionKey);
   } catch (err) {
     console.warn('[Role Policy Repo] Failed to update Redis cache:', err);
   }
 
-  // 3. Invalidate Next.js cache
   revalidateTag('permissions', { expire: 0 });
-
   return validated;
 }
 
@@ -162,7 +237,7 @@ export async function saveRolePolicies(
  */
 export async function getStaffOverrides(): Promise<StaffOverridesRegistry> {
   try {
-    const cached = await redis.get(REDIS_OVERRIDES_KEY);
+    const cached = await redis.get(RBAC_STORAGE_CONFIG.redisOverridesKey);
     if (cached) {
       return StaffOverridesRegistrySchema.parse(JSON.parse(cached));
     }
@@ -172,14 +247,19 @@ export async function getStaffOverrides(): Promise<StaffOverridesRegistry> {
 
   try {
     const notes = await erpnext.get<Array<z.infer<typeof NOTE_DOC_SCHEMA>>>(
-      `/api/resource/Note?filters=[["title","=","${ERPNEXT_OVERRIDES_NOTE}"]]&fields=["name","title","content"]`,
+      buildLatestNoteEndpoint(RBAC_STORAGE_CONFIG.erpnextOverridesNote, ['name', 'title', 'content']),
       z.array(NOTE_DOC_SCHEMA),
       { revalidate: 60, tags: ['permissions'] }
     );
 
     if (notes && notes.length > 0 && notes[0].content) {
       const parsed = StaffOverridesRegistrySchema.parse(JSON.parse(notes[0].content));
-      await redis.set(REDIS_OVERRIDES_KEY, JSON.stringify(parsed), 'EX', REDIS_TTL_SECONDS);
+      await redis.set(
+        RBAC_STORAGE_CONFIG.redisOverridesKey,
+        JSON.stringify(parsed),
+        'EX',
+        RBAC_STORAGE_CONFIG.redisTtlSeconds
+      );
       return parsed;
     }
   } catch (err) {
@@ -190,7 +270,7 @@ export async function getStaffOverrides(): Promise<StaffOverridesRegistry> {
 }
 
 /**
- * Saves staff role overrides registry.
+ * Saves staff role overrides registry into the latest ERPNext Note.
  */
 export async function saveStaffOverrides(
   registry: StaffOverridesRegistry
@@ -200,7 +280,7 @@ export async function saveStaffOverrides(
 
   try {
     const existing = await erpnext.get<Array<z.infer<typeof NOTE_DOC_SCHEMA>>>(
-      `/api/resource/Note?filters=[["title","=","${ERPNEXT_OVERRIDES_NOTE}"]]&fields=["name","title"]`,
+      buildLatestNoteEndpoint(RBAC_STORAGE_CONFIG.erpnextOverridesNote, ['name', 'title']),
       z.array(NOTE_DOC_SCHEMA),
       { cache: 'no-store' }
     );
@@ -211,7 +291,7 @@ export async function saveStaffOverrides(
       });
     } else {
       await erpnext.post('/api/resource/Note', z.unknown(), {
-        title: ERPNEXT_OVERRIDES_NOTE,
+        title: RBAC_STORAGE_CONFIG.erpnextOverridesNote,
         content: serialized,
         public: 0,
       });
@@ -222,8 +302,13 @@ export async function saveStaffOverrides(
   }
 
   try {
-    await redis.set(REDIS_OVERRIDES_KEY, JSON.stringify(validated), 'EX', REDIS_TTL_SECONDS);
-    await redis.incr(REDIS_VERSION_KEY);
+    await redis.set(
+      RBAC_STORAGE_CONFIG.redisOverridesKey,
+      JSON.stringify(validated),
+      'EX',
+      RBAC_STORAGE_CONFIG.redisTtlSeconds
+    );
+    await redis.incr(RBAC_STORAGE_CONFIG.redisVersionKey);
   } catch (err) {
     console.warn('[Role Policy Repo] Failed to update Redis overrides cache:', err);
   }

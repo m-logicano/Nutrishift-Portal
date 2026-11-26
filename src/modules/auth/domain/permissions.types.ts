@@ -25,6 +25,7 @@ export const RolePolicySchema = z.object({
   description: z.string().max(500),
   isSystem: z.boolean().default(false),
   permissions: z.array(PermissionKeySchema),
+  knownPermissions: z.array(PermissionKeySchema).optional(),
   updatedAt: z.string(),
   updatedBy: z.string(),
 });
