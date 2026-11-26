@@ -10,7 +10,10 @@ import { assessmentLedgerRepository } from '@/modules/assessments/infrastructure
 import { erpnextAssessmentSyncProjector } from '@/modules/assessments/infrastructure/sync/erpnext-assessment-sync.projector';
 import {
   AssessmentConflictError,
+  SectionAiAnalysisEntrySchema,
   TransitionAssessmentReviewInputSchema,
+  type AiClinicalPoint,
+  type SectionAiAnalysisEntry,
   type TransitionAssessmentReviewInput,
 } from '@/modules/assessments/domain/assessment.types';
 import type {
@@ -19,6 +22,7 @@ import type {
 } from '@/modules/assessments/application/ports/assessment.ports';
 import { getClinicToday } from '@/lib/timezone';
 import { CARE_CONFIG } from '@/config/care';
+import { ASSESSMENT_CONFIG } from '@/config/assessments';
 import { CARE_COPY } from '@/copy/care';
 import {
   ERPNEXT_VERIFIED_FIELDS,
@@ -251,7 +255,7 @@ export async function transitionAssessmentStatusAction(
     revalidatePath(CARE_CONFIG.routes.clinic.assessments);
     revalidatePath(`${CARE_CONFIG.routes.online.assessments}/${encodeURIComponent(existing.id)}`);
     if (updated.patientId) {
-      revalidatePath(`/admin/patients/${encodeURIComponent(updated.patientId)}/assessments`);
+      revalidatePath(`/admin/patients/${encodeURIComponent(updated.patientId)}`);
     }
 
     return { success: true, version: updated.version };
@@ -286,6 +290,243 @@ export async function approveAssessmentAction(
     return {
       success: false,
       error: error instanceof Error ? error.message : CARE_COPY.ar.errors.fetchFailed,
+    };
+  }
+}
+
+/**
+ * Compute Before/After clinical profile diff for review preview (Feature 082)
+ */
+export async function getAssessmentProfileDiffServerAction(
+  assessmentId: string
+): Promise<{
+  success: boolean;
+  data?: import('@/modules/assessments/application/get-assessment-profile-diff.action').AssessmentProfileDiffPreview;
+  error?: string;
+}> {
+  try {
+    const { getAssessmentProfileDiffAction } = await import(
+      '@/modules/assessments/application/get-assessment-profile-diff.action'
+    );
+    const diffPreview = await getAssessmentProfileDiffAction(assessmentId);
+    return { success: true, data: diffPreview };
+  } catch (err: unknown) {
+    console.error(`[getAssessmentProfileDiffServerAction] Error for assessment ${assessmentId}:`, err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Failed to compute profile diff preview',
+    };
+  }
+}
+
+/**
+ * Approve assessment and atomically sync clinical profile to ERPNext Marley Patient (Feature 082)
+ */
+export async function approveAndSyncAssessmentServerAction(input: {
+  assessmentId: string;
+  patientId: string;
+  expectedVersion: number;
+  staffNotes?: string;
+}): Promise<{ success: boolean; error?: string }> {
+  try {
+    const staff = await requireStaff('admin', 'dietitian');
+    const reviewerId = staff.email || 'admin@nutri-shift.com';
+
+    const { approveAndSyncAssessmentAction } = await import(
+      '@/modules/assessments/application/approve-and-sync-profile.action'
+    );
+
+    await approveAndSyncAssessmentAction({
+      assessmentId: input.assessmentId,
+      patientId: input.patientId,
+      expectedVersion: input.expectedVersion,
+      reviewedBy: reviewerId,
+      staffNotes: input.staffNotes,
+    });
+
+    return { success: true };
+  } catch (err: unknown) {
+    console.error(`[approveAndSyncAssessmentServerAction] Error:`, err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Failed to approve and sync profile to ERPNext',
+    };
+  }
+}
+
+const SaveSectionDoctorNoteInputSchema = z.object({
+  assessmentId: z.string().trim().min(1),
+  expectedVersion: z.number().int().positive(),
+  sectionId: z.string().trim().min(1).max(80),
+  note: z.string().max(ASSESSMENT_CONFIG.aiWebhook.maxDoctorSectionNoteLength),
+});
+
+/**
+ * Persist inline Doctor's Analysis for a specific assessment section with optimistic locking.
+ */
+export async function saveAssessmentSectionDoctorNoteAction(
+  input: {
+    assessmentId: string;
+    expectedVersion: number;
+    sectionId: string;
+    note: string;
+  },
+  deps: { ledgerRepo?: IAssessmentLedgerRepository } = {}
+): Promise<{
+  success: boolean;
+  version?: number;
+  noteEntry?: { note: string; updatedBy: string | null; updatedAt: string };
+  error?: string;
+}> {
+  try {
+    const staff = await requireStaff('admin', 'dietitian');
+    const parsed = SaveSectionDoctorNoteInputSchema.parse(input);
+    const ledgerRepo = deps.ledgerRepo ?? assessmentLedgerRepository;
+
+    if (!ledgerRepo.updateSectionDoctorNoteWithLock) {
+      throw new Error('Assessment repository does not support per-section doctor notes');
+    }
+
+    const noteEntry = {
+      note: parsed.note.trim(),
+      updatedBy: staff.name || staff.email,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const updated = await ledgerRepo.updateSectionDoctorNoteWithLock({
+      id: parsed.assessmentId,
+      expectedVersion: parsed.expectedVersion,
+      sectionId: parsed.sectionId,
+      noteEntry,
+    });
+
+    await logAudit({
+      actor: staff.email,
+      actorRole: staff.staffRole,
+      action: 'UPDATE_ASSESSMENT_SECTION_DOCTOR_NOTE',
+      targetId: updated.id,
+      targetType: 'patient_assessments',
+      metadata: {
+        sectionId: parsed.sectionId,
+        version: updated.version,
+        noteLength: noteEntry.note.length,
+      },
+    });
+
+    revalidatePath(`${CARE_CONFIG.routes.online.assessments}/${encodeURIComponent(updated.id)}`);
+    if (updated.patientId) {
+      revalidatePath(`/admin/patients/${encodeURIComponent(updated.patientId)}`);
+    }
+
+    return {
+      success: true,
+      version: updated.version,
+      noteEntry,
+    };
+  } catch (err: unknown) {
+    if (err instanceof AssessmentConflictError) {
+      return { success: false, error: err.message };
+    }
+    console.error('[saveAssessmentSectionDoctorNoteAction] Error:', err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Failed to save section doctor note',
+    };
+  }
+}
+
+const SaveSectionAiAnalysisInputSchema = z.object({
+  assessmentId: z.string().trim().min(1),
+  expectedVersion: z.number().int().positive(),
+  sectionId: z.string().trim().min(1).max(80),
+  summaryAr: z.string().max(ASSESSMENT_CONFIG.aiWebhook.maxDoctorSectionNoteLength).optional(),
+  riskLevel: z.enum(['low', 'moderate', 'high', 'critical']).optional(),
+  pros: z.array(z.object({ textAr: z.string().min(1), textEn: z.string().optional(), fieldIds: z.array(z.string()).default([]) })).default([]),
+  cons: z.array(z.object({ textAr: z.string().min(1), textEn: z.string().optional(), fieldIds: z.array(z.string()).default([]) })).default([]),
+  suggestedActions: z.array(z.object({ textAr: z.string().min(1), textEn: z.string().optional(), fieldIds: z.array(z.string()).default([]) })).default([]),
+});
+
+/**
+ * Persist clinician-edited AI Analysis for a specific assessment section with optimistic locking.
+ */
+export async function saveAssessmentSectionAiAnalysisAction(
+  input: {
+    assessmentId: string;
+    expectedVersion: number;
+    sectionId: string;
+    summaryAr?: string;
+    riskLevel?: 'low' | 'moderate' | 'high' | 'critical';
+    pros: AiClinicalPoint[];
+    cons: AiClinicalPoint[];
+    suggestedActions: AiClinicalPoint[];
+  },
+  deps: { ledgerRepo?: IAssessmentLedgerRepository } = {}
+): Promise<{
+  success: boolean;
+  version?: number;
+  analysisEntry?: SectionAiAnalysisEntry;
+  error?: string;
+}> {
+  try {
+    const staff = await requireStaff('admin', 'dietitian');
+    const parsed = SaveSectionAiAnalysisInputSchema.parse(input);
+    const ledgerRepo = deps.ledgerRepo ?? assessmentLedgerRepository;
+
+    if (!ledgerRepo.updateSectionAiAnalysisWithLock) {
+      throw new Error('Assessment repository does not support per-section AI analysis updates');
+    }
+
+    const analysisEntry = SectionAiAnalysisEntrySchema.parse({
+      sectionId: parsed.sectionId,
+      summaryAr: parsed.summaryAr?.trim() || undefined,
+      riskLevel: parsed.riskLevel,
+      pros: parsed.pros,
+      cons: parsed.cons,
+      suggestedActions: parsed.suggestedActions,
+      highlights: [],
+      recommendations: [],
+      matchedFields: [],
+      analyzedAt: new Date().toISOString(),
+      model: `edited-by:${staff.name || staff.email}`,
+    });
+
+    const updated = await ledgerRepo.updateSectionAiAnalysisWithLock({
+      id: parsed.assessmentId,
+      expectedVersion: parsed.expectedVersion,
+      sectionId: parsed.sectionId,
+      analysisEntry,
+    });
+
+    await logAudit({
+      actor: staff.email,
+      actorRole: staff.staffRole,
+      action: 'UPDATE_ASSESSMENT_SECTION_AI_ANALYSIS',
+      targetId: updated.id,
+      targetType: 'patient_assessments',
+      metadata: {
+        sectionId: parsed.sectionId,
+        version: updated.version,
+      },
+    });
+
+    revalidatePath(`${CARE_CONFIG.routes.online.assessments}/${encodeURIComponent(updated.id)}`);
+    if (updated.patientId) {
+      revalidatePath(`/admin/patients/${encodeURIComponent(updated.patientId)}`);
+    }
+
+    return {
+      success: true,
+      version: updated.version,
+      analysisEntry,
+    };
+  } catch (err: unknown) {
+    if (err instanceof AssessmentConflictError) {
+      return { success: false, error: err.message };
+    }
+    console.error('[saveAssessmentSectionAiAnalysisAction] Error:', err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Failed to save section AI analysis',
     };
   }
 }

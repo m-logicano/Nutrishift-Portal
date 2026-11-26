@@ -1,3 +1,5 @@
+import { PATIENT_PROFILE_CONFIG } from '@/config/patient-profile';
+
 /**
  * Assessment Domain Constants and Status Configurations
  * Feature: 049-patient-assessment-system
@@ -20,6 +22,30 @@ export const ASSESSMENT_TYPES = [
 ] as const;
 
 export type AssessmentType = (typeof ASSESSMENT_TYPES)[number];
+
+export const PREFILL_SOURCE_KEYS = [
+  'patientCode',
+  'appointmentId',
+  'patientPhone',
+  'patientName',
+  'patientEmail',
+  'weightKg',
+  'heightCm',
+  'bmi',
+  'age',
+  'gender',
+  'upperWaistCm',
+  'lowerWaistCm',
+  'midWaistCm',
+  'bpSystolic',
+  'bpDiastolic',
+  'pulse',
+  'respiratoryRate',
+  'temperature',
+  'rbs',
+] as const;
+
+export type PrefillSourceKey = (typeof PREFILL_SOURCE_KEYS)[number];
 
 export const ASSESSMENT_CONFIG = {
   vitals: {
@@ -48,6 +74,10 @@ export const ASSESSMENT_CONFIG = {
     lockTtlSeconds: 86400,
     authMode: 'hmac_or_secret' as const,
   },
+  googleForms: {
+    secretHeader: 'x-google-forms-secret',
+    defaultFormId: 'nutrishift-food-recall-72h',
+  },
   dispatch: {
     sourceModule: 'assessments',
     primaryChannel: 'whatsapp' as const,
@@ -62,4 +92,61 @@ export const ASSESSMENT_CONFIG = {
     maxStaffNotesLength: 4000,
     defaultQueueLimit: 100,
   },
+  aiWebhook: {
+    secretHeader: 'x-webhook-secret',
+    signatureHeader: 'x-n8n-signature',
+    maxDoctorSectionNoteLength: 4000,
+    outboundTimeoutMs: 5000,
+    intakeWebhookPath: 'nutrishift-primary-intake-ai-analysis',
+    foodRecallWebhookPath: 'nutrishift-72h-food-recall-analysis',
+  },
+  sectionTones: {
+    palette: PATIENT_PROFILE_CONFIG.dossierHeaderTones,
+    cycle: ['emerald', 'teal', 'amber', 'rose'] as const,
+    map: {
+      personal_history: 'emerald',
+      personalhistory: 'emerald',
+      vitals_section: 'emerald',
+      obesity_activity: 'teal',
+      obesityactivity: 'teal',
+      eating_behavior: 'amber',
+      eatingbehavior: 'amber',
+      lifestyle_section: 'amber',
+      food_preferences: 'teal',
+      foodpreferences: 'teal',
+      dietaryhabits: 'amber',
+      weight_history: 'emerald',
+      weighthistory: 'emerald',
+      lifestyle_activity: 'teal',
+      lifestyleactivity: 'teal',
+      medical_history: 'rose',
+      medicalhistory: 'rose',
+      family_history: 'amber',
+      familyhistory: 'amber',
+      chief_complaints: 'rose',
+      chiefcomplaints: 'rose',
+      day_1_recall: 'emerald',
+      day_2_recall: 'teal',
+      day_3_recall: 'amber',
+    } as const,
+  },
 } as const;
+
+export type AssessmentSectionToneKey = keyof typeof PATIENT_PROFILE_CONFIG.dossierHeaderTones;
+
+/**
+ * Resolves the clinical dossier header tone for an assessment section card,
+ * reusing Patient Profile's centralized palette without duplicating styles.
+ */
+export function resolveAssessmentSectionTone(
+  sectionId: string,
+  index = 0
+): AssessmentSectionToneKey {
+  const normalized = sectionId.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+  const compact = normalized.replace(/_/g, '');
+  const map = ASSESSMENT_CONFIG.sectionTones.map as Readonly<Record<string, AssessmentSectionToneKey>>;
+  if (map[normalized]) return map[normalized];
+  if (map[compact]) return map[compact];
+  const cycle = ASSESSMENT_CONFIG.sectionTones.cycle;
+  return cycle[Math.abs(index) % cycle.length];
+}

@@ -21,7 +21,10 @@ import type {
   CreateAssessmentLedgerInput,
   IAssessmentLedgerRepository,
   ListAssessmentQueueFilters,
+  MergeSectionAiAnalysisInput,
   TransitionAssessmentWithLockInput,
+  UpdateSectionAiAnalysisInput,
+  UpdateSectionDoctorNoteInput,
 } from '../../application/ports/assessment.ports';
 import { parseJsonColumn } from './repo-helpers';
 
@@ -38,6 +41,7 @@ interface AssessmentLedgerRow extends RowDataPacket {
   status: AssessmentStatus;
   modality: AssessmentModality;
   assessment_type: AssessmentType;
+  recall_scope?: string | null;
   identity_tier: string;
   conflict_reason: string | null;
   warnings_json: string | string[];
@@ -84,6 +88,7 @@ function mapLedgerRow(row: AssessmentLedgerRow): PatientAssessmentLedgerEntry {
     status: row.status,
     modality: row.modality,
     assessmentType: row.assessment_type,
+    recallScope: (row.recall_scope as PatientAssessmentLedgerEntry['recallScope']) ?? null,
     identityTier: row.identity_tier,
     conflictReason: row.conflict_reason,
     warnings: parseJsonColumn(row.warnings_json, []),
@@ -127,11 +132,11 @@ export class MariaDbAssessmentLedgerRepository implements IAssessmentLedgerRepos
       `INSERT INTO patient_assessments (
         id, external_submission_id, form_id, appointment_id, dispatch_id, patient_id,
         patient_name_submitted, patient_phone_submitted, patient_email_submitted,
-        status, modality, assessment_type, identity_tier, conflict_reason,
+        status, modality, assessment_type, recall_scope, identity_tier, conflict_reason,
         warnings_json, vitals_json, clinical_flags_json, sections_json,
         raw_unmapped_json, sync_status_json, erpnext_assessment_name, erpnext_vitals_name,
         staff_notes, reviewed_by, reviewed_at, version, submitted_at, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         entry.id,
         entry.externalSubmissionId,
@@ -145,6 +150,7 @@ export class MariaDbAssessmentLedgerRepository implements IAssessmentLedgerRepos
         entry.status,
         entry.modality,
         entry.assessmentType,
+        entry.recallScope ?? null,
         entry.identityTier,
         entry.conflictReason,
         JSON.stringify(entry.warnings),
@@ -296,6 +302,179 @@ export class MariaDbAssessmentLedgerRepository implements IAssessmentLedgerRepos
       throw new Error(`AssessmentLedgerRepository: failed reading updated assessment "${existing.id}"`);
     }
     return updated;
+  }
+
+  async findLatestByPatientAndForm(
+    patientId: string,
+    formId?: string
+  ): Promise<PatientAssessmentLedgerEntry | null> {
+    const pool = getMariaDbPool();
+    assertMariaDbOrTest(pool, 'MariaDbAssessmentLedgerRepository');
+    if (!pool && isVitestRuntime()) return null;
+
+    const rows = formId
+      ? await executeQuery<AssessmentLedgerRow[]>(
+          `SELECT * FROM patient_assessments
+           WHERE patient_id = ? AND form_id = ?
+           ORDER BY submitted_at DESC LIMIT 1`,
+          [patientId, formId]
+        )
+      : await executeQuery<AssessmentLedgerRow[]>(
+          `SELECT * FROM patient_assessments
+           WHERE patient_id = ?
+           ORDER BY submitted_at DESC LIMIT 1`,
+          [patientId]
+        );
+    return rows[0] ? mapLedgerRow(rows[0]) : null;
+  }
+
+  async findLatestByPhoneAndForm(
+    phone: string,
+    formId?: string
+  ): Promise<PatientAssessmentLedgerEntry | null> {
+    const pool = getMariaDbPool();
+    assertMariaDbOrTest(pool, 'MariaDbAssessmentLedgerRepository');
+    if (!pool && isVitestRuntime()) return null;
+
+    const digits = phone.replace(/\D/g, '').slice(-10);
+    if (digits.length < 6) return null;
+
+    const likePattern = `%${digits}`;
+    const rows = formId
+      ? await executeQuery<AssessmentLedgerRow[]>(
+          `SELECT * FROM patient_assessments
+           WHERE REPLACE(REPLACE(COALESCE(patient_phone_submitted, ''), ' ', ''), '-', '') LIKE ?
+             AND form_id = ?
+           ORDER BY submitted_at DESC LIMIT 1`,
+          [likePattern, formId]
+        )
+      : await executeQuery<AssessmentLedgerRow[]>(
+          `SELECT * FROM patient_assessments
+           WHERE REPLACE(REPLACE(COALESCE(patient_phone_submitted, ''), ' ', ''), '-', '') LIKE ?
+           ORDER BY submitted_at DESC LIMIT 1`,
+          [likePattern]
+        );
+    return rows[0] ? mapLedgerRow(rows[0]) : null;
+  }
+
+  async mergeSectionAiAnalysis(
+    input: MergeSectionAiAnalysisInput
+  ): Promise<PatientAssessmentLedgerEntry> {
+    assertMariaDbOrTest(getMariaDbPool(), 'MariaDbAssessmentLedgerRepository');
+    const existing = await this.findById(input.id);
+    if (!existing) {
+      throw new Error(`AssessmentLedgerRepository: assessment "${input.id}" not found`);
+    }
+
+    const existingSections = (existing.sections ?? {}) as Record<string, unknown>;
+    const prevAiSections = (existingSections.sectionAiAnalysis ?? {}) as Record<string, unknown>;
+    const prevMeta = (existingSections.aiAnalysisMeta ?? {}) as Record<string, unknown>;
+
+    const nextSections: Record<string, unknown> = {
+      ...existingSections,
+      sectionAiAnalysis: {
+        ...prevAiSections,
+        ...(input.sectionAiAnalysis ?? {}),
+      },
+      aiAnalysisMeta: {
+        ...prevMeta,
+        ...(input.aiAnalysisMeta ?? {}),
+      },
+    };
+
+    if (input.foodRecallAnalysis) {
+      nextSections.foodRecallAnalysis = input.foodRecallAnalysis;
+    }
+
+    const now = formatMariaDbDateTime(new Date());
+    await executeQuery<ResultSetHeader>(
+      `UPDATE patient_assessments
+       SET sections_json = ?,
+           version = version + 1,
+           updated_at = ?
+       WHERE id = ?`,
+      [JSON.stringify(nextSections), now, existing.id]
+    );
+
+    const updated = await this.findById(existing.id);
+    if (!updated) {
+      throw new Error(`AssessmentLedgerRepository: failed reading updated assessment "${existing.id}"`);
+    }
+    return updated;
+  }
+
+  private async updateSectionJsonFieldWithLock(params: {
+    id: string;
+    expectedVersion: number;
+    jsonKey: 'doctorSectionNotes' | 'sectionAiAnalysis';
+    sectionId: string;
+    entry: unknown;
+    conflictLabel: string;
+  }): Promise<PatientAssessmentLedgerEntry> {
+    assertMariaDbOrTest(getMariaDbPool(), 'MariaDbAssessmentLedgerRepository');
+    const existing = await this.findById(params.id);
+    if (!existing) {
+      throw new Error(`AssessmentLedgerRepository: assessment "${params.id}" not found`);
+    }
+
+    const existingSections = (existing.sections ?? {}) as Record<string, unknown>;
+    const prevMap = (existingSections[params.jsonKey] ?? {}) as Record<string, unknown>;
+
+    const nextSections: Record<string, unknown> = {
+      ...existingSections,
+      [params.jsonKey]: {
+        ...prevMap,
+        [params.sectionId]: params.entry,
+      },
+    };
+
+    const now = formatMariaDbDateTime(new Date());
+    const result = await executeQuery<ResultSetHeader>(
+      `UPDATE patient_assessments
+       SET sections_json = ?,
+           version = version + 1,
+           updated_at = ?
+       WHERE id = ? AND version = ?`,
+      [JSON.stringify(nextSections), now, existing.id, params.expectedVersion]
+    );
+
+    if (result.affectedRows === 0) {
+      throw new AssessmentConflictError(
+        `Optimistic lock conflict updating ${params.conflictLabel} on "${existing.id}" at version ${params.expectedVersion}`
+      );
+    }
+
+    const updated = await this.findById(existing.id);
+    if (!updated) {
+      throw new Error(`AssessmentLedgerRepository: failed reading updated assessment "${existing.id}"`);
+    }
+    return updated;
+  }
+
+  async updateSectionDoctorNoteWithLock(
+    input: UpdateSectionDoctorNoteInput
+  ): Promise<PatientAssessmentLedgerEntry> {
+    return this.updateSectionJsonFieldWithLock({
+      id: input.id,
+      expectedVersion: input.expectedVersion,
+      jsonKey: 'doctorSectionNotes',
+      sectionId: input.sectionId,
+      entry: input.noteEntry,
+      conflictLabel: 'section note',
+    });
+  }
+
+  async updateSectionAiAnalysisWithLock(
+    input: UpdateSectionAiAnalysisInput
+  ): Promise<PatientAssessmentLedgerEntry> {
+    return this.updateSectionJsonFieldWithLock({
+      id: input.id,
+      expectedVersion: input.expectedVersion,
+      jsonKey: 'sectionAiAnalysis',
+      sectionId: input.sectionId,
+      entry: input.analysisEntry,
+      conflictLabel: 'section AI analysis',
+    });
   }
 
   async updateSyncStatus(
