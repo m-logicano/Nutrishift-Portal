@@ -97,6 +97,18 @@ Never use `Record<string, string>` cross-boundary field maps, magic formula/proc
 Every AI or external integration pipeline must derive extraction schemas dynamically from authoritative domain definitions and handle expected, transient/429, and unexpected failures explicitly. Multi-actor drafts require optimistic locking + immutable verification diff audits. Cross-store projections must separate governance verification from sync, enforce idempotency keys, and track per-target sync state.
 → Full rules: `engineering-principles.md §9` and `code-patterns.md`
 
+### 🔴 Canonical Reusable Form Controls & Portal Design-System Compliance
+Never hand-roll raw `<input type="tel">`, raw `<input type="date">`, hardcoded country `<select>` lists, free-text-only city inputs, or ad-hoc `useState` validation. Always use `react-hook-form` + `zodResolver` + `formatZodError` and the canonical shared fields (`PhoneNumberField`, `LocationCascadeFields`, `DateInput`, `GenderSelectorField`). All portal modals must follow Nutrishift's light clinical theme (`#1C3B2B` forest / `#C59B48` ochre / white surface) with centralized AR/EN `src/copy/`, and every shell migration must audit all child modals it opens.
+→ Full rules: `code-patterns.md §Form Pattern`, `engineering-principles.md §8`, and `architectural-errors-log.md #006`
+
+### 🔴 Normalized Entity Ownership & Native ERPNext DocType Audit
+Never store commercial lifecycle or 1-to-many contract data (subscriptions, plans, expiry dates) as flat `custom_*` fields on `Patient` (clinical EHR) or `Customer`. `Customer` owns native ERPNext `Subscription` records (`party_type = 'Customer'`, `party = customerId`, `plans[]` → `Subscription Plan`); `Patient` links to `Customer`. Always audit native ERPNext DocTypes before adding any `custom_*` field, and batch-hydrate subscriptions through `CustomerSubscriptionPort`.
+→ Full rules: `architectural-errors-log.md #007` (Rule 14)
+
+### 🔴 Server Actions Are for Mutations Only; Never Call Server Actions for Read Warming in Effects
+Never use a Server Action (`'use server'`) for read queries, initial data loading, or background cache warming in `useEffect`. Server Actions carry mutation semantics in Next.js App Router and trigger automatic router revalidation / RSC refresh (`POST` followed by `GET`), creating infinite revalidation ping-pong loops and tearing down SSE streams (`EventSource`). All background warming and client-side reads MUST use HTTP `GET` Route Handlers (`/api/...`) backed by pure services in `src/lib/` or Server Component props.
+→ Full rules: `architectural-errors-log.md #008` (Rule 15), `engineering-principles.md §10`, and `code-patterns.md §Server Actions`
+
 ---
 
 ## Verification Gate

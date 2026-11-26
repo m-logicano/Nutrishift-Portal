@@ -37,7 +37,9 @@ export class ERPNextPatientRepository implements PatientRepository {
 
 ## Server Actions
 
-Use Next.js Server Actions for all mutations. Never expose mutation endpoints as raw API routes.
+Use Next.js Server Actions **exclusively for state mutations** (Create, Update, Delete). Never expose mutation endpoints as raw API routes — mutations go through Server Actions, while read queries for client-side background warming use HTTP `GET` Route Handlers (see [§Client-Side Background Data Warming & Read Queries](#client-side-background-data-warming--read-queries) below).
+
+> 🔴 **Strict Prohibition**: Never use Server Actions (`'use server'`) for data fetching, read queries, or background cache warming in `useEffect`. Server Actions trigger automatic Next.js router revalidation (`POST` -> `GET`), causing infinite revalidation ping-pong loops and disconnecting SSE streams.
 
 ```typescript
 // src/features/patient-modal/actions.ts
@@ -56,6 +58,41 @@ export async function updatePatient(input: unknown) {
   await patientRepo.update(data);
   revalidatePath('/patients');
 }
+```
+
+---
+
+## Client-Side Background Data Warming & Read Queries
+
+When a client component must fetch or warm data in the background after initial render (e.g. warming secondary tabs of a single dossier):
+
+1. **Pure Service (`src/lib/<domain>/...service.ts`)**: Implement the query logic as a pure async function without `'use server'`.
+2. **Route Handler (`src/app/api/.../route.ts`)**: Expose the service via an HTTP `GET` handler (`export const dynamic = 'force-dynamic'`), enforcing `await requireStaff()`.
+3. **Config Builder (`src/config/<domain>.ts`)**: Add the URL builder to `api.<endpointName>`.
+4. **Client Fetch (`src/views/...`)**: Call via standard `fetch(url, { signal })` with `AbortController` in `useEffect`.
+
+```typescript
+// Client View Effect
+useEffect(() => {
+  const controller = new AbortController();
+
+  async function warmData(): Promise<void> {
+    try {
+      const res = await fetch(CONFIG.api.bundle(id), { signal: controller.signal });
+      if (!res.ok) throw new Error(copy.loadFailed);
+      const data = await res.json();
+      setData(data);
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      setError(err instanceof Error ? err.message : copy.loadFailed);
+    }
+  }
+
+  void warmData();
+  return () => {
+    controller.abort();
+  };
+}, [id]);
 ```
 
 ---
@@ -98,6 +135,8 @@ export default async function PatientPage({ params }: { params: { id: string } }
 
 ## Form Pattern
 
+All forms MUST use `react-hook-form` + `@hookform/resolvers/zod` with canonical Zod schemas and inline field-level localized error messages. Never manage multi-field forms with ad-hoc `useState` chains + imperative validation checks.
+
 ```typescript
 // src/features/patient-modal/PatientForm.tsx
 'use client';
@@ -110,16 +149,38 @@ import { updatePatient } from './actions';
 export function PatientForm({ defaultValues }: { defaultValues: PatientFormData }) {
   const form = useForm<PatientFormData>({
     resolver: zodResolver(PatientFormSchema),
+    mode: 'onTouched',
     defaultValues,
   });
 
   async function onSubmit(data: PatientFormData) {
-    await updatePatient(data); // server action
+    await updatePatient(data); // server action using formatZodError on boundary
   }
 
   return <form onSubmit={form.handleSubmit(onSubmit)} />;
 }
 ```
+
+### Canonical Reusable Form Controls Registry (Mandatory)
+
+Always reuse these canonical field components and utilities instead of writing raw HTML inputs or duplicating validation logic:
+
+| Domain Field | Canonical Component | Canonical Logic / Validation | Forbidden Anti-Pattern |
+|---|---|---|---|
+| **Phone / WhatsApp** | `src/components/forms/PhoneNumberField.tsx` | `src/lib/phoneUtils.ts` (`validatePhoneNumber`, `cleanPhoneNumber`, `getEgyptianCarrier`) + `react-phone-input-2` | Raw `<input type="tel">` with `min(8)` |
+| **Country → Gov → City** | `src/components/forms/LocationCascadeFields.tsx` | `src/lib/locations/location-helpers.ts` (`getCountries`, `getStates`, `getCities`, Spec 043 curated EG/SA datasets) | Hardcoded 5–6 country `<select>`, missing governorate, or plain text-only city `<input>` |
+| **Date / DOB** | `src/components/ui/date-input.tsx` (`DateInput`) | `src/lib/formatters/date.ts` (`DD/MM/YYYY` UI ↔ `YYYY-MM-DD` ISO value) | Raw `<input type="date">` (browser locale `mm/dd/yyyy`) |
+| **Gender / Sex** | `src/components/forms/GenderSelectorField.tsx` | Canonical `'Female' | 'Male'` enum | Unstyled raw `<select>` |
+| **Server Validation Errors** | — | `formatZodError` / `extractZodFieldErrors` in `src/lib/validation/zod-error.ts` | Returning raw `ZodError.message` or English-only schema messages to Arabic users |
+
+### Portal Modal Visual Standard
+
+All patient/customer portal dialogs (`src/components/portal/*`) MUST follow Nutrishift's light clinical design system (matching `NutriAuthModal.tsx` and `src/app/ghost-portal.css`):
+- **Surface**: Clean `bg-white` dialog card with subtle `ring-1 ring-[#C59B48]/25` and rounded corners (`rounded-[24px]`).
+- **Header**: Deep clinical forest green gradient (`#163022 → #1C3B2B → #27503B`), ochre badge (`#E7C67A` / `#C59B48`), and gold bottom hairline divider — or clean white header with `#1C3B2B` title and `#E6EAE7` divider.
+- **Inputs**: Light surface (`bg-[#F9F8F6]` / `bg-slate-50/75` → `focus:bg-white`), `#1C3B2B` focus border & ring, `border-slate-200/90` resting border, inline `text-rose-600` field errors.
+- **Primary CTA**: Forest green (`bg-[#1C3B2B] hover:bg-[#12251B] text-white`) or brand ochre accent (`bg-[#C59B48] hover:bg-[#b58b3a] text-[#12251B]`).
+- **Forbidden**: Dark `bg-slate-900` / `bg-slate-950` / `bg-blue-600` modal themes inside the light portal shell, or hardcoded single-language JSX strings (all copy must live in `src/copy/` with AR + EN support).
 
 ---
 

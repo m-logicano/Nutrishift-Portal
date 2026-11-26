@@ -191,6 +191,11 @@ const patient = PatientSchema.parse(rawData); // throws if invalid
 - ❌ **Forbidden**: `PaymentsTab.tsx`, `InvoicesTab.tsx`, `PatientAccordionItem.tsx`, `BillingModalContent.tsx`.
 - ✅ **Required**: `PaymentsLedgerView.tsx`, `InvoicesLedgerView.tsx`, `PatientSummaryCard.tsx`, `BillingForm.tsx`.
 
+### Canonical Form Fields & Design-System Compliance
+- **Reuse Shared Field Components**: Phone (`PhoneNumberField`), cascading Country/Governorate/City (`LocationCascadeFields`), dates (`DateInput`), and gender (`GenderSelectorField`) MUST come from `src/components/forms/` or `src/components/ui/`. Raw `<input type="tel">`, raw `<input type="date">`, hardcoded country `<select>` arrays, and free-text-only city inputs are forbidden in patient/customer intake forms.
+- **No Off-Theme Modals**: Portal dialogs MUST match the Nutrishift light clinical design system (`#1C3B2B` forest green, `#C59B48` ochre gold, `#FFFFFF` card surface, `#F9F8F6` sand accents) and support both AR (RTL) and EN (LTR) via `src/copy/`. Never embed dark `bg-slate-900` / `bg-blue-600` modals in the light portal.
+- **No Silent Schema Field Drops**: Every input field accepted by a form and validated by a Zod schema MUST be persisted or explicitly handled downstream — never silently ignored by the server action.
+
 ---
 
 ## 9. Automated Pipelines, Concurrency & Multi-Target Sync
@@ -202,3 +207,12 @@ const patient = PatientSchema.parse(rawData); // throws if invalid
 5. **Optimistic Concurrency Control**: Multi-actor mutable drafts MUST include a monotonic `version` (or `updated_at`) token verified atomically on update, raising a loud `ConflictError` on stale writes.
 6. **Idempotent Multi-Target Sync**: Heterogeneous storage projections (e.g., local SQL + ERPNext) cannot share a transaction. Adapters MUST enforce idempotency keys (`upsert`) and track per-target sync status (`pending | synced | failed`) with isolated per-target retry.
 7. **Ad-Hoc / Bypass State Invariants**: Any state machine permitting entry mid-lifecycle (bypassing upstream creation) MUST explicitly specify nullable upstream linkage and downstream billing/ownership invariants in its spec and data model.
+
+---
+
+## 10. Data Fetching & Mutation Protocol (RSC, Route Handlers & Server Actions)
+
+1. **Server Actions Strictly for Mutations**: `'use server'` is reserved exclusively for state mutations (Create, Update, Delete). Calling a Server Action automatically marks the Next.js App Router cache stale and initiates route revalidation.
+2. **Never Call Server Actions in `useEffect`**: Calling a Server Action from `useEffect` on component mount creates an infinite revalidation loop (`POST` -> RSC revalidation `GET` -> component remount -> `POST` -> ∞) and continuously tears down SSE/EventSource streams.
+3. **Client-Side Read Warming via GET Route Handlers**: Any read query or background warming needed by client components MUST be served via an HTTP `GET` Route Handler (`/api/...`) backed by a pure service in `src/lib/` (never a `'use server'` file), called via `fetch(url, { signal })` with `AbortController` cleanup in `useEffect`. HTTP `GET` requests never trigger Next.js Server Action router revalidation.
+4. **Initial Data via Server Components**: Initial page data should always be fetched via React Server Components (RSC) and streamed via `<Suspense>` rather than client-side waterfalls.
