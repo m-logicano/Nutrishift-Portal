@@ -1,7 +1,7 @@
 import type { CareSession, CareModality, CareSessionStatus } from './care-session.types';
 import type { VitalSignsRecord, QuickVitalsInput } from './vitals.types';
 import type { CareTaskboardResponse } from '@/modules/online-care/contracts/online-care.contract';
-import type { ClinicalFlags } from '@/modules/assessments/domain/assessment.types';
+import type { ClinicalFlags, DispatchStatus } from '@/modules/assessments/domain/assessment.types';
 
 export interface CareSessionFilter {
   date?: string;
@@ -37,6 +37,14 @@ export interface CareAssessmentListItem {
   warnings?: string[];
   clinicalFlags?: ClinicalFlags;
   version?: number;
+  reviewedBy?: string | null;
+  reviewedAt?: string | null;
+
+  // Dispatched awaiting fields
+  isDispatchedAwaiting?: boolean;
+  dispatchStatus?: DispatchStatus;
+  assessmentUrl?: string;
+  formId?: string;
 }
 
 export interface StaffActor {

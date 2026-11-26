@@ -5,6 +5,7 @@ import {
   executeQuery,
   getMariaDbPool,
   isVitestRuntime,
+  type SqlParam,
 } from '@/server/db/pool';
 import { formatMariaDbDateTime } from '@/server/db/schema';
 import type {
@@ -16,6 +17,7 @@ import type {
 } from '../../domain/assessment.types';
 import type {
   IAssessmentDispatchRepository,
+  ListAwaitingDispatchesOptions,
   MarkDispatchOutcomeInput,
   UpsertDispatchInitialInput,
 } from '../../application/ports/assessment.ports';
@@ -418,6 +420,37 @@ export class MariaDbAssessmentDispatchRepository implements IAssessmentDispatchR
     }
 
     return result;
+  }
+
+  async listAwaitingDispatches(
+    options: ListAwaitingDispatchesOptions = {}
+  ): Promise<AppointmentAssessmentDispatch[]> {
+    const pool = getMariaDbPool();
+    assertMariaDbOrTest(pool, 'MariaDbAssessmentDispatchRepository');
+    if (!pool && isVitestRuntime()) {
+      return [];
+    }
+
+    const conditions: string[] = ['submitted_assessment_id IS NULL'];
+    const params: SqlParam[] = [];
+
+    if (options.appointmentIds && options.appointmentIds.length > 0) {
+      const uniqueApptIds: string[] = Array.from(
+        new Set(options.appointmentIds.filter((id): id is string => Boolean(id)))
+      );
+      if (uniqueApptIds.length > 0) {
+        const placeholders = uniqueApptIds.map(() => '?').join(', ');
+        conditions.push(`appointment_id IN (${placeholders})`);
+        params.push(...uniqueApptIds);
+      }
+    }
+
+    const limit = Math.max(1, Math.min(options.limit || 100, 500));
+    const whereSql = conditions.join(' AND ');
+    const query = `SELECT * FROM appointment_assessment_dispatches WHERE ${whereSql} ORDER BY created_at DESC LIMIT ${limit}`;
+
+    const rows = await executeQuery<DispatchRow[]>(query, params);
+    return rows.map(mapDispatchRow);
   }
 }
 

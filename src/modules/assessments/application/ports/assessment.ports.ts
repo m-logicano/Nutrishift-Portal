@@ -1,6 +1,7 @@
 import type {
   AppointmentAssessmentDispatch,
   AppointmentAssessmentSummary,
+  AssessmentAiMeta,
   AssessmentAssignmentRule,
   AssessmentFormDefinition,
   AssessmentModality,
@@ -9,7 +10,9 @@ import type {
   AssignmentSource,
   DispatchChannel,
   DispatchStatus,
+  DoctorSectionNoteEntry,
   PatientAssessmentLedgerEntry,
+  SectionAiAnalysisEntry,
 } from '../../domain/assessment.types';
 
 export interface UpsertDispatchInitialInput {
@@ -31,6 +34,11 @@ export interface MarkDispatchOutcomeInput {
   channelResults: AppointmentAssessmentDispatch['channelResults'];
   providerMessageId?: string | null;
   lastError?: string | null;
+}
+
+export interface ListAwaitingDispatchesOptions {
+  appointmentIds?: string[];
+  limit?: number;
 }
 
 export interface IAssessmentDispatchRepository {
@@ -57,6 +65,9 @@ export interface IAssessmentDispatchRepository {
   findSummariesByAppointmentIds(
     appointmentIds: string[]
   ): Promise<Record<string, AppointmentAssessmentSummary>>;
+  listAwaitingDispatches?(
+    options?: ListAwaitingDispatchesOptions
+  ): Promise<AppointmentAssessmentDispatch[]>;
 }
 
 export type CreateAssessmentLedgerInput = Omit<
@@ -81,15 +92,53 @@ export interface TransitionAssessmentWithLockInput {
   modality?: AssessmentModality;
 }
 
+export interface MergeSectionAiAnalysisInput {
+  id: string;
+  sectionAiAnalysis?: Record<string, SectionAiAnalysisEntry>;
+  aiAnalysisMeta?: AssessmentAiMeta;
+  foodRecallAnalysis?: Record<string, unknown>;
+}
+
+export interface UpdateSectionDoctorNoteInput {
+  id: string;
+  expectedVersion: number;
+  sectionId: string;
+  noteEntry: DoctorSectionNoteEntry;
+}
+
+export interface UpdateSectionAiAnalysisInput {
+  id: string;
+  expectedVersion: number;
+  sectionId: string;
+  analysisEntry: SectionAiAnalysisEntry;
+}
+
 export interface IAssessmentLedgerRepository {
   existsByExternalSubmissionId(submissionId: string): Promise<boolean>;
   create(entry: CreateAssessmentLedgerInput): Promise<PatientAssessmentLedgerEntry>;
   findById(id: string): Promise<PatientAssessmentLedgerEntry | null>;
   findByPatientId(patientId: string): Promise<PatientAssessmentLedgerEntry[]>;
   findByAppointmentId?(appointmentId: string): Promise<PatientAssessmentLedgerEntry[]>;
+  findLatestByPatientAndForm?(
+    patientId: string,
+    formId?: string
+  ): Promise<PatientAssessmentLedgerEntry | null>;
+  findLatestByPhoneAndForm?(
+    phone: string,
+    formId?: string
+  ): Promise<PatientAssessmentLedgerEntry | null>;
   listQueue(filters: ListAssessmentQueueFilters): Promise<PatientAssessmentLedgerEntry[]>;
   transitionStatusWithLock(
     input: TransitionAssessmentWithLockInput
+  ): Promise<PatientAssessmentLedgerEntry>;
+  mergeSectionAiAnalysis?(
+    input: MergeSectionAiAnalysisInput
+  ): Promise<PatientAssessmentLedgerEntry>;
+  updateSectionDoctorNoteWithLock?(
+    input: UpdateSectionDoctorNoteInput
+  ): Promise<PatientAssessmentLedgerEntry>;
+  updateSectionAiAnalysisWithLock?(
+    input: UpdateSectionAiAnalysisInput
   ): Promise<PatientAssessmentLedgerEntry>;
   updateSyncStatus(
     id: string,
