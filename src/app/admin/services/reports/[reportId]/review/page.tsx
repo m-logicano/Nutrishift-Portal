@@ -7,11 +7,13 @@ import {
   verifyAndSyncServiceReportAction,
 } from '@/actions/service-reports';
 import { DIAGNOSTICS_CONFIG } from '@/config/diagnostics';
-import { diagnosticsCopyAr } from '@/copy/diagnostics.ar';
+import { resolveAdminLocale } from '@/lib/i18n/server-locale';
 import { requirePermission } from '@/modules/auth/application/permission-engine';
 import { serviceReportRepository } from '@/modules/service-reports/infrastructure/service-report.repo';
 import { ensureServiceReportTemplatesRegistered } from '@/modules/service-reports/templates/register-templates';
 import { serviceReportTemplateRegistry } from '@/modules/service-reports/templates/template-registry';
+import { getPatientProfile } from '@/lib/erpnext/services';
+import { computePatientAge } from '@/lib/patients/patient-profile-metrics';
 import { DocumentExtractionReview } from '@/components/diagnostics/DocumentExtractionReview';
 
 interface PageProps {
@@ -24,10 +26,13 @@ interface PageProps {
 export default async function AdminServiceReportReviewPage({
   params,
 }: PageProps): Promise<React.ReactElement> {
-  await requirePermission('clinical:inbody:read');
+  const [, { locale }, { reportId }] = await Promise.all([
+    requirePermission('clinical:inbody:read'),
+    resolveAdminLocale(),
+    params,
+  ]);
   ensureServiceReportTemplatesRegistered();
 
-  const { reportId } = await params;
   const decodedId = decodeURIComponent(reportId);
   const report = await serviceReportRepository.findById(decodedId);
 
@@ -35,10 +40,16 @@ export default async function AdminServiceReportReviewPage({
     notFound();
   }
 
-  const template = serviceReportTemplateRegistry.getByTemplateId(report.templateId);
+  const [template, patientProfile] = await Promise.all([
+    Promise.resolve(serviceReportTemplateRegistry.getByTemplateId(report.templateId)),
+    getPatientProfile(report.patientId).catch(() => null),
+  ]);
+
   const documentProxyUrl = report.documentId
     ? `${DIAGNOSTICS_CONFIG.routes.storageFileProxy(report.documentId)}?action=view`
     : null;
+
+  const patientAge = patientProfile?.dob ? computePatientAge(patientProfile.dob) : null;
 
   return (
     <DocumentExtractionReview
@@ -50,8 +61,11 @@ export default async function AdminServiceReportReviewPage({
       }}
       fields={template.fields}
       documentProxyUrl={documentProxyUrl}
-      locale="ar"
-      copy={diagnosticsCopyAr}
+      locale={locale}
+      patientName={patientProfile?.patient_name || report.patientId}
+      patientCode={patientProfile?.name || report.patientId}
+      patientAge={patientAge}
+      patientGender={patientProfile?.sex || null}
       onVerifyAndSync={verifyAndSyncServiceReportAction}
       onAmend={amendServiceReportAction}
       onRetrySyncTarget={retryServiceReportSyncTargetAction}

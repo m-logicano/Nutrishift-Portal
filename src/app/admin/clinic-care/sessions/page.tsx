@@ -1,4 +1,5 @@
 import React, { Suspense } from 'react';
+import { cookies } from 'next/headers';
 import { AlertCircle } from 'lucide-react';
 import { requireStaff } from '@/lib/auth/guards';
 import { getCareSessionsAction } from '@/actions/care';
@@ -31,13 +32,17 @@ async function ClinicSessionsStream({
 }) {
   const targetDate = date || getClinicToday();
 
-  const [sessionsRes, clinicDefaults] = await Promise.all([
+  const [cookieStore, sessionsRes, clinicDefaults] = await Promise.all([
+    cookies(),
     getCareSessionsAction({
       date: targetDate,
       modality: CARE_CONFIG.modalities.clinic,
     }),
     getClinicDefaults(),
   ]);
+  const rawLocale = cookieStore.get('NEXT_LOCALE')?.value || cookieStore.get('NS_LOCALE')?.value;
+  const isEn = rawLocale?.toLowerCase() === 'en';
+  const copy = isEn ? CARE_COPY.en : CARE_COPY.ar;
 
   if (!sessionsRes.success || !sessionsRes.data) {
     return (
@@ -47,9 +52,9 @@ async function ClinicSessionsStream({
       >
         <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-rose-600" />
         <div>
-          <div className="font-bold">{CARE_COPY.ar.errors.fetchFailed}</div>
+          <div className="font-bold">{copy.errors.fetchFailed}</div>
           <div className="text-xs text-rose-700 mt-0.5">
-            {sessionsRes.error || CARE_COPY.ar.errors.fetchFailed}
+            {sessionsRes.error || copy.errors.fetchFailed}
           </div>
         </div>
       </div>
@@ -61,8 +66,10 @@ async function ClinicSessionsStream({
   );
 
   const branchSet = new Set<string>();
-  if (clinicDefaults.defaultClinicBranch) {
-    branchSet.add(clinicDefaults.defaultClinicBranch);
+  if (clinicDefaults.branches) {
+    for (const b of clinicDefaults.branches) {
+      if (b.nameAr) branchSet.add(b.nameAr);
+    }
   }
   for (const s of clinicSessions) {
     if (s.branchName) branchSet.add(s.branchName);

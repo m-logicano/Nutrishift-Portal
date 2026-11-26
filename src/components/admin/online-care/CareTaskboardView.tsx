@@ -24,8 +24,8 @@ export function CareTaskboardView({
 }: Props) {
   const { locale } = useSafeLocale();
   const careCopy = locale === 'en' ? CARE_COPY.en : CARE_COPY.ar;
-  const modalityCopy =
-    modality === CARE_CONFIG.modalities.clinic ? careCopy.clinic : careCopy.online;
+  const isClinic = modality === CARE_CONFIG.modalities.clinic;
+  const modalityCopy = isClinic ? careCopy.clinic : careCopy.online;
   const planActionsCopy = careCopy.online.plans;
 
   const [mealPlans, setMealPlans] = useState<CareTaskItem[]>(initialTaskboard.mealPlansDue);
@@ -46,7 +46,7 @@ export function CareTaskboardView({
   const filteredAssessments = assessments.filter((a) => tierFilter === 'all' || a.tier === tierFilter);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-4">
       {uploadNotice && (
         <div
           role="status"
@@ -63,67 +63,69 @@ export function CareTaskboardView({
         </div>
       )}
 
-      {/* Tier Filter */}
-      <div className="flex items-center gap-2 border-b border-slate-200/80 pb-3">
-        <span className="text-xs font-bold text-slate-700 ml-2">
-          {planActionsCopy.tierFilterLabel}
-        </span>
-        <button
-          type="button"
-          onClick={() => setTierFilter('all')}
-          className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
-            tierFilter === 'all'
-              ? 'bg-slate-900 text-white'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          {planActionsCopy.allTiers}
-        </button>
-        <button
-          type="button"
-          onClick={() => setTierFilter('basic')}
-          className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
-            tierFilter === 'basic'
-              ? 'bg-emerald-600 text-white'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          {careCopy.tiers.basic}
-        </button>
-        <button
-          type="button"
-          onClick={() => setTierFilter('comprehensive')}
-          className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
-            tierFilter === 'comprehensive'
-              ? 'bg-blue-600 text-white'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          {careCopy.tiers.comprehensive}
-        </button>
-        <button
-          type="button"
-          onClick={() => setTierFilter('intensive')}
-          className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
-            tierFilter === 'intensive'
-              ? 'bg-purple-600 text-white'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          {careCopy.tiers.intensive}
-        </button>
-        <button
-          type="button"
-          onClick={() => setTierFilter('vip')}
-          className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
-            tierFilter === 'vip'
-              ? 'bg-amber-600 text-white'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          {careCopy.tiers.vip}
-        </button>
-      </div>
+      {/* Tier Filter (Online Programs Only) */}
+      {!isClinic && (
+        <div className="flex items-center gap-2 border-b border-slate-200/80 pb-3">
+          <span className="text-xs font-bold text-slate-700 ml-2">
+            {planActionsCopy.tierFilterLabel}
+          </span>
+          <button
+            type="button"
+            onClick={() => setTierFilter('all')}
+            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+              tierFilter === 'all'
+                ? 'bg-slate-900 text-white'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            {planActionsCopy.allTiers}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTierFilter('basic')}
+            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+              tierFilter === 'basic'
+                ? 'bg-emerald-600 text-white'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            {careCopy.tiers.basic}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTierFilter('comprehensive')}
+            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+              tierFilter === 'comprehensive'
+                ? 'bg-blue-600 text-white'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            {careCopy.tiers.comprehensive}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTierFilter('intensive')}
+            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+              tierFilter === 'intensive'
+                ? 'bg-purple-600 text-white'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            {careCopy.tiers.intensive}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTierFilter('vip')}
+            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
+              tierFilter === 'vip'
+                ? 'bg-amber-600 text-white'
+                : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            {careCopy.tiers.vip}
+          </button>
+        </div>
+      )}
 
       {/* Section 1: Meal Plans Due */}
       <div className="space-y-4">
@@ -147,6 +149,7 @@ export function CareTaskboardView({
               <CareTaskCard
                 key={task.taskId}
                 task={task}
+                modality={modality}
                 onComplete={handleCompleteTask}
                 onUploadPlan={handleUploadPlan}
               />
@@ -155,36 +158,39 @@ export function CareTaskboardView({
         )}
       </div>
 
-      {/* Section 2: Pending Intake Audits */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Clock className="w-5 h-5 text-amber-600" />
-            <h3 className="font-bold text-base text-slate-900">
-              {planActionsCopy.pendingAuditsTitle}
-            </h3>
-            <Badge variant="outline" className="text-xs bg-amber-50 text-amber-700 border-amber-200">
-              {filteredAssessments.length} {planActionsCopy.pendingAuditsCountSuffix}
-            </Badge>
+      {/* Section 2: Pending Intake Audits (Online Care Only) */}
+      {!isClinic && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Clock className="w-5 h-5 text-amber-600" />
+              <h3 className="font-bold text-base text-slate-900">
+                {planActionsCopy.pendingAuditsTitle}
+              </h3>
+              <Badge variant="outline" className="text-xs bg-amber-50 text-amber-700 border-amber-200">
+                {filteredAssessments.length} {planActionsCopy.pendingAuditsCountSuffix}
+              </Badge>
+            </div>
           </div>
-        </div>
 
-        {filteredAssessments.length === 0 ? (
-          <div className="p-8 text-center rounded-xl border border-slate-200 bg-white space-y-1">
-            <p className="text-xs text-slate-500 font-medium">{modalityCopy.assessments.empty}</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredAssessments.map((task) => (
-              <CareTaskCard
-                key={task.taskId}
-                task={task}
-                onComplete={handleCompleteTask}
-              />
-            ))}
-          </div>
-        )}
-      </div>
+          {filteredAssessments.length === 0 ? (
+            <div className="p-8 text-center rounded-xl border border-slate-200 bg-white space-y-1">
+              <p className="text-xs text-slate-500 font-medium">{modalityCopy.assessments.empty}</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredAssessments.map((task) => (
+                <CareTaskCard
+                  key={task.taskId}
+                  task={task}
+                  modality={modality}
+                  onComplete={handleCompleteTask}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -13,7 +13,7 @@ import { AdminLanguageSwitcher } from '@/components/admin/AdminLanguageSwitcher'
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { AdminBodyClass } from '@/components/admin/AdminBodyClass';
 import { getActiveImpersonationSession } from '@/modules/auth/application/impersonation.service';
-import { getClinicDefaults } from '@/modules/admin/clinic-settings';
+import { getClinicDefaults, getActiveBranch } from '@/modules/admin/clinic-settings';
 import { ImpersonationBanner } from '@/components/admin/ImpersonationBanner';
 import {
   AdminTopBarStartPills,
@@ -35,6 +35,9 @@ export default async function AdminLayout({
   ]);
   const effectiveRole = impersonation?.assumedRole || staff.staffRole;
 
+  const activeBranchId = cookieStore.get('nutrishift_active_branch_id')?.value;
+  const activeBranch = getActiveBranch(defaults, activeBranchId);
+
   const rawLocale = cookieStore.get('NEXT_LOCALE')?.value || cookieStore.get('NS_LOCALE')?.value;
   const supported: SupportedLocale[] = ['sa', 'eg', 'ae', 'ar', 'en'];
   const activeLocale: SupportedLocale =
@@ -46,7 +49,7 @@ export default async function AdminLayout({
 
   return (
     <div
-      className="admin-root min-h-screen bg-[#F8FAFC] text-slate-900 flex font-sans w-full"
+      className="admin-root min-h-screen bg-[#F8FAFC] text-slate-900 flex w-full"
       dir={isEn ? 'ltr' : 'rtl'}
       lang={isEn ? 'en' : 'ar'}
       style={{ backgroundColor: '#F8FAFC', color: '#0F172A', width: '100%', minHeight: '100vh' }}
@@ -79,14 +82,17 @@ export default async function AdminLayout({
                   staffName={staff.name || staff.email}
                 />
               </div>
-              <AdminTopBarStartPills branchName={defaults.defaultClinicBranch} />
+              <AdminTopBarStartPills
+                branchName={activeBranch.nameAr}
+                branches={defaults.branches}
+              />
             </div>
 
             {/* End: Shift Hours & Date (aligned end) + Quick Search, Status Pill & Mobile Actions */}
             <div className="flex items-center gap-2.5 sm:gap-3">
               <AdminTopBarEndPills
-                workingHoursStart={defaults.workingHoursStart}
-                workingHoursEnd={defaults.workingHoursEnd}
+                workingHoursStart={activeBranch.workingHoursStart}
+                workingHoursEnd={activeBranch.workingHoursEnd}
                 appointmentDurationMinutes={defaults.defaultAppointmentDurationMinutes}
               />
 

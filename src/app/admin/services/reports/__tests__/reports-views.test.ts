@@ -7,6 +7,11 @@ import type {
 } from '@/modules/service-reports/domain/service-report.types';
 
 const mocks = vi.hoisted(() => ({
+  requireStaff: vi.fn().mockResolvedValue({
+    email: 'doc@nutrishift.clinic',
+    name: 'Dr. Nutrition',
+    staffRole: 'dietitian',
+  }),
   requirePermission: vi.fn().mockResolvedValue({
     userId: 'doc-1',
     roleId: 'dietitian',
@@ -16,6 +21,10 @@ const mocks = vi.hoisted(() => ({
   listByPatientId: vi.fn(),
   listQueue: vi.fn(),
   routerPush: vi.fn(),
+}));
+
+vi.mock('@/lib/auth/guards', () => ({
+  requireStaff: mocks.requireStaff,
 }));
 
 vi.mock('@/modules/auth/application/permission-engine', async () => {
@@ -40,10 +49,41 @@ vi.mock('@/modules/service-reports/infrastructure/service-report.repo', () => ({
   },
 }));
 
+vi.mock('@/lib/erpnext/services', () => ({
+  getPatientAppointments: vi.fn().mockResolvedValue([]),
+  getPatientFiles: vi.fn().mockResolvedValue([]),
+  getPatientVitalSigns: vi.fn().mockResolvedValue([]),
+  getPatientInvoices: vi.fn().mockResolvedValue([]),
+}));
+
+vi.mock('@/lib/audit/logger', () => ({
+  getPatientAuditLogs: vi.fn().mockResolvedValue([]),
+}));
+
+vi.mock('@/modules/assessments/infrastructure/repositories/assessment-ledger.repo', () => ({
+  assessmentLedgerRepository: {
+    findByPatientId: vi.fn().mockResolvedValue([]),
+  },
+}));
+
+vi.mock('@/modules/assessments/infrastructure/repositories/assessment-dispatch.repo', () => ({
+  assessmentDispatchRepository: {
+    findByPatientId: vi.fn().mockResolvedValue([]),
+    findSummariesByAppointmentIds: vi.fn().mockResolvedValue({}),
+  },
+}));
+
 vi.mock('@/actions/service-reports', () => ({
   createServiceReportAction: vi.fn(),
   submitHardwareLcdMetricsAction: vi.fn(),
   uploadReportDocumentAndExtractAction: vi.fn(),
+}));
+
+vi.mock('next/headers', () => ({
+  cookies: vi.fn(async () => ({
+    get: (name: string) =>
+      name === 'NEXT_LOCALE' ? { name, value: 'eg' } : undefined,
+  })),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -60,7 +100,8 @@ vi.mock('next/link', () => ({
   }) => React.createElement('a', { href }, children),
 }));
 
-import AdminPatientInBodyPage from '@/app/admin/patients/[id]/inbody/page';
+import { getPatientProfileSectionsBundleAction } from '@/actions/patient-profile';
+import { PatientInBodyHistoryTable } from '@/components/admin/patients/PatientInBodyHistoryTable';
 import AdminServiceReportsQueuePage from '@/app/admin/services/reports/page';
 import { UnauthorizedError } from '@/modules/auth/application/permission-engine';
 
@@ -77,14 +118,13 @@ describe('Diagnostics Patient InBody & Clinic Queue Routes (US3)', () => {
     mocks.listQueue.mockResolvedValue([]);
   });
 
-  it('enforces RBAC clinical:inbody:read on both routes before running queries', async () => {
+  it('enforces RBAC clinical:inbody:read on both InBody section hydration and reports queue before running queries', async () => {
     mocks.requirePermission.mockRejectedValueOnce(
       new UnauthorizedError('clinical:inbody:read')
     );
 
-    await expect(
-      AdminPatientInBodyPage({ params: Promise.resolve({ id: 'PAT-99' }) })
-    ).rejects.toThrow(UnauthorizedError);
+    const bundle = await getPatientProfileSectionsBundleAction({ patientId: 'PAT-99' });
+    expect(bundle.inbody.ok).toBe(false);
     expect(mocks.listByPatientId).not.toHaveBeenCalled();
 
     mocks.requirePermission.mockRejectedValueOnce(
@@ -96,7 +136,7 @@ describe('Diagnostics Patient InBody & Clinic Queue Routes (US3)', () => {
     expect(mocks.listQueue).not.toHaveBeenCalled();
   });
 
-  it('loads only the requested patient assessments on /admin/patients/[id]/inbody', async () => {
+  it('loads only the requested patient assessments via patient profile bundle and renders review links', async () => {
     const assessment: PatientInBodyAssessmentRecord = {
       id: 'inbody-10',
       patientId: 'PAT-42',
@@ -116,16 +156,30 @@ describe('Diagnostics Patient InBody & Clinic Queue Routes (US3)', () => {
       inbodyScore: null,
       tbwLiters: null,
       captureMethod: 'hardware_lcd_derived',
+      deviceModel: 'H30',
+      externalScanId: null,
+      extendedMetricsJson: null,
+      isPinned: false,
+      pinnedAt: null,
+      pinnedBy: null,
       verifiedBy: 'doc@nutrishift.clinic',
       createdAt: '2026-11-10 11:05:00',
       updatedAt: '2026-11-10 11:05:00',
     };
     mocks.listByPatientId.mockResolvedValue([assessment]);
 
-    const node = await AdminPatientInBodyPage({
-      params: Promise.resolve({ id: 'PAT-42' }),
-    });
-    const html = renderToStaticMarkup(node);
+    const bundle = await getPatientProfileSectionsBundleAction({ patientId: 'PAT-42' });
+    expect(bundle.inbody.ok).toBe(true);
+    if (!bundle.inbody.ok) {
+      throw new Error('Expected inbody section to succeed');
+    }
+
+    const html = renderToStaticMarkup(
+      React.createElement(PatientInBodyHistoryTable, {
+        assessments: bundle.inbody.data,
+        locale: 'ar',
+      })
+    );
 
     expect(mocks.requirePermission).toHaveBeenCalledWith('clinical:inbody:read');
     expect(mocks.listByPatientId).toHaveBeenCalledWith('PAT-42');

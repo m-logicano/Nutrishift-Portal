@@ -25,7 +25,9 @@ import { ERPNextCareGateway } from '@/modules/care/infrastructure/erpnext-care.g
 import { UNPROVISIONED_ERPNEXT_QUERY_FIELDS } from '@/modules/care/infrastructure/erpnext-care.schema';
 import { CareSessionCard } from '@/components/admin/care/CareSessionCard';
 import { ClinicSessionsView } from '@/components/admin/care/ClinicSessionsView';
+import { ClinicPlansView } from '@/components/admin/care/ClinicPlansView';
 import type { ClinicCareSession } from '@/modules/care/domain/care-session.types';
+import type { CareTaskItem } from '@/modules/online-care/contracts/online-care.contract';
 
 function assertNoUnprovisionedQueryFields(calls: unknown[][]) {
   for (const call of calls) {
@@ -217,5 +219,52 @@ describe('Physical Clinic Care Hub (/admin/clinic-care)', () => {
     expect(cardHtml).not.toContain('meet.google.com');
 
     expect(typeof ClinicSessionsView).toBe('function');
+  });
+
+  it('returns empty pendingAssessments on getCareTaskboard for physical-clinic modality without querying assessments', async () => {
+    const taskboard = await gateway.getCareTaskboard('physical-clinic');
+
+    expect(taskboard.pendingAssessments).toEqual([]);
+    expect(taskboard.mealPlansDue).toEqual([]);
+    expect(taskboard.weeklyCheckinsDue).toEqual([]);
+    expect(mockErpGet).not.toHaveBeenCalled();
+  });
+
+  it('renders ClinicPlansView empty state without online subscription tiers or pending assessment sections', () => {
+    const html = renderToStaticMarkup(<ClinicPlansView initialPlans={[]} />);
+
+    expect(html).toContain('الخطط الغذائية لمرضى العيادات');
+    expect(html).toContain('جميع خطط مرضى العيادات محدثة ومسلمة');
+    expect(html).toContain('تصفية حسب الأولوية');
+    expect(html).not.toContain('استبيانات بانتظار التدقيق');
+    expect(html).not.toContain('تصفية حسب الباقة');
+    expect(html).not.toContain('باقة الأساس');
+    expect(html).not.toContain('الرعاية الشاملة');
+    expect(html).not.toContain('المتابعة المكثفة');
+    expect(html).not.toContain('النخبة VIP');
+  });
+
+  it('renders in-clinic nutrition plan tasks without online subscription tier badges', () => {
+    const clinicPlanTask: CareTaskItem = {
+      taskId: 'TASK-CLN-01',
+      patientId: 'PAT-CLN-10',
+      patientName: 'أحمد محمود مصطفى',
+      patientPhone: '01011223344',
+      tier: 'comprehensive',
+      taskType: 'meal_plan_due',
+      dueDate: '2026-11-20',
+      priority: 'urgent',
+      status: 'pending',
+    };
+
+    const html = renderToStaticMarkup(<ClinicPlansView initialPlans={[clinicPlanTask]} />);
+
+    expect(html).toContain('أحمد محمود مصطفى');
+    expect(html).toContain('01011223344');
+    expect(html).toContain('تسليم الخطة الغذائية');
+    expect(html).toContain('عاجل جداً');
+    expect(html).not.toContain('الرعاية الشاملة');
+    expect(html).not.toContain('باقة الأساس');
+    expect(html).not.toContain('استبيانات بانتظار التدقيق');
   });
 });

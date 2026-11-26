@@ -1,6 +1,8 @@
 import React from 'react';
 import { History } from 'lucide-react';
 import type { AuditEntry } from '@/lib/audit/logger';
+import { LOCALE_CONFIG, type AdminUiLocale } from '@/config/locale';
+import { getPatientProfileCopy } from '@/copy/patient-profile';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -14,55 +16,68 @@ import {
 
 export interface PatientAuditLogTableProps {
   readonly auditLogs: readonly AuditEntry[];
+  readonly locale: AdminUiLocale;
 }
 
 /**
  * Reusable administrative audit trail widget for a single patient.
  */
-export function PatientAuditLogTable({ auditLogs }: PatientAuditLogTableProps): React.ReactElement {
+export function PatientAuditLogTable({
+  auditLogs,
+  locale,
+}: PatientAuditLogTableProps): React.ReactElement {
+  const copy = getPatientProfileCopy(locale).subRoutes.audit;
+  const intlLocale = LOCALE_CONFIG.intlByUiLocale[locale];
+
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between border-b border-slate-100 pb-3">
-        <CardTitle className="text-base text-slate-900 flex items-center gap-2">
-          <History className="w-5 h-5 text-cyan-600" />
-          سجل التدقيق الإداري والعمليات على ملف المريض
-        </CardTitle>
-        <Badge variant="outline" className="border-slate-300 text-slate-600 text-xs">
-          آخر {auditLogs.length} عمليات في Redis
+    <Card className="bg-white rounded-2xl border-slate-200/90 shadow-2xs overflow-hidden">
+      <CardHeader className="flex flex-row items-center justify-between py-4 px-6 border-b border-slate-100 bg-slate-50/50">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-xl bg-cyan-50 border border-cyan-100 flex items-center justify-center text-cyan-700 shrink-0">
+            <History className="w-4 h-4" />
+          </div>
+          <CardTitle className="text-sm font-extrabold text-slate-900">{copy.title}</CardTitle>
+        </div>
+        <Badge variant="outline" className="text-xs font-mono font-bold bg-white text-slate-700 border-slate-200">
+          {copy.countBadge(auditLogs.length)}
         </Badge>
       </CardHeader>
 
-      <CardContent className="pt-4">
+      <CardContent className="p-5">
         {auditLogs.length === 0 ? (
-          <div className="text-center py-12 text-slate-500 text-xs">
-            لا توجد عمليات إدارية مسجلة على هذا الملف بعد.
+          <div className="py-12 px-4 text-center space-y-2 rounded-xl bg-[#F9F8F6] border border-dashed border-slate-200">
+            <div className="w-11 h-11 rounded-2xl bg-white border border-slate-200 flex items-center justify-center text-slate-400 mx-auto shadow-2xs">
+              <History className="w-5 h-5" />
+            </div>
+            <h3 className="text-sm font-bold text-slate-800">{copy.emptyTitle}</h3>
+            <p className="text-xs text-slate-500 max-w-sm mx-auto">{copy.emptyDescription}</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto rounded-xl border border-slate-200/80">
             <Table>
-              <TableHeader>
+              <TableHeader className="bg-slate-50/90">
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="text-right py-3 pr-2 font-semibold text-xs">الوقت</TableHead>
-                  <TableHead className="text-right py-3 font-semibold text-xs">المستخدم المسؤول</TableHead>
-                  <TableHead className="text-right py-3 font-semibold text-xs">الدور</TableHead>
-                  <TableHead className="text-right py-3 font-semibold text-xs">العملية</TableHead>
-                  <TableHead className="text-right py-3 pl-2 font-semibold text-xs">التفاصيل</TableHead>
+                  <TableHead className="text-start py-3 ps-4 font-extrabold text-xs text-slate-800">{copy.columns.timestamp}</TableHead>
+                  <TableHead className="text-start py-3 font-extrabold text-xs text-slate-800">{copy.columns.actor}</TableHead>
+                  <TableHead className="text-start py-3 font-extrabold text-xs text-slate-800">{copy.columns.role}</TableHead>
+                  <TableHead className="text-start py-3 font-extrabold text-xs text-slate-800">{copy.columns.action}</TableHead>
+                  <TableHead className="text-start py-3 pe-4 font-extrabold text-xs text-slate-800">{copy.columns.details}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody className="divide-y divide-slate-100 font-mono">
                 {auditLogs.map((log, idx) => (
-                  <TableRow key={idx} className="hover:bg-slate-50">
-                    <TableCell className="py-2.5 pr-2 text-slate-500 text-xs">
-                      {log.timestamp ? new Date(log.timestamp).toLocaleString('ar-EG') : '—'}
+                  <TableRow key={`${log.timestamp ?? 'no-ts'}-${log.actor}-${log.action}-${idx}`} className="hover:bg-cyan-50/20">
+                    <TableCell className="py-3 ps-4 text-slate-500 text-xs">
+                      {log.timestamp ? new Date(log.timestamp).toLocaleString(intlLocale) : '—'}
                     </TableCell>
-                    <TableCell className="py-2.5 text-slate-900 font-sans text-xs">{log.actor}</TableCell>
-                    <TableCell className="py-2.5">
-                      <Badge variant="default" className="text-[11px]">
+                    <TableCell className="py-3 text-slate-900 font-sans font-semibold text-xs">{log.actor}</TableCell>
+                    <TableCell className="py-3">
+                      <Badge variant="outline" className="text-[11px] bg-slate-50 text-slate-700 border-slate-200">
                         {log.actorRole}
                       </Badge>
                     </TableCell>
-                    <TableCell className="py-2.5 text-cyan-700 font-sans font-semibold text-xs">{log.action}</TableCell>
-                    <TableCell className="py-2.5 pl-2 text-slate-500 font-sans truncate max-w-xs text-xs">
+                    <TableCell className="py-3 text-cyan-800 font-sans font-bold text-xs">{log.action}</TableCell>
+                    <TableCell className="py-3 pl-4 text-slate-500 font-sans truncate max-w-xs text-xs">
                       {log.metadata ? JSON.stringify(log.metadata) : '—'}
                     </TableCell>
                   </TableRow>

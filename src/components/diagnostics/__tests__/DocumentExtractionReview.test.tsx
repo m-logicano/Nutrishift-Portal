@@ -1,7 +1,6 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { diagnosticsCopyEn } from '@/copy/diagnostics.en';
 import type { ServiceReportRecord } from '@/modules/service-reports/domain/service-report.types';
 import type { ServiceReportFieldDef } from '@/modules/service-reports/domain/service-report-template.types';
 import {
@@ -90,7 +89,6 @@ describe('DocumentExtractionReview component & helpers', () => {
         fields={sampleFields}
         documentProxyUrl="/api/storage/files/DOC-1?action=view"
         locale="en"
-        copy={diagnosticsCopyEn}
         initialConflictMessage="Stale version 2 conflict"
         onVerifyAndSync={vi.fn()}
         onAmend={vi.fn()}
@@ -124,5 +122,34 @@ describe('DocumentExtractionReview component & helpers', () => {
     const retryable = getRetryableSyncTargets(sampleReport.syncStatus);
     expect(retryable).toHaveLength(1);
     expect(retryable[0].targetId).toBe('erpnext_vital_signs');
+  });
+
+  it('renders 3 clinical review tabs, patient details, and print report action button', () => {
+    const html = renderToStaticMarkup(
+      <DocumentExtractionReview
+        report={sampleReport}
+        templateMeta={{
+          templateId: 'tpl-custom-test',
+          nameAr: 'قالب تجريبي',
+          nameEn: 'Custom Test Panel',
+        }}
+        fields={sampleFields}
+        documentProxyUrl="/api/storage/files/DOC-1?action=view"
+        locale="ar"
+        patientName="أحمد محمد"
+        patientCode="PAT-2026-00008"
+        onVerifyAndSync={vi.fn()}
+        onAmend={vi.fn()}
+        onRetrySyncTarget={vi.fn()}
+        onReplaceDocument={vi.fn()}
+      />
+    );
+
+    expect(html).toContain('مقارنة بالتقرير الأصلي');
+    expect(html).toContain('المؤشرات الأساسية');
+    expect(html).toContain('كافة القياسات التفصيلية');
+    expect(html).toContain('طباعة التقرير');
+    expect(html).toContain('أحمد محمد');
+    expect(html).toContain('PAT-2026-00008');
   });
 });

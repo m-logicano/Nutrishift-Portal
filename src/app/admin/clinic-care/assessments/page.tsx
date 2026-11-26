@@ -1,4 +1,5 @@
 import React from 'react';
+import { cookies } from 'next/headers';
 import { requireStaff } from '@/lib/auth/guards';
 import { getFilteredAssessmentsAction } from '@/actions/care';
 import { AssessmentsQueueView } from '@/components/admin/care/AssessmentsQueueView';
@@ -13,7 +14,13 @@ interface PageProps {
 
 export default async function ClinicCareAssessmentsPage(props: PageProps) {
   await requireStaff('admin', 'dietitian');
-  const { status: filterStatus } = await props.searchParams;
+  const [cookieStore, { status: filterStatus }] = await Promise.all([
+    cookies(),
+    props.searchParams,
+  ]);
+  const rawLocale = cookieStore.get('NEXT_LOCALE')?.value || cookieStore.get('NS_LOCALE')?.value;
+  const isEn = rawLocale?.toLowerCase() === 'en';
+  const copy = isEn ? CARE_COPY.en : CARE_COPY.ar;
 
   const res = await getFilteredAssessmentsAction(
     CARE_CONFIG.modalities.clinic,
@@ -23,12 +30,12 @@ export default async function ClinicCareAssessmentsPage(props: PageProps) {
   return (
     <AssessmentsQueueView
       assessments={res.success && res.data ? res.data : []}
-      title={CARE_COPY.ar.clinic.assessments.title}
-      subtitle={CARE_COPY.ar.clinic.assessments.subtitle}
-      emptyMessage={CARE_COPY.ar.clinic.assessments.empty}
+      title={copy.clinic.assessments.title}
+      subtitle={copy.clinic.assessments.subtitle}
+      emptyMessage={copy.clinic.assessments.empty}
       basePath={CARE_CONFIG.routes.clinic.assessments}
       activeStatus={filterStatus}
-      fetchError={res.success ? null : res.error || CARE_COPY.ar.errors.fetchFailed}
+      fetchError={res.success ? null : res.error || copy.errors.fetchFailed}
     />
   );
 }

@@ -63,7 +63,7 @@ export function OnlineCareSessionsView({ initialData }: Props) {
   ).length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3.5">
       {errorBanner && (
         <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
           <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
@@ -73,39 +73,39 @@ export function OnlineCareSessionsView({ initialData }: Props) {
 
       {/* KPI Summary */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm flex items-center justify-between">
+        <div className="p-3.5 rounded-xl bg-white border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
             <div className="text-xs text-slate-500 font-medium">
               {locale === 'en' ? 'Total Sessions Today' : 'إجمالي الجلسات اليوم'}
             </div>
-            <div className="text-2xl font-bold font-mono text-slate-900 mt-1">{total}</div>
+            <div className="text-xl font-bold font-mono text-slate-900 mt-0.5">{total}</div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center font-bold">
-            <Video className="w-5 h-5" />
+          <div className="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center font-bold">
+            <Video className="w-4.5 h-4.5" />
           </div>
         </div>
 
-        <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm flex items-center justify-between">
+        <div className="p-3.5 rounded-xl bg-white border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
             <div className="text-xs text-slate-500 font-medium">
               {locale === 'en' ? 'Upcoming Sessions' : 'جلسات قادمة'}
             </div>
-            <div className="text-2xl font-bold font-mono text-blue-600 mt-1">{upcoming}</div>
+            <div className="text-xl font-bold font-mono text-blue-600 mt-0.5">{upcoming}</div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
-            <Clock className="w-5 h-5" />
+          <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
+            <Clock className="w-4.5 h-4.5" />
           </div>
         </div>
 
-        <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm flex items-center justify-between">
+        <div className="p-3.5 rounded-xl bg-white border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
             <div className="text-xs text-slate-500 font-medium">
               {locale === 'en' ? 'Completed Sessions' : 'جلسات مكتملة'}
             </div>
-            <div className="text-2xl font-bold font-mono text-emerald-600 mt-1">{completed}</div>
+            <div className="text-xl font-bold font-mono text-emerald-600 mt-0.5">{completed}</div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
-            <CheckCircle2 className="w-5 h-5" />
+          <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
+            <CheckCircle2 className="w-4.5 h-4.5" />
           </div>
         </div>
       </div>
@@ -149,9 +149,9 @@ export function OnlineCareSessionsView({ initialData }: Props) {
 
       {/* Sessions Grid */}
       {filteredSessions.length === 0 ? (
-        <div className="p-12 text-center rounded-2xl border-2 border-dashed border-slate-200 bg-white space-y-3">
-          <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 mx-auto flex items-center justify-center">
-            <Video className="w-6 h-6" />
+        <div className="p-8 text-center rounded-xl border border-dashed border-slate-200 bg-white space-y-2">
+          <div className="w-10 h-10 rounded-full bg-slate-100 text-slate-400 mx-auto flex items-center justify-center">
+            <Video className="w-5 h-5" />
           </div>
           <div className="font-bold text-slate-700 text-sm">{copy.online.sessions.empty}</div>
           <p className="text-xs text-slate-400 max-w-sm mx-auto">

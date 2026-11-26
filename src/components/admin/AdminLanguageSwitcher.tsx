@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useTransition } from 'react';
-import { useRouter } from 'next/navigation';
 import { Languages, Loader2 } from 'lucide-react';
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import type { SupportedLocale } from '@/lib/i18n/types';
@@ -16,7 +15,6 @@ export function AdminLanguageSwitcher({
   className,
   variant = 'pill',
 }: AdminLanguageSwitcherProps) {
-  const router = useRouter();
   const { locale, setLocale, t } = useSafeLocale();
   const [isPending, startTransition] = useTransition();
 
@@ -28,14 +26,14 @@ export function AdminLanguageSwitcher({
       // 1. Update Client Locale Context
       setLocale(targetLocale);
 
-      // 2. Persist to Cookies (365 days)
+      // 2. Persist to Cookies (365 days) & LocalStorage
       if (typeof window !== 'undefined') {
         const isProd = window.location.hostname.includes('nutri-shift.com');
         const domainPart = isProd ? '; domain=.nutri-shift.com' : '';
         const maxAge = 365 * 24 * 60 * 60;
 
-        document.cookie = `NEXT_LOCALE=${targetLocale}; path=/${domainPart}; max-age=${maxAge}; SameSite=Lax`;
-        document.cookie = `NS_LOCALE=${targetLocale}; path=/${domainPart}; max-age=${maxAge}; SameSite=Lax`;
+        document.cookie = `NEXT_LOCALE=${targetLocale}; path=/; max-age=${maxAge}; SameSite=Lax${domainPart}`;
+        document.cookie = `NS_LOCALE=${targetLocale}; path=/; max-age=${maxAge}; SameSite=Lax${domainPart}`;
 
         try {
           localStorage.setItem('ghost_site_lang', targetLocale);
@@ -50,10 +48,10 @@ export function AdminLanguageSwitcher({
         html.dir = targetIsEn ? 'ltr' : 'rtl';
         html.classList.remove('nutridigi-ar', 'nutridigi-en');
         html.classList.add(`nutridigi-${targetIsEn ? 'en' : 'ar'}`);
-      }
 
-      // 4. Force Next.js Server Components to re-render layout & server components
-      router.refresh();
+        // 4. Force full page reload so server-rendered RootLayout and AdminLayout re-render with the new locale
+        window.location.reload();
+      }
     });
   };
 

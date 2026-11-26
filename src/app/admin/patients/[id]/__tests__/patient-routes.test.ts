@@ -10,20 +10,40 @@ const mocks = vi.hoisted(() => ({
     name: 'Dr. Nutrition',
     staffRole: 'dietitian',
   }),
+  requirePermission: vi.fn().mockResolvedValue({
+    userId: 'doc@nutrishift.clinic',
+    roleId: 'dietitian',
+  }),
+  resolveAdminLocale: vi.fn().mockResolvedValue({
+    locale: 'ar',
+    dir: 'rtl',
+  }),
   getPatientProfile: vi.fn(),
   getPatientAppointments: vi.fn(),
   getPatientVitalSigns: vi.fn(),
   getPatientFiles: vi.fn(),
   getPatientInvoices: vi.fn(),
   getPatientAuditLogs: vi.fn(),
+  getActiveSubscriptionForCustomer: vi.fn(),
+  findAssessmentsByPatientId: vi.fn(),
+  findDispatchesByPatientId: vi.fn(),
+  findSummariesByAppointmentIds: vi.fn(),
+  listInBodyByPatientId: vi.fn(),
   notFound: vi.fn(() => {
     throw new Error('NEXT_NOT_FOUND');
   }),
-  pathname: '/admin/patients/PAT-1',
 }));
 
 vi.mock('@/lib/auth/guards', () => ({
   requireStaff: mocks.requireStaff,
+}));
+
+vi.mock('@/modules/auth/application/permission-engine', () => ({
+  requirePermission: mocks.requirePermission,
+}));
+
+vi.mock('@/lib/i18n/server-locale', () => ({
+  resolveAdminLocale: mocks.resolveAdminLocale,
 }));
 
 vi.mock('@/lib/erpnext/services', () => ({
@@ -38,27 +58,44 @@ vi.mock('@/lib/audit/logger', () => ({
   getPatientAuditLogs: mocks.getPatientAuditLogs,
 }));
 
+vi.mock('@/modules/subscriptions/infrastructure/erpnext-subscription.gateway', () => ({
+  erpnextSubscriptionGateway: {
+    getActiveSubscriptionForCustomer: mocks.getActiveSubscriptionForCustomer,
+  },
+}));
+
+vi.mock('@/modules/assessments/infrastructure/repositories/assessment-ledger.repo', () => ({
+  assessmentLedgerRepository: {
+    findByPatientId: mocks.findAssessmentsByPatientId,
+  },
+}));
+
+vi.mock('@/modules/assessments/infrastructure/repositories/assessment-dispatch.repo', () => ({
+  assessmentDispatchRepository: {
+    findByPatientId: mocks.findDispatchesByPatientId,
+    findSummariesByAppointmentIds: mocks.findSummariesByAppointmentIds,
+  },
+}));
+
+vi.mock('@/modules/service-reports/infrastructure/inbody-assessment.repo', () => ({
+  inBodyAssessmentRepository: {
+    listByPatientId: mocks.listInBodyByPatientId,
+  },
+}));
+
 vi.mock('next/navigation', () => ({
   notFound: mocks.notFound,
-  usePathname: () => mocks.pathname,
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
 
 vi.mock('next/link', () => ({
   default: ({
     href,
     children,
-    ...rest
   }: {
     href: string;
     children: React.ReactNode;
-    className?: string;
-    'aria-current'?: 'page' | undefined;
-  }) =>
-    React.createElement(
-      'a',
-      { href, 'data-current': rest['aria-current'] },
-      children
-    ),
+  }) => React.createElement('a', { href }, children),
 }));
 
 vi.mock('@/components/admin/TierOverrideDialog', () => ({
@@ -70,13 +107,10 @@ vi.mock('@/components/admin/TierOverrideDialog', () => ({
 }));
 
 import AdminPatientDetailLayout from '../layout';
-import AdminPatientAppointmentsPage from '../page';
-import AdminPatientDocumentsPage from '../documents/page';
-import AdminPatientVitalsPage from '../vitals/page';
-import AdminPatientInvoicesPage from '../invoices/page';
-import AdminPatientAuditPage from '../audit/page';
+import AdminPatientProfilePage from '../page';
+import { getPatientProfileSectionsBundleAction } from '@/actions/patient-profile';
 
-describe('Patient Profile Nested App Router Routes (US0)', () => {
+describe('Unified Single-Patient Clinical Profile Workspace', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getPatientProfile.mockResolvedValue({
@@ -85,23 +119,39 @@ describe('Patient Profile Nested App Router Routes (US0)', () => {
       customer: 'CUST-1',
       status: 'Active',
       custom_subscription_tier: 'vip',
+      occupation: 'Architect',
+      medical_history: 'Insulin resistance',
+      custom_insurance_company: 'AXA Egypt',
+    });
+    mocks.getActiveSubscriptionForCustomer.mockResolvedValue({
+      tier: 'vip',
+      expiresAt: '2026-12-30',
     });
     mocks.getPatientAppointments.mockResolvedValue([]);
     mocks.getPatientFiles.mockResolvedValue([]);
     mocks.getPatientVitalSigns.mockResolvedValue([]);
     mocks.getPatientInvoices.mockResolvedValue([]);
     mocks.getPatientAuditLogs.mockResolvedValue([]);
+    mocks.findAssessmentsByPatientId.mockResolvedValue([]);
+    mocks.findDispatchesByPatientId.mockResolvedValue([]);
+    mocks.findSummariesByAppointmentIds.mockResolvedValue({});
+    mocks.listInBodyByPatientId.mockResolvedValue([]);
   });
 
-  it('removes legacy monolithic PatientDetailsTabs.tsx completely', () => {
+  it('removes legacy PatientDetailsTabs.tsx and competing nested sub-route shells', () => {
     const legacyPath = path.resolve(
       process.cwd(),
       'src/components/admin/PatientDetailsTabs.tsx'
     );
+    const retiredSubRoute = path.resolve(
+      process.cwd(),
+      'src/app/admin/patients/[id]/appointments/page.tsx'
+    );
     expect(fs.existsSync(legacyPath)).toBe(false);
+    expect(fs.existsSync(retiredSubRoute)).toBe(false);
   });
 
-  it('fetches only patient header in layout.tsx and renders nested App Router links + TierOverrideDialog', async () => {
+  it('fetches only patient header and subscription in layout.tsx without overfetching clinical ledgers', async () => {
     const node = await AdminPatientDetailLayout({
       params: Promise.resolve({ id: 'PAT-1' }),
       children: React.createElement('div', { 'data-slot': 'child-view' }),
@@ -109,6 +159,7 @@ describe('Patient Profile Nested App Router Routes (US0)', () => {
     const html = renderToStaticMarkup(node);
 
     expect(mocks.getPatientProfile).toHaveBeenCalledWith('PAT-1');
+    expect(mocks.getActiveSubscriptionForCustomer).toHaveBeenCalledWith('CUST-1');
     expect(mocks.getPatientAppointments).not.toHaveBeenCalled();
     expect(mocks.getPatientFiles).not.toHaveBeenCalled();
     expect(mocks.getPatientVitalSigns).not.toHaveBeenCalled();
@@ -116,41 +167,70 @@ describe('Patient Profile Nested App Router Routes (US0)', () => {
     expect(mocks.getPatientAuditLogs).not.toHaveBeenCalled();
 
     expect(html).toContain('data-testid="tier-override"');
-    expect(html).toContain('href="/admin/patients/PAT-1"');
-    expect(html).toContain('href="/admin/patients/PAT-1/documents"');
-    expect(html).toContain('href="/admin/patients/PAT-1/vitals"');
-    expect(html).toContain('href="/admin/patients/PAT-1/inbody"');
-    expect(html).toContain('href="/admin/patients/PAT-1/invoices"');
-    expect(html).toContain('href="/admin/patients/PAT-1/audit"');
-    expect(html).not.toContain('?tab=');
+    expect(html).not.toContain('data-testid="patient-allergy-banner"');
   });
 
-  it('isolates data queries to each nested route without overfetching', async () => {
-    const params = Promise.resolve({ id: 'PAT-1' });
+  it('displays the persistent clinical allergy alert banner in layout when allergies are present', async () => {
+    mocks.getPatientProfile.mockResolvedValue({
+      name: 'PAT-1',
+      patient_name: 'Nourhan Ali',
+      customer: 'CUST-1',
+      status: 'Active',
+      custom_subscription_tier: 'vip',
+      allergies: 'Penicillin, Peanuts',
+    });
 
-    await AdminPatientAppointmentsPage({ params });
-    expect(mocks.getPatientAppointments).toHaveBeenCalledWith('PAT-1');
-    expect(mocks.getPatientFiles).not.toHaveBeenCalled();
+    const node = await AdminPatientDetailLayout({
+      params: Promise.resolve({ id: 'PAT-1' }),
+      children: React.createElement('div', { 'data-slot': 'child-view' }),
+    });
+    const html = renderToStaticMarkup(node);
 
-    vi.clearAllMocks();
-    await AdminPatientDocumentsPage({ params });
-    expect(mocks.getPatientFiles).toHaveBeenCalledWith('PAT-1');
+    expect(html).toContain('data-testid="patient-allergy-banner"');
+    expect(html).toContain('Penicillin, Peanuts');
+  });
+
+  it('renders instant first-paint PatientProfileWorkspace with 8 tabs and identity/medical child tabs without SSR ledger overfetching', async () => {
+    const node = await AdminPatientProfilePage({
+      params: Promise.resolve({ id: 'PAT-1' }),
+    });
+    const html = renderToStaticMarkup(node);
+
+    expect(html).toContain('البيانات');
+    expect(html).toContain('المواعيد');
+    expect(html).toContain('المستندات');
+    expect(html).toContain('التقييمات الطبية');
+    expect(html).toContain('المؤشرات الحيوية');
+    expect(html).toContain('قياسات InBody');
+    expect(html).toContain('الفواتير والمدفوعات');
+    expect(html).toContain('سجل التدقيق');
+    expect(html).toContain('البيانات التعريفية');
+    expect(html).toContain('البيانات الطبية');
+    expect(html).toContain('Architect');
+    expect(html).toContain('AXA Egypt');
+
+    expect(mocks.getPatientProfile).toHaveBeenCalledWith('PAT-1');
     expect(mocks.getPatientAppointments).not.toHaveBeenCalled();
+    expect(mocks.getPatientFiles).not.toHaveBeenCalled();
     expect(mocks.getPatientVitalSigns).not.toHaveBeenCalled();
-
-    vi.clearAllMocks();
-    await AdminPatientVitalsPage({ params });
-    expect(mocks.getPatientVitalSigns).toHaveBeenCalledWith('PAT-1');
     expect(mocks.getPatientInvoices).not.toHaveBeenCalled();
-
-    vi.clearAllMocks();
-    await AdminPatientInvoicesPage({ params });
-    expect(mocks.getPatientInvoices).toHaveBeenCalledWith('CUST-1');
     expect(mocks.getPatientAuditLogs).not.toHaveBeenCalled();
+  });
 
-    vi.clearAllMocks();
-    await AdminPatientAuditPage({ params });
-    expect(mocks.getPatientAuditLogs).toHaveBeenCalledWith('PAT-1', 30);
-    expect(mocks.getPatientVitalSigns).not.toHaveBeenCalled();
+  it('hydrates all 7 secondary sections in parallel via Server Action with isolated per-section error handling', async () => {
+    mocks.getPatientAuditLogs.mockRejectedValueOnce(new Error('Redis timeout'));
+
+    const bundle = await getPatientProfileSectionsBundleAction({
+      patientId: 'PAT-1',
+      customerId: 'CUST-1',
+    });
+
+    expect(bundle.appointments.ok).toBe(true);
+    expect(bundle.documents.ok).toBe(true);
+    expect(bundle.assessments.ok).toBe(true);
+    expect(bundle.vitals.ok).toBe(true);
+    expect(bundle.inbody.ok).toBe(true);
+    expect(bundle.invoices.ok).toBe(true);
+    expect(bundle.audit).toEqual({ ok: false, error: 'Redis timeout' });
   });
 });
