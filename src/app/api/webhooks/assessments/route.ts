@@ -10,6 +10,30 @@ import {
   releaseIdempotencyLock,
 } from '@/lib/redis/idempotency';
 
+function isFilloutTestPing(body: unknown): boolean {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return false;
+  }
+  const record = body as Record<string, unknown>;
+  if (Object.keys(record).length === 0) {
+    return true;
+  }
+  if (record.event === 'ping' || record.test === true) {
+    return true;
+  }
+  const submission = record.submission;
+  if (
+    submission &&
+    typeof submission === 'object' &&
+    !Array.isArray(submission) &&
+    typeof record.formId === 'string' &&
+    record.formId.length > 0
+  ) {
+    return (submission as Record<string, unknown>).submissionId === '';
+  }
+  return false;
+}
+
 export function extractVitalsFromQuestions(
   questions: Array<{ id: string; name: string; type: string; value: unknown }>,
   formId: string = ASSESSMENT_CONFIG.primaryFormId
@@ -20,9 +44,17 @@ export function extractVitalsFromQuestions(
 export async function POST(req: NextRequest) {
   const startTime = Date.now();
   const rawBody = await req.text();
+  const querySecret =
+    req.nextUrl.searchParams.get('secret') ||
+    req.nextUrl.searchParams.get('x-fillout-secret');
 
   // 1. Fail-Closed Signature & Secret Verification over raw request body
-  const verification = verifyFilloutWebhookRequest(req.headers, rawBody, process.env);
+  const verification = verifyFilloutWebhookRequest(
+    req.headers,
+    rawBody,
+    process.env,
+    querySecret
+  );
   if (!verification.valid) {
     const message =
       verification.reason === 'missing_server_secret'
@@ -45,6 +77,17 @@ export async function POST(req: NextRequest) {
 
   const parsed = WebhookPayloadSchema.safeParse(body);
   if (!parsed.success) {
+    // Graceful handling for Fillout "Test" button ping (empty {}, ping/test flag, or sample submission with empty submissionId)
+    if (isFilloutTestPing(body)) {
+      return NextResponse.json(
+        {
+          success: true,
+          message: 'Fillout webhook endpoint verified successfully',
+        },
+        { status: 200 }
+      );
+    }
+
     return NextResponse.json(
       { error: 'Invalid webhook schema', details: parsed.error.issues },
       { status: 400 }

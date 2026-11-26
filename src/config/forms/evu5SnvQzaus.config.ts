@@ -4,7 +4,10 @@ export type SectionFieldDestination =
   | 'medicalHistory'
   | 'foodPreferences'
   | 'dietaryHabits'
-  | 'obesityActivity';
+  | 'obesityActivity'
+  | 'eatingBehavior'
+  | 'lifestyleActivity'
+  | 'weightHistory';
 
 export interface WidgetMappingRule {
   widgetId: string;
@@ -37,6 +40,7 @@ export interface FormConfigDefinition {
   formId: string;
   formName: string;
   platform: 'fillout' | 'tally' | 'internal';
+  erpnextTemplateName?: string;
   urlParams: {
     codeKey: string;
     appointmentKey: string;
@@ -60,8 +64,9 @@ export interface FormConfigDefinition {
 
 export const evu5SnvQzausConfig: FormConfigDefinition = {
   formId: 'evu5SnvQzaus',
-  formName: '1 - Primary Assessment Survey',
+  formName: 'Primary Nutritional Assessment',
   platform: 'fillout',
+  erpnextTemplateName: 'Nutrition Assessment Template',
   urlParams: {
     codeKey: 'code',
     appointmentKey: 'appointment',
@@ -78,11 +83,11 @@ export const evu5SnvQzausConfig: FormConfigDefinition = {
     genderWidgetId: 'q_gender',
   },
   omittedWidgetIds: [
-    'tzChBdkQAHvvBbxzYmKqaZ', // Email (owned by Customer Registration)
+    '6ESX',                   // Email (managed via Customer record)
+    'tzChBdkQAHvvBbxzYmKqaZ', // Alternate Email
+    'gfBh4XYtzVMFsUW9DcQ5JP', // Fill Date (webhook metadata provides submittedAt)
     'etsVFzqZTmWAfkzqxL2giY', // Marital Status
-    'tPBiEcpE4XQ4vX2XMziCmL', // Job
-    'gw2rqqNFzfDnzPk8S2hn3F', // Work Nature
-    'gfBh4XYtzVMFsUW9DcQ5JP', // Fill Date (webhook metadata provides timestamp)
+    'tPBiEcpE4XQ4vX2XMziCmL', // Job text
   ],
   vitals: [
     {
@@ -112,25 +117,23 @@ export const evu5SnvQzausConfig: FormConfigDefinition = {
       nameKeywords: ['الجنس', 'النوع', 'gender'],
     },
   ],
-  // NOTE: Verify live clinicalFlags & Sections 2-6 widget IDs via `npx tsx scripts/verify-fillout-config.ts`
   clinicalFlags: [
     {
       flag: 'hasChronicDiseases',
-      widgetIds: ['chronic_check', 'chronic_list'],
-      triggerValues: ['نعم', 'yes', 'true', 'مصاب'],
-      notesWidgetId: 'chronic_notes',
+      widgetIds: ['2CgWh8WAvuZ3BFjkSci4JT', '7E1vWDwXE24SrGktsChqrs'],
+      triggerValues: ['نعم', 'yes', 'true', 'مصاب', 'الأنيميا وأمراض الدم', 'أمراض كلى', 'سكر', 'ضغط'],
+      notesWidgetId: '7E1vWDwXE24SrGktsChqrs',
     },
     {
       flag: 'hasMedications',
-      widgetIds: ['meds_check', 'meds_list'],
+      widgetIds: ['q_meds', 'cCaFSQEphjXGQyd25wHcek'],
       triggerValues: ['نعم', 'yes', 'true'],
-      notesWidgetId: 'meds_notes',
+      notesWidgetId: 'cCaFSQEphjXGQyd25wHcek',
     },
     {
       flag: 'hasAllergies',
-      widgetIds: ['allergies_check', 'allergies_list'],
+      widgetIds: ['q_allergy'],
       triggerValues: ['نعم', 'yes', 'true'],
-      notesWidgetId: 'allergies_notes',
     },
     {
       flag: 'isPregnantOrLactating',
@@ -139,7 +142,7 @@ export const evu5SnvQzausConfig: FormConfigDefinition = {
     },
   ],
   mappings: [
-    // Section 1: Personal History (Pruned to identification & clinical bio-markers)
+    // --- Identification & Bio ---
     {
       widgetId: 'cak1eFkvnM6bHomhVbxaUF',
       fieldKey: 'code',
@@ -176,160 +179,302 @@ export const evu5SnvQzausConfig: FormConfigDefinition = {
       transform: 'string',
     },
 
-    // Section 2: Family History
+    // --- Section: Eating Behavior (custom_eating_behavior_json) ---
     {
-      widgetId: 'fam_chronic_widget',
-      fieldKey: 'familyHasChronicDiseases',
-      section: 'familyHistory',
-      targetKey: 'familyHasChronicDiseases',
+      widgetId: 'uh8AJE4VTHXBFfKkCVbCMF',
+      fieldKey: 'earlyHunger',
+      section: 'eatingBehavior',
+      targetKey: 'earlyHunger',
       transform: 'string',
     },
     {
-      widgetId: 'fam_disease_nature',
-      fieldKey: 'diseaseNature',
-      section: 'familyHistory',
-      targetKey: 'diseaseNature',
+      widgetId: 'tu9uNWgYcB4wgbBRUuRj6a',
+      fieldKey: 'emotionalEating',
+      section: 'eatingBehavior',
+      targetKey: 'emotionalEating',
       transform: 'string',
     },
     {
-      widgetId: 'fam_weight_trend',
-      fieldKey: 'familyWeightTrend',
-      section: 'familyHistory',
-      targetKey: 'familyWeightTrend',
+      widgetId: 'sdutBAoADeQyCc8G8t9h52',
+      fieldKey: 'emotionalEatingCheckboxes',
+      section: 'eatingBehavior',
+      targetKey: 'emotionalEating',
+      transform: 'string_array',
+    },
+    {
+      widgetId: 'mrG6iyyQhNE3AtEKHrUyqA',
+      fieldKey: 'mealsPerDay',
+      section: 'eatingBehavior',
+      targetKey: 'mealsPerDay',
+      transform: 'number',
+    },
+    {
+      widgetId: 'q1wXJpbvZ7N1BrmtL5QRfZ',
+      fieldKey: 'waterLitersPerDay',
+      section: 'eatingBehavior',
+      targetKey: 'waterLitersPerDay',
+      transform: 'number',
+    },
+    {
+      widgetId: 'q_fast_food',
+      fieldKey: 'fastFoodFrequency',
+      section: 'eatingBehavior',
+      targetKey: 'fastFoodFrequency',
+      transform: 'string',
+    },
+    {
+      widgetId: 'ipzyETtz1PQ2272DiPrEHs',
+      fieldKey: 'fastFoodFrequencyPerWeek',
+      section: 'eatingBehavior',
+      targetKey: 'fastFoodFrequencyPerWeek',
+      transform: 'number',
+    },
+    {
+      widgetId: 'q_soda',
+      fieldKey: 'sodaFrequency',
+      section: 'eatingBehavior',
+      targetKey: 'sodaFrequency',
+      transform: 'string',
+    },
+    {
+      widgetId: 'hiDLFDRTKBBHfJANQfMgJ6',
+      fieldKey: 'caffeineCupsPerDay',
+      section: 'eatingBehavior',
+      targetKey: 'caffeineCupsPerDay',
+      transform: 'number',
+    },
+    {
+      widgetId: 'woHVFpKp6na7H5Ft1U24HB',
+      fieldKey: 'sweetsOrSavory',
+      section: 'eatingBehavior',
+      targetKey: 'sweetsOrSavory',
       transform: 'string',
     },
 
-    // Section 3: Medical History
+    // --- Section: Dietary Preferences & Habits ---
     {
-      widgetId: 'meds_list_widget',
+      widgetId: '4oY5',
+      fieldKey: 'breadlessMealsFeasible',
+      section: 'foodPreferences',
+      targetKey: 'breadlessMealsFeasible',
+      transform: 'string_array',
+    },
+    {
+      widgetId: 'pV6X',
+      fieldKey: 'breadlessMealRoutine',
+      section: 'foodPreferences',
+      targetKey: 'breadlessMealRoutine',
+      transform: 'string_array',
+    },
+
+    // --- Section: Weight & Diet History (custom_weight_history_json) ---
+    {
+      widgetId: '5T9rJMJeidN65Sav5Lj81P',
+      fieldKey: 'childhoodWeightTrend',
+      section: 'weightHistory',
+      targetKey: 'childhoodWeightTrend',
+      transform: 'string',
+    },
+    {
+      widgetId: 'hQJ8iw1RzPtFvBzDM5S6FX',
+      fieldKey: 'lastYearWeightKg',
+      section: 'weightHistory',
+      targetKey: 'lastYearWeightKg',
+      transform: 'number',
+    },
+    {
+      widgetId: 'he9GXdDsBpH2FuPcmjyw8U',
+      fieldKey: 'highestWeightKg',
+      section: 'weightHistory',
+      targetKey: 'highestWeightKg',
+      transform: 'number',
+    },
+    {
+      widgetId: 'rhEdscyez2Zm5KVsPuLovq',
+      fieldKey: 'lowestWeightKg',
+      section: 'weightHistory',
+      targetKey: 'lowestWeightKg',
+      transform: 'number',
+    },
+    {
+      widgetId: 'q_prev_diet',
+      fieldKey: 'previousDietEngaged',
+      section: 'weightHistory',
+      targetKey: 'previousDietEngaged',
+      transform: 'string',
+    },
+    {
+      widgetId: 'uB31DpoMeRpP7UshLGgjU4',
+      fieldKey: 'previousDietAttemptsCount',
+      section: 'weightHistory',
+      targetKey: 'previousDietAttemptsCount',
+      transform: 'number',
+    },
+    {
+      widgetId: 'g33bopGFG5fRQGoBQqEbq2',
+      fieldKey: 'previousDietDuration',
+      section: 'weightHistory',
+      targetKey: 'previousDietDuration',
+      transform: 'string',
+    },
+    {
+      widgetId: 'pfMqkh9B8pogtp4wXFSzam',
+      fieldKey: 'previousDietWeightLostKg',
+      section: 'weightHistory',
+      targetKey: 'previousDietWeightLostKg',
+      transform: 'number',
+    },
+    {
+      widgetId: 'q_diet_method',
+      fieldKey: 'previousDietMethod',
+      section: 'weightHistory',
+      targetKey: 'previousDietMethod',
+      transform: 'string',
+    },
+
+    // --- Section: Lifestyle & Physical Activity (custom_lifestyle_activity_json) ---
+    {
+      widgetId: 'q_physical_activity',
+      fieldKey: 'exercisesRegularly',
+      section: 'lifestyleActivity',
+      targetKey: 'exercisesRegularly',
+      transform: 'string',
+    },
+    {
+      widgetId: '4ARWgkJEBqQwwDUyJiWqjD',
+      fieldKey: 'exerciseFrequencyPerWeek',
+      section: 'lifestyleActivity',
+      targetKey: 'exerciseFrequencyPerWeek',
+      transform: 'number',
+    },
+    {
+      widgetId: 'ctLx66JmLUQcJ1aF94ZMdA',
+      fieldKey: 'dailyActivityLevel',
+      section: 'lifestyleActivity',
+      targetKey: 'dailyActivityLevel',
+      transform: 'string',
+    },
+    {
+      widgetId: 'gw2rqqNFzfDnzPk8S2hn3F',
+      fieldKey: 'workNature',
+      section: 'lifestyleActivity',
+      targetKey: 'workNature',
+      transform: 'string',
+    },
+    {
+      widgetId: '7rYQdAUKQuA9PayGeyKJHy',
+      fieldKey: 'sleepQualityIssues',
+      section: 'lifestyleActivity',
+      targetKey: 'sleepQualityIssues',
+      transform: 'string',
+    },
+    {
+      widgetId: 'iAttoSgFNRnXbGbMbH2GDg',
+      fieldKey: 'severeStressOrDepression',
+      section: 'lifestyleActivity',
+      targetKey: 'severeStressOrDepression',
+      transform: 'string',
+    },
+    {
+      widgetId: 'q_smoking',
+      fieldKey: 'smokingStatus',
+      section: 'lifestyleActivity',
+      targetKey: 'smokingStatus',
+      transform: 'string',
+    },
+
+    // --- Section: Medical & Surgical History (EHR Standard Fields) ---
+    {
+      widgetId: '2CgWh8WAvuZ3BFjkSci4JT',
+      fieldKey: 'chronicDiseases',
+      section: 'medicalHistory',
+      targetKey: 'chronicDiseases',
+      transform: 'string_array',
+    },
+    {
+      widgetId: '7E1vWDwXE24SrGktsChqrs',
+      fieldKey: 'otherChronicDiseases',
+      section: 'medicalHistory',
+      targetKey: 'otherChronicDiseases',
+      transform: 'string',
+    },
+    {
+      widgetId: 'q_meds',
+      fieldKey: 'takingMedications',
+      section: 'medicalHistory',
+      targetKey: 'takingMedications',
+      transform: 'string',
+    },
+    {
+      widgetId: 'cCaFSQEphjXGQyd25wHcek',
       fieldKey: 'medicationsList',
       section: 'medicalHistory',
       targetKey: 'medicationsList',
       transform: 'string',
     },
     {
-      widgetId: 'allergies_list_widget',
-      fieldKey: 'allergiesList',
+      widgetId: 'q_herbs',
+      fieldKey: 'takingHerbs',
       section: 'medicalHistory',
-      targetKey: 'allergiesList',
+      targetKey: 'takingHerbs',
       transform: 'string',
     },
     {
-      widgetId: 'surgeries_widget',
-      fieldKey: 'hadSurgeries',
+      widgetId: 'q_allergy',
+      fieldKey: 'allergiesSummary',
       section: 'medicalHistory',
-      targetKey: 'hadSurgeries',
+      targetKey: 'allergiesSummary',
       transform: 'string',
     },
     {
-      widgetId: 'smoking_widget',
-      fieldKey: 'isSmoking',
+      widgetId: 'q_surgery',
+      fieldKey: 'hasPastSurgeries',
       section: 'medicalHistory',
-      targetKey: 'isSmoking',
+      targetKey: 'hasPastSurgeries',
       transform: 'string',
     },
     {
-      widgetId: 'sleep_widget',
-      fieldKey: 'sleepIssues',
+      widgetId: 'wYY51rKJgr4C5nH2FxihH9',
+      fieldKey: 'surgeryDetails',
       section: 'medicalHistory',
-      targetKey: 'sleepIssues',
-      transform: 'string',
-    },
-    {
-      widgetId: 'emotional_eating_widget',
-      fieldKey: 'emotionalEating',
-      section: 'medicalHistory',
-      targetKey: 'emotionalEating',
+      targetKey: 'surgeryDetails',
       transform: 'string',
     },
 
-    // Section 4: Food Preferences
+    // --- Section: Family Clinical History (custom_family_clinical_history_json) ---
     {
-      widgetId: 'fav_veg_widget',
-      fieldKey: 'favoriteVegetables',
-      section: 'foodPreferences',
-      targetKey: 'favoriteVegetables',
+      widgetId: 'q_family_disease',
+      fieldKey: 'familyHasChronicDiseases',
+      section: 'familyHistory',
+      targetKey: 'familyHasChronicDiseases',
       transform: 'string',
     },
     {
-      widgetId: 'fav_prot_widget',
-      fieldKey: 'favoriteProteins',
-      section: 'foodPreferences',
-      targetKey: 'favoriteProteins',
+      widgetId: '1DFRxZQp6ynfH1herryZtQ',
+      fieldKey: 'diseaseNature',
+      section: 'familyHistory',
+      targetKey: 'diseaseNature',
       transform: 'string',
     },
     {
-      widgetId: 'disliked_foods_widget',
-      fieldKey: 'dislikedFoods',
-      section: 'foodPreferences',
-      targetKey: 'dislikedFoods',
+      widgetId: 'd64mxWmRL8NuvYLvAbGG4h',
+      fieldKey: 'familyWeightTrend',
+      section: 'familyHistory',
+      targetKey: 'familyWeightTrend',
       transform: 'string',
     },
     {
-      widgetId: 'sweets_widget',
-      fieldKey: 'sweetsCravings',
-      section: 'foodPreferences',
-      targetKey: 'sweetsCravings',
-      transform: 'string',
-    },
-
-    // Section 5: Dietary Habits
-    {
-      widgetId: 'meals_day_widget',
-      fieldKey: 'mealsPerDay',
-      section: 'dietaryHabits',
-      targetKey: 'mealsPerDay',
-      transform: 'number',
-    },
-    {
-      widgetId: 'water_liters_widget',
-      fieldKey: 'waterLitersPerDay',
-      section: 'dietaryHabits',
-      targetKey: 'waterLitersPerDay',
-      transform: 'number',
-    },
-    {
-      widgetId: 'fast_food_widget',
-      fieldKey: 'fastFoodFrequency',
-      section: 'dietaryHabits',
-      targetKey: 'fastFoodFrequency',
-      transform: 'string',
-    },
-
-    // Section 6: Obesity & Activity
-    {
-      widgetId: 'weight_onset_widget',
-      fieldKey: 'weightGainOnset',
-      section: 'obesityActivity',
-      targetKey: 'weightGainOnset',
+      widgetId: 'egV2',
+      fieldKey: 'familyAverageWeightKg',
+      section: 'familyHistory',
+      targetKey: 'familyAverageWeightKg',
       transform: 'string',
     },
     {
-      widgetId: 'juFLKPhHPwitQcn4PWtEFm',
-      fieldKey: 'currentWeightKg',
-      section: 'obesityActivity',
-      targetKey: 'currentWeightKg',
-      transform: 'number',
-    },
-    {
-      widgetId: 'kv37',
-      fieldKey: 'currentHeightCm',
-      section: 'obesityActivity',
-      targetKey: 'currentHeightCm',
-      transform: 'number',
-    },
-    {
-      widgetId: 'target_weight_widget',
-      fieldKey: 'targetWeightKg',
-      section: 'obesityActivity',
-      targetKey: 'targetWeightKg',
-      transform: 'number',
-    },
-    {
-      widgetId: 'activity_level_widget',
-      fieldKey: 'dailyActivityLevel',
-      section: 'obesityActivity',
-      targetKey: 'dailyActivityLevel',
+      widgetId: '3N76PYVxXswdN2PVTDgbqv',
+      fieldKey: 'familyAverageWeightKg',
+      section: 'familyHistory',
+      targetKey: 'familyAverageWeightKg',
       transform: 'string',
     },
   ],

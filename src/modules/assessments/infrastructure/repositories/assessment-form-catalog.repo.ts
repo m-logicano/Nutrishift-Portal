@@ -193,12 +193,24 @@ export class MariaDbAssessmentFormCatalogRepository {
 
     for (const f of forms) {
       const res = await executeQuery<ResultSetHeader>(
-        `INSERT IGNORE INTO assessment_forms (
+        `INSERT INTO assessment_forms (
           form_id, form_kind, title_ar, title_en, description_ar, description_en,
           platform, base_url, url_params_json, erpnext_template_name, form_schema_json,
           schema_adapter_key, allow_multiple_per_appointment, is_default_fallback,
           is_active, sort_order, updated_by, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE
+          title_ar = VALUES(title_ar),
+          title_en = VALUES(title_en),
+          description_ar = VALUES(description_ar),
+          description_en = VALUES(description_en),
+          platform = VALUES(platform),
+          base_url = VALUES(base_url),
+          url_params_json = VALUES(url_params_json),
+          form_schema_json = COALESCE(form_schema_json, VALUES(form_schema_json)),
+          schema_adapter_key = VALUES(schema_adapter_key),
+          allow_multiple_per_appointment = VALUES(allow_multiple_per_appointment),
+          updated_at = VALUES(updated_at)`,
         [
           f.formId,
           f.formKind,
