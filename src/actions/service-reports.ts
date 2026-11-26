@@ -70,7 +70,7 @@ function revalidateReportPaths(report: ServiceReportRecord): void {
   revalidateTag(DIAGNOSTICS_CONFIG.cacheTags.serviceReports, 'max');
   revalidatePath(DIAGNOSTICS_CONFIG.routes.adminReportsList);
   revalidatePath(DIAGNOSTICS_CONFIG.routes.adminReportReview(report.id));
-  revalidatePath(DIAGNOSTICS_CONFIG.routes.patientInBody(report.patientId));
+  revalidatePath(DIAGNOSTICS_CONFIG.routes.patientBase(report.patientId));
 }
 
 /** Creates a dynamic service report record linked to an invoice, package, or clinical visit. */
