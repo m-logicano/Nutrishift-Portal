@@ -1,19 +1,42 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useLocale } from '@/lib/i18n/LocaleContext';
+import { buildWhatsAppUrl, resolveClinicWhatsapp } from '@/lib/whatsapp/url-builder';
 
-interface FooterProps {
-  onTabChange: (tabId: string) => void;
+export interface FooterProps {
+  onTabChange?: (tabId: string) => void;
   currentLang?: string;
+  clinicWhatsapp?: string;
+  clinicPhone?: string;
+  clinicEmail?: string;
 }
 
-export function Footer({ onTabChange, currentLang: propCurrentLang }: FooterProps) {
+export function Footer({
+  onTabChange,
+  currentLang: propCurrentLang,
+  clinicWhatsapp,
+  clinicEmail,
+}: FooterProps) {
+  const router = useRouter();
   const { locale, t } = useLocale();
   const currentLang = propCurrentLang || locale;
   const isEn = currentLang === 'en';
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
+
+  const activeWhatsapp = resolveClinicWhatsapp(clinicWhatsapp);
+  const footerWaUrl = buildWhatsAppUrl(activeWhatsapp, t.contactTab.waContactMsg) || `https://wa.me/${activeWhatsapp}`;
+  const displayEmail = clinicEmail || 'info@nutrishift.com';
+
+  const handleTabClick = (tabId: string) => {
+    if (onTabChange) {
+      onTabChange(tabId);
+    } else {
+      router.push(`/#tab-${tabId}`);
+    }
+  };
 
   const handleNewsletterSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,9 +58,10 @@ export function Footer({ onTabChange, currentLang: propCurrentLang }: FooterProp
             <button
               type="button"
               className="gh-ns-footer-brand"
-              onClick={() => onTabChange('hub')}
+              onClick={() => handleTabClick('hub')}
               style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'inherit' }}
             >
+              {/* eslint-disable-next-line @next/next/no-img-element -- Static brand logo with client-side onError fallback */}
               <img
                 src="/assets/images/logo_Nutri-General_smooth_lines.jpg"
                 alt="Nutri-Shift"
@@ -71,37 +95,37 @@ export function Footer({ onTabChange, currentLang: propCurrentLang }: FooterProp
             </h4>
             <ul className="footer-nav-list">
               <li>
-                <button type="button" onClick={() => onTabChange('hub')} className="footer-link-btn">
+                <button type="button" onClick={() => handleTabClick('hub')} className="footer-link-btn">
                   <span className="nav-bullet">📊</span>
                   <span data-ns-i18n="nav_hub">{t.sidebar.hub}</span>
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => onTabChange('profile')} className="footer-link-btn">
+                <button type="button" onClick={() => handleTabClick('profile')} className="footer-link-btn">
                   <span className="nav-bullet">📁</span>
                   <span data-ns-i18n="nav_profile">{t.sidebar.profile}</span>
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => onTabChange('packages')} className="footer-link-btn">
+                <button type="button" onClick={() => handleTabClick('packages')} className="footer-link-btn">
                   <span className="nav-bullet">🩺</span>
                   <span data-ns-i18n="nav_packages">{t.sidebar.packages}</span>
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => onTabChange('products')} className="footer-link-btn">
+                <button type="button" onClick={() => handleTabClick('products')} className="footer-link-btn">
                   <span className="nav-bullet">📚</span>
                   <span data-ns-i18n="nav_products">{t.sidebar.products}</span>
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => onTabChange('topics')} className="footer-link-btn">
+                <button type="button" onClick={() => handleTabClick('topics')} className="footer-link-btn">
                   <span className="nav-bullet">📖</span>
                   <span data-ns-i18n="nav_topics">{t.sidebar.topics}</span>
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => onTabChange('contact')} className="footer-link-btn">
+                <button type="button" onClick={() => handleTabClick('contact')} className="footer-link-btn">
                   <span className="nav-bullet">🎧</span>
                   <span data-ns-i18n="nav_contact">{t.sidebar.contact}</span>
                 </button>
@@ -116,11 +140,11 @@ export function Footer({ onTabChange, currentLang: propCurrentLang }: FooterProp
             </h4>
             <ul className="footer-contact-list">
               <li>
-                <a href="https://wa.me/nutrishift" target="_blank" rel="noopener noreferrer" className="contact-link wa">
+                <a href={footerWaUrl} target="_blank" rel="noopener noreferrer" className="contact-link wa">
                   <span className="contact-icon">🟢</span>
                   <div className="contact-details">
                     <span className="contact-label" data-ns-i18n="footer_whatsapp">{t.contactTab.waTitle}</span>
-                    <span className="contact-val" dir="ltr">@nutrishift</span>
+                    <span className="contact-val" dir="ltr">{activeWhatsapp}</span>
                   </div>
                 </a>
               </li>
@@ -134,11 +158,11 @@ export function Footer({ onTabChange, currentLang: propCurrentLang }: FooterProp
                 </a>
               </li>
               <li>
-                <a href="mailto:support@nutri-shift.com" className="contact-link mail">
+                <a href={`mailto:${displayEmail}`} className="contact-link mail">
                   <span className="contact-icon">✉️</span>
                   <div className="contact-details">
                     <span className="contact-label" data-ns-i18n="footer_email">{t.contactTab.mailTitle}</span>
-                    <span className="contact-val" dir="ltr">support@nutri-shift.com</span>
+                    <span className="contact-val" dir="ltr">{displayEmail}</span>
                   </div>
                 </a>
               </li>

@@ -1,18 +1,83 @@
 import { Metadata } from 'next';
+import { auth } from '@/auth';
 import { getClinicDefaults } from '@/modules/admin/clinic-settings';
-import { PublicBookingWizard } from '@/components/public/PublicBookingWizard';
+import { getPatientProfile } from '@/lib/erpnext/services';
+import { Header } from '@/components/layout/Header';
+import { Footer } from '@/components/layout/Footer';
+import { PortalBookingView } from '@/views/portal/PortalBookingView';
 
 export const metadata: Metadata = {
   title: 'حجز موعد طبي أونلاين | عيادات نوتري شفت',
   description: 'احجز استشارتك مع نخبة أطباء وأخصائيي التغذية في عيادات نوتري شفت التخصصية بسهولة ومباشرة أونلاين.',
 };
 
-export default async function PublicBookingPage() {
-  const defaults = await getClinicDefaults();
+interface BookPageProps {
+  searchParams: Promise<{
+    doctor?: string;
+    service?: string;
+    date?: string;
+  }>;
+}
+
+export default async function PublicBookingPage({ searchParams }: BookPageProps) {
+  const [session, defaults, resolvedParams] = await Promise.all([
+    auth(),
+    getClinicDefaults(),
+    searchParams,
+  ]);
+
+  const rawUser = session?.user as Record<string, unknown> | undefined;
+  const patientId = (rawUser?.patient_id as string) || (rawUser?.patientId as string) || '';
+  const customerId = (rawUser?.customer_id as string) || (rawUser?.customerId as string) || undefined;
+  const isCustomer = Boolean(session?.user && (!patientId || rawUser?.kind === 'customer'));
+
+  let patientProfile = null;
+  if (patientId) {
+    try {
+      const profile = await getPatientProfile(patientId);
+      if (profile) {
+        patientProfile = {
+          patientId: profile.name || patientId,
+          patientName: profile.patient_name || session?.user?.name || '',
+          phone: profile.mobile || '',
+          email: profile.email || session?.user?.email || '',
+          sex: (profile.sex === 'Male' ? 'Male' : 'Female') as 'Female' | 'Male',
+        };
+      }
+    } catch (err) {
+      console.warn('[PublicBookingPage] Could not pre-fetch patient profile:', err);
+    }
+  }
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-100/60 py-6 sm:py-12">
-      <PublicBookingWizard defaults={defaults} locale="ar" />
-    </main>
+    <div className="home-template gh-viewport min-h-screen flex flex-col justify-between bg-[#F9F8F6]">
+      <Header
+        user={session?.user || null}
+        activeTab="book"
+        clinicWhatsapp={defaults.clinicProfile?.whatsapp}
+      />
+      <main className="gh-main grow py-6 sm:py-10">
+        <div className="gh-portal-container">
+          <PortalBookingView
+            defaults={defaults}
+            sessionUser={session?.user || null}
+            isCustomer={isCustomer}
+            customerId={customerId}
+            patientProfile={patientProfile}
+            initialParams={{
+              doctor: resolvedParams?.doctor,
+              service: resolvedParams?.service,
+              date: resolvedParams?.date,
+            }}
+            locale="ar"
+          />
+        </div>
+      </main>
+      <Footer
+        clinicWhatsapp={defaults.clinicProfile?.whatsapp}
+        clinicPhone={defaults.clinicProfile?.phone}
+        clinicEmail={defaults.clinicProfile?.supportEmail || defaults.clinicProfile?.email}
+      />
+    </div>
   );
 }

@@ -4,13 +4,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { useLocale } from '@/lib/i18n/LocaleContext';
-
-function setLocaleCookie(lang: string) {
-  if (typeof document !== 'undefined') {
-    document.cookie = `NEXT_LOCALE=${lang};path=/;max-age=31536000`;
-    window.location.reload();
-  }
-}
+import type { SupportedLocale } from '@/lib/i18n/types';
+import { buildWhatsAppUrl, resolveClinicWhatsapp } from '@/lib/whatsapp/url-builder';
+import { WHATSAPP_CONFIG } from '@/config/communications';
 
 interface HeaderProps {
   user?: {
@@ -18,6 +14,7 @@ interface HeaderProps {
     email?: string | null;
     image?: string | null;
     role?: string | null;
+    kind?: string | null;
   } | null;
   erpCode?: string;
   activeTab?: string;
@@ -27,6 +24,7 @@ interface HeaderProps {
   onOpenAuthModal?: (tab: 'signin' | 'signup') => void;
   onOpenMeasurementModal?: () => void;
   onSignOut?: () => void;
+  clinicWhatsapp?: string;
 }
 
 const NS_LOCALE_LABELS: Record<string, string> = {
@@ -55,7 +53,7 @@ const NS_DRAWER_LANG_LABELS: Record<string, string> = {
 
 export function Header({
   user,
-  erpCode = '#NS-9842',
+  erpCode = '--',
   activeTab: propActiveTab,
   onTabChange,
   currentLang: propCurrentLang,
@@ -63,6 +61,7 @@ export function Header({
   onOpenAuthModal,
   onOpenMeasurementModal,
   onSignOut,
+  clinicWhatsapp,
 }: HeaderProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -145,7 +144,7 @@ export function Header({
   };
 
   const handleSelectLang = (lang: string) => {
-    setLocale(lang as any);
+    setLocale(lang as SupportedLocale);
     if (onLangChange) {
       onLangChange(lang);
     }
@@ -172,7 +171,7 @@ export function Header({
     if (onSignOut) {
       onSignOut();
     } else {
-      window.location.href = '/api/auth/signout';
+      router.push('/api/auth/signout');
     }
   };
 
@@ -190,6 +189,7 @@ export function Header({
               onClick={() => handlePillClick('hub')}
               style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'inherit' }}
             >
+              {/* eslint-disable-next-line @next/next/no-img-element -- Static brand logo with client-side onError fallback */}
               <img
                 src="/assets/images/logo_Nutri-General_smooth_lines.jpg"
                 alt="Nutri-Shift"
@@ -359,7 +359,7 @@ export function Header({
                   {(user.role === 'admin' ||
                     user.role === 'receptionist' ||
                     user.role === 'dietitian' ||
-                    (user as any).kind === 'staff') && (
+                    user.kind === 'staff') && (
                     <Link
                       href="/admin/dashboard"
                       className="gh-ns-admin-switch-btn"
@@ -392,6 +392,7 @@ export function Header({
                   >
                     <div className="gh-ns-account-avatar">
                       {user.image ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- External OAuth avatar URL across arbitrary providers
                         <img src={user.image} alt={user.name || 'Member'} />
                       ) : (
                         <span>👤</span>
@@ -542,6 +543,7 @@ export function Header({
           <div className="ns-drawer-patient-card">
             <div className="ns-drawer-patient-avatar">
               {user?.image ? (
+                // eslint-disable-next-line @next/next/no-img-element -- External OAuth avatar URL across arbitrary providers
                 <img src={user.image} alt={user.name || 'Member'} />
               ) : (
                 <span>👤</span>
@@ -651,7 +653,7 @@ export function Header({
               <div className="ns-card-text">
                 <div className="ns-card-title" data-ns-i18n="nav_products">{t.sidebar.products}</div>
                 <div className="ns-card-desc" data-ns-i18n="drawer_products_sub">
-                  {locale === 'en' ? 'E-Books & Digital Guides' : 'الكتب والأدلة الرقمية'}
+                  {locale === 'en' ? 'Books & Digital Tools' : 'الكتب والأدوات الرقمية'}
                 </div>
               </div>
               <span className="ns-card-indicator">✓</span>
@@ -695,7 +697,17 @@ export function Header({
           <div className="ns-drawer-support-box">
             <div className="ns-support-label" data-ns-i18n="footer_col_contact">قنوات التواصل الإكلينيكي المباشر:</div>
             <div className="ns-support-links">
-              <a href="https://wa.me/nutrishift" target="_blank" rel="noopener noreferrer" className="ns-support-btn wa">
+              <a
+                href={
+                  buildWhatsAppUrl(
+                    resolveClinicWhatsapp(clinicWhatsapp),
+                    'مرحباً، أود التواصل مع عيادات نوتري شفت'
+                  ) || `https://wa.me/${WHATSAPP_CONFIG.defaultClinicWhatsapp}`
+                }
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ns-support-btn wa"
+              >
                 <span>🟢</span>
                 <span data-ns-i18n="drawer_support_wa">واتساب العيادات</span>
               </a>
