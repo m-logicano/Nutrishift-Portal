@@ -1492,3 +1492,811 @@ Started At: 2026-11-01 02:46:48
 [2026-11-01 02:47:11] [INFO] Recent 10 Commits:
 6e99d81 ﻿docs: record batch 3 feature commit execution plan, progress log, and automation script 8863f3e ﻿feat(financial): implement clinic financial desk, payment collection, shift closeout, and thermal receipts c4fc090 ﻿feat(admin): add live patient queue and waiting room board b8cf602 ﻿feat(admin): polish reception desk with interactive 5-KPI ribbon and date stepper 147787b ﻿feat(admin): introduce quick appointment modal and 1-click booking from patient directory e7c5664 ﻿feat(admin): add reception booking success voucher with cancel and reschedule dialogs 73a6c7c ﻿feat(admin): redesign quick patient intake modal with accordion sections 6785a9a ﻿feat(admin): enhance patient search combobox with recent patients and size variants eaf0378 ﻿feat(admin): expand server actions and domain services for reception, queue, and patient lookup 87f6d4a ﻿refactor(appointments): enforce server-only boundary on application action services
 [2026-11-01 02:47:11] [SUCCESS] Execution finished successfully at 2026-11-01 02:47:11
+
+============================================================
+NutriShift Portal - Automated Feature Commit Run
+Started At: 2026-11-26 15:51:02 | Mode: DRY-RUN
+Manifest: scratch/commits_manifest_batch5.json | Commits: 34
+============================================================
+
+============================================================
+NutriShift Portal - Automated Feature Commit Run
+Started At: 2026-11-26 15:51:36 | Mode: DRY-RUN
+Manifest: scratch/commits_manifest_batch5.json | Commits: 34
+============================================================
+[2026-11-26 15:51:36] [INFO] Verified manifest safety: 868 files queued, 2 excluded.
+[2026-11-26 15:51:36] [INFO] Excluded [M]: .mcp.json (Excluded per user policy: local MCP configuration that could contain credentials)
+[2026-11-26 15:51:36] [INFO] Excluded [M]: .vscode/mcp.json (Excluded per user policy: VS Code MCP configuration that could contain credentials)
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [01/34] Commit 01: chore(tooling): update Next.js, environment template, and architectural governance rules (10 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 10 files; message has 15 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [02/34] Commit 02: feat(assessments): add tabbed appointment assessments modal and manual link dispatch (feature 066) (12 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 12 files; message has 17 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [03/34] Commit 03: feat(care): add clinic assessments awaiting filter and clinical review workflow (feature 067) (12 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 12 files; message has 17 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [04/34] Commit 04: feat(portal): decouple customer registration from clinical patient onboarding (feature 068) (18 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 18 files; message has 23 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [05/34] Commit 05: feat(catalog): implement dynamic ERPNext care packages pricing matrix and checkout (feature 069) (10 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 10 files; message has 15 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [06/34] Commit 06: feat(portal): introduce dedicated portal booking page and customer gate (feature 070) (13 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 13 files; message has 18 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [07/34] Commit 07: feat(subscriptions): implement native ERPNext subscription lifecycle and admin console (feature 071) (43 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 43 files; message has 48 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [08/34] Commit 08: feat(appointments): add dynamic slot duration rastering and conflict accommodation (feature 072) (13 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 13 files; message has 18 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [09/34] Commit 09: feat(forms): extract canonical reusable form controls and centralized Zod validation (feature 073) (23 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 23 files; message has 28 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [10/34] Commit 10: feat(financial): implement manual payment proof upload and reception verification (feature 074) (36 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 36 files; message has 41 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [11/34] Commit 11: feat(settings): introduce multi-branch clinic settings architecture and branch CRUD (feature 075) (48 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 48 files; message has 53 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [12/34] Commit 12: feat(portal): unify customer hub experience inside main portal shell (feature 076) (20 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 20 files; message has 25 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [13/34] Commit 13: feat(patients): redesign admin patient profile header, KPI strip, and dossier cards (feature 077) (10 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 10 files; message has 15 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [14/34] Commit 14: refactor(patients): convert patient chart to instant tabbed workspace with GET section warming (feature 078) (15 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 15 files; message has 20 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [15/34] Commit 15: fix(i18n): harden RSC serialization, server locale detection, and bilingual care views (feature 079) (31 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 31 files; message has 36 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [16/34] Commit 16: feat(auth): enforce super-admin RBAC bypass and reconcile role policy catalog (feature 080) (22 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 22 files; message has 27 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [17/34] Commit 17: style(admin): restore CSS cascade layers and refine patient profile spacing polish (feature 081) (14 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 14 files; message has 19 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [18/34] Commit 18: feat(clinical-actions): implement Marley clinical profile mapping and proposed actions engine (feature 082) (38 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 38 files; message has 43 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [19/34] Commit 19: feat(assessments): add patient assessments tabbed filters, peek dialog, and multi-view ledger (feature 083) (14 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 14 files; message has 19 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [20/34] Commit 20: feat(assessments): implement collective AI section analysis and medical actions column (feature 084) (20 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 20 files; message has 25 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [21/34] Commit 21: feat(assessments): build 72-hour food recall domain, sanitization, and pinning dossier (feature 085) (35 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 35 files; message has 40 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [22/34] Commit 22: feat(care): implement clinic care plans CRUD, upload dialog, and patient assignment (feature 086) (17 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 17 files; message has 22 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [23/34] Commit 23: feat(assessments): integrate Google Forms food recall webhook, prefill mapping, and Apps Script bridge (feature 087) (23 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 23 files; message has 28 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [24/34] Commit 24: feat(patients): introduce centralized PatientProfileLink component across admin tables (feature 088) (21 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 21 files; message has 26 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [25/34] Commit 25: feat(assessments): integrate 3-symptoms complaint Fillout form, pin actions, and views (feature 089) (40 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 40 files; message has 45 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [26/34] Commit 26: feat(diagnostics): build multi-device InBody collective CSV import and baseline pinning (feature 090) (63 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 63 files; message has 68 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [27/34] Commit 27: feat(assessments): add schema-driven categorized assessment form renderer (feature 091) (14 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 14 files; message has 19 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [28/34] Commit 28: feat(vitals): add patient vitals modal, appointment data dropdown, and abdominal metrics (feature 092) (34 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 34 files; message has 39 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [29/34] Commit 29: feat(investigations): implement clinical labs & investigations platform and scoped upload portal (feature 093) (110 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 110 files; message has 115 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [30/34] Commit 30: feat(assessments): enable DB-schema-driven assessment viewing and verbatim question sync (feature 094) (47 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 47 files; message has 52 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [31/34] Commit 31: fix(notifications): add SSE retry directive on notification stream to prevent reconnect storms (1 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 1 files; message has 6 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [32/34] Commit 32: feat(queue): add compact collapsible doctor duty telemetry view and React 19 TV fixes (6 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 6 files; message has 11 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [33/34] Commit 33: refactor(communications): harden Evolution/Meta WhatsApp adapters and centralize clinic WhatsApp config (7 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 7 files; message has 12 lines.
+[2026-11-26 15:51:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:36] [INFO] Step [34/34] Commit 34: chore(lint): resolve TypeScript strictness, unused imports, and ESLint warnings across repo (28 files)
+[2026-11-26 15:51:36] [INFO] [DRY-RUN] Verified 28 files; message has 33 lines.
+[2026-11-26 15:51:37] [INFO] ============================================================
+[2026-11-26 15:51:37] [INFO] Remaining git status entries:
+M .agents/rules/architectural-errors-log.md
+ M .agents/rules/code-patterns.md
+ M .agents/rules/engineering-principles.md
+ M .env.example
+ M .mcp.json
+ D .npmrc
+ M .vscode/mcp.json
+ M AGENTS.md
+ D docs/User-Story-Journy/mermaid-diagram.svg
+ M package.json
+ M pnpm-lock.yaml
+ M project-docs/git-commit-progress.log
+ M scripts/batch-commit-features.py
+ M specs/029-doctor-service-customization-booking-integration/contracts/booking-customization.contract.ts
+ M specs/031-workflow-center/contracts/workflow-registry.contract.ts
+ M specs/047-locale-architecture-refactor/contracts/admin-shell-localization.contract.ts
+ M specs/049-patient-assessment-system/contracts/digital-assets.contract.ts
+ M specs/049-patient-assessment-system/contracts/form-config.contract.ts
+ M src/actions/__tests__/care-assessment-modal-actions.test.ts
+ M src/actions/admin.ts
+ M src/actions/care.ts
+ M src/actions/online-care.ts
+ M src/actions/public-booking.ts
+ M src/actions/queue-display.ts
+ M src/actions/service-reports.ts
+ M src/app/(auth)/login/page.tsx
+ M src/app/admin/clinic-care/__tests__/clinic-care.test.tsx
+ M src/app/admin/clinic-care/assessments/page.tsx
+ M src/app/admin/clinic-care/layout.tsx
+ M src/app/admin/clinic-care/plans/page.tsx
+ M src/app/admin/clinic-care/sessions/page.tsx
+ M src/app/admin/dashboard/page.tsx
+ M src/app/admin/financial/closeout/page.tsx
+ M src/app/admin/financial/insurance/page.tsx
+ M src/app/admin/financial/invoices/page.tsx
+ M src/app/admin/financial/layout.tsx
+ M src/app/admin/financial/payments/page.tsx
+ M src/app/admin/financial/refunds/page.tsx
+ M src/app/admin/layout.tsx
+ M src/app/admin/online-care/assessments/[id]/page.tsx
+ M src/app/admin/online-care/assessments/page.tsx
+ M src/app/admin/online-care/layout.tsx
+ M src/app/admin/ops/page.tsx
+ M src/app/admin/patients/[id]/__tests__/patient-routes.test.ts
+ D src/app/admin/patients/[id]/assessments/page.tsx
+ D src/app/admin/patients/[id]/audit/page.tsx
+ D src/app/admin/patients/[id]/documents/page.tsx
+ D src/app/admin/patients/[id]/inbody/page.tsx
+ D src/app/admin/patients/[id]/invoices/page.tsx
+ M src/app/admin/patients/[id]/layout.tsx
+ M src/app/admin/patients/[id]/page.tsx
+ D src/app/admin/patients/[id]/vitals/page.tsx
+ M src/app/admin/patients/page.tsx
+ M src/app/admin/queue/page.tsx
+ M src/app/admin/referrals/inbound/views/InboundTriageWorkbenchView.tsx
+ M src/app/admin/referrals/outbound/views/OutboundReferralsLedgerView.tsx
+ M src/app/admin/services/reports/[reportId]/review/page.tsx
+ M src/app/admin/services/reports/__tests__/reports-views.test.ts
+ M src/app/admin/settings/assessments/forms/views/FormDefinitionDialog.tsx
+ M src/app/admin/settings/assessments/forms/views/FormsCatalogView.tsx
+ M src/app/admin/settings/assessments/layout.tsx
+ M src/app/admin/settings/assessments/rules/views/AssignmentRuleDialog.tsx
+ M src/app/admin/settings/assessments/rules/views/AssignmentRulesView.tsx
+ M src/app/api/notifications/stream/route.ts
+ M src/app/api/webhooks/assessments/__tests__/route.test.ts
+ M src/app/api/webhooks/assessments/__tests__/webhook.route.test.ts
+ M src/app/api/webhooks/assessments/route.ts
+ M src/app/book/page.tsx
+ M src/app/ghost-portal.css
+ M src/app/globals.css
+ M src/app/layout.tsx
+ M src/app/page.tsx
+ M src/app/portal/assessments/[formId]/ClientFormView.tsx
+ M src/app/portal/assessments/[formId]/page.tsx
+ M src/auth.config.ts
+ M src/components/admin/AdminLanguageSwitcher.tsx
+ M src/components/admin/AdminSidebar.tsx
+ M src/components/admin/AdminTopBarContextPills.tsx
+ M src/components/admin/AppointmentsCalendarView.tsx
+ M src/components/admin/AppointmentsDeskManager.tsx
+ M src/components/admin/AppointmentsDirectory.tsx
+ M src/components/admin/BookingSuccessView.tsx
+ D src/components/admin/ClinicSettingsForm.tsx
+ M src/components/admin/LiveQueueBoard.tsx
+ M src/components/admin/MobileNavDrawer.tsx
+ M src/components/admin/PatientDirectoryTable.tsx
+ M src/components/admin/PatientQuickCardModal.tsx
+ M src/components/admin/PatientSearchCombobox.tsx
+ M src/components/admin/PatientSearchInput.tsx
+ M src/components/admin/QuickAppointmentDialog.tsx
+ M src/components/admin/QuickBookingForm.tsx
+ M src/components/admin/QuickPatientCreateDialog.tsx
+ M src/components/admin/ReceptionSlotGrid.tsx
+ M src/components/admin/ShiftMetricsCockpit.tsx
+ M src/components/admin/SlotConflictPopover.tsx
+ M src/components/admin/TierOverrideDialog.tsx
+ M src/components/admin/__tests__/AppointmentsDirectory-status-and-actions.test.tsx
+ M src/components/admin/__tests__/QuickAppointmentDialog-payment-warning.test.tsx
+ M src/components/admin/__tests__/QuickBookingForm-modality-parity.test.tsx
+ M src/components/admin/assessments/AssessmentClinicalAlerts.tsx
+ M src/components/admin/assessments/AssessmentReviewActionsBar.tsx
+ M src/components/admin/assessments/ConflictResolutionDialog.tsx
+ M src/components/admin/assessments/ConflictResolveButton.tsx
+ M src/components/admin/assessments/sections/DietaryHabitsCard.tsx
+ M src/components/admin/assessments/sections/FamilyHistoryCard.tsx
+ M src/components/admin/assessments/sections/FoodPreferencesCard.tsx
+ M src/components/admin/assessments/sections/MedicalHistoryCard.tsx
+ M src/components/admin/assessments/sections/ObesityActivityCard.tsx
+ M src/components/admin/assessments/sections/PersonalHistoryCard.tsx
+ M src/components/admin/care/AssessmentsQueueView.tsx
+ M src/components/admin/care/CareSessionCard.tsx
+ M src/components/admin/care/VitalsMetricsCard.tsx
+ M src/components/admin/catalog/views/PractitionerPreferencesView.tsx
+ M src/components/admin/financial/DailyShiftCloseoutView.tsx
+ M src/components/admin/financial/FinancialLayoutClient.tsx
+ M src/components/admin/financial/FinancialOverviewCards.tsx
+ M src/components/admin/financial/IssueRefundDialog.tsx
+ M src/components/admin/financial/ReceiptPrintModal.tsx
+ M src/components/admin/financial/RecordPaymentDialog.tsx
+ M src/components/admin/financial/SalesInvoicesTable.tsx
+ M src/components/admin/financial/views/PaymentsLedgerView.tsx
+ M src/components/admin/financial/views/RefundsLedgerView.tsx
+ M src/components/admin/online-care/CareTaskCard.tsx
+ M src/components/admin/online-care/CareTaskboardView.tsx
+ M src/components/admin/online-care/OnlineCareSessionsView.tsx
+ M src/components/admin/patients/AddFamilyMemberDialog.tsx
+ M src/components/admin/patients/FamilyMembersCard.tsx
+ M src/components/admin/patients/PatientAppointmentsList.tsx
+ M src/components/admin/patients/PatientAuditLogTable.tsx
+ M src/components/admin/patients/PatientDocumentsGrid.tsx
+ M src/components/admin/patients/PatientInBodyHistoryTable.tsx
+ M src/components/admin/patients/PatientInBodyQuickCapture.tsx
+ M src/components/admin/patients/PatientInBodyTrendsCard.tsx
+ M src/components/admin/patients/PatientInvoicesList.tsx
+ D src/components/admin/patients/PatientProfileNav.tsx
+ M src/components/admin/patients/PatientVitalsTable.tsx
+ M src/components/admin/patients/__tests__/PatientInBodyTrendsCard.test.tsx
+ M src/components/admin/queue/DoctorDutyTelemetryCard.test.tsx
+ M src/components/admin/queue/DoctorDutyTelemetryCard.tsx
+ M src/components/admin/settings/BookingPoliciesForm.tsx
+ M src/components/admin/settings/CatalogConfigPanel.tsx
+ M src/components/admin/settings/ClinicProfileForm.tsx
+ M src/components/admin/settings/CurrenciesForm.tsx
+ M src/components/admin/settings/PractitionerCommissionPanel.tsx
+ M src/components/admin/settings/PrivilegesMatrixTable.tsx
+ M src/components/admin/settings/QueueSignageForm.tsx
+ M src/components/admin/settings/SettingsNavTabs.tsx
+ M src/components/admin/settings/SystemDiagnosticsCard.tsx
+ M src/components/assessments/AppointmentAssessmentsModal.tsx
+ M src/components/assessments/__tests__/AppointmentAssessmentsModal.test.tsx
+ M src/components/auth/PermissionGate.tsx
+ M src/components/communications/WhatsAppSendButton.tsx
+ M src/components/diagnostics/DocumentExtractionReview.tsx
+ M src/components/diagnostics/__tests__/DocumentExtractionReview.test.tsx
+ M src/components/forms/dynamic/DynamicFormRenderer.tsx
+ M src/components/forms/dynamic/FormFieldRenderer.tsx
+ M src/components/layout/Footer.tsx
+ M src/components/layout/Header.tsx
+ M src/components/portal/AppointmentBookingModal.tsx
+ M src/components/portal/AppointmentsWidget.tsx
+ D src/components/portal/CustomerWelcomeHub.tsx
+ M src/components/portal/InvoiceReceiptModal.tsx
+ M src/components/portal/ManualPaymentModal.tsx
+ M src/components/portal/NutriAuthModal.tsx
+ M src/components/portal/PlanUpgradeDrawer.tsx
+ M src/components/portal/UnifiedPortalApp.tsx
+ M src/components/public/PublicBookingWizard.tsx
+ M src/components/tv/CustomizeQueueNotesModal.tsx
+ M src/components/tv/PatientTvDualHubView.tsx
+ M src/components/tv/TvAnnouncementMarquee.tsx
+ M src/components/tv/TvDesignToggle.tsx
+ M src/components/ui/button.tsx
+ M src/config/assessments.ts
+ M src/config/communications.ts
+ M src/config/diagnostics.ts
+ M src/config/forms/evu5SnvQzaus.config.ts
+ M src/config/forms/registry.ts
+ M src/config/forms/seed-catalog.ts
+ M src/config/permissions.ts
+ M src/copy/appointments.ts
+ M src/copy/assessments.ar.ts
+ M src/copy/assessments.en.ts
+ M src/copy/care.ts
+ M src/copy/diagnostics.ar.ts
+ M src/copy/diagnostics.en.ts
+ M src/copy/settings.ts
+ M src/copy/tv-display.ts
+ M src/hooks/__tests__/useAppointmentBooking.test.tsx
+ M src/hooks/useAppointmentBooking.ts
+ M src/lib/assessments/build-url.ts
+ M src/lib/auth/google-sync.ts
+ M src/lib/auth/guards.ts
+ M src/lib/bootstrap/register-workflow-actions.ts
+ M src/lib/erpnext/services.ts
+ M src/lib/erpnext/types.ts
+ M src/lib/i18n/dictionaries.ts
+ M src/lib/locations/location-helpers.ts
+ M src/lib/whatsapp/url-builder.test.ts
+ M src/lib/whatsapp/url-builder.ts
+ M src/modules/admin/__tests__/patient-directory.test.ts
+ M src/modules/admin/appointment-desk.ts
+ M src/modules/admin/clinic-settings.ts
+ M src/modules/admin/subscription-override.ts
+ M src/modules/ai/extraction-prompt.builder.ts
+ M src/modules/ai/structured-extractor.test.ts
+ M src/modules/ai/structured-extractor.ts
+ M src/modules/ai/structured-extractor.types.ts
+ M src/modules/appointments/application/__tests__/book-appointment-dispatch.test.ts
+ M src/modules/appointments/application/book-appointment.action.ts
+ M src/modules/appointments/application/get-available-slots.action.ts
+ M src/modules/appointments/application/listeners/appointment-scheduled.listener.ts
+ M src/modules/appointments/domain/public-booking.validator.ts
+ M src/modules/appointments/domain/slot-generator.ts
+ M src/modules/assessments/application/__tests__/ingest-and-sync.test.ts
+ M src/modules/assessments/application/__tests__/rule-resolver.service.test.ts
+ M src/modules/assessments/application/appointment-assessments-query.service.ts
+ M src/modules/assessments/application/assessment-settings.service.ts
+ M src/modules/assessments/application/dispatch-assessment-link.service.ts
+ M src/modules/assessments/application/ingest-assessment.action.ts
+ M src/modules/assessments/application/ports/assessment.ports.ts
+ M src/modules/assessments/application/rule-resolver.service.ts
+ M src/modules/assessments/application/submit-internal-assessment.action.ts
+ M src/modules/assessments/domain/assessment.types.ts
+ M src/modules/assessments/domain/vitals-extractor.ts
+ M src/modules/assessments/domain/webhook-payload.schema.ts
+ M src/modules/assessments/infrastructure/adapters/__tests__/fillout.adapter.test.ts
+ M src/modules/assessments/infrastructure/adapters/fillout.adapter.ts
+ M src/modules/assessments/infrastructure/erpnext-template.gateway.ts
+ M src/modules/assessments/infrastructure/repositories/assessment-assignment-rule.repo.ts
+ M src/modules/assessments/infrastructure/repositories/assessment-dispatch.repo.ts
+ M src/modules/assessments/infrastructure/repositories/assessment-form-catalog.repo.ts
+ M src/modules/assessments/infrastructure/repositories/assessment-ledger.repo.ts
+ M src/modules/assessments/infrastructure/sync/erpnext-assessment-sync.projector.ts
+ M src/modules/auth/application/permission-engine.ts
+ M src/modules/auth/application/role-policies.action.ts
+ M src/modules/auth/domain/permissions.types.ts
+ M src/modules/auth/infrastructure/role-policy.repo.ts
+ M src/modules/billing/types.ts
+ M src/modules/care/domain/__tests__/vitals-calculation.test.ts
+ M src/modules/care/domain/care-gateway.interface.ts
+ M src/modules/care/domain/vitals-classifier.ts
+ M src/modules/care/domain/vitals.types.ts
+ M src/modules/care/infrastructure/erpnext-care.gateway.ts
+ M src/modules/care/infrastructure/erpnext-care.schema.ts
+ M src/modules/clinical/formulas.ts
+ M src/modules/clinical/types.ts
+ M src/modules/communications/application/communication.service.ts
+ M src/modules/communications/infrastructure/adapters/evolution-api.adapter.ts
+ M src/modules/communications/infrastructure/adapters/meta-whatsapp.adapter.ts
+ M src/modules/patients/domain/patient.types.ts
+ M src/modules/patients/infrastructure/erpnext-patient.gateway.ts
+ M src/modules/service-reports/application/__tests__/capture-service-report.test.ts
+ M src/modules/service-reports/application/__tests__/inbody-e2e-lifecycle.test.ts
+ M src/modules/service-reports/domain/service-report-template.types.ts
+ M src/modules/service-reports/domain/service-report.types.ts
+ M src/modules/service-reports/domain/sync-rule.types.ts
+ M src/modules/service-reports/infrastructure/inbody-assessment.repo.ts
+ M src/modules/service-reports/infrastructure/sync-adapters/inbody-ledger.adapter.ts
+ M src/modules/service-reports/templates/__tests__/extensibility.test.ts
+ M src/modules/service-reports/templates/register-templates.ts
+ M src/modules/subscriptions/entitlements.ts
+ M src/modules/subscriptions/plans.ts
+ M src/modules/subscriptions/state-machine.ts
+ M src/modules/subscriptions/types.ts
+ M src/server/db/schema.ts
+ M src/server/db/seed-platform-defaults.ts
+ M src/views/workflows/WorkflowCanvasEditorView.tsx
+ M src/views/workflows/WorkflowsLedgerView.tsx
+ M test/admin-clinic-defaults.test.ts
+ M test/admin-financial-controls.test.ts
+ M test/admin-patient-directory.test.ts
+ M test/admin-reception-booking.test.ts
+ M test/admin-sidebar.test.ts
+ M test/admin-typography.test.ts
+ M test/appointment-reschedule-and-noshow.test.ts
+ M test/appointment-slot-holds.test.ts
+ M test/doctor-onboarding-seeder.test.ts
+ M test/lib/bootstrap/register-workflow-actions.test.ts
+ M test/lib/crypto/vault-rotation.test.ts
+ M test/library-access-route.test.ts
+ M test/localization-i18n.test.ts
+ M test/mocks/server-only.ts
+ M test/modules/appointments/directory-confirmation-actions.test.ts
+ M test/modules/appointments/public-booking.test.ts
+ M test/modules/appointments/slot-generator-status.test.ts
+ M test/modules/assessments/assessment-dispatch-status.test.ts
+ M test/modules/workflows/execution-audit.test.ts
+ M test/modules/workflows/webhook-resumption.test.ts
+ M test/quick-appointment-dialog.test.ts
+ M test/quick-patient-action.test.ts
+ M test/quick-patient-intake-fresh.test.ts
+ M test/quick-patient-modal-ui-layout.test.ts
+ M test/server/erpnext/erpnext-webhook-dedup.test.ts
+ M test/unified-portal-library-ui.test.ts
+ M tsconfig.json
+?? docs/form-implementation-guide.md
+?? docs/superpowers/plans/2026-11-22-inbody-multi-device-collective-import.md
+?? docs/superpowers/plans/2026-11-23-food-recall-n8n-drive-sync.md
+?? docs/superpowers/specs/2026-11-22-inbody-multi-device-collective-import-design.md
+?? project-docs/integrations/
+?? scripts/backfill-assessment-sections.ts
+?? scripts/erpnext/setup-investigations-fields.ts
+?? scripts/erpnext/setup-vitals-custom-fields.js
+?? scripts/maintenance/seed-erpnext-packages-pricing.ts
+?? specs/066-assessment-modal-tabs-and-manual-dispatch/
+?? specs/067-clinic-assessments-awaiting-filter/
+?? specs/068-customer-patient-onboarding-decoupling/
+?? specs/069-care-packages-erpnext-matrix/
+?? specs/070-portal-booking-page/
+?? specs/071-subscription-lifecycle-management/
+?? specs/072-slot-duration-raster/
+?? specs/073-centralized-form-validation/
+?? specs/074-manual-payment-clinic-confirmation/
+?? specs/075-multi-branch-clinic-settings/
+?? specs/076-portal-unified-customer-experience/
+?? specs/077-admin-patient-profile-redesign/
+?? specs/078-patient-profile-data-tab-instant-nav/
+?? specs/079-patient-profile-rsc-locale-hardening/
+?? specs/080-rbac-superadmin-policy-reconciliation/
+?? specs/081-admin-spacing-cascade-and-patient-header-polish/
+?? specs/082-patient-clinical-profile-actions/
+?? specs/083-patient-assessments-tabbed-filters/
+?? specs/084-medical-actions-column/
+?? specs/085-food-recall-system/
+?? specs/086-clinic-care-plans-crud/
+?? specs/087-food-recall-google-form-portal-integration/
+?? specs/088-patient-profile-link/
+?? specs/089-symptoms-complaint-form/
+?? specs/090-inbody-collective-import/
+?? specs/091-schema-driven-assessment-rendering/
+?? specs/092-patient-vitals-modal/
+?? specs/093-clinical-investigations/
+?? specs/094-db-schema-driven-assessment-viewing/
+?? src/actions/__tests__/admin-subscription-activation.test.ts
+?? src/actions/__tests__/branches-actions.test.ts
+?? src/actions/__tests__/care-assessment-review-workflow.test.ts
+?? src/actions/__tests__/care-manual-dispatch.test.ts
+?? src/actions/__tests__/clinic-plans.test.ts
+?? src/actions/__tests__/inbody-capture.action.test.ts
+?? src/actions/__tests__/reception-verify-payment-proof.test.ts
+?? src/actions/__tests__/submit-payment-proof.test.ts
+?? src/actions/branches.ts
+?? src/actions/clinic-plans.ts
+?? src/actions/inbody-capture.ts
+?? src/actions/investigations.ts
+?? src/actions/patient-profile.ts
+?? src/actions/subscriptions.ts
+?? src/app/admin/investigations/
+?? src/app/admin/settings/assessments/clinical-actions/
+?? src/app/admin/settings/branches/
+?? src/app/admin/subscriptions/
+?? src/app/api/admin/inbody/
+?? src/app/api/admin/investigations/
+?? src/app/api/admin/patients/
+?? src/app/api/upload/
+?? src/app/api/webhooks/assessments/__tests__/symptoms-complaint.webhook.test.ts
+?? src/app/api/webhooks/assessments/ai-analysis/
+?? src/app/api/webhooks/assessments/google-forms/
+?? src/app/upload/
+?? src/components/admin/PatientProfileLink.tsx
+?? src/components/admin/__tests__/PatientProfileLink.test.tsx
+?? src/components/admin/__tests__/PatientSearchCombobox.test.tsx
+?? src/components/admin/appointments/
+?? src/components/admin/assessments/AssessmentProfileDiffDialog.tsx
+?? src/components/admin/assessments/AssessmentSyncStatusCard.tsx
+?? src/components/admin/assessments/AssessmentUnmappedAnswersCard.tsx
+?? src/components/admin/assessments/CollectiveSectionAnalysisPanel.tsx
+?? src/components/admin/assessments/FieldIcon.tsx
+?? src/components/admin/assessments/FoodRecallTelemetryBanner.tsx
+?? src/components/admin/assessments/__tests__/
+?? src/components/admin/assessments/dynamic/
+?? src/components/admin/care/ClinicPlansTable.tsx
+?? src/components/admin/care/ClinicPlansView.tsx
+?? src/components/admin/care/PatientVitalSignsDialog.tsx
+?? src/components/admin/care/UploadPlanDialog.tsx
+?? src/components/admin/care/__tests__/
+?? src/components/admin/investigations/
+?? src/components/admin/patients/PatientAssessmentsPanel.tsx
+?? src/components/admin/patients/PatientClinicalGuidancePanel.tsx
+?? src/components/admin/patients/PatientDossierSectionCard.tsx
+?? src/components/admin/patients/PatientFullDossierCards.tsx
+?? src/components/admin/patients/PatientOverviewKpiStrip.tsx
+?? src/components/admin/patients/PatientPinnedFoodRecallCard.tsx
+?? src/components/admin/patients/PatientPinnedInBodyCard.tsx
+?? src/components/admin/patients/PatientProfileHeaderActions.tsx
+?? src/components/admin/patients/PatientProfileRefreshButton.tsx
+?? src/components/admin/patients/SectionProposedActionsColumn.tsx
+?? src/components/admin/patients/__tests__/PatientAssessmentsPanel.test.tsx
+?? src/components/admin/patients/__tests__/PatientFullDossierCards.test.tsx
+?? src/components/admin/patients/__tests__/PatientPinnedFoodRecallCard.test.tsx
+?? src/components/admin/patients/__tests__/PatientPinnedInBodyCard.test.tsx
+?? src/components/admin/patients/__tests__/SectionProposedActionsColumn.test.tsx
+?? src/components/admin/patients/assessments/
+?? src/components/admin/patients/inbody/
+?? src/components/admin/patients/recalls/
+?? src/components/admin/patients/symptoms/
+?? src/components/admin/settings/ManualPaymentSettingsCard.tsx
+?? src/components/admin/subscriptions/
+?? src/components/assessments/__tests__/AppointmentAssessmentsModalTabs.test.tsx
+?? src/components/diagnostics/BasicParametersPanel.tsx
+?? src/components/diagnostics/CategorizedFieldsEditor.tsx
+?? src/components/diagnostics/print/
+?? src/components/forms/GenderSelectorField.tsx
+?? src/components/forms/LocationCascadeFields.tsx
+?? src/components/forms/PhoneNumberField.tsx
+?? src/components/forms/__tests__/
+?? src/components/forms/index.ts
+?? src/components/portal/AdvancePaymentModal.tsx
+?? src/components/portal/ApplyAsPatientDialog.tsx
+?? src/components/portal/CustomerHubSection.tsx
+?? src/components/portal/PatientSubscriptionCard.tsx
+?? src/components/portal/__tests__/ApplyAsPatientDialog.test.tsx
+?? src/components/portal/__tests__/PatientSubscriptionCard.test.tsx
+?? src/components/portal/__tests__/UnifiedPortalApp-customer.test.tsx
+?? src/components/portal/__tests__/UnifiedPortalApp-financial-tabs.test.tsx
+?? src/components/subscriptions/
+?? src/components/ui/hover-card.tsx
+?? src/components/vitals/
+?? src/config/care-pricing.ts
+?? src/config/clinical-actions.ts
+?? src/config/clinical-profile.ts
+?? src/config/food-recall.ts
+?? src/config/forms/__tests__/
+?? src/config/ghost.ts
+?? src/config/investigations.ts
+?? src/config/locale.ts
+?? src/config/patient-profile.ts
+?? src/config/patient-search.ts
+?? src/config/subscriptions.ts
+?? src/copy/diagnostics.ts
+?? src/copy/food-recall.ar.ts
+?? src/copy/food-recall.en.ts
+?? src/copy/food-recall.ts
+?? src/copy/forms.ts
+?? src/copy/index.ts
+?? src/copy/investigations.ar.ts
+?? src/copy/investigations.en.ts
+?? src/copy/investigations.ts
+?? src/copy/patient-profile.ar.ts
+?? src/copy/patient-profile.en.ts
+?? src/copy/patient-profile.ts
+?? src/copy/portal-customer.ar.ts
+?? src/copy/portal-customer.en.ts
+?? src/copy/subscriptions.ar.ts
+?? src/copy/subscriptions.en.ts
+?? src/copy/symptoms.ar.ts
+?? src/copy/symptoms.en.ts
+?? src/copy/symptoms.ts
+?? src/lib/assessments/__tests__/build-url.test.ts
+?? src/lib/auth/__tests__/
+?? src/lib/auth/callback-url.ts
+?? src/lib/erpnext/__tests__/care-packages.test.ts
+?? src/lib/i18n/__tests__/
+?? src/lib/i18n/server-locale.ts
+?? src/lib/patients/
+?? src/lib/validation/
+?? src/modules/admin/__tests__/clinic-branches.test.ts
+?? src/modules/admin/__tests__/clinic-manual-payment-settings.test.ts
+?? src/modules/admin/clinic-settings.types.ts
+?? src/modules/ai/extraction-profile.repo.ts
+?? src/modules/appointments/domain/__tests__/payment-proof.types.test.ts
+?? src/modules/appointments/domain/payment-proof.types.ts
+?? src/modules/appointments/infrastructure/payment-proof.repo.ts
+?? src/modules/assessments/application/__tests__/appointment-assessments-query.service.test.ts
+?? src/modules/assessments/application/__tests__/approve-and-sync-profile.action.test.ts
+?? src/modules/assessments/application/__tests__/pin-patient-food-recall.action.test.ts
+?? src/modules/assessments/application/__tests__/pin-patient-symptoms.action.test.ts
+?? src/modules/assessments/application/__tests__/resolve-appointment-prefill.test.ts
+?? src/modules/assessments/application/__tests__/sanitize-recall-json.service.test.ts
+?? src/modules/assessments/application/approve-and-sync-profile.action.ts
+?? src/modules/assessments/application/dispatch-ai-analysis-workflow.service.ts
+?? src/modules/assessments/application/get-assessment-profile-diff.action.ts
+?? src/modules/assessments/application/normalize-recall-ai-payload.ts
+?? src/modules/assessments/application/pin-patient-food-recall.action.ts
+?? src/modules/assessments/application/pin-patient-symptoms.action.ts
+?? src/modules/assessments/application/resolve-appointment-prefill.ts
+?? src/modules/assessments/application/sanitize-recall-json.service.ts
+?? src/modules/assessments/domain/__tests__/field-icons.test.ts
+?? src/modules/assessments/domain/__tests__/food-recall.types.test.ts
+?? src/modules/assessments/domain/__tests__/webhook-payload.schema.test.ts
+?? src/modules/assessments/domain/field-icons.ts
+?? src/modules/assessments/domain/food-recall.types.ts
+?? src/modules/assessments/domain/prefill-vitals.ts
+?? src/modules/assessments/domain/symptoms-complaint.types.ts
+?? src/modules/assessments/infrastructure/adapters/__tests__/food-recall-schema.adapter.test.ts
+?? src/modules/assessments/infrastructure/adapters/__tests__/google-forms.adapter.test.ts
+?? src/modules/assessments/infrastructure/adapters/food-recall-schema.adapter.ts
+?? src/modules/assessments/infrastructure/adapters/google-forms.adapter.ts
+?? src/modules/assessments/infrastructure/adapters/symptoms-complaint.adapter.ts
+?? src/modules/auth/application/__tests__/
+?? src/modules/auth/domain/__tests__/
+?? src/modules/auth/domain/policy-reconciliation.ts
+?? src/modules/auth/infrastructure/__tests__/
+?? src/modules/care/domain/clinic-plans.types.ts
+?? src/modules/clinical-actions/
+?? src/modules/communications/infrastructure/adapters/evolution-api.adapter.test.ts
+?? src/modules/investigations/
+?? src/modules/patients/application/__tests__/apply-as-patient.action.test.ts
+?? src/modules/patients/application/__tests__/get-patient-clinical-profile.service.test.ts
+?? src/modules/patients/application/apply-as-patient.action.ts
+?? src/modules/patients/application/get-patient-clinical-profile.service.ts
+?? src/modules/service-reports/domain/__tests__/
+?? src/modules/service-reports/domain/body-composition-device.types.ts
+?? src/modules/service-reports/domain/metric-category.registry.ts
+?? src/modules/service-reports/domain/pinned-inbody.types.ts
+?? src/modules/service-reports/domain/specs/
+?? src/modules/service-reports/infrastructure/__tests__/
+?? src/modules/service-reports/infrastructure/device-registry/
+?? src/modules/service-reports/infrastructure/parsers/
+?? src/modules/service-reports/templates/inbody-h40-basic.template.ts
+?? src/modules/subscriptions/__tests__/subscription-expiration-lifecycle.test.ts
+?? src/modules/subscriptions/domain/
+?? src/modules/subscriptions/infrastructure/
+?? src/modules/upload-tokens/
+?? src/server/db/migrations/037-create-clinical-action-rules.sql
+?? src/server/db/migrations/038-food-recall-extensions.sql
+?? src/server/db/migrations/039-google-forms-platform.sql
+?? src/server/db/migrations/040-seed-google-forms-food-recall-and-rule.sql
+?? src/server/db/migrations/041-update-primary-assessment-title.sql
+?? src/server/db/migrations/042-seed-3-symptoms-complaint-form-and-rules.sql
+?? src/server/db/migrations/043-set-all-seeded-rules-to-auto-attach-and-add-symptoms-consultation.sql
+?? src/server/db/migrations/044-inbody-collective-import-extensions.sql
+?? src/server/db/migrations/045-update-assessment-form-url-params.sql
+?? src/server/db/migrations/046-update-assessment-form-titles.sql
+?? src/server/db/migrations/047-create-investigations-tables.sql
+?? src/server/db/migrations/047-sync-assessment-form-schemas.sql
+?? src/server/db/migrations/048-sync-assessment-original-questions-and-fields.sql
+?? src/server/db/migrations/049-sync-verbatim-evu5SnvQzaus-original-questions.sql
+?? src/server/db/setup-marley-clinical-fields.ts
+?? src/server/erpnext/migrations/
+?? src/views/admin/
+?? src/views/portal/
+?? test/admin-appointment-form-flow.test.ts
+?? test/lib/validation/
+?? test/portal/
+[2026-11-26 15:51:37] [SUCCESS] Completed Dry Run successfully.
+
+============================================================
+NutriShift Portal - Automated Feature Commit Run
+Started At: 2026-11-26 15:51:59 | Mode: EXECUTE
+Manifest: scratch/commits_manifest_batch5.json | Commits: 34
+============================================================
+[2026-11-26 15:51:59] [INFO] Verified manifest safety: 868 files queued, 2 excluded.
+[2026-11-26 15:51:59] [INFO] Excluded [M]: .mcp.json (Excluded per user policy: local MCP configuration that could contain credentials)
+[2026-11-26 15:51:59] [INFO] Excluded [M]: .vscode/mcp.json (Excluded per user policy: VS Code MCP configuration that could contain credentials)
+[2026-11-26 15:51:59] [INFO] ------------------------------------------------------------
+[2026-11-26 15:51:59] [INFO] Step [01/34] Commit 01: chore(tooling): update Next.js, environment template, and architectural governance rules (10 files)
+[2026-11-26 15:52:01] [SUCCESS] Committed f86fa37: chore(tooling): update Next.js, environment template, and architectural governance rules
+[2026-11-26 15:52:01] [INFO] ------------------------------------------------------------
+[2026-11-26 15:52:01] [INFO] Step [02/34] Commit 02: feat(assessments): add tabbed appointment assessments modal and manual link dispatch (feature 066) (12 files)
+[2026-11-26 15:52:03] [SUCCESS] Committed 1868ce5: feat(assessments): add tabbed appointment assessments modal and manual link dispatch (feature 066)
+[2026-11-26 15:52:03] [INFO] ------------------------------------------------------------
+[2026-11-26 15:52:03] [INFO] Step [03/34] Commit 03: feat(care): add clinic assessments awaiting filter and clinical review workflow (feature 067) (12 files)
+[2026-11-26 15:52:05] [SUCCESS] Committed f6aef0a: feat(care): add clinic assessments awaiting filter and clinical review workflow (feature 067)
+[2026-11-26 15:52:05] [INFO] ------------------------------------------------------------
+[2026-11-26 15:52:05] [INFO] Step [04/34] Commit 04: feat(portal): decouple customer registration from clinical patient onboarding (feature 068) (18 files)
+[2026-11-26 15:52:07] [SUCCESS] Committed eea1ff6: feat(portal): decouple customer registration from clinical patient onboarding (feature 068)
+[2026-11-26 15:52:07] [INFO] ------------------------------------------------------------
+[2026-11-26 15:52:07] [INFO] Step [05/34] Commit 05: feat(catalog): implement dynamic ERPNext care packages pricing matrix and checkout (feature 069) (10 files)
+[2026-11-26 15:52:09] [SUCCESS] Committed f48557e: feat(catalog): implement dynamic ERPNext care packages pricing matrix and checkout (feature 069)
+[2026-11-26 15:52:09] [INFO] ------------------------------------------------------------
+[2026-11-26 15:52:09] [INFO] Step [06/34] Commit 06: feat(portal): introduce dedicated portal booking page and customer gate (feature 070) (13 files)
+[2026-11-26 15:52:11] [SUCCESS] Committed 74f3dd7: feat(portal): introduce dedicated portal booking page and customer gate (feature 070)
+[2026-11-26 15:52:11] [INFO] ------------------------------------------------------------
+[2026-11-26 15:52:11] [INFO] Step [07/34] Commit 07: feat(subscriptions): implement native ERPNext subscription lifecycle and admin console (feature 071) (43 files)
+[2026-11-26 15:52:14] [SUCCESS] Committed cf78f9b: feat(subscriptions): implement native ERPNext subscription lifecycle and admin console (feature 071)
+[2026-11-26 15:52:14] [INFO] ------------------------------------------------------------
+[2026-11-26 15:52:14] [INFO] Step [08/34] Commit 08: feat(appointments): add dynamic slot duration rastering and conflict accommodation (feature 072) (13 files)
+[2026-11-26 15:52:16] [SUCCESS] Committed a46e033: feat(appointments): add dynamic slot duration rastering and conflict accommodation (feature 072)
+[2026-11-26 15:52:16] [INFO] ------------------------------------------------------------
+[2026-11-26 15:52:16] [INFO] Step [09/34] Commit 09: feat(forms): extract canonical reusable form controls and centralized Zod validation (feature 073) (23 files)
+[2026-11-26 15:52:18] [SUCCESS] Committed 2d0dd69: feat(forms): extract canonical reusable form controls and centralized Zod validation (feature 073)
+[2026-11-26 15:52:18] [INFO] ------------------------------------------------------------
+[2026-11-26 15:52:18] [INFO] Step [10/34] Commit 10: feat(financial): implement manual payment proof upload and reception verification (feature 074) (36 files)
+[2026-11-26 15:52:21] [SUCCESS] Committed eb8f967: feat(financial): implement manual payment proof upload and reception verification (feature 074)
+[2026-11-26 15:52:21] [INFO] ------------------------------------------------------------
+[2026-11-26 15:52:21] [INFO] Step [11/34] Commit 11: feat(settings): introduce multi-branch clinic settings architecture and branch CRUD (feature 075) (48 files)
+[2026-11-26 15:52:24] [SUCCESS] Committed a4f17b4: feat(settings): introduce multi-branch clinic settings architecture and branch CRUD (feature 075)
+[2026-11-26 15:52:24] [INFO] ------------------------------------------------------------
+[2026-11-26 15:52:24] [INFO] Step [12/34] Commit 12: feat(portal): unify customer hub experience inside main portal shell (feature 076) (20 files)
+[2026-11-26 15:52:26] [SUCCESS] Committed 74c5ac9: feat(portal): unify customer hub experience inside main portal shell (feature 076)
+[2026-11-26 15:52:26] [INFO] ------------------------------------------------------------
+[2026-11-26 15:52:26] [INFO] Step [13/34] Commit 13: feat(patients): redesign admin patient profile header, KPI strip, and dossier cards (feature 077) (10 files)
+[2026-11-26 15:52:27] [SUCCESS] Committed 4466fed: feat(patients): redesign admin patient profile header, KPI strip, and dossier cards (feature 077)
+[2026-11-26 15:52:27] [INFO] ------------------------------------------------------------
+[2026-11-26 15:52:27] [INFO] Step [14/34] Commit 14: refactor(patients): convert patient chart to instant tabbed workspace with GET section warming (feature 078) (15 files)
+[2026-11-26 15:52:29] [SUCCESS] Committed f0e4641: refactor(patients): convert patient chart to instant tabbed workspace with GET section warming (feature 078)
+[2026-11-26 15:52:29] [INFO] ------------------------------------------------------------
+[2026-11-26 15:52:29] [INFO] Step [15/34] Commit 15: fix(i18n): harden RSC serialization, server locale detection, and bilingual care views (feature 079) (31 files)
+[2026-11-26 15:52:32] [SUCCESS] Committed 3fade70: fix(i18n): harden RSC serialization, server locale detection, and bilingual care views (feature 079)
+[2026-11-26 15:52:32] [INFO] ------------------------------------------------------------
+[2026-11-26 15:52:32] [INFO] Step [16/34] Commit 16: feat(auth): enforce super-admin RBAC bypass and reconcile role policy catalog (feature 080) (22 files)
+[2026-11-26 15:52:34] [SUCCESS] Committed f8b36e4: feat(auth): enforce super-admin RBAC bypass and reconcile role policy catalog (feature 080)
+[2026-11-26 15:52:34] [INFO] ------------------------------------------------------------
+[2026-11-26 15:52:34] [INFO] Step [17/34] Commit 17: style(admin): restore CSS cascade layers and refine patient profile spacing polish (feature 081) (14 files)
+[2026-11-26 15:52:36] [SUCCESS] Committed 44ef4a2: style(admin): restore CSS cascade layers and refine patient profile spacing polish (feature 081)
+[2026-11-26 15:52:36] [INFO] ------------------------------------------------------------
+[2026-11-26 15:52:36] [INFO] Step [18/34] Commit 18: feat(clinical-actions): implement Marley clinical profile mapping and proposed actions engine (feature 082) (38 files)
+[2026-11-26 15:53:05] [SUCCESS] Committed 02d6947: feat(clinical-actions): implement Marley clinical profile mapping and proposed actions engine (feature 082)
+[2026-11-26 15:53:05] [INFO] ------------------------------------------------------------
+[2026-11-26 15:53:05] [INFO] Step [19/34] Commit 19: feat(assessments): add patient assessments tabbed filters, peek dialog, and multi-view ledger (feature 083) (14 files)
+[2026-11-26 15:53:07] [SUCCESS] Committed 24426c0: feat(assessments): add patient assessments tabbed filters, peek dialog, and multi-view ledger (feature 083)
+[2026-11-26 15:53:07] [INFO] ------------------------------------------------------------
+[2026-11-26 15:53:07] [INFO] Step [20/34] Commit 20: feat(assessments): implement collective AI section analysis and medical actions column (feature 084) (20 files)
+[2026-11-26 15:53:08] [SUCCESS] Committed 4d31a5a: feat(assessments): implement collective AI section analysis and medical actions column (feature 084)
+[2026-11-26 15:53:08] [INFO] ------------------------------------------------------------
+[2026-11-26 15:53:08] [INFO] Step [21/34] Commit 21: feat(assessments): build 72-hour food recall domain, sanitization, and pinning dossier (feature 085) (35 files)
+[2026-11-26 15:53:10] [SUCCESS] Committed 01a136a: feat(assessments): build 72-hour food recall domain, sanitization, and pinning dossier (feature 085)
+[2026-11-26 15:53:10] [INFO] ------------------------------------------------------------
+[2026-11-26 15:53:10] [INFO] Step [22/34] Commit 22: feat(care): implement clinic care plans CRUD, upload dialog, and patient assignment (feature 086) (17 files)
+[2026-11-26 15:53:12] [SUCCESS] Committed ba86202: feat(care): implement clinic care plans CRUD, upload dialog, and patient assignment (feature 086)
+[2026-11-26 15:53:12] [INFO] ------------------------------------------------------------
+[2026-11-26 15:53:12] [INFO] Step [23/34] Commit 23: feat(assessments): integrate Google Forms food recall webhook, prefill mapping, and Apps Script bridge (feature 087) (23 files)
+[2026-11-26 15:53:13] [SUCCESS] Committed dcc6e8a: feat(assessments): integrate Google Forms food recall webhook, prefill mapping, and Apps Script bridge (feature 087)
+[2026-11-26 15:53:13] [INFO] ------------------------------------------------------------
+[2026-11-26 15:53:13] [INFO] Step [24/34] Commit 24: feat(patients): introduce centralized PatientProfileLink component across admin tables (feature 088) (21 files)
+[2026-11-26 15:53:15] [SUCCESS] Committed 9e00743: feat(patients): introduce centralized PatientProfileLink component across admin tables (feature 088)
+[2026-11-26 15:53:15] [INFO] ------------------------------------------------------------
+[2026-11-26 15:53:15] [INFO] Step [25/34] Commit 25: feat(assessments): integrate 3-symptoms complaint Fillout form, pin actions, and views (feature 089) (40 files)
+[2026-11-26 15:53:17] [SUCCESS] Committed 6825259: feat(assessments): integrate 3-symptoms complaint Fillout form, pin actions, and views (feature 089)
+[2026-11-26 15:53:17] [INFO] ------------------------------------------------------------
+[2026-11-26 15:53:17] [INFO] Step [26/34] Commit 26: feat(diagnostics): build multi-device InBody collective CSV import and baseline pinning (feature 090) (63 files)
+[2026-11-26 15:53:20] [SUCCESS] Committed ce4c2c2: feat(diagnostics): build multi-device InBody collective CSV import and baseline pinning (feature 090)
+[2026-11-26 15:53:20] [INFO] ------------------------------------------------------------
+[2026-11-26 15:53:20] [INFO] Step [27/34] Commit 27: feat(assessments): add schema-driven categorized assessment form renderer (feature 091) (14 files)
+[2026-11-26 15:53:21] [SUCCESS] Committed 7a8697b: feat(assessments): add schema-driven categorized assessment form renderer (feature 091)
+[2026-11-26 15:53:21] [INFO] ------------------------------------------------------------
+[2026-11-26 15:53:21] [INFO] Step [28/34] Commit 28: feat(vitals): add patient vitals modal, appointment data dropdown, and abdominal metrics (feature 092) (34 files)
+[2026-11-26 15:53:23] [SUCCESS] Committed 7859e32: feat(vitals): add patient vitals modal, appointment data dropdown, and abdominal metrics (feature 092)
+[2026-11-26 15:53:23] [INFO] ------------------------------------------------------------
+[2026-11-26 15:53:23] [INFO] Step [29/34] Commit 29: feat(investigations): implement clinical labs & investigations platform and scoped upload portal (feature 093) (110 files)
+[2026-11-26 15:53:27] [SUCCESS] Committed b7a6534: feat(investigations): implement clinical labs & investigations platform and scoped upload portal (feature 093)
+[2026-11-26 15:53:27] [INFO] ------------------------------------------------------------
+[2026-11-26 15:53:27] [INFO] Step [30/34] Commit 30: feat(assessments): enable DB-schema-driven assessment viewing and verbatim question sync (feature 094) (47 files)
+[2026-11-26 15:53:29] [SUCCESS] Committed 7dd2585: feat(assessments): enable DB-schema-driven assessment viewing and verbatim question sync (feature 094)
+[2026-11-26 15:53:29] [INFO] ------------------------------------------------------------
+[2026-11-26 15:53:29] [INFO] Step [31/34] Commit 31: fix(notifications): add SSE retry directive on notification stream to prevent reconnect storms (1 files)
+[2026-11-26 15:53:30] [SUCCESS] Committed fbb73b2: fix(notifications): add SSE retry directive on notification stream to prevent reconnect storms
+[2026-11-26 15:53:30] [INFO] ------------------------------------------------------------
+[2026-11-26 15:53:30] [INFO] Step [32/34] Commit 32: feat(queue): add compact collapsible doctor duty telemetry view and React 19 TV fixes (6 files)
+[2026-11-26 15:53:31] [SUCCESS] Committed 4328bcf: feat(queue): add compact collapsible doctor duty telemetry view and React 19 TV fixes
+[2026-11-26 15:53:31] [INFO] ------------------------------------------------------------
+[2026-11-26 15:53:31] [INFO] Step [33/34] Commit 33: refactor(communications): harden Evolution/Meta WhatsApp adapters and centralize clinic WhatsApp config (7 files)
+[2026-11-26 15:53:33] [SUCCESS] Committed 85eb280: refactor(communications): harden Evolution/Meta WhatsApp adapters and centralize clinic WhatsApp config
+[2026-11-26 15:53:33] [INFO] ------------------------------------------------------------
+[2026-11-26 15:53:33] [INFO] Step [34/34] Commit 34: chore(lint): resolve TypeScript strictness, unused imports, and ESLint warnings across repo (28 files)
+[2026-11-26 15:53:34] [SUCCESS] Committed a0ac054: chore(lint): resolve TypeScript strictness, unused imports, and ESLint warnings across repo
+[2026-11-26 15:53:35] [INFO] ============================================================
+[2026-11-26 15:53:35] [INFO] Remaining git status entries:
+M .mcp.json
+ M .vscode/mcp.json
+ M project-docs/git-commit-progress.log
+ M scripts/batch-commit-features.py
+[2026-11-26 15:53:35] [INFO] Committed history:
+a0ac054 chore(lint): resolve TypeScript strictness, unused imports, and ESLint warnings across repo
+85eb280 refactor(communications): harden Evolution/Meta WhatsApp adapters and centralize clinic WhatsApp config
+4328bcf feat(queue): add compact collapsible doctor duty telemetry view and React 19 TV fixes
+fbb73b2 fix(notifications): add SSE retry directive on notification stream to prevent reconnect storms
+7dd2585 feat(assessments): enable DB-schema-driven assessment viewing and verbatim question sync (feature 094)
+b7a6534 feat(investigations): implement clinical labs & investigations platform and scoped upload portal (feature 093)
+7859e32 feat(vitals): add patient vitals modal, appointment data dropdown, and abdominal metrics (feature 092)
+7a8697b feat(assessments): add schema-driven categorized assessment form renderer (feature 091)
+ce4c2c2 feat(diagnostics): build multi-device InBody collective CSV import and baseline pinning (feature 090)
+6825259 feat(assessments): integrate 3-symptoms complaint Fillout form, pin actions, and views (feature 089)
+9e00743 feat(patients): introduce centralized PatientProfileLink component across admin tables (feature 088)
+dcc6e8a feat(assessments): integrate Google Forms food recall webhook, prefill mapping, and Apps Script bridge (feature 087)
+ba86202 feat(care): implement clinic care plans CRUD, upload dialog, and patient assignment (feature 086)
+01a136a feat(assessments): build 72-hour food recall domain, sanitization, and pinning dossier (feature 085)
+4d31a5a feat(assessments): implement collective AI section analysis and medical actions column (feature 084)
+24426c0 feat(assessments): add patient assessments tabbed filters, peek dialog, and multi-view ledger (feature 083)
+02d6947 feat(clinical-actions): implement Marley clinical profile mapping and proposed actions engine (feature 082)
+44ef4a2 style(admin): restore CSS cascade layers and refine patient profile spacing polish (feature 081)
+f8b36e4 feat(auth): enforce super-admin RBAC bypass and reconcile role policy catalog (feature 080)
+3fade70 fix(i18n): harden RSC serialization, server locale detection, and bilingual care views (feature 079)
+f0e4641 refactor(patients): convert patient chart to instant tabbed workspace with GET section warming (feature 078)
+4466fed feat(patients): redesign admin patient profile header, KPI strip, and dossier cards (feature 077)
+74c5ac9 feat(portal): unify customer hub experience inside main portal shell (feature 076)
+a4f17b4 feat(settings): introduce multi-branch clinic settings architecture and branch CRUD (feature 075)
+eb8f967 feat(financial): implement manual payment proof upload and reception verification (feature 074)
+2d0dd69 feat(forms): extract canonical reusable form controls and centralized Zod validation (feature 073)
+a46e033 feat(appointments): add dynamic slot duration rastering and conflict accommodation (feature 072)
+cf78f9b feat(subscriptions): implement native ERPNext subscription lifecycle and admin console (feature 071)
+74f3dd7 feat(portal): introduce dedicated portal booking page and customer gate (feature 070)
+f48557e feat(catalog): implement dynamic ERPNext care packages pricing matrix and checkout (feature 069)
+eea1ff6 feat(portal): decouple customer registration from clinical patient onboarding (feature 068)
+f6aef0a feat(care): add clinic assessments awaiting filter and clinical review workflow (feature 067)
+1868ce5 feat(assessments): add tabbed appointment assessments modal and manual link dispatch (feature 066)
+f86fa37 chore(tooling): update Next.js, environment template, and architectural governance rules
+[2026-11-26 15:53:35] [SUCCESS] Completed Execution successfully.
