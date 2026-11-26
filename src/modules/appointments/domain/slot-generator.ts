@@ -227,7 +227,7 @@ export function generateAvailableSlots(
       } else if (reservedPercentage >= 100) {
         status = hasConfirmedInSlot ? 'reserved' : 'pending';
       } else if (reservedPercentage > 0) {
-        status = 'partially_reserved';
+        status = canAccommodate ? 'partially_reserved' : 'disabled';
       } else if (hasBookingConflict) {
         status = hasConfirmedInSlot ? 'reserved' : 'pending';
       } else {

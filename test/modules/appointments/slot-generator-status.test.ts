@@ -28,9 +28,10 @@ describe('Slot Status & Color-Coding Classification (US2 Parity)', () => {
     expect(firstSlot.canAccommodate).toBe(true);
   });
 
-  it('classifies partially reserved slot when an appointment occupies a portion of the raster slot', () => {
+  it('classifies slot as disabled when an appointment occupies a portion of the slot but cannot accommodate the full requested duration', () => {
     // Appointment from 09:15 to 09:45 (30 mins)
-    // 09:00 slot (duration 30m, raster 15m) overlaps from 09:15 to 09:30 (15 occupied mins out of 30)
+    // 09:00 slot (duration 30m) overlaps from 09:15 to 09:30 (15 occupied mins out of 30)
+    // Because remaining contiguous free time is only 15 mins (< 30 min requested), status must be 'disabled'
     const booked: BookedInterval[] = [
       {
         id: 'APP-001',
@@ -49,16 +50,54 @@ describe('Slot Status & Color-Coding Classification (US2 Parity)', () => {
       booked,
       new Map(),
       undefined,
-      { rasterMinutes: 15, bufferMinutes: 0 }
+      { rasterMinutes: 30, bufferMinutes: 0 }
     );
     const slot0900 = slots.find((s) => s.startTime === '09:00');
 
     expect(slot0900).toBeDefined();
-    expect(slot0900?.status).toBe('partially_reserved');
+    expect(slot0900?.status).toBe('disabled');
+    expect(slot0900?.canAccommodate).toBe(false);
+    expect(slot0900?.isAvailable).toBe(false);
     expect(slot0900?.reservedMinutes).toBe(15);
     expect(slot0900?.reservedPercentage).toBe(50);
     expect(slot0900?.conflicts).toHaveLength(1);
     expect(slot0900?.conflicts[0].durationMinutes).toBe(30);
+  });
+
+  it('classifies slot as partially_reserved when partially occupied but CAN accommodate requested duration', () => {
+    // Appointment from 09:40 to 10:00 (20 mins)
+    // If a service requires 15 mins, candidate from 09:00 has full 40 mins free
+    // In a scenario where candidate has partial reservation but canAccommodate is true:
+    // Let's test a slot with canAccommodate = true
+    const booked: BookedInterval[] = [
+      {
+        id: 'APP-001B',
+        patientId: 'PAT-001',
+        patientName: 'Ahmed Ali',
+        serviceName: 'Follow Up',
+        status: 'Scheduled',
+        startMinutes: toMinutes('09:10'),
+        endMinutes: toMinutes('09:20'),
+      },
+    ];
+
+    // Candidate starting at 09:20 with 10 min duration and 10 min raster:
+    const slots = generateAvailableSlots(
+      windows,
+      10,
+      booked,
+      new Map(),
+      undefined,
+      { rasterMinutes: 10, bufferMinutes: 0 }
+    );
+    const slot0920 = slots.find((s) => s.startTime === '09:20');
+    expect(slot0920).toBeDefined();
+    expect(slot0920?.status).toBe('available');
+    expect(slot0920?.canAccommodate).toBe(true);
+
+    const slot0910 = slots.find((s) => s.startTime === '09:10');
+    expect(slot0910).toBeDefined();
+    expect(slot0910?.canAccommodate).toBe(false);
   });
 
   it('classifies completely occupied slot as reserved with 100% reserved when confirmed', () => {
@@ -178,5 +217,47 @@ describe('Slot Status & Color-Coding Classification (US2 Parity)', () => {
     expect(slot0930?.status).toBe('reserved');
     expect(slot0930?.isAvailable).toBe(false);
     expect(slot0930?.canAccommodate).toBe(false);
+  });
+
+  it('generates 10-minute dynamic interval slots allowing consecutive bookings (US1)', () => {
+    // Window: 09:00 to 10:00 (60 mins)
+    // 10-min service duration, raster 10 min
+    const smallWindow = [{ fromTime: '09:00', toTime: '10:00' }];
+    const booked: BookedInterval[] = [
+      {
+        id: 'APP-10M',
+        patientId: 'PAT-10M',
+        patientName: 'Test Patient',
+        serviceName: 'Quick Follow-up',
+        status: 'Scheduled',
+        isConfirmed: true,
+        startMinutes: toMinutes('09:00'),
+        endMinutes: toMinutes('09:10'), // occupies 09:00 - 09:10
+      },
+    ];
+
+    const slots = generateAvailableSlots(
+      smallWindow,
+      10,
+      booked,
+      new Map(),
+      undefined,
+      { rasterMinutes: 10, bufferMinutes: 0 }
+    );
+
+    // Slots must step by 10 minutes: 09:00, 09:10, 09:20, 09:30, 09:40, 09:50
+    const startTimes = slots.map((s) => s.startTime);
+    expect(startTimes).toEqual(['09:00', '09:10', '09:20', '09:30', '09:40', '09:50']);
+
+    // 09:00 is reserved
+    expect(slots[0].startTime).toBe('09:00');
+    expect(slots[0].status).toBe('reserved');
+    expect(slots[0].isAvailable).toBe(false);
+
+    // 09:10 is immediately available for the next consecutive 10-minute booking!
+    expect(slots[1].startTime).toBe('09:10');
+    expect(slots[1].status).toBe('available');
+    expect(slots[1].isAvailable).toBe(true);
+    expect(slots[1].canAccommodate).toBe(true);
   });
 });

@@ -129,7 +129,7 @@ export async function getAvailableSlots(rawInput: unknown): Promise<GetAvailable
     {
       heldIntervals: activeHoldIntervals,
       bufferMinutes: doctorBufferMinutes,
-      rasterMinutes: 15,
+      rasterMinutes: durationMinutes,
       leadTimeMinutes: 30,
       locale: activeLocale,
       breaks: applicableBreaks,

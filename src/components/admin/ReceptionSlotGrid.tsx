@@ -268,6 +268,7 @@ export function ReceptionSlotGrid({
               const isHeld = slot.status === 'held' || Boolean(slot.isHeld);
               const isPending = slot.status === 'pending';
               const isReserved = slot.status === 'reserved';
+              const isDisabled = slot.status === 'disabled';
               const isPartial = slot.status === 'partially_reserved';
               const isClickable = slot.isAvailable || (isPartial && slot.canAccommodate);
 
@@ -281,7 +282,7 @@ export function ReceptionSlotGrid({
                 ? Math.min(Math.round((slot.reservedMinutes / effectiveDuration) * 100), 100)
                 : 50;
 
-              const gradientStyle = isPartial
+              const gradientStyle = isPartial && slot.canAccommodate
                 ? {
                     background: `linear-gradient(to right, ${reservedColor} ${pct}%, ${freeColor} ${pct}%)`,
                   }
@@ -310,8 +311,8 @@ export function ReceptionSlotGrid({
                         ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100 hover:border-emerald-400 cursor-pointer'
                         : isClickable && isPartial
                         ? 'text-emerald-950 border-amber-300 hover:border-emerald-500 cursor-pointer shadow-2xs'
-                        : isPartial && !slot.canAccommodate
-                        ? 'text-slate-800 border-rose-300/80 cursor-not-allowed opacity-85 hover:border-rose-400'
+                        : isDisabled || (isPartial && !slot.canAccommodate)
+                        ? 'bg-slate-100/90 text-slate-500 border-rose-200/80 cursor-not-allowed opacity-80 hover:border-rose-300'
                         : isHeld
                         ? 'bg-amber-50 text-amber-700 border-amber-200 cursor-not-allowed opacity-80'
                         : isPending
@@ -334,7 +335,9 @@ export function ReceptionSlotGrid({
                             ? 'text-amber-800 font-semibold'
                             : isReserved
                             ? 'text-rose-700 font-semibold'
-                            : isPartial
+                            : isDisabled
+                            ? 'text-slate-500 font-semibold'
+                            : isPartial && slot.canAccommodate
                             ? 'text-slate-800 font-bold'
                             : isClickable
                             ? 'text-emerald-700'
@@ -343,7 +346,7 @@ export function ReceptionSlotGrid({
                       >
                         {isSelected
                           ? (isAr ? 'تم الاختيار' : 'Selected')
-                          : isPartial
+                          : isPartial && slot.canAccommodate
                           ? (slot.reservedMinutes ? `${slot.reservedMinutes}${isAr ? 'د' : 'm'}` : (isAr ? 'جزئي' : 'Partial'))
                           : isClickable
                           ? (isAr ? `د${effectiveDuration}` : `${effectiveDuration}m`)

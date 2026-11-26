@@ -437,6 +437,7 @@ export function AppointmentBookingModal({
                             const isHeldByOther = !s.isAvailable && s.holdExpiresAt && s.holdExpiresAt > Date.now();
                             const isPending = s.status === 'pending';
                             const isReserved = s.status === 'reserved';
+                            const isDisabled = s.status === 'disabled';
                             const isPartial = s.status === 'partially_reserved';
                             const isClickable = s.isAvailable || (isPartial && s.canAccommodate);
 
@@ -450,7 +451,7 @@ export function AppointmentBookingModal({
                               ? Math.min(Math.round((s.reservedMinutes / effectiveServiceDuration) * 100), 100)
                               : 50;
 
-                            const gradientStyle = isPartial
+                            const gradientStyle = isPartial && s.canAccommodate
                               ? {
                                   background: `linear-gradient(to right, ${reservedColor} ${pct}%, ${freeColor} ${pct}%)`,
                                 }
@@ -468,9 +469,9 @@ export function AppointmentBookingModal({
                             } else if (isClickable && isPartial) {
                               btnClasses = 'text-slate-900 border-amber-400 hover:border-emerald-400 cursor-pointer font-bold shadow-2xs';
                               subText = <span className="text-[9px] block text-slate-800 font-bold">{s.reservedMinutes}m</span>;
-                            } else if (isPartial && !s.canAccommodate) {
-                              btnClasses = 'text-slate-900 border-rose-400/80 cursor-not-allowed opacity-90 font-semibold';
-                              subText = <span className="text-[9px] block text-slate-800 font-bold">{s.reservedMinutes ? `${s.reservedMinutes}m` : 'جزئي'}</span>;
+                            } else if (isDisabled || (isPartial && !s.canAccommodate)) {
+                              btnClasses = 'bg-slate-900/50 text-slate-400 border-rose-900/50 cursor-not-allowed opacity-80';
+                              subText = <span className="text-[9px] block text-slate-400 font-semibold">غير متاح</span>;
                             } else if (isHeldByOther) {
                               btnClasses = 'bg-amber-500/15 text-amber-300 border-amber-500/30 cursor-not-allowed opacity-80';
                               subText = <span className="text-[9px] block text-amber-400/80 font-semibold">مؤقت</span>;

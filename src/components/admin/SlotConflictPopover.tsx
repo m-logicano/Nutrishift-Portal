@@ -45,6 +45,7 @@ export function SlotConflictPopover({
   const isHeld = slot.status === 'held' || Boolean(slot.isHeld);
   const isPending = slot.status === 'pending';
   const isPartial = slot.status === 'partially_reserved';
+  const isDisabled = slot.status === 'disabled';
 
   const hasOnlyPendingConflicts =
     hasConflicts && conflicts.every((c) => !c.isConfirmed);
@@ -87,6 +88,8 @@ export function SlotConflictPopover({
                   ? 'bg-amber-50 text-amber-700 border border-amber-300'
                   : isPartial
                   ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                  : isDisabled
+                  ? 'bg-rose-50 text-rose-700 border border-rose-200'
                   : 'bg-rose-50 text-rose-700 border border-rose-200'
               )}
             >
@@ -98,6 +101,8 @@ export function SlotConflictPopover({
                 ? dict.pending
                 : isPartial
                 ? dict.partiallyReserved
+                : isDisabled
+                ? dict.disabled
                 : dict.reserved}
             </span>
           </div>
