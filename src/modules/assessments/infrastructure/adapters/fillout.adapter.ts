@@ -1,15 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { z } from 'zod';
 import { ASSESSMENT_CONFIG } from '@/config/assessments';
 import { getFormConfig, isFormRegistered } from '@/config/forms/registry';
-import {
-  PersonalHistorySectionSchema,
-  FamilyHistorySectionSchema,
-  MedicalHistorySectionSchema,
-  FoodPreferencesSectionSchema,
-  DietaryHabitsSectionSchema,
-  ObesityActivitySectionSchema,
-} from '../../domain/assessment.types';
 
 export type FilloutWebhookVerificationResult =
   | {
@@ -37,12 +28,14 @@ function timingSafeEqualUtf8(expected: string, actual: string): boolean {
 
 /**
  * Verifies inbound Fillout webhook requests fail-closed using raw-body HMAC-SHA256
- * (`x-fillout-signature`) or constant-time shared secret headers (`x-fillout-secret` / `x-webhook-secret`).
+ * (`x-fillout-signature`), constant-time shared secret headers (`x-fillout-secret` / `x-webhook-secret`),
+ * or URL query parameter (`?secret=...` / `?x-fillout-secret=...`).
  */
 export function verifyFilloutWebhookRequest(
   headers: Headers,
   rawBody: string,
-  env: NodeJS.ProcessEnv = process.env
+  env: NodeJS.ProcessEnv = process.env,
+  querySecret?: string | null
 ): FilloutWebhookVerificationResult {
   const webhookSecret = env.FILLOUT_WEBHOOK_SECRET;
   if (!webhookSecret) {
@@ -67,7 +60,9 @@ export function verifyFilloutWebhookRequest(
 
   const sharedSecret =
     headers.get(ASSESSMENT_CONFIG.webhook.secretHeader) ||
-    headers.get('x-webhook-secret');
+    headers.get('x-webhook-secret') ||
+    querySecret ||
+    null;
 
   if (!sharedSecret) {
     return { valid: false, httpStatus: 401, reason: 'missing_signature_header' };
@@ -86,12 +81,16 @@ interface RawQuestionAnswer {
 }
 
 export interface AdaptedSections {
-  personalHistory: z.infer<typeof PersonalHistorySectionSchema>;
-  familyHistory: z.infer<typeof FamilyHistorySectionSchema>;
-  medicalHistory: z.infer<typeof MedicalHistorySectionSchema>;
-  foodPreferences: z.infer<typeof FoodPreferencesSectionSchema>;
-  dietaryHabits: z.infer<typeof DietaryHabitsSectionSchema>;
-  obesityActivity: z.infer<typeof ObesityActivitySectionSchema>;
+  personalHistory: Record<string, unknown>;
+  familyHistory: Record<string, unknown>;
+  medicalHistory: Record<string, unknown>;
+  foodPreferences: Record<string, unknown>;
+  dietaryHabits: Record<string, unknown>;
+  obesityActivity: Record<string, unknown>;
+  eatingBehavior: Record<string, unknown>;
+  lifestyleActivity: Record<string, unknown>;
+  weightHistory: Record<string, unknown>;
+  [key: string]: Record<string, unknown>;
 }
 
 export function adaptFilloutSubmission(
@@ -105,6 +104,9 @@ export function adaptFilloutSubmission(
     foodPreferences: {},
     dietaryHabits: {},
     obesityActivity: {},
+    eatingBehavior: {},
+    lifestyleActivity: {},
+    weightHistory: {},
   };
 
   if (!isFormRegistered(formId)) {
@@ -136,11 +138,17 @@ export function adaptFilloutSubmission(
         finalVal = String(rawVal).trim();
       } else if (rule.transform === 'boolean') {
         finalVal = Boolean(rawVal);
+      } else if (rule.transform === 'string_array') {
+        finalVal = Array.isArray(rawVal)
+          ? rawVal.map((v) => String(v).trim())
+          : [String(rawVal).trim()];
       }
 
       if (finalVal !== undefined) {
-        const targetSection = sections[rule.section] as Record<string, unknown>;
-        targetSection[rule.targetKey] = finalVal;
+        if (!sections[rule.section]) {
+          sections[rule.section] = {};
+        }
+        sections[rule.section][rule.targetKey] = finalVal;
       }
     }
   }

@@ -5,7 +5,37 @@ import type {
   InternalFormSection,
   InternalFormField,
   InternalFormFieldType,
+  PrefillSourceKey,
 } from '../domain/assessment.types';
+
+const ERPNEXT_PARAMETER_PREFILL_MAP: ReadonlyArray<{
+  pattern: RegExp;
+  source: PrefillSourceKey;
+  urlParamKey: string;
+}> = [
+  { pattern: /^weight$/i, source: 'weightKg', urlParamKey: 'weight' },
+  { pattern: /^height$/i, source: 'heightCm', urlParamKey: 'height' },
+  { pattern: /^bmi$/i, source: 'bmi', urlParamKey: 'bmi' },
+  { pattern: /^age$/i, source: 'age', urlParamKey: 'age' },
+  { pattern: /^(gender|sex)$/i, source: 'gender', urlParamKey: 'gender' },
+  { pattern: /systolic/i, source: 'bpSystolic', urlParamKey: 'bp_systolic' },
+  { pattern: /diastolic/i, source: 'bpDiastolic', urlParamKey: 'bp_diastolic' },
+  { pattern: /^(pulse|heart\s*rate|hr)$/i, source: 'pulse', urlParamKey: 'pulse' },
+  { pattern: /respiratory\s*rate/i, source: 'respiratoryRate', urlParamKey: 'respiratory_rate' },
+  { pattern: /^temp(erature)?$/i, source: 'temperature', urlParamKey: 'temperature' },
+  { pattern: /^(rbs|blood\s*sugar)$/i, source: 'rbs', urlParamKey: 'rbs' },
+  { pattern: /upper\s*waist/i, source: 'upperWaistCm', urlParamKey: 'upper_waist' },
+  { pattern: /lower\s*waist/i, source: 'lowerWaistCm', urlParamKey: 'lower_waist' },
+  { pattern: /mid\s*waist/i, source: 'midWaistCm', urlParamKey: 'mid_waist' },
+];
+
+function inferPrefillMapping(parameter: string): {
+  prefillSource?: PrefillSourceKey;
+  urlParamKey?: string;
+} {
+  const match = ERPNEXT_PARAMETER_PREFILL_MAP.find((entry) => entry.pattern.test(parameter.trim()));
+  return match ? { prefillSource: match.source, urlParamKey: match.urlParamKey } : {};
+}
 
 export interface ErpNextTemplateItem {
   name: string;
@@ -99,6 +129,7 @@ export class ErpNextAssessmentTemplateGateway implements IErpNextAssessmentTempl
 
       const fieldType: InternalFormFieldType = isScale ? 'scale' : isNumber ? 'number' : 'text';
 
+      const prefill = inferPrefillMapping(row.parameter);
       const field: InternalFormField = {
         id: fieldSlug || `field_${Math.random().toString(36).substring(2, 7)}`,
         labelAr: row.parameter,
@@ -110,6 +141,8 @@ export class ErpNextAssessmentTemplateGateway implements IErpNextAssessmentTempl
         min: typeof row.minimum_value === 'number' ? row.minimum_value : undefined,
         max: typeof row.maximum_value === 'number' ? row.maximum_value : undefined,
         erpnextParameter: row.parameter,
+        ...(prefill.prefillSource ? { prefillSource: prefill.prefillSource } : {}),
+        ...(prefill.urlParamKey ? { urlParamKey: prefill.urlParamKey } : {}),
       };
 
       groupMap.get(groupName)!.push(field);
