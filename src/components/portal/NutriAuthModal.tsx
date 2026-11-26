@@ -17,6 +17,7 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import { AUTH_CONFIG, resolveDefaultCountryForLocale } from '@/config/auth';
+import { resolveSafeCallbackPath } from '@/lib/auth/callback-url';
 import { AuthCopyLocale, getAuthCopy } from '@/copy/auth';
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import { evaluatePasswordStrength } from '@/lib/auth/password-strength';
@@ -73,7 +74,9 @@ function navigateAfterAuth(): void {
   setTimeout(() => {
     const path = window.location.pathname;
     if (path.startsWith(AUTH_CONFIG.routes.login) || path.startsWith(AUTH_CONFIG.routes.register)) {
-      window.location.assign(AUTH_CONFIG.routes.home);
+      const rawCallback = new URLSearchParams(window.location.search).get('callbackUrl');
+      const safeCallback = resolveSafeCallbackPath(rawCallback, window.location.origin);
+      window.location.assign(safeCallback || AUTH_CONFIG.routes.home);
       return;
     }
     window.location.reload();

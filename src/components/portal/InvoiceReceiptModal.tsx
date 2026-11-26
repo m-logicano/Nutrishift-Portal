@@ -126,7 +126,7 @@ export function InvoiceReceiptModal({
             </div>
             <div>
               <div style={{ fontSize: '12px', color: '#64748B', fontWeight: 700 }}>رقم الملف الطبي (ERP):</div>
-              <div style={{ fontSize: '14.5px', fontWeight: 800, color: '#334155' }}>{invoice.erpCode || '#NS-9842'}</div>
+              <div style={{ fontSize: '14.5px', fontWeight: 800, color: '#334155' }}>{invoice.erpCode || '--'}</div>
             </div>
           </div>
 

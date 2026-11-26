@@ -8,8 +8,9 @@ import {
   getPatientAppointments,
   getStoreProducts,
   getCustomerPurchasedItems,
+  getPortalCarePackages,
 } from '@/lib/erpnext/services';
-import type { PublicStoreProduct, PurchasedDigitalProduct } from '@/lib/erpnext/types';
+import type { PublicStoreProduct, PurchasedDigitalProduct, PortalCarePackage } from '@/lib/erpnext/types';
 import type { Appointment, Encounter } from '@/modules/appointments/types';
 import {
   UnifiedPortalApp,
@@ -21,9 +22,9 @@ import {
 } from '@/components/portal/UnifiedPortalApp';
 import { assessmentDispatchRepository } from '@/modules/assessments/infrastructure/repositories/assessment-dispatch.repo';
 import type { AppointmentAssessmentDispatch } from '@/modules/assessments/domain/assessment.types';
-import { CustomerWelcomeHub } from '@/components/portal/CustomerWelcomeHub';
 import { mapPortalAppointmentDoc } from '@/modules/appointments/domain/appointment-duration-snapshot';
 import { loadCatalogNameMap } from '@/modules/catalog/infrastructure/catalog-name-map';
+import { getClinicDefaults, type ClinicDefaults } from '@/modules/admin/clinic-settings';
 
 export default async function HomePage() {
   const session = await auth();
@@ -36,21 +37,26 @@ export default async function HomePage() {
   }
 
   let allStoreProducts: PublicStoreProduct[] = [];
+  let allCarePackages: PortalCarePackage[] = [];
+  let clinicDefaults: ClinicDefaults | null = null;
 
   try {
-    allStoreProducts = await getStoreProducts();
+    const [storeRes, carePackagesRes, defaultsRes] = await Promise.all([
+      getStoreProducts(),
+      getPortalCarePackages({ lang: 'ar' }).catch((err) => {
+        console.error('[HomePage] Care packages fetch error:', err);
+        return [] as PortalCarePackage[];
+      }),
+      getClinicDefaults().catch((err) => {
+        console.warn('[HomePage] Clinic defaults fetch warning:', err);
+        return null;
+      }),
+    ]);
+    allStoreProducts = storeRes;
+    allCarePackages = carePackagesRes;
+    clinicDefaults = defaultsRes;
   } catch (err) {
     console.warn('[HomePage] Store products fetch warning:', err);
-  }
-
-  // Pure Customer Landing View (Decoupled Customer Access)
-  if (session?.user && (!patientId || rawUser?.kind === 'customer')) {
-    return (
-      <CustomerWelcomeHub
-        userName={session.user.name || 'عزيزنا المشترك'}
-        storeProducts={allStoreProducts}
-      />
-    );
   }
 
   let profileData: PatientProfileData | null = null;
@@ -182,6 +188,28 @@ export default async function HomePage() {
     }
   }
 
+  const isCustomer = Boolean(session?.user && (!patientId || rawUser?.kind === 'customer'));
+  const customerId = (rawUser?.customer_id as string) || (rawUser?.customerId as string) || undefined;
+
+  if (!patientId && customerId) {
+    try {
+      const [rawInvoices, purchasedItems] = await Promise.all([
+        getPatientInvoices(customerId),
+        getCustomerPurchasedItems(customerId),
+      ]);
+      purchasedProductsData = purchasedItems;
+      invoicesData = (rawInvoices || []).map((inv) => ({
+        id: inv.name,
+        date: inv.posting_date,
+        planName: (inv.items && inv.items[0]?.item_name) || 'باقة رعاية إكلينيكية',
+        amount: `${inv.grand_total} ${inv.currency || 'EGP'}`,
+        status: inv.status === 'Paid' ? 'معتمد ومسدد ✓' : inv.status,
+      }));
+    } catch (e) {
+      console.warn('[HomePage] Customer invoices / purchased items fetch warning:', e);
+    }
+  }
+
   const purchasedCodes = new Set(purchasedProductsData.map((p) => p.itemCode));
   const availableStoreProducts = allStoreProducts.filter(
     (p) => !purchasedCodes.has(p.itemCode) && !purchasedCodes.has(p.id)
@@ -190,6 +218,8 @@ export default async function HomePage() {
   return (
     <UnifiedPortalApp
       sessionUser={session?.user || null}
+      isCustomer={isCustomer}
+      customerId={customerId}
       profile={profileData}
       vitalSigns={vitalSignsData}
       patientFiles={filesData}
@@ -198,7 +228,10 @@ export default async function HomePage() {
       encounters={encountersData}
       purchasedProducts={purchasedProductsData}
       storeProducts={availableStoreProducts}
+      carePackages={allCarePackages}
       pendingAssessment={pendingAssessmentData}
+      clinicWhatsapp={clinicDefaults?.clinicProfile?.whatsapp}
+      clinicEmail={clinicDefaults?.clinicProfile?.supportEmail || clinicDefaults?.clinicProfile?.email}
     />
   );
 }

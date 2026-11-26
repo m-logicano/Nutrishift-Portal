@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { signOut } from 'next-auth/react';
 import { useLocale } from '@/lib/i18n/LocaleContext';
 import type { SupportedLocale } from '@/lib/i18n/types';
@@ -20,6 +20,15 @@ import { assessmentsCopyEn } from '@/copy/assessments.en';
 import type { DispatchStatus } from '@/modules/assessments/domain/assessment.types';
 import type { Appointment, Encounter } from '@/modules/appointments/types';
 import type { PublicStoreProduct, PurchasedDigitalProduct } from '@/lib/erpnext/types';
+import { MarketingRedirectBanner } from '@/components/subscriptions/MarketingRedirectBanner';
+import { PatientSubscriptionCard } from '@/components/portal/PatientSubscriptionCard';
+import { calculateSubscriptionTelemetry } from '@/modules/subscriptions/domain/subscription-telemetry';
+import type { PlanTier } from '@/modules/subscriptions/domain/subscription.types';
+import { CustomerHubSection } from '@/components/portal/CustomerHubSection';
+import { ApplyAsPatientDialog } from '@/components/portal/ApplyAsPatientDialog';
+import { PORTAL_CUSTOMER_COPY_AR } from '@/copy/portal-customer.ar';
+import { PORTAL_CUSTOMER_COPY_EN } from '@/copy/portal-customer.en';
+import { buildGhostCmsUrl } from '@/config/ghost';
 
 export interface PatientProfileData {
   patientId: string;
@@ -81,7 +90,11 @@ interface UnifiedPortalAppProps {
     image?: string | null;
     role?: string | null;
     patientId?: string;
+    customerId?: string;
+    kind?: 'customer' | 'patient' | 'staff';
   } | null;
+  isCustomer?: boolean;
+  customerId?: string;
   profile?: PatientProfileData | null;
   vitalSigns?: VitalSignRecord[];
   patientFiles?: PatientFileData[];
@@ -90,11 +103,16 @@ interface UnifiedPortalAppProps {
   encounters?: Encounter[];
   purchasedProducts?: PurchasedDigitalProduct[];
   storeProducts?: PublicStoreProduct[];
+  carePackages?: unknown;
   pendingAssessment?: PendingPortalAssessment | null;
+  clinicWhatsapp?: string;
+  clinicEmail?: string;
 }
 
 export function UnifiedPortalApp({
   sessionUser,
+  isCustomer = false,
+  customerId,
   profile,
   vitalSigns = [],
   patientFiles = [],
@@ -108,7 +126,7 @@ export function UnifiedPortalApp({
   // Internationalization & Context
   const { locale, config, t, setLocale } = useLocale();
   const currentLang = locale;
-  const [selectedCurrency, setSelectedCurrency] = useState<'SAR' | 'EGP' | 'AED' | 'USD' | null>(null);
+  const [selectedCurrency] = useState<'SAR' | 'EGP' | 'AED' | 'USD' | null>(null);
   const activeCurrency = selectedCurrency || config.currency;
 
   // Navigation & Workspace State
@@ -123,9 +141,11 @@ export function UnifiedPortalApp({
   const [receiptModalOpen, setReceiptModalOpen] = useState(false);
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
   const [uploadDocModalOpen, setUploadDocModalOpen] = useState(false);
+  const [isApplyPatientOpen, setIsApplyPatientOpen] = useState(false);
   const [previewDoc, setPreviewDoc] = useState<PreviewableDocument | null>(null);
   const [portalAppointments, setPortalAppointments] = useState<Appointment[]>(appointments);
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceRecord | null>(null);
+  const [financialSubTab, setFinancialSubTab] = useState<'subscriptions' | 'receipts'>('subscriptions');
 
   // Sync hash routing on mount
   useEffect(() => {
@@ -175,12 +195,22 @@ export function UnifiedPortalApp({
     await signOut({ callbackUrl: '/' });
   };
 
-  // Derived patient data (real ERPNext records only — never fake vitals or identity defaults)
+  // Derived patient & customer identity
   const isWorkspaceVisible = Boolean(sessionUser || isDemoMode);
   const isEn = locale === 'en';
   const assessmentsCopy = isEn ? assessmentsCopyEn : assessmentsCopyAr;
+  const rawUserRecord = sessionUser as Record<string, unknown> | undefined;
+  const resolvedCustomerId = customerId || (rawUserRecord?.customerId as string) || (rawUserRecord?.customer_id as string);
+  const hasPatientId = Boolean(profile?.patientId || sessionUser?.patientId);
+  const isCustomerUser = Boolean(
+    sessionUser &&
+      (isCustomer ||
+        rawUserRecord?.kind === 'customer' ||
+        sessionUser?.role === 'customer' ||
+        !hasPatientId)
+  );
   const patientDisplayName = profile?.patientName || sessionUser?.name || (isEn ? 'Valued Patient' : 'عزيزنا المشترك');
-  const erpCode = profile?.patientId || sessionUser?.patientId || '--';
+  const erpCode = profile?.patientId || sessionUser?.patientId || resolvedCustomerId || '--';
   const bloodGroup = profile?.bloodGroup || 'غير محدد';
   const country = profile?.country || 'Egypt';
   const followUpStatus = profile?.status || 'Active';
@@ -229,105 +259,36 @@ export function UnifiedPortalApp({
         }
       : null);
 
-  // Active Plan details
-  const activePlanTitle = profile?.planName || t.packagesTab.activePlanDefaultName;
-  const activePlanDesc = profile?.planName
-    ? (isEn
-        ? 'Active verified clinical care plan under NutriShift medical team oversight.'
-        : 'خطة رعاية إكلينيكية مفعلة ومعتمدة تحت إشراف أطباء واستشاريي عيادة نيوتري شيفت.')
-    : t.packagesTab.activePlanDefaultDesc;
+  const userTier = (sessionUser?.role === 'patient' && profile?.planName
+    ? profile.planName.toLowerCase().includes('vip') ? 'vip'
+    : profile.planName.toLowerCase().includes('intensive') ? 'intensive'
+    : profile.planName.toLowerCase().includes('elite') ? 'elite'
+    : 'starter'
+    : 'free') as PlanTier;
+  const userExpiresAt = profile?.planDate || null;
+  const subscriptionTelemetry = useMemo(() => {
+    return calculateSubscriptionTelemetry({
+      tier: userTier,
+      expiresAt: userExpiresAt,
+      startDate: profile?.planDate || null,
+    });
+  }, [userTier, userExpiresAt, profile?.planDate]);
 
   // Filtered files
   const filteredFiles = patientFiles.filter((f) => f.category === filesFilter);
 
-  // Packages data
-  const packagesList = [
-    {
-      id: 'pkg1',
-      title: t.packagesTab.starterName,
-      badge: t.packagesTab.starterBadge,
-      sub: t.packagesTab.starterSub,
-      prices: {
-        SAR: '185 ر.س',
-        EGP: '1,500 ج.م',
-        AED: '180 د.إ',
-        USD: '$49',
-      },
-      popular: false,
-      features: [
-        t.packagesTab.starterFeature1,
-        t.packagesTab.starterFeature2,
-        t.packagesTab.starterFeature3,
-        t.packagesTab.starterFeature4,
-      ],
-      waText: t.packagesTab.starterWaText,
-    },
-    {
-      id: 'pkg2',
-      title: t.packagesTab.vipName,
-      badge: t.packagesTab.vipBadge,
-      sub: t.packagesTab.vipSub,
-      prices: {
-        SAR: '375 ر.س',
-        EGP: '2,950 ج.م',
-        AED: '365 د.إ',
-        USD: '$99',
-      },
-      popular: true,
-      features: [
-        t.packagesTab.vipFeature1,
-        t.packagesTab.vipFeature2,
-        t.packagesTab.vipFeature3,
-        t.packagesTab.vipFeature4,
-        t.packagesTab.vipFeature5,
-        t.packagesTab.vipFeature6,
-      ],
-      waText: t.packagesTab.vipWaText,
-    },
-    {
-      id: 'pkg3',
-      title: t.packagesTab.intensiveName,
-      badge: t.packagesTab.intensiveBadge,
-      sub: t.packagesTab.intensiveSub,
-      prices: {
-        SAR: '560 ر.س',
-        EGP: '4,500 ج.م',
-        AED: '550 د.إ',
-        USD: '$149',
-      },
-      popular: false,
-      features: [
-        t.packagesTab.intensiveFeature1,
-        t.packagesTab.intensiveFeature2,
-        t.packagesTab.intensiveFeature3,
-        t.packagesTab.intensiveFeature4,
-        t.packagesTab.intensiveFeature5,
-      ],
-      waText: t.packagesTab.intensiveWaText,
-    },
-    {
-      id: 'pkg4',
-      title: t.packagesTab.eliteName,
-      badge: t.packagesTab.eliteBadge,
-      sub: t.packagesTab.eliteSub,
-      prices: {
-        SAR: '1,500 ر.س',
-        EGP: '12,000 ج.م',
-        AED: '1,460 د.إ',
-        USD: '$399',
-      },
-      popular: false,
-      features: [
-        t.packagesTab.eliteFeature1,
-        t.packagesTab.eliteFeature2,
-        t.packagesTab.eliteFeature3,
-        t.packagesTab.eliteFeature4,
-      ],
-      waText: t.packagesTab.eliteWaText,
-    },
-  ];
-
   const storeProducts = initialStoreProducts || [];
+  const featuredStoreProduct = storeProducts[0] || null;
+  const featuredStorePrice = featuredStoreProduct
+    ? featuredStoreProduct.prices?.[activeCurrency] ||
+      featuredStoreProduct.prices?.SAR ||
+      featuredStoreProduct.prices?.EGP ||
+      Object.values(featuredStoreProduct.prices || {})[0] ||
+      null
+    : null;
+  const ghostTopicsUrl = buildGhostCmsUrl('topics');
+  const ghostArticlesUrl = buildGhostCmsUrl('articles');
+  const ghostFreeGuidesUrl = buildGhostCmsUrl('freeGuides');
 
   return (
     <>
@@ -343,7 +304,13 @@ export function UnifiedPortalApp({
           setAuthModalTab(tab);
           setAuthModalOpen(true);
         }}
-        onOpenMeasurementModal={() => setMeasurementModalOpen(true)}
+        onOpenMeasurementModal={() => {
+          if (isCustomerUser) {
+            setIsApplyPatientOpen(true);
+          } else {
+            setMeasurementModalOpen(true);
+          }
+        }}
         onSignOut={handleSignOut}
       />
 
@@ -550,9 +517,18 @@ export function UnifiedPortalApp({
                    TAB 1: HUB (Dashboard Overview)
                    ------------------------------------------------------------- */}
               <section id="tab-hub" className={`gh-portal-tab-content ${activeTab === 'hub' ? 'active' : ''}`}>
-                
-                {/* Hero Card */}
-                <div className="gh-portal-hero-card">
+                {isCustomerUser ? (
+                  <CustomerHubSection
+                    userName={sessionUser?.name || patientDisplayName || (isEn ? 'Valued Customer' : 'عزيزنا المشترك')}
+                    customerId={resolvedCustomerId}
+                    onOpenApplyDialog={() => setIsApplyPatientOpen(true)}
+                    onNavigateTab={handleTabChange}
+                    currentLang={currentLang as 'ar' | 'en'}
+                  />
+                ) : (
+                  <>
+                    {/* Hero Card */}
+                    <div className="gh-portal-hero-card">
                   <div className="hero-text-side">
                     <div className="hero-badge">
                       <span className="pulse-dot" />
@@ -718,6 +694,7 @@ export function UnifiedPortalApp({
                   </div>
 
                   {/* Card 2: Topics */}
+                  {/* Card 2: Ghost CMS Medical Encyclopedia */}
                   <div className="gh-card-box">
                     <div className="box-header">
                       <span className="box-icon">📖</span>
@@ -725,35 +702,45 @@ export function UnifiedPortalApp({
                       <span className="box-tag" data-ns-i18n="badge_new">{t.hubTab.badgeNew}</span>
                     </div>
                     <div className="box-body">
-                      <h4 className="subhead-title" data-ns-i18n="article_insulin_title">{t.hubTab.articleFeaturedTitle}</h4>
-                      <p className="subhead-desc" data-ns-i18n="article_insulin_desc">
-                        {t.hubTab.articleFeaturedDesc}
+                      <h4 className="subhead-title">{t.topicsTab.title}</h4>
+                      <p className="subhead-desc">
+                        {t.topicsTab.ghostHubDesc}
                       </p>
                     </div>
                     <div className="box-footer">
-                      <button
-                        type="button"
-                        onClick={() => handleTabChange('topics')}
+                      <a
+                        href={ghostTopicsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
                         className="box-link-btn"
-                        data-ns-i18n="btn_read_article_more"
+                        style={{ textDecoration: 'none' }}
                       >
-                        {t.hubTab.btnReadArticleMore}
-                      </button>
+                        {t.topicsTab.ghostTopicsCta}
+                      </a>
                     </div>
                   </div>
 
-                  {/* Card 3: Suggested Guides */}
+                  {/* Card 3: Suggested Guides (ERPNext Dynamic) */}
                   <div className="gh-card-box highlight-box">
                     <div className="box-header">
                       <span className="box-icon">⭐</span>
                       <h3 className="box-title" data-ns-i18n="card_suggested_guides">{t.hubTab.cardSuggestedGuides}</h3>
                     </div>
                     <div className="box-body">
-                      <h4 className="subhead-title" data-ns-i18n="guide_49secrets_title">{t.hubTab.guideFeaturedTitle}</h4>
-                      <div className="price-pill">{t.hubTab.guideFeaturedPrice}</div>
-                      <p className="subhead-desc" data-ns-i18n="guide_49secrets_desc">
-                        {t.hubTab.guideFeaturedDesc}
-                      </p>
+                      {featuredStoreProduct ? (
+                        <>
+                          <h4 className="subhead-title">{featuredStoreProduct.title}</h4>
+                          {featuredStorePrice && (
+                            <div className="price-pill">{featuredStorePrice.current}</div>
+                          )}
+                          <p className="subhead-desc">{featuredStoreProduct.sub}</p>
+                        </>
+                      ) : (
+                        <>
+                          <h4 className="subhead-title">{t.productsTab.title}</h4>
+                          <p className="subhead-desc">{t.productsTab.desc}</p>
+                        </>
+                      )}
                     </div>
                     <div className="box-footer">
                       <button
@@ -769,38 +756,71 @@ export function UnifiedPortalApp({
 
                 </div>
 
-                {/* Video Banner */}
+                {/* Medical Hub Banner (Links to Ghost CMS) */}
                 <div className="gh-portal-video-banner">
-                  <div className="video-preview-thumbnail" onClick={() => handleTabChange('topics')}>
-                    <div className="play-button-circle">▶</div>
-                  </div>
+                  <a
+                    href={ghostArticlesUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="video-preview-thumbnail"
+                    aria-label={t.topicsTab.ghostArticlesCta}
+                  >
+                    <div className="play-button-circle">↗</div>
+                  </a>
                   <div className="video-info-content">
-                    <span className="video-badge" data-ns-i18n="badge_quick_tip_video">{t.hubTab.videoBadge}</span>
-                    <h3 className="video-title" data-ns-i18n="video_emotional_eating_title">
-                      {t.hubTab.videoTitle}
+                    <span className="video-badge">{t.topicsTab.ghostHubBadge}</span>
+                    <h3 className="video-title">
+                      {t.topicsTab.title}
                     </h3>
-                    <p className="video-desc" data-ns-i18n="video_emotional_eating_desc">
-                      {t.hubTab.videoDesc}
+                    <p className="video-desc">
+                      {t.topicsTab.ghostHubDesc}
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => handleTabChange('topics')}
+                    <a
+                      href={ghostTopicsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className="video-action-link"
-                      data-ns-i18n="btn_watch_more_videos"
-                      style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+                      style={{ textDecoration: 'none' }}
                     >
-                      {t.hubTab.btnWatchMoreVideos}
-                    </button>
+                      {t.topicsTab.ghostTopicsCta}
+                    </a>
                   </div>
                 </div>
+              </>
+            )}
 
-              </section>
+          </section>
 
               {/* -------------------------------------------------------------
                    TAB 2: PROFILE (Medical File & Clinical History)
                    ------------------------------------------------------------- */}
               <section id="tab-profile" className={`gh-portal-tab-content ${activeTab === 'profile' ? 'active' : ''}`}>
-                <div className="section-title-wrap" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                {isCustomerUser ? (
+                  <div className="gh-card-box highlight-box" style={{ padding: '36px 24px', textAlign: 'center', margin: '20px 0' }}>
+                    <div style={{ maxWidth: '600px', margin: '0 auto' }}>
+                      <div className="box-tag" style={{ display: 'inline-block', marginBottom: '12px', background: '#FEF3C7', color: '#92400E' }}>
+                        {isEn ? PORTAL_CUSTOMER_COPY_EN.profileGuidance.badge : PORTAL_CUSTOMER_COPY_AR.profileGuidance.badge}
+                      </div>
+                      <h3 style={{ fontSize: '22px', fontWeight: 900, marginBottom: '12px', color: 'var(--ns-forest)' }}>
+                        {isEn ? PORTAL_CUSTOMER_COPY_EN.profileGuidance.title : PORTAL_CUSTOMER_COPY_AR.profileGuidance.title}
+                      </h3>
+                      <p style={{ color: 'var(--ns-text-muted)', lineHeight: '1.7', marginBottom: '24px', fontSize: '15px' }}>
+                        {isEn ? PORTAL_CUSTOMER_COPY_EN.profileGuidance.desc : PORTAL_CUSTOMER_COPY_AR.profileGuidance.desc}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setIsApplyPatientOpen(true)}
+                        className="gh-btn-accent"
+                        data-testid="customer-profile-apply-btn"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+                      >
+                        <span>{isEn ? PORTAL_CUSTOMER_COPY_EN.profileGuidance.cta : PORTAL_CUSTOMER_COPY_AR.profileGuidance.cta}</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="section-title-wrap" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                   <div>
                     <h2 className="section-title" data-ns-i18n="profile_tab_title">{t.profileTab.title}</h2>
                     <p className="section-desc" data-ns-i18n="profile_tab_desc">
@@ -1089,8 +1109,10 @@ export function UnifiedPortalApp({
                     onBookNew={() => setBookingModalOpen(true)}
                   />
                 </div>
+              </>
+            )}
 
-              </section>
+          </section>
 
               {/* -------------------------------------------------------------
                    TAB 3: PACKAGES (Clinical Services & Subscriptions)
@@ -1103,244 +1125,147 @@ export function UnifiedPortalApp({
                   </p>
                 </div>
 
-                {/* Active Plan Banner */}
-                <div className="gh-active-plan-banner">
-                  <div className="plan-banner-info">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8.5px', flexWrap: 'wrap', marginBottom: '8.5px' }}>
-                      <span className="plan-status-pill" id="erp-plan-pill" style={{ background: 'rgb(241, 245, 249)', color: 'rgb(71, 85, 105)', border: '1px solid rgb(203, 213, 225)' }}>
-                        {activePlanTitle}
-                      </span>
-                      <span className="plan-file-pill" id="erp-plan-file-pill" style={{ fontSize: '12.5px', fontWeight: 700, color: '#475569', background: '#f1f5f9', padding: '4px 12px', borderRadius: '999px', border: '1px solid #e2e8f0' }}>
-                        الملف الطبي: <strong id="erp-plan-file-no">{erpCode}</strong>
-                      </span>
-                    </div>
-                    <h3 className="plan-name" id="erp-package-title">{activePlanTitle}</h3>
-                    <p className="plan-summary" id="erp-package-status">{activePlanDesc}</p>
-                  </div>
-                  <div className="plan-banner-actions">
-                    <a
-                      href={`https://wa.me/nutrishift?text=${t.contactTab.waContactMsg}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="gh-btn-accent"
-                      data-ns-i18n="btn_message_doctor"
-                      style={{ textDecoration: 'none' }}
-                    >
-                      {t.packagesTab.msgDoctor}
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const el = document.getElementById('packagesGridContainer');
-                        if (el) el.scrollIntoView({ behavior: 'smooth' });
-                      }}
-                      className="gh-btn-light"
-                      data-ns-i18n="btn_manage_upgrade"
-                    >
-                      {t.packagesTab.manageUpgrade}
-                    </button>
-                  </div>
+                {/* Sub-segmented Financial Tabs: Subscriptions vs Receipts */}
+                <div className="flex items-center gap-2 mb-6 border-b border-slate-200 pb-3">
+                  <button
+                    type="button"
+                    data-testid="tab-financial-subscriptions"
+                    onClick={() => setFinancialSubTab('subscriptions')}
+                    className={`px-4 py-2 rounded-xl text-sm font-bold transition-all ${
+                      financialSubTab === 'subscriptions'
+                        ? 'bg-teal-700 text-white shadow-xs'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
+                  >
+                    {t.packagesTab.subscriptionsTabTitle}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="tab-financial-receipts"
+                    onClick={() => setFinancialSubTab('receipts')}
+                    className={`px-4 py-2 rounded-xl text-sm font-bold transition-all ${
+                      financialSubTab === 'receipts'
+                        ? 'bg-teal-700 text-white shadow-xs'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
+                  >
+                    {t.packagesTab.receiptsTabTitle}
+                  </button>
                 </div>
 
-                {/* Invoices Card */}
-                <div className="gh-portal-table-card" style={{ marginBottom: '30px' }}>
-                  <div className="table-header-wrap" style={{ alignItems: 'flex-start' }}>
-                    <div>
-                      <h3 className="card-subtitle" data-ns-i18n="invoices_card_title" style={{ margin: '0 0 6px 0' }}>
-                        {t.packagesTab.invoicesTitle}
-                      </h3>
-                      <p style={{ color: 'var(--ns-text-muted)', fontSize: '13.5px', margin: 0 }} data-ns-i18n="invoices_card_desc">
-                        {t.packagesTab.invoicesDesc}
-                      </p>
-                    </div>
-                    <span className="enc-status-indicator" style={{ fontSize: '13px', fontWeight: 700, color: '#166534', background: '#DCFCE7', padding: '6px 14px', borderRadius: '999px', border: '1px solid #86EFAC', whiteSpace: 'nowrap' }}>
-                      {t.packagesTab.invoicesSyncBadge}
-                    </span>
-                  </div>
-
-                  <div id="erp-invoices-list" style={{ padding: '10px 0' }}>
-                    {invoices.length > 0 ? (
-                      <div className="table-scroll">
-                        <table className="gh-table">
-                          <thead>
-                            <tr>
-                              <th>رقم الفاتورة</th>
-                              <th>تاريخ الإصدار</th>
-                              <th>الخدمة / الباقة</th>
-                              <th>الإجمالي</th>
-                              <th>الحالة</th>
-                              <th>الإجراء</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {invoices.map((inv, idx) => (
-                              <tr key={idx}>
-                                <td><strong>{inv.id}</strong></td>
-                                <td>{formatDateDDMMYYYY(inv.date)}</td>
-                                <td>{inv.planName}</td>
-                                <td><strong>{inv.amount}</strong></td>
-                                <td>
-                                  <span style={{ background: '#DCFCE7', color: '#166534', padding: '2px 8px', borderRadius: '6px', fontSize: '12px', fontWeight: 800 }}>
-                                    {inv.status}
-                                  </span>
-                                </td>
-                                <td>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setSelectedInvoice(inv);
-                                      setReceiptModalOpen(true);
-                                    }}
-                                    className="gh-btn-accent-sm"
-                                  >
-                                    معاينة 📄
-                                  </button>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    ) : (
-                      <div className="ns-invoices-empty-card">
-                        <div className="ns-empty-icon">🧾</div>
-                        <h4 className="ns-empty-title">لا توجد فواتير أو اشتراكات مسجلة حالياً</h4>
-                        <p className="ns-empty-desc">
-                          عند اشتراكك في إحدى باقات الرعاية الإكلينيكية أو تجديد خطتك، ستظهر هنا جميع فواتيرك الضريبية وإيصالات السداد المعتمدة الصادرة باسمك فور اعتمادها من العيادة مع إمكانية طباعتها وحفظها.
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const el = document.getElementById('packagesGridContainer');
-                            if (el) el.scrollIntoView({ behavior: 'smooth' });
-                          }}
-                          className="gh-btn-accent-sm"
-                        >
-                          استعراض باقات الرعاية المتاحة ↓
-                        </button>
+                {financialSubTab === 'subscriptions' && (
+                  <div className="space-y-6">
+                    {/* Free Tier Info Banner if on free tier */}
+                    {subscriptionTelemetry.tier === 'free' && (
+                      <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                        <div className="flex items-center justify-between flex-wrap gap-2">
+                          <span className="px-3 py-1 rounded-full text-xs font-bold bg-slate-200 text-slate-700">
+                            {t.packagesTab.freeTierBadge}
+                          </span>
+                          <span className="text-xs text-slate-500 font-bold">
+                            {erpCode}
+                          </span>
+                        </div>
+                        <h3 className="text-base font-bold text-slate-900">{t.packagesTab.freeTierTitle}</h3>
+                        <p className="text-xs text-slate-600 leading-relaxed">{t.packagesTab.freeTierDesc}</p>
                       </div>
                     )}
+
+                    {/* Patient Subscription Telemetry Card — only for subscribed clinical patients (never free/customer accounts) */}
+                    {!isCustomerUser && subscriptionTelemetry.tier !== 'free' && (
+                      <PatientSubscriptionCard
+                        telemetry={subscriptionTelemetry}
+                        locale={currentLang === 'en' ? 'en' : 'ar'}
+                      />
+                    )}
+
+                    {/* Marketing Packages Decoupled Banner (SSOT: Nutrishift-Business-Website) */}
+                    <div id="packagesBannerContainer" className="mt-8 mb-4">
+                      <MarketingRedirectBanner locale={currentLang === 'en' ? 'en' : 'ar'} />
+                    </div>
                   </div>
-                </div>
+                )}
 
-                {/* Packages Section Header + Currency Selector */}
-                <div className="packages-section-header" style={{ marginTop: '35px', marginBottom: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '12px', borderTop: '1.5px dashed var(--ns-border)', paddingTop: '25px' }}>
-                  <div>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '4px 12px', borderRadius: '999px', background: 'rgba(197, 155, 72, 0.15)', color: '#92400E', fontWeight: 800, fontSize: '12.5px', marginBottom: '6px' }}>
-                      <span>🌟</span> <span>{t.packagesTab.availablePlansBadge}</span>
-                    </span>
-                    <h3 className="card-subtitle" style={{ margin: 0, color: 'var(--ns-forest)' }}>{t.packagesTab.availablePlansTitle}</h3>
-                    <p style={{ color: 'var(--ns-text-muted)', fontSize: '13.5px', margin: '4px 0 0 0' }}>
-                      {t.packagesTab.availablePlansDesc}
-                    </p>
-                  </div>
-
-                  <div className="ns-currency-selector-wrap" style={{ display: 'flex', alignItems: 'center', gap: '6px', background: '#f8fafc', padding: '4px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-                    <span style={{ fontSize: '12px', fontWeight: 700, color: '#64748b', padding: '0 8px' }}>
-                      {t.packagesTab.currencyLabel}
-                    </span>
-                    {(['EGP', 'SAR', 'AED', 'USD'] as const).map((curr) => (
-                      <button
-                        key={curr}
-                        type="button"
-                        className={`ns-cur-pill ${activeCurrency === curr ? 'active' : ''}`}
-                        onClick={() => setSelectedCurrency(curr)}
-                      >
-                        {curr === 'EGP' ? 'ج.م (EGP)' : curr === 'SAR' ? 'ر.س (SAR)' : curr === 'AED' ? 'د.إ (AED)' : '$ (USD)'}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Packages Grid (Exact Ghost Tiers Grid) */}
-                <div className="gh-tiers-grid" id="packagesGridContainer">
-                  {packagesList.map((pkg) => {
-                    const priceFormatted = pkg.prices[activeCurrency] || pkg.prices.SAR;
-                    const isPopular = pkg.popular;
-                    return (
-                      <div key={pkg.id} className={`tier-card ${isPopular ? 'featured-tier' : ''}`}>
-                        <div className="tier-header-wrap" style={{ marginBottom: '12px' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', marginBottom: '8px' }}>
-                            <span
-                              className="tier-badge-pill"
-                              style={{
-                                fontSize: '12px',
-                                fontWeight: 800,
-                                padding: '4px 10px',
-                                borderRadius: '999px',
-                                background: isPopular ? '#DCFCE7' : '#F1F5F9',
-                                color: isPopular ? '#15803D' : '#475569',
-                                border: `1px solid ${isPopular ? '#86EFAC' : '#E2E8F0'}`,
-                              }}
-                            >
-                              {pkg.badge}
-                            </span>
-                            {isPopular && (
-                              <span
-                                className="tier-popular-tag"
-                                style={{
-                                  fontSize: '11.5px',
-                                  fontWeight: 900,
-                                  background: 'linear-gradient(135deg, var(--ns-ochre), #92400e)',
-                                  color: '#fff',
-                                  padding: '4px 10px',
-                                  borderRadius: '999px',
-                                  boxShadow: '0 2px 8px rgba(197, 155, 72, 0.35)',
-                                }}
-                              >
-                                {t.packagesTab.popularTierTag}
-                              </span>
-                            )}
-                          </div>
-                          <h3 className="tier-name">{pkg.title}</h3>
-                          <p className="tier-sub">{pkg.sub}</p>
-                        </div>
-
-                        <div className="tier-price-box">
-                          <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
-                            <span className="tier-price">{priceFormatted}</span>
-                            <span style={{ fontSize: '13.5px', color: '#64748b', fontWeight: 700 }}>{t.packagesTab.tierMonthlySuffix}</span>
-                          </div>
-                          <div style={{ fontSize: '12px', color: '#15803d', fontWeight: 800, marginTop: '4px' }}>
-                            {t.packagesTab.tierIncludesCare}
-                          </div>
-                        </div>
-
-                        <ul className="tier-features">
-                          {pkg.features.map((feat, fidx) => (
-                            <li key={fidx}>
-                              <span className="check-icon">✓</span>
-                              <span>{feat}</span>
-                            </li>
-                          ))}
-                        </ul>
-
-                        <div className="tier-actions" style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: '7.5px' }}>
-                          <a
-                            href={`https://wa.me/nutrishift?text=${encodeURIComponent(pkg.waText)}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="gh-btn-accent text-center"
-                            style={{
-                              justifyContent: 'center',
-                              width: '100%',
-                              border: 'none',
-                              cursor: 'pointer',
-                              fontSize: '14.5px',
-                              padding: '10.5px 14px',
-                              borderRadius: '12px',
-                              fontWeight: 800,
-                              textDecoration: 'none',
-                              boxShadow: isPopular ? '0 4px 14px rgba(28, 59, 43, 0.28)' : 'none',
-                            }}
-                          >
-                            <span>💬</span> <span>{t.packagesTab.btnSelectAndSubscribe}</span>
-                          </a>
-                        </div>
+                {financialSubTab === 'receipts' && (
+                  <div className="gh-portal-table-card" style={{ marginBottom: '30px' }}>
+                    <div className="table-header-wrap" style={{ alignItems: 'flex-start' }}>
+                      <div>
+                        <h3 className="card-subtitle" data-ns-i18n="invoices_card_title" style={{ margin: '0 0 6px 0' }}>
+                          {t.packagesTab.invoicesTitle}
+                        </h3>
+                        <p style={{ color: 'var(--ns-text-muted)', fontSize: '13.5px', margin: 0 }} data-ns-i18n="invoices_card_desc">
+                          {t.packagesTab.invoicesDesc}
+                        </p>
                       </div>
-                    );
-                  })}
-                </div>
+                      <span className="enc-status-indicator" style={{ fontSize: '13px', fontWeight: 700, color: '#166534', background: '#DCFCE7', padding: '6px 14px', borderRadius: '999px', border: '1px solid #86EFAC', whiteSpace: 'nowrap' }}>
+                        {t.packagesTab.invoicesSyncBadge}
+                      </span>
+                    </div>
+
+                    <div id="erp-invoices-list" style={{ padding: '10px 0' }}>
+                      {invoices.length > 0 ? (
+                        <div className="table-scroll">
+                          <table className="gh-table">
+                            <thead>
+                              <tr>
+                                <th>رقم الفاتورة</th>
+                                <th>تاريخ الإصدار</th>
+                                <th>الخدمة / الباقة</th>
+                                <th>الإجمالي</th>
+                                <th>الحالة</th>
+                                <th>الإجراء</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {invoices.map((inv, idx) => (
+                                <tr key={idx}>
+                                  <td><strong>{inv.id}</strong></td>
+                                  <td>{formatDateDDMMYYYY(inv.date)}</td>
+                                  <td>{inv.planName}</td>
+                                  <td><strong>{inv.amount}</strong></td>
+                                  <td>
+                                    <span style={{ background: '#DCFCE7', color: '#166534', padding: '2px 8px', borderRadius: '6px', fontSize: '12px', fontWeight: 800 }}>
+                                      {inv.status}
+                                    </span>
+                                  </td>
+                                  <td>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedInvoice(inv);
+                                        setReceiptModalOpen(true);
+                                      }}
+                                      className="gh-btn-accent-sm"
+                                    >
+                                      معاينة 📄
+                                    </button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      ) : (
+                        <div className="ns-invoices-empty-card">
+                          <div className="ns-empty-icon">🧾</div>
+                          <h4 className="ns-empty-title">لا توجد فواتير أو اشتراكات مسجلة حالياً</h4>
+                          <p className="ns-empty-desc">
+                            عند اشتراكك في إحدى باقات الرعاية الإكلينيكية أو تجديد خطتك، ستظهر هنا جميع فواتيرك الضريبية وإيصالات السداد المعتمدة الصادرة باسمك فور اعتمادها من العيادة مع إمكانية طباعتها وحفظها.
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFinancialSubTab('subscriptions');
+                            }}
+                            className="gh-btn-accent-sm"
+                          >
+                            استعراض باقات الرعاية المتاحة ↓
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
 
               </section>
 
@@ -1376,6 +1301,7 @@ export function UnifiedPortalApp({
                           </div>
                           {item.coverImageUrl && (
                             <div style={{ marginBottom: '10px', borderRadius: '8px', overflow: 'hidden', maxHeight: '140px' }}>
+                              {/* eslint-disable-next-line @next/next/no-img-element -- Dynamic ERPNext/external product cover URL */}
                               <img src={item.coverImageUrl} alt={item.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                             </div>
                           )}
@@ -1438,170 +1364,110 @@ export function UnifiedPortalApp({
                   )}
                 </div>
 
-                {/* Store Catalog */}
-                <div className="store-catalog-section">
-                  <h3 className="card-subtitle" data-ns-i18n="store_catalog_title">🛒 أدلة إكلينيكية مقترحة لرحلتك</h3>
-                  <div className="store-items-grid" id="productsGridContainer">
-                    {storeProducts.map((prod) => {
-                      const curPrices = (prod.prices && prod.prices[activeCurrency])
-                        || (prod.prices && prod.prices.SAR)
-                        || (prod.prices && prod.prices.EGP)
-                        || (prod.prices && Object.values(prod.prices)[0]);
+                {/* Store Catalog (100% ERPNext Dynamic) */}
+                <div className="store-catalog-section" data-testid="erpnext-store-catalog">
+                  <h3 className="card-subtitle" data-ns-i18n="store_catalog_title">
+                    {isEn ? '🛒 Suggested Clinical Guides for Your Journey' : '🛒 أدلة إكلينيكية مقترحة لرحلتك'}
+                  </h3>
+                  {storeProducts.length > 0 ? (
+                    <div className="store-items-grid" id="productsGridContainer">
+                      {storeProducts.map((prod) => {
+                        const curPrices = (prod.prices && prod.prices[activeCurrency])
+                          || (prod.prices && prod.prices.SAR)
+                          || (prod.prices && prod.prices.EGP)
+                          || (prod.prices && Object.values(prod.prices)[0]);
 
-                      if (!curPrices) return null;
+                        if (!curPrices) return null;
 
-                      return (
-                        <div key={prod.id} className={`store-item-card ${prod.bestseller ? 'featured-guide' : ''}`}>
-                          <div className="store-tag-row">
-                            <div className="store-badge-group">
-                              <span className="store-type-badge">{prod.type}</span>
-                              {prod.bestseller && (
-                                <span className="store-bestseller-pill">{t.productsTab.bestsellerBadge}</span>
-                              )}
+                        return (
+                          <div key={prod.id} className={`store-item-card ${prod.bestseller ? 'featured-guide' : ''}`}>
+                            <div className="store-tag-row">
+                              <div className="store-badge-group">
+                                <span className="store-type-badge">{prod.type}</span>
+                                {prod.bestseller && (
+                                  <span className="store-bestseller-pill">{t.productsTab.bestsellerBadge}</span>
+                                )}
+                              </div>
+                              {curPrices.save ? <span className="store-sale-pill">{curPrices.save}</span> : null}
                             </div>
-                            {curPrices.save ? <span className="store-sale-pill">{curPrices.save}</span> : null}
+
+                            <h4 className="store-item-title">
+                              <a href={prod.officialUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', textDecoration: 'none' }}>
+                                {prod.title}
+                              </a>
+                            </h4>
+                            <p className="store-item-sub">{prod.sub}</p>
+
+                            {prod.highlights && prod.highlights.length > 0 && (
+                              <div className="store-highlights-box">
+                                <ul className="store-highlights-list">
+                                  {prod.highlights.map((h, hidx) => (
+                                    <li key={hidx}>
+                                      <span className="check-icon">✓</span>
+                                      <span>{h}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+
+                            <div className="store-price-container">
+                              <div className="store-price-current">{curPrices.current}</div>
+                              {curPrices.original && curPrices.original !== curPrices.current ? (
+                                <div className="store-price-original">{curPrices.original}</div>
+                              ) : null}
+                              {curPrices.save ? <span className="store-discount-save">{curPrices.save}</span> : null}
+                            </div>
+
+                            <div className="store-card-actions">
+                              <a href={prod.officialUrl} target="_blank" rel="noopener noreferrer" className="store-item-btn">
+                                <span>{t.productsTab.viewDetailsBtn}</span>
+                              </a>
+                              <a
+                                href={`https://wa.me/nutrishift?text=${encodeURIComponent(prod.waText)}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="store-item-wa-btn"
+                              >
+                                <span>{t.productsTab.chatOrderBtn}</span>
+                              </a>
+                            </div>
                           </div>
-
-                          <h4 className="store-item-title">
-                            <a href={prod.officialUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', textDecoration: 'none' }}>
-                              {prod.title}
-                            </a>
-                          </h4>
-                          <p className="store-item-sub">{prod.sub}</p>
-
-                          <div className="store-highlights-box">
-                            <ul className="store-highlights-list">
-                              {prod.highlights.map((h, hidx) => (
-                                <li key={hidx}>
-                                  <span className="check-icon">✓</span>
-                                  <span>{h}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-
-                          <div className="store-price-container">
-                            <div className="store-price-current">{curPrices.current}</div>
-                            {curPrices.original && curPrices.original !== curPrices.current ? (
-                              <div className="store-price-original">{curPrices.original}</div>
-                            ) : null}
-                            {curPrices.save ? <span className="store-discount-save">{curPrices.save}</span> : null}
-                          </div>
-
-                          <div className="store-card-actions">
-                            <a href={prod.officialUrl} target="_blank" rel="noopener noreferrer" className="store-item-btn">
-                              <span>{t.productsTab.viewDetailsBtn}</span>
-                            </a>
-                            <a
-                              href={`https://wa.me/nutrishift?text=${encodeURIComponent(prod.waText)}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="store-item-wa-btn"
-                            >
-                              <span>{t.productsTab.chatOrderBtn}</span>
-                            </a>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Upcoming Products Section */}
-                <div className="store-upcoming-section" style={{ marginTop: '35px' }}>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '18px', borderTop: '1.5px dashed var(--ns-border)', paddingTop: '25px' }}>
-                    <div>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '4px 12px', borderRadius: '999px', background: 'rgba(197, 155, 72, 0.15)', color: '#92400E', fontWeight: 800, fontSize: '12.5px', marginBottom: '6px' }}>
-                        <span>⏳</span> <span data-ns-i18n="store_upcoming_badge">{t.productsTab.upcomingBadge}</span>
-                      </span>
-                      <h3 className="card-subtitle" style={{ margin: 0, color: 'var(--ns-forest)' }} data-ns-i18n="store_upcoming_title">
-                        إصدارات وأدلة رقمية قادمة
-                      </h3>
+                        );
+                      })}
                     </div>
-                    <p style={{ color: 'var(--ns-text-muted)', fontSize: '13.5px', margin: 0, maxWidth: '480px', lineHeight: 1.6 }} data-ns-i18n="store_upcoming_desc">
-                      فريقنا الطبي يعمل باستمرار على إعداد وتدقيق أدلة علاجية وقوائم مبتكرة لدعم صحتك.
-                    </p>
-                  </div>
-
-                  <div className="store-items-grid" id="upcomingProductsGridContainer">
-                    <div className="upcoming-item-card">
-                      <div className="upcoming-top-row">
-                        <div className="upcoming-icon-box">🧬</div>
-                        <span className="upcoming-badge">قريباً ⏳</span>
-                      </div>
-                      <h4 className="upcoming-item-title">دليل مقاومة الإنسولين وتكيس المبايض الشامل</h4>
-                      <p className="upcoming-item-desc">بروتوكول علاجي متكامل لتنظيم الهرمونات وتنشيط الحرق ومحاربة تكيسات المبايض.</p>
-                      <div className="store-highlights-box" style={{ marginBottom: '15px' }}>
-                        <ul className="store-highlights-list">
-                          <li><span className="check-icon" style={{ color: 'var(--ns-ochre)' }}>✦</span> <span>خطة وجبات مخصصة لتثبيت مستويات السكر والإنسولين في الدم</span></li>
-                          <li><span className="check-icon" style={{ color: 'var(--ns-ochre)' }}>✦</span> <span>دليل المكملات الطبيعية والأعشاب المثبتة بالأبحاث الطبية</span></li>
-                          <li><span className="check-icon" style={{ color: 'var(--ns-ochre)' }}>✦</span> <span>استراتيجيات الصيام المتقطع الذكي المناسب لهرمونات المرأة</span></li>
-                        </ul>
-                      </div>
+                  ) : (
+                    <div
+                      id="productsGridContainer"
+                      data-testid="erpnext-store-empty"
+                      className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-8 text-center space-y-3"
+                    >
+                      <div className="text-3xl">📘</div>
+                      <h4 className="text-base font-bold text-slate-900">
+                        {isEn ? 'No additional store products available right now' : 'لا توجد أدلة إضافية متاحة حالياً في المتجر'}
+                      </h4>
+                      <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
+                        {isEn
+                          ? 'Products sync directly from ERPNext. You can also explore free clinical guides on our editorial hub.'
+                          : 'يتم عرض الأدلة والمنتجات مباشرة من نظام العيادة (ERPNext). يمكنك أيضاً تصفح الأدلة المجانية عبر الموسوعة الطبية.'}
+                      </p>
                       <a
-                        href="https://nutri-shift.com/eg/contact?reason=التسجيل_لمنتج_رقمي&product=دليل_مقاومة_الإنسولين_وتكيس_المبايض"
+                        href={ghostFreeGuidesUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="upcoming-notify-btn"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#1C3B2B] hover:bg-[#142c1f] !text-white text-xs font-bold transition-colors"
+                        style={{ color: '#FFFFFF', textDecoration: 'none' }}
                       >
-                        {t.productsTab.notifyBtn}
+                        <span>{t.topicsTab.ghostGuidesCta}</span>
                       </a>
                     </div>
-
-                    <div className="upcoming-item-card">
-                      <div className="upcoming-top-row">
-                        <div className="upcoming-icon-box">🥗</div>
-                        <span className="upcoming-badge">قريباً ⏳</span>
-                      </div>
-                      <h4 className="upcoming-item-title">موسوعة 100 وجبة صحية سريعة ولذيذة</h4>
-                      <p className="upcoming-item-desc">وصفات شهية بمكونات متوفرة وسعرات محسوبة بدقة بدون تعقيد أو تكلفة إضافية.</p>
-                      <div className="store-highlights-box" style={{ marginBottom: '15px' }}>
-                        <ul className="store-highlights-list">
-                          <li><span className="check-icon" style={{ color: 'var(--ns-ochre)' }}>✦</span> <span>100 وصفة سهلة التحضير في أقل من 20 دقيقة بمكونات منزلية</span></li>
-                          <li><span className="check-icon" style={{ color: 'var(--ns-ochre)' }}>✦</span> <span>جدول السعرات والماكروز (بروتين، كارب، دهون) لكل وجبة</span></li>
-                          <li><span className="check-icon" style={{ color: 'var(--ns-ochre)' }}>✦</span> <span>قسم مخصص للحلويات الصحية وبدائل الشوكولاتة بدون سكر</span></li>
-                        </ul>
-                      </div>
-                      <a
-                        href="https://nutri-shift.com/eg/contact?reason=التسجيل_لمنتج_رقمي&product=موسوعة_100_وجبة_صحية"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="upcoming-notify-btn"
-                      >
-                        {t.productsTab.notifyBtn}
-                      </a>
-                    </div>
-
-                    <div className="upcoming-item-card">
-                      <div className="upcoming-top-row">
-                        <div className="upcoming-icon-box">📋</div>
-                        <span className="upcoming-badge">قريباً ⏳</span>
-                      </div>
-                      <h4 className="upcoming-item-title">مفكرة تتبع العادات والمقاسات اليومية</h4>
-                      <p className="upcoming-item-desc">دفتر عملي تفاعلي لتوثيق قياساتك الأسبوعية والتزامك بعادات الحرق الذكية.</p>
-                      <div className="store-highlights-box" style={{ marginBottom: '15px' }}>
-                        <ul className="store-highlights-list">
-                          <li><span className="check-icon" style={{ color: 'var(--ns-ochre)' }}>✦</span> <span>جداول تفصيلية لتوثيق مقاسات الخصر والبطن والأرداف أسبوعياً</span></li>
-                          <li><span className="check-icon" style={{ color: 'var(--ns-ochre)' }}>✦</span> <span>متتبع شرب الماء، النوم الجيد، والنشاط الحركي اليومي</span></li>
-                          <li><span className="check-icon" style={{ color: 'var(--ns-ochre)' }}>✦</span> <span>نظام نقاط التحفيز النفسي لمنع الانتكاس والحفاظ على الشغف</span></li>
-                        </ul>
-                      </div>
-                      <a
-                        href="https://nutri-shift.com/eg/contact?reason=التسجيل_لمنتج_رقمي&product=مفكرة_تتبع_العادات_والمقاسات"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="upcoming-notify-btn"
-                      >
-                        {t.productsTab.notifyBtn}
-                      </a>
-                    </div>
-                  </div>
+                  )}
                 </div>
 
               </section>
 
               {/* -------------------------------------------------------------
-                   TAB 5: TOPICS & ARTICLES
+                   TAB 5: TOPICS & ARTICLES (Direct Link to Ghost CMS Hub)
                    ------------------------------------------------------------- */}
               <section id="tab-topics" className={`gh-portal-tab-content ${activeTab === 'topics' ? 'active' : ''}`}>
                 <div className="section-title-wrap">
@@ -1611,32 +1477,60 @@ export function UnifiedPortalApp({
                   </p>
                 </div>
 
-                <div className="gh-dynamic-articles-wrap">
-                  <h3 className="card-subtitle" data-ns-i18n="latest_articles_title">
-                    {t.topicsTab.articlesTitle}
-                  </h3>
-                  <div className="gh-portal-posts-grid">
-                    {t.topicsTab.articles.slice(0, 3).map((article, aIdx) => (
-                      <article key={article.id || aIdx} className="gh-portal-post-card">
-                        <div className="post-card-content">
-                          <div className="post-card-meta">
-                            <span className="post-primary-tag">{article.tag}</span>
-                            <span className="post-reading-time">{article.readTime}</span>
-                          </div>
-                          <h4 className="post-card-title">
-                            <a href={`/api/auth/ghost-sso?redirect=${encodeURIComponent(article.slug)}`}>
-                              {article.title}
-                            </a>
-                          </h4>
-                          <p className="post-card-excerpt">
-                            {article.excerpt}
-                          </p>
-                          <a href={`/api/auth/ghost-sso?redirect=${encodeURIComponent(article.slug)}`} className="post-read-more" data-ns-i18n="read_article_link">
-                            {t.topicsTab.readMoreBtn}
-                          </a>
-                        </div>
-                      </article>
-                    ))}
+                <div
+                  data-testid="ghost-cms-topics-hub"
+                  className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#1C3B2B] via-[#163023] to-[#0D1F16] p-6 sm:p-10 shadow-xl border border-emerald-800/40"
+                >
+                  <div className="relative z-10 max-w-3xl space-y-5">
+                    <div className="inline-flex items-center gap-2 bg-[#C59B48]/20 border border-[#C59B48]/40 px-3.5 py-1 rounded-full text-xs font-bold text-[#E5C378]">
+                      <span>{t.topicsTab.ghostHubBadge}</span>
+                    </div>
+
+                    <h3
+                      className="text-2xl sm:text-3xl font-black !text-white leading-snug"
+                      style={{ color: '#FFFFFF' }}
+                    >
+                      {t.topicsTab.articlesTitle}
+                    </h3>
+
+                    <p className="text-sm sm:text-base text-emerald-50/90 leading-relaxed max-w-2xl">
+                      {t.topicsTab.ghostHubDesc}
+                    </p>
+
+                    <div className="flex flex-wrap items-center gap-3 pt-2">
+                      <a
+                        href={ghostTopicsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-testid="ghost-cms-topics-link"
+                        className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-gradient-to-r from-[#C59B48] to-[#b3883b] hover:from-[#d4a852] hover:to-[#c59b48] text-slate-950 font-black text-sm shadow-lg transition-all"
+                        style={{ textDecoration: 'none' }}
+                      >
+                        <span>{t.topicsTab.ghostTopicsCta}</span>
+                      </a>
+
+                      <a
+                        href={ghostArticlesUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-testid="ghost-cms-articles-link"
+                        className="inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/25 !text-white font-bold text-sm transition-all"
+                        style={{ color: '#FFFFFF', textDecoration: 'none' }}
+                      >
+                        <span>{t.topicsTab.ghostArticlesCta}</span>
+                      </a>
+
+                      <a
+                        href={ghostFreeGuidesUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-testid="ghost-cms-guides-link"
+                        className="inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-[#C59B48]/40 text-[#E5C378] font-bold text-sm transition-all"
+                        style={{ textDecoration: 'none' }}
+                      >
+                        <span>{t.topicsTab.ghostGuidesCta}</span>
+                      </a>
+                    </div>
                   </div>
                 </div>
 
@@ -1782,6 +1676,18 @@ export function UnifiedPortalApp({
         isOpen={uploadDocModalOpen}
         onClose={() => setUploadDocModalOpen(false)}
         onSuccess={() => {
+          window.location.reload();
+        }}
+      />
+
+      <ApplyAsPatientDialog
+        isOpen={isApplyPatientOpen}
+        onClose={() => setIsApplyPatientOpen(false)}
+        customerId={resolvedCustomerId || 'PENDING_CUSTOMER'}
+        defaultName={sessionUser?.name || ''}
+        defaultEmail={sessionUser?.email || ''}
+        onSuccess={() => {
+          setIsApplyPatientOpen(false);
           window.location.reload();
         }}
       />
