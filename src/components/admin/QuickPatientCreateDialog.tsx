@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useTransition } from 'react';
+import React, { useState, useEffect, useMemo, useTransition } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import PhoneInput from 'react-phone-input-2';
 import 'react-phone-input-2/lib/style.css';
@@ -17,7 +17,6 @@ import {
   Calendar,
   Sparkles,
   Globe,
-  Briefcase,
   Layers,
   CreditCard,
 } from 'lucide-react';
@@ -178,61 +177,51 @@ export function QuickPatientCreateDialog({
 
   const [error, setError] = useState<string | null>(null);
 
-  // Dynamic Location Lists
-  const [countriesList, setCountriesList] = useState<LocationOption[]>([]);
-  const [statesList, setStatesList] = useState<LocationOption[]>([]);
-  const [citiesList, setCitiesList] = useState<LocationOption[]>([]);
+  // Dynamic Location Lists (derived directly without cascading effects)
+  const countriesList = useMemo<LocationOption[]>(() => getCountries(false), []);
+  const statesList = useMemo<LocationOption[]>(
+    () => (countryCode ? getStates(countryCode, false) : []),
+    [countryCode]
+  );
+  const citiesList = useMemo<LocationOption[]>(
+    () => (countryCode && stateCode ? getCities(countryCode, stateCode, false) : []),
+    [countryCode, stateCode]
+  );
 
   // Dynamic Insurance Plans
-  const [availablePlans, setAvailablePlans] = useState<InsurancePlanDefinition[]>([]);
+  const availablePlans = useMemo<InsurancePlanDefinition[]>(
+    () => (insuranceCompany ? getPlansForPayor(insuranceCompany) : []),
+    [insuranceCompany]
+  );
 
-  // Initialize Countries on mount
-  useEffect(() => {
-    const list = getCountries(false);
-    setCountriesList(list);
-  }, []);
-
-  // Update States when Country changes
-  useEffect(() => {
-    if (countryCode) {
-      const states = getStates(countryCode, false);
-      setStatesList(states);
-      // Auto-select Cairo for Egypt if none selected
-      if (countryCode.toUpperCase() === 'EG') {
-        const cairoState = states.find((s) => s.label.includes('القاهرة')) || states[0];
-        if (cairoState && !governorate) {
-          setStateCode(cairoState.value);
-          setGovernorate(cairoState.label);
-        }
+  // Sync default Cairo state when country switches to EG and governorate is empty
+  const [prevCountryForCairo, setPrevCountryForCairo] = useState(countryCode);
+  if (prevCountryForCairo !== countryCode) {
+    setPrevCountryForCairo(countryCode);
+    if (countryCode.toUpperCase() === 'EG' && !governorate) {
+      const cairoState =
+        statesList.find((s) => s.label.includes('القاهرة')) || statesList[0];
+      if (cairoState) {
+        setStateCode(cairoState.value);
+        setGovernorate(cairoState.label);
       }
-    } else {
-      setStatesList([]);
     }
-  }, [countryCode]);
+  }
 
-  // Update Cities when State changes
-  useEffect(() => {
-    if (countryCode && stateCode) {
-      const cities = getCities(countryCode, stateCode, false);
-      setCitiesList(cities);
-    } else {
-      setCitiesList([]);
-    }
-  }, [countryCode, stateCode]);
-
-  // Update Insurance Plans when Insurance Company changes
-  useEffect(() => {
-    if (insuranceCompany) {
-      const plans = getPlansForPayor(insuranceCompany);
-      setAvailablePlans(plans);
-    } else {
-      setAvailablePlans([]);
+  // Clear selected insurance plan when insurance company is cleared
+  const [prevInsuranceCompany, setPrevInsuranceCompany] = useState(insuranceCompany);
+  if (prevInsuranceCompany !== insuranceCompany) {
+    setPrevInsuranceCompany(insuranceCompany);
+    if (!insuranceCompany && insurancePlan) {
       setInsurancePlan('');
     }
-  }, [insuranceCompany]);
+  }
 
-  // Reset form and detect GeoIP on open
-  useEffect(() => {
+  // Reset form when dialog opens
+  const openResetKey = `${open ? '1' : '0'}:${prefillName ?? ''}:${initialMode ?? ''}`;
+  const [prevOpenResetKey, setPrevOpenResetKey] = useState(openResetKey);
+  if (prevOpenResetKey !== openResetKey) {
+    setPrevOpenResetKey(openResetKey);
     if (open) {
       setPatientName(prefillName || '');
       setPhone('');
@@ -258,29 +247,39 @@ export function QuickPatientCreateDialog({
       setIsFullMode(isFull);
       setIsLocationOpen(isFull);
       setIsInsuranceOpen(isFull);
-
-      // GeoIP Detection
-      fetch('/api/geo-info')
-        .then((res) => res.json())
-        .then((data) => {
-          if (data && data.country) {
-            const detectedCode = data.country.toUpperCase();
-            setCountryCode(detectedCode);
-            setPhoneCountry(detectedCode.toLowerCase());
-            const countryObj = getCountries(false).find((c) => c.value === detectedCode);
-            if (countryObj) {
-              setCountryName(countryObj.label);
-            }
-          }
-        })
-        .catch(() => {
-          // Default Egypt fallback
-          setCountryCode('EG');
-          setPhoneCountry('eg');
-          setCountryName('مصر');
-        });
     }
-  }, [open, prefillName, initialMode]);
+  }
+
+  // Detect GeoIP asynchronously when dialog opens
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+
+    fetch('/api/geo-info')
+      .then((res) => res.json())
+      .then((data) => {
+        if (cancelled) return;
+        if (data && data.country) {
+          const detectedCode = data.country.toUpperCase();
+          setCountryCode(detectedCode);
+          setPhoneCountry(detectedCode.toLowerCase());
+          const countryObj = getCountries(false).find((c) => c.value === detectedCode);
+          if (countryObj) {
+            setCountryName(countryObj.label);
+          }
+        }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setCountryCode('EG');
+        setPhoneCountry('eg');
+        setCountryName('مصر');
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
 
   // Bidirectional Age & DOB sync
   const handleAgeChange = (val: string) => {
@@ -527,9 +526,10 @@ export function QuickPatientCreateDialog({
                       enableSearch
                       searchPlaceholder="Search country / ابحث عن الدولة..."
                       searchNotFound="No country found / لم يتم العثور"
-                      onChange={(value, countryData: any) => {
-                        const dial = countryData?.dialCode || '';
-                        const iso2 = (countryData?.countryCode || phoneCountry).toLowerCase();
+                      onChange={(value, countryData) => {
+                        const meta = countryData as { dialCode?: string; countryCode?: string } | null;
+                        const dial = meta?.dialCode || '';
+                        const iso2 = (meta?.countryCode || phoneCountry).toLowerCase();
                         setPhoneCountry(iso2);
                         setCountryCode(iso2.toUpperCase());
                         const cleaned = cleanPhoneNumber(value, dial, iso2);

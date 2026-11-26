@@ -34,3 +34,5 @@ export const PublicBookingInputSchema = z.object({
   slotStartTime: z.string().regex(/^\d{2}:\d{2}$/, 'وقت غير صحيح'),
   notes: z.string().max(500, 'الملاحظات يجب ألا تتجاوز 500 حرف').optional(),
 });
+
+export type PublicBookingFormData = z.input<typeof PublicBookingInputSchema>;

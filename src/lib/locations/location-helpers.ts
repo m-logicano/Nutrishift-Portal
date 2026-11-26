@@ -77,6 +77,16 @@ export function getCountries(isEn = false): LocationOption[] {
 }
 
 /**
+ * Returns the canonical English country name (ERPNext Country Link compatible) for an ISO2 country code.
+ */
+export function getCountryEnglishName(countryCode: string): string {
+  if (!countryCode) return 'Egypt';
+  const normalized = countryCode.trim().toUpperCase();
+  const match = Country.getCountryByCode(normalized);
+  return match?.name || normalized;
+}
+
+/**
  * Returns states/governorates for a given country code
  */
 export function getStates(countryCode: string, isEn = false): LocationOption[] {

@@ -3,6 +3,7 @@ import {
   PublicBookingInputSchema,
   normalizeEgyptianPhone,
 } from '../../../src/modules/appointments/domain/public-booking.validator';
+import { publicBookAppointmentAction } from '../../../src/actions/public-booking';
 
 describe('US2: Public Booking Input Validation & Normalization', () => {
   describe('PublicBookingInputSchema', () => {
@@ -101,6 +102,45 @@ describe('US2: Public Booking Input Validation & Normalization', () => {
 
     it('prepends leading 0 when missing', () => {
       expect(normalizeEgyptianPhone('1512345678')).toBe('01512345678');
+    });
+  });
+
+  describe('publicBookAppointmentAction Validation Sanitization', () => {
+    it('returns clean Arabic message without raw JSON when phone format is invalid', async () => {
+      const res = await publicBookAppointmentAction({
+        patientName: 'سارة أحمد',
+        phone: '01312345678', // Invalid carrier prefix
+        practitionerId: 'dr-mahmoud-mostafa',
+        catalogItemId: 'srv-consultation',
+        appointmentDate: '2026-11-20',
+        slotStartTime: '10:00',
+      });
+
+      expect(res.success).toBe(false);
+      if (!res.success) {
+        expect(res.error).toBe('رقم الهاتف المحمول المصري غير صحيح');
+        expect(res.error).not.toContain('[');
+        expect(res.error).not.toContain('{');
+        expect(res.error).not.toContain('invalid_format');
+        expect(res.error).not.toContain('regex');
+      }
+    });
+
+    it('returns clean Arabic message when name is too short', async () => {
+      const res = await publicBookAppointmentAction({
+        patientName: 'أ',
+        phone: '01012345678',
+        practitionerId: 'dr-mahmoud-mostafa',
+        catalogItemId: 'srv-consultation',
+        appointmentDate: '2026-11-20',
+        slotStartTime: '10:00',
+      });
+
+      expect(res.success).toBe(false);
+      if (!res.success) {
+        expect(res.error).toBe('الاسم يجب أن يحتوي على حرفين على الأقل');
+        expect(res.error).not.toContain('[');
+      }
     });
   });
 });
