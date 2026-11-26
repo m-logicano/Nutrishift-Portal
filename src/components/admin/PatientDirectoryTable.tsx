@@ -15,10 +15,13 @@ import {
   Loader2,
 } from 'lucide-react';
 import type { PatientDoc } from '@/lib/erpnext/types';
-import type { ClinicDefaults } from '@/modules/admin/clinic-settings';
+import type { ClinicDefaults } from '@/modules/admin/clinic-settings.types';
+import type { CustomerSubscriptionRecord } from '@/modules/subscriptions/domain/customer-subscription.port';
 import type { SelectedPatient } from './PatientSearchCombobox';
 import { QuickAppointmentDialog } from './QuickAppointmentDialog';
 import { formatDateDDMMYYYY } from '@/lib/timezone';
+import { SubscriptionStatusBadge } from '@/components/subscriptions/SubscriptionStatusBadge';
+import { PatientProfileLink } from './PatientProfileLink';
 import { Card } from '@/components/ui/card';
 import {
   Table,
@@ -32,6 +35,7 @@ import { Button } from '@/components/ui/button';
 
 interface PatientDirectoryTableProps {
   patients: PatientDoc[];
+  subscriptionsByCustomer?: Record<string, CustomerSubscriptionRecord>;
   total: number;
   page: number;
   pageSize: number;
@@ -40,6 +44,7 @@ interface PatientDirectoryTableProps {
 
 export function PatientDirectoryTable({
   patients,
+  subscriptionsByCustomer,
   total,
   page,
   pageSize,
@@ -81,41 +86,6 @@ export function PatientDirectoryTable({
     setAppointmentDialogOpen(true);
   };
 
-  const getTierBadge = (tier: string) => {
-    switch (tier.toLowerCase()) {
-      case 'vip':
-        return (
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-950 border border-amber-400 shadow-2xs">
-            VIP (المميز)
-          </span>
-        );
-      case 'elite':
-        return (
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-950 border border-emerald-400 shadow-2xs">
-            إيليت (Elite)
-          </span>
-        );
-      case 'intensive':
-        return (
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-950 border border-purple-400 shadow-2xs">
-            مكثف
-          </span>
-        );
-      case 'starter':
-        return (
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-teal-100 text-teal-950 border border-teal-400 shadow-2xs">
-            ستارتر
-          </span>
-        );
-      default:
-        return (
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-800 border border-slate-300 shadow-2xs">
-            مجاني
-          </span>
-        );
-    }
-  };
-
   return (
     <>
       <Card className="overflow-hidden flex flex-col border border-slate-200/90 shadow-xs bg-white rounded-2xl">
@@ -123,7 +93,7 @@ export function PatientDirectoryTable({
         <div className="overflow-x-auto min-h-[300px]">
           {patients.length === 0 ? (
             <div className="text-center py-16 px-4 space-y-3">
-              <div className="w-14 h-14 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400 mx-auto">
+              <div className="w-14 h-14 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600 mx-auto">
                 <User className="w-7 h-7" />
               </div>
               <h3 className="text-base font-bold text-slate-900">لا يوجد مرضى مطابقين للبحث</h3>
@@ -157,7 +127,6 @@ export function PatientDirectoryTable({
               </TableHeader>
               <TableBody className="divide-y divide-slate-100 font-sans">
                 {patients.map((patient) => {
-                  const tier = patient.custom_subscription_tier || 'free';
                   const isActive = (patient.status || 'Active').toLowerCase() === 'active';
 
                   return (
@@ -176,7 +145,11 @@ export function PatientDirectoryTable({
                           </div>
                           <div>
                             <div className="font-bold text-slate-950 group-hover:text-emerald-800 transition text-sm">
-                              {patient.patient_name || patient.name}
+                              <PatientProfileLink
+                                patientId={patient.name}
+                                patientName={patient.patient_name || patient.name}
+                                className="font-bold text-slate-950 group-hover:text-emerald-800 transition text-sm"
+                              />
                             </div>
                             <div className="text-xs text-slate-600 font-mono flex items-center gap-1.5 mt-1">
                               <span className="bg-slate-100 text-slate-700 font-semibold px-1.5 py-0.5 rounded border border-slate-200 text-[11px]">
@@ -193,7 +166,7 @@ export function PatientDirectoryTable({
                         <div className="space-y-1.5">
                           {patient.mobile ? (
                             <div className="flex items-center gap-1.5 text-slate-900 font-bold font-mono">
-                              <Phone className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                              <Phone className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
                               <span>{patient.mobile}</span>
                             </div>
                           ) : (
@@ -201,7 +174,7 @@ export function PatientDirectoryTable({
                           )}
                           {patient.email ? (
                             <div className="flex items-center gap-1.5 text-slate-700 font-medium">
-                              <Mail className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                              <Mail className="w-3.5 h-3.5 text-slate-600 shrink-0" />
                               <span className="truncate max-w-[200px]" title={patient.email}>
                                 {patient.email}
                               </span>
@@ -210,9 +183,31 @@ export function PatientDirectoryTable({
                         </div>
                       </TableCell>
 
-                      {/* Subscription Tier Badge */}
+                      {/* Subscription Tier Badge & Expiry (Customer-owned Subscription) */}
                       <TableCell className="py-4.5 px-4">
-                        {getTierBadge(tier)}
+                        {(() => {
+                          const customerSub = patient.customer
+                            ? subscriptionsByCustomer?.[patient.customer]
+                            : undefined;
+                          const displayTier =
+                            customerSub && customerSub.tier !== 'free'
+                              ? customerSub.tier
+                              : patient.custom_subscription_tier || 'free';
+                          return (
+                            <div className="flex flex-col items-start gap-1">
+                              <SubscriptionStatusBadge
+                                tier={displayTier}
+                                size="sm"
+                                locale="ar"
+                              />
+                              {customerSub?.expiresAt && (
+                                <span className="text-[10px] text-slate-500 font-mono">
+                                  ينتهي: {formatDateDDMMYYYY(customerSub.expiresAt)}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </TableCell>
 
                       {/* Status Badge */}
@@ -232,7 +227,7 @@ export function PatientDirectoryTable({
                       {/* Creation Date */}
                       <TableCell className="py-4.5 px-4 text-xs font-mono font-bold text-slate-800">
                         <div className="flex items-center gap-1.5">
-                          <Calendar className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                          <Calendar className="w-3.5 h-3.5 text-slate-600 shrink-0" />
                           <span>{formatDateDDMMYYYY(patient.creation)}</span>
                         </div>
                       </TableCell>
@@ -249,7 +244,7 @@ export function PatientDirectoryTable({
                               aria-label={`حجز موعد للمريض ${patient.patient_name || patient.name}`}
                               title="حجز موعد جديد للمريض"
                             >
-                              <CalendarPlus className="w-5 h-5" />
+                              <CalendarPlus className="w-5 h-5 text-emerald-800 group-hover/tip:text-white transition-colors" />
                             </button>
                             {/* Sleek Tooltip on Hover */}
                             <div className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 hidden group-hover/tip:flex flex-col items-center z-30 transition-all duration-150">
@@ -268,7 +263,7 @@ export function PatientDirectoryTable({
                               aria-label={`عرض الملف الطبي للمريض ${patient.patient_name || patient.name}`}
                               title="عرض ملف المريض"
                             >
-                              <Eye className="w-5 h-5" />
+                              <Eye className="w-5 h-5 text-slate-800 group-hover/tip:text-white transition-colors" />
                             </Link>
                             {/* Sleek Tooltip on Hover */}
                             <div className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 hidden group-hover/tip:flex flex-col items-center z-30 transition-all duration-150">

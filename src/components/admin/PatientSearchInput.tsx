@@ -2,9 +2,8 @@
 
 import React, { useTransition } from 'react';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
-import { Search, Filter, X, Loader2 } from 'lucide-react';
+import { Filter, X, Loader2 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { PatientSearchCombobox } from '@/components/admin/PatientSearchCombobox';
 

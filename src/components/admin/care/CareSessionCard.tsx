@@ -22,6 +22,8 @@ import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import { CARE_COPY } from '@/copy/care';
 import { CARE_CONFIG } from '@/config/care';
 import { buildWhatsAppUrl } from '@/lib/whatsapp/url-builder';
+import { SubscriptionStatusBadge } from '@/components/subscriptions/SubscriptionStatusBadge';
+import { PatientProfileLink } from '@/components/admin/PatientProfileLink';
 import type {
   CareSession,
   CareModality,
@@ -36,14 +38,6 @@ interface Props {
     modality: CareModality
   ) => void;
 }
-
-const TIER_COLORS: Record<string, string> = {
-  free: 'bg-slate-100 text-slate-700 border-slate-200',
-  basic: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-  comprehensive: 'bg-blue-100 text-blue-800 border-blue-200',
-  intensive: 'bg-purple-100 text-purple-800 border-purple-200',
-  vip: 'bg-amber-100 text-amber-900 border-amber-300 font-bold',
-};
 
 const STATUS_BADGE_STYLES: Record<CareSessionStatus, string> = {
   scheduled: 'bg-blue-50 text-blue-700 border-blue-200',
@@ -104,16 +98,16 @@ export function CareSessionCard({ session, onUpdateStatus }: Props) {
           </div>
 
           <div className="flex items-center gap-1.5 flex-wrap justify-end">
-            {session.modality === CARE_CONFIG.modalities.online ? (
-              <span
-                className={cn(
-                  'text-[10px] font-semibold px-2 py-0.5 rounded-full border',
-                  TIER_COLORS[session.subscriptionTier]
-                )}
-              >
-                {copy.tiers[session.subscriptionTier]}
-              </span>
-            ) : (
+            <SubscriptionStatusBadge
+              tier={
+                'subscriptionTier' in session && typeof session.subscriptionTier === 'string' && session.subscriptionTier
+                  ? session.subscriptionTier
+                  : 'free'
+              }
+              size="sm"
+              locale={locale === 'en' ? 'en' : 'ar'}
+            />
+            {isClinic && (
               <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-800 border-emerald-200">
                 <MapPin className="w-3 h-3" />
                 <span>{session.branchName}</span>
@@ -161,12 +155,11 @@ export function CareSessionCard({ session, onUpdateStatus }: Props) {
         {/* Patient Details */}
         <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <Link
-              href={`/admin/patients/${encodeURIComponent(session.patientId)}`}
+            <PatientProfileLink
+              patientId={session.patientId}
+              patientName={session.patientName}
               className="font-bold text-sm text-slate-900 hover:text-emerald-700 truncate block transition-colors"
-            >
-              {session.patientName}
-            </Link>
+            />
             <div className="flex items-center gap-2 text-xs text-slate-500 font-mono mt-0.5">
               <span>{session.patientPhone}</span>
               {waUrl && (

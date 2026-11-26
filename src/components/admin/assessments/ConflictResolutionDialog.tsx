@@ -1,18 +1,30 @@
 'use client';
 
 import React, { useState } from 'react';
-import { X, AlertTriangle, Loader2 } from 'lucide-react';
+import { AlertTriangle, Loader2 } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 import { resolveAssessmentConflictAction } from '@/modules/assessments/application/resolve-conflict.action';
+import type { AdminUiLocale } from '@/config/locale';
 import { assessmentsCopyAr } from '@/copy/assessments.ar';
+import { assessmentsCopyEn } from '@/copy/assessments.en';
 
-interface ConflictResolutionDialogProps {
-  isOpen: boolean;
-  onClose: () => void;
-  assessmentId: string;
-  patientName?: string;
-  phone?: string;
-  conflictReason?: string;
-  onResolved?: () => void;
+export interface ConflictResolutionDialogProps {
+  readonly isOpen: boolean;
+  readonly onClose: () => void;
+  readonly assessmentId: string;
+  readonly patientName?: string;
+  readonly phone?: string;
+  readonly conflictReason?: string;
+  readonly onResolved?: () => void;
+  readonly locale?: AdminUiLocale;
 }
 
 export function ConflictResolutionDialog({
@@ -23,7 +35,12 @@ export function ConflictResolutionDialog({
   phone = '',
   conflictReason = '',
   onResolved,
-}: ConflictResolutionDialogProps) {
+  locale = 'ar',
+}: ConflictResolutionDialogProps): React.ReactElement | null {
+  const isEn = locale === 'en';
+  const copy = (isEn ? assessmentsCopyEn : assessmentsCopyAr).conflict;
+  const f = copy.fields;
+
   const [action, setAction] = useState<
     'link_existing_patient' | 'create_family_member' | 'create_new_patient' | 'correct_phone_and_retry'
   >('link_existing_patient');
@@ -35,8 +52,6 @@ export function ConflictResolutionDialog({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!isOpen) return null;
-
   async function handleResolve(e: React.FormEvent) {
     e.preventDefault();
     setIsLoading(true);
@@ -46,11 +61,11 @@ export function ConflictResolutionDialog({
       const res = await resolveAssessmentConflictAction({
         assessmentId,
         resolutionAction: action,
-        selectedPatientId: action === 'link_existing_patient' ? selectedPatientId : undefined,
-        targetCustomerName: customerName,
-        newPatientName,
+        selectedPatientId: action === 'link_existing_patient' ? selectedPatientId.trim() : undefined,
+        targetCustomerName: customerName.trim(),
+        newPatientName: newPatientName.trim(),
         familyRole,
-        staffNotes,
+        staffNotes: staffNotes.trim(),
       });
 
       if (!res.success) {
@@ -60,97 +75,80 @@ export function ConflictResolutionDialog({
         onClose();
       }
     } catch {
-      setError('حدث خطأ أثناء حفظ الإجراء');
+      setError(f.savingError);
     } finally {
       setIsLoading(false);
     }
   }
 
+  const actionOptions = [
+    { key: 'link_existing_patient' as const, label: copy.actions.linkExisting },
+    { key: 'create_family_member' as const, label: copy.actions.createFamilyMember },
+    { key: 'create_new_patient' as const, label: copy.actions.createNewPatient },
+    { key: 'correct_phone_and_retry' as const, label: copy.actions.correctPhone },
+  ];
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm" dir="rtl">
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg p-6 font-sans text-slate-100 shadow-2xl">
-        <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="w-5 h-5 text-amber-400" />
-            <h3 className="text-base font-bold text-white">{assessmentsCopyAr.conflict.title}</h3>
-          </div>
-          <button onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition">
-            <X className="w-5 h-5" />
-          </button>
+    <Dialog open={isOpen} onOpenChange={(open) => !isLoading && !open && onClose()}>
+      <DialogContent className="max-w-lg p-6 overflow-hidden bg-white text-slate-900 border-slate-200" dir={isEn ? 'ltr' : 'rtl'}>
+        <DialogHeader className="space-y-1.5 pb-2 border-b border-slate-100">
+          <DialogTitle className="text-base font-extrabold flex items-center gap-2 text-slate-900">
+            <AlertTriangle className="w-5 h-5 text-[#C59B48] shrink-0" />
+            <span>{copy.title}</span>
+          </DialogTitle>
+          <DialogDescription className="text-xs text-slate-500">
+            {copy.description}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-200/80 text-amber-900 text-xs space-y-1">
+          <p className="font-bold flex items-center gap-1.5">
+            <span>{f.conflictReasonPrefix}</span>
+            <span className="font-semibold">{conflictReason || f.unconfirmedData}</span>
+          </p>
+          <p className="text-slate-600">
+            {f.incomingName} <span className="font-semibold text-slate-900">{patientName || '-'}</span> | {f.incomingPhone}{' '}
+            <span className="font-mono font-semibold text-slate-900">{phone || '-'}</span>
+          </p>
         </div>
 
-        <div className="mt-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs">
-          <p className="font-semibold mb-1">سبب التعارض: {conflictReason || 'بيانات غير مؤكدة'}</p>
-          <p className="text-slate-400">الاسم الوارد: {patientName || '-'} | الهاتف: {phone || '-'}</p>
-        </div>
-
-        <form onSubmit={handleResolve} className="mt-4 space-y-4">
+        <form onSubmit={handleResolve} className="space-y-4">
           {error && (
-            <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-xs">
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
               {error}
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-2">اختر إجراء المعالجة</label>
+            <label className="block text-xs font-bold text-slate-700 mb-2">{f.actionChoiceLabel}</label>
             <div className="grid grid-cols-2 gap-2 text-xs">
-              <button
-                type="button"
-                onClick={() => setAction('link_existing_patient')}
-                className={`p-2.5 rounded-lg border text-right transition ${
-                  action === 'link_existing_patient'
-                    ? 'border-blue-500 bg-blue-500/10 text-white font-bold'
-                    : 'border-slate-800 bg-slate-950 text-slate-400'
-                }`}
-              >
-                ربط بمريض حالي
-              </button>
-              <button
-                type="button"
-                onClick={() => setAction('create_family_member')}
-                className={`p-2.5 rounded-lg border text-right transition ${
-                  action === 'create_family_member'
-                    ? 'border-blue-500 bg-blue-500/10 text-white font-bold'
-                    : 'border-slate-800 bg-slate-950 text-slate-400'
-                }`}
-              >
-                إنشاء فرد عائلة
-              </button>
-              <button
-                type="button"
-                onClick={() => setAction('create_new_patient')}
-                className={`p-2.5 rounded-lg border text-right transition ${
-                  action === 'create_new_patient'
-                    ? 'border-blue-500 bg-blue-500/10 text-white font-bold'
-                    : 'border-slate-800 bg-slate-950 text-slate-400'
-                }`}
-              >
-                إنشاء مريض جديد
-              </button>
-              <button
-                type="button"
-                onClick={() => setAction('correct_phone_and_retry')}
-                className={`p-2.5 rounded-lg border text-right transition ${
-                  action === 'correct_phone_and_retry'
-                    ? 'border-blue-500 bg-blue-500/10 text-white font-bold'
-                    : 'border-slate-800 bg-slate-950 text-slate-400'
-                }`}
-              >
-                تصحيح الهاتف
-              </button>
+              {actionOptions.map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setAction(opt.key)}
+                  className={`p-2.5 rounded-xl border text-start transition font-medium ${
+                    action === opt.key
+                      ? 'border-[#1C3B2B] bg-[#1C3B2B]/5 text-[#1C3B2B] font-bold shadow-2xs'
+                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
             </div>
           </div>
 
           {action === 'link_existing_patient' && (
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">كود المريض (مثال: PAT-00100)</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">{f.patientIdLabel}</label>
               <input
                 type="text"
                 required
                 value={selectedPatientId}
                 onChange={(e) => setSelectedPatientId(e.target.value)}
-                placeholder="PAT-..."
-                className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white text-sm outline-none focus:border-blue-500"
+                placeholder={f.patientIdPlaceholder}
+                className="w-full px-3 py-2 rounded-xl bg-[#F9F8F6] border border-slate-200 text-slate-900 text-xs outline-none focus:bg-white focus:border-[#1C3B2B] focus:ring-1 focus:ring-[#1C3B2B] transition font-mono"
               />
             </div>
           )}
@@ -158,38 +156,38 @@ export function ConflictResolutionDialog({
           {(action === 'create_family_member' || action === 'create_new_patient') && (
             <>
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">اسم العميل (حساب الفوترة)</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">{f.customerNameLabel}</label>
                 <input
                   type="text"
                   required
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder="CUST-... أو اسم العميل"
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white text-sm outline-none focus:border-blue-500"
+                  placeholder={f.customerPlaceholder}
+                  className="w-full px-3 py-2 rounded-xl bg-[#F9F8F6] border border-slate-200 text-slate-900 text-xs outline-none focus:bg-white focus:border-[#1C3B2B] focus:ring-1 focus:ring-[#1C3B2B] transition"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">اسم المريض الكامل</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">{f.patientNameLabel}</label>
                 <input
                   type="text"
                   required
                   value={newPatientName}
                   onChange={(e) => setNewPatientName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white text-sm outline-none focus:border-blue-500"
+                  className="w-full px-3 py-2 rounded-xl bg-[#F9F8F6] border border-slate-200 text-slate-900 text-xs outline-none focus:bg-white focus:border-[#1C3B2B] focus:ring-1 focus:ring-[#1C3B2B] transition"
                 />
               </div>
               {action === 'create_family_member' && (
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">صلة القرابة</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">{f.relationshipLabel}</label>
                   <select
                     value={familyRole}
                     onChange={(e) => setFamilyRole(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white text-sm outline-none focus:border-blue-500"
+                    className="w-full px-3 py-2 rounded-xl bg-[#F9F8F6] border border-slate-200 text-slate-900 text-xs outline-none focus:bg-white focus:border-[#1C3B2B] focus:ring-1 focus:ring-[#1C3B2B] transition"
                   >
-                    <option value="Spouse">زوج / زوجة</option>
-                    <option value="Child">ابن / ابنة</option>
-                    <option value="Parent">والد / والدة</option>
-                    <option value="Other">آخر</option>
+                    <option value="Spouse">{f.relationships.spouse}</option>
+                    <option value="Child">{f.relationships.child}</option>
+                    <option value="Parent">{f.relationships.parent}</option>
+                    <option value="Other">{f.relationships.other}</option>
                   </select>
                 </div>
               )}
@@ -197,35 +195,37 @@ export function ConflictResolutionDialog({
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">ملاحظات مسؤول العيادة</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">{f.staffNotesLabel}</label>
             <textarea
               rows={2}
               value={staffNotes}
               onChange={(e) => setStaffNotes(e.target.value)}
-              placeholder="اكتب ملاحظات التدقيق هنا..."
-              className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-800 text-white text-xs outline-none focus:border-blue-500 resize-none"
+              placeholder={f.staffNotesPlaceholder}
+              className="w-full px-3 py-2 rounded-xl bg-[#F9F8F6] border border-slate-200 text-slate-900 text-xs outline-none focus:bg-white focus:border-[#1C3B2B] focus:ring-1 focus:ring-[#1C3B2B] transition resize-none"
             />
           </div>
 
-          <div className="pt-3 border-t border-slate-800 flex items-center justify-end gap-2">
-            <button
+          <DialogFooter className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+            <Button
               type="button"
+              variant="outline"
+              disabled={isLoading}
               onClick={onClose}
-              className="px-4 py-2 rounded-lg text-slate-400 hover:text-white text-xs font-semibold transition"
+              className="rounded-xl border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold"
             >
-              إلغاء
-            </button>
-            <button
+              {copy.cancel}
+            </Button>
+            <Button
               type="submit"
               disabled={isLoading}
-              className="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition flex items-center gap-1.5"
+              className="rounded-xl bg-[#1C3B2B] hover:bg-[#152e22] text-white text-xs font-bold transition flex items-center gap-1.5 shadow-xs"
             >
               {isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              <span>تأكيد الإجراء</span>
-            </button>
-          </div>
+              <span>{copy.submit}</span>
+            </Button>
+          </DialogFooter>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

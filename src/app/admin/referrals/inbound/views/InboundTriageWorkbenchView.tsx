@@ -28,6 +28,7 @@ import type { ClinicalReferral } from '@/modules/referrals/domain/referral.types
 import { ReferralStatus } from '@/modules/referrals/domain/referral-enums';
 import { ReferralScopeBadge } from '@/components/referrals/ReferralScopeBadge';
 import { ReferralStatusBadge } from '@/components/referrals/ReferralStatusBadge';
+import { PatientProfileLink } from '@/components/admin/PatientProfileLink';
 import { UrgencyBadge } from '@/components/referrals/UrgencyBadge';
 import { isSlaBreached, getRemainingTimeFormatted } from '@/modules/referrals/domain/sla-evaluator';
 import { DirectAppointmentBookingDialog } from '@/components/referrals/DirectAppointmentBookingDialog';
@@ -211,7 +212,13 @@ export function InboundTriageWorkbenchView({
                       </div>
 
                       <div className="flex items-baseline gap-3">
-                        <h2 className="text-lg font-bold text-slate-900">{ref.patientName}</h2>
+                        <h2 className="text-lg font-bold text-slate-900">
+                          <PatientProfileLink
+                            patientId={ref.patientId}
+                            patientName={ref.patientName}
+                            className="text-lg font-bold text-slate-900"
+                          />
+                        </h2>
                         <span className="text-xs text-slate-500 font-mono" dir="ltr">
                           {ref.patientPhone}
                         </span>

@@ -37,8 +37,9 @@ import { getClinicToday } from '@/lib/timezone';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { ServiceBadge } from '@/components/ui/service-badge';
+import { PatientProfileLink } from './PatientProfileLink';
 import type { DayStatusMap } from '@/modules/appointments/domain/appointment.types';
-import type { ClinicDefaults } from '@/modules/admin/clinic-settings';
+import type { ClinicDefaults } from '@/modules/admin/clinic-settings.types';
 import type { TodayAppointmentItem } from '@/modules/admin/appointment-desk';
 import { buildWhatsAppUrl } from '@/lib/whatsapp/url-builder';
 
@@ -87,7 +88,7 @@ export function AppointmentsCalendarView({
     () => (defaults.activePractitioners || []).filter((p) => p.active !== false),
     [defaults.activePractitioners]
   );
-  const defaultDoctorId = practitioners[0]?.id || defaults.defaultClinicBranch;
+  const defaultDoctorId = practitioners[0]?.id || '';
   const [selectedDoctorId, setSelectedDoctorId] = useState<string>(defaultDoctorId);
 
   // Calendar View: 'month' | 'week'
@@ -939,7 +940,7 @@ export function AppointmentsCalendarView({
                 </h3>
                 <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
                   <span className="font-medium text-slate-700">
-                    {copy.doctor}: {selectedDoctor?.name || defaults.defaultClinicBranch}
+                    {copy.doctor}: {selectedDoctor?.name || '—'}
                   </span>
                   <span>•</span>
                   <span>{copy.dayAppointmentsCount(selectedDayAppointments.length)}</span>
@@ -1193,7 +1194,11 @@ export function AppointmentsCalendarView({
                         <div>
                           <h4 className="font-extrabold text-slate-900 text-sm flex items-center gap-1.5">
                             <User className="w-3.5 h-3.5 text-slate-400" />
-                            <span>{apt.patientName}</span>
+                            <PatientProfileLink
+                              patientId={apt.patientId}
+                              patientName={apt.patientName}
+                              className="font-extrabold text-slate-900 text-sm"
+                            />
                           </h4>
                           <div className="flex items-center gap-1.5 mt-0.5">
                             <span className="font-mono text-[11px] text-slate-500 block">
@@ -1272,7 +1277,7 @@ export function AppointmentsCalendarView({
                             <span>{copy.doctor}:</span>
                           </span>
                           <span className="text-slate-800 font-bold truncate max-w-[170px]">
-                            {apt.practitionerName || selectedDoctor?.name || defaults.defaultClinicBranch}
+                            {apt.practitionerName || selectedDoctor?.name || '—'}
                           </span>
                         </div>
 

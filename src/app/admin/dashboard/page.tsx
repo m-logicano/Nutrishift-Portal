@@ -3,10 +3,11 @@ import Link from 'next/link';
 import { requireStaff } from '@/lib/auth/guards';
 import { getTodayAppointments } from '@/modules/admin/appointment-desk';
 import { listVaultDocuments } from '@/modules/admin/document-vault';
-import { getClinicDefaults } from '@/modules/admin/clinic-settings';
+import { getClinicDefaults, getPrimaryBranch } from '@/modules/admin/clinic-settings';
 import { AppointmentStatusBtn } from '@/components/admin/AppointmentStatusBtn';
 import { formatTime12h } from '@/lib/formatters/time';
 import { ApproveDocumentBtn } from '@/components/admin/ApproveDocumentBtn';
+import { PatientProfileLink } from '@/components/admin/PatientProfileLink';
 import {
   CalendarDays,
   Clock,
@@ -31,6 +32,8 @@ export default async function AdminDashboardPage() {
     listVaultDocuments(),
     getClinicDefaults(),
   ]);
+
+  const primaryBranch = getPrimaryBranch(defaults);
 
   const pendingDocs = vaultDocs.filter((d) => d.status === 'pending_review');
 
@@ -63,9 +66,9 @@ export default async function AdminDashboardPage() {
             </h1>
 
             <p className="text-sm text-slate-600 max-w-2xl leading-relaxed">
-              الفرع المعتمد: <strong className="text-slate-900 font-semibold">{defaults.defaultClinicBranch}</strong> — دوام اليوم من{' '}
-              <span className="text-emerald-700 font-mono font-medium">{defaults.workingHoursStart}</span> حتى{' '}
-              <span className="text-emerald-700 font-mono font-medium">{defaults.workingHoursEnd}</span> ({defaults.defaultAppointmentDurationMinutes} دقيقة / كشف)
+              الفرع المعتمد: <strong className="text-slate-900 font-semibold">{primaryBranch.nameAr}</strong> — دوام اليوم من{' '}
+              <span className="text-emerald-700 font-mono font-medium">{primaryBranch.workingHoursStart}</span> حتى{' '}
+              <span className="text-emerald-700 font-mono font-medium">{primaryBranch.workingHoursEnd}</span> ({defaults.defaultAppointmentDurationMinutes} دقيقة / كشف)
             </p>
           </div>
 
@@ -165,14 +168,14 @@ export default async function AdminDashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="text-sm font-bold text-slate-900 truncate">
-              {defaults.defaultClinicBranch}
+              {primaryBranch.nameAr}
             </div>
             <div className="flex items-center gap-2 mt-1">
               <Badge variant="outline" className="text-[10px] text-purple-700 bg-purple-50 border-purple-200">
                 مقر العيادة
               </Badge>
               <span className="text-xs text-slate-500 font-mono">
-                {defaults.workingHoursStart} - {defaults.workingHoursEnd}
+                {primaryBranch.workingHoursStart} - {primaryBranch.workingHoursEnd}
               </span>
             </div>
           </CardContent>
@@ -229,9 +232,11 @@ export default async function AdminDashboardPage() {
                     >
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
-                          <span className="font-bold text-sm text-slate-900">
-                            {appt.patientName}
-                          </span>
+                          <PatientProfileLink
+                            patientId={appt.patientId}
+                            patientName={appt.patientName}
+                            className="font-bold text-sm text-slate-900"
+                          />
                           <span className="text-xs font-mono text-slate-400">
                             ({appt.patientId})
                           </span>
@@ -313,8 +318,12 @@ export default async function AdminDashboardPage() {
                           <div className="font-semibold text-xs text-slate-900 truncate">
                             {doc.fileName}
                           </div>
-                          <div className="text-[11px] text-slate-500 font-mono mt-0.5">
-                            المريض: {doc.patientId}
+                          <div className="text-[11px] text-slate-500 font-mono mt-0.5 flex items-center gap-1">
+                            <span>المريض:</span>
+                            <PatientProfileLink
+                              patientId={doc.patientId}
+                              className="text-[11px] font-mono text-emerald-700 font-bold"
+                            />
                           </div>
                         </div>
                         <Badge variant="outline" className="text-[10px] bg-white">

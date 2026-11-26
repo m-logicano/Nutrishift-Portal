@@ -12,13 +12,18 @@ import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import { CARE_COPY } from '@/copy/care';
+import { CARE_CONFIG } from '@/config/care';
 import { buildWhatsAppUrl } from '@/lib/whatsapp/url-builder';
+import { PatientProfileLink } from '@/components/admin/PatientProfileLink';
+import type { CareModality } from '@/modules/care/domain/care-session.types';
 import type { CareTaskItem } from '@/modules/online-care/contracts/online-care.contract';
 
 interface Props {
   task: CareTaskItem;
   onComplete?: (taskId: string) => void;
   onUploadPlan?: (taskId: string) => void;
+  showTier?: boolean;
+  modality?: CareModality;
 }
 
 const TIER_BADGES: Record<string, string> = {
@@ -42,11 +47,20 @@ const PRIORITY_BADGES: Record<CareTaskItem['priority'], { label: { ar: string; e
   low: { label: { ar: 'عادية', en: 'Low' }, color: 'bg-slate-50 text-slate-600 border-slate-200' },
 };
 
-export function CareTaskCard({ task, onComplete, onUploadPlan }: Props) {
+export function CareTaskCard({
+  task,
+  onComplete,
+  onUploadPlan,
+  showTier,
+  modality = CARE_CONFIG.modalities.online,
+}: Props) {
   const { locale } = useSafeLocale();
   const careCopy = locale === 'en' ? CARE_COPY.en : CARE_COPY.ar;
+  const isClinic = modality === CARE_CONFIG.modalities.clinic;
+  const shouldShowTier = showTier !== undefined ? showTier : !isClinic;
+
   const copy = {
-    plans: careCopy.online.plans,
+    plans: isClinic ? careCopy.clinic.plans : careCopy.online.plans,
     tiers: careCopy.tiers,
   };
   const isEn = locale === 'en';
@@ -72,9 +86,11 @@ export function CareTaskCard({ task, onComplete, onUploadPlan }: Props) {
           </div>
 
           <div className="flex items-center gap-1.5">
-            <span className={cn('text-[10px] font-semibold px-2 py-0.5 rounded-full border', TIER_BADGES[task.tier])}>
-              {tierLabel}
-            </span>
+            {shouldShowTier && (
+              <span className={cn('text-[10px] font-semibold px-2 py-0.5 rounded-full border', TIER_BADGES[task.tier])}>
+                {tierLabel}
+              </span>
+            )}
             <span className={cn('text-[10px] px-2 py-0.5 rounded-full border', priorityConfig.color)}>
               {priorityConfig.label[isEn ? 'en' : 'ar']}
             </span>
@@ -84,8 +100,12 @@ export function CareTaskCard({ task, onComplete, onUploadPlan }: Props) {
         {/* Patient Info */}
         <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <div className="font-bold text-sm text-slate-900 truncate">
-              {task.patientName}
+            <div>
+              <PatientProfileLink
+                patientId={task.patientId}
+                patientName={task.patientName}
+                className="font-bold text-sm text-slate-900 truncate"
+              />
             </div>
             <div className="text-xs text-slate-500 font-mono mt-0.5">
               {task.patientPhone}
