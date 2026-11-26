@@ -7,6 +7,7 @@ export interface AnthropometricInput {
   height?: number | null; // in cm or meters
   upperWaist?: number | string | null; // in cm
   lowerWaist?: number | string | null; // in cm
+  midWaist?: number | string | null; // in cm (auto-computed as average of upper & lower if omitted)
   waist?: number | string | null; // fallback in cm
   age?: number;
   gender?: string; // male / female / أنثى / ذكر
@@ -26,6 +27,7 @@ export interface ComputedClinicalMetrics {
   bmi: number | null;
   bmiClass: string;
   bmiClassArabic: string;
+  midWaist: number | null;
   whtr: number | null;
   whtrRisk: 'Normal' | 'Elevated' | 'High Risk' | null;
   bodyMassClass: BodyMassClassification;

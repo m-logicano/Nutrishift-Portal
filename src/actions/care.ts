@@ -24,7 +24,8 @@ import { ASSESSMENT_CONFIG } from '@/config/assessments';
 import { CARE_COPY } from '@/copy/care';
 import { z } from 'zod';
 import { erpnext } from '@/lib/erpnext/client';
-import { getPatientProfile } from '@/lib/erpnext/services';
+import { getPatientProfile, getAppointmentVitalSigns, getPatientVitalSigns } from '@/lib/erpnext/services';
+import { mapVitalSignsDoc } from '@/modules/care/infrastructure/erpnext-care.gateway';
 import { AssessmentDispatcherService } from '@/modules/assessments/application/dispatch-assessment-link.service';
 import type {
   AppointmentAssessmentsModalPayload,
@@ -35,6 +36,7 @@ import type {
 import { assessmentDispatchRepository } from '@/modules/assessments/infrastructure/repositories/assessment-dispatch.repo';
 import { assessmentFormCatalogRepository } from '@/modules/assessments/infrastructure/repositories/assessment-form-catalog.repo';
 import { appointmentAssessmentsQueryService } from '@/modules/assessments/application/appointment-assessments-query.service';
+import { resolveAppointmentAssessmentPrefill } from '@/modules/assessments/application/resolve-appointment-prefill';
 import { buildPersonalizedAssessmentUrl } from '@/lib/assessments/build-url';
 
 /**
@@ -123,6 +125,51 @@ export async function recordQuickVitalsAction(
     return { success: true, data: created };
   } catch (error: unknown) {
     console.error('[recordQuickVitalsAction] Error:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : CARE_COPY.ar.errors.fetchFailed,
+    };
+  }
+}
+
+/**
+ * Retrieves visit-specific vitals and patient historical records for an appointment
+ */
+export async function getAppointmentVitalsAction(
+  appointmentId: string,
+  patientId: string
+): Promise<{
+  success: boolean;
+  data?: {
+    appointmentVitals: VitalSignsRecord | null;
+    patientHistory: VitalSignsRecord[];
+  };
+  error?: string;
+}> {
+  try {
+    await requireStaff('admin', 'receptionist', 'dietitian');
+
+    if (!appointmentId && !patientId) {
+      return { success: false, error: 'Appointment ID or Patient ID is required' };
+    }
+
+    const [apptDoc, historyDocs] = await Promise.all([
+      appointmentId ? getAppointmentVitalSigns(appointmentId) : Promise.resolve(null),
+      patientId ? getPatientVitalSigns(patientId) : Promise.resolve([]),
+    ]);
+
+    const appointmentVitals = apptDoc ? mapVitalSignsDoc(apptDoc) : null;
+    const patientHistory = (historyDocs || []).map(mapVitalSignsDoc);
+
+    return {
+      success: true,
+      data: {
+        appointmentVitals,
+        patientHistory,
+      },
+    };
+  } catch (error: unknown) {
+    console.error('[getAppointmentVitalsAction] Error:', error);
     return {
       success: false,
       error: error instanceof Error ? error.message : CARE_COPY.ar.errors.fetchFailed,
@@ -243,13 +290,31 @@ export async function dispatchAssessmentLinkAction(rawInput: unknown): Promise<{
     }
   }
 
+  let formDef = null;
+  try {
+    formDef = await assessmentFormCatalogRepository.findByFormId(formId);
+  } catch (catalogErr) {
+    console.warn('[dispatchAssessmentLinkAction] Form catalog lookup fallback:', catalogErr);
+  }
+
+  const prefill = await resolveAppointmentAssessmentPrefill({
+    appointmentId: parsed.appointmentId,
+    patientId: patientId || null,
+  });
+  const effectiveEmail = patientEmail || prefill.patientEmail;
+
   // Compute deterministic URL in all cases
   const targetUrl = buildPersonalizedAssessmentUrl({
     appointmentId: parsed.appointmentId,
     patientId: patientId || parsed.appointmentId,
     patientName: patientName || ASSESSMENT_CONFIG.dispatch.defaultFallbackName,
     patientPhone,
+    patientEmail: effectiveEmail,
+    vitals: prefill.vitals,
     formId,
+    baseFormUrl: formDef?.baseUrl,
+    urlParamsMapping: formDef?.urlParams,
+    formSchema: formDef?.formSchema,
   });
 
   // 3. Attempt automated omnichannel dispatch
@@ -260,11 +325,16 @@ export async function dispatchAssessmentLinkAction(rawInput: unknown): Promise<{
       patientId: patientId || parsed.appointmentId,
       patientName: patientName || ASSESSMENT_CONFIG.dispatch.defaultFallbackName,
       patientPhone,
-      patientEmail,
+      patientEmail: effectiveEmail,
       customerId: '',
       formId,
+      baseFormUrl: formDef?.baseUrl,
+      urlParamsMapping: formDef?.urlParams,
+      formSchema: formDef?.formSchema,
+      vitals: prefill.vitals,
       targetChannels: [parsed.channel],
       attemptKey: parsed.forceResend ? String(Date.now()) : undefined,
+      dispatchMode: 'sync',
     });
 
     try {
@@ -275,7 +345,7 @@ export async function dispatchAssessmentLinkAction(rawInput: unknown): Promise<{
     }
 
     return {
-      success: result.dispatchStatus === 'sent' || result.dispatchStatus === 'partial',
+      success: ['sent', 'partial'].includes(result.dispatchStatus),
       dispatchStatus: result.dispatchStatus,
       assessmentUrl: result.targetUrl,
       providerMessageId: result.providerMessageId,
@@ -329,12 +399,23 @@ export async function assignAssessmentFormAction(
       return { success: false, error: 'النموذج المحدد غير موجود' };
     }
 
+    const prefill = await resolveAppointmentAssessmentPrefill({
+      appointmentId: input.appointmentId,
+      patientId: input.patientId,
+    });
+    const effectiveEmail = input.patientEmail || prefill.patientEmail;
+
     const assessmentUrl = buildPersonalizedAssessmentUrl({
       appointmentId: input.appointmentId,
       patientId: input.patientId,
       patientName: input.patientName,
       patientPhone: input.patientPhone || '',
+      patientEmail: effectiveEmail,
+      vitals: prefill.vitals,
       formId: input.formId,
+      baseFormUrl: form.baseUrl,
+      urlParamsMapping: form.urlParams,
+      formSchema: form.formSchema,
     });
 
     await assessmentDispatchRepository.upsertForAppointmentForm({
@@ -342,7 +423,7 @@ export async function assignAssessmentFormAction(
       patientId: input.patientId,
       patientName: input.patientName,
       patientPhone: input.patientPhone || null,
-      patientEmail: input.patientEmail || null,
+      patientEmail: effectiveEmail,
       formId: input.formId,
       assessmentUrl,
       primaryChannel: input.channel || 'whatsapp',
@@ -402,15 +483,29 @@ export async function dispatchFormForAppointmentAction(
       }
     }
 
-    const targetUrl =
-      dispatch?.assessmentUrl ||
-      buildPersonalizedAssessmentUrl({
+    const [form, prefill] = await Promise.all([
+      assessmentFormCatalogRepository.findByFormId(input.formId),
+      resolveAppointmentAssessmentPrefill({
         appointmentId: input.appointmentId,
-        patientId,
-        patientName,
-        patientPhone,
-        formId: input.formId,
-      });
+        patientId: patientId || null,
+      }),
+    ]);
+    const effectiveEmail = patientEmail || prefill.patientEmail;
+    const targetUrl =
+      form || dispatch?.assessmentUrl
+        ? buildPersonalizedAssessmentUrl({
+            appointmentId: input.appointmentId,
+            patientId,
+            patientName,
+            patientPhone,
+            patientEmail: effectiveEmail,
+            vitals: prefill.vitals,
+            formId: input.formId,
+            baseFormUrl: form?.baseUrl,
+            urlParamsMapping: form?.urlParams,
+            formSchema: form?.formSchema,
+          })
+        : '';
 
     try {
       const dispatcher = new AssessmentDispatcherService();
@@ -419,14 +514,20 @@ export async function dispatchFormForAppointmentAction(
         patientId,
         patientName,
         patientPhone,
-        patientEmail,
+        patientEmail: effectiveEmail,
         customerId: '',
         formId: input.formId,
+        baseFormUrl: form?.baseUrl,
+        urlParamsMapping: form?.urlParams,
+        formSchema: form?.formSchema,
+        vitals: prefill.vitals,
         targetChannels: [input.channel || 'whatsapp'],
+        attemptKey: input.forceResend ? String(Date.now()) : undefined,
+        dispatchMode: 'sync',
       });
 
       return {
-        success: result.dispatchStatus === 'sent' || result.dispatchStatus === 'partial',
+        success: ['sent', 'partial'].includes(result.dispatchStatus),
         dispatchStatus: result.dispatchStatus,
         assessmentUrl: result.targetUrl,
         error: result.lastError ?? undefined,
@@ -450,5 +551,185 @@ export async function dispatchFormForAppointmentAction(
   }
 }
 
-export const dispatchAssessmentFormAction = dispatchFormForAppointmentAction;
+export async function dispatchAssessmentFormAction(
+  input: Parameters<typeof dispatchFormForAppointmentAction>[0]
+) {
+  return dispatchFormForAppointmentAction(input);
+}
+
+const ConfirmManualAssessmentDispatchSchema = z.object({
+  appointmentId: z.string().trim().min(1, 'Appointment ID is required'),
+  formId: z.string().trim().min(1, 'Form ID is required'),
+});
+
+export type ConfirmManualAssessmentDispatchInput = z.infer<typeof ConfirmManualAssessmentDispatchSchema>;
+
+/**
+ * Confirms manual dispatch of an assessment form instance for an appointment.
+ * Sets dispatch_status to 'sent' and logs manual confirmation channel outcome.
+ */
+export async function confirmManualAssessmentDispatchAction(
+  rawInput: unknown
+): Promise<{ success: boolean; dispatchStatus?: DispatchStatus; error?: string }> {
+  try {
+    const session = await requireStaff('admin', 'dietitian', 'receptionist');
+    const parsed = ConfirmManualAssessmentDispatchSchema.safeParse(rawInput);
+    if (!parsed.success) {
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message || 'بيانات تأكيد الإرسال غير صحيحة',
+      };
+    }
+
+    const { appointmentId, formId } = parsed.data;
+
+    let dispatch = await assessmentDispatchRepository.findByAppointmentAndForm(appointmentId, formId);
+    if (!dispatch) {
+      let patientId = '';
+      let patientName = '';
+      let patientPhone = '';
+      let patientEmail: string | null = null;
+
+      try {
+        const appt = await erpnext.get<Record<string, unknown>>(
+          `resource/Patient Appointment/${encodeURIComponent(appointmentId)}`,
+          z.record(z.string(), z.unknown())
+        );
+        if (appt?.patient) {
+          patientId = String(appt.patient);
+          patientName = String(appt.patient_name || '');
+          patientPhone = String(appt.custom_patient_phone || appt.patient_phone || '');
+          patientEmail = appt.custom_patient_email ? String(appt.custom_patient_email) : null;
+        }
+      } catch (e) {
+        console.warn('[confirmManualAssessmentDispatchAction] ERPNext appointment lookup fallback:', e);
+      }
+
+      const [form, prefill] = await Promise.all([
+        assessmentFormCatalogRepository.findByFormId(formId),
+        resolveAppointmentAssessmentPrefill({
+          appointmentId,
+          patientId: patientId || null,
+        }),
+      ]);
+      const effectiveEmail = patientEmail || prefill.patientEmail;
+      const assessmentUrl = buildPersonalizedAssessmentUrl({
+        appointmentId,
+        patientId,
+        patientName,
+        patientPhone,
+        patientEmail: effectiveEmail,
+        vitals: prefill.vitals,
+        formId,
+        baseFormUrl: form?.baseUrl,
+        urlParamsMapping: form?.urlParams,
+        formSchema: form?.formSchema,
+      });
+
+      dispatch = await assessmentDispatchRepository.upsertForAppointmentForm({
+        appointmentId,
+        patientId,
+        patientName,
+        patientPhone: patientPhone || null,
+        patientEmail: effectiveEmail,
+        formId,
+        assessmentUrl,
+        primaryChannel: 'whatsapp',
+        assignmentSource: 'manual_staff',
+        assignedBy: session.email,
+      });
+    }
+
+    const updated = await assessmentDispatchRepository.markAttemptOutcome(appointmentId, formId, {
+      dispatchStatus: 'sent',
+      channelResults: {
+        whatsapp: {
+          status: 'sent',
+          messageId: `manual-${Date.now()}`,
+          providerType: 'manual_staff',
+        },
+      },
+      providerMessageId: `manual-${Date.now()}`,
+      lastError: null,
+    });
+
+    try {
+      revalidatePath('/admin/appointments');
+      if (dispatch.patientId) {
+        revalidatePath(`/admin/patients/${encodeURIComponent(dispatch.patientId)}`);
+      }
+    } catch {
+      // ignore revalidation in test or background environments
+    }
+
+    return {
+      success: true,
+      dispatchStatus: updated.dispatchStatus,
+    };
+  } catch (error: unknown) {
+    console.error('[confirmManualAssessmentDispatchAction] Error:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'فشل تأكيد الإرسال يدوياً',
+    };
+  }
+}
+
+/**
+ * Reverts a manual assessment send confirmation back to 'pending'.
+ */
+export async function undoManualAssessmentDispatchAction(
+  rawInput: ConfirmManualAssessmentDispatchInput
+): Promise<{ success: boolean; dispatchStatus?: string; error?: string }> {
+  try {
+    await requireStaff('admin', 'dietitian', 'receptionist');
+    const parsed = ConfirmManualAssessmentDispatchSchema.safeParse(rawInput);
+    if (!parsed.success) {
+      return {
+        success: false,
+        error: parsed.error.issues.map((i) => i.message).join(', '),
+      };
+    }
+
+    const { appointmentId, formId } = parsed.data;
+    const dispatch = await assessmentDispatchRepository.findByAppointmentAndForm(
+      appointmentId,
+      formId
+    );
+
+    if (!dispatch) {
+      return {
+        success: false,
+        error: 'سجل إرسال التقييم غير موجود لهذا الموعد',
+      };
+    }
+
+    const updated = await assessmentDispatchRepository.markAttemptOutcome(appointmentId, formId, {
+      dispatchStatus: 'pending',
+      channelResults: {},
+      providerMessageId: null,
+      lastError: null,
+    });
+
+    try {
+      revalidatePath('/admin/appointments');
+      if (dispatch.patientId) {
+        revalidatePath(`/admin/patients/${encodeURIComponent(dispatch.patientId)}`);
+      }
+    } catch {
+      // ignore revalidation in test environments
+    }
+
+    return {
+      success: true,
+      dispatchStatus: updated.dispatchStatus,
+    };
+  } catch (error: unknown) {
+    console.error('[undoManualAssessmentDispatchAction] Error:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'فشل التراجع عن تأكيد الإرسال',
+    };
+  }
+}
 

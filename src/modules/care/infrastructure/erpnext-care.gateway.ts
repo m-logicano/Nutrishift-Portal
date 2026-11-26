@@ -40,6 +40,8 @@ import type {
 import type { CareTaskboardResponse, CareTaskItem } from '@/modules/online-care/contracts/online-care.contract';
 import type { VitalSignsRecord, QuickVitalsInput } from '../domain/vitals.types';
 import { assessmentLedgerRepository } from '@/modules/assessments/infrastructure/repositories/assessment-ledger.repo';
+import { assessmentDispatchRepository } from '@/modules/assessments/infrastructure/repositories/assessment-dispatch.repo';
+import { assessmentFormCatalogRepository } from '@/modules/assessments/infrastructure/repositories/assessment-form-catalog.repo';
 import type { AssessmentStatus } from '@/modules/assessments/domain/assessment.types';
 
 export { ERPNEXT_VERIFIED_FIELDS, isOnlineAppointmentRecord };
@@ -100,7 +102,7 @@ function mapClinicSession(
   };
 }
 
-function mapVitalSignsDoc(r: RawVitalsDoc): VitalSignsRecord {
+export function mapVitalSignsDoc(r: RawVitalsDoc): VitalSignsRecord {
   const whtr = toPositiveNumber(r.waist_to_height_ratio);
   const rawHeight = toPositiveNumber(r.height);
   const heightCm =
@@ -113,10 +115,21 @@ function mapVitalSignsDoc(r: RawVitalsDoc): VitalSignsRecord {
   const nutritionMeta = parseNoteMetadata(r.nutrition_note);
   const vitalMeta = parseNoteMetadata(r.vital_signs_note);
 
+  const upper = toPositiveNumber(r.upper_waist);
+  const lower = toPositiveNumber(r.lower_waist);
+  const rawMid = toPositiveNumber(r.mid_waist);
+  const midWaistCm =
+    rawMid !== null
+      ? rawMid
+      : upper !== null && lower !== null
+        ? Math.round(((upper + lower) / 2) * 10) / 10
+        : null;
+
   return {
     id: r.name,
     patientId: r.patient,
     patientName: r.patient_name || r.patient,
+    appointmentId: r.appointment || null,
     recordedDate: r.signs_date,
     recordedTime: r.signs_time || undefined,
     recordedBy: r.owner || undefined,
@@ -125,12 +138,17 @@ function mapVitalSignsDoc(r: RawVitalsDoc): VitalSignsRecord {
     heightCm,
     bmi: toPositiveNumber(r.bmi),
     bmiClassification: r.bmi_class,
-    upperWaistCm: toPositiveNumber(r.upper_waist),
-    lowerWaistCm: toPositiveNumber(r.lower_waist),
+    upperWaistCm: upper,
+    lowerWaistCm: lower,
+    midWaistCm,
     waistToHeightRatio: whtr,
     visceralRisk: classifyVisceralRisk(whtr),
     bpSystolic: toPositiveInt(r.bp_systolic),
     bpDiastolic: toPositiveInt(r.bp_diastolic),
+    pulse: toPositiveInt(r.pulse),
+    respiratoryRate: toPositiveInt(r.respiratory_rate),
+    temperature: toPositiveNumber(r.temperature),
+    rbs: toPositiveNumber(r.rbs),
     notes: vitalMeta.cleanNotes || nutritionMeta.cleanNotes || null,
     inbodyAttachmentUrl: r.custom_inbody_url || nutritionMeta.noteInbodyUrl || vitalMeta.noteInbodyUrl || null,
   };
@@ -320,20 +338,65 @@ export class ERPNextCareGateway implements ICareGateway {
       limit: CARE_CONFIG.pagination.maxPageSize,
     });
 
-    const ledgerStatusFilter =
-      status && status !== 'all' ? (status as AssessmentStatus) : 'all';
+    const isAwaitingStatus = status === 'Sent_Awaiting';
+    const isAllStatus = !status || status === 'all';
+    const shouldFetchAwaiting = isAllStatus || isAwaitingStatus;
+    const shouldFetchSubmitted = isAllStatus || !isAwaitingStatus;
 
-    const [records, cohort, ledgerRows] = await Promise.all([
-      erpnext.get<Array<z.infer<typeof RawAssessmentQueueSchema>>>(
-        endpoint,
-        z.array(RawAssessmentQueueSchema)
-      ),
+    const ledgerStatusFilter =
+      status && status !== 'all' && !isAwaitingStatus ? (status as AssessmentStatus) : 'all';
+
+    const [records, cohort, ledgerRows, awaitingDispatches, catalogForms] = await Promise.all([
+      shouldFetchSubmitted
+        ? erpnext.get<Array<z.infer<typeof RawAssessmentQueueSchema>>>(
+            endpoint,
+            z.array(RawAssessmentQueueSchema)
+          )
+        : Promise.resolve([]),
       this.getModalityCohort(),
-      assessmentLedgerRepository.listQueue({
-        modality,
-        status: ledgerStatusFilter,
-      }),
+      shouldFetchSubmitted
+        ? assessmentLedgerRepository.listQueue({
+            modality,
+            status: ledgerStatusFilter,
+          })
+        : Promise.resolve([]),
+      shouldFetchAwaiting
+        ? assessmentDispatchRepository.listAwaitingDispatches({ limit: 150 })
+        : Promise.resolve([]),
+      assessmentFormCatalogRepository.listAll().catch(() => []),
     ]);
+
+    const formTitleMap = new Map<string, string>();
+    for (const f of catalogForms || []) {
+      const preferredTitle = f.titleAr || f.titleEn || f.erpnextTemplateName || f.formId;
+      formTitleMap.set(f.formId, preferredTitle);
+    }
+
+    const awaitingItems: CareAssessmentListItem[] = (awaitingDispatches || [])
+      .filter((d) => this.matchesModalityCohort(modality, d.appointmentId, d.patientId, cohort))
+      .map((d) => ({
+        name: d.id,
+        id: d.id,
+        assessment_name: formTitleMap.get(d.formId) || d.formId,
+        assessment_date: d.createdAt.split(' ')[0],
+        patient: d.patientId,
+        patientName: d.patientName,
+        patientPhone: d.patientPhone || undefined,
+        customer: null,
+        appointment: d.appointmentId,
+        status: 'Sent_Awaiting',
+        weight_kg: null,
+        height_cm: null,
+        bmi: null,
+        isDispatchedAwaiting: true,
+        dispatchStatus: d.dispatchStatus,
+        assessmentUrl: d.assessmentUrl,
+        formId: d.formId,
+      }));
+
+    if (isAwaitingStatus) {
+      return awaitingItems;
+    }
 
     const coveredErpNames = new Set<string>();
     const ledgerItems: CareAssessmentListItem[] = ledgerRows
@@ -353,7 +416,7 @@ export class ERPNextCareGateway implements ICareGateway {
         return {
           name: entry.id,
           id: entry.id,
-          assessment_name: entry.formId,
+          assessment_name: formTitleMap.get(entry.formId) || entry.formId,
           assessment_date: entry.submittedAt.split(' ')[0],
           patient: entry.patientId,
           patientName: entry.patientNameSubmitted,
@@ -368,6 +431,8 @@ export class ERPNextCareGateway implements ICareGateway {
           warnings: entry.warnings,
           clinicalFlags: entry.clinicalFlags,
           version: entry.version,
+          reviewedBy: entry.reviewedBy,
+          reviewedAt: entry.reviewedAt ? entry.reviewedAt.split(' ')[0] : undefined,
         };
       });
 
@@ -377,7 +442,8 @@ export class ERPNextCareGateway implements ICareGateway {
       .filter((r) => !status || status === 'all' || (r.status || 'Submitted') === status)
       .map((r) => ({
         name: r.name,
-        assessment_name: r.assessment_name || r.assessment_template || undefined,
+        assessment_name:
+          r.assessment_name || r.assessment_template || r.assessment_description || undefined,
         assessment_date: deriveAssessmentDate(r),
         patient: r.patient || null,
         customer: r.customer || null,
@@ -388,13 +454,23 @@ export class ERPNextCareGateway implements ICareGateway {
         bmi: r.bmi ?? null,
       }));
 
-    return [...ledgerItems, ...erpItems];
+    return [...awaitingItems, ...ledgerItems, ...erpItems];
   }
 
   /**
    * Retrieves modality-filtered Care Taskboard items without querying unpermitted fields.
    */
   async getCareTaskboard(modality: CareModality): Promise<CareTaskboardResponse> {
+    if (modality === CARE_CONFIG.modalities.clinic) {
+      // Clinic Care manages intake assessments separately under /admin/clinic-care/assessments.
+      // The clinic plans board strictly tracks clinic nutrition plan deliveries.
+      return {
+        pendingAssessments: [],
+        mealPlansDue: [],
+        weeklyCheckinsDue: [],
+      };
+    }
+
     const endpoint = buildErpNextListQuery('Patient Assessment', {
       fields: ERPNEXT_VERIFIED_FIELDS.patientAssessment,
       orderBy: 'creation desc',
@@ -507,11 +583,14 @@ export class ERPNextCareGateway implements ICareGateway {
       height: input.heightCm,
       upperWaist: input.upperWaistCm,
       lowerWaist: input.lowerWaistCm,
+      midWaist: input.midWaistCm,
     });
 
+    const waistSummary = `خصر علوي: ${input.upperWaistCm || '-'} | متوسط: ${computed.midWaist || '-'} | سفلي: ${input.lowerWaistCm || '-'} سم`;
+    const vitalsSummary = `ضغط: ${input.bpSystolic || '-'}/${input.bpDiastolic || '-'} | نبض: ${input.pulse || '-'} | سكر: ${input.rbs || '-'} | حرارة: ${input.temperature || '-'}`;
     const clinicalNote =
       input.notes?.trim() ||
-      `خصر علوي: ${input.upperWaistCm || '-'} سم | خصر سفلي: ${input.lowerWaistCm || '-'} سم | تصنيف: ${computed.bmiClass}`;
+      `${waistSummary} | ${vitalsSummary} | تصنيف: ${computed.bmiClass}`;
     const nutritionNote = appendNoteMarker(
       clinicalNote,
       CARE_CONFIG.erpnext.noteMarkers.inbodyPrefix,
@@ -520,6 +599,7 @@ export class ERPNextCareGateway implements ICareGateway {
 
     const payload = {
       patient: input.patientId,
+      appointment: input.appointmentId || null,
       signs_date: today,
       signs_time: now,
       weight: computed.weight,
@@ -527,11 +607,16 @@ export class ERPNextCareGateway implements ICareGateway {
       bmi: computed.bmi,
       upper_waist: input.upperWaistCm || null,
       lower_waist: input.lowerWaistCm || null,
+      mid_waist: computed.midWaist || null,
       waist_to_height_ratio: computed.whtr,
       bmi_class: computed.bmiClass || null,
       body_mass_classification: computed.bodyMassClass || null,
       bp_systolic: input.bpSystolic !== undefined ? String(input.bpSystolic) : null,
       bp_diastolic: input.bpDiastolic !== undefined ? String(input.bpDiastolic) : null,
+      pulse: input.pulse !== undefined ? String(input.pulse) : null,
+      respiratory_rate: input.respiratoryRate !== undefined ? String(input.respiratoryRate) : null,
+      temperature: input.temperature !== undefined ? String(input.temperature) : null,
+      rbs: input.rbs !== undefined ? Number(input.rbs) : null,
       vital_signs_note: clinicalNote,
       nutrition_note: nutritionNote || clinicalNote,
     };
@@ -555,6 +640,7 @@ export class ERPNextCareGateway implements ICareGateway {
       id: created.name,
       patientId: input.patientId,
       patientName: input.patientId,
+      appointmentId: input.appointmentId || null,
       recordedDate: today,
       recordedTime: now,
       recordedBy: actor.email,
@@ -565,10 +651,15 @@ export class ERPNextCareGateway implements ICareGateway {
       bmiClassification: computed.bmiClass,
       upperWaistCm: input.upperWaistCm || null,
       lowerWaistCm: input.lowerWaistCm || null,
+      midWaistCm: computed.midWaist || null,
       waistToHeightRatio: computed.whtr,
       visceralRisk: classifyVisceralRisk(computed.whtr),
       bpSystolic: input.bpSystolic || null,
       bpDiastolic: input.bpDiastolic || null,
+      pulse: input.pulse || null,
+      respiratoryRate: input.respiratoryRate || null,
+      temperature: input.temperature || null,
+      rbs: input.rbs || null,
       notes: clinicalNote,
       inbodyAttachmentUrl: input.inbodyFileUrl || null,
     };

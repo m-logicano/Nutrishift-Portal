@@ -1,7 +1,6 @@
 'use client';
 
 import React from 'react';
-import Link from 'next/link';
 import {
   Activity,
   HeartPulse,
@@ -16,6 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import { CARE_COPY } from '@/copy/care';
+import { PatientProfileLink } from '@/components/admin/PatientProfileLink';
 import { isHighBloodPressure } from '@/modules/care/domain/vitals-classifier';
 import type {
   VitalSignsRecord,
@@ -52,12 +52,11 @@ export function VitalsMetricsCard({ record }: Props) {
         {/* Header: Patient Link & Risk Pill */}
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <Link
-              href={`/admin/patients/${encodeURIComponent(record.patientId)}`}
+            <PatientProfileLink
+              patientId={record.patientId}
+              patientName={record.patientName}
               className="font-bold text-sm text-slate-900 hover:text-emerald-700 truncate block transition-colors"
-            >
-              {record.patientName}
-            </Link>
+            />
             <div className="flex items-center gap-2 text-[11px] text-slate-500 font-mono mt-0.5 flex-wrap">
               <span className="inline-flex items-center gap-1">
                 <CalendarClock className="w-3 h-3 text-slate-400" />

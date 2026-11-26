@@ -47,9 +47,28 @@ export const PatientDocSchema = z.object({
   // Lifecycle & Intake Workflow Fields
   workflow_state: z.string().optional().nullable(),
   custom_intake_hash: z.string().optional().nullable(),
+  // Native EHR Clinical Fields
   medical_history: z.string().optional().nullable(),
   allergies: z.string().optional().nullable(),
+  medication: z.string().optional().nullable(),
+  surgical_history: z.string().optional().nullable(),
+  tobacco_current_use: z.string().optional().nullable(),
+  other_risk_factors: z.string().optional().nullable(),
+  marital_status: z.string().optional().nullable(),
   occupation: z.string().optional().nullable(),
+  // Curated Clinical Nutrition Custom Fields (Feature 082)
+  custom_clinical_condition_tags: z.string().optional().nullable(),
+  custom_early_hunger_flag: z.union([z.number(), z.boolean()]).optional().nullable(),
+  custom_target_weight_kg: z.number().optional().nullable(),
+  custom_eating_behavior_json: z.string().optional().nullable(),
+  custom_dietary_preferences_json: z.string().optional().nullable(),
+  custom_weight_history_json: z.string().optional().nullable(),
+  custom_lifestyle_activity_json: z.string().optional().nullable(),
+  custom_family_clinical_history_json: z.string().optional().nullable(),
+  custom_extra_clinical_fields_json: z.string().optional().nullable(),
+  custom_pinned_food_recall_json: z.string().optional().nullable(),
+  custom_pinned_symptoms_json: z.string().optional().nullable(),
+  custom_pinned_inbody_json: z.string().optional().nullable(),
 });
 
 export type PatientDoc = z.infer<typeof PatientDocSchema>;
@@ -126,6 +145,7 @@ export type AppointmentDoc = z.infer<typeof AppointmentDocSchema>;
 export const VitalSignsDocSchema = z.object({
   name: z.string(),
   patient: z.string(),
+  appointment: z.string().optional().nullable(),
   signs_date: z.string(),
   signs_time: z.string().optional().nullable(),
   weight: z.number().optional().nullable(),
@@ -133,11 +153,16 @@ export const VitalSignsDocSchema = z.object({
   bmi: z.number().optional().nullable(),
   upper_waist: z.union([z.number(), z.string()]).optional().nullable(),
   lower_waist: z.union([z.number(), z.string()]).optional().nullable(),
+  mid_waist: z.union([z.number(), z.string()]).optional().nullable(),
   waist_to_height_ratio: z.union([z.number(), z.string()]).optional().nullable(),
   bmi_class: z.string().optional().nullable(),
   body_mass_classification: z.string().optional().nullable(),
-  bp_systolic: z.number().optional().nullable(),
-  bp_diastolic: z.number().optional().nullable(),
+  bp_systolic: z.union([z.number(), z.string()]).optional().nullable(),
+  bp_diastolic: z.union([z.number(), z.string()]).optional().nullable(),
+  pulse: z.union([z.number(), z.string()]).optional().nullable(),
+  respiratory_rate: z.union([z.number(), z.string()]).optional().nullable(),
+  temperature: z.union([z.number(), z.string()]).optional().nullable(),
+  rbs: z.union([z.number(), z.string()]).optional().nullable(),
   vital_signs_note: z.string().optional().nullable(),
   nutrition_note: z.string().optional().nullable(),
   creation: z.string().optional(),
@@ -274,4 +299,80 @@ export const PurchasedDigitalProductSchema = z.object({
 });
 
 export type PurchasedDigitalProduct = z.infer<typeof PurchasedDigitalProductSchema>;
+
+// ==========================================
+// Care Packages & Pricing Matrix (SSOT)
+// ==========================================
+
+export const SupportedCurrencySchema = z.enum(['EGP', 'SAR', 'AED', 'USD']);
+export type SupportedCurrency = z.infer<typeof SupportedCurrencySchema>;
+
+export const PackageDurationSchema = z.union([
+  z.literal(1),
+  z.literal(3),
+  z.literal(6),
+  z.literal(12),
+]);
+export type PackageDuration = z.infer<typeof PackageDurationSchema>;
+
+export const PackageKeySchema = z.enum(['basic', 'comprehensive', 'intensive', 'vip']);
+export type PackageKey = z.infer<typeof PackageKeySchema>;
+
+export const DurationPricingRateSchema = z.object({
+  EGP: z.number().positive(),
+  SAR: z.number().positive(),
+  AED: z.number().positive(),
+  USD: z.number().positive(),
+  badge_ar: z.string().optional(),
+  badge_en: z.string().optional(),
+});
+export type DurationPricingRate = z.infer<typeof DurationPricingRateSchema>;
+
+export const ERPNextItemPageContentPricingSchema = z.object({
+  key: PackageKeySchema,
+  badge_ar: z.string().optional(),
+  badge_en: z.string().optional(),
+  popular: z.boolean().default(false),
+  original_monthly_rate_usd: z.number().positive(),
+  pricing_matrix: z.record(
+    z.string(), // '1', '3', '6', '12'
+    DurationPricingRateSchema
+  ),
+  clinical_features_ar: z.array(z.string()).default([]),
+  clinical_features_en: z.array(z.string()).default([]),
+});
+export type ERPNextItemPageContentPricing = z.infer<typeof ERPNextItemPageContentPricingSchema>;
+
+export const DurationPriceBreakdownSchema = z.object({
+  totalFormatted: z.string(),
+  totalRaw: z.number().positive(),
+  monthlyFormatted: z.string(),
+  monthlyRaw: z.number().positive(),
+  originalFormatted: z.string().optional(),
+  originalRaw: z.number().optional(),
+  discountPercent: z.number().nonnegative().optional(),
+  badge: z.string().optional(),
+});
+export type DurationPriceBreakdown = z.infer<typeof DurationPriceBreakdownSchema>;
+
+export const PortalCarePackageSchema = z.object({
+  id: z.string(),
+  itemCode: z.string(),
+  key: PackageKeySchema,
+  title: z.string(),
+  subtitle: z.string(),
+  badge: z.string(),
+  popular: z.boolean().default(false),
+  features: z.array(z.string()),
+  durations: z.record(
+    z.string(), // '1', '3', '6', '12'
+    z.record(SupportedCurrencySchema, DurationPriceBreakdownSchema)
+  ),
+  waText: z.record(
+    z.string(),
+    z.record(SupportedCurrencySchema, z.string())
+  ).optional(),
+});
+export type PortalCarePackage = z.infer<typeof PortalCarePackageSchema>;
+
 

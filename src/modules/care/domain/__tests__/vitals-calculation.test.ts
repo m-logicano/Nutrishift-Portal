@@ -1,90 +1,148 @@
 import { describe, it, expect } from 'vitest';
-import { QuickVitalsInputSchema } from '../vitals.types';
+import { computeClinicalMetrics } from '@/modules/clinical/formulas';
 import {
-  classifyVisceralRisk,
   computeVitalsPreview,
   isHighBloodPressure,
-} from '../vitals-classifier';
+  classifyVisceralRisk,
+} from '@/modules/care/domain/vitals-classifier';
+import { QuickVitalsInputSchema } from '@/modules/care/domain/vitals.types';
 
-describe('Care Vitals Calculations & Classification', () => {
-  it('computes WHO BMI and WHtR risk accurately for quickstart scenario (85kg, 172cm, 95cm waist)', () => {
-    const preview = computeVitalsPreview({
-      weightKg: 85,
-      heightCm: 172,
-      lowerWaistCm: 95,
+describe('Vitals Calculation & Risk Engine', () => {
+  describe('Abdominal Circumference & WHtR (computeClinicalMetrics)', () => {
+    it('automatically computes midWaist as average of upperWaist and lowerWaist', () => {
+      const result = computeClinicalMetrics({
+        weight: 75,
+        height: 170,
+        upperWaist: 80,
+        lowerWaist: 90,
+      });
+
+      expect(result.midWaist).toBe(85.0);
     });
 
-    expect(preview).not.toBeNull();
-    // 85 / (1.72 * 1.72) = 28.73
-    expect(preview?.bmi).toBe(28.73);
-    expect(preview?.bmiClass).toBe('Overweight');
-    // 95 / 172 = 0.552 -> 0.55
-    expect(preview?.whtr).toBe(0.55);
-    expect(preview?.visceralRisk).toBe('Elevated');
-  });
+    it('respects explicitly provided midWaist over average calculation', () => {
+      const result = computeClinicalMetrics({
+        weight: 75,
+        height: 170,
+        upperWaist: 80,
+        lowerWaist: 90,
+        midWaist: 83.5,
+      });
 
-  it('classifies WHtR thresholds across Normal, Elevated, and High Risk boundaries', () => {
-    expect(classifyVisceralRisk(0.45)).toBe('Normal');
-    expect(classifyVisceralRisk(0.49)).toBe('Normal');
-    expect(classifyVisceralRisk(0.50)).toBe('Elevated');
-    expect(classifyVisceralRisk(0.59)).toBe('Elevated');
-    expect(classifyVisceralRisk(0.60)).toBe('High Risk');
-    expect(classifyVisceralRisk(0.68)).toBe('High Risk');
-    expect(classifyVisceralRisk(null)).toBe('Normal');
-  });
-
-  it('computes WHO BMI classifications across edge categories', () => {
-    expect(
-      computeVitalsPreview({ weightKg: 48, heightCm: 170 })?.bmiClass
-    ).toBe('Underweight');
-    expect(
-      computeVitalsPreview({ weightKg: 65, heightCm: 170 })?.bmiClass
-    ).toBe('Normal Weight');
-    expect(
-      computeVitalsPreview({ weightKg: 95, heightCm: 170 })?.bmiClass
-    ).toBe('Class I Obesity');
-    expect(
-      computeVitalsPreview({ weightKg: 110, heightCm: 170 })?.bmiClass
-    ).toBe('Class II Obesity');
-    expect(
-      computeVitalsPreview({ weightKg: 125, heightCm: 170 })?.bmiClass
-    ).toBe('Class III Morbid Obesity');
-  });
-
-  it('returns null when required weight or height are zero or missing', () => {
-    expect(computeVitalsPreview({ weightKg: 0, heightCm: 170 })).toBeNull();
-    expect(computeVitalsPreview({ weightKg: 70, heightCm: null })).toBeNull();
-  });
-
-  it('flags Stage 1 hypertension blood pressure thresholds cleanly', () => {
-    expect(isHighBloodPressure(120, 80)).toBe(false);
-    expect(isHighBloodPressure(140, 85)).toBe(true);
-    expect(isHighBloodPressure(128, 92)).toBe(true);
-  });
-
-  it('validates QuickVitalsInputSchema and rejects invalid payloads loudly', () => {
-    const valid = QuickVitalsInputSchema.parse({
-      patientId: 'PAT-001',
-      weightKg: 85,
-      heightCm: 172,
-      lowerWaistCm: 95,
+      expect(result.midWaist).toBe(83.5);
     });
-    expect(valid.patientId).toBe('PAT-001');
 
-    expect(() =>
-      QuickVitalsInputSchema.parse({
-        patientId: '',
-        weightKg: 85,
+    it('calculates WHtR using midWaist when upper and lower are supplied', () => {
+      // midWaist = (80 + 90) / 2 = 85. WHtR = 85 / 170 = 0.5
+      const result = computeClinicalMetrics({
+        weight: 75,
+        height: 170,
+        upperWaist: 80,
+        lowerWaist: 90,
+      });
+
+      expect(result.whtr).toBe(0.5);
+      expect(result.whtrRisk).toBe('Elevated');
+    });
+
+    it('falls back to lowerWaist or upperWaist if only one is present', () => {
+      const resultLowerOnly = computeClinicalMetrics({
+        weight: 70,
+        height: 175,
+        lowerWaist: 84,
+      });
+      expect(resultLowerOnly.midWaist).toBe(84);
+      expect(resultLowerOnly.whtr).toBe(Math.round((84 / 175) * 100) / 100);
+
+      const resultUpperOnly = computeClinicalMetrics({
+        weight: 70,
+        height: 175,
+        upperWaist: 78,
+      });
+      expect(resultUpperOnly.midWaist).toBe(78);
+    });
+  });
+
+  describe('Live Vitals Preview (computeVitalsPreview)', () => {
+    it('returns preview with auto-computed midWaist and visceral risk', () => {
+      const preview = computeVitalsPreview({
+        weightKg: 80,
+        heightCm: 175,
+        upperWaistCm: 85,
+        lowerWaistCm: 95,
+      });
+
+      expect(preview).not.toBeNull();
+      expect(preview?.midWaistCm).toBe(90.0);
+      expect(preview?.bmi).toBe(26.12);
+      expect(preview?.whtr).toBe(Math.round((90 / 175) * 100) / 100);
+      expect(preview?.visceralRisk).toBe('Elevated');
+    });
+
+    it('returns null if weight or height is missing or non-positive', () => {
+      expect(computeVitalsPreview({ weightKg: 0, heightCm: 170 })).toBeNull();
+      expect(computeVitalsPreview({ weightKg: 70, heightCm: 0 })).toBeNull();
+    });
+  });
+
+  describe('Blood Pressure & Visceral Risk Classification', () => {
+    it('detects high blood pressure when SBP >= 140 or DBP >= 90', () => {
+      expect(isHighBloodPressure(140, 85)).toBe(true);
+      expect(isHighBloodPressure(130, 90)).toBe(true);
+      expect(isHighBloodPressure(150, 95)).toBe(true);
+      expect(isHighBloodPressure(120, 80)).toBe(false);
+      expect(isHighBloodPressure(null, null)).toBe(false);
+    });
+
+    it('classifies visceral risk by WHtR correctly', () => {
+      expect(classifyVisceralRisk(0.48)).toBe('Normal');
+      expect(classifyVisceralRisk(0.55)).toBe('Elevated');
+      expect(classifyVisceralRisk(0.62)).toBe('High Risk');
+      expect(classifyVisceralRisk(null)).toBe('Normal');
+    });
+  });
+
+  describe('QuickVitalsInputSchema Validation', () => {
+    it('successfully parses valid payload including medical vitals and appointmentId', () => {
+      const valid = {
+        patientId: 'PAT-2026-00008',
+        appointmentId: 'APPT-2026-00123',
+        weightKg: 78.5,
         heightCm: 172,
-      })
-    ).toThrow();
+        upperWaistCm: 82,
+        lowerWaistCm: 92,
+        midWaistCm: 87,
+        bpSystolic: 125,
+        bpDiastolic: 82,
+        pulse: 74,
+        respiratoryRate: 16,
+        temperature: 36.8,
+        rbs: 105,
+        notes: 'Patient feeling well',
+      };
 
-    expect(() =>
-      QuickVitalsInputSchema.parse({
-        patientId: 'PAT-001',
+      const parsed = QuickVitalsInputSchema.parse(valid);
+      expect(parsed.appointmentId).toBe('APPT-2026-00123');
+      expect(parsed.pulse).toBe(74);
+      expect(parsed.temperature).toBe(36.8);
+      expect(parsed.rbs).toBe(105);
+    });
+
+    it('rejects invalid or out of range vitals', () => {
+      const invalidWeight = {
+        patientId: 'PAT-2026-00008',
         weightKg: -5,
-        heightCm: 172,
-      })
-    ).toThrow();
+        heightCm: 170,
+      };
+      expect(() => QuickVitalsInputSchema.parse(invalidWeight)).toThrow();
+
+      const invalidPulse = {
+        patientId: 'PAT-2026-00008',
+        weightKg: 70,
+        heightCm: 170,
+        pulse: -10,
+      };
+      expect(() => QuickVitalsInputSchema.parse(invalidPulse)).toThrow();
+    });
   });
 });

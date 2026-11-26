@@ -52,22 +52,34 @@ export function computeClinicalMetrics(input: AnthropometricInput): ComputedClin
     bmiClassArabic = ARABIC_BMI_MAP[bmiClass] || bmiClass;
   }
 
-  // 2. Waist-to-Height Ratio (WHtR)
-  const rawLowerWaist = input.lowerWaist || input.waist || input.upperWaist;
+  // 2. Abdominal Circumference & Waist-to-Height Ratio (WHtR)
+  let midWaist: number | null = null;
+  const rawUpper = input.upperWaist ? parseFloat(input.upperWaist as string) : null;
+  const rawLower = input.lowerWaist ? parseFloat(input.lowerWaist as string) : null;
+
+  if (input.midWaist != null) {
+    const parsed = parseFloat(input.midWaist as string);
+    if (!Number.isNaN(parsed) && parsed > 0) midWaist = parsed;
+  } else if (rawUpper && rawLower && rawUpper > 0 && rawLower > 0) {
+    midWaist = Math.round(((rawUpper + rawLower) / 2) * 10) / 10;
+  } else if (rawLower && rawLower > 0) {
+    midWaist = rawLower;
+  } else if (rawUpper && rawUpper > 0) {
+    midWaist = rawUpper;
+  }
+
+  const waistForWhtr = midWaist || rawLower || rawUpper || (input.waist ? parseFloat(input.waist as string) : null);
   let whtr: number | null = null;
   let whtrRisk: 'Normal' | 'Elevated' | 'High Risk' | null = null;
 
-  if (rawLowerWaist && heightCm && heightCm > 0) {
-    const lw = parseFloat(rawLowerWaist as string);
-    if (lw > 0) {
-      whtr = Math.round((lw / heightCm) * 100) / 100;
-      if (whtr < 0.5) {
-        whtrRisk = 'Normal';
-      } else if (whtr <= 0.59) {
-        whtrRisk = 'Elevated';
-      } else {
-        whtrRisk = 'High Risk';
-      }
+  if (waistForWhtr && waistForWhtr > 0 && heightCm && heightCm > 0) {
+    whtr = Math.round((waistForWhtr / heightCm) * 100) / 100;
+    if (whtr < 0.5) {
+      whtrRisk = 'Normal';
+    } else if (whtr <= 0.59) {
+      whtrRisk = 'Elevated';
+    } else {
+      whtrRisk = 'High Risk';
     }
   }
 
@@ -104,6 +116,7 @@ export function computeClinicalMetrics(input: AnthropometricInput): ComputedClin
     bmi,
     bmiClass,
     bmiClassArabic,
+    midWaist,
     whtr,
     whtrRisk,
     bodyMassClass,

@@ -22,7 +22,21 @@ import {
   PublicStoreProductSchema,
   PurchasedDigitalProduct,
   PurchasedDigitalProductSchema,
+  PortalCarePackage,
+  PortalCarePackageSchema,
+  ERPNextItemPageContentPricingSchema,
+  ERPNextItemPageContentPricing,
+  DurationPriceBreakdown,
 } from './types';
+import {
+  ORDERED_CARE_PACKAGE_ITEM_CODES,
+  CARE_PACKAGE_DURATIONS,
+  SUPPORTED_CARE_CURRENCIES,
+  CARE_CACHE_CONFIG,
+  formatCareCurrency,
+  generateCareWhatsAppUrl,
+  type SupportedCareCurrency,
+} from '@/config/care-pricing';
 import { computeClinicalMetrics } from '@/modules/clinical/formulas';
 import { UserRole } from '@/lib/auth/types';
 import { ensurePatientInsurancePolicy } from './insurance';
@@ -176,6 +190,9 @@ export async function getPatientProfile(patientId: string): Promise<PatientDoc |
       }
     );
   } catch (err) {
+    if (err instanceof ERPNextApiError && err.status === 404) {
+      return null;
+    }
     console.warn(`[ERPNext Services] Patient profile fetch error for ${patientId}:`, err);
     return null;
   }
@@ -230,7 +247,7 @@ export async function getPatientVitalSigns(patientId: string): Promise<VitalSign
 
   try {
     return await erpnext.get<VitalSignsDoc[]>(
-      `/api/resource/Vital Signs?filters=[["patient","=","${encodeURIComponent(patientId)}"]]&fields=["name","patient","signs_date","signs_time","weight","height","bmi","upper_waist","lower_waist","waist_to_height_ratio","bmi_class","body_mass_classification","vital_signs_note","nutrition_note","creation"]&order_by=signs_date desc,creation desc&limit_page_length=30`,
+      `/api/resource/Vital Signs?filters=[["patient","=","${encodeURIComponent(patientId)}"]]&fields=["name","patient","appointment","signs_date","signs_time","weight","height","bmi","upper_waist","lower_waist","mid_waist","waist_to_height_ratio","bmi_class","body_mass_classification","bp_systolic","bp_diastolic","pulse","respiratory_rate","temperature","rbs","vital_signs_note","nutrition_note","creation"]&order_by=signs_date desc,creation desc&limit_page_length=30`,
       vitalsListSchema,
       {
         tags: [`patient-${patientId}`, 'doctype-vital_signs'],
@@ -240,6 +257,25 @@ export async function getPatientVitalSigns(patientId: string): Promise<VitalSign
   } catch (err) {
     console.warn(`[ERPNext Services] Vital signs fetch error for ${patientId}:`, err);
     return [];
+  }
+}
+
+/**
+ * Retrieves vital signs linked directly to a Patient Appointment
+ */
+export async function getAppointmentVitalSigns(appointmentId: string): Promise<VitalSignsDoc | null> {
+  if (!appointmentId) return null;
+  const vitalsListSchema = z.array(VitalSignsDocSchema);
+  try {
+    const list = await erpnext.get<VitalSignsDoc[]>(
+      `/api/resource/Vital Signs?filters=[["appointment","=","${encodeURIComponent(appointmentId)}"]]&fields=["name","patient","appointment","signs_date","signs_time","weight","height","bmi","upper_waist","lower_waist","mid_waist","waist_to_height_ratio","bmi_class","body_mass_classification","bp_systolic","bp_diastolic","pulse","respiratory_rate","temperature","rbs","vital_signs_note","nutrition_note","creation"]&order_by=signs_date desc,creation desc&limit_page_length=1`,
+      vitalsListSchema,
+      { revalidate: 0 }
+    );
+    return list[0] ?? null;
+  } catch (err) {
+    console.warn(`[ERPNext Services] Appointment vital signs fetch error for ${appointmentId}:`, err);
+    return null;
   }
 }
 
@@ -613,14 +649,38 @@ export async function getCustomerPurchasedItems(
  */
 export async function recordPatientVitalSigns(data: {
   patientId: string;
+  appointmentId?: string;
   weight: number;
   height?: number;
   upperWaist?: number | string;
   lowerWaist?: number | string;
+  midWaist?: number | string;
+  bpSystolic?: number | string;
+  bpDiastolic?: number | string;
+  pulse?: number | string;
+  respiratoryRate?: number | string;
+  temperature?: number | string;
+  rbs?: number | string;
   notes?: string;
   gender?: string;
 }): Promise<VitalSignsDoc> {
-  const { patientId, weight, height, upperWaist, lowerWaist, notes, gender } = data;
+  const {
+    patientId,
+    appointmentId,
+    weight,
+    height,
+    upperWaist,
+    lowerWaist,
+    midWaist,
+    bpSystolic,
+    bpDiastolic,
+    pulse,
+    respiratoryRate,
+    temperature,
+    rbs,
+    notes,
+    gender,
+  } = data;
 
   const clinicNowParts = formatClinicDateTime().split(' ');
   const today = clinicNowParts[0] || getClinicToday();
@@ -633,13 +693,17 @@ export async function recordPatientVitalSigns(data: {
     height,
     upperWaist,
     lowerWaist,
+    midWaist,
     gender,
   });
 
-  const clinicalNote = notes?.trim() || `خصر علوي: ${upperWaist || '-'} سم | خصر سفلي: ${lowerWaist || '-'} سم | تصنيف: ${computed.bmiClass}`;
+  const clinicalNote =
+    notes?.trim() ||
+    `خصر علوي: ${upperWaist || '-'} سم | خصر سفلي: ${lowerWaist || '-'} سم | خصر متوسط: ${computed.midWaist || '-'} سم | تصنيف: ${computed.bmiClass}`;
 
   const payload: Record<string, unknown> = {
     patient: patientId,
+    appointment: appointmentId || null,
     signs_date: today,
     signs_time: now,
     weight: computed.weight,
@@ -647,9 +711,16 @@ export async function recordPatientVitalSigns(data: {
     bmi: computed.bmi,
     upper_waist: upperWaist ? parseFloat(upperWaist as string) : null,
     lower_waist: lowerWaist ? parseFloat(lowerWaist as string) : null,
+    mid_waist: computed.midWaist || null,
     waist_to_height_ratio: computed.whtr,
     bmi_class: computed.bmiClass || null,
     body_mass_classification: computed.bodyMassClass || null,
+    bp_systolic: bpSystolic != null ? String(bpSystolic) : null,
+    bp_diastolic: bpDiastolic != null ? String(bpDiastolic) : null,
+    pulse: pulse != null ? String(pulse) : null,
+    respiratory_rate: respiratoryRate != null ? String(respiratoryRate) : null,
+    temperature: temperature != null ? String(temperature) : null,
+    rbs: rbs != null ? parseFloat(rbs as string) : null,
     vital_signs_note: clinicalNote,
     nutrition_note: clinicalNote,
   };
@@ -1051,4 +1122,224 @@ export async function resetERPNextPassword(email: string): Promise<boolean> {
     return true;
   }
 }
+
+/**
+ * Interface for ERPNext Care Package Item Raw Document
+ */
+interface ERPNextItemCareDoc {
+  name: string;
+  item_code: string;
+  item_name: string;
+  marketing_title_ar?: string | null;
+  marketing_title_en?: string | null;
+  marketing_subtitle_ar?: string | null;
+  marketing_subtitle_en?: string | null;
+  page_content?: string | null;
+}
+
+/**
+ * Retrieves care packages dynamically from ERPNext master data.
+ * ERPNext Item.page_content serves as the authoritative Single Source of Truth (SSOT).
+ * Strict fail-loud validation ensures no corrupted prices or missing tiers ever reach clients.
+ */
+export async function getPortalCarePackages(options?: {
+  lang?: 'ar' | 'en';
+}): Promise<PortalCarePackage[]> {
+  const lang = options?.lang || 'ar';
+
+  const filters = JSON.stringify([
+    ['item_code', 'in', ORDERED_CARE_PACKAGE_ITEM_CODES],
+    ['disabled', '=', 0],
+  ]);
+  const fields = JSON.stringify([
+    'name',
+    'item_code',
+    'item_name',
+    'marketing_title_ar',
+    'marketing_title_en',
+    'marketing_subtitle_ar',
+    'marketing_subtitle_en',
+    'page_content',
+  ]);
+
+  let rawItems: ERPNextItemCareDoc[];
+  try {
+    rawItems = await erpnext.get<ERPNextItemCareDoc[]>(
+      `/api/resource/Item?filters=${encodeURIComponent(filters)}&fields=${encodeURIComponent(fields)}&limit_page_length=20`,
+      z.array(
+        z.object({
+          name: z.string(),
+          item_code: z.string(),
+          item_name: z.string(),
+          marketing_title_ar: z.string().optional().nullable(),
+          marketing_title_en: z.string().optional().nullable(),
+          marketing_subtitle_ar: z.string().optional().nullable(),
+          marketing_subtitle_en: z.string().optional().nullable(),
+          page_content: z.string().optional().nullable(),
+        })
+      ),
+      {
+        tags: [...CARE_CACHE_CONFIG.tags],
+        revalidate: CARE_CACHE_CONFIG.revalidateSeconds,
+      }
+    );
+  } catch (fetchErr) {
+    console.error('[ERPNext Services] Failed to query care package items from ERPNext:', fetchErr);
+    throw new Error(
+      `Failed to load care packages from ERPNext: ${fetchErr instanceof Error ? fetchErr.message : String(fetchErr)}`
+    );
+  }
+
+  if (!rawItems || rawItems.length === 0) {
+    throw new Error(
+      `[ERPNext Services] No care package items found in ERPNext. Required codes: ${ORDERED_CARE_PACKAGE_ITEM_CODES.join(', ')}`
+    );
+  }
+
+  const itemsMap = new Map<string, ERPNextItemCareDoc>(rawItems.map((it) => [it.item_code, it]));
+
+  // Strict Fail-Loud check: verify that all 4 canonical packages exist
+  for (const requiredCode of ORDERED_CARE_PACKAGE_ITEM_CODES) {
+    if (!itemsMap.has(requiredCode)) {
+      throw new Error(`[ERPNext Services] Required care package item missing from ERPNext: ${requiredCode}`);
+    }
+  }
+
+  const resultPackages: PortalCarePackage[] = [];
+
+  for (const itemCode of ORDERED_CARE_PACKAGE_ITEM_CODES) {
+    const doc = itemsMap.get(itemCode)!;
+    if (!doc.page_content) {
+      throw new Error(`[ERPNext Services] Care package '${doc.item_code}' is missing page_content in ERPNext`);
+    }
+
+    let parsedContent: ERPNextItemPageContentPricing;
+    try {
+      const json = JSON.parse(doc.page_content);
+      parsedContent = ERPNextItemPageContentPricingSchema.parse(json);
+    } catch (parseErr) {
+      throw new Error(
+        `[ERPNext Services] Care package '${doc.item_code}' has invalid page_content JSON or failed schema validation: ${
+          parseErr instanceof Error ? parseErr.message : String(parseErr)
+        }`
+      );
+    }
+
+    const base1m = parsedContent.pricing_matrix['1'];
+    if (!base1m) {
+      throw new Error(
+        `[ERPNext Services] Care package '${doc.item_code}' missing 1-month baseline in pricing_matrix`
+      );
+    }
+
+    const title =
+      lang === 'en'
+        ? doc.marketing_title_en || doc.item_name
+        : doc.marketing_title_ar || doc.item_name;
+    const subtitle =
+      lang === 'en'
+        ? doc.marketing_subtitle_en || ''
+        : doc.marketing_subtitle_ar || '';
+    const badge =
+      lang === 'en'
+        ? parsedContent.badge_en || ''
+        : parsedContent.badge_ar || '';
+    const features =
+      lang === 'en'
+        ? parsedContent.clinical_features_en
+        : parsedContent.clinical_features_ar;
+
+    const durationsMap: Record<string, Record<SupportedCareCurrency, DurationPriceBreakdown>> = {};
+    const waTextMap: Record<string, Record<SupportedCareCurrency, string>> = {};
+
+    for (const dur of CARE_PACKAGE_DURATIONS) {
+      const durStr = String(dur);
+      const durRates = parsedContent.pricing_matrix[durStr];
+      if (!durRates) {
+        throw new Error(
+          `[ERPNext Services] Care package '${doc.item_code}' missing duration '${dur}' in pricing_matrix`
+        );
+      }
+
+      const currencyBreakdowns: Record<SupportedCareCurrency, DurationPriceBreakdown> = {} as Record<
+        SupportedCareCurrency,
+        DurationPriceBreakdown
+      >;
+      const currencyWaTexts: Record<SupportedCareCurrency, string> = {} as Record<
+        SupportedCareCurrency,
+        string
+      >;
+
+      for (const curr of SUPPORTED_CARE_CURRENCIES) {
+        const bundlePrice = durRates[curr];
+        const basePrice = base1m[curr];
+        const originalPrice = basePrice * dur;
+        const discountPercent =
+          dur > 1 && originalPrice > bundlePrice
+            ? Math.round(((originalPrice - bundlePrice) / originalPrice) * 100)
+            : 0;
+        const monthlyRate = Math.round(bundlePrice / dur);
+
+        let badgeText: string | undefined;
+        if (dur === 6) {
+          badgeText =
+            lang === 'en'
+              ? durRates.badge_en || 'Extra Savings'
+              : durRates.badge_ar || 'توفير إضافي';
+        } else if (dur === 12) {
+          badgeText =
+            lang === 'en'
+              ? durRates.badge_en || 'Best Value'
+              : durRates.badge_ar || 'أفضل قيمة';
+        } else if (durRates.badge_ar || durRates.badge_en) {
+          badgeText = lang === 'en' ? durRates.badge_en : durRates.badge_ar;
+        }
+
+        const totalFormatted = formatCareCurrency(bundlePrice, curr, lang);
+        const monthlyFormatted = formatCareCurrency(monthlyRate, curr, lang);
+        const originalFormatted = formatCareCurrency(originalPrice, curr, lang);
+
+        currencyBreakdowns[curr] = {
+          totalFormatted,
+          totalRaw: bundlePrice,
+          monthlyFormatted,
+          monthlyRaw: monthlyRate,
+          originalFormatted,
+          originalRaw: originalPrice,
+          discountPercent,
+          badge: badgeText,
+        };
+
+        currencyWaTexts[curr] = generateCareWhatsAppUrl({
+          packageTitle: title,
+          durationMonths: dur,
+          currency: curr,
+          priceFormatted: totalFormatted,
+          lang,
+        });
+      }
+
+      durationsMap[durStr] = currencyBreakdowns;
+      waTextMap[durStr] = currencyWaTexts;
+    }
+
+    const pkg = PortalCarePackageSchema.parse({
+      id: doc.item_code,
+      itemCode: doc.item_code,
+      key: parsedContent.key,
+      title,
+      subtitle,
+      badge,
+      popular: parsedContent.popular,
+      features,
+      durations: durationsMap,
+      waText: waTextMap,
+    });
+
+    resultPackages.push(pkg);
+  }
+
+  return resultPackages;
+}
+
 

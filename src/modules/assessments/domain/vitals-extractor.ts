@@ -64,6 +64,11 @@ export function extractAssessmentAnalysis(
       mappedIds.add(wId);
     }
   }
+  if (config.omittedWidgetIds) {
+    for (const wId of config.omittedWidgetIds) {
+      mappedIds.add(wId);
+    }
+  }
 
   const rawUnmappedQuestions = questions.filter((q) => {
     if (!hasAnswerValue(q.value)) return false;

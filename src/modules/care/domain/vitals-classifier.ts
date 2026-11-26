@@ -40,6 +40,7 @@ export function computeVitalsPreview(input: {
   heightCm?: number | null;
   upperWaistCm?: number | null;
   lowerWaistCm?: number | null;
+  midWaistCm?: number | null;
 }) {
   if (!input.weightKg || input.weightKg <= 0 || !input.heightCm || input.heightCm <= 0) {
     return null;
@@ -50,12 +51,14 @@ export function computeVitalsPreview(input: {
     height: input.heightCm,
     upperWaist: input.upperWaistCm ?? undefined,
     lowerWaist: input.lowerWaistCm ?? undefined,
+    midWaist: input.midWaistCm ?? undefined,
   });
 
   return {
     bmi: metrics.bmi,
     bmiClass: metrics.bmiClass,
     bmiClassArabic: metrics.bmiClassArabic,
+    midWaistCm: metrics.midWaist,
     whtr: metrics.whtr,
     visceralRisk: metrics.whtr ? classifyVisceralRisk(metrics.whtr) : null,
   };

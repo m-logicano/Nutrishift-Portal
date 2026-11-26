@@ -1,7 +1,10 @@
 'use client';
 
-import { AppointmentAssessmentsTrigger } from '@/components/assessments/AppointmentAssessmentsTrigger';
 import { AppointmentAssessmentsModal } from '@/components/assessments/AppointmentAssessmentsModal';
+import { AppointmentVitalsModal } from '@/components/vitals/AppointmentVitalsModal';
+import { AppointmentDataDropdown } from '@/components/admin/appointments/AppointmentDataDropdown';
+import { PatientInBodyCaptureModal } from '@/components/admin/patients/inbody/PatientInBodyCaptureModal';
+import type { AppointmentVitalsModalTarget } from '../../../specs/092-patient-vitals-modal/contracts/appointment-vitals.contract';
 
 import React, { useState, useTransition, useMemo, useEffect } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
@@ -25,6 +28,8 @@ import {
   Coins,
   Phone,
   User,
+  CreditCard,
+  Loader2,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -69,12 +74,16 @@ import { getAppointmentsListAction, updateAppointmentStatusAction, updateConfirm
 import { APPOINTMENTS_COPY } from '@/copy/appointments';
 import type { TodayAppointmentItem } from '@/modules/admin/appointment-desk';
 import type { AppointmentFinancialSnapshot } from '@/modules/billing/types';
-import type { ClinicDefaults } from '@/modules/admin/clinic-settings';
+import type { ClinicDefaults } from '@/modules/admin/clinic-settings.types';
 import { PatientSearchCombobox, type SelectedPatient } from '@/components/admin/PatientSearchCombobox';
+import { PatientProfileLink } from './PatientProfileLink';
 import { FinancialPaymentControl } from './FinancialPaymentControl';
 import { ServiceBadge } from '@/components/ui/service-badge';
 import { resolveServicePresentation } from '@/modules/catalog/domain/service-presentation';
 import { resolveDoctorCustomization } from '@/modules/catalog/domain/practitioner-customization-resolver';
+import { PaymentProofReviewDialog } from './appointments/PaymentProofReviewDialog';
+import { getAppointmentPaymentProofAction } from '@/actions/public-booking';
+import type { AppointmentPaymentProof } from '@/modules/appointments/domain/payment-proof.types';
 
 interface Props {
   initialAppointments: TodayAppointmentItem[];
@@ -85,7 +94,7 @@ interface Props {
 
 type DatePreset = 'today' | 'tomorrow' | 'week' | 'all' | 'custom';
 type StatusFilter = 'all' | 'Scheduled' | 'Checked In' | 'Closed' | 'Cancelled' | 'No-Show';
-type PaymentFilter = 'all' | 'Paid' | 'Unpaid' | 'Partially Paid' | 'Insurance' | 'Free';
+type PaymentFilter = 'all' | 'Paid' | 'Unpaid' | 'Partially Paid' | 'Under Review' | 'Insurance' | 'Free';
 type ConfirmationFilter = 'all' | 'Confirmed' | 'Unconfirmed';
 
 export function applyDirectoryPaymentReceipt(
@@ -163,6 +172,33 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
   const [statusErrorNotice, setStatusErrorNotice] = useState<string | null>(null);
   const [confirmationNotice, setConfirmationNotice] = useState<string | null>(null);
   const [activeAssessmentsApptId, setActiveAssessmentsApptId] = useState<string | null>(null);
+  const [activeVitalsTarget, setActiveVitalsTarget] = useState<AppointmentVitalsModalTarget | null>(null);
+  const [activeInBodyPatientId, setActiveInBodyPatientId] = useState<string | null>(null);
+  const [vitalsReturnTarget, setVitalsReturnTarget] = useState<AppointmentVitalsModalTarget | null>(null);
+
+  // Advance Payment Proof Review State
+  const [reviewProof, setReviewProof] = useState<AppointmentPaymentProof | null>(null);
+  const [isReviewOpen, setIsReviewOpen] = useState(false);
+  const [proofLoadingApptId, setProofLoadingApptId] = useState<string | null>(null);
+
+  const handleOpenProofReview = async (appointmentId: string) => {
+    setProofLoadingApptId(appointmentId);
+    try {
+      const res = await getAppointmentPaymentProofAction(appointmentId);
+      if (res.success && res.proof) {
+        setReviewProof(res.proof);
+        setIsReviewOpen(true);
+      } else {
+        setStatusErrorNotice(res.error || 'تعذر جلب تفاصيل إثبات الدفع.');
+        setTimeout(() => setStatusErrorNotice(null), 4000);
+      }
+    } catch (err: unknown) {
+      setStatusErrorNotice(err instanceof Error ? err.message : 'خطأ في جلب إثبات الدفع');
+      setTimeout(() => setStatusErrorNotice(null), 4000);
+    } finally {
+      setProofLoadingApptId(null);
+    }
+  };
 
   const handleConfirmAppointment = async (id: string) => {
     const prev = appointments;
@@ -796,6 +832,7 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                 [
                   { key: 'all', label: 'الكل' },
                   { key: 'Paid', label: 'مسدد بالكامل' },
+                  { key: 'Under Review', label: 'إثباتات دفع مرفقة 💳' },
                   { key: 'Unpaid', label: 'مستحق السداد' },
                   { key: 'Partially Paid', label: 'سداد جزئي' },
                   { key: 'Insurance', label: 'تأمين طبي' },
@@ -827,7 +864,7 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="text-slate-500 font-bold text-xs ms-1 flex items-center gap-1">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                <span>تأكيد الحضور:</span>
+                <span>{copy.directoryConfirmation.filterLabel}</span>
               </span>
               {(
                 [
@@ -911,7 +948,7 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                     <TableHead className="py-4 px-4 text-xs font-bold text-slate-700 tracking-normal leading-normal">الطبيب المعالج</TableHead>
                     <TableHead className="py-4 px-4 text-xs font-bold text-slate-700 tracking-normal leading-normal">نوع الخدمة والرسوم</TableHead>
                     <TableHead className="py-4 px-4 text-xs font-bold text-slate-700 tracking-normal leading-normal">الحالة</TableHead>
-                    <TableHead className="py-4 px-4 text-xs font-bold text-slate-700 tracking-normal leading-normal">تأكيد الحضور</TableHead>
+                    <TableHead className="py-4 px-4 text-xs font-bold text-slate-700 tracking-normal leading-normal">{copy.directoryConfirmation.columnHeader}</TableHead>
                     <TableHead className="py-4 px-4 text-xs font-bold text-slate-700 tracking-normal leading-normal">ملاحظات</TableHead>
                     <TableHead className="py-4 pl-6 text-left text-xs font-bold text-slate-700 tracking-normal leading-normal">الإجراء</TableHead>
                   </TableRow>
@@ -989,8 +1026,12 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                               </div>
                             )}
                             <div>
-                              <div className={cn('font-bold text-sm leading-snug', isClosed ? 'text-slate-600' : 'text-slate-900')}>
-                                {appt.patientName}
+                              <div>
+                                <PatientProfileLink
+                                  patientId={appt.patientId}
+                                  patientName={appt.patientName}
+                                  className={cn('font-bold text-sm leading-snug', isClosed ? 'text-slate-600' : 'text-slate-900')}
+                                />
                               </div>
                               <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                                 <span className="text-xs text-slate-500 font-mono leading-normal">{appt.patientId}</span>
@@ -1052,24 +1093,47 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                           <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                             <Badge
                               variant="outline"
-                              onClick={() => setPayingAppointment(appt)}
+                              onClick={() => {
+                                if (appt.paymentStatus === 'Under Review') {
+                                  handleOpenProofReview(appt.id);
+                                } else {
+                                  setPayingAppointment(appt);
+                                }
+                              }}
                               className={cn(
                                 'font-mono text-[10px] font-bold px-2 py-0.5 cursor-pointer transition-transform hover:scale-105',
                                 appt.paymentStatus === 'Paid' && 'border-emerald-500 bg-emerald-50 text-emerald-800',
                                 appt.paymentStatus === 'Partially Paid' && 'border-blue-500 bg-blue-50 text-blue-800',
+                                appt.paymentStatus === 'Under Review' && 'border-purple-500 bg-purple-50 text-purple-800 animate-pulse',
                                 (appt.paymentStatus === 'Unpaid' || !appt.paymentStatus) && 'border-amber-500 bg-amber-50 text-amber-800',
                                 appt.paymentStatus === 'Insurance' && 'border-indigo-500 bg-indigo-50 text-indigo-800',
                                 appt.paymentStatus === 'Free' && 'border-purple-500 bg-purple-50 text-purple-800'
                               )}
-                              title="اضغط لتفاصيل وسداد الرسوم"
+                              title={appt.paymentStatus === 'Under Review' ? 'انقر لمراجعة إثبات التحويل المرفق' : 'اضغط لتفاصيل وسداد الرسوم'}
                             >
                               {appt.paymentStatus === 'Paid' && 'مدفوع ✓'}
                               {appt.paymentStatus === 'Partially Paid' && `جزئي (${appt.paidAmount || 0} ج.م)`}
+                              {appt.paymentStatus === 'Under Review' && 'إثبات دفع مرفق 💳'}
                               {(appt.paymentStatus === 'Unpaid' || !appt.paymentStatus) && 'مستحق السداد'}
                               {appt.paymentStatus === 'Insurance' && 'تأمين طبي'}
                               {appt.paymentStatus === 'Free' && 'مجاني'}
                             </Badge>
-                            {appt.paymentStatus !== 'Paid' && appt.paymentStatus !== 'Free' && (
+                            {appt.paymentStatus === 'Under Review' ? (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenProofReview(appt.id)}
+                                disabled={proofLoadingApptId === appt.id}
+                                className="p-1 rounded-md text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 transition-colors cursor-pointer disabled:opacity-50"
+                                title="مراجعة إثبات التحويل"
+                                aria-label={`مراجعة إثبات التحويل للمريض ${appt.patientName}`}
+                              >
+                                {proofLoadingApptId === appt.id ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <CreditCard className="w-3.5 h-3.5" />
+                                )}
+                              </button>
+                            ) : appt.paymentStatus !== 'Paid' && appt.paymentStatus !== 'Free' ? (
                               <button
                                 type="button"
                                 onClick={() => setPayingAppointment(appt)}
@@ -1079,7 +1143,7 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                               >
                                 <Coins className="w-3.5 h-3.5" />
                               </button>
-                            )}
+                            ) : null}
                           </div>
                         </TableCell>
 
@@ -1164,10 +1228,25 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                         {/* Quick Action Button */}
                         <TableCell className="py-4.5 pl-6 text-left">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <AppointmentAssessmentsTrigger
+                            <AppointmentDataDropdown
                               appointmentId={appt.id}
-                              summary={appt.assessmentSummary}
-                              onClick={() => setActiveAssessmentsApptId(appt.id)}
+                              patientId={appt.patientId}
+                              patientName={appt.patientName}
+                              appointmentDate={appt.appointmentDate}
+                              doctorName={appt.practitionerName}
+                              hasVitals={appt.hasVitals}
+                              assessmentSummary={appt.assessmentSummary}
+                              onOpenVitals={() =>
+                                setActiveVitalsTarget({
+                                  appointmentId: appt.id,
+                                  patientId: appt.patientId,
+                                  patientName: appt.patientName,
+                                  appointmentDate: appt.appointmentDate,
+                                  doctorName: appt.practitionerName,
+                                })
+                              }
+                              onOpenInBody={() => setActiveInBodyPatientId(appt.patientId)}
+                              onOpenAssessments={() => setActiveAssessmentsApptId(appt.id)}
                               locale="ar"
                             />
                             <AppointmentStatusBtn
@@ -1301,6 +1380,90 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
           onSummaryUpdated={() => fetchFilteredAppointments(customDate, datePreset)}
         />
       )}
+
+      {activeVitalsTarget && (
+        <AppointmentVitalsModal
+          target={activeVitalsTarget}
+          isOpen={Boolean(activeVitalsTarget)}
+          onClose={() => setActiveVitalsTarget(null)}
+          locale="ar"
+          onVitalsUpdated={() => fetchFilteredAppointments(customDate, datePreset)}
+          onOpenInBody={() => {
+            setVitalsReturnTarget(activeVitalsTarget);
+            setActiveInBodyPatientId(activeVitalsTarget.patientId);
+            setActiveVitalsTarget(null);
+          }}
+        />
+      )}
+
+      {/* Patient InBody Capture Modal */}
+      {activeInBodyPatientId && (
+        <PatientInBodyCaptureModal
+          patientId={activeInBodyPatientId}
+          isOpen={Boolean(activeInBodyPatientId)}
+          onClose={() => {
+            setActiveInBodyPatientId(null);
+            setVitalsReturnTarget(null);
+          }}
+          onBack={
+            vitalsReturnTarget
+              ? () => {
+                  const target = vitalsReturnTarget;
+                  setActiveInBodyPatientId(null);
+                  setVitalsReturnTarget(null);
+                  setActiveVitalsTarget(target);
+                }
+              : undefined
+          }
+          backLabel="رجوع لقياسات الموعد"
+          onSuccess={() => {
+            fetchFilteredAppointments(customDate, datePreset);
+            if (vitalsReturnTarget) {
+              const target = vitalsReturnTarget;
+              setActiveInBodyPatientId(null);
+              setVitalsReturnTarget(null);
+              setActiveVitalsTarget(target);
+            }
+          }}
+          locale="ar"
+        />
+      )}
+
+      {/* Payment Proof Review Dialog */}
+      <PaymentProofReviewDialog
+        isOpen={isReviewOpen}
+        onClose={() => {
+          setIsReviewOpen(false);
+          setReviewProof(null);
+        }}
+        proof={reviewProof}
+        onVerified={() => {
+          if (reviewProof) {
+            setAppointments((prev) =>
+              prev.map((a) =>
+                a.id === reviewProof.appointmentId
+                  ? { ...a, paymentStatus: 'Paid', confirmationStatus: 'Confirmed' }
+                  : a
+              )
+            );
+            setPaymentSuccessNotice('تم اعتماد إثبات الدفع وتأكيد الحجز بنجاح.');
+            setTimeout(() => setPaymentSuccessNotice(null), 5000);
+          }
+        }}
+        onRejected={() => {
+          if (reviewProof) {
+            setAppointments((prev) =>
+              prev.map((a) =>
+                a.id === reviewProof.appointmentId
+                  ? { ...a, paymentStatus: 'Unpaid' }
+                  : a
+              )
+            );
+            setPaymentSuccessNotice('تم رفض إثبات التحويل وتحديث حالة الموعد.');
+            setTimeout(() => setPaymentSuccessNotice(null), 5000);
+          }
+        }}
+      />
     </div>
   );
 }

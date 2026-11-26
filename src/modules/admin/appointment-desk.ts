@@ -21,11 +21,60 @@ import {
 } from '@/modules/appointments/domain/appointment-duration-snapshot';
 import { loadCatalogNameMap } from '@/modules/catalog/infrastructure/catalog-name-map';
 import { buildPersonalizedAssessmentUrl } from '@/lib/assessments/build-url';
+import { CARE_CONFIG } from '@/config/care';
 import type {
   AppointmentAssessmentSummary,
+  AssessmentPrefillVitals,
   DispatchStatus,
 } from '@/modules/assessments/domain/assessment.types';
 import { assessmentDispatchRepository } from '@/modules/assessments/infrastructure/repositories/assessment-dispatch.repo';
+
+function toOptionalNum(val: number | string | null | undefined): number | null {
+  if (val === undefined || val === null || val === '') return null;
+  const n = typeof val === 'number' ? val : Number(val);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+function toDeskPrefillVitals(v: {
+  weight?: number | string | null;
+  height?: number | string | null;
+  bmi?: number | string | null;
+  upper_waist?: number | string | null;
+  lower_waist?: number | string | null;
+  mid_waist?: number | string | null;
+  bp_systolic?: number | string | null;
+  bp_diastolic?: number | string | null;
+  pulse?: number | string | null;
+  respiratory_rate?: number | string | null;
+  temperature?: number | string | null;
+  rbs?: number | string | null;
+}): AssessmentPrefillVitals | null {
+  const rawH = toOptionalNum(v.height);
+  const heightCm =
+    rawH !== null
+      ? rawH <= CARE_CONFIG.vitals.heightMetersThreshold
+        ? Math.round(rawH * 100)
+        : rawH
+      : null;
+  const weightKg = toOptionalNum(v.weight);
+  if (weightKg === null && heightCm === null && toOptionalNum(v.bp_systolic) === null) {
+    return null;
+  }
+  return {
+    weightKg,
+    heightCm,
+    bmi: toOptionalNum(v.bmi),
+    upperWaistCm: toOptionalNum(v.upper_waist),
+    lowerWaistCm: toOptionalNum(v.lower_waist),
+    midWaistCm: toOptionalNum(v.mid_waist),
+    bpSystolic: toOptionalNum(v.bp_systolic) ? Math.round(toOptionalNum(v.bp_systolic)!) : null,
+    bpDiastolic: toOptionalNum(v.bp_diastolic) ? Math.round(toOptionalNum(v.bp_diastolic)!) : null,
+    pulse: toOptionalNum(v.pulse) ? Math.round(toOptionalNum(v.pulse)!) : null,
+    respiratoryRate: toOptionalNum(v.respiratory_rate) ? Math.round(toOptionalNum(v.respiratory_rate)!) : null,
+    temperature: toOptionalNum(v.temperature),
+    rbs: toOptionalNum(v.rbs),
+  };
+}
 
 // Extended appointment schema with receptionist-desk additional fields
 export const DeskAppointmentDocSchema = AppointmentDocSchema.extend({
@@ -93,6 +142,8 @@ export interface TodayAppointmentItem {
   assessmentUrl?: string;
   assessmentDispatchStatus?: DispatchStatus;
   assessmentSummary?: AppointmentAssessmentSummary;
+  hasVitals?: boolean;
+  vitalsRecordId?: string;
 }
 
 export interface AppointmentFilters {
@@ -279,20 +330,81 @@ export async function getAppointmentsList(filters?: AppointmentFilters): Promise
           patientPhone: rec.custom_patient_phone || rec.patient_phone || rec.contact_mobile || '',
         }),
         assessmentSummary: undefined as AppointmentAssessmentSummary | undefined,
+        hasVitals: false as boolean,
+        vitalsRecordId: undefined as string | undefined,
       };
     });
 
     const appointmentIds = mapped.map((a) => a.id).filter(Boolean);
     if (appointmentIds.length > 0) {
-      try {
-        const summaries = await assessmentDispatchRepository.findSummariesByAppointmentIds(appointmentIds);
+      const apptVitalsListSchema = z.array(
+        z.object({
+          name: z.string(),
+          appointment: z.string().optional().nullable(),
+          weight: z.union([z.number(), z.string()]).optional().nullable(),
+          height: z.union([z.number(), z.string()]).optional().nullable(),
+          bmi: z.union([z.number(), z.string()]).optional().nullable(),
+          upper_waist: z.union([z.number(), z.string()]).optional().nullable(),
+          lower_waist: z.union([z.number(), z.string()]).optional().nullable(),
+          mid_waist: z.union([z.number(), z.string()]).optional().nullable(),
+          bp_systolic: z.union([z.number(), z.string()]).optional().nullable(),
+          bp_diastolic: z.union([z.number(), z.string()]).optional().nullable(),
+          pulse: z.union([z.number(), z.string()]).optional().nullable(),
+          respiratory_rate: z.union([z.number(), z.string()]).optional().nullable(),
+          temperature: z.union([z.number(), z.string()]).optional().nullable(),
+          rbs: z.union([z.number(), z.string()]).optional().nullable(),
+        })
+      );
+
+      const [summariesRes, vitalsRes] = await Promise.allSettled([
+        assessmentDispatchRepository.findSummariesByAppointmentIds(appointmentIds),
+        erpnext.get<z.infer<typeof apptVitalsListSchema>>(
+          `/api/resource/Vital Signs?filters=[["appointment","in",${JSON.stringify(appointmentIds)}]]&fields=["name","appointment","weight","height","bmi","upper_waist","lower_waist","mid_waist","bp_systolic","bp_diastolic","pulse","respiratory_rate","temperature","rbs"]&limit_page_length=${appointmentIds.length}`,
+          apptVitalsListSchema,
+          { revalidate: 0 }
+        ),
+      ]);
+
+      if (summariesRes.status === 'fulfilled') {
+        const summaries = summariesRes.value;
         for (const item of mapped) {
           if (summaries[item.id]) {
             item.assessmentSummary = summaries[item.id];
           }
         }
-      } catch (err) {
-        console.warn('[Appointment Desk] Failed to hydrate assessment summaries:', err);
+      } else {
+        console.warn('[Appointment Desk] Failed to hydrate assessment summaries:', summariesRes.reason);
+      }
+
+      if (vitalsRes.status === 'fulfilled') {
+        const vitalsList = Array.isArray(vitalsRes.value) ? vitalsRes.value : [];
+        const vitalsByAppt = new Map<string, z.infer<typeof apptVitalsListSchema>[number]>();
+        for (const v of vitalsList) {
+          if (v.appointment) {
+            vitalsByAppt.set(v.appointment, v);
+          }
+        }
+        for (const item of mapped) {
+          const matchedVitals = vitalsByAppt.get(item.id);
+          if (matchedVitals) {
+            item.hasVitals = true;
+            item.vitalsRecordId = matchedVitals.name;
+            const prefillVitals = toDeskPrefillVitals(matchedVitals);
+            if (prefillVitals) {
+              item.assessmentUrl = buildPersonalizedAssessmentUrl({
+                appointmentId: item.id,
+                patientId: item.patientId,
+                patientName: item.patientName,
+                patientPhone: item.patientPhone || '',
+                vitals: prefillVitals,
+              });
+            }
+          } else {
+            item.hasVitals = false;
+          }
+        }
+      } else {
+        console.warn('[Appointment Desk] Failed to hydrate vitals status for appointments:', vitalsRes.reason);
       }
     }
 
