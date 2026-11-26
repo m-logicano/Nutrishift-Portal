@@ -45,6 +45,24 @@ export const tvDisplayCopy = {
       noDelay: 'لا يوجد (على الموعد تماماً)',
       delayNotice: (min: number) => `تأخير تقريبي ${min} دقيقة`,
     },
+    summaryToggle: {
+      expandLabel: 'التفاصيل',
+      collapseLabel: 'إخفاء التفاصيل',
+      expandAriaLabel: 'فتح التفاصيل الكاملة للوحة دوام الطبيب والطابور',
+      collapseAriaLabel: 'طي التفاصيل والعودة للملخص المضغوط',
+    },
+    compactSummary: {
+      shiftLabel: 'الدوام:',
+      clockInLabel: 'الحضور:',
+      firstExamLabel: 'أول كشف:',
+      avgSpeedLabel: 'السرعة:',
+      adherenceLabel: 'الالتزام:',
+      completionLabel: 'الإنجاز:',
+      waitingLabel: 'الانتظار:',
+      remainingLabel: 'المتبقي:',
+      minuteAbbr: 'د',
+      emptyValue: '--',
+    },
   },
 
   // Patient Waiting Room TV Signage

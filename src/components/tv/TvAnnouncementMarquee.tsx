@@ -35,12 +35,16 @@ export const TvAnnouncementMarquee: React.FC<TvAnnouncementMarqueeProps> = ({
 
   // Synchronize announcement mode from localStorage if not provided via server/query
   useEffect(() => {
-    if (!initialMode) {
-      const saved = localStorage.getItem('nutrishift_tv_announcement_mode');
-      if (saved === 'marquee' || saved === 'fade' || saved === 'cards') {
-        setMode(saved);
-      }
-    }
+    if (initialMode) return;
+    const saved = localStorage.getItem('nutrishift_tv_announcement_mode');
+    if (saved !== 'marquee' && saved !== 'fade' && saved !== 'cards') return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) setMode(saved);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [initialMode]);
 
   // Marquee scroll direction: 'to-left' | 'to-right'

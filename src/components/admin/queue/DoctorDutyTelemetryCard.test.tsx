@@ -1,7 +1,10 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { DoctorDutyTelemetrySchema } from '@/types/queue-display';
+import { DoctorDutyTelemetryCard } from './DoctorDutyTelemetryCard';
 
 describe('DoctorDutyTelemetryCard Component & Contract', () => {
   const sampleTelemetry = {
@@ -54,7 +57,8 @@ describe('DoctorDutyTelemetryCard Component & Contract', () => {
     expect(content).toContain('border-slate-200/90');
     expect(content).toContain('p-4 sm:p-5');
     expect(content).toContain('DoctorDutyTimelineGauge');
-    expect(content).toContain('لوحة متابعة دوام الطبيب والطابور');
+    expect(content).not.toContain('<span>لوحة متابعة دوام الطبيب والطابور</span>');
+    expect(content).not.toContain('شاشة صالة الانتظار');
     expect(content).toContain('مواعيد الدوام الرسمي');
     expect(content).toContain('بصمة حضور الطبيب');
     expect(content).toContain('onCallNextPatient');
@@ -100,5 +104,45 @@ describe('DoctorDutyTelemetryCard Component & Contract', () => {
     expect(cardSource).toContain('scheduleConfigAlertTitle');
     expect(cardSource).toContain('dir="ltr"');
     expect(cardSource).not.toContain('specs/025');
+  });
+
+  it('renders a compact 2-line day statistics summary by default with expand toggle collapsed', () => {
+    const html = renderToStaticMarkup(
+      <DoctorDutyTelemetryCard
+        telemetry={sampleTelemetry}
+        configurationError="لم يتم ضبط ساعات العمل"
+      />
+    );
+
+    expect(html).toContain('data-testid="doctor-duty-compact-summary"');
+    expect(html).toContain('data-testid="doctor-duty-details-toggle"');
+    expect(html).toContain('justify-center');
+    expect(html).toContain('rounded-b-2xl');
+    expect(html).toContain('border-t-0');
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('09:00 — 15:00');
+    expect(html).toContain('62% منجز');
+    expect(html).toContain('14/22');
+    expect(html).toContain('16.4 د');
+    expect(html).toContain('97%');
+    expect(html).toContain('role="alert"');
+    expect(html).not.toContain('role="progressbar"');
+    expect(html).not.toContain('مواعيد الدوام الرسمي');
+  });
+
+  it('renders full timeline gauge and all 6 bento detail cards when expanded', () => {
+    const html = renderToStaticMarkup(
+      <DoctorDutyTelemetryCard telemetry={sampleTelemetry} defaultExpanded />
+    );
+
+    expect(html).not.toContain('data-testid="doctor-duty-compact-summary"');
+    expect(html).toContain('aria-expanded="true"');
+    expect(html).toContain('role="progressbar"');
+    expect(html).toContain('مواعيد الدوام الرسمي');
+    expect(html).toContain('بصمة حضور الطبيب');
+    expect(html).toContain('بدء أول كشف');
+    expect(html).toContain('مؤشر الالتزام والتأخير');
+    expect(html).toContain('متوسط سرعة الكشف');
+    expect(html).toContain('إنجاز الحالات الكلي');
   });
 });

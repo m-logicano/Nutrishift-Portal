@@ -37,7 +37,7 @@ export const TvDesignToggle: React.FC<TvDesignToggleProps> = ({
   };
 
   useEffect(() => {
-    resetHideTimer();
+    hideTimerRef.current = setTimeout(() => setIsVisible(false), 4500);
     const handleActivity = () => resetHideTimer();
     window.addEventListener('mousemove', handleActivity);
     window.addEventListener('touchstart', handleActivity);

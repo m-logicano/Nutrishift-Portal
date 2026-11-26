@@ -47,20 +47,29 @@ export const PatientTvDualHubView: React.FC<PatientTvDualHubViewProps> = ({
 
   // Synchronize design from localStorage if no server/query initialDesign was specified
   useEffect(() => {
-    if (!initialDesign) {
-      const saved = localStorage.getItem('nutrishift_tv_design');
-      if (saved === 'luxury' || saved === 'cinematic') {
-        setDesign(saved);
-      }
-    }
+    if (initialDesign) return;
+    const saved = localStorage.getItem('nutrishift_tv_design');
+    if (saved !== 'luxury' && saved !== 'cinematic') return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) setDesign(saved);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [initialDesign]);
 
   // Synchronize audio context running state post-mount
   useEffect(() => {
     const ctx = getAudioContext();
-    if (ctx?.state === 'running') {
-      setIsAudioUnlocked(true);
-    }
+    if (ctx?.state !== 'running') return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) setIsAudioUnlocked(true);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleDesignToggle = (next: TvDesign) => {
