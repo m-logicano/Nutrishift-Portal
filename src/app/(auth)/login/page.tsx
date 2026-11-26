@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { Header } from '@/components/layout/Header';
 import { PublicHomeAuthBox } from '@/components/portal/PublicHomeAuthBox';
 import { useLocale } from '@/lib/i18n/LocaleContext';
+import { buildWhatsAppUrl } from '@/lib/whatsapp/url-builder';
+import { WHATSAPP_CONFIG } from '@/config/communications';
 
 export default function LoginPage() {
   const { locale, config, t } = useLocale();
@@ -32,11 +34,14 @@ export default function LoginPage() {
               <div className="gh-portal-gate-links">
                 <span>{t.authGate.noAccount}</span>
                 <a
-                  href={`https://wa.me/201017409259?text=${encodeURIComponent(
-                    isEn
-                      ? 'Hello, I want to subscribe to the NutriShift portal.'
-                      : 'أريد الاشتراك في بوابة نيوتري شيفت'
-                  )}`}
+                  href={
+                    buildWhatsAppUrl(
+                      WHATSAPP_CONFIG.defaultClinicWhatsapp,
+                      isEn
+                        ? 'Hello, I want to subscribe to the NutriShift portal.'
+                        : 'أريد الاشتراك في بوابة نيوتري شيفت'
+                    ) || `https://wa.me/${WHATSAPP_CONFIG.defaultClinicWhatsapp}`
+                  }
                   target="_blank"
                   rel="noopener noreferrer"
                   className="gh-portal-inline-link"

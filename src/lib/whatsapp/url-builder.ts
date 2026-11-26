@@ -32,3 +32,14 @@ export function buildWhatsAppUrl(
 
   return null;
 }
+
+/**
+ * Resolves the clinic WhatsApp number, falling back to WHATSAPP_CONFIG.defaultClinicWhatsapp
+ * if empty or if containing the initial schema placeholder ('000 0000').
+ */
+export function resolveClinicWhatsapp(rawWhatsapp?: string | null): string {
+  if (!rawWhatsapp || rawWhatsapp.includes('000 0000') || rawWhatsapp.includes('0000000')) {
+    return WHATSAPP_CONFIG.defaultClinicWhatsapp;
+  }
+  return rawWhatsapp;
+}

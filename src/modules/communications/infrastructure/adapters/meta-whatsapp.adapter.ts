@@ -32,11 +32,13 @@ export class MetaWhatsAppAdapter implements IChannelAdapter<MetaWhatsAppConfig> 
       }
     }
 
+    const cleanNumber = payload.destination.replace(/[^\d+]/g, '');
+
     // Construct request body (template-based, document/media, or direct text)
     const requestBody: Record<string, unknown> = {
       messaging_product: 'whatsapp',
       recipient_type: 'individual',
-      to: payload.destination.replace(/[^\d+]/g, ''),
+      to: cleanNumber,
     };
 
     if (payload.templateKey) {
@@ -115,6 +117,9 @@ export class MetaWhatsAppAdapter implements IChannelAdapter<MetaWhatsAppConfig> 
 
     if (!response.ok) {
       const errText = await response.text();
+      console.error(
+        `[MetaWhatsAppAdapter:response:error] to=${payload.destination} httpStatus=${response.status} response=${errText}`
+      );
       throw new Error(
         `Meta WhatsApp Dispatch Error (HTTP ${response.status}): ${errText}`
       );
@@ -125,6 +130,11 @@ export class MetaWhatsAppAdapter implements IChannelAdapter<MetaWhatsAppConfig> 
     };
 
     const providerMessageId = json.messages?.[0]?.id || `wamid-${Date.now()}`;
+
+    console.info(
+      `[MetaWhatsAppAdapter:response:success] to=${payload.destination} providerMessageId=${providerMessageId}`,
+      JSON.stringify(json)
+    );
 
     return {
       success: true,
