@@ -1,5 +1,13 @@
+@layer theme, base, ghost, components, utilities;
 @import "tailwindcss";
+
+@theme {
+  --font-sans: 'Alexandria', 'Cairo', 'Zain', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-heading: 'Alexandria', 'Cairo', 'Zain', system-ui, sans-serif;
+}
 @source "../components/**/*.{ts,tsx}";
+@source "../views/**/*.{ts,tsx}";
+@source "../modules/**/*.{ts,tsx}";
 @source "../app/**/*.{ts,tsx}";
 @import "./screen.css" layer(ghost);
 @import "./ghost-portal.css" layer(ghost);
@@ -48,8 +56,8 @@ html.is-admin body,
 body.is-admin,
 html:has(.admin-root) body,
 body:has(.admin-root) {
-  font-size: 0.875rem !important; /* 14px base for clinical dashboards */
-  line-height: 1.5 !important;
+  font-size: 0.96875rem !important; /* 15.5px restored base for Cairo/Alexandria legibility */
+  line-height: 1.6 !important;
   background-color: #F8FAFC !important; /* Soft clinical pearl slate */
   color: #0F172A !important; /* Crisp slate-900 */
 }
@@ -105,18 +113,25 @@ body:has(.tv-display-root) {
   color: #F8FAFC !important;
 }
 
-/* Stop Ghost portal overrides inside the admin console */
-.admin-root,
-.admin-root h1,
-.admin-root h2,
-.admin-root h3,
-.admin-root h4,
-.admin-root h5,
-.admin-root h6 {
-  color: inherit !important;
-  font-family: 'Alexandria', 'Cairo', 'Zain', system-ui, sans-serif !important;
-  letter-spacing: normal !important;
-  line-height: inherit;
+/* Stop legacy public portal overrides inside the admin console while allowing Tailwind utilities to win */
+@layer components {
+  .admin-root {
+    font-family: 'Alexandria', 'Cairo', 'Zain', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+    letter-spacing: normal;
+  }
+
+  .admin-root h1,
+  .admin-root h2,
+  .admin-root h3,
+  .admin-root h4,
+  .admin-root h5,
+  .admin-root h6 {
+    color: inherit;
+    font-family: 'Alexandria', 'Cairo', 'Zain', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+    font-size: inherit;
+    letter-spacing: normal;
+    line-height: inherit;
+  }
 }
 
 /* Isolate TV Digital Signage Display from portal styles and guarantee vibrant text */
@@ -174,24 +189,11 @@ body:has(.tv-display-root) {
   color: #020617 !important;
 }
 
-.admin-root h1 { font-size: inherit; }
-.admin-root h2 { font-size: inherit; }
-.admin-root h3 { font-size: inherit; }
-.admin-root h4 { font-size: inherit; }
-.admin-root h5 { font-size: inherit; }
-.admin-root h6 { font-size: inherit; }
-
 .admin-root button,
 .admin-root input,
 .admin-root select,
 .admin-root textarea {
-  font-family: 'Alexandria', 'Cairo', 'Zain', system-ui, -apple-system, sans-serif !important;
-}
-
-/* Center containers safely in RTL against unlayered resets */
-.admin-root .mx-auto,
-.admin-root main {
-  margin-inline: auto !important;
+  font-family: 'Alexandria', 'Cairo', 'Zain', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
 }
 
 /* Protect button text and icon colors against legacy tag styles */
@@ -204,8 +206,8 @@ body:has(.tv-display-root) {
 .admin-root a.inline-flex.text-white *,
 .admin-root button.text-white,
 .admin-root button.text-white *,
-.admin-root [class*="bg-emerald-600"] span,
-.admin-root [class*="bg-emerald-600"] svg {
+.admin-root [class~="bg-emerald-600"]:not([class*="text-"]) span,
+.admin-root [class~="bg-emerald-600"]:not([class*="text-"]) svg {
   color: #ffffff !important;
 }
 

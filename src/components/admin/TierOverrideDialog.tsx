@@ -85,7 +85,7 @@ export function TierOverrideDialog({
         <Button
           variant="gold"
           size="sm"
-          className="gap-1.5 text-xs font-semibold shadow-xs"
+          className="h-8.5 px-3 gap-1.5 text-xs font-semibold shadow-xs"
           title="تغيير باقة الاشتراك يدوياً"
         >
           <Shield className="w-3.5 h-3.5" />

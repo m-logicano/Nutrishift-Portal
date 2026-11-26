@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Script from 'next/script';
 import { cookies } from 'next/headers';
 import './globals.css';
 import { LocaleProvider } from '@/lib/i18n/LocaleContext';
@@ -32,15 +31,13 @@ export default async function RootLayout({
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+        {/* eslint-disable-next-line @next/next/no-page-custom-font -- Root App Router layout loads Arabic/Latin Google Fonts globally */}
         <link
           href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500;600;700;800;900&family=Cairo:wght@400;500;600;700;800;900&family=Zain:wght@300;400;700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
           rel="stylesheet"
         />
-      </head>
-      <body className="has-sans-title has-sans-body">
-        <Script
+        <script
           id="pre-hydration-script"
-          strategy="beforeInteractive"
           dangerouslySetInnerHTML={{
             __html: `
               // 1. Guard for window.isAuto to prevent ReferenceError
@@ -83,6 +80,8 @@ export default async function RootLayout({
             `,
           }}
         />
+      </head>
+      <body className="has-sans-title has-sans-body" suppressHydrationWarning>
         <LocaleProvider initialLocale={initialLocale}>
           {children}
         </LocaleProvider>
