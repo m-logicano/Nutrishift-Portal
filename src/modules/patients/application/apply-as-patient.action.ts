@@ -1,0 +1,135 @@
+'use server';
+
+import { auth } from '@/auth';
+import { revalidatePath } from 'next/cache';
+import { ApplyAsPatientInputSchema, type ApplyAsPatientInput } from '../domain/patient.types';
+import { ERPNextPatientGateway } from '../infrastructure/erpnext-patient.gateway';
+import { ERPNextCustomerGateway } from '../infrastructure/erpnext-customer.gateway';
+import { ERPNextAddressGateway } from '../infrastructure/erpnext-address.gateway';
+import { resolvePatientByIdentifier } from '@/lib/erpnext/services';
+import { validatePhoneNumber } from '@/lib/phoneUtils';
+import { getCountryEnglishName } from '@/lib/locations/location-helpers';
+import { formatZodError, extractZodFieldErrors } from '@/lib/validation/zod-error';
+
+export interface ApplyAsPatientResult {
+  success: boolean;
+  patientId?: string;
+  error?: string;
+  fieldErrors?: Record<string, string>;
+}
+
+/**
+ * Server action to submit customer patient intake, create an ERPNext Patient record
+ * on the 'free' tier, persist optional residency address, and link to their Customer billing account.
+ */
+export async function applyAsPatientAction(
+  rawInput: ApplyAsPatientInput
+): Promise<ApplyAsPatientResult> {
+  try {
+    const session = await auth();
+    const userEmail = session?.user?.email?.trim().toLowerCase();
+
+    if (!session || !userEmail) {
+      return {
+        success: false,
+        error: 'Unauthorized. Please sign in to activate your medical record.',
+      };
+    }
+
+    const parseResult = ApplyAsPatientInputSchema.safeParse(rawInput);
+    if (!parseResult.success) {
+      return {
+        success: false,
+        error: formatZodError(parseResult.error),
+        fieldErrors: extractZodFieldErrors(parseResult.error),
+      };
+    }
+
+    const input = parseResult.data;
+    const phoneIso = (input.phoneCountry || input.countryCode || 'eg').toLowerCase();
+    const normalizedPhone = validatePhoneNumber(input.mobile, undefined, phoneIso).formatted || input.mobile;
+    const resolvedCountry = input.countryCode
+      ? getCountryEnglishName(input.countryCode)
+      : input.country || 'Egypt';
+
+    // Check if user already has an active patient record
+    const { patient: existingPatient, customer: existingCustomer } =
+      await resolvePatientByIdentifier(userEmail, { skipCache: true });
+
+    if (existingPatient) {
+      return {
+        success: true,
+        patientId: existingPatient.name,
+      };
+    }
+
+    let resolvedCustomerId = input.customerId?.trim();
+    if (!resolvedCustomerId && existingCustomer) {
+      resolvedCustomerId = existingCustomer.name;
+    }
+
+    // If still no customer ID, create or find customer
+    if (!resolvedCustomerId) {
+      const customerGateway = new ERPNextCustomerGateway();
+      let cust = await customerGateway.findCustomerByIdentifier(userEmail, { skipCache: true });
+      if (!cust) {
+        cust = await customerGateway.createCustomer({
+          customer_name: input.patientName,
+          email_id: userEmail,
+          mobile_no: normalizedPhone,
+        });
+      }
+      resolvedCustomerId = cust.name;
+    }
+
+    const patientGateway = new ERPNextPatientGateway();
+    const firstName = input.patientName.trim().split(/\s+/)[0] || input.patientName;
+
+    const patientDoc = await patientGateway.createPatient({
+      first_name: firstName,
+      patient_name: input.patientName.trim(),
+      customer: resolvedCustomerId,
+      sex: input.sex,
+      dob: input.dob,
+      mobile: normalizedPhone,
+      email: userEmail,
+      country: resolvedCountry,
+      custom_subscription_tier: 'free',
+      medical_history: input.medicalHistory || input.healthGoals || undefined,
+      allergies: input.allergies || undefined,
+      custom_family_role: 'Primary Account Holder',
+    });
+
+    if (input.governorate || input.city) {
+      const addressGateway = new ERPNextAddressGateway();
+      await addressGateway.syncAddressForEntity({
+        title: `${input.patientName.trim()} - Home`,
+        line1: input.city || input.governorate || 'Home Address',
+        city: input.city || undefined,
+        state: input.governorate || undefined,
+        country: resolvedCountry,
+        phone: normalizedPhone,
+        is_primary_address: 1,
+        links: [
+          { link_doctype: 'Patient', link_name: patientDoc.name },
+          { link_doctype: 'Customer', link_name: resolvedCustomerId },
+        ],
+      });
+    }
+
+    revalidatePath('/');
+    revalidatePath('/dashboard');
+
+    return {
+      success: true,
+      patientId: patientDoc.name,
+    };
+  } catch (err: unknown) {
+    const message = formatZodError(err, 'Failed to apply as patient');
+    console.error('[applyAsPatientAction] Error activating patient profile:', err);
+    return {
+      success: false,
+      error: message,
+    };
+  }
+}

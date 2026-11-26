@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import { validatePhoneNumber } from '@/lib/phoneUtils';
+import { getFormFieldsCopy } from '@/copy/forms';
+import { PORTAL_CUSTOMER_COPY_AR } from '@/copy/portal-customer.ar';
+import { PORTAL_CUSTOMER_COPY_EN } from '@/copy/portal-customer.en';
 
 export const FamilyRoleSchema = z.enum([
   'Primary Account Holder',
@@ -104,3 +108,95 @@ export const ConflictReasonSchema = z.enum([
 ]);
 
 export type ConflictReason = z.infer<typeof ConflictReasonSchema>;
+
+function stripControlChars(value: string): string {
+  return value.replace(/[\u0000-\u001F\u007F]/g, '').trim();
+}
+
+function isValidPastBirthDate(isoDate: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return false;
+  const [year, month, day] = isoDate.split('-').map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  if (
+    parsed.getUTCFullYear() !== year ||
+    parsed.getUTCMonth() !== month - 1 ||
+    parsed.getUTCDate() !== day
+  ) {
+    return false;
+  }
+  const now = new Date();
+  const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const minYear = now.getUTCFullYear() - 130;
+  return parsed.getTime() <= todayUtc && year >= minYear;
+}
+
+function inferCountryIsoForPhone(country?: string, countryCode?: string, phoneCountry?: string): string {
+  if (phoneCountry?.trim()) return phoneCountry.trim().toLowerCase();
+  if (countryCode?.trim()) return countryCode.trim().toLowerCase();
+  const normalized = (country || '').trim().toLowerCase();
+  if (normalized === 'saudi arabia' || normalized === 'ksa') return 'sa';
+  if (normalized === 'united arab emirates' || normalized === 'uae') return 'ae';
+  if (normalized === 'kuwait') return 'kw';
+  if (normalized === 'qatar') return 'qa';
+  return 'eg';
+}
+
+/**
+ * Factory for the canonical Apply-As-Patient schema supporting localized AR/EN validation messages.
+ */
+export function createApplyAsPatientSchema(locale: 'ar' | 'en' = 'ar') {
+  const formCopy = getFormFieldsCopy(locale);
+  const dialogCopy =
+    locale === 'en' ? PORTAL_CUSTOMER_COPY_EN.applyPatientDialog : PORTAL_CUSTOMER_COPY_AR.applyPatientDialog;
+
+  return z
+    .object({
+      customerId: z.string().min(1, dialogCopy.missingCustomerIdError),
+      patientName: z.string().trim().min(2, dialogCopy.nameMinError).max(120),
+      sex: z.enum(['Male', 'Female', 'Other']),
+      dob: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/, formCopy.date.invalidDobError)
+        .refine(isValidPastBirthDate, formCopy.date.futureDobError),
+      mobile: z.string().trim().min(1, formCopy.phone.requiredError),
+      country: z.string().trim().default('Egypt'),
+      countryCode: z.string().trim().length(2).optional(),
+      phoneCountry: z.string().trim().length(2).optional(),
+      governorate: z
+        .string()
+        .transform(stripControlChars)
+        .pipe(z.string().max(120))
+        .optional(),
+      city: z
+        .string()
+        .transform(stripControlChars)
+        .pipe(z.string().max(120))
+        .optional(),
+      medicalHistory: z.string().trim().max(1000).optional(),
+      allergies: z.string().trim().max(500).optional(),
+      healthGoals: z.string().trim().max(500, dialogCopy.goalsMaxError).optional(),
+    })
+    .superRefine((data, ctx) => {
+      const phoneIso = inferCountryIsoForPhone(data.country, data.countryCode, data.phoneCountry);
+      const check = validatePhoneNumber(data.mobile, undefined, phoneIso);
+      if (!check.isValid) {
+        const message =
+          locale === 'en'
+            ? phoneIso === 'eg'
+              ? formCopy.phone.invalidEgyptError
+              : formCopy.phone.invalidInternationalError
+            : check.error || formCopy.phone.invalidInternationalError;
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['mobile'],
+          message,
+        });
+      }
+    });
+}
+
+export const ApplyAsPatientInputSchema = createApplyAsPatientSchema('ar');
+
+export type ApplyAsPatientInput = z.input<typeof ApplyAsPatientInputSchema>;
+export type ApplyAsPatientParsed = z.infer<typeof ApplyAsPatientInputSchema>;
+

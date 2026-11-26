@@ -1,6 +1,7 @@
 import 'server-only';
-import { NutriUser, UserRole, UserKind, StaffRole } from './types';
-import { syncMemberWithERPNext } from '@/lib/erpnext/services';
+import { NutriUser, UserRole, UserKind, StaffRole, PatientTier } from './types';
+import { resolvePatientByIdentifier } from '@/lib/erpnext/services';
+import { ERPNextCustomerGateway } from '@/modules/patients/infrastructure/erpnext-customer.gateway';
 import { findOrCreateGhostMember } from '@/lib/ghost/admin';
 import { checkERPNextStaffRole } from './erpnext-login';
 
@@ -77,11 +78,22 @@ export async function syncGoogleUserToERPAndGhost(profile: {
   const cleanEmail = profile.email.toLowerCase().trim();
   const cleanName = profile.name?.trim() || cleanEmail.split('@')[0];
 
-  // 1. Sync with ERPNext (Source of Truth)
-  const { customer, patient, role } = await syncMemberWithERPNext({
-    email: cleanEmail,
-    name: cleanName,
-  });
+  // 1. Sync with ERPNext (Source of Truth - Customer only; Patient is decoupled)
+  const { customer: existingCustomer, patient } = await resolvePatientByIdentifier(cleanEmail, { skipCache: true });
+  let customer = existingCustomer;
+
+  if (!customer) {
+    const customerGateway = new ERPNextCustomerGateway();
+    try {
+      customer = await customerGateway.createCustomer({
+        customer_name: cleanName,
+        email_id: cleanEmail,
+      });
+    } catch (err) {
+      console.warn('[Google Sync] Customer creation notice, attempting fallback lookup:', err);
+      customer = await customerGateway.findCustomerByIdentifier(cleanEmail, { skipCache: true });
+    }
+  }
 
   // 2. Sync with Ghost CMS in background
   let ghostMemberId = '';
@@ -89,7 +101,7 @@ export async function syncGoogleUserToERPAndGhost(profile: {
     const ghostMember = await findOrCreateGhostMember({
       email: cleanEmail,
       name: cleanName,
-      note: `Synced from Nutrishift Portal. ERP Patient: ${patient?.name || 'Unassigned'}`,
+      note: `Synced from Nutrishift Portal. ERP Customer: ${customer?.name || 'Unassigned'}${patient ? `, Patient: ${patient.name}` : ''}`,
       labels: ['Portal-User', 'Google-Auth'],
     });
     ghostMemberId = ghostMember?.id || '';
@@ -111,7 +123,15 @@ export async function syncGoogleUserToERPAndGhost(profile: {
   }
 
   const kind: UserKind = isStaff ? 'staff' : patient ? 'patient' : 'customer';
-  const finalRole: UserRole = isStaff && staffRole ? staffRole : patient ? (role || 'free') : 'customer';
+
+  // Resolve tier and role
+  const rawTier = patient?.custom_subscription_tier?.toLowerCase().trim();
+  let tier: PatientTier = 'free';
+  if (rawTier && (rawTier === 'vip' || rawTier === 'starter' || rawTier === 'intensive' || rawTier === 'elite')) {
+    tier = rawTier as PatientTier;
+  }
+
+  const finalRole: UserRole = isStaff && staffRole ? staffRole : patient ? tier : 'customer';
 
   return {
     id: patient?.name || customer?.name || cleanEmail,
@@ -120,7 +140,7 @@ export async function syncGoogleUserToERPAndGhost(profile: {
     role: finalRole,
     kind,
     staffRole,
-    tier: (role === 'paid' ? 'vip' : (role as any)) || 'free',
+    tier,
     patient_id: patient?.name || '',
     customer_id: customer?.name || '',
     ghost_member_id: ghostMemberId,

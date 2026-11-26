@@ -2,7 +2,8 @@ import type { NextAuthConfig } from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
 import Google from 'next-auth/providers/google';
 import { z } from 'zod';
-import { UserRole, UserKind } from '@/lib/auth/types';
+import { UserRole, UserKind, PatientTier } from '@/lib/auth/types';
+import { buildLoginRedirectUrl, resolveSafeCallbackPath } from '@/lib/auth/callback-url';
 
 export const authConfig: NextAuthConfig = {
   pages: {
@@ -28,7 +29,7 @@ export const authConfig: NextAuthConfig = {
       const isAuthRoute = pathname.startsWith('/login') || pathname.startsWith('/register');
 
       if (isAdminRoute) {
-        if (!isLoggedIn) return false;
+        if (!isLoggedIn) return Response.redirect(buildLoginRedirectUrl(nextUrl));
         const rawRole = (auth?.user as { role?: string })?.role;
         const rawKind = (auth?.user as { kind?: string })?.kind;
         const isStaff = rawKind === 'staff' || ['admin', 'receptionist', 'dietitian'].includes(rawRole || '');
@@ -39,7 +40,7 @@ export const authConfig: NextAuthConfig = {
       }
 
       if (isPortalRoute) {
-        if (!isLoggedIn) return false; // Redirect to /login
+        if (!isLoggedIn) return Response.redirect(buildLoginRedirectUrl(nextUrl));
         const rawRole = (auth?.user as { role?: string })?.role;
         const rawKind = (auth?.user as { kind?: string })?.kind;
         const isStaff = rawKind === 'staff' || ['admin', 'receptionist', 'dietitian'].includes(rawRole || '');
@@ -51,7 +52,7 @@ export const authConfig: NextAuthConfig = {
       }
 
       if (isPaidContentRoute) {
-        if (!isLoggedIn) return false;
+        if (!isLoggedIn) return Response.redirect(buildLoginRedirectUrl(nextUrl));
         const role = (auth?.user as { role?: string })?.role;
         if (role !== 'paid' && role !== 'admin') {
           return Response.redirect(new URL('/pricing', nextUrl));
@@ -63,7 +64,18 @@ export const authConfig: NextAuthConfig = {
         const rawRole = (auth?.user as { role?: string })?.role;
         const rawKind = (auth?.user as { kind?: string })?.kind;
         const isStaff = rawKind === 'staff' || ['admin', 'receptionist', 'dietitian'].includes(rawRole || '');
-        return Response.redirect(new URL(isStaff ? '/admin/dashboard' : '/dashboard', nextUrl));
+        const safeCallback = resolveSafeCallbackPath(
+          nextUrl.searchParams.get('callbackUrl'),
+          nextUrl.origin
+        );
+        const canAccessCallback =
+          safeCallback !== null && (isStaff || !safeCallback.startsWith('/admin'));
+        const destination = canAccessCallback
+          ? safeCallback
+          : isStaff
+          ? '/admin/dashboard'
+          : '/dashboard';
+        return Response.redirect(new URL(destination, nextUrl.origin));
       }
 
       return true;
@@ -111,6 +123,29 @@ export const authConfig: NextAuthConfig = {
           }
         } catch (e) {
           console.warn('[NextAuth JWT] Staff role auto-upgrade check failed:', e);
+        }
+      }
+
+      // Automatically upgrade customer session if they applied as patient in ERPNext
+      if (!user && token.email && !token.patient_id && token.kind !== 'staff') {
+        try {
+          const { resolvePatientByIdentifier } = await import('@/lib/erpnext/services');
+          const { patient, customer } = await resolvePatientByIdentifier(token.email as string, { skipCache: true });
+          if (patient) {
+            const rawTier = patient.custom_subscription_tier?.toLowerCase().trim();
+            const tier = (rawTier && ['vip', 'starter', 'intensive', 'elite'].includes(rawTier))
+              ? rawTier
+              : 'free';
+            token.patient_id = patient.name;
+            token.kind = 'patient';
+            token.tier = tier as PatientTier;
+            token.role = tier as UserRole;
+          }
+          if (customer && !token.customer_id) {
+            token.customer_id = customer.name;
+          }
+        } catch (e) {
+          console.warn('[NextAuth JWT] Patient auto-upgrade check failed:', e);
         }
       }
       return token;
