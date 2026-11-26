@@ -9,8 +9,11 @@ import {
 } from '@/modules/notifications/templates';
 import type {
   AssessmentDispatchPayload,
+  AssessmentPrefillVitals,
   ChannelDeliveryOutcome,
   DispatchStatus,
+  InternalFormSchemaDefinition,
+  UrlParamsMapping,
 } from '../domain/assessment.types';
 import type { IAssessmentDispatchRepository } from './ports/assessment.ports';
 import { assessmentDispatchRepository } from '../infrastructure/repositories/assessment-dispatch.repo';
@@ -36,7 +39,12 @@ export interface IAssessmentDispatcherService {
     patientId: string;
     patientName: string;
     patientPhone: string;
+    patientEmail?: string | null;
+    vitals?: AssessmentPrefillVitals | null;
     formId?: string;
+    baseFormUrl?: string;
+    urlParamsMapping?: Partial<UrlParamsMapping>;
+    formSchema?: InternalFormSchemaDefinition | null;
   }): string;
 
   dispatchAssessmentInvitation(
@@ -95,11 +103,11 @@ function resolveAggregateStatus(
 }
 
 export class AssessmentDispatcherService implements IAssessmentDispatcherService {
-  private readonly baseFormUrl: string;
+  private readonly baseFormUrl?: string;
   private readonly deps: DispatcherDeps;
 
   constructor(
-    baseFormUrl: string = ASSESSMENT_CONFIG.filloutBaseUrl,
+    baseFormUrl?: string,
     deps: DispatcherDeps = {}
   ) {
     this.baseFormUrl = baseFormUrl;
@@ -119,11 +127,16 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
     patientId: string;
     patientName: string;
     patientPhone: string;
+    patientEmail?: string | null;
+    vitals?: AssessmentPrefillVitals | null;
     formId?: string;
+    baseFormUrl?: string;
+    urlParamsMapping?: Partial<UrlParamsMapping>;
+    formSchema?: InternalFormSchemaDefinition | null;
   }): string {
     return buildPersonalizedAssessmentUrl({
       ...data,
-      baseFormUrl: this.baseFormUrl,
+      baseFormUrl: data.baseFormUrl || this.baseFormUrl,
     });
   }
 
@@ -138,6 +151,7 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
     }
 
     try {
+      const isSync = payload.dispatchMode === 'sync';
       const response = await this.getCommunicationService().sendMessage({
         tenantId,
         branchId: payload.branchId ?? null,
@@ -150,15 +164,23 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
           patientName: payload.patientName,
           assessmentUrl: targetUrl,
         }),
-        priority: 5,
+        priority: isSync ? 1 : 5,
+        dispatchMode: payload.dispatchMode ?? 'outbox',
         idempotencyKey: `assess:${payload.appointmentId}:${payload.formId || 'default'}:whatsapp:${payload.attemptKey ?? 'initial'}`,
       });
+      console.info(
+        `[AssessmentDispatcherService:whatsapp:response] appointmentId=${payload.appointmentId} formId=${payload.formId} status=${response.status} messageId=${response.messageId} providerType=${response.providerType}`
+      );
       return {
         status: response.status === 'dispatched' ? 'sent' : 'queued',
         messageId: response.messageId,
         providerType: response.providerType,
       };
     } catch (err) {
+      console.error(
+        `[AssessmentDispatcherService:whatsapp:failed] appointmentId=${payload.appointmentId} formId=${payload.formId} phone="${phone}" error=${err instanceof Error ? err.message : String(err)}`,
+        err
+      );
       return classifyProviderError(err);
     }
   }
@@ -182,6 +204,7 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
     });
 
     try {
+      const isSync = payload.dispatchMode === 'sync';
       const response = await this.getCommunicationService().sendMessage({
         tenantId,
         branchId: payload.branchId ?? null,
@@ -192,15 +215,23 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
         destination: email,
         subject: rendered.subject,
         body: rendered.body,
-        priority: 5,
+        priority: isSync ? 1 : 5,
+        dispatchMode: payload.dispatchMode ?? 'outbox',
         idempotencyKey: `assess:${payload.appointmentId}:${payload.formId || 'default'}:email:${payload.attemptKey ?? 'initial'}`,
       });
+      console.info(
+        `[AssessmentDispatcherService:email:response] appointmentId=${payload.appointmentId} formId=${payload.formId} status=${response.status} messageId=${response.messageId} providerType=${response.providerType}`
+      );
       return {
         status: response.status === 'dispatched' ? 'sent' : 'queued',
         messageId: response.messageId,
         providerType: response.providerType,
       };
     } catch (err) {
+      console.error(
+        `[AssessmentDispatcherService:email:failed] appointmentId=${payload.appointmentId} formId=${payload.formId} email="${email}" error=${err instanceof Error ? err.message : String(err)}`,
+        err
+      );
       return classifyProviderError(err);
     }
   }
@@ -213,7 +244,12 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
       patientId: payload.patientId,
       patientName: payload.patientName,
       patientPhone: payload.patientPhone,
+      patientEmail: payload.patientEmail,
+      vitals: payload.vitals,
       formId: payload.formId,
+      baseFormUrl: payload.baseFormUrl,
+      urlParamsMapping: payload.urlParamsMapping,
+      formSchema: payload.formSchema,
     });
 
     const tenantId = payload.tenantId?.trim() || getRequiredDefaultTenantId();
@@ -245,12 +281,16 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
       primaryChannel: ASSESSMENT_CONFIG.dispatch.primaryChannel,
     });
 
-    await this.getDispatchRepository().markAttemptOutcome(payload.appointmentId, {
-      dispatchStatus,
-      channelResults: outcomes,
-      providerMessageId,
-      lastError,
-    });
+    await this.getDispatchRepository().markAttemptOutcome(
+      payload.appointmentId,
+      payload.formId || ASSESSMENT_CONFIG.primaryFormId,
+      {
+        dispatchStatus,
+        channelResults: outcomes,
+        providerMessageId,
+        lastError,
+      }
+    );
 
     return {
       appointmentId: payload.appointmentId,

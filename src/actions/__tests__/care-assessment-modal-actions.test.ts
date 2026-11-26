@@ -6,10 +6,20 @@ import {
 import { appointmentAssessmentsQueryService } from '@/modules/assessments/application/appointment-assessments-query.service';
 import { assessmentFormCatalogRepository } from '@/modules/assessments/infrastructure/repositories/assessment-form-catalog.repo';
 import { assessmentDispatchRepository } from '@/modules/assessments/infrastructure/repositories/assessment-dispatch.repo';
+import { resolveAppointmentAssessmentPrefill } from '@/modules/assessments/application/resolve-appointment-prefill';
 import type {
   AppointmentAssessmentDispatch,
   AppointmentAssessmentsModalPayload,
 } from '@/modules/assessments/domain/assessment.types';
+
+vi.mock('@/modules/assessments/application/resolve-appointment-prefill', () => ({
+  resolveAppointmentAssessmentPrefill: vi.fn().mockResolvedValue({
+    vitals: { weightKg: 80, heightCm: 175, age: 30, gender: 'Male' },
+    patientEmail: 'mohamed@example.com',
+    patientName: 'محمد أحمد',
+    patientPhone: '01011112222',
+  }),
+}));
 
 vi.mock('@/lib/auth/guards', () => ({
   requireStaff: vi.fn().mockResolvedValue({
@@ -59,9 +69,20 @@ describe('US2: Care Assessment Modal Server Actions (T017)', () => {
       descriptionEn: null,
       platform: 'fillout',
       baseUrl: 'https://forms.fillout.com/t/evu5SnvQzaus',
-      urlParams: { codeKey: 'code', appointmentKey: 'appointment', phoneKey: 'phone', nameKey: 'name' },
+      urlParams: {
+        codeKey: 'code',
+        appointmentKey: 'appointment',
+        phoneKey: 'phone',
+        nameKey: 'name',
+      },
       erpnextTemplateName: null,
-      formSchema: null,
+      formSchema: {
+        sections: [],
+        prefillBindings: [
+          { source: 'weightKg', urlParamKey: 'weight' },
+          { source: 'heightCm', urlParamKey: 'height' },
+        ],
+      },
       schemaAdapterKey: 'generic_qa_v1',
       allowMultiplePerAppointment: false,
       isDefaultFallback: true,
@@ -87,10 +108,15 @@ describe('US2: Care Assessment Modal Server Actions (T017)', () => {
     });
 
     expect(res.success).toBe(true);
+    expect(resolveAppointmentAssessmentPrefill).toHaveBeenCalledWith({
+      appointmentId: 'APT-100',
+      patientId: 'PAT-100',
+    });
     expect(upsertSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         appointmentId: 'APT-100',
         formId: 'evu5SnvQzaus',
+        assessmentUrl: expect.stringContaining('weight=80'),
         assignmentSource: 'manual_staff',
         assignedBy: 'admin@nutrishift.com',
       })

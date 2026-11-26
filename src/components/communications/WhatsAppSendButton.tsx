@@ -41,6 +41,11 @@ export interface WhatsAppSendButtonProps {
    * When omitted, renders a direct wa.me link.
    */
   onAutoSend?: () => Promise<{ success: boolean; error?: string }>;
+  /**
+   * Optional callback to confirm manual dispatch (e.g. after sending via wa.me).
+   * Renders an additional option in the dropdown to mark the message as sent manually.
+   */
+  onManualConfirm?: () => Promise<{ success: boolean; error?: string }>;
   /** Visual shape: default rounded rectangle, pill, compact, or icon-only */
   shape?: WhatsAppButtonShape;
   /** Size variant following shadcn button conventions */
@@ -77,6 +82,7 @@ export function WhatsAppSendButton({
   phone,
   message,
   onAutoSend,
+  onManualConfirm,
   shape = 'default',
   size = 'default',
   variant = 'default',
@@ -136,6 +142,33 @@ export function WhatsAppSendButton({
         setFeedback({
           type: 'err',
           text: err instanceof Error ? err.message : copy.sendError,
+        });
+      }
+    });
+  };
+
+  const handleManualConfirm = () => {
+    if (!onManualConfirm || isPending || disabledState) return;
+    setFeedback(null);
+    startTransition(async () => {
+      try {
+        const res = await onManualConfirm();
+        if (res.success) {
+          setFeedback({
+            type: 'ok',
+            text: isAr ? 'تم تأكيد الإرسال بنجاح ✓' : 'Marked as sent successfully ✓',
+          });
+          setTimeout(() => setFeedback(null), 3000);
+        } else {
+          setFeedback({
+            type: 'err',
+            text: res.error || (isAr ? 'فشل تأكيد الإرسال' : 'Failed to confirm send'),
+          });
+        }
+      } catch (err) {
+        setFeedback({
+          type: 'err',
+          text: err instanceof Error ? err.message : (isAr ? 'حدث خطأ' : 'Error occurred'),
         });
       }
     });
@@ -304,6 +337,30 @@ export function WhatsAppSendButton({
                 </a>
               </DropdownMenuItem>
             ) : null}
+
+            {/* Option 3: Manual Confirmation */}
+            {onManualConfirm && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={handleManualConfirm}
+                  disabled={isPending}
+                  className="gap-2 cursor-pointer text-slate-700 hover:text-emerald-800 hover:bg-emerald-50 focus:text-emerald-900 focus:bg-emerald-50"
+                >
+                  <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <div className="flex-1">
+                    <div className="font-semibold">
+                      {isAr ? 'تأكيد الإرسال يدوياً' : 'Confirm Sent Manually'}
+                    </div>
+                    <div className="text-[10px] text-slate-500">
+                      {isAr
+                        ? 'تحديث حالة الاستمارة كمرسلة يدوياً'
+                        : 'Mark questionnaire status as sent'}
+                    </div>
+                  </div>
+                </DropdownMenuItem>
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
 

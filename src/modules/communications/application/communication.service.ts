@@ -150,6 +150,14 @@ export class CommunicationService implements ICommunicationService {
         );
       }
 
+      console.info(
+        `[CommunicationService:dispatch:success] messageId=${messageId} channel=${request.channel} provider=${resolved.providerType} providerMessageId=${dispatchResult.providerMessageId}`,
+        JSON.stringify({
+          rawResponse: dispatchResult.rawResponse,
+          dispatchedAt: dispatchResult.dispatchedAt,
+        })
+      );
+
       // Record successful usage
       await usageTrackingService.recordUsage({
         tenantId: request.tenantId,
@@ -187,6 +195,11 @@ export class CommunicationService implements ICommunicationService {
           `[CommunicationService] Message ${messageId} status update to 'failed' skipped: ${failUpdate.reason}`
         );
       }
+
+      console.error(
+        `[CommunicationService:dispatch:failed] messageId=${messageId} channel=${request.channel} provider=${resolved.providerType} destination="${request.destination}" error=${errMsg}`,
+        err
+      );
 
       // Record failed usage
       await usageTrackingService.recordUsage({
@@ -290,6 +303,34 @@ export class CommunicationService implements ICommunicationService {
         providerMessageId: dispatchResult.providerMessageId,
       });
 
+      // 6.5 Bridge assessment dispatch status when outbox job completes
+      if (existingMessage.source_module === 'assessments' && existingMessage.correlation_id) {
+        try {
+          const { assessmentDispatchRepository } = await import(
+            '@/modules/assessments/infrastructure/repositories/assessment-dispatch.repo'
+          );
+          await assessmentDispatchRepository.markAttemptOutcome(
+            existingMessage.correlation_id,
+            {
+              dispatchStatus: 'sent',
+              channelResults: {
+                whatsapp: {
+                  status: 'sent',
+                  messageId: dispatchResult.providerMessageId,
+                },
+              },
+              providerMessageId: dispatchResult.providerMessageId,
+              lastError: null,
+            }
+          );
+        } catch (bridgeErr) {
+          console.warn(
+            `[CommunicationService] Failed to bridge assessment dispatch status for ${existingMessage.correlation_id}:`,
+            bridgeErr
+          );
+        }
+      }
+
       // 7. Track successful usage
       await usageTrackingService.recordUsage({
         tenantId,
@@ -298,6 +339,14 @@ export class CommunicationService implements ICommunicationService {
         channelType: channel,
         successful: true,
       });
+
+      console.info(
+        `[CommunicationService:outbox:success] messageId=${messageId} channel=${channel} provider=${providerType} providerMessageId=${dispatchResult.providerMessageId}`,
+        JSON.stringify({
+          rawResponse: dispatchResult.rawResponse,
+          dispatchedAt: dispatchResult.dispatchedAt,
+        })
+      );
 
       return {
         messageId,
@@ -329,6 +378,11 @@ export class CommunicationService implements ICommunicationService {
         channelType: channel,
         successful: false,
       });
+
+      console.error(
+        `[CommunicationService:outbox:failed] messageId=${messageId} channel=${channel} provider=${providerType} destination="${destination}" error=${errMsg}`,
+        err
+      );
 
       throw new Error(
         `Outbox Dispatch Failed [${channel}:${providerType}] to "${destination}": ${errMsg}`
