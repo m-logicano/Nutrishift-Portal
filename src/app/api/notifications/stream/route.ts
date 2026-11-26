@@ -37,16 +37,30 @@ export async function GET(request: NextRequest): Promise<Response> {
 
   const stream = new ReadableStream({
     async start(controller) {
-      // 1. Send initial connected payload with current unread count
+      // 1. Send initial connected payload with current unread count.
+      //    The `retry:` directive tells the browser how long to wait before
+      //    auto-reconnecting if the stream drops — using the canonical config
+      //    value prevents an instant-reconnect storm (Error Case #009).
       try {
         const feed = await inAppFeedService.getFeed(userId);
-        const initialPayload = `event: connected\ndata: ${JSON.stringify({
-          status: 'ready',
-          unreadCount: feed.unreadCount,
-        })}\n\n`;
+        const initialPayload = [
+          `retry: ${NOTIFICATION_CONFIG.sse.reconnectIntervalMs}`,
+          `event: connected`,
+          `data: ${JSON.stringify({ status: 'ready', unreadCount: feed.unreadCount })}`,
+          '',
+          '',
+        ].join('\n');
         controller.enqueue(encoder.encode(initialPayload));
       } catch {
-        // Continue stream even if initial feed fetch is empty
+        // Continue stream even if initial feed fetch is empty; still send retry hint
+        const fallbackPayload = [
+          `retry: ${NOTIFICATION_CONFIG.sse.reconnectIntervalMs}`,
+          `event: connected`,
+          `data: ${JSON.stringify({ status: 'ready', unreadCount: 0 })}`,
+          '',
+          '',
+        ].join('\n');
+        controller.enqueue(encoder.encode(fallbackPayload));
       }
 
       // 2. Subscribe to broker events
@@ -61,14 +75,19 @@ export async function GET(request: NextRequest): Promise<Response> {
         }
       });
 
-      // 3. Heartbeat keep-alive timer
+      // 3. Heartbeat keep-alive timer.
+      //    Re-send `retry:` on every heartbeat so browsers reset their
+      //    reconnect backoff timer and always honour the canonical delay.
       heartbeatInterval = setInterval(() => {
         try {
-          controller.enqueue(
-            encoder.encode(
-              `event: HEARTBEAT\ndata: ${JSON.stringify({ timestamp: Date.now() })}\n\n`
-            )
-          );
+          const heartbeatPayload = [
+            `retry: ${NOTIFICATION_CONFIG.sse.reconnectIntervalMs}`,
+            `event: HEARTBEAT`,
+            `data: ${JSON.stringify({ timestamp: Date.now() })}`,
+            '',
+            '',
+          ].join('\n');
+          controller.enqueue(encoder.encode(heartbeatPayload));
         } catch {
           cleanup();
         }
