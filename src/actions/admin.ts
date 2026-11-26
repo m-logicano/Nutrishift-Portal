@@ -33,6 +33,15 @@ import {
   overridePatientTier,
   type TierOverrideInput,
 } from '@/modules/admin/subscription-override';
+import {
+  ManualPaymentSettingsSchema,
+  RejectPaymentProofInputSchema,
+} from '@/modules/appointments/domain/payment-proof.types';
+import {
+  getAppointmentPaymentProof,
+  updateAppointmentPaymentProofStatus,
+  getPendingAppointmentPaymentProofs,
+} from '@/modules/appointments/infrastructure/payment-proof.repo';
 import { bookAppointment } from '@/modules/appointments/application/book-appointment.action';
 import { cancelAppointment } from '@/modules/appointments/application/cancel-appointment.action';
 import { rescheduleAppointment } from '@/modules/appointments/application/reschedule-appointment.action';
@@ -655,8 +664,7 @@ export async function updateClinicDefaultsAction(updated: Partial<ClinicDefaults
  * Server Action: Update Clinic Profile & Facility Identity
  */
 export async function updateClinicProfileAction(
-  profile: Partial<ClinicProfile>,
-  operatingHours?: { start: string; end: string; branch: string }
+  profile: Partial<ClinicProfile>
 ) {
   const staff = await requireStaff('admin');
 
@@ -668,11 +676,6 @@ export async function updateClinicProfileAction(
         ...profile,
       },
     };
-    if (operatingHours) {
-      updatePayload.workingHoursStart = operatingHours.start;
-      updatePayload.workingHoursEnd = operatingHours.end;
-      updatePayload.defaultClinicBranch = operatingHours.branch;
-    }
 
     const saved = await updateClinicDefaults(updatePayload, {
       email: staff.email,
@@ -727,6 +730,38 @@ export async function updateBookingPoliciesAction(policies: Partial<BookingPolic
     return {
       success: false,
       error: err instanceof Error ? err.message : 'فشل حفظ سياسات الحجز.',
+    };
+  }
+}
+
+/**
+ * Server Action: Update Dynamic Manual Payment Channels in ClinicDefaults
+ */
+export async function updateManualPaymentSettingsAction(rawSettings: unknown) {
+  const staff = await requireStaff('admin');
+  const parseResult = ManualPaymentSettingsSchema.safeParse(rawSettings);
+  if (!parseResult.success) {
+    return {
+      success: false,
+      error: parseResult.error.message,
+    };
+  }
+
+  try {
+    const saved = await updateClinicDefaults(
+      { manualPaymentSettings: parseResult.data },
+      { email: staff.email, role: staff.staffRole }
+    );
+
+    revalidatePath('/admin/settings/booking-policies');
+    revalidatePath('/book');
+
+    return { success: true, settings: saved.manualPaymentSettings };
+  } catch (err: unknown) {
+    console.error('[Update Manual Payment Settings Action Error]:', err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'فشل حفظ إعدادات قنوات التحويل اليدوي.',
     };
   }
 }
@@ -1057,7 +1092,7 @@ export async function getFinancialOverviewAction(params?: { branch?: string }): 
   try {
     const metrics = await getFinancialOverview(params?.branch);
     return { success: true, metrics };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Financial Action] Error fetching overview:', err);
     return {
       success: false,
@@ -1073,7 +1108,7 @@ export async function getFinancialOverviewAction(params?: { branch?: string }): 
         totalRefundsIssued: 0,
         currency: 'EGP',
       },
-      error: err.message || 'Failed to fetch financial metrics',
+      error: err instanceof Error ? err.message : 'Failed to fetch financial metrics',
     };
   }
 }
@@ -1096,9 +1131,13 @@ export async function getSalesInvoicesListAction(filters?: {
   try {
     const invoices = await getSalesInvoicesList(filters);
     return { success: true, invoices };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Financial Action] Error fetching invoices list:', err);
-    return { success: false, invoices: [], error: err.message || 'Failed to fetch invoices' };
+    return {
+      success: false,
+      invoices: [],
+      error: err instanceof Error ? err.message : 'Failed to fetch invoices',
+    };
   }
 }
 
@@ -1135,7 +1174,8 @@ export async function recordClinicPaymentAction(input: RecordPaymentInput): Prom
 
   try {
     const clinicToday = getClinicToday();
-    const payload: Record<string, any> = {
+    const resolvedReferenceNo = referenceNo || `PORTAL-RCPT-${Date.now().toString().slice(-6)}`;
+    const payload: Record<string, unknown> = {
       doctype: 'Payment Entry',
       payment_type: 'Receive',
       party_type: 'Customer',
@@ -1145,7 +1185,7 @@ export async function recordClinicPaymentAction(input: RecordPaymentInput): Prom
       mode_of_payment: modeOfPayment,
       set_posting_time: 1,
       posting_date: clinicToday,
-      reference_no: referenceNo || `PORTAL-RCPT-${Date.now().toString().slice(-6)}`,
+      reference_no: resolvedReferenceNo,
       reference_date: clinicToday,
       docstatus: 1, // Directly submitted into accounting ledger
       remarks: `Desk Payment recorded by ${staff.name || staff.email}. ${notes || ''}`.trim(),
@@ -1178,7 +1218,7 @@ export async function recordClinicPaymentAction(input: RecordPaymentInput): Prom
 
     // Compile thermal receipt
     const receiptData = compileReceiptData({
-      receiptNumber: erpResult.name || payload.reference_no,
+      receiptNumber: erpResult.name || resolvedReferenceNo,
       invoiceCode: invoiceId || undefined,
       patientName: patientName || customerId,
       patientCode: patientId || customerId,
@@ -1193,7 +1233,7 @@ export async function recordClinicPaymentAction(input: RecordPaymentInput): Prom
           : modeOfPayment === 'Bank Transfer'
           ? 'تحويل بنكي / إنستاباي'
           : 'تأمين طبي',
-      referenceNo: payload.reference_no,
+      referenceNo: resolvedReferenceNo,
       cashierName: staff.name || staff.email,
     });
 
@@ -1217,11 +1257,14 @@ export async function recordClinicPaymentAction(input: RecordPaymentInput): Prom
       paymentEntryId: erpResult.name,
       receiptData,
     };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Financial Action] Failed to record payment in ERPNext:', err);
     return {
       success: false,
-      error: err.message || 'فشل في حفظ قيد السداد في ERPNext. يرجى المحاولة مرة أخرى.',
+      error:
+        err instanceof Error
+          ? err.message
+          : 'فشل في حفظ قيد السداد في ERPNext. يرجى المحاولة مرة أخرى.',
     };
   }
 }
@@ -1241,7 +1284,7 @@ export async function getDailyShiftSummaryAction(params?: {
   try {
     const summary = await getDailyShiftSummary(params?.date, params?.branch);
     return { success: true, summary };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Financial Action] Error fetching shift summary:', err);
     return {
       success: false,
@@ -1260,7 +1303,7 @@ export async function getDailyShiftSummaryAction(params?: {
         transactions: [],
         isClosed: false,
       },
-      error: err.message || 'Failed to fetch shift summary',
+      error: err instanceof Error ? err.message : 'Failed to fetch shift summary',
     };
   }
 }
@@ -1296,12 +1339,12 @@ export async function closeDailyShiftAction(input: {
       discrepancy: result.discrepancy,
       summary: result.summary,
     };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Financial Action] Error closing daily shift:', err);
     return {
       success: false,
       discrepancy: 0,
-      error: err.message || 'فشل في إغلاق الوردية وحفظ التقرير.',
+      error: err instanceof Error ? err.message : 'فشل في إغلاق الوردية وحفظ التقرير.',
     };
   }
 }
@@ -1354,14 +1397,27 @@ export async function issueInvoiceRefundAction(input: {
       refundAmount: result.refundAmount,
       currency: result.currency,
     };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Financial Action] Error issuing credit note / refund:', err);
     return {
       success: false,
-      error: err.message || 'فشل في إصدار الإشعار الدائن في ERPNext.',
+      error: err instanceof Error ? err.message : 'فشل في إصدار الإشعار الدائن في ERPNext.',
     };
   }
 }
+
+const PaymentAppointmentDocSchema = z
+  .object({
+    custom_fee_gross: z.number().optional().nullable(),
+    custom_discount_amount: z.number().optional().nullable(),
+    custom_net_amount: z.number().optional().nullable(),
+    ref_sales_invoice: z.string().optional().nullable(),
+    billing_item: z.string().optional().nullable(),
+    paid_amount: z.number().optional().nullable(),
+  })
+  .passthrough();
+
+type PaymentAppointmentDoc = z.infer<typeof PaymentAppointmentDocSchema>;
 
 /**
  * Server Action: Collect Payment for a specific Appointment
@@ -1378,15 +1434,14 @@ export async function collectAppointmentPaymentAction(
 }> {
   const staff = await requireStaff('admin', 'receptionist');
 
-  let input: CollectAppointmentPaymentInput;
-  try {
-    input = CollectAppointmentPaymentSchema.parse(rawInput);
-  } catch (valErr: any) {
+  const parsedInput = CollectAppointmentPaymentSchema.safeParse(rawInput);
+  if (!parsedInput.success) {
     return {
       success: false,
-      error: valErr?.errors?.[0]?.message || 'بيانات عملية التحصيل غير صحيحة.',
+      error: parsedInput.error.issues[0]?.message || 'بيانات عملية التحصيل غير صحيحة.',
     };
   }
+  const input = parsedInput.data;
 
   // Idempotency lock via Redis
   const lockKey = `payment:appointment:${input.appointmentId}:${Math.round(input.amount * 100)}:${input.paymentMode}`;
@@ -1400,11 +1455,11 @@ export async function collectAppointmentPaymentAction(
 
   try {
     // 1. Fetch current appointment details from ERPNext
-    let apptDoc: any = null;
+    let apptDoc: PaymentAppointmentDoc | null = null;
     try {
-      apptDoc = await erpnext.get<any>(
+      apptDoc = await erpnext.get<PaymentAppointmentDoc>(
         `/api/resource/Patient Appointment/${encodeURIComponent(input.appointmentId)}`,
-        z.any(),
+        PaymentAppointmentDocSchema,
         { revalidate: 0 }
       );
     } catch (fetchErr) {
@@ -1480,7 +1535,7 @@ export async function collectAppointmentPaymentAction(
       input.paymentMode,
       companyProfile
     );
-    const paymentPayload: Record<string, any> = {
+    const paymentPayload: Record<string, unknown> = {
       doctype: 'Payment Entry',
       payment_type: 'Receive',
       party_type: 'Customer',
@@ -1533,7 +1588,7 @@ export async function collectAppointmentPaymentAction(
       newStatus = 'Partially Paid';
     }
 
-    const updateFields: Record<string, any> = {
+    const updateFields: Record<string, unknown> = {
       paid_amount: newPaid,
       custom_payment_status: newStatus,
       custom_payment_mode: input.paymentMode,
@@ -1600,14 +1655,17 @@ export async function collectAppointmentPaymentAction(
     return {
       success: true,
       receipt,
-      salesInvoiceName,
+      salesInvoiceName: salesInvoiceName || undefined,
       paymentEntryId: paymentRes.name,
     };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[collectAppointmentPaymentAction] Payment recording error:', err);
     return {
       success: false,
-      error: err.message || 'فشل تسجيل التحصيل في ERPNext. يرجى المحاولة مرة أخرى.',
+      error:
+        err instanceof Error
+          ? err.message
+          : 'فشل تسجيل التحصيل في ERPNext. يرجى المحاولة مرة أخرى.',
     };
   }
 }
@@ -1792,6 +1850,244 @@ export async function getPatientQuickCardDataAction(input: {
     return {
       success: false,
       error: err instanceof Error ? err.message : 'تعذر جلب بطاقة المريض.',
+    };
+  }
+}
+
+const VerifyPaymentProofActionInputSchema = z.object({
+  appointmentId: z.string().min(1, 'معرف الموعد مطلوب'),
+  approvedAmount: z.number().positive().optional(),
+  reconciledAmount: z.number().positive().optional(),
+  paymentMode: z.string().optional(),
+  referenceNo: z.string().optional(),
+  notes: z.string().optional(),
+});
+
+/**
+ * Server Action: Verify & Approve Appointment Advance Payment Proof (Reception Desk)
+ */
+export async function verifyAppointmentPaymentProofAction(rawInput: unknown): Promise<{
+  success: boolean;
+  appointmentId?: string;
+  confirmationStatus?: 'Confirmed';
+  paymentStatus?: 'Paid' | 'Partially Paid';
+  salesInvoiceId?: string;
+  paymentEntryId?: string;
+  message?: string;
+  error?: string;
+}> {
+  const staff = await requireStaff('admin', 'receptionist');
+  const parsed = VerifyPaymentProofActionInputSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: parsed.error.issues[0]?.message || 'بيانات اعتماد إثبات الدفع غير صالحة.',
+    };
+  }
+
+  const input = parsed.data;
+
+  try {
+    // 1. Fetch existing proof from Redis repo
+    const proof = await getAppointmentPaymentProof(input.appointmentId);
+    if (!proof) {
+      return {
+        success: false,
+        error: `لم يتم العثور على إثبات تحويل مسجل للموعد: ${input.appointmentId}`,
+      };
+    }
+
+    if (proof.status === 'verified') {
+      return {
+        success: true,
+        appointmentId: proof.appointmentId,
+        confirmationStatus: 'Confirmed',
+        paymentStatus: 'Paid',
+        message: 'تم اعتماد هذا الإثبات وتأكيد الحجز مسبقاً.',
+      };
+    }
+
+    const finalAmount = input.approvedAmount ?? input.reconciledAmount ?? proof.amount;
+
+    // 2. Update proof state in Redis
+    await updateAppointmentPaymentProofStatus(input.appointmentId, 'verified', {
+      reviewedBy: staff.email,
+      reconciledAmount: finalAmount,
+    });
+
+    // 3. Update appointment in ERPNext (Confirmed & Paid)
+    try {
+      await erpnext.put(
+        `/api/resource/Patient Appointment/${encodeURIComponent(input.appointmentId)}`,
+        z.any(),
+        {
+          custom_confirmation_status: 'Confirmed',
+          custom_payment_status: 'Paid',
+        }
+      );
+    } catch (erpErr) {
+      console.warn('[verifyAppointmentPaymentProofAction] ERPNext appointment status update skipped:', erpErr);
+    }
+
+    // 4. Generate linked ERPNext Sales Invoice and Payment Entry (Cost Center: Physical Clinic Operations - NS, Account: 4115)
+    let salesInvoiceId: string | undefined;
+    let paymentEntryId: string | undefined;
+
+    try {
+      const paymentRes = await collectAppointmentPaymentAction({
+        appointmentId: proof.appointmentId,
+        patientId: proof.patientId,
+        amount: finalAmount,
+        paymentMode: 'Bank Transfer',
+        referenceNumber: input.referenceNo || proof.transactionRef,
+        notes: `اعتماد سداد مسبق عبر ${proof.channelType} (مرجع: ${proof.transactionRef}). معتمد بواسطة: ${staff.email}. ${input.notes || ''}`.trim(),
+      });
+
+      if (paymentRes.success) {
+        salesInvoiceId = paymentRes.salesInvoiceName;
+        paymentEntryId = paymentRes.paymentEntryId;
+      }
+    } catch (payErr) {
+      console.warn('[verifyAppointmentPaymentProofAction] Invoice/Payment Entry generation note:', payErr);
+    }
+
+    // 5. Audit Log (T026)
+    try {
+      await logAudit({
+        actor: staff.email,
+        actorRole: staff.staffRole || 'receptionist',
+        action: 'verify_payment_proof',
+        targetType: 'Patient Appointment',
+        targetId: input.appointmentId,
+        metadata: {
+          proofId: proof.proofId,
+          amount: finalAmount,
+          channelId: proof.channelId,
+          salesInvoiceId,
+          paymentEntryId,
+        },
+      });
+    } catch (auditErr) {
+      console.warn('[verifyAppointmentPaymentProofAction] Audit logging failed:', auditErr);
+    }
+
+    revalidatePath('/admin/appointments');
+    revalidatePath('/admin/financial');
+    revalidatePath('/book');
+
+    return {
+      success: true,
+      appointmentId: input.appointmentId,
+      confirmationStatus: 'Confirmed',
+      paymentStatus: 'Paid',
+      salesInvoiceId,
+      paymentEntryId,
+      message: 'تم اعتماد إثبات السداد وتأكيد موعد الحجز بنجاح.',
+    };
+  } catch (err: unknown) {
+    console.error('[verifyAppointmentPaymentProofAction] Error:', err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'فشل اعتماد إثبات السداد.',
+    };
+  }
+}
+
+/**
+ * Server Action: Reject Appointment Advance Payment Proof (Reception Desk)
+ */
+export async function rejectAppointmentPaymentProofAction(rawInput: unknown): Promise<{
+  success: boolean;
+  appointmentId?: string;
+  status?: 'rejected';
+  message?: string;
+  error?: string;
+}> {
+  const staff = await requireStaff('admin', 'receptionist');
+  const parsed = RejectPaymentProofInputSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: parsed.error.issues[0]?.message || 'بيانات رفض إثبات السداد غير صالحة.',
+    };
+  }
+
+  const input = parsed.data;
+
+  try {
+    const proof = await getAppointmentPaymentProof(input.appointmentId);
+    if (!proof) {
+      return {
+        success: false,
+        error: `لم يتم العثور على إثبات تحويل مسجل للموعد: ${input.appointmentId}`,
+      };
+    }
+
+    await updateAppointmentPaymentProofStatus(input.appointmentId, 'rejected', {
+      reviewedBy: staff.email,
+      rejectionReason: input.reason,
+    });
+
+    // Update appointment in ERPNext to Unpaid
+    try {
+      await erpnext.put(
+        `/api/resource/Patient Appointment/${encodeURIComponent(input.appointmentId)}`,
+        z.any(),
+        {
+          custom_payment_status: 'Unpaid',
+        }
+      );
+    } catch (erpErr) {
+      console.warn('[rejectAppointmentPaymentProofAction] ERPNext status reset skipped:', erpErr);
+    }
+
+    // Audit Log (T026)
+    try {
+      await logAudit({
+        actor: staff.email,
+        actorRole: staff.staffRole || 'receptionist',
+        action: 'reject_payment_proof',
+        targetType: 'Patient Appointment',
+        targetId: input.appointmentId,
+        metadata: {
+          proofId: proof.proofId,
+          reason: input.reason,
+        },
+      });
+    } catch (auditErr) {
+      console.warn('[rejectAppointmentPaymentProofAction] Audit logging failed:', auditErr);
+    }
+
+    revalidatePath('/admin/appointments');
+    revalidatePath('/book');
+
+    return {
+      success: true,
+      appointmentId: input.appointmentId,
+      status: 'rejected',
+      message: 'تم رفض إثبات السداد وتحديث حالة الموعد.',
+    };
+  } catch (err: unknown) {
+    console.error('[rejectAppointmentPaymentProofAction] Error:', err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'فشل رفض إثبات السداد.',
+    };
+  }
+}
+
+/**
+ * Server Action: Retrieve all Pending Appointment Payment Proofs
+ */
+export async function getPendingPaymentProofsAction() {
+  await requireStaff('admin', 'receptionist');
+  try {
+    const proofs = await getPendingAppointmentPaymentProofs();
+    return { success: true, proofs };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'تعذر جلب إثباتات الدفع المعلقة.',
     };
   }
 }

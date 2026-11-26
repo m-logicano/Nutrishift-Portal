@@ -67,7 +67,10 @@ describe('Localization & i18n Suite', () => {
       expect(dict.profileTab.erpLabelId).toBeTruthy();
 
       expect(dict.topicsTab).toBeDefined();
-      expect(dict.topicsTab.articles.length).toBeGreaterThan(0);
+      expect(dict.topicsTab.ghostHubBadge).toBeTruthy();
+      expect(dict.topicsTab.ghostTopicsCta).toBeTruthy();
+      expect(dict.topicsTab.ghostArticlesCta).toBeTruthy();
+      expect(dict.topicsTab.ghostGuidesCta).toBeTruthy();
 
       expect(dict.authGate).toBeDefined();
       expect(dict.authGate.title).toBeTruthy();
@@ -111,13 +114,13 @@ describe('Localization & i18n Suite', () => {
     // Titles must be natural and clean, NOT artificially suffixed with "في مصر" or "بالمملكة"
     expect(eg.hubTab.cardEncyclopediaTitle).toBe('مقالات طبية تفيدك');
     expect(eg.hubTab.cardSuggestedGuides).toBe('أدلة ووصفات مقترحة ليك');
-    expect(eg.productsTab.upcomingTitle).toBe('أدلة وكتب إكلينيكية هتنزل قريب');
+    expect(eg.productsTab.upcomingTitle).toBe('كتب وأدوات رقمية هتنزل قريب');
     expect(eg.contactTab.title).toBe('تواصل معانا');
     expect(eg.packagesTab.badge).toBe('خطط ورعاية إكلينيكية متخصصة بأكلات البيت');
 
     expect(sa.hubTab.cardEncyclopediaTitle).toBe('الموسوعة الطبية الإكلينيكية');
     expect(sa.hubTab.cardSuggestedGuides).toBe('أدلة وقوائم مختارة لك');
-    expect(sa.productsTab.upcomingTitle).toBe('إصدارات وأدلة رقمية قادمة');
+    expect(sa.productsTab.upcomingTitle).toBe('إصدارات وكتب وأدوات رقمية قادمة');
     expect(sa.contactTab.title).toBe('تواصل معنا');
   });
 
@@ -209,7 +212,7 @@ describe('Localization & i18n Suite', () => {
   });
 
   it('should fallback gracefully to sa for unknown locale', () => {
-    const fallback = getPortalTranslations('unknown_locale' as any);
+    const fallback = getPortalTranslations('unknown_locale' as Parameters<typeof getPortalTranslations>[0]);
     expect(fallback).toBe(DICTIONARIES.sa);
   });
 });

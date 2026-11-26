@@ -66,12 +66,16 @@ describe('US2: Appointments Directory Interactive Confirmation & Revert Actions'
   });
 
   it('has localized copy for all directory confirmation actions and notices', () => {
+    expect(APPOINTMENTS_COPY.ar.directoryConfirmation.columnHeader).toBe('تأكيد الحجز');
+    expect(APPOINTMENTS_COPY.ar.directoryConfirmation.filterLabel).toBe('تأكيد الحجز:');
     expect(APPOINTMENTS_COPY.ar.directoryConfirmation.confirmActionBtn).toBe('تأكيد الموعد ✓');
     expect(APPOINTMENTS_COPY.ar.directoryConfirmation.unconfirmActionBtn).toBe('إلغاء التأكيد (إرجاع لقيد التأكيد)');
     expect(APPOINTMENTS_COPY.ar.directoryConfirmation.cancelActionBtn).toBe('إلغاء الموعد');
     expect(APPOINTMENTS_COPY.ar.directoryConfirmation.confirmSuccessNotice).toBe('تم تأكيد الموعد بنجاح');
     expect(APPOINTMENTS_COPY.ar.directoryConfirmation.unconfirmSuccessNotice).toBe('تم إرجاع الموعد لحالة قيد التأكيد');
 
+    expect(APPOINTMENTS_COPY.en.directoryConfirmation.columnHeader).toBe('Booking Confirmation');
+    expect(APPOINTMENTS_COPY.en.directoryConfirmation.filterLabel).toBe('Booking Confirmation:');
     expect(APPOINTMENTS_COPY.en.directoryConfirmation.confirmActionBtn).toBe('Confirm Attendance ✓');
     expect(APPOINTMENTS_COPY.en.directoryConfirmation.unconfirmActionBtn).toBe('Unconfirm (Revert to Pending)');
     expect(APPOINTMENTS_COPY.en.directoryConfirmation.cancelActionBtn).toBe('Cancel Appointment');

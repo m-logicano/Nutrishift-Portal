@@ -5,7 +5,8 @@ import { getAvailableSlots } from '@/modules/appointments/application/get-availa
 import { bookAppointment } from '@/modules/appointments/application/book-appointment.action';
 import { getCatalogItems } from '@/modules/catalog/service';
 import { resolvePatientIdentity } from '@/modules/patients/application/resolve-patient-identity';
-import { syncMemberWithERPNext } from '@/lib/erpnext/services';
+import { syncMemberWithERPNext, getPatientProfile } from '@/lib/erpnext/services';
+import { logAudit } from '@/lib/audit/logger';
 import { acquireIdempotencyLock } from '@/lib/redis/idempotency';
 import { formatTime12h } from '@/lib/formatters/time';
 import type { CatalogItem } from '@/modules/catalog/types';
@@ -15,26 +16,97 @@ import {
   normalizeEgyptianPhone,
   PublicBookingInputSchema,
 } from '@/modules/appointments/domain/public-booking.validator';
+import { formatZodError } from '@/lib/validation/zod-error';
 import type {
   PublicBookingInput,
   PublicBookingActionResult,
 } from '../../specs/020-public-booking-and-confirmation-toggle/contracts/public-booking.contract';
+import { getDoctorCustomizationsFromCache } from '@/modules/catalog/infrastructure/redis-catalog.repo';
+import {
+  resolveDoctorCustomization,
+  resolveEffectiveCatalogItems,
+} from '@/modules/catalog/domain/practitioner-customization-resolver';
+import { getClinicDefaults } from '@/modules/admin/clinic-settings';
+import { erpnext } from '@/lib/erpnext/client';
+import { z } from 'zod';
+import {
+  SubmitPaymentProofInputSchema,
+  ConfirmPatientProfileContactUpdateInputSchema,
+  type AppointmentPaymentProof,
+} from '@/modules/appointments/domain/payment-proof.types';
+import {
+  saveAppointmentPaymentProof,
+  getAppointmentPaymentProof,
+  acquirePaymentProofSubmissionLock,
+} from '@/modules/appointments/infrastructure/payment-proof.repo';
+
+export interface PublicCatalogServiceItem extends CatalogItem {
+  has_rate_override?: boolean;
+  has_duration_override?: boolean;
+  base_rate_egp?: number;
+  base_duration_minutes?: number;
+}
 
 /**
- * Public Server Action: Get public consultation services
+ * Public Server Action: Get public consultation services, with practitioner customizations applied if doctor is selected.
  */
-export async function getPublicServicesAction(): Promise<{
+export async function getPublicServicesAction(practitionerId?: string): Promise<{
   success: boolean;
-  services: CatalogItem[];
+  services: PublicCatalogServiceItem[];
   error?: string;
 }> {
   try {
-    const items = await getCatalogItems();
+    const [items, customizationsMap, defaults] = await Promise.all([
+      getCatalogItems(),
+      getDoctorCustomizationsFromCache().catch(() => ({})),
+      getClinicDefaults().catch(() => null),
+    ]);
+
     const publicServices = items.filter(
       (item) =>
         item.is_active &&
-        (item.service_type === 'consultation' || item.service_type === 'follow_up')
+        (item.service_type === 'consultation' ||
+          item.service_type === 'follow_up' ||
+          item.service_type === 'package_session' ||
+          item.service_type === 'online_nutrition_program' ||
+          item.is_subscription_package === true)
     );
+
+    if (practitionerId) {
+      const docCust = resolveDoctorCustomization(
+        customizationsMap,
+        practitionerId,
+        defaults?.activePractitioners
+      );
+      const effectiveItems = resolveEffectiveCatalogItems(publicServices, docCust);
+      const availableDoctorServices: PublicCatalogServiceItem[] = effectiveItems
+        .filter((i) => i.is_available_for_doctor)
+        .map((i) => ({
+          id: i.id,
+          item_code: i.item_code,
+          item_name: i.item_name,
+          item_group: i.item_group,
+          description: i.description,
+          service_type: i.service_type,
+          duration_minutes: i.effective_duration_minutes,
+          standard_rate_egp: i.effective_rate_egp,
+          standard_rate_usd: i.effective_rate_usd,
+          is_active: i.is_active,
+          is_subscription_package:
+            i.service_type === 'package_session' ||
+            i.service_type === 'online_nutrition_program',
+          has_rate_override: i.has_rate_override,
+          has_duration_override: i.has_duration_override,
+          base_rate_egp: i.base_rate_egp,
+          base_duration_minutes: i.base_duration_minutes,
+        }));
+
+      return {
+        success: true,
+        services: availableDoctorServices,
+      };
+    }
+
     return {
       success: true,
       services: publicServices,
@@ -171,7 +243,14 @@ export async function publicBookAppointmentAction(
   input: PublicBookingInput
 ): Promise<PublicBookingActionWithAssessmentResult> {
   try {
-    const validated = PublicBookingInputSchema.parse(input);
+    const parsed = PublicBookingInputSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        success: false,
+        error: formatZodError(parsed.error),
+      };
+    }
+    const validated = parsed.data;
     const normalizedPhone = normalizeEgyptianPhone(validated.phone);
 
     // 1. Anti-spam & Idempotency Lock (30-second TTL prevents double submissions)
@@ -276,7 +355,272 @@ export async function publicBookAppointmentAction(
     console.error('[PublicBooking] publicBookAppointmentAction error:', error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : 'حدث خطأ أثناء حجز الموعد، يرجى المحاولة مرة أخرى.',
+      error: formatZodError(error, 'حدث خطأ أثناء حجز الموعد، يرجى المحاولة مرة أخرى.'),
+    };
+  }
+}
+
+const AppointmentLookupSchema = z.object({
+  name: z.string(),
+  patient: z.string(),
+  patient_name: z.string().optional().nullable(),
+  custom_phone: z.string().optional().nullable(),
+  phone: z.string().optional().nullable(),
+  status: z.string().optional().nullable(),
+  custom_payment_status: z.string().optional().nullable(),
+  custom_confirmation_status: z.string().optional().nullable(),
+});
+
+/**
+ * Public Server Action: Submit Advance Payment Proof for an Appointment
+ */
+export async function submitAppointmentPaymentProofAction(rawInput: unknown): Promise<{
+  success: boolean;
+  proofId?: string;
+  appointmentId?: string;
+  status?: 'pending_review';
+  message?: string;
+  error?: string;
+  profileUpdatePrompt?: {
+    patientId: string;
+    currentPhone?: string;
+    newPhone: string;
+  };
+}> {
+  const parsed = SubmitPaymentProofInputSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: parsed.error.issues[0]?.message || 'بيانات إثبات السداد غير صالحة.',
+    };
+  }
+
+  const input = parsed.data;
+
+  try {
+    // 1. Check 30s submission lock to prevent duplicate clicks/spam
+    const lockAcquired = await acquirePaymentProofSubmissionLock(input.appointmentId, 30);
+    if (!lockAcquired) {
+      return {
+        success: false,
+        error: 'تم استلام طلبك بالفعل، يرجى الانتظار 30 ثانية قبل إعادة المحاولة.',
+      };
+    }
+
+    // 2. Verify appointment exists in ERPNext
+    const appt = await erpnext.get(
+      `/api/resource/Patient Appointment/${encodeURIComponent(input.appointmentId)}`,
+      AppointmentLookupSchema
+    );
+
+    if (!appt || !appt.name) {
+      return {
+        success: false,
+        error: 'لم يتم العثور على الحجز المحدد.',
+      };
+    }
+
+    // 3. Verify payment channel is active in Clinic Defaults
+    const defaults = await getClinicDefaults();
+    const channels = defaults.manualPaymentSettings?.channels || [];
+    const channel = channels.find((c) => c.id === input.channelId && c.active);
+    if (!channel) {
+      return {
+        success: false,
+        error: 'طريقة التحويل المختارة غير مفعلة أو غير متوفرة حالياً.',
+      };
+    }
+
+    // 4. Check if existing proof is already verified
+    const existingProof = await getAppointmentPaymentProof(input.appointmentId);
+    if (existingProof?.status === 'verified') {
+      return {
+        success: false,
+        error: 'تم بالفعل تأكيد واعتماد سداد هذا الحجز مسبقاً.',
+      };
+    }
+
+    // 4.5. Resolve patient contact details from linked Patient Doc (Single Source of Truth)
+    let patientDoc: { mobile?: string | null; patient_name?: string } | null = null;
+    if (appt.patient) {
+      try {
+        patientDoc = await getPatientProfile(appt.patient);
+      } catch (err) {
+        console.warn(`[submitAppointmentPaymentProofAction] Could not fetch patient profile for ${appt.patient}:`, err);
+      }
+    }
+
+    const currentProfilePhone = patientDoc?.mobile || undefined;
+    const providedPhone = input.patientPhone?.trim() || input.senderPhone?.trim() || undefined;
+
+    // Auto-backfill if Patient in ERPNext has no mobile number
+    if (!currentProfilePhone && providedPhone && appt.patient) {
+      try {
+        await erpnext.put(
+          `/api/resource/Patient/${encodeURIComponent(appt.patient)}`,
+          z.any(),
+          { mobile: providedPhone }
+        );
+        await logAudit({
+          action: 'patient.profile_auto_backfill_mobile',
+          actor: 'public_portal',
+          actorRole: 'patient',
+          targetId: appt.patient,
+          targetType: 'Patient',
+          metadata: { autoFilledMobile: providedPhone, source: 'submitPaymentProof' },
+        });
+      } catch (backfillErr) {
+        console.warn('[submitAppointmentPaymentProofAction] Patient mobile backfill failed:', backfillErr);
+      }
+    }
+
+    // Check for divergence if patient already has a mobile number
+    let profileUpdatePrompt: { patientId: string; currentPhone?: string; newPhone: string } | undefined;
+    if (
+      currentProfilePhone &&
+      providedPhone &&
+      providedPhone !== currentProfilePhone &&
+      appt.patient
+    ) {
+      profileUpdatePrompt = {
+        patientId: appt.patient,
+        currentPhone: currentProfilePhone,
+        newPhone: providedPhone,
+      };
+    }
+
+    const finalPatientPhone =
+      providedPhone ||
+      currentProfilePhone ||
+      appt.custom_phone ||
+      appt.phone ||
+      '';
+
+    // 5. Construct and persist payment proof in Redis
+    const proofId = `proof_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const proof: AppointmentPaymentProof = {
+      proofId,
+      appointmentId: input.appointmentId,
+      patientId: appt.patient,
+      patientName: appt.patient_name || patientDoc?.patient_name || 'Patient',
+      patientPhone: finalPatientPhone,
+      channelId: channel.id,
+      channelType: channel.type,
+      accountIdentifier: channel.accountIdentifier,
+      transactionRef: input.transactionRef.trim(),
+      senderPhone: input.senderPhone?.trim() || undefined,
+      amount: input.amount,
+      currency: 'EGP',
+      receiptImageUrl: input.receiptImageUrl,
+      notes: input.notes?.trim() || undefined,
+      status: 'pending_review',
+      submittedAt: new Date().toISOString(),
+    };
+
+    await saveAppointmentPaymentProof(proof);
+
+    // 6. Update ERPNext custom_payment_status to Under Review
+    try {
+      await erpnext.put(
+        `/api/resource/Patient Appointment/${encodeURIComponent(input.appointmentId)}`,
+        z.any(),
+        { custom_payment_status: 'Under Review' }
+      );
+    } catch (erpErr) {
+      console.warn('[submitAppointmentPaymentProofAction] ERPNext custom_payment_status update skipped:', erpErr);
+    }
+
+    return {
+      success: true,
+      proofId: proof.proofId,
+      appointmentId: proof.appointmentId,
+      status: 'pending_review',
+      message: 'تم استلام إثبات التحويل بنجاح وجارٍ مراجعته وتأكيد الحجز من العيادة.',
+      profileUpdatePrompt,
+    };
+  } catch (error: unknown) {
+    console.error('[submitAppointmentPaymentProofAction] Error:', error);
+    return {
+      success: false,
+      error: formatZodError(error, 'حدث خطأ أثناء تسجيل إثبات التحويل.'),
+    };
+  }
+}
+
+/**
+ * Public Server Action: Confirm Patient Profile Contact Update
+ * Called when a patient approves updating their permanent profile phone number
+ */
+export async function confirmPatientProfileContactUpdateAction(rawInput: unknown): Promise<{
+  success: boolean;
+  patientId?: string;
+  message?: string;
+  error?: string;
+}> {
+  const parsed = ConfirmPatientProfileContactUpdateInputSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: formatZodError(parsed.error, 'بيانات تحديث الملف الشخصي غير صالحة.'),
+    };
+  }
+
+  const { patientId, mobile, email } = parsed.data;
+
+  try {
+    const updatePayload: Record<string, string> = { mobile };
+    if (email) {
+      updatePayload.email = email;
+    }
+
+    await erpnext.put(
+      `/api/resource/Patient/${encodeURIComponent(patientId)}`,
+      z.any(),
+      updatePayload
+    );
+
+    await logAudit({
+      action: 'patient.profile_confirmed_update',
+      actor: 'patient_self',
+      actorRole: 'patient',
+      targetId: patientId,
+      targetType: 'Patient',
+      metadata: updatePayload,
+    });
+
+    return {
+      success: true,
+      patientId,
+      message: 'تم تحديث رقم الهاتف في ملفك الطبي بنجاح.',
+    };
+  } catch (error) {
+    console.error('[confirmPatientProfileContactUpdateAction] Error:', error);
+    return {
+      success: false,
+      error: formatZodError(error, 'فشل تحديث بيانات الملف الطبي.'),
+    };
+  }
+}
+
+/**
+ * Public Server Action: Query Appointment Payment Proof Status
+ */
+export async function getAppointmentPaymentProofAction(appointmentId: string): Promise<{
+  success: boolean;
+  proof?: AppointmentPaymentProof | null;
+  error?: string;
+}> {
+  if (!appointmentId) {
+    return { success: false, error: 'معرف الموعد مطلوب.' };
+  }
+
+  try {
+    const proof = await getAppointmentPaymentProof(appointmentId);
+    return { success: true, proof };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'تعذر استرجاع حالة إثبات الدفع.',
     };
   }
 }

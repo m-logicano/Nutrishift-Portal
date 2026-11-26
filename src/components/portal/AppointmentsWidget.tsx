@@ -33,6 +33,10 @@ interface AppointmentsWidgetProps {
   onBookNew?: () => void;
 }
 
+function getTomorrowIsoDate(): string {
+  return new Date(Date.now() + 86400000).toISOString().split('T')[0];
+}
+
 export function AppointmentsWidget({
   appointments: initialAppointments,
   encounters,
@@ -45,9 +49,7 @@ export function AppointmentsWidget({
 
   // Reschedule Dialog State
   const [reschedulingApt, setReschedulingApt] = useState<Appointment | null>(null);
-  const [rescheduleDate, setRescheduleDate] = useState<string>(
-    new Date(Date.now() + 86400000).toISOString().split('T')[0]
-  );
+  const [rescheduleDate, setRescheduleDate] = useState<string>(() => getTomorrowIsoDate());
   const [availableSlots, setAvailableSlots] = useState<Slot[]>([]);
   const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
   const [leasedSlotTime, setLeasedSlotTime] = useState<string | null>(null);
@@ -92,8 +94,9 @@ export function AppointmentsWidget({
     setSelectedSlot(null);
     setLeasedSlotTime(null);
     setDialogError(null);
+    setSlotsLoading(true);
     // Default to tomorrow or current date + 1 day
-    setRescheduleDate(new Date(Date.now() + 86400000).toISOString().split('T')[0]);
+    setRescheduleDate(getTomorrowIsoDate());
   };
 
   const handleCloseReschedule = async () => {
@@ -112,24 +115,36 @@ export function AppointmentsWidget({
 
   // Fetch slots whenever dialog is open and date changes
   useEffect(() => {
-    if (reschedulingApt && rescheduleDate) {
-      setSlotsLoading(true);
-      setDialogError(null);
+    if (!reschedulingApt || !rescheduleDate) return;
+    let cancelled = false;
 
-      getAvailableSlotsAction(
-        reschedulingApt.practitionerId,
-        rescheduleDate,
-        reschedulingApt.durationMinutes || 30
-      )
-        .then((res) => {
-          if (res.success) {
-            setAvailableSlots(res.slots);
-          } else {
-            setDialogError(res.error);
-          }
-        })
-        .finally(() => setSlotsLoading(false));
-    }
+    queueMicrotask(() => {
+      if (!cancelled) {
+        setSlotsLoading(true);
+        setDialogError(null);
+      }
+    });
+
+    getAvailableSlotsAction(
+      reschedulingApt.practitionerId,
+      rescheduleDate,
+      reschedulingApt.durationMinutes || 30
+    )
+      .then((res) => {
+        if (cancelled) return;
+        if (res.success) {
+          setAvailableSlots(res.slots);
+        } else {
+          setDialogError(res.error);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setSlotsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [reschedulingApt, rescheduleDate]);
 
   const handleSelectSlot = async (slot: Slot) => {
@@ -542,7 +557,6 @@ export function AppointmentsWidget({
                   ) : (
                     <div className="grid grid-cols-4 gap-2 max-h-44 overflow-y-auto p-1">
                       {availableSlots.map((slot) => {
-                        const timeStr = slot.startTime.split('T')[1].slice(0, 5);
                         const isSelected = selectedSlot?.startTime === slot.startTime;
                         return (
                           <button

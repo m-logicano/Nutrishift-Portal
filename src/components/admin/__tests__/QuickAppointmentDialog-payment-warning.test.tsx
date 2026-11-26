@@ -44,9 +44,26 @@ import * as QuickDialogModule from '@/components/admin/QuickAppointmentDialog';
 import * as QuickFormModule from '@/components/admin/QuickBookingForm';
 
 const baseDefaults = {
-  defaultClinicBranch: 'NutriShift Main Clinic',
+  branches: [
+    {
+      id: 'br_main',
+      code: 'MDI',
+      nameAr: 'NutriShift Main Clinic',
+      nameEn: 'NutriShift Main Clinic',
+      isPrimary: true,
+      isActive: true,
+      phone: '',
+      addressStreet: '',
+      city: 'Cairo',
+      state: 'Cairo',
+      workingDays: [0, 1, 2, 3, 4],
+      workingHoursStart: '09:00',
+      workingHoursEnd: '21:00',
+      examinationRooms: [],
+    },
+  ],
   defaultAppointmentDurationMinutes: 15,
-} as ClinicDefaults;
+} as unknown as ClinicDefaults;
 
 const failedSnapshot: AppointmentFinancialSnapshot = {
   serviceFeeGross: 50,

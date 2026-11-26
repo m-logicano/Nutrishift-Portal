@@ -23,7 +23,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { getAppointmentsListAction } from '@/actions/admin';
 import { getClinicToday } from '@/lib/timezone';
-import type { ClinicDefaults } from '@/modules/admin/clinic-settings';
+import type { ClinicDefaults } from '@/modules/admin/clinic-settings.types';
 import type { TodayAppointmentItem } from '@/modules/admin/appointment-desk';
 import type { BookingSuccessData } from './BookingSuccessView';
 

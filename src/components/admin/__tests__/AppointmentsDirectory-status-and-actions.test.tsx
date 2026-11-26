@@ -76,7 +76,8 @@ describe('AppointmentsDirectory — Directory Actions, Status Deduplication & Co
     expect(html).toContain(APPOINTMENTS_COPY.ar.statusAction.checkInBtn);
     expect(html).not.toContain('إدخال للكشف');
     expect(html).not.toContain('إنهاء الكشف');
-    expect(html).toContain('نماذج التقييم');
+    expect(html).toContain(APPOINTMENTS_COPY.ar.dataDropdown.triggerLabel);
+    expect(html).not.toContain('نماذج التقييم');
     expect(html).not.toContain('جاهز للإرسال');
   });
 

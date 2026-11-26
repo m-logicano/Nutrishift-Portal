@@ -29,6 +29,7 @@ export type FinancialPaymentStatus =
   | 'Paid'
   | 'Partially Paid'
   | 'Unpaid'
+  | 'Under Review'
   | 'Insurance'
   | 'Free'
   | 'Refunded';

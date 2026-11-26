@@ -17,7 +17,24 @@ vi.mock('@/actions/admin', () => ({
 
 describe('useAppointmentBooking Hook Harness', () => {
   const dummyDefaults = {
-    defaultClinicBranch: 'Main Clinic',
+    branches: [
+      {
+        id: 'br_main',
+        code: 'MDI',
+        nameAr: 'Main Clinic',
+        nameEn: 'Main Clinic',
+        isPrimary: true,
+        isActive: true,
+        phone: '',
+        addressStreet: '',
+        city: 'Cairo',
+        state: 'Cairo',
+        workingDays: [0, 1, 2, 3, 4],
+        workingHoursStart: '09:00',
+        workingHoursEnd: '21:00',
+        examinationRooms: [],
+      },
+    ],
     defaultAppointmentDurationMinutes: 15,
     appointmentBufferMinutes: 5,
     autoConfirmOnlineBookings: true,

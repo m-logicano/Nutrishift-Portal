@@ -2,7 +2,7 @@
 
 import React, { useState, useTransition } from 'react';
 import { updateBookingPoliciesAction } from '@/actions/admin';
-import type { ClinicDefaults, BookingPolicies } from '@/modules/admin/clinic-settings';
+import type { ClinicDefaults, BookingPolicies } from '@/modules/admin/clinic-settings.types';
 import { SETTINGS_COPY } from '@/copy/settings';
 import {
   Save,
@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
+import { ManualPaymentSettingsCard } from './ManualPaymentSettingsCard';
 
 interface Props {
   initialDefaults: ClinicDefaults;
@@ -66,7 +67,8 @@ export function BookingPoliciesForm({ initialDefaults }: Props) {
   };
 
   return (
-    <form onSubmit={handleSave} className="space-y-8">
+    <div className="space-y-8">
+      <form onSubmit={handleSave} className="space-y-8">
       {feedback && (
         <div
           className={`p-4 rounded-xl text-sm flex items-center gap-3 ${
@@ -336,5 +338,9 @@ export function BookingPoliciesForm({ initialDefaults }: Props) {
         </Button>
       </div>
     </form>
+
+    {/* Dynamic Manual Payment Channels Configuration (InstaPay, Vodafone Cash, Bank Transfer) */}
+    <ManualPaymentSettingsCard initialSettings={initialDefaults.manualPaymentSettings} />
+  </div>
   );
 }
