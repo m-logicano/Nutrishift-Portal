@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Users, UserPlus, Phone, Calendar, Heart } from 'lucide-react';
+import { Users, UserPlus, Phone } from 'lucide-react';
 
 export interface CandidatePatientSummary {
   patientId: string;

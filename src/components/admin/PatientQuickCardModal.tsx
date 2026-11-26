@@ -79,6 +79,7 @@ import {
 import { IssuePackageModal } from './catalog/IssuePackageModal';
 import { FinancialPaymentControl } from './FinancialPaymentControl';
 import { PATIENT_QUICK_CARD_CONFIG } from '@/config/patient-quick-card';
+import { SubscriptionStatusBadge } from '@/components/subscriptions/SubscriptionStatusBadge';
 import Link from 'next/link';
 
 interface Props {
@@ -267,9 +268,11 @@ export function PatientQuickCardModal({
                         <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
                           {data.patientName}
                         </h2>
-                        <Badge className="bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 font-black text-xs px-2.5 py-0.5 rounded-full shadow-xs uppercase">
-                          ⭐ {data.subscriptionTier}
-                        </Badge>
+                        <SubscriptionStatusBadge
+                          tier={data.subscriptionTier || 'free'}
+                          size="md"
+                          locale="ar"
+                        />
                         {currentStatusConfig && (
                           <Badge
                             className={cn(

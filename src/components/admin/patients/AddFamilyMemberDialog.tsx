@@ -25,7 +25,6 @@ export function AddFamilyMemberDialog({
   isOpen,
   onClose,
   customerId,
-  customerName,
   primaryPatientId,
   onSuccess,
 }: AddFamilyMemberDialogProps) {
