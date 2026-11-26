@@ -10,9 +10,9 @@ import type { InternalFormField } from '@/modules/assessments/domain/assessment.
 
 interface Props {
   field: InternalFormField;
-  register: UseFormRegister<any>;
-  setValue: UseFormSetValue<any>;
-  watch: UseFormWatch<any>;
+  register: UseFormRegister<Record<string, unknown>>;
+  setValue: UseFormSetValue<Record<string, unknown>>;
+  watch: UseFormWatch<Record<string, unknown>>;
   error?: FieldError;
   locale?: 'ar' | 'en';
 }

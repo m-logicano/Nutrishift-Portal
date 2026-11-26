@@ -14,6 +14,7 @@ interface Props {
   patientCode?: string;
   phone?: string;
   name?: string;
+  initialValues?: Record<string, unknown>;
 }
 
 export function ClientFormView({
@@ -25,6 +26,7 @@ export function ClientFormView({
   patientCode,
   phone,
   name,
+  initialValues,
 }: Props) {
   const handleSubmit = async (answers: Record<string, unknown>) => {
     return submitInternalAssessmentAction({
@@ -45,10 +47,12 @@ export function ClientFormView({
           title={title}
           description={description}
           onSubmit={handleSubmit}
-          initialValues={{
-            full_name: name || '',
-            phone: phone || '',
-          }}
+          initialValues={
+            initialValues ?? {
+              full_name: name || '',
+              phone: phone || '',
+            }
+          }
           locale="ar"
         />
       </div>

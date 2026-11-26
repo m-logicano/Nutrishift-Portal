@@ -159,7 +159,7 @@ export async function submitInternalAssessmentAction(
     // 7. Link to dispatch record
     if (appointmentId) {
       try {
-        await assessmentDispatchRepository.linkSubmission(appointmentId, createdEntry.id);
+        await assessmentDispatchRepository.linkSubmission(appointmentId, formId, createdEntry.id);
       } catch (linkErr) {
         console.warn('[Submit Internal Assessment] Failed to link submission to dispatch:', linkErr);
       }

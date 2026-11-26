@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, type FieldError, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   CheckCircle,
@@ -59,7 +59,9 @@ export function DynamicFormRenderer({
     trigger,
     formState: { errors },
   } = useForm<Record<string, unknown>>({
-    resolver: zodResolver(zodSchema as any) as any,
+    resolver: zodResolver(
+      zodSchema as unknown as Parameters<typeof zodResolver>[0]
+    ) as unknown as Resolver<Record<string, unknown>>,
     defaultValues: initialValues,
     mode: 'onTouched',
   });
@@ -72,7 +74,7 @@ export function DynamicFormRenderer({
   const handleNextStep = async () => {
     // Validate only fields in the current section
     const currentFieldIds = currentSection.fields.map((f) => f.id);
-    const isValid = await trigger(currentFieldIds as any);
+    const isValid = await trigger(currentFieldIds);
 
     if (isValid) {
       if (!completedSteps.includes(activeStep)) {
@@ -181,7 +183,7 @@ export function DynamicFormRenderer({
                   register={register}
                   setValue={setValue}
                   watch={watch}
-                  error={errors[field.id] as any}
+                  error={errors[field.id] as FieldError | undefined}
                   locale={locale}
                 />
               ))}

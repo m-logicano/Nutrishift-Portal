@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PREFILL_SOURCE_KEYS } from '@/config/assessments';
 
 export const AssessmentStatusSchema = z.enum([
   'Submitted',
@@ -14,6 +15,8 @@ export const AssessmentTypeSchema = z.enum([
   'intake',
   'weekly_checkin',
   'monthly_reassessment',
+  'food_recall',
+  'symptoms',
 ]);
 
 export type AssessmentType = z.infer<typeof AssessmentTypeSchema>;
@@ -108,6 +111,103 @@ export const ObesityActivitySectionSchema = z.object({
   targetWeightKg: z.number().optional(),
 });
 
+export const AssessmentPrefillVitalsSchema = z.object({
+  weightKg: z.number().nullable().optional(),
+  heightCm: z.number().nullable().optional(),
+  bmi: z.number().nullable().optional(),
+  age: z.number().int().nullable().optional(),
+  gender: z.enum(['Male', 'Female', 'Other']).nullable().optional(),
+  upperWaistCm: z.number().nullable().optional(),
+  lowerWaistCm: z.number().nullable().optional(),
+  midWaistCm: z.number().nullable().optional(),
+  bpSystolic: z.number().int().nullable().optional(),
+  bpDiastolic: z.number().int().nullable().optional(),
+  pulse: z.number().int().nullable().optional(),
+  respiratoryRate: z.number().int().nullable().optional(),
+  temperature: z.number().nullable().optional(),
+  rbs: z.number().nullable().optional(),
+});
+
+export type AssessmentPrefillVitals = z.infer<typeof AssessmentPrefillVitalsSchema>;
+
+export const UrlParamsMappingSchema = z.object({
+  codeKey: z.string().min(1).default('code'),
+  appointmentKey: z.string().min(1).default('appointment'),
+  phoneKey: z.string().min(1).default('phone'),
+  nameKey: z.string().min(1).default('name'),
+});
+export type UrlParamsMapping = z.infer<typeof UrlParamsMappingSchema>;
+
+export const PrefillSourceKeySchema = z.enum(PREFILL_SOURCE_KEYS);
+export type PrefillSourceKey = z.infer<typeof PrefillSourceKeySchema>;
+
+export const FormPrefillBindingSchema = z.object({
+  source: PrefillSourceKeySchema,
+  urlParamKey: z.string().min(1).optional(),
+  fieldId: z.string().min(1).optional(),
+});
+export type FormPrefillBinding = z.infer<typeof FormPrefillBindingSchema>;
+
+export const InternalFormFieldTypeSchema = z.enum([
+  'text',
+  'number',
+  'textarea',
+  'select',
+  'radio',
+  'checkbox',
+  'date',
+  'scale',
+]);
+export type InternalFormFieldType = z.infer<typeof InternalFormFieldTypeSchema>;
+
+export const InternalFormFieldOptionSchema = z.object({
+  labelAr: z.string().min(1),
+  labelEn: z.string().min(1),
+  value: z.string().min(1),
+  score: z.number().optional(),
+});
+export type InternalFormFieldOption = z.infer<typeof InternalFormFieldOptionSchema>;
+
+export const InternalFormFieldSchema = z.object({
+  id: z.string().min(1).max(64),
+  labelAr: z.string().min(1).max(255),
+  labelEn: z.string().min(1).max(255),
+  originalQuestionAr: z.string().max(500).optional(),
+  originalQuestionEn: z.string().max(500).optional(),
+  descriptionAr: z.string().optional(),
+  descriptionEn: z.string().optional(),
+  type: InternalFormFieldTypeSchema,
+  required: z.boolean().optional().default(false),
+  options: z.array(InternalFormFieldOptionSchema).optional(),
+  min: z.number().optional(),
+  max: z.number().optional(),
+  placeholderAr: z.string().optional(),
+  placeholderEn: z.string().optional(),
+  erpnextParameter: z.string().optional(),
+  prefillSource: PrefillSourceKeySchema.optional(),
+  urlParamKey: z.string().min(1).optional(),
+  icon: z.string().optional(),
+});
+export type InternalFormField = z.infer<typeof InternalFormFieldSchema>;
+
+export const InternalFormSectionSchema = z.object({
+  id: z.string().min(1),
+  titleAr: z.string().min(1),
+  titleEn: z.string().min(1),
+  descriptionAr: z.string().optional(),
+  descriptionEn: z.string().optional(),
+  fields: z.array(InternalFormFieldSchema).min(1),
+});
+export type InternalFormSection = z.infer<typeof InternalFormSectionSchema>;
+
+export const InternalFormSchemaDefinitionSchema = z
+  .object({
+    sections: z.array(InternalFormSectionSchema).optional().default([]),
+    prefillBindings: z.array(FormPrefillBindingSchema).optional(),
+  })
+  .passthrough();
+export type InternalFormSchemaDefinition = z.infer<typeof InternalFormSchemaDefinitionSchema>;
+
 export const AssessmentDispatchPayloadSchema = z.object({
   appointmentId: z.string(),
   patientId: z.string(),
@@ -118,8 +218,13 @@ export const AssessmentDispatchPayloadSchema = z.object({
   branchId: z.string().nullable().optional(),
   customerId: z.string(),
   formId: z.string().default('evu5SnvQzaus'),
+  baseFormUrl: z.string().optional(),
+  urlParamsMapping: UrlParamsMappingSchema.partial().optional(),
+  formSchema: InternalFormSchemaDefinitionSchema.nullable().optional(),
+  vitals: AssessmentPrefillVitalsSchema.nullable().optional(),
   targetChannels: z.array(z.enum(['whatsapp', 'sms', 'email'])).default(['whatsapp', 'email']),
   attemptKey: z.string().optional(),
+  dispatchMode: z.enum(['sync', 'outbox']).optional(),
 });
 
 export type AssessmentDispatchPayload = z.infer<typeof AssessmentDispatchPayloadSchema>;
@@ -251,6 +356,7 @@ export const PatientAssessmentLedgerEntrySchema = z.object({
   status: AssessmentStatusSchema,
   modality: AssessmentModalitySchema,
   assessmentType: AssessmentTypeSchema,
+  recallScope: z.enum(['24-h', '72-h', '1-week', 'custom']).nullable().optional(),
   identityTier: z.string().min(1),
   conflictReason: z.string().nullable(),
   warnings: z.array(z.string()),
@@ -299,7 +405,7 @@ export class AssessmentConflictError extends Error {
 export const FormKindSchema = z.enum(['external', 'internal']);
 export type FormKind = z.infer<typeof FormKindSchema>;
 
-export const FormPlatformSchema = z.enum(['fillout', 'tally', 'internal']);
+export const FormPlatformSchema = z.enum(['fillout', 'tally', 'google_forms', 'internal']);
 export type FormPlatform = z.infer<typeof FormPlatformSchema>;
 
 export const AssignmentSourceSchema = z.enum([
@@ -309,66 +415,6 @@ export const AssignmentSourceSchema = z.enum([
   'seed_backfill',
 ]);
 export type AssignmentSource = z.infer<typeof AssignmentSourceSchema>;
-
-export const UrlParamsMappingSchema = z.object({
-  codeKey: z.string().min(1).default('code'),
-  appointmentKey: z.string().min(1).default('appointment'),
-  phoneKey: z.string().min(1).default('phone'),
-  nameKey: z.string().min(1).default('name'),
-});
-export type UrlParamsMapping = z.infer<typeof UrlParamsMappingSchema>;
-
-export const InternalFormFieldTypeSchema = z.enum([
-  'text',
-  'number',
-  'textarea',
-  'select',
-  'radio',
-  'checkbox',
-  'date',
-  'scale',
-]);
-export type InternalFormFieldType = z.infer<typeof InternalFormFieldTypeSchema>;
-
-export const InternalFormFieldOptionSchema = z.object({
-  labelAr: z.string().min(1),
-  labelEn: z.string().min(1),
-  value: z.string().min(1),
-  score: z.number().optional(),
-});
-export type InternalFormFieldOption = z.infer<typeof InternalFormFieldOptionSchema>;
-
-export const InternalFormFieldSchema = z.object({
-  id: z.string().min(1).max(64),
-  labelAr: z.string().min(1).max(255),
-  labelEn: z.string().min(1).max(255),
-  descriptionAr: z.string().optional(),
-  descriptionEn: z.string().optional(),
-  type: InternalFormFieldTypeSchema,
-  required: z.boolean().default(false),
-  options: z.array(InternalFormFieldOptionSchema).optional(),
-  min: z.number().optional(),
-  max: z.number().optional(),
-  placeholderAr: z.string().optional(),
-  placeholderEn: z.string().optional(),
-  erpnextParameter: z.string().optional(),
-});
-export type InternalFormField = z.infer<typeof InternalFormFieldSchema>;
-
-export const InternalFormSectionSchema = z.object({
-  id: z.string().min(1),
-  titleAr: z.string().min(1),
-  titleEn: z.string().min(1),
-  descriptionAr: z.string().optional(),
-  descriptionEn: z.string().optional(),
-  fields: z.array(InternalFormFieldSchema).min(1),
-});
-export type InternalFormSection = z.infer<typeof InternalFormSectionSchema>;
-
-export const InternalFormSchemaDefinitionSchema = z.object({
-  sections: z.array(InternalFormSectionSchema).min(1),
-});
-export type InternalFormSchemaDefinition = z.infer<typeof InternalFormSchemaDefinitionSchema>;
 
 export const AssessmentFormDefinitionSchema = z.object({
   formId: z.string().min(2).max(64),
@@ -509,6 +555,8 @@ export const AppointmentFormInstanceCardSchema = z.object({
   submissionStatus: AssessmentStatusSchema.nullable().optional(),
   submittedAt: z.string().nullable().optional(),
   completenessScore: z.number().nullable().optional(),
+  isManualConfirmed: z.boolean().optional(),
+  sortOrder: z.number().int().optional(),
 });
 export type AppointmentFormInstanceCard = z.infer<typeof AppointmentFormInstanceCardSchema>;
 
@@ -527,6 +575,8 @@ export const AppointmentAssessmentsModalPayloadSchema = z.object({
       titleAr: z.string(),
       titleEn: z.string(),
       platform: FormPlatformSchema,
+      sortOrder: z.number().int().optional(),
+      isActive: z.boolean().optional(),
     })
   ),
 });
@@ -549,5 +599,63 @@ export interface DispatchFormForAppointmentInput {
   channel?: DispatchChannel;
   forceResend?: boolean;
 }
+
+// ============================================================================
+// n8n AI-Analysis & Per-Section Doctor Notes Contracts
+// ============================================================================
+
+export const AiMatchedFieldInsightSchema = z.object({
+  fieldId: z.string().min(1),
+  originalQuestion: z.string().optional(),
+  valueSummary: z.string().optional(),
+  findingAr: z.string().optional(),
+  findingEn: z.string().optional(),
+  severity: z.enum(['info', 'advisory', 'important', 'critical']).default('advisory'),
+});
+export type AiMatchedFieldInsight = z.infer<typeof AiMatchedFieldInsightSchema>;
+
+export const AiClinicalPointSchema = z.object({
+  textAr: z.string().min(1),
+  textEn: z.string().optional(),
+  fieldIds: z.array(z.string().min(1)).default([]),
+});
+export type AiClinicalPoint = z.infer<typeof AiClinicalPointSchema>;
+
+export const SectionAiAnalysisEntrySchema = z.object({
+  sectionId: z.string().min(1),
+  summaryAr: z.string().optional(),
+  summaryEn: z.string().optional(),
+  riskLevel: z.enum(['low', 'moderate', 'high', 'critical']).optional(),
+  pros: z.array(AiClinicalPointSchema).default([]),
+  cons: z.array(AiClinicalPointSchema).default([]),
+  suggestedActions: z.array(AiClinicalPointSchema).default([]),
+  highlights: z.array(z.string()).default([]),
+  recommendations: z.array(z.string()).default([]),
+  matchedFields: z.array(AiMatchedFieldInsightSchema).default([]),
+  analyzedAt: z.string().optional(),
+  model: z.string().optional(),
+});
+export type SectionAiAnalysisEntry = z.infer<typeof SectionAiAnalysisEntrySchema>;
+
+export const DoctorSectionNoteEntrySchema = z.object({
+  note: z.string(),
+  updatedBy: z.string().nullable().optional(),
+  updatedAt: z.string(),
+});
+export type DoctorSectionNoteEntry = z.infer<typeof DoctorSectionNoteEntrySchema>;
+
+export const AssessmentAiMetaSchema = z.object({
+  googleDocId: z.string().optional(),
+  googleDocUrl: z.string().url().optional(),
+  googleDriveJsonId: z.string().optional(),
+  googleDriveJsonUrl: z.string().url().optional(),
+  workflowId: z.string().optional(),
+  executionId: z.string().optional(),
+  overallSummaryAr: z.string().optional(),
+  overallSummaryEn: z.string().optional(),
+  clinicalRiskTier: z.string().optional(),
+  analyzedAt: z.string().optional(),
+});
+export type AssessmentAiMeta = z.infer<typeof AssessmentAiMetaSchema>;
 
 
