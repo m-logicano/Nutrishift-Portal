@@ -28,11 +28,15 @@ import {
   UserCheck,
   Stethoscope,
   GitFork,
-  Share2,
+  ArrowUpRight,
+  Inbox,
+  TrendingUp,
   Video,
+  FlaskConical,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
+import { getInvestigationsCopy } from '@/copy/investigations';
 import { cn } from '@/lib/utils';
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 
@@ -186,6 +190,23 @@ export function AdminSidebar({
           icon: Activity,
           color: 'text-rose-600',
         },
+        {
+          id: 'investigations-hub',
+          href: '/admin/investigations',
+          label: getInvestigationsCopy(isEn ? 'en' : 'ar').nav.sidebarLabel,
+          icon: FlaskConical,
+          color: 'text-[#1C3B2B]',
+          subItems: [
+            {
+              href: '/admin/investigations',
+              label: getInvestigationsCopy(isEn ? 'en' : 'ar').nav.queueTitle,
+            },
+            {
+              href: '/admin/investigations/catalog',
+              label: getInvestigationsCopy(isEn ? 'en' : 'ar').nav.catalogTitle,
+            },
+          ],
+        },
       ],
     },
     {
@@ -233,18 +254,29 @@ export function AdminSidebar({
       accentColor: 'bg-indigo-500',
       items: [
         {
-          id: 'referral-hub',
           href: '/admin/referrals/outbound',
-          label: t.adminShell.nav.referrals,
-          icon: Share2,
+          label: t.adminShell.nav.referralsOutbound,
+          icon: ArrowUpRight,
           color: 'text-indigo-600',
           badge: t.adminShell.badges.newBadge,
-          subItems: [
-            { href: '/admin/referrals/outbound', label: t.adminShell.nav.referralsOutbound },
-            { href: '/admin/referrals/inbound', label: t.adminShell.nav.referralsInbound },
-            { href: '/admin/referrals/directory', label: t.adminShell.nav.referralsDirectory },
-            { href: '/admin/referrals/analytics', label: t.adminShell.nav.referralsAnalytics },
-          ],
+        },
+        {
+          href: '/admin/referrals/inbound',
+          label: t.adminShell.nav.referralsInbound,
+          icon: Inbox,
+          color: 'text-blue-600',
+        },
+        {
+          href: '/admin/referrals/directory',
+          label: t.adminShell.nav.referralsDirectory,
+          icon: Building2,
+          color: 'text-teal-600',
+        },
+        {
+          href: '/admin/referrals/analytics',
+          label: t.adminShell.nav.referralsAnalytics,
+          icon: TrendingUp,
+          color: 'text-purple-600',
         },
       ],
     },
@@ -253,6 +285,16 @@ export function AdminSidebar({
       title: t.adminShell.groups.financial,
       accentColor: 'bg-emerald-600',
       items: [
+        {
+          href: '/admin/subscriptions',
+          label: t.adminShell.nav.subscriptions,
+          icon: ShieldCheck,
+          color: 'text-teal-600',
+          subItems: [
+            { href: '/admin/subscriptions/pending', label: t.adminShell.nav.subscriptionsPending },
+            { href: '/admin/subscriptions/active', label: t.adminShell.nav.subscriptionsActive },
+          ],
+        },
         {
           href: '/admin/financial/invoices',
           label: t.adminShell.nav.invoices,
@@ -346,6 +388,7 @@ export function AdminSidebar({
                 badge: t.adminShell.badges.adminBadge,
                 subItems: [
                   { href: '/admin/settings/general', label: t.adminShell.nav.settingsGeneral },
+                  { href: '/admin/settings/branches', label: t.adminShell.nav.settingsBranches },
                   { href: '/admin/settings/queue-display', label: t.adminShell.nav.settingsQueueDisplay },
                   { href: '/admin/settings/booking-policies', label: t.adminShell.nav.settingsBookingPolicies },
                   { href: '/admin/settings/currencies', label: t.adminShell.nav.settingsCurrencies },
@@ -417,6 +460,7 @@ export function AdminSidebar({
             title={`${t.adminShell.drawer.brandName} - ${t.adminShell.drawer.consoleTagline}`}
           >
             <div className="relative w-11 h-11 rounded-2xl overflow-hidden border border-emerald-200 shadow-sm bg-white flex items-center justify-center p-1 group-hover:border-emerald-500 transition-colors shrink-0">
+              {/* eslint-disable-next-line @next/next/no-img-element -- Static logo with client-side onError fallback */}
               <img
                 src="/logo_Nutri-General_smooth_lines.jpg"
                 alt="NutriShift"
@@ -446,6 +490,7 @@ export function AdminSidebar({
               className="relative w-11 h-11 rounded-2xl overflow-hidden border border-emerald-200 shadow-sm bg-white flex items-center justify-center p-1 hover:border-emerald-500 transition-colors"
               title={`${t.adminShell.drawer.brandName} - ${t.adminShell.drawer.adminConsoleBadge}`}
             >
+              {/* eslint-disable-next-line @next/next/no-img-element -- Static logo with client-side onError fallback */}
               <img
                 src="/logo_Nutri-General_smooth_lines.jpg"
                 alt="NutriShift"
@@ -490,26 +535,34 @@ export function AdminSidebar({
       )}
 
       {/* 2. Middle Navigation Section with Grouped Cards */}
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+      <nav className="flex-1 overflow-y-auto px-2.5 py-2.5 space-y-3">
         {navGroups.map((group) => (
-          <div key={group.id} className="space-y-1.5">
+          <div key={group.id} className="space-y-1">
             {!isCollapsed ? (
-              <div className="flex items-center gap-2 px-2.5 pt-1.5 pb-2">
-                <span className={`w-1.5 h-1.5 rounded-full ${group.accentColor}`} />
-                <h3 className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+              <div className="flex items-center gap-2 px-2.5 py-1.5 my-1 rounded-lg bg-gradient-to-r from-slate-100/95 via-emerald-50/40 to-slate-50/90 border border-slate-200/80 shadow-2xs backdrop-blur-xs border-s-[3px] border-s-emerald-600/70">
+                <span className={`w-2 h-2 rounded-full ${group.accentColor} shrink-0 ring-2 ring-white/90 shadow-2xs`} />
+                <span
+                  className="text-[14px] font-black tracking-tight text-slate-800 truncate"
+                  style={{ fontFamily: "'Cairo', sans-serif" }}
+                >
                   {group.title}
-                </h3>
+                </span>
               </div>
             ) : (
               <div className="w-8 mx-auto border-t border-slate-200/60 my-2" />
             )}
 
-            <div className="space-y-1.5">
+            <div className="space-y-0.5">
               {group.items.map((item) => {
                 const isActive =
                   pathname === item.href ||
                   (item.href !== '/admin/dashboard' && pathname.startsWith(item.href + '/')) ||
                   (item.href === '/admin/settings/general' && pathname === '/admin/settings') ||
+                  (item.href === '/admin/referrals/outbound' &&
+                    pathname.startsWith('/admin/referrals/') &&
+                    !['/admin/referrals/inbound', '/admin/referrals/directory', '/admin/referrals/analytics'].some((p) =>
+                      pathname.startsWith(p)
+                    )) ||
                   Boolean(item.subItems?.some((sub) => pathname === sub.href || pathname.startsWith(sub.href + '/')));
                 const IconComponent = item.icon;
 
@@ -520,7 +573,7 @@ export function AdminSidebar({
                       title={isCollapsed ? item.label : undefined}
                       aria-label={item.label}
                       className={cn(
-                        'flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all group relative',
+                        'flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all group relative',
                         isActive
                           ? cn(
                               'text-emerald-950 font-bold shadow-2xs',
@@ -533,7 +586,7 @@ export function AdminSidebar({
                       )}
                     >
                       <div
-                        className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                        className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 transition-colors ${
                           isActive
                             ? 'bg-emerald-600 text-white shadow-xs'
                             : 'bg-slate-100/90 group-hover:bg-emerald-50 group-hover:text-emerald-700 text-slate-500'

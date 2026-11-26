@@ -8,11 +8,15 @@ import {
   buildStructuredExtractionPrompt,
 } from './extraction-prompt.builder';
 import type {
+  DynamicSchemaExtractionInput,
+  DynamicSchemaExtractionResult,
   ExtractedFieldEnvelope,
   ExtractionErrorCode,
   ExtractionErrorDetail,
   ExtractionFailureCategory,
   IStructuredExtractor,
+  MediaAttachmentInput,
+  ResolvedAIProfile,
   StructuredExtractionInput,
   StructuredExtractionOutput,
   StructuredExtractionResult,
@@ -27,6 +31,7 @@ export interface StructuredExtractorDeps {
     config: {
       responseMimeType: string;
       responseJsonSchema: unknown;
+      temperature?: number;
       abortSignal: AbortSignal;
     };
   }) => Promise<{ text?: string }>;
@@ -200,39 +205,59 @@ function validateExtractedPayload<TSchema extends z.ZodType<Record<string, unkno
   };
 }
 
-function validateInputMedia<TSchema extends z.ZodType<Record<string, unknown>>>(
-  input: StructuredExtractionInput<TSchema>
-): ExtractionErrorDetail | null {
-  if (input.fileBuffer.length === 0) {
-    return buildErrorDetail('domain', 'UNREADABLE_DOCUMENT', 'Uploaded document buffer is empty.', false);
+function validateMediaList(attachments: readonly MediaAttachmentInput[]): ExtractionErrorDetail | null {
+  if (attachments.length === 0) {
+    return buildErrorDetail('domain', 'UNREADABLE_DOCUMENT', 'No attachments provided.', false);
   }
   const allowed = DIAGNOSTICS_CONFIG.upload.allowedMimeTypes as readonly string[];
-  if (!allowed.includes(input.mimeType)) {
-    return buildErrorDetail(
-      'domain',
-      'UNREADABLE_DOCUMENT',
-      `Unsupported document MIME type: ${input.mimeType}`,
-      false
-    );
+  for (const attachment of attachments) {
+    if (attachment.fileBuffer.length === 0) {
+      return buildErrorDetail('domain', 'UNREADABLE_DOCUMENT', 'Uploaded document buffer is empty.', false);
+    }
+    if (!allowed.includes(attachment.mimeType)) {
+      return buildErrorDetail(
+        'domain',
+        'UNREADABLE_DOCUMENT',
+        `Unsupported document MIME type: ${attachment.mimeType}`,
+        false
+      );
+    }
   }
   return null;
 }
 
-async function runSingleAttempt(
-  prompt: string,
-  mediaPart: ReturnType<typeof createPartFromBase64>,
-  jsonSchema: unknown,
-  generateContent: NonNullable<StructuredExtractorDeps['generateContent']>
-): Promise<{ text?: string }> {
+function resolveEffectiveProfile(profile?: ResolvedAIProfile): ResolvedAIProfile {
+  if (profile) return profile;
+  return {
+    profileKey: 'service_reports_default',
+    provider: 'google_gemini',
+    modelName: DIAGNOSTICS_CONFIG.ai.extractionModel,
+    temperature: 0.1,
+    timeoutMs: DIAGNOSTICS_CONFIG.ai.timeoutMs,
+    maxTransientRetries: DIAGNOSTICS_CONFIG.ai.maxTransientRetries,
+  };
+}
+
+async function runAttemptWithProfile(params: {
+  readonly prompt: string;
+  readonly attachments: readonly MediaAttachmentInput[];
+  readonly jsonSchema: unknown;
+  readonly profile: ResolvedAIProfile;
+  readonly generateContent: NonNullable<StructuredExtractorDeps['generateContent']>;
+}): Promise<{ text?: string }> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), DIAGNOSTICS_CONFIG.ai.timeoutMs);
+  const timer = setTimeout(() => controller.abort(), params.profile.timeoutMs);
+  const mediaParts = params.attachments.map((att) =>
+    createPartFromBase64(att.fileBuffer.toString('base64'), att.mimeType)
+  );
   try {
-    return await generateContent({
-      model: DIAGNOSTICS_CONFIG.ai.extractionModel,
-      contents: [prompt, mediaPart],
+    return await params.generateContent({
+      model: params.profile.modelName,
+      contents: [params.prompt, ...mediaParts],
       config: {
         responseMimeType: 'application/json',
-        responseJsonSchema: jsonSchema,
+        responseJsonSchema: params.jsonSchema,
+        temperature: params.profile.temperature,
         abortSignal: controller.signal,
       },
     });
@@ -246,18 +271,95 @@ async function runWithBoundedRetries<TSchema extends z.ZodType<Record<string, un
   generateContent: NonNullable<StructuredExtractorDeps['generateContent']>,
   sleep: NonNullable<StructuredExtractorDeps['sleep']>
 ): Promise<StructuredExtractionResult<z.infer<TSchema>>> {
+  const profile = resolveEffectiveProfile(input.profile);
   const prompt = buildStructuredExtractionPrompt(input.fieldDescriptors, input.supplementaryHint);
   const jsonSchema = z.toJSONSchema(buildExtractionEnvelopeSchema(input.responseSchema));
-  const mediaPart = createPartFromBase64(input.fileBuffer.toString('base64'), input.mimeType);
+  const attachments: readonly MediaAttachmentInput[] = [
+    { fileBuffer: input.fileBuffer, mimeType: input.mimeType },
+  ];
   const startedAt = Date.now();
-  const maxAttempts = 1 + DIAGNOSTICS_CONFIG.ai.maxTransientRetries;
+  const maxAttempts = 1 + profile.maxTransientRetries;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
-      const response = await runSingleAttempt(prompt, mediaPart, jsonSchema, generateContent);
-      return validateExtractedPayload(
+      const response = await runAttemptWithProfile({
+        prompt,
+        attachments,
+        jsonSchema,
+        profile,
+        generateContent,
+      });
+      const validated = validateExtractedPayload(
         response.text,
         input.responseSchema,
+        Date.now() - startedAt,
+        input.traceContext
+      );
+      return validated.ok ? { ...validated, rawModel: profile.modelName } : validated;
+    } catch (error) {
+      if (attempt < maxAttempts && isTransientError(error)) {
+        await sleep(DIAGNOSTICS_CONFIG.ai.retryBackoffMs[attempt - 1] ?? 4_000);
+        continue;
+      }
+      const detail = classifyFailure(error);
+      captureInfraOrUnexpectedError(error, detail, input.traceContext);
+      return { ok: false, error: detail };
+    }
+  }
+
+  return {
+    ok: false,
+    error: buildErrorDetail('infrastructure', 'UPSTREAM_TIMEOUT', 'Extraction retry budget exhausted.', true),
+  };
+}
+
+function validateDynamicPayload<TSchema extends z.ZodType<Record<string, unknown>>>(
+  rawText: string | undefined,
+  responseSchema: TSchema,
+  modelName: string,
+  latencyMs: number,
+  traceContext: DynamicSchemaExtractionInput<TSchema>['traceContext']
+): DynamicSchemaExtractionResult<z.infer<TSchema>> {
+  const parsed = parseRawModelJson(rawText);
+  if (!parsed.ok) return { ok: false, error: parsed.error };
+
+  const validated = responseSchema.safeParse(parsed.data);
+  if (!validated.success) {
+    const detail = buildErrorDetail(
+      'unexpected',
+      'SCHEMA_VALIDATION_FAILED',
+      validated.error.message,
+      false
+    );
+    captureInfraOrUnexpectedError(validated.error, detail, traceContext);
+    return { ok: false, error: detail };
+  }
+
+  return { ok: true, data: validated.data, rawModel: modelName, latencyMs };
+}
+
+async function runDynamicWithBoundedRetries<TSchema extends z.ZodType<Record<string, unknown>>>(
+  input: DynamicSchemaExtractionInput<TSchema>,
+  generateContent: NonNullable<StructuredExtractorDeps['generateContent']>,
+  sleep: NonNullable<StructuredExtractorDeps['sleep']>
+): Promise<DynamicSchemaExtractionResult<z.infer<TSchema>>> {
+  const jsonSchema = z.toJSONSchema(input.responseSchema);
+  const startedAt = Date.now();
+  const maxAttempts = 1 + input.profile.maxTransientRetries;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      const response = await runAttemptWithProfile({
+        prompt: input.prompt,
+        attachments: input.attachments,
+        jsonSchema,
+        profile: input.profile,
+        generateContent,
+      });
+      return validateDynamicPayload(
+        response.text,
+        input.responseSchema,
+        input.profile.modelName,
         Date.now() - startedAt,
         input.traceContext
       );
@@ -287,12 +389,19 @@ export function createStructuredExtractor(deps?: StructuredExtractorDeps): IStru
     async extract<TSchema extends z.ZodType<Record<string, unknown>>>(
       input: StructuredExtractionInput<TSchema>
     ): Promise<StructuredExtractionResult<z.infer<TSchema>>> {
-      const mediaError = validateInputMedia(input);
-      if (mediaError) {
-        return { ok: false, error: mediaError };
-      }
+      const mediaError = validateMediaList([{ fileBuffer: input.fileBuffer, mimeType: input.mimeType }]);
+      if (mediaError) return { ok: false, error: mediaError };
       const generateContent = deps?.generateContent ?? createDefaultGenerateContent();
       return runWithBoundedRetries(input, generateContent, sleep);
+    },
+
+    async extractDynamic<TSchema extends z.ZodType<Record<string, unknown>>>(
+      input: DynamicSchemaExtractionInput<TSchema>
+    ): Promise<DynamicSchemaExtractionResult<z.infer<TSchema>>> {
+      const mediaError = validateMediaList(input.attachments);
+      if (mediaError) return { ok: false, error: mediaError };
+      const generateContent = deps?.generateContent ?? createDefaultGenerateContent();
+      return runDynamicWithBoundedRetries(input, generateContent, sleep);
     },
   };
 }

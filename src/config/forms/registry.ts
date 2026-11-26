@@ -1,6 +1,9 @@
 import { evu5SnvQzausConfig, type FormConfigDefinition } from './evu5SnvQzaus.config';
 import { adaptFilloutSubmission } from '@/modules/assessments/infrastructure/adapters/fillout.adapter';
 import { extractAssessmentVitals } from '@/modules/assessments/domain/vitals-extractor';
+import { FoodRecallSchemaAdapter } from '@/modules/assessments/infrastructure/adapters/food-recall-schema.adapter';
+import { GoogleFormsSchemaAdapter } from '@/modules/assessments/infrastructure/adapters/google-forms.adapter';
+import { SymptomsComplaintSchemaAdapter } from '@/modules/assessments/infrastructure/adapters/symptoms-complaint.adapter';
 
 export interface WebhookQuestion {
   id: string;
@@ -175,6 +178,9 @@ export class FormSchemaAdapterRegistry implements IFormSchemaAdapterRegistry {
     this.register(new FilloutEvu5SnvQzausAdapter());
     this.register(new GenericQaSchemaAdapter());
     this.register(new InternalFormSchemaAdapter());
+    this.register(new FoodRecallSchemaAdapter());
+    this.register(new GoogleFormsSchemaAdapter());
+    this.register(new SymptomsComplaintSchemaAdapter());
   }
 
   register(adapter: IFormSchemaAdapter): void {

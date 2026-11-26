@@ -28,6 +28,13 @@ export const PERMISSION_KEYS = [
   'clinical:service_reports:amend',
   'clinical:service_reports:sync',
   'clinical:inbody:read',
+  'clinical:investigations:read',
+  'clinical:investigations:order',
+  'clinical:investigations:ingest',
+  'clinical:investigations:verify',
+  'clinical:investigations:amend',
+  'clinical:investigations:catalog_manage',
+  'clinical:investigations:export',
 
   // Financial Domain
   'financial:invoices:read',
@@ -170,6 +177,55 @@ export const PERMISSION_DEFINITIONS: Record<PermissionKey, PermissionDefinition>
     resource: 'inbody',
     action: 'read',
     risk: 'standard',
+  },
+  'clinical:investigations:read': {
+    key: 'clinical:investigations:read',
+    domain: 'clinical',
+    resource: 'investigations',
+    action: 'read',
+    risk: 'standard',
+  },
+  'clinical:investigations:order': {
+    key: 'clinical:investigations:order',
+    domain: 'clinical',
+    resource: 'investigations',
+    action: 'order',
+    risk: 'operational',
+  },
+  'clinical:investigations:ingest': {
+    key: 'clinical:investigations:ingest',
+    domain: 'clinical',
+    resource: 'investigations',
+    action: 'ingest',
+    risk: 'operational',
+  },
+  'clinical:investigations:verify': {
+    key: 'clinical:investigations:verify',
+    domain: 'clinical',
+    resource: 'investigations',
+    action: 'verify',
+    risk: 'critical',
+  },
+  'clinical:investigations:amend': {
+    key: 'clinical:investigations:amend',
+    domain: 'clinical',
+    resource: 'investigations',
+    action: 'amend',
+    risk: 'critical',
+  },
+  'clinical:investigations:catalog_manage': {
+    key: 'clinical:investigations:catalog_manage',
+    domain: 'clinical',
+    resource: 'investigations',
+    action: 'catalog_manage',
+    risk: 'critical',
+  },
+  'clinical:investigations:export': {
+    key: 'clinical:investigations:export',
+    domain: 'clinical',
+    resource: 'investigations',
+    action: 'export',
+    risk: 'operational',
   },
 
   // Financial
@@ -325,6 +381,13 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     'clinical:service_reports:amend',
     'clinical:service_reports:sync',
     'clinical:inbody:read',
+    'clinical:investigations:read',
+    'clinical:investigations:order',
+    'clinical:investigations:ingest',
+    'clinical:investigations:verify',
+    'clinical:investigations:amend',
+    'clinical:investigations:catalog_manage',
+    'clinical:investigations:export',
     'financial:invoices:read',
     'financial:invoices:create',
     'financial:payments:collect',
@@ -354,6 +417,12 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     'clinical:service_reports:amend',
     'clinical:service_reports:sync',
     'clinical:inbody:read',
+    'clinical:investigations:read',
+    'clinical:investigations:order',
+    'clinical:investigations:ingest',
+    'clinical:investigations:verify',
+    'clinical:investigations:amend',
+    'clinical:investigations:export',
     'catalog:services:read',
   ],
   receptionist: [
@@ -366,6 +435,9 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     'clinical:medical_records:read',
     'clinical:service_reports:create',
     'clinical:inbody:read',
+    'clinical:investigations:read',
+    'clinical:investigations:ingest',
+    'clinical:investigations:export',
     'financial:invoices:read',
     'financial:invoices:create',
     'financial:payments:collect',
@@ -382,6 +454,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     'clinical:service_reports:extract',
     'clinical:service_reports:sync',
     'clinical:inbody:read',
+    'clinical:investigations:read',
+    'clinical:investigations:ingest',
   ],
   accountant: [
     'financial:invoices:read',
@@ -395,6 +469,28 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     'catalog:services:read',
   ],
 };
+
+/**
+ * Canonical role identifier for the immutable Super Admin role.
+ * Matches Spec 023 ("All permissions (*) — cannot be revoked").
+ */
+export const SUPER_ADMIN_ROLE_ID = 'admin' as const;
+
+/**
+ * Storage and locking configuration for RBAC role policies and overrides.
+ */
+export const RBAC_STORAGE_CONFIG = {
+  erpnextPoliciesNote: 'nutrishift_role_policies',
+  erpnextOverridesNote: 'nutrishift_staff_overrides',
+  redisPoliciesKey: 'auth:role_policies',
+  redisOverridesKey: 'auth:staff_overrides',
+  redisVersionKey: 'auth:permissions:version',
+  redisBootstrapLockKey: 'auth:role_policies:bootstrap_lock',
+  redisTtlSeconds: 86_400, // 24 hours
+  bootstrapLockTtlSeconds: 15, // Bounded NX lock against concurrent cold-start Note creation
+  noteOrderBy: 'modified desc',
+  noteLimit: 1,
+} as const;
 
 /**
  * Immutable actions that cannot be performed while in impersonation mode.

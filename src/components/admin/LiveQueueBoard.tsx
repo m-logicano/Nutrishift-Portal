@@ -22,6 +22,7 @@ import {
   Rows3,
   Ticket,
   Tv,
+  Activity,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -31,7 +32,7 @@ import { getClinicToday } from '@/lib/timezone';
 import { formatTime12h } from '@/lib/formatters/time';
 import { updateAppointmentStatusAction, getAppointmentsListAction } from '@/actions/admin';
 import type { TodayAppointmentItem } from '@/modules/admin/appointment-desk';
-import type { PractitionerConfig, ClinicDefaults } from '@/modules/admin/clinic-settings';
+import type { PractitionerConfig, ClinicDefaults } from '@/modules/admin/clinic-settings.types';
 import type { WorkingWindow } from '@/modules/appointments/domain/appointment.types';
 import { mapShiftStatusToOperationalStatus } from '@/modules/appointments/domain/queue-telemetry-contracts';
 import { QUEUE_CONFIG } from '@/config/queue';
@@ -40,6 +41,8 @@ import { PatientQuickCardModal } from './PatientQuickCardModal';
 import { DoctorDailyStatusHeader } from './DoctorDailyStatusHeader';
 import { DoctorDutyTelemetryCard } from './queue/DoctorDutyTelemetryCard';
 import { tvDisplayCopy } from '@/copy/tv-display';
+import type { InvestigationClinicalAlertEvent } from '@/modules/investigations/domain/result.types';
+import { INVESTIGATIONS_CONFIG } from '@/config/investigations';
 import { calculateShiftProgress, calculatePunctualityScore } from '@/modules/appointments/domain/doctor-duty-calculator';
 import {
   computeDoctorShiftTelemetry,
@@ -93,6 +96,7 @@ interface Props {
   practitionerSchedules?: Record<string, { schedStart: string | null; schedEnd: string | null }>;
   practitionerScheduleWindows?: Record<string, WorkingWindow[]>;
   scheduleErrors?: Record<string, string>;
+  criticalInvestigationAlerts?: readonly InvestigationClinicalAlertEvent[];
 }
 
 // ─── Main Live Queue Board Component ──────────────────────────────────────────
@@ -105,6 +109,7 @@ export function LiveQueueBoard({
   practitionerSchedules,
   practitionerScheduleWindows,
   scheduleErrors,
+  criticalInvestigationAlerts = [],
 }: Props) {
   const [appointments, setAppointments] = useState<TodayAppointmentItem[]>(() =>
     initialAppointments.filter((a) => a.modality !== 'Telehealth')
@@ -693,18 +698,38 @@ export function LiveQueueBoard({
     <div className="space-y-6">
       {/* ── 1. Doctor's Shift Status Header Cockpit (لوحة متابعة دوام الطبيب والطابور - Above Header) ── */}
       <div className="space-y-2.5">
-        <div className="flex items-center justify-between text-xs px-1">
-          <span className="font-extrabold text-slate-700 flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-teal-500 animate-pulse" />
-            <span>لوحة متابعة دوام الطبيب والطابور</span>
-          </span>
-          <button
-            type="button"
-            onClick={() => setUseDesignBCard((prev) => !prev)}
-            className="text-xs font-semibold text-teal-800 hover:text-teal-950 bg-teal-50 hover:bg-teal-100 px-3 py-1 rounded-lg border border-teal-200 transition-colors cursor-pointer"
-          >
-            {useDesignBCard ? '✦ العرض الكلاسيكي' : '✦ عرض لوحة متابعة دوام الطبيب والطابور'}
-          </button>
+        <div className="relative overflow-hidden rounded-2xl border border-teal-200/80 bg-gradient-to-l from-teal-50/70 via-white to-emerald-50/50 px-4 py-3 shadow-xs">
+          <div className="absolute -left-8 -top-8 h-24 w-24 rounded-full bg-teal-500/10 blur-2xl pointer-events-none" />
+          <div className="relative flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-teal-600 via-emerald-600 to-slate-800 text-white flex items-center justify-center shadow-2xs shrink-0 ring-3 ring-teal-50">
+                <Activity className="w-4 h-4 sm:w-5 sm:h-5" />
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight">
+                  لوحة متابعة دوام الطبيب والطابور
+                </h2>
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-[11px] font-bold">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <span>مباشر</span>
+                </span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setUseDesignBCard((prev) => !prev)}
+              className={cn(
+                'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer shadow-xs border',
+                useDesignBCard
+                  ? 'bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white border-teal-700/20'
+                  : 'bg-white hover:bg-teal-50 text-teal-800 border-teal-300'
+              )}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>{useDesignBCard ? 'العرض الكلاسيكي' : 'عرض لوحة متابعة دوام الطبيب والطابور'}</span>
+            </button>
+          </div>
         </div>
 
         {useDesignBCard ? (
@@ -741,6 +766,29 @@ export function LiveQueueBoard({
           >
             <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
             <span>{QUEUE_CONFIG.labels.missingExamStartTimeNotice}</span>
+          </div>
+        )}
+
+        {criticalInvestigationAlerts.length > 0 && (
+          <div
+            role="alert"
+            className="rounded-xl border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-900 flex flex-wrap items-center justify-between gap-2"
+          >
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+              <span>
+                تنبيهات فحوصات حرجة تحتاج مراجعة ({criticalInvestigationAlerts.length}):{' '}
+                {criticalInvestigationAlerts
+                  .map((a) => `${a.patientId} (${a.flaggedAnalyteNames.join(', ') || a.domain})`)
+                  .join(' • ')}
+              </span>
+            </div>
+            <Link
+              href={INVESTIGATIONS_CONFIG.routes.queue}
+              className="underline font-bold text-red-950"
+            >
+              مراجعة النتائج
+            </Link>
           </div>
         )}
       </div>

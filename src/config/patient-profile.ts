@@ -1,0 +1,120 @@
+export const PATIENT_PROFILE_SECTIONS = [
+  'data',
+  'appointments',
+  'documents',
+  'assessments',
+  'vitals',
+  'inbody',
+  'investigations',
+  'invoices',
+  'audit',
+] as const;
+
+export type PatientProfileSectionKey = (typeof PATIENT_PROFILE_SECTIONS)[number];
+
+export const PATIENT_DATA_SUB_SECTIONS = [
+  'identity',
+  'medical',
+  'food_recall',
+  'symptoms',
+] as const;
+
+export type PatientDataSubSectionKey = (typeof PATIENT_DATA_SUB_SECTIONS)[number];
+
+/**
+ * Centralized Configuration for the Admin Full Patient Profile (Spec 077/078).
+ * Adheres strictly to Constitution Principle II (No Hardcoded Values).
+ */
+export const PATIENT_PROFILE_CONFIG = {
+  clipboardFeedbackMs: 2_500,
+  defaultSection: 'data' as PatientProfileSectionKey,
+  defaultDataSubSection: 'identity' as PatientDataSubSectionKey,
+  events: {
+    refreshRequested: 'nutrishift:patient-profile:refresh',
+    syncStateChanged: 'nutrishift:patient-profile:sync-state',
+  } as const,
+  dossierHeaderTones: {
+    emerald: {
+      headerBg: 'bg-emerald-50/90 hover:bg-emerald-100/70 border-emerald-200/80',
+      iconWrap: 'bg-white border-emerald-200 text-[#1C3B2B]',
+      titleColor: 'text-emerald-950',
+      subtitleColor: 'text-emerald-800/80',
+      chevronColor: 'text-emerald-700',
+    },
+    teal: {
+      headerBg: 'bg-teal-50/90 hover:bg-teal-100/70 border-teal-200/80',
+      iconWrap: 'bg-white border-teal-200 text-teal-800',
+      titleColor: 'text-teal-950',
+      subtitleColor: 'text-teal-800/80',
+      chevronColor: 'text-teal-700',
+    },
+    amber: {
+      headerBg: 'bg-amber-50/90 hover:bg-amber-100/70 border-amber-200/80',
+      iconWrap: 'bg-white border-amber-200 text-amber-800',
+      titleColor: 'text-amber-950',
+      subtitleColor: 'text-amber-800/80',
+      chevronColor: 'text-amber-700',
+    },
+    rose: {
+      headerBg: 'bg-rose-50/90 hover:bg-rose-100/70 border-rose-200/80',
+      iconWrap: 'bg-white border-rose-200 text-rose-700',
+      titleColor: 'text-rose-950',
+      subtitleColor: 'text-rose-800/80',
+      chevronColor: 'text-rose-700',
+    },
+  } as const,
+  auditLogLimit: 30,
+  minTelDigits: 6,
+  missingTimeSortSentinel: '23:59:59' as const,
+  defaultBadgeStyle: 'bg-slate-100 text-slate-700 border-slate-200' as const,
+  ageBounds: {
+    minYears: 0,
+    maxYears: 130,
+  },
+  subscription: {
+    expiringSoonThresholdDays: 7,
+    freeTierKey: 'free' as const,
+  },
+  appointmentStatusBuckets: {
+    completed: ['Closed'] as const,
+    upcoming: ['Scheduled', 'Open', 'Checked In', 'Rescheduled', 'In Examination'] as const,
+    cancelledOrNoShow: ['Cancelled', 'No-Show'] as const,
+  },
+  routes: {
+    patientsDirectory: '/admin/patients',
+    bookAppointment: '/admin/appointments',
+    uploadDocument: '/admin/documents',
+    profile: (patientId: string): string =>
+      `/admin/patients/${encodeURIComponent(patientId.trim())}`,
+  },
+  api: {
+    sectionsBundle: (patientId: string): string =>
+      `/api/admin/patients/${encodeURIComponent(patientId)}/sections`,
+  },
+  appointmentStatusStyles: {
+    Scheduled: 'bg-sky-50 text-sky-800 border-sky-200',
+    Open: 'bg-sky-50 text-sky-800 border-sky-200',
+    'Checked In': 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    'In Examination': 'bg-teal-50 text-teal-800 border-teal-200',
+    Closed: 'bg-slate-100 text-slate-700 border-slate-200',
+    Cancelled: 'bg-rose-50 text-rose-700 border-rose-200',
+    'No-Show': 'bg-amber-50 text-amber-800 border-amber-200',
+    Rescheduled: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+  } as const,
+  assessmentStatusStyles: {
+    Submitted: 'bg-sky-50 text-sky-700 border-sky-200',
+    In_Review: 'bg-amber-50 text-amber-800 border-amber-200',
+    Approved: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    Archived: 'bg-slate-100 text-slate-600 border-slate-200',
+    Conflict: 'bg-rose-50 text-rose-700 border-rose-200',
+  } as const,
+  invoiceStatusStyles: {
+    Paid: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    Unpaid: 'bg-amber-50 text-amber-800 border-amber-200',
+    Overdue: 'bg-rose-50 text-rose-800 border-rose-200',
+    PartlyPaid: 'bg-sky-50 text-sky-800 border-sky-200',
+    'Partly Paid': 'bg-sky-50 text-sky-800 border-sky-200',
+    Return: 'bg-purple-50 text-purple-800 border-purple-200',
+    Cancelled: 'bg-slate-100 text-slate-600 border-slate-200',
+  } as const,
+} as const;

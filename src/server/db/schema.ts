@@ -516,7 +516,7 @@ CREATE TABLE IF NOT EXISTS service_reports (
   entitlement_id VARCHAR(64) NULL,
   appointment_id VARCHAR(64) NULL,
   document_id VARCHAR(64) NULL,
-  capture_method ENUM('app_ai_ocr', 'hardware_lcd_derived', 'manual_full') NULL,
+  capture_method ENUM('app_ai_ocr', 'hardware_lcd_derived', 'manual_full', 'device_file_import') NULL,
   status ENUM(
     'registered',
     'awaiting_document',
@@ -562,7 +562,13 @@ export const PatientInBodyAssessmentEntitySchema = z.object({
   whr: z.number().nullable().optional(),
   inbody_score: z.number().int().nullable().optional(),
   tbw_liters: z.number().nullable().optional(),
-  capture_method: z.enum(['app_ai_ocr', 'hardware_lcd_derived', 'manual_full']),
+  capture_method: z.enum(['app_ai_ocr', 'hardware_lcd_derived', 'manual_full', 'device_file_import']),
+  device_model: z.string().max(32).default('H30'),
+  external_scan_id: z.string().max(128).nullable().optional(),
+  extended_metrics_json: z.record(z.string(), z.unknown()).nullable().optional(),
+  is_pinned: z.number().int().min(0).max(1).default(0),
+  pinned_at: z.string().nullable().optional(),
+  pinned_by: z.string().max(128).nullable().optional(),
   verified_by: z.string().max(128),
   created_at: z.string(),
   updated_at: z.string(),
@@ -588,11 +594,18 @@ CREATE TABLE IF NOT EXISTS patient_inbody_assessments (
   whr DECIMAL(4,2) NULL,
   inbody_score INT NULL,
   tbw_liters DECIMAL(5,2) NULL,
-  capture_method ENUM('app_ai_ocr', 'hardware_lcd_derived', 'manual_full') NOT NULL,
+  capture_method ENUM('app_ai_ocr', 'hardware_lcd_derived', 'manual_full', 'device_file_import') NOT NULL,
+  device_model VARCHAR(32) NOT NULL DEFAULT 'H30',
+  external_scan_id VARCHAR(128) NULL UNIQUE,
+  extended_metrics_json JSON NULL,
+  is_pinned TINYINT(1) NOT NULL DEFAULT 0,
+  pinned_at DATETIME NULL,
+  pinned_by VARCHAR(128) NULL,
   verified_by VARCHAR(128) NOT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  INDEX idx_inbody_patient_date (patient_id, assessed_at DESC)
+  INDEX idx_inbody_patient_date (patient_id, assessed_at DESC),
+  INDEX idx_inbody_patient_pinned (patient_id, is_pinned)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 `;
 
@@ -652,6 +665,83 @@ CREATE TABLE IF NOT EXISTS erpnext_webhook_dedup (
   INDEX idx_dedup_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 `;
+
+// ============================================================================
+// Tables 16-28: Clinical Labs & Investigations Platform (Feature 093 / Mig 047)
+// ============================================================================
+export const InvestigationOrderEntitySchema = z.object({
+  id: z.string().uuid(),
+  tenant_id: z.string().max(64),
+  order_number: z.string().max(32),
+  patient_id: z.string().max(64),
+  practitioner_id: z.string().max(64),
+  appointment_id: z.string().max(64).nullable().optional(),
+  panel_id: z.string().max(36).nullable().optional(),
+  urgency: z.enum(['routine', 'urgent', 'stat']),
+  clinical_notes: z.string().nullable().optional(),
+  prep_summary_en: z.string().nullable().optional(),
+  prep_summary_ar: z.string().nullable().optional(),
+  status: z.enum([
+    'ordered',
+    'awaiting_document',
+    'document_uploaded',
+    'in_review',
+    'completed',
+    'cancelled',
+  ]),
+  version: z.number().int().positive(),
+  created_by: z.string().max(128),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+export type InvestigationOrderEntity = z.infer<typeof InvestigationOrderEntitySchema>;
+
+export const InvestigationResultEntitySchema = z.object({
+  id: z.string().uuid(),
+  tenant_id: z.string().max(64),
+  order_id: z.string().uuid().nullable().optional(),
+  patient_id: z.string().max(64),
+  domain: z.enum(['laboratory', 'imaging', 'other']),
+  entry_origin: z.enum(['clinic_order', 'ad_hoc_external']),
+  status: z.enum([
+    'awaiting_document',
+    'preliminary',
+    'extraction_failed',
+    'final',
+    'amended',
+    'cancelled',
+  ]),
+  version: z.number().int().positive(),
+  ai_profile_key: z.string().max(64).nullable().optional(),
+  performing_center: z.string().max(160).nullable().optional(),
+  report_date: z.string().nullable().optional(),
+  abnormal_count: z.number().int().nonnegative(),
+  critical_count: z.number().int().nonnegative(),
+  ambiguous_count: z.number().int().nonnegative(),
+  unit_mismatch_count: z.number().int().nonnegative(),
+  created_by: z.string().max(128),
+  verified_by: z.string().max(128).nullable().optional(),
+  verified_at: z.string().nullable().optional(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+export type InvestigationResultEntity = z.infer<typeof InvestigationResultEntitySchema>;
+
+export const AIExtractionProfileEntitySchema = z.object({
+  id: z.string().uuid(),
+  tenant_id: z.string().max(64),
+  profile_key: z.string().max(64),
+  provider: z.enum(['google_gemini']),
+  model_name: z.string().max(96),
+  temperature: z.number().min(0).max(1),
+  timeout_ms: z.number().int().min(5_000).max(120_000),
+  max_transient_retries: z.number().int().min(0).max(5),
+  is_default: z.boolean(),
+  is_active: z.boolean(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+export type AIExtractionProfileEntity = z.infer<typeof AIExtractionProfileEntitySchema>;
 
 // ============================================================================
 // Retention Policy Constants & Archival Strategy

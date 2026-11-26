@@ -30,7 +30,7 @@ export function ShiftMetricsCockpit({ metrics, practitionerName }: Props) {
           </div>
           <div>
             <h3 className="text-xs font-bold text-slate-800">
-              شريط قيادة دوام الطبيب (Doctor's Shift Cockpit)
+              شريط قيادة دوام الطبيب (Doctor&apos;s Shift Cockpit)
             </h3>
             {practitionerName && (
               <p className="text-[11px] text-slate-500 font-medium">

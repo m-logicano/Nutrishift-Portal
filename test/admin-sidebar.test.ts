@@ -22,6 +22,13 @@ describe('AdminSidebar Component', () => {
     expect(sidebarCode).toContain('/admin/notifications/sent');
     expect(sidebarCode).toContain('t.adminShell.groups.communications');
     expect(DICTIONARIES.ar.adminShell.groups.communications).toBe('مركز التواصل');
+    expect(sidebarCode).toContain("id: 'referrals-center'");
+    expect(sidebarCode).toContain('/admin/referrals/outbound');
+    expect(sidebarCode).toContain('/admin/referrals/inbound');
+    expect(sidebarCode).toContain('/admin/referrals/directory');
+    expect(sidebarCode).toContain('/admin/referrals/analytics');
+    expect(sidebarCode).not.toContain("id: 'referral-hub'");
+    expect(DICTIONARIES.ar.adminShell.groups.referrals).toBe('مركز الإحالات الطبية والتوجيه');
     expect(sidebarCode).toContain('/admin/financial/invoices');
     expect(sidebarCode).toContain('/admin/financial/payments');
     expect(sidebarCode).toContain('/admin/financial/refunds');
@@ -39,6 +46,15 @@ describe('AdminSidebar Component', () => {
     expect(sidebarCode).toContain('/admin/settings');
   });
 
+  it('renders category headers with highlighted pill styling and compact navigation rhythm', () => {
+    const sidebarCode = fs.readFileSync(path.resolve(__dirname, '../src/components/admin/AdminSidebar.tsx'), 'utf-8');
+    expect(sidebarCode).toContain('text-[14px] font-black tracking-tight text-slate-800 truncate');
+    expect(sidebarCode).toContain("fontFamily: \"'Cairo', sans-serif\"");
+    expect(sidebarCode).toContain('bg-gradient-to-r from-slate-100/95 via-emerald-50/40 to-slate-50/90');
+    expect(sidebarCode).toContain('border-s-[3px] border-s-emerald-600/70');
+    expect(sidebarCode).not.toContain('<h3 className="text-[11px]');
+  });
+
   it('supports collapsed state and toggle persistence', () => {
     const sidebarCode = fs.readFileSync(path.resolve(__dirname, '../src/components/admin/AdminSidebar.tsx'), 'utf-8');
     expect(sidebarCode).toContain('isCollapsed');
@@ -51,6 +67,11 @@ describe('AdminSidebar Component', () => {
     expect(drawerCode).toContain('t.adminShell.groups.communications');
     expect(drawerCode).toContain('t.adminShell.nav.notifications');
     expect(drawerCode).toContain('t.adminShell.nav.communications');
+    expect(drawerCode).toContain('t.adminShell.groups.referrals');
+    expect(drawerCode).toContain('/admin/referrals/outbound');
+    expect(drawerCode).toContain('/admin/referrals/inbound');
+    expect(drawerCode).toContain('/admin/referrals/directory');
+    expect(drawerCode).toContain('/admin/referrals/analytics');
     expect(drawerCode).toContain('/admin/financial/invoices');
     expect(drawerCode).toContain('/admin/financial/payments');
     expect(drawerCode).toContain('/admin/financial/refunds');

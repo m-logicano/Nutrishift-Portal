@@ -28,6 +28,9 @@ import {
   Stethoscope,
   Package2,
   Video,
+  ArrowUpRight,
+  Inbox,
+  TrendingUp,
 } from 'lucide-react';
 import { NavLink } from './NavLink';
 import { Badge } from '@/components/ui/badge';
@@ -81,6 +84,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
             <div className="flex items-center justify-between border-b border-slate-200 pb-4">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-xl overflow-hidden border border-emerald-200 shadow-xs bg-emerald-50/50 flex items-center justify-center p-0.5 shrink-0">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- Static logo with client-side onError fallback */}
                   <img
                     src="/logo_Nutri-General_smooth_lines.jpg"
                     alt="NutriShift"
@@ -321,11 +325,38 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                 </div>
               </div>
 
+              {/* Medical Referrals & Routing Mobile */}
+              <div className="flex flex-col gap-1 pt-2 border-t border-slate-100">
+                <div className="text-[11px] font-bold text-slate-400 px-2 uppercase tracking-wider">
+                  {t.adminShell.groups.referrals}
+                </div>
+                <NavLink href="/admin/referrals/outbound" onClick={() => setOpen(false)}>
+                  <ArrowUpRight className="w-4 h-4 text-indigo-600" />
+                  <span>{t.adminShell.nav.referralsOutbound}</span>
+                </NavLink>
+                <NavLink href="/admin/referrals/inbound" onClick={() => setOpen(false)}>
+                  <Inbox className="w-4 h-4 text-blue-600" />
+                  <span>{t.adminShell.nav.referralsInbound}</span>
+                </NavLink>
+                <NavLink href="/admin/referrals/directory" onClick={() => setOpen(false)}>
+                  <Building2 className="w-4 h-4 text-teal-600" />
+                  <span>{t.adminShell.nav.referralsDirectory}</span>
+                </NavLink>
+                <NavLink href="/admin/referrals/analytics" onClick={() => setOpen(false)}>
+                  <TrendingUp className="w-4 h-4 text-purple-600" />
+                  <span>{t.adminShell.nav.referralsAnalytics}</span>
+                </NavLink>
+              </div>
+
               {/* Revenue & Treasury Direct items Mobile */}
               <div className="flex flex-col gap-1 pt-2 border-t border-slate-100">
                 <div className="text-[11px] font-bold text-slate-400 px-2 uppercase tracking-wider">
                   {t.adminShell.groups.financial}
                 </div>
+                <NavLink href="/admin/subscriptions/pending" onClick={() => setOpen(false)}>
+                  <ShieldCheck className="w-4 h-4 text-teal-600" />
+                  <span>{t.adminShell.nav.subscriptions}</span>
+                </NavLink>
                 <NavLink href="/admin/financial/invoices" onClick={() => setOpen(false)}>
                   <Receipt className="w-4 h-4 text-purple-600" />
                   <span>{t.adminShell.nav.invoices}</span>
@@ -378,8 +409,14 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
 
               {staffRole === 'admin' && (
                 <div className="flex flex-col gap-1 pt-2 border-t border-slate-100">
-                  <div className="text-[11px] font-bold text-slate-400 px-2 uppercase tracking-wider">
-                    {t.adminShell.groups.systemConfig}
+                  <div className="flex items-center gap-2 px-2.5 py-1.5 my-1 rounded-lg bg-gradient-to-r from-slate-100/95 via-emerald-50/40 to-slate-50/90 border border-slate-200/80 shadow-2xs backdrop-blur-xs border-s-[3px] border-s-emerald-600/70 w-full">
+                    <span className="w-2 h-2 rounded-full bg-slate-400 shrink-0 ring-2 ring-white/90 shadow-2xs" />
+                    <span
+                      className="text-[14px] font-black tracking-tight text-slate-800 truncate"
+                      style={{ fontFamily: "'Cairo', sans-serif" }}
+                    >
+                      {t.adminShell.groups.systemConfig}
+                    </span>
                   </div>
 
                   {/* 1. Facility & Ops */}

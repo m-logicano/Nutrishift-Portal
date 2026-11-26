@@ -1,6 +1,9 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { z } from 'zod';
-import { buildStructuredExtractionPrompt } from './extraction-prompt.builder';
+import {
+  buildMultiPanelDiagnosticPrompt,
+  buildStructuredExtractionPrompt,
+} from './extraction-prompt.builder';
 import { createStructuredExtractor } from './structured-extractor';
 import type { ExtractableFieldDescriptor } from './structured-extractor.types';
 
@@ -191,5 +194,64 @@ describe('buildStructuredExtractionPrompt & structuredExtractor', () => {
       expect(result.error.code).toBe('SCHEMA_VALIDATION_FAILED');
     }
     expect(sentryMocks.captureException).toHaveBeenCalledTimes(1);
+  });
+
+  it('extracts multi-attachment payloads via extractDynamic using custom ResolvedAIProfile', async () => {
+    const dynamicSchema = z.object({
+      overallReadability: z.enum(['readable', 'partial', 'unreadable']),
+      items: z.array(z.object({ testName: z.string(), value: z.string() })),
+    });
+    const prompt = buildMultiPanelDiagnosticPrompt({
+      domain: 'laboratory',
+      orderedTestHints: [
+        {
+          testNameEn: 'Fasting Blood Glucose',
+          testNameAr: 'سكر صائم',
+          expectedAnalytes: [{ analyteName: 'Glucose', canonicalUnit: 'mg/dL' }],
+        },
+      ],
+    });
+    const generateContent = vi.fn().mockResolvedValue({
+      text: JSON.stringify({
+        overallReadability: 'readable',
+        items: [{ testName: 'Glucose', value: '95' }],
+      }),
+    });
+
+    const extractor = createStructuredExtractor({ generateContent, sleep: vi.fn() });
+    const result = await extractor.extractDynamic({
+      attachments: [
+        { fileBuffer: Buffer.from('page-1'), mimeType: 'image/png' },
+        { fileBuffer: Buffer.from('page-2'), mimeType: 'application/pdf' },
+      ],
+      prompt,
+      responseSchema: dynamicSchema,
+      profile: {
+        profileKey: 'investigations_multipage_v2',
+        provider: 'google_gemini',
+        modelName: 'gemini-custom-test-model',
+        temperature: 0.05,
+        timeoutMs: 30_000,
+        maxTransientRetries: 1,
+      },
+      traceContext: {
+        module: 'investigations',
+        entityId: 'res-001',
+        templateOrPanelId: 'panel-glucose',
+      },
+    });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.rawModel).toBe('gemini-custom-test-model');
+      expect(result.data.overallReadability).toBe('readable');
+      expect(result.data.items).toHaveLength(1);
+    }
+    expect(generateContent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        model: 'gemini-custom-test-model',
+        contents: expect.arrayContaining([prompt]),
+      })
+    );
   });
 });

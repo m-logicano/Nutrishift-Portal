@@ -77,12 +77,27 @@ export type StructuredExtractionResult<TFields extends Record<string, unknown>> 
       error: ExtractionErrorDetail;
     };
 
+export interface ResolvedAIProfile {
+  readonly profileKey: string;
+  readonly provider: 'google_gemini';
+  readonly modelName: string;
+  readonly temperature: number;
+  readonly timeoutMs: number;
+  readonly maxTransientRetries: number;
+}
+
+export interface MediaAttachmentInput {
+  readonly fileBuffer: Buffer;
+  readonly mimeType: string;
+}
+
 export interface StructuredExtractionInput<TSchema extends z.ZodType<Record<string, unknown>>> {
   readonly fileBuffer: Buffer;
   readonly mimeType: string;
   readonly fieldDescriptors: readonly ExtractableFieldDescriptor[];
   readonly responseSchema: TSchema;
   readonly supplementaryHint?: string;
+  readonly profile?: ResolvedAIProfile;
   readonly traceContext: {
     readonly module: 'service-reports' | 'investigations';
     readonly entityId: string;
@@ -90,8 +105,36 @@ export interface StructuredExtractionInput<TSchema extends z.ZodType<Record<stri
   };
 }
 
+export interface DynamicSchemaExtractionInput<TSchema extends z.ZodType<Record<string, unknown>>> {
+  readonly attachments: readonly MediaAttachmentInput[];
+  readonly prompt: string;
+  readonly responseSchema: TSchema;
+  readonly profile: ResolvedAIProfile;
+  readonly traceContext: {
+    readonly module: 'service-reports' | 'investigations';
+    readonly entityId: string;
+    readonly templateOrPanelId: string;
+  };
+}
+
+export type DynamicSchemaExtractionResult<TOutput> =
+  | {
+      ok: true;
+      data: TOutput;
+      rawModel: string;
+      latencyMs: number;
+    }
+  | {
+      ok: false;
+      error: ExtractionErrorDetail;
+    };
+
 export interface IStructuredExtractor {
   extract<TSchema extends z.ZodType<Record<string, unknown>>>(
     input: StructuredExtractionInput<TSchema>
   ): Promise<StructuredExtractionResult<z.infer<TSchema>>>;
+
+  extractDynamic<TSchema extends z.ZodType<Record<string, unknown>>>(
+    input: DynamicSchemaExtractionInput<TSchema>
+  ): Promise<DynamicSchemaExtractionResult<z.infer<TSchema>>>;
 }

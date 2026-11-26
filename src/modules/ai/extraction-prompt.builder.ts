@@ -73,3 +73,58 @@ export function buildExtractionEnvelopeSchema(
 
   return z.object(wrappedShape);
 }
+
+export interface DiagnosticPromptTestHint {
+  readonly testNameEn: string;
+  readonly testNameAr: string;
+  readonly expectedAnalytes: readonly {
+    readonly analyteName: string;
+    readonly canonicalUnit: string | null;
+  }[];
+}
+
+/**
+ * Builds a schema-driven multimodal extraction prompt for external multi-page
+ * laboratory, imaging, and diagnostic investigation reports.
+ */
+export function buildMultiPanelDiagnosticPrompt(params: {
+  readonly domain: 'laboratory' | 'imaging' | 'other';
+  readonly orderedTestHints: readonly DiagnosticPromptTestHint[];
+  readonly supplementaryHint?: string;
+}): string {
+  const lines = [
+    'You are a strict clinical diagnostic OCR and structured extraction engine.',
+    'Analyze ALL attached pages/images belonging to this patient diagnostic report.',
+    'Extract ONLY explicitly printed values, units, reference intervals, and clinician impressions.',
+    'Never invent numbers or extrapolate missing analytes. Preserve original units verbatim (e.g., mg/dL, mmol/L, %).',
+    'Set overallReadability to "unreadable" if pages are too blurry, cut off, or non-diagnostic.',
+  ];
+
+  if (params.domain === 'laboratory') {
+    lines.push(
+      'For laboratory reports: populate extractedObservations with each individual measured analyte.',
+      'Do NOT emit decorative section headers without numeric/qualitative results as measurements.',
+      'Keep true sub-parameters (e.g., CBC Hb, WBC, PLT) linked via rawTestGroupName.'
+    );
+  } else {
+    lines.push(
+      'For imaging or diagnostic procedure reports: populate imagingReport with modality, bodyRegion, radiologistName, findings, and conclusion.'
+    );
+  }
+
+  if (params.orderedTestHints.length > 0) {
+    lines.push('', 'Ordered Tests Context (prioritize extracting these if present):');
+    for (const hint of params.orderedTestHints) {
+      const analyteSummary = hint.expectedAnalytes
+        .map((a) => (a.canonicalUnit ? `${a.analyteName} [${a.canonicalUnit}]` : a.analyteName))
+        .join(', ');
+      lines.push(`- ${hint.testNameEn} (${hint.testNameAr})${analyteSummary ? `: ${analyteSummary}` : ''}`);
+    }
+  }
+
+  if (params.supplementaryHint && params.supplementaryHint.trim().length > 0) {
+    lines.push('', 'Additional Context:', params.supplementaryHint.trim());
+  }
+
+  return lines.join('\n');
+}

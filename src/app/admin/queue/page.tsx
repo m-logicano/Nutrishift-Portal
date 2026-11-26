@@ -6,13 +6,16 @@ import { LiveQueueBoard } from '@/components/admin/LiveQueueBoard';
 import { getPractitionerDayScheduleSnapshot } from '@/modules/appointments/infrastructure/schedule.repo';
 import type { WorkingWindow } from '@/modules/appointments/domain/appointment.types';
 import { getClinicToday, getClinicNowMinutes } from '@/lib/timezone';
+import { getRequiredDefaultTenantId } from '@/config/communications';
+import { investigationAlertSinkRegistry } from '@/modules/investigations/infrastructure/alert-sink-registry';
 
 export default async function LiveQueuePage() {
   const staff = await requireStaff('admin', 'receptionist', 'dietitian');
 
-  const [defaults, appointments] = await Promise.all([
+  const [defaults, appointments, criticalInvestigationAlerts] = await Promise.all([
     getClinicDefaults(),
     getTodayAppointments(undefined, { modality: 'In-Clinic' }),
+    investigationAlertSinkRegistry.listTenantCriticalAlerts(getRequiredDefaultTenantId()),
   ]);
 
   const activePractitioners = (defaults.activePractitioners ?? []).filter(
@@ -77,6 +80,7 @@ export default async function LiveQueuePage() {
         practitionerSchedules={practitionerSchedules}
         practitionerScheduleWindows={practitionerScheduleWindows}
         scheduleErrors={scheduleErrors}
+        criticalInvestigationAlerts={criticalInvestigationAlerts}
       />
     </Suspense>
   );
