@@ -21,6 +21,9 @@ export interface InBodyAssessmentSyncPayload {
   tbwLiters: number | null;
   documentId: string | null;
   captureMethod: InBodyCaptureMethod;
+  deviceModel?: string;
+  externalScanId?: string | null;
+  extendedMetricsJson?: Record<string, unknown> | null;
   verifiedBy: string;
 }
 

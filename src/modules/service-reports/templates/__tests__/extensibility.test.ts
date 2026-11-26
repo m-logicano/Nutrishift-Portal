@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { z } from 'zod';
 import { describe, expect, it, vi } from 'vitest';
 import { DocumentExtractionReview } from '@/components/diagnostics/DocumentExtractionReview';
-import { diagnosticsCopyEn } from '@/copy/diagnostics.en';
 import {
   buildExtractionEnvelopeSchema,
   buildStructuredExtractionPrompt,
@@ -16,9 +15,11 @@ import type { ServiceReportRecord } from '@/modules/service-reports/domain/servi
 import type { ISyncAdapter } from '@/modules/service-reports/domain/sync-adapter.port';
 import { syncAdapterRegistry } from '@/modules/service-reports/infrastructure/sync-adapter-registry';
 import {
+  ensureServiceReportTemplatesRegistered,
   validateRegisteredTemplatesAgainstAdapters,
   validateTemplateInvariants,
 } from '../register-templates';
+import { DIAGNOSTICS_CONFIG } from '@/config/diagnostics';
 import { serviceReportTemplateRegistry } from '../template-registry';
 
 const RMR_FORMULA_KEY = 'ext_test_rmr_rq';
@@ -195,7 +196,6 @@ describe('Open/Closed Extensibility Proof: Second Template + Formula + Adapter (
         fields: RMR_TEST_TEMPLATE.fields,
         documentProxyUrl: null,
         locale: 'en',
-        copy: diagnosticsCopyEn,
         onVerifyAndSync: vi.fn(),
         onAmend: vi.fn(),
         onRetrySyncTarget: vi.fn(),
@@ -255,5 +255,15 @@ describe('Open/Closed Extensibility Proof: Second Template + Formula + Adapter (
       }),
       expect.objectContaining({ patientId: 'PAT-EXT-1' })
     );
+  });
+
+  it('validates INBODY_H40_BASIC_TEMPLATE against registered sync adapters and formula invariants', () => {
+    ensureServiceReportTemplatesRegistered();
+    const h40Template = serviceReportTemplateRegistry.getByTemplateId(
+      DIAGNOSTICS_CONFIG.inbody.h40.templateId
+    );
+    expect(h40Template).toBeDefined();
+    expect(h40Template.serviceCode).toBe('SRV-INBODY-H40');
+    expect(() => validateTemplateInvariants(h40Template, syncAdapterRegistry)).not.toThrow();
   });
 });

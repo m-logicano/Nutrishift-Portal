@@ -18,6 +18,14 @@ export type FormulaId = BuiltInFormulaId | (string & {});
 
 export type FormulaCalculatorFn = (inputs: Readonly<Record<string, number>>) => number | null;
 
+export type DiagnosticMetricCategoryKey =
+  | 'basic_measurements'
+  | 'muscles_data'
+  | 'fats_data'
+  | 'metabolism_score'
+  | 'segmental_symmetry'
+  | 'notes_metadata';
+
 export interface ServiceReportFieldDef {
   readonly key: string;
   readonly labelAr: string;
@@ -31,6 +39,8 @@ export interface ServiceReportFieldDef {
   readonly min?: number;
   readonly max?: number;
   readonly enumOptions?: readonly string[];
+  readonly category?: DiagnosticMetricCategoryKey;
+  readonly isBasicParam?: boolean;
 }
 
 export interface ServiceReportTemplate {

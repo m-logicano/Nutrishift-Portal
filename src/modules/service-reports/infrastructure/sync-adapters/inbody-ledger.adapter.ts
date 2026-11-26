@@ -54,6 +54,24 @@ export class InBodyLedgerSyncAdapter implements ISyncAdapter {
         ? formatMariaDbDateTime(rawAssessedAt)
         : formatMariaDbDateTime(new Date());
 
+    const rawDeviceModel = mappedPayload.deviceModel;
+    const deviceModel =
+      typeof rawDeviceModel === 'string' && rawDeviceModel.trim().length > 0
+        ? rawDeviceModel.trim()
+        : 'H30';
+
+    const rawExternalScanId = mappedPayload.externalScanId;
+    const externalScanId =
+      typeof rawExternalScanId === 'string' && rawExternalScanId.trim().length > 0
+        ? rawExternalScanId.trim()
+        : null;
+
+    const rawExtendedMetrics = mappedPayload.extendedMetricsJson;
+    const extendedMetricsJson =
+      rawExtendedMetrics && typeof rawExtendedMetrics === 'object' && !Array.isArray(rawExtendedMetrics)
+        ? (rawExtendedMetrics as Record<string, unknown>)
+        : null;
+
     const persisted = await this.repo.upsertByServiceReportId({
       id: randomUUID(),
       patientId: context.patientId,
@@ -73,6 +91,9 @@ export class InBodyLedgerSyncAdapter implements ISyncAdapter {
       inbodyScore: readNullableInt(mappedPayload, 'inbodyScore'),
       tbwLiters: readNullableNumber(mappedPayload, 'tbwLiters'),
       captureMethod: context.captureMethod,
+      deviceModel,
+      externalScanId,
+      extendedMetricsJson,
       verifiedBy: context.actor.email,
     });
 

@@ -66,6 +66,14 @@ export const DIAGNOSTICS_CONFIG = {
       tbwLiters: { min: 5, max: 120 },
       proteinKg: { min: 1, max: 40 },
       mineralsKg: { min: 0.5, max: 15 },
+      softLeanMassKg: { min: 5, max: 200 },
+      legMuscleLevel: { min: 1, max: 20 },
+    },
+    h40: {
+      serviceCode: 'SRV-INBODY-H40',
+      templateId: 'tpl-inbody-h40-basic',
+      nameEn: 'InBody H40 Comprehensive Assessment',
+      nameAr: 'تقييم مكونات الجسم الشامل (InBody H40)',
     },
   },
   pagination: {
@@ -82,18 +90,20 @@ export const DIAGNOSTICS_CONFIG = {
       `/admin/services/reports/${encodeURIComponent(reportId)}/review`,
     patientBase: (patientId: string): string =>
       `/admin/patients/${encodeURIComponent(patientId)}`,
+    patientAppointments: (patientId: string): string =>
+      `/admin/patients/${encodeURIComponent(patientId)}?section=appointments`,
     patientDocuments: (patientId: string): string =>
-      `/admin/patients/${encodeURIComponent(patientId)}/documents`,
+      `/admin/patients/${encodeURIComponent(patientId)}?section=documents`,
     patientVitals: (patientId: string): string =>
-      `/admin/patients/${encodeURIComponent(patientId)}/vitals`,
+      `/admin/patients/${encodeURIComponent(patientId)}?section=vitals`,
     patientInvoices: (patientId: string): string =>
-      `/admin/patients/${encodeURIComponent(patientId)}/invoices`,
+      `/admin/patients/${encodeURIComponent(patientId)}?section=invoices`,
     patientAudit: (patientId: string): string =>
-      `/admin/patients/${encodeURIComponent(patientId)}/audit`,
+      `/admin/patients/${encodeURIComponent(patientId)}?section=audit`,
     patientAssessments: (patientId: string): string =>
-      `/admin/patients/${encodeURIComponent(patientId)}/assessments`,
+      `/admin/patients/${encodeURIComponent(patientId)}?section=assessments`,
     patientInBody: (patientId: string): string =>
-      `/admin/patients/${encodeURIComponent(patientId)}/inbody`,
+      `/admin/patients/${encodeURIComponent(patientId)}?section=inbody`,
     storageFileProxy: (fileId: string): string =>
       `/api/storage/files/${encodeURIComponent(fileId)}`,
   },

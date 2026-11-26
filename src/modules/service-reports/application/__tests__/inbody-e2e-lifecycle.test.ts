@@ -85,16 +85,76 @@ describe('SRV-INBODY-BASIC End-to-End State Machine Lifecycle (US1 -> US2)', () 
     upsertByServiceReportId: async (input: UpsertInBodyAssessmentInput) => {
       const existing = assessments.get(input.serviceReportId);
       const saved: PatientInBodyAssessmentRecord = {
-        ...input,
         id: existing?.id ?? input.id,
+        patientId: input.patientId,
+        serviceReportId: input.serviceReportId,
+        documentId: input.documentId,
+        assessedAt: input.assessedAt,
+        weightKg: input.weightKg,
+        heightCm: input.heightCm,
+        bmi: input.bmi,
+        smmKg: input.smmKg,
+        bfmKg: input.bfmKg,
+        ffmKg: input.ffmKg,
+        pbf: input.pbf,
+        visceralFatLevel: input.visceralFatLevel,
+        bmrKcal: input.bmrKcal,
+        whr: input.whr,
+        inbodyScore: input.inbodyScore,
+        tbwLiters: input.tbwLiters,
+        captureMethod: input.captureMethod,
+        deviceModel: input.deviceModel ?? 'H30',
+        externalScanId: input.externalScanId ?? null,
+        extendedMetricsJson: input.extendedMetricsJson ?? null,
+        isPinned: input.isPinned ?? false,
+        pinnedAt: input.pinnedAt ?? null,
+        pinnedBy: input.pinnedBy ?? null,
+        verifiedBy: input.verifiedBy,
         createdAt: existing?.createdAt ?? '2026-11-11 10:10:00',
         updatedAt: '2026-11-11 10:10:00',
       };
       assessments.set(input.serviceReportId, saved);
       return saved;
     },
+    findById: async (id) =>
+      Array.from(assessments.values()).find((a) => a.id === id) ?? null,
+    findByServiceReportId: async (sId) =>
+      assessments.get(sId) ?? null,
     listByPatientId: async (pid) =>
       Array.from(assessments.values()).filter((a) => a.patientId === pid),
+    checkExistingScanOwnership: async (scanIds) => {
+      const map: Record<string, { patientId: string; assessedAt: string }> = {};
+      for (const a of assessments.values()) {
+        if (a.externalScanId && scanIds.includes(a.externalScanId)) {
+          map[a.externalScanId] = { patientId: a.patientId, assessedAt: a.assessedAt };
+        }
+      }
+      return map;
+    },
+    batchUpsertAssessments: async (records) => {
+      const res: PatientInBodyAssessmentRecord[] = [];
+      for (const r of records) {
+        res.push(await inbodyRepo.upsertByServiceReportId(r));
+      }
+      return res;
+    },
+    setPinnedAssessment: async (_patientId, assessmentId, staffUser) => {
+      const existing = Array.from(assessments.values()).find((a) => a.id === assessmentId);
+      if (!existing) throw new Error('Not found');
+      const updated = { ...existing, isPinned: true, pinnedBy: staffUser, pinnedAt: '2026-11-21 10:00:00' };
+      assessments.set(existing.serviceReportId, updated);
+      return updated;
+    },
+    clearPinnedAssessment: async (patientId) => {
+      for (const [k, v] of assessments.entries()) {
+        if (v.patientId === patientId) {
+          assessments.set(k, { ...v, isPinned: false, pinnedBy: null, pinnedAt: null });
+        }
+      }
+    },
+    getPinnedAssessment: async (patientId) => {
+      return Array.from(assessments.values()).find((a) => a.patientId === patientId && a.isPinned) ?? null;
+    },
   };
 
   beforeEach(() => {

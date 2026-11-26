@@ -34,6 +34,7 @@ export const InBodyCaptureMethodSchema = z.enum([
   'app_ai_ocr',
   'hardware_lcd_derived',
   'manual_full',
+  'device_file_import',
 ]);
 export type InBodyCaptureMethod = z.infer<typeof InBodyCaptureMethodSchema>;
 
@@ -109,6 +110,12 @@ export interface PatientInBodyAssessmentRecord {
   readonly inbodyScore: number | null;
   readonly tbwLiters: number | null;
   readonly captureMethod: InBodyCaptureMethod;
+  readonly deviceModel: string;
+  readonly externalScanId: string | null;
+  readonly extendedMetricsJson: Record<string, unknown> | null;
+  readonly isPinned: boolean;
+  readonly pinnedAt: string | null;
+  readonly pinnedBy: string | null;
   readonly verifiedBy: string;
   readonly createdAt: string;
   readonly updatedAt: string;

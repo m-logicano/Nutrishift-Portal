@@ -4,6 +4,7 @@ import type { ServiceReportTemplate } from '../domain/service-report-template.ty
 import { ensureSyncAdaptersRegistered } from '../infrastructure/sync-adapters/register-adapters';
 import { syncAdapterRegistry } from '../infrastructure/sync-adapter-registry';
 import { INBODY_H30_BASIC_TEMPLATE } from './inbody-h30-basic.template';
+import { INBODY_H40_BASIC_TEMPLATE } from './inbody-h40-basic.template';
 import { serviceReportTemplateRegistry } from './template-registry';
 
 function validateTemplateFormulas(template: ServiceReportTemplate): void {
@@ -71,7 +72,9 @@ export function ensureServiceReportTemplatesRegistered(): void {
   registerBodyCompositionFormulas();
   ensureSyncAdaptersRegistered();
   validateTemplateInvariants(INBODY_H30_BASIC_TEMPLATE, syncAdapterRegistry);
+  validateTemplateInvariants(INBODY_H40_BASIC_TEMPLATE, syncAdapterRegistry);
   serviceReportTemplateRegistry.register(INBODY_H30_BASIC_TEMPLATE);
+  serviceReportTemplateRegistry.register(INBODY_H40_BASIC_TEMPLATE);
   validateRegisteredTemplatesAgainstAdapters(
     serviceReportTemplateRegistry.listAll(),
     syncAdapterRegistry
