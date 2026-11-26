@@ -9,6 +9,7 @@ import { assessmentFormCatalogRepository } from '../infrastructure/repositories/
 import { assessmentDispatchRepository } from '../infrastructure/repositories/assessment-dispatch.repo';
 import { assessmentLedgerRepository } from '../infrastructure/repositories/assessment-ledger.repo';
 import { erpnextAssessmentSyncProjector } from '../infrastructure/sync/erpnext-assessment-sync.projector';
+import { dispatchAiAnalysisWorkflow } from './dispatch-ai-analysis-workflow.service';
 import type {
   IAssessmentDispatchRepository,
   IAssessmentLedgerRepository,
@@ -18,7 +19,9 @@ import type {
   AssessmentModality,
   AssessmentStatus,
   AssessmentSyncState,
+  AssessmentType,
 } from '../domain/assessment.types';
+import type { FoodRecallScope } from '../domain/food-recall.types';
 
 export interface IngestAssessmentInput {
   submissionId: string;
@@ -147,12 +150,27 @@ export async function ingestAssessmentAction(
   }
 
   let dispatchId: string | null = null;
-  if (appointmentParam) {
+  let effectiveAppointmentId = appointmentParam;
+
+  if (effectiveAppointmentId) {
     try {
-      const dispatchRecord = await dispatchRepo.findByAppointmentAndForm(appointmentParam, formId);
+      const dispatchRecord = await dispatchRepo.findByAppointmentAndForm(effectiveAppointmentId, formId);
       dispatchId = dispatchRecord?.id ?? null;
     } catch (err) {
       console.warn('[Ingest Assessment] Dispatch lookup warning:', err);
+    }
+  } else if (resolvedPatientId && typeof dispatchRepo.findByPatientId === 'function') {
+    try {
+      const patientDispatches = await dispatchRepo.findByPatientId(resolvedPatientId);
+      const pendingDispatch = patientDispatches.find(
+        (d) => d.formId === formId && !d.submittedAssessmentId
+      );
+      if (pendingDispatch) {
+        effectiveAppointmentId = pendingDispatch.appointmentId;
+        dispatchId = pendingDispatch.id;
+      }
+    } catch (err) {
+      console.warn('[Ingest Assessment] Auto dispatch link warning:', err);
     }
   }
 
@@ -163,11 +181,21 @@ export async function ingestAssessmentAction(
     erpnext_vitals: { status: resolvedPatientId ? 'pending' : 'skipped_conflict' },
   };
 
+  const isFoodRecall =
+    Boolean(sections.foodRecallAnalysis) ||
+    urlParameters.assessment_type === 'food_recall' ||
+    formId.toLowerCase().includes('recall');
+
+  const resolvedAssessmentType: AssessmentType = isFoodRecall ? 'food_recall' : 'intake';
+  const resolvedRecallScope: FoodRecallScope | null = isFoodRecall
+    ? ((sections.foodRecallAnalysis as { recallMeta?: { recallScope?: FoodRecallScope } })?.recallMeta?.recallScope ?? '72-h')
+    : null;
+
   const createdEntry = await ledgerRepo.create({
     id: assessmentUuid,
     externalSubmissionId: submissionId,
     formId,
-    appointmentId: appointmentParam,
+    appointmentId: effectiveAppointmentId,
     dispatchId,
     patientId: resolvedPatientId,
     patientNameSubmitted: nameParam ?? null,
@@ -175,7 +203,8 @@ export async function ingestAssessmentAction(
     patientEmailSubmitted: emailParam,
     status,
     modality: resolveModalityFromParams(urlParameters),
-    assessmentType: 'intake',
+    assessmentType: resolvedAssessmentType,
+    recallScope: resolvedRecallScope,
     identityTier: identityRes.status,
     conflictReason: identityRes.conflictReason ?? null,
     warnings: identityRes.warnings ?? [],
@@ -199,9 +228,9 @@ export async function ingestAssessmentAction(
     submittedAt: formatMariaDbDateTime(submittedAt),
   });
 
-  if (appointmentParam) {
+  if (effectiveAppointmentId) {
     try {
-      await dispatchRepo.linkSubmission(appointmentParam, createdEntry.id);
+      await dispatchRepo.linkSubmission(effectiveAppointmentId, formId, createdEntry.id);
     } catch (linkErr) {
       console.warn('[Ingest Assessment] Failed to link dispatch submission:', linkErr);
     }
@@ -211,6 +240,25 @@ export async function ingestAssessmentAction(
   await ledgerRepo.updateSyncStatus(createdEntry.id, syncStatus, {
     erpnextAssessmentName: syncStatus.erpnext_assessment.remoteId ?? null,
     erpnextVitalsName: syncStatus.erpnext_vitals.remoteId ?? null,
+  });
+
+  // Fire-and-forget async n8n AI-Analysis trigger; never fails assessment ingestion
+  void dispatchAiAnalysisWorkflow({
+    assessmentId: createdEntry.id,
+    externalSubmissionId: createdEntry.externalSubmissionId,
+    formId: createdEntry.formId,
+    assessmentType: createdEntry.assessmentType,
+    patientId: createdEntry.patientId,
+    patientName: createdEntry.patientNameSubmitted,
+    patientPhone: createdEntry.patientPhoneSubmitted,
+    patientEmail: createdEntry.patientEmailSubmitted,
+    submittedAt: createdEntry.submittedAt,
+    vitals: createdEntry.vitals,
+    clinicalFlags: createdEntry.clinicalFlags,
+    sections: createdEntry.sections,
+    rawUnmappedQuestions: createdEntry.rawUnmappedQuestions,
+  }).catch((err) => {
+    console.warn('[Ingest Assessment] Async AI workflow trigger warning:', err);
   });
 
   return {
