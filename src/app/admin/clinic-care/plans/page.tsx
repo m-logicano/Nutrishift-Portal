@@ -1,17 +1,26 @@
 import React from 'react';
+import { cookies } from 'next/headers';
 import { AlertTriangle } from 'lucide-react';
 import { requireStaff } from '@/lib/auth/guards';
 import { getCareTaskboardAction } from '@/actions/care';
-import { CareTaskboardView } from '@/components/admin/online-care/CareTaskboardView';
+import { listClinicPlansAction } from '@/actions/clinic-plans';
+import { ClinicPlansView } from '@/components/admin/care/ClinicPlansView';
 import { CARE_CONFIG } from '@/config/care';
 import { CARE_COPY } from '@/copy/care';
 
 export default async function ClinicCarePlansPage() {
   await requireStaff('admin', 'dietitian');
 
-  const res = await getCareTaskboardAction(CARE_CONFIG.modalities.clinic);
+  const [cookieStore, taskboardRes, plansRes] = await Promise.all([
+    cookies(),
+    getCareTaskboardAction(CARE_CONFIG.modalities.clinic),
+    listClinicPlansAction(),
+  ]);
+  const rawLocale = cookieStore.get('NEXT_LOCALE')?.value || cookieStore.get('NS_LOCALE')?.value;
+  const isEn = rawLocale?.toLowerCase() === 'en';
+  const copy = isEn ? CARE_COPY.en : CARE_COPY.ar;
 
-  if (!res.success || !res.data) {
+  if (!taskboardRes.success && !plansRes.success) {
     return (
       <div
         role="alert"
@@ -19,19 +28,22 @@ export default async function ClinicCarePlansPage() {
       >
         <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-rose-600" />
         <div>
-          <div className="font-bold">{CARE_COPY.ar.errors.fetchFailed}</div>
+          <div className="font-bold">{copy.errors.fetchFailed}</div>
           <div className="text-xs text-rose-700 mt-0.5">
-            {res.error || CARE_COPY.ar.errors.fetchFailed}
+            {plansRes.error || taskboardRes.error || copy.errors.fetchFailed}
           </div>
         </div>
       </div>
     );
   }
 
+  const plans = plansRes.success && plansRes.data ? plansRes.data : [];
+  const dueTasks = taskboardRes.success && taskboardRes.data?.mealPlansDue ? taskboardRes.data.mealPlansDue : [];
+
   return (
-    <CareTaskboardView
-      initialTaskboard={res.data}
-      modality={CARE_CONFIG.modalities.clinic}
+    <ClinicPlansView
+      initialPlans={plans}
+      initialDueTasks={dueTasks}
     />
   );
 }
