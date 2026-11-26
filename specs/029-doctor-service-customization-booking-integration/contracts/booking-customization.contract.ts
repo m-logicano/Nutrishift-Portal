@@ -5,7 +5,6 @@
 import { z } from 'zod';
 import {
   DoctorCustomizationSchema,
-  DoctorServiceOverrideSchema,
 } from '@/modules/catalog/domain/catalog.types';
 
 export const EffectiveCatalogItemSchema = z.object({

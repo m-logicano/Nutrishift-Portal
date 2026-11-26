@@ -16,12 +16,26 @@ import {
   TableCell,
 } from '@/components/ui/table';
 
+function computeWorkerHeartbeatStatus(heartbeat: string): {
+  isAlive: boolean;
+  lastBeatStr: string;
+  stalenessSeconds: number;
+} {
+  const beatDate = new Date(heartbeat);
+  const stalenessSec = Math.round((Date.now() - beatDate.getTime()) / 1000);
+  return {
+    isAlive: stalenessSec < 120,
+    lastBeatStr: formatTime12h(beatDate, { locale: 'ar', showSeconds: true }),
+    stalenessSeconds: stalenessSec,
+  };
+}
+
 export default async function AdminOpsPage() {
   await requireStaff('admin');
 
   let notificationMetrics: Record<string, number> = { active: 0, completed: 0, failed: 0, delayed: 0, waiting: 0 };
   let paymentMetrics: Record<string, number> = { active: 0, completed: 0, failed: 0, delayed: 0, waiting: 0 };
-  let auditLogs: Array<any> = [];
+  let auditLogs: Awaited<ReturnType<typeof getRecentAuditLogs>> = [];
   let workerStatus: { isAlive: boolean; lastBeatStr: string; stalenessSeconds: number } = {
     isAlive: false,
     lastBeatStr: 'غير متوفر',
@@ -44,13 +58,7 @@ export default async function AdminOpsPage() {
     auditLogs = logs;
 
     if (heartbeat) {
-      const beatDate = new Date(heartbeat);
-      const stalenessSec = Math.round((Date.now() - beatDate.getTime()) / 1000);
-      workerStatus = {
-        isAlive: stalenessSec < 120,
-        lastBeatStr: formatTime12h(beatDate, { locale: 'ar', showSeconds: true }),
-        stalenessSeconds: stalenessSec,
-      };
+      workerStatus = computeWorkerHeartbeatStatus(heartbeat);
     }
   } catch (err) {
     console.warn('[Admin Ops Page] Error gathering metrics:', err);

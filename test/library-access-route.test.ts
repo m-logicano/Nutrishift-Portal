@@ -37,7 +37,7 @@ describe('Library Access Route Handler', () => {
   };
 
   it('returns 401 Unauthorized when session is missing', async () => {
-    vi.mocked(auth).mockResolvedValueOnce(null as any);
+    vi.mocked(auth).mockResolvedValueOnce(null as never);
 
     const req = new NextRequest('http://localhost/api/portal/library/prod_secrets/access');
     const res = await GET(req, { params: Promise.resolve({ itemCode: 'prod_secrets' }) });
@@ -48,7 +48,7 @@ describe('Library Access Route Handler', () => {
   it('returns 403 Forbidden when user has not purchased the item', async () => {
     vi.mocked(auth).mockResolvedValueOnce({
       user: { patient_id: 'PAT-001', name: 'Test User' },
-    } as any);
+    } as never);
 
     vi.mocked(getPatientProfile).mockResolvedValueOnce({
       name: 'PAT-001',
@@ -56,7 +56,7 @@ describe('Library Access Route Handler', () => {
       custom_subscription_tier: 'free',
       sex: 'Male',
       country: 'Egypt',
-    } as any);
+    } as never);
 
     vi.mocked(getCustomerPurchasedItems).mockResolvedValueOnce([]); // Nothing purchased
 
@@ -69,7 +69,7 @@ describe('Library Access Route Handler', () => {
   it('redirects to the personalized localized variant when purchased', async () => {
     vi.mocked(auth).mockResolvedValueOnce({
       user: { patient_id: 'PAT-001', name: 'Test User' },
-    } as any);
+    } as never);
 
     vi.mocked(getPatientProfile).mockResolvedValueOnce({
       name: 'PAT-001',
@@ -77,7 +77,7 @@ describe('Library Access Route Handler', () => {
       custom_subscription_tier: 'free',
       sex: 'Female',
       country: 'Egypt',
-    } as any);
+    } as never);
 
     vi.mocked(getCustomerPurchasedItems).mockResolvedValueOnce([
       {
@@ -92,7 +92,7 @@ describe('Library Access Route Handler', () => {
       },
     ]);
 
-    vi.mocked(getRawStoreProducts).mockResolvedValueOnce([mockItem as any]);
+    vi.mocked(getRawStoreProducts).mockResolvedValueOnce([mockItem as never]);
 
     const req = new NextRequest('http://localhost/api/portal/library/prod_secrets/access?action=view');
     const res = await GET(req, { params: Promise.resolve({ itemCode: 'prod_secrets' }) });
@@ -104,7 +104,7 @@ describe('Library Access Route Handler', () => {
   it('selects PDF variant when action is download and pdf exists', async () => {
     vi.mocked(auth).mockResolvedValueOnce({
       user: { patient_id: 'PAT-001', name: 'Test User' },
-    } as any);
+    } as never);
 
     vi.mocked(getPatientProfile).mockResolvedValueOnce({
       name: 'PAT-001',
@@ -112,7 +112,7 @@ describe('Library Access Route Handler', () => {
       custom_subscription_tier: 'free',
       sex: 'Male',
       country: 'Saudi Arabia',
-    } as any);
+    } as never);
 
     vi.mocked(getCustomerPurchasedItems).mockResolvedValueOnce([
       {
@@ -127,7 +127,7 @@ describe('Library Access Route Handler', () => {
       },
     ]);
 
-    vi.mocked(getRawStoreProducts).mockResolvedValueOnce([mockItem as any]);
+    vi.mocked(getRawStoreProducts).mockResolvedValueOnce([mockItem as never]);
 
     const req = new NextRequest('http://localhost/api/portal/library/prod_secrets/access?action=download');
     const res = await GET(req, { params: Promise.resolve({ itemCode: 'prod_secrets' }) });

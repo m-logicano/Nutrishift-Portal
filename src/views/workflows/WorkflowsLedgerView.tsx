@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { WorkflowDefinitionEntity } from '@/modules/workflows/domain/types';
 import { WORKFLOWS_COPY_EN } from '@/copy/workflows.en';
 import { GitFork, Plus, Edit, Activity, Sparkles, CheckCircle2, XCircle } from 'lucide-react';
@@ -13,6 +14,7 @@ interface WorkflowsLedgerViewProps {
 }
 
 export function WorkflowsLedgerView({ workflows: initialWorkflows }: WorkflowsLedgerViewProps) {
+  const router = useRouter();
   const [workflows, setWorkflows] = useState<WorkflowDefinitionEntity[]>(initialWorkflows);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
@@ -43,7 +45,7 @@ export function WorkflowsLedgerView({ workflows: initialWorkflows }: WorkflowsLe
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
 
-      window.location.href = `/admin/workflows/${data.workflow.id}`;
+      router.push(`/admin/workflows/${data.workflow.id}`);
     } catch (err) {
       alert((err as Error).message);
     }

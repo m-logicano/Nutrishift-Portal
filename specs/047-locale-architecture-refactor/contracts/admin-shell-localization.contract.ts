@@ -5,7 +5,7 @@
  */
 
 import type { SupportedLocale } from '@/lib/i18n/types';
-import type { AdminShellTranslations, PortalTranslations } from '@/lib/i18n/dictionaries';
+import type { PortalTranslations } from '@/lib/i18n/dictionaries';
 
 export interface AdminShellLocalizationContract {
   /**

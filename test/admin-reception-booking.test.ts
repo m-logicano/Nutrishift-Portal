@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { normalizePhoneForSearch } from '@/lib/erpnext/services';
 import { getClinicToday } from '@/lib/timezone';
 import { formatWorkingWindows } from '@/modules/appointments/domain/schedule-formatter';

@@ -8,7 +8,6 @@ import type {
   PatientTier,
   PatientSession,
   StaffSession,
-  AppSession,
 } from './types';
 
 export interface AuthenticatedSession {

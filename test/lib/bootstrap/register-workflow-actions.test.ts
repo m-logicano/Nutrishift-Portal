@@ -9,7 +9,7 @@ describe('bootstrapAllWorkflowActions (Composition Root)', () => {
   beforeEach(() => {
     registeredIds.length = 0;
     mockRegistry = {
-      registerAction: vi.fn((action: WorkflowActionContract<any>) => {
+      registerAction: vi.fn((action: WorkflowActionContract<unknown>) => {
         registeredIds.push(action.id);
       }) as unknown as IWorkflowRegistry['registerAction'],
       getAction: vi.fn(),

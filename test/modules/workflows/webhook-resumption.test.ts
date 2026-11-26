@@ -18,7 +18,7 @@ describe('Workflow Pause & Webhook Resumption (User Story 4)', () => {
 
   it('should suspend workflow at wait_for_webhook and resume when webhook is submitted', async () => {
     // 1. Create a workflow that pauses waiting for a patient intake form webhook
-    const workflow = await workflowDefinitionService.createWorkflow({
+    await workflowDefinitionService.createWorkflow({
       tenantId: 'tenant-demo',
       name: 'Intake Form Flow with Suspension',
       triggerEvent: 'auth.user_registered',

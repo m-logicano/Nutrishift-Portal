@@ -103,7 +103,7 @@ export function WorkflowCanvasEditorView({ initialWorkflow }: WorkflowCanvasEdit
 
   const validation = useMemo(() => validateWorkflowAst(currentAst), [currentAst]);
 
-  const handleAddNode = (type: WorkflowNodeType, _label: string) => {
+  const handleAddNode = (type: WorkflowNodeType) => {
     const id = `node_${Date.now()}`;
     let defaultData: Record<string, unknown> = {};
 
@@ -233,35 +233,35 @@ export function WorkflowCanvasEditorView({ initialWorkflow }: WorkflowCanvasEdit
             {WORKFLOWS_COPY_EN.canvas.nodesPalette}
           </div>
           <button
-            onClick={() => handleAddNode('trigger', 'Trigger')}
+            onClick={() => handleAddNode('trigger')}
             className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs font-medium hover:bg-muted"
           >
             <Zap className="h-3.5 w-3.5 text-amber-500" />
             Trigger
           </button>
           <button
-            onClick={() => handleAddNode('action', 'Action')}
+            onClick={() => handleAddNode('action')}
             className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs font-medium hover:bg-muted"
           >
             <Play className="h-3.5 w-3.5 text-primary" />
             Action
           </button>
           <button
-            onClick={() => handleAddNode('condition', 'Condition')}
+            onClick={() => handleAddNode('condition')}
             className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs font-medium hover:bg-muted"
           >
             <GitBranch className="h-3.5 w-3.5 text-purple-500" />
             Condition
           </button>
           <button
-            onClick={() => handleAddNode('delay', 'Delay')}
+            onClick={() => handleAddNode('delay')}
             className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs font-medium hover:bg-muted"
           >
             <Clock className="h-3.5 w-3.5 text-sky-500" />
             Delay
           </button>
           <button
-            onClick={() => handleAddNode('wait_for_webhook', 'Wait For Webhook')}
+            onClick={() => handleAddNode('wait_for_webhook')}
             className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs font-medium hover:bg-muted"
           >
             <Webhook className="h-3.5 w-3.5 text-amber-600" />

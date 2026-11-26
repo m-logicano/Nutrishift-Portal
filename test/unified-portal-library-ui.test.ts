@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { PurchasedDigitalProduct, PublicStoreProduct } from '@/lib/erpnext/types';
+import type { PurchasedDigitalProduct } from '@/lib/erpnext/types';
 
 describe('UnifiedPortalApp Library Dynamic States', () => {
   const mockPurchased: PurchasedDigitalProduct[] = [

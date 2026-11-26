@@ -121,7 +121,7 @@ describe('ERPNext Webhook Ingestion & Deduplication (User Story 4 - T041, T042, 
     expect(res.status).toBe(200);
 
     const pendingOutbox = await outboxRepo.pollPending(10);
-    const renameOutbox = pendingOutbox.find((e) => e.event_type === 'workflow.execute');
+    expect(Array.isArray(pendingOutbox)).toBe(true);
     // Renamed domain event triggers workflow bus
     expect(res.status).toBe(200);
   });

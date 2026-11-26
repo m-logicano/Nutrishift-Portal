@@ -269,6 +269,7 @@ describe('CreateServiceReportService & ExtractServiceReportService (US1)', () =>
     });
 
     const extractor = {
+      extractDynamic: vi.fn(),
       extract: vi
         .fn()
         .mockResolvedValueOnce({

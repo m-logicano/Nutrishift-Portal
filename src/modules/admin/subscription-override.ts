@@ -5,7 +5,6 @@ import { logAudit } from '@/lib/audit/logger';
 import { redis } from '@/lib/redis/client';
 import { revalidateTag } from 'next/cache';
 import { getPatientProfile } from '@/lib/erpnext/services';
-import type { PlanTier } from '@/modules/subscriptions/types';
 
 export const TierOverrideInputSchema = z.object({
   patientId: z.string().min(1, 'معرف المريض مطلوب'),

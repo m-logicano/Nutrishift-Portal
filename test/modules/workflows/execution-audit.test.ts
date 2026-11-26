@@ -15,7 +15,7 @@ describe('Workflow Execution Audit & Step Logging (User Story 5)', () => {
   });
 
   it('should accurately log each executed step with duration, status, and input/output payloads', async () => {
-    const workflow = await workflowDefinitionService.createWorkflow({
+    await workflowDefinitionService.createWorkflow({
       tenantId: 'tenant-demo',
       name: 'Audit Trace Test Flow',
       triggerEvent: 'test.event',

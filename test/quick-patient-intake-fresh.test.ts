@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   validatePhoneNumber,
   cleanPhoneNumber,
-  getEgyptianCarrier,
 } from '@/lib/phoneUtils';
 import {
   getCountries,
@@ -11,7 +10,6 @@ import {
   getLocName,
 } from '@/lib/locations/location-helpers';
 import {
-  SYSTEM_INSURANCE_PAYORS,
   getPlansForPayor,
   getInsurancePayorNames,
 } from '@/lib/insurance/system-insurances';

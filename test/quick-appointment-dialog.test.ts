@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import {
-  calculateAgeFromDob,
   calculateDobFromAge,
   validateEgyptianPhone,
 } from '@/components/admin/QuickPatientCreateDialog';

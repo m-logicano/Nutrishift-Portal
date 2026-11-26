@@ -3,8 +3,6 @@
  * Feature: 049-patient-assessment-system
  */
 
-import { z } from 'zod';
-
 export type SectionFieldDestination =
   | 'personalHistory'
   | 'familyHistory'

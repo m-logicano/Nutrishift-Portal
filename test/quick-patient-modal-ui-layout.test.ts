@@ -5,7 +5,7 @@ import {
   calculateDobFromAge,
   calculateAgeFromDob,
 } from '@/components/admin/QuickPatientCreateDialog';
-import { getStates, getCities, getCountries } from '@/lib/locations/location-helpers';
+import { getStates, getCities } from '@/lib/locations/location-helpers';
 import { getPlansForPayor, SYSTEM_INSURANCE_PAYORS } from '@/lib/insurance/system-insurances';
 
 describe('QuickPatientCreateDialog Visual Layout & Structural Contracts', () => {

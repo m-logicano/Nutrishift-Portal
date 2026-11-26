@@ -3,7 +3,6 @@ import {
   encryptCredentials,
   decryptCredentials,
   rotateCredentials,
-  getVaultMasterKey,
   getPreviousVaultMasterKey,
 } from '@/lib/crypto/vault';
 

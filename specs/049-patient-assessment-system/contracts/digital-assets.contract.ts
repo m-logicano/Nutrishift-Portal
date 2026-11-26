@@ -4,7 +4,6 @@
  */
 
 import { z } from 'zod';
-import { AssignedDigitalProductSchema, ClinicalFileMetadataSchema } from '../data-model';
 
 export const AssetAccessEvaluationSchema = z.object({
   allowed: z.boolean(),

@@ -85,7 +85,7 @@ describe('Admin Patient Directory Schemas & Logic', () => {
 
     vi.spyOn(erpnext, 'get').mockImplementation(async (endpoint: string) => {
       capturedEndpoint = endpoint;
-      return mockRecent as any;
+      return mockRecent as never;
     });
 
     const results = await searchPatients('', 5);
@@ -105,7 +105,7 @@ describe('Admin Patient Directory Schemas & Logic', () => {
 
     vi.spyOn(erpnext, 'get').mockImplementation(async (endpoint: string) => {
       capturedEndpoint = endpoint;
-      return mockMatches as any;
+      return mockMatches as never;
     });
 
     const results = await searchPatients('محمود', 10);
@@ -120,7 +120,7 @@ describe('Admin Patient Directory Schemas & Logic', () => {
     let capturedEndpoint = '';
     vi.spyOn(erpnext, 'get').mockImplementation(async (endpoint: string) => {
       capturedEndpoint = endpoint;
-      return [] as any;
+      return [] as never;
     });
 
     await searchPatients('', 3);

@@ -34,7 +34,6 @@ vi.mock('@/lib/redis/client', () => ({
 import {
   acquireSlotHold,
   releaseSlotHold,
-  getActiveHolds,
   getActiveHoldIntervals,
 } from '../src/modules/appointments/infrastructure/queue.cache';
 

@@ -80,8 +80,8 @@ describe('Reschedule & No-Show Domain Logic and End-of-Day Processing', () => {
         },
       ];
 
-      vi.mocked(erpnext.get).mockResolvedValueOnce(mockAppointments as any);
-      vi.mocked(erpnext.put).mockResolvedValue({ name: 'APT-001', status: 'No-Show' } as any);
+      vi.mocked(erpnext.get).mockResolvedValueOnce(mockAppointments as never);
+      vi.mocked(erpnext.put).mockResolvedValue({ name: 'APT-001', status: 'No-Show' } as never);
 
       const result = await processEndOfDayNoShows('2026-10-30', 'test-runner');
 
@@ -107,7 +107,7 @@ describe('Reschedule & No-Show Domain Logic and End-of-Day Processing', () => {
     });
 
     it('gracefully handles empty days with 0 candidates', async () => {
-      vi.mocked(erpnext.get).mockResolvedValueOnce([] as any);
+      vi.mocked(erpnext.get).mockResolvedValueOnce([] as never);
 
       const result = await processEndOfDayNoShows('2026-10-30');
 
