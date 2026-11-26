@@ -16,7 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { getClinicToday } from '@/lib/timezone';
-import type { ClinicDefaults } from '@/modules/admin/clinic-settings';
+import { type ClinicDefaults, getPrimaryBranch } from '@/modules/admin/clinic-settings.types';
 import type { CatalogItem } from '@/modules/catalog/types';
 import { getCatalogItemsAction } from '@/actions/catalog';
 import {
@@ -497,7 +497,7 @@ export function QuickAppointmentDialog({
           paidAmount: res.paidAmount,
           currency: res.currency || 'EGP',
           notes: notes?.trim() ? notes.trim() : undefined,
-          branch: defaults.defaultClinicBranch,
+          branch: getPrimaryBranch(defaults).nameAr,
           financialSnapshot: res.financialSnapshot || financialSnapshot || undefined,
           paymentWarning: res.paymentWarning,
           modality,
@@ -549,7 +549,7 @@ export function QuickAppointmentDialog({
                   حجز موعد سريع (Quick Appointment)
                 </Dialog.Title>
                 <Dialog.Description className="text-xs text-slate-500 mt-0.5">
-                  حجز فوري لفرع {defaults.defaultClinicBranch}
+                  حجز فوري لفرع {getPrimaryBranch(defaults).nameAr}
                 </Dialog.Description>
               </div>
             </div>

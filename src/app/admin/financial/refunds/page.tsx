@@ -1,6 +1,6 @@
 import React from 'react';
 import { requireStaff } from '@/lib/auth/guards';
-import { getClinicDefaults } from '@/modules/admin/clinic-settings';
+import { getClinicDefaults, getPrimaryBranch } from '@/modules/admin/clinic-settings';
 import { getRefundCreditNotesList } from '@/modules/admin/financial-refunds';
 import { RefundsLedgerView } from '@/components/admin/financial/views/RefundsLedgerView';
 
@@ -18,6 +18,7 @@ interface Props {
 export default async function FinancialRefundsPage({ searchParams }: Props) {
   await requireStaff('admin', 'receptionist');
   const defaults = await getClinicDefaults();
+  const primaryBranch = getPrimaryBranch(defaults);
   const resolvedParams = searchParams ? await searchParams : undefined;
 
   const data = await getRefundCreditNotesList({
@@ -27,7 +28,7 @@ export default async function FinancialRefundsPage({ searchParams }: Props) {
 
   return (
     <RefundsLedgerView
-      branchName={defaults.defaultClinicBranch}
+      branchName={primaryBranch.nameAr}
       initialRecords={data.records}
       initialTotalRefundAmount={data.totalRefundAmount}
     />

@@ -3,7 +3,7 @@
 import React, { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { updateCurrencySettingsAction } from '@/actions/admin';
-import type { ClinicDefaults, CurrencySettings } from '@/modules/admin/clinic-settings';
+import type { ClinicDefaults, CurrencySettings } from '@/modules/admin/clinic-settings.types';
 import { SETTINGS_COPY } from '@/copy/settings';
 import {
   Save,

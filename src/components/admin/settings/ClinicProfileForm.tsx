@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState, useTransition } from 'react';
+import Link from 'next/link';
 import { updateClinicProfileAction } from '@/actions/admin';
-import type { ClinicDefaults, ClinicProfile } from '@/modules/admin/clinic-settings';
+import type { ClinicDefaults, ClinicProfile } from '@/modules/admin/clinic-settings.types';
 import { SETTINGS_COPY } from '@/copy/settings';
 import {
   Save,
@@ -13,9 +14,9 @@ import {
   Phone,
   Mail,
   MapPin,
-  Clock,
   Globe,
   FileBadge,
+  ArrowLeft,
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -55,11 +56,6 @@ export function ClinicProfileForm({ initialDefaults }: Props) {
     }
   );
 
-  // Facility Operating Hours
-  const [branch, setBranch] = useState(initialDefaults.defaultClinicBranch || 'NutriShift Main Clinic');
-  const [hoursStart, setHoursStart] = useState(initialDefaults.workingHoursStart || '09:00');
-  const [hoursEnd, setHoursEnd] = useState(initialDefaults.workingHoursEnd || '21:00');
-
   const handleFieldChange = (field: keyof ClinicProfile, value: string) => {
     setProfile((prev) => ({ ...prev, [field]: value }));
   };
@@ -69,16 +65,12 @@ export function ClinicProfileForm({ initialDefaults }: Props) {
     setFeedback(null);
 
     startTransition(async () => {
-      const res = await updateClinicProfileAction(profile, {
-        start: hoursStart,
-        end: hoursEnd,
-        branch,
-      });
+      const res = await updateClinicProfileAction(profile);
 
       if (res.success) {
         setFeedback({
           type: 'success',
-          message: 'تم حفظ وتحديث بيانات وهوية المنشأة ومواعيد المقر بنجاح!',
+          message: 'تم حفظ وتحديث بيانات وهوية المنشأة بنجاح!',
         });
       } else {
         setFeedback({
@@ -325,53 +317,29 @@ export function ClinicProfileForm({ initialDefaults }: Props) {
         </CardContent>
       </Card>
 
-      {/* 4. Physical Facility Operating Schedule */}
-      <Card>
-        <CardHeader className="border-b border-slate-100 pb-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <CardTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <Clock className="w-5 h-5 text-teal-600" />
-              <span>{SETTINGS_COPY.profile.operatingHoursTitle}</span>
-            </CardTitle>
-            <Badge variant="outline" className="text-slate-600 bg-slate-50 border-slate-200 text-xs">
-              الفرع: <strong className="font-bold text-slate-900 mr-1">{branch}</strong>
-            </Badge>
-          </div>
-          <CardDescription className="text-xs text-slate-500 mt-1">
-            {SETTINGS_COPY.profile.operatingHoursDesc}
-          </CardDescription>
-        </CardHeader>
-
-        <CardContent className="pt-6 space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700">اسم الفرع المعتمد (ERPNext Branch)</label>
-              <Input
-                type="text"
-                required
-                value={branch}
-                onChange={(e) => setBranch(e.target.value)}
-              />
+      {/* 4. Branch Facilities Link & Callout */}
+      <Card className="border-dashed border-purple-200 bg-purple-50/40">
+        <CardContent className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3.5">
+            <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center shrink-0 mt-0.5">
+              <Building2 className="w-5 h-5" />
             </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700">{SETTINGS_COPY.profile.doorsOpen}</label>
-              <Input
-                type="time"
-                required
-                value={hoursStart}
-                onChange={(e) => setHoursStart(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700">{SETTINGS_COPY.profile.doorsClose}</label>
-              <Input
-                type="time"
-                required
-                value={hoursEnd}
-                onChange={(e) => setHoursEnd(e.target.value)}
-              />
+            <div>
+              <h4 className="text-sm font-bold text-slate-900">
+                فروع ومقرات المنشأة التشغيلية
+              </h4>
+              <p className="text-xs text-slate-600 mt-1 max-w-xl">
+                تتم إدارة الفروع الفيزيائية المتعددة (مثل المعادي، المهندسين)، مواعيد فتح وإغلاق الأبواب الخاصة بكل فرع، وغرف الكشف ومراكز التكلفة بشكل مستقل عبر قسم الفروع.
+              </p>
             </div>
           </div>
+          <Link
+            href="/admin/settings/branches"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-purple-200 text-purple-700 text-xs font-bold hover:bg-purple-50 transition-colors shadow-2xs shrink-0"
+          >
+            <span>إدارة فروع المنشأة</span>
+            <ArrowLeft className="w-4 h-4" />
+          </Link>
         </CardContent>
       </Card>
 

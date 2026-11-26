@@ -1,14 +1,5 @@
 import { SupportedLocale } from './types';
 
-export interface PortalTopicArticle {
-  id: string;
-  title: string;
-  excerpt: string;
-  readTime: string;
-  tag: string;
-  slug: string;
-}
-
 export interface AdminShellTranslations {
   roles: {
     admin: string;
@@ -62,12 +53,16 @@ export interface AdminShellTranslations {
     closeout: string;
     insurance: string;
     accruals: string;
+    subscriptions: string;
+    subscriptionsPending: string;
+    subscriptionsActive: string;
     catalogServices: string;
     catalogPackages: string;
     catalogPractitioners: string;
     clinicalDocuments: string;
     settingsFacility: string;
     settingsGeneral: string;
+    settingsBranches: string;
     settingsQueueDisplay: string;
     settingsBookingPolicies: string;
     settingsCurrencies: string;
@@ -214,6 +209,25 @@ export interface PortalTranslations {
     availablePlansBadge: string;
     availablePlansTitle: string;
     availablePlansDesc: string;
+    tab_1m: string;
+    tab_3m: string;
+    tab_6m: string;
+    tab_12m: string;
+    savingsBadge: string;
+    bestValueBadge: string;
+    approxLabel: string;
+    monthSuffix: string;
+    discountOff: string;
+    subscriptionsTabTitle: string;
+    receiptsTabTitle: string;
+    freeTierTitle: string;
+    freeTierDesc: string;
+    freeTierBadge: string;
+    upgradeToPaidBtn: string;
+    noActiveSubscription: string;
+    enrolledPlanLabel: string;
+    enrolledDoctorLabel: string;
+    statusActiveLabel: string;
   };
   productsTab: {
     title: string;
@@ -406,7 +420,11 @@ export interface PortalTranslations {
     searchPh: string;
     readMoreBtn: string;
     articlesTitle: string;
-    articles: PortalTopicArticle[];
+    ghostHubBadge: string;
+    ghostHubDesc: string;
+    ghostTopicsCta: string;
+    ghostArticlesCta: string;
+    ghostGuidesCta: string;
   };
   authGate: {
     badge: string;
@@ -426,6 +444,32 @@ export interface PortalTranslations {
     quoteTitle: string;
     quoteDesc: string;
     quoteAuthor: string;
+  };
+  customerIntake: {
+    heroBadge: string;
+    heroTitle: string;
+    heroDesc: string;
+    heroBtn: string;
+    modalTitle: string;
+    modalSubtitle: string;
+    nameLabel: string;
+    namePh: string;
+    sexLabel: string;
+    male: string;
+    female: string;
+    dobLabel: string;
+    mobileLabel: string;
+    mobilePh: string;
+    countryLabel: string;
+    cityLabel: string;
+    cityPh: string;
+    goalsLabel: string;
+    goalsPh: string;
+    submitBtn: string;
+    submittingBtn: string;
+    successTitle: string;
+    successDesc: string;
+    closeBtn: string;
   };
   reception: {
     deskTitle: string;
@@ -462,6 +506,9 @@ export interface PortalTranslations {
     searchResultsTitle: string;
     loadingRecentPatients: string;
     recentCountBadge: string;
+    loadMorePatients: string;
+    loadingMorePatients: string;
+    allPatientsLoaded: string;
     bookNewAppointment: string;
     bookingSubtitle: string;
     defaultDurationPrefix: string;
@@ -642,7 +689,7 @@ const saTranslations: PortalTranslations = {
     vipFeature3: 'تعديل فوري للبروتوكول عند العزائم، الطلعات، السفر، أو ثبات الوزن',
     vipFeature4: 'جلسة استشارة فيديو نصف شهرية مع استشاري التغذية العلاجية',
     vipFeature5: 'قراءة دورية لتحاليل السكر التراكمي، الغدة، ومقاومة الأنسولين',
-    vipFeature6: 'تحميل فوري لكافة الأدلة والكتيبات العلاجية وقوائم المطاعم مجاناً',
+    vipFeature6: 'تحميل فوري لكافة الكتب والأدوات والكتيبات العلاجية وقوائم المطاعم مجاناً',
     vipWaText: 'حيّاك الله دكتور، أود الاشتراك في باقة الرعاية الشاملة VIP وتنسيق جلسة التقييم والبدء.',
     intensiveName: 'المعسكر الأيضي المكثف (90 يوماً)',
     intensiveBadge: 'تحول جذري شامل',
@@ -674,10 +721,29 @@ const saTranslations: PortalTranslations = {
     availablePlansBadge: 'خطط الرعاية الإكلينيكية المعتمدة',
     availablePlansTitle: 'باقات المتابعة والعلاج المتاحة',
     availablePlansDesc: 'اختر الخطة العلاجية الأنسب لأهدافك الصحية وابدأ المتابعة المباشرة مع استشاريي العيادة.',
+    tab_1m: 'شهر واحد',
+    tab_3m: '3 شهور',
+    tab_6m: '6 شهور',
+    tab_12m: '12 شهر',
+    savingsBadge: 'توفير إضافي',
+    bestValueBadge: 'أفضل قيمة',
+    approxLabel: 'حوالي',
+    monthSuffix: 'شهر',
+    discountOff: 'خصم',
+    subscriptionsTabTitle: 'الاشتراكات وخطط الرعاية',
+    receiptsTabTitle: 'الفواتير والإيصالات المعتمدة',
+    freeTierTitle: 'باقة المتابعة الأساسية والملف الطبي المجاني',
+    freeTierDesc: 'ملفك الطبي مفعل على الباقة الأساسية المجانية. يمكنك تسجيل مقاساتك ومتابعة مؤشراتك الحيوية مع أطباء العيادة مجاناً، أو الترقية للحصول على أنظمة غذائية مخصصة ومتابعة يومية.',
+    freeTierBadge: 'الباقة المجانية ✓',
+    upgradeToPaidBtn: 'ترقية إلى باقة رعاية متكاملة ↓',
+    noActiveSubscription: 'لا يوجد اشتراك مدفوع مفعل حالياً.',
+    enrolledPlanLabel: 'الخطة الحالية:',
+    enrolledDoctorLabel: 'الطبيب المعالج:',
+    statusActiveLabel: 'نشط ومعتمد ✓',
   },
   productsTab: {
-    title: 'مكتبة الأدلة الرقمية والكتب الإكلينيكية',
-    desc: 'أدلة إكلينيكية أعدها فريق NutriShift الطبي لتساعدك على التطبيق العملي اليومي.',
+    title: 'مكتبة الكتب والأدوات الرقمية الإكلينيكية',
+    desc: 'كتب التغذية المتخصصة و الملفات والادوات و المنتجات المصصمة من نيوتري شيفت',
     downloadGuide: 'تحميل وقراءة الدليل',
     pages: 'صفحة',
     rating: 'تقييم',
@@ -689,18 +755,18 @@ const saTranslations: PortalTranslations = {
     bestsellerBadge: 'الكتيب الأكثر طلباً 📘',
     viewDetailsBtn: 'عرض التفاصيل والطلب من الموقع الرسمي 🌐',
     chatOrderBtn: '💬 طلب فوري بالتحدث مع الطبيب عبر واتساب',
-    purchasedSectionTitle: '📁 كتبي وأدلتي المقتناة (جاهزة للتحميل)',
+    purchasedSectionTitle: '📁 كتبي وأدواتي المقتناة (جاهزة للتحميل)',
     purchasedBadge: 'تم الشراء',
     purchasedDesc: 'النسخة الرقمية الكاملة + ضمان الاسترداد والتحديثات المستمرة.',
     openBookBtn: 'فتح الكتاب 📖',
-    emptyLibraryTitle: 'لم تقم باقتناء أي أدلة رقمية بعد',
-    emptyLibraryDesc: 'تصفح الأدلة والكتيبات الإكلينيكية المقترحة أدناه لاقتنائها والبدء في تطبيقها فوراً.',
-    browseStoreBtn: 'تصفح الأدلة المقترحة 🛒',
+    emptyLibraryTitle: 'لم تقم باقتناء أي كتب أو أدوات رقمية بعد',
+    emptyLibraryDesc: 'تصفح الكتب والأدوات الرقمية المقترحة أدناه لاقتنائها والبدء في تطبيقها فوراً.',
+    browseStoreBtn: 'تصفح الكتب والأدوات المقترحة 🛒',
     downloadOfflineBtn: 'تحميل نسخة أوفلاين 📥',
     accessTypeIncluded: 'مشمول باشتراكك ✓',
     upcomingBadge: 'قريباً في المتجر ⏳',
-    upcomingTitle: 'إصدارات وأدلة رقمية قادمة',
-    upcomingDesc: 'فريقنا الطبي يعمل باستمرار على إعداد وتدقيق أدلة علاجية وقوائم مبتكرة لدعم صحتك.',
+    upcomingTitle: 'إصدارات وكتب وأدوات رقمية قادمة',
+    upcomingDesc: 'فريقنا الطبي يعمل باستمرار على إعداد وتدقيق كتب وأدوات علاجية وقوائم مبتكرة لدعم صحتك.',
     upcomingItem1Title: 'دليل مقاومة الإنسولين وتكيس المبايض',
     upcomingItem1Desc: 'بروتوكول علاجي متكامل لتنظيم الهرمونات وتنشيط الحرق ومحاربة تكيسات المبايض.',
     upcomingItem1Features: [
@@ -840,7 +906,7 @@ const saTranslations: PortalTranslations = {
     guideFeaturedTitle: 'كتيب 49 سراً للوزن المثالي بدون دايت',
     guideFeaturedPrice: '15 ر.س',
     guideFeaturedDesc: 'الدليل الأكثر طلباً لتعديل العادات السلوكية وتنسيق القوام دون الشعور بالحرمان.',
-    btnBrowseStore: 'تصفح مكتبة الأدلة والكتب ←',
+    btnBrowseStore: 'تصفح مكتبة الكتب والأدوات الرقمية ←',
     videoBadge: '#فيديو_نصيحة_طبية',
     videoTitle: 'كيف تتعامل مع الجوع المسائي والطلعات المتأخرة؟',
     videoDesc: 'استراتيجية أطباء نيوتري شيفت للتحكم في هرمون الجريلين واختيار وجبات خفيفة ومناسبة من التموينات.',
@@ -892,40 +958,12 @@ const saTranslations: PortalTranslations = {
     searchPh: 'ابحث في الموضوعات، مثل: الأنسولين، الغدة، ثبات الوزن، العزائم...',
     readMoreBtn: 'قراءة المقال الطبي بالكامل ←',
     articlesTitle: '📚 أحدث المقالات الإكلينيكية المنشورة',
-    articles: [
-      {
-        id: '1',
-        title: 'لماذا يفشل حساب السعرات التقليدي مع مرضى مقاومة الأنسولين؟',
-        excerpt: 'تأثير هرمونات الشبع وحرق الدهون في التحكم بمعدل الأيض الأساسي (BMR) بغض النظر عن عجز السعرات الحسابي.',
-        readTime: '6 دقائق قراءة',
-        tag: 'مقاومة الأنسولين',
-        slug: '/insulin-resistance-calories-myth/',
-      },
-      {
-        id: '2',
-        title: 'بروتوكول التعامل مع ثبات الوزن والعزائم (Plateau)',
-        excerpt: 'الخطوات الإكلينيكية لإعادة ضبط إشارات هرمون الليبتين والغدة الدرقية عند توقف النزول لأكثر من أسبوعين.',
-        readTime: '8 دقائق قراءة',
-        tag: 'ثبات الوزن',
-        slug: '/weight-loss-plateau-protocol/',
-      },
-      {
-        id: '3',
-        title: 'الكبد الدهني غير الكحولي (NAFLD): كيف تعكسه بوجبات المائدة؟',
-        excerpt: 'أحدث التوصيات الإكلينيكية لإزالة تراكم الدهون الثلاثية من خلايا الكبد وتخفيض إنزيمات ALT و AST.',
-        readTime: '7 دقائق قراءة',
-        tag: 'صحة الكبد',
-        slug: '/fatty-liver-reversal-guide/',
-      },
-      {
-        id: '4',
-        title: 'التحاليل الدورية الأساسية التي يجب أن يجريها كل متبع لنظام غذائي',
-        excerpt: 'قائمة بالفحوصات الأيضية (HOMA-IR, Lipid Profile, TSH, Ferritin) لتحديد خطتك بدقة إكلينيكية.',
-        readTime: '5 دقائق قراءة',
-        tag: 'فحوصات وتحاليل',
-        slug: '/essential-metabolic-lab-tests/',
-      },
-    ],
+    ghostHubBadge: '🌿 موسوعة نيوتري شيفت الطبية (Ghost CMS)',
+    ghostHubDesc:
+      'تصفح جميع الموضوعات الطبية، وأحدث المقالات العلمية، والأدلة التفاعلية المجانية مباشرة عبر منصة المحتوى الطبي لنيوتري شيفت.',
+    ghostTopicsCta: 'تصفح الموضوعات والتصنيفات الطبية ↗',
+    ghostArticlesCta: 'استعراض أحدث المقالات المنشورة ↗',
+    ghostGuidesCta: 'الأدلة والمنتجات المجانية ↗',
   },
   authGate: {
     badge: 'بوابة المشتركين الرسمية',
@@ -945,6 +983,32 @@ const saTranslations: PortalTranslations = {
     quoteTitle: 'علاج الجذور الأيضية أولاً',
     quoteDesc: 'نُعالج مقاومة الأنسولين والخلل الهرموني من جذوره ببروتوكولات علمية دقيقة تناسب نمط حياتك.',
     quoteAuthor: '— الفريق الطبي لعيادات نيوتري شيفت',
+  },
+  customerIntake: {
+    heroBadge: 'تفعيل الرعاية الطبية',
+    heroTitle: 'فتح وتفعيل ملفك الطبي كـ مريض (مجاناً)',
+    heroDesc: 'أكمل بياناتك الشخصية والسريرية لتسجيل ملفك الطبي الرسمي في قاعدة بيانات العيادة والحصول على رقم ملف PAT- الخاص بك والبدء في متابعة مقاساتك مجاناً.',
+    heroBtn: 'تفعيل الملف الطبي الآن (مجاناً)',
+    modalTitle: 'استمارة تفعيل الملف الطبي الإكلينيكي',
+    modalSubtitle: 'سجل بياناتك الطبية لفتح ملفك المعتمد في منظومة نيوتري شيفت للرعاية الصحية.',
+    nameLabel: 'الاسم الثلاثي أو الرباعي *',
+    namePh: 'مثال: أحمد محمود علي',
+    sexLabel: 'النوع (الجنس) *',
+    male: 'ذكر',
+    female: 'أنثى',
+    dobLabel: 'تاريخ الميلاد *',
+    mobileLabel: 'رقم الهاتف المحمول (واتساب) *',
+    mobilePh: 'مثال: 01012345678',
+    countryLabel: 'دولة الإقامة *',
+    cityLabel: 'المدينة / المحافظة',
+    cityPh: 'مثال: الرياض / جدة',
+    goalsLabel: 'الهدف الصحي أو الحالات الصحية السابقة (اختياري)',
+    goalsPh: 'مثال: مقاومة أنسولين، خمول غدة، رغبة في نزول الوزن...',
+    submitBtn: 'تأكيد وفتح الملف الطبي رسمياً',
+    submittingBtn: 'جارٍ فتح الملف في قاعدة البيانات...',
+    successTitle: 'تم فتح وتفعيل ملفك الطبي بنجاح! 🎉',
+    successDesc: 'تم ربط ملفك الطبي بحسابك بنجاح. رقم ملفك الطبي هو:',
+    closeBtn: 'إغلاق ومتابعة',
   },
   reception: {
     deskTitle: 'مكتب الاستقبال وإدارة الحجوزات',
@@ -981,6 +1045,9 @@ const saTranslations: PortalTranslations = {
     searchResultsTitle: 'نتائج البحث',
     loadingRecentPatients: 'جاري تحميل أحدث المرضى...',
     recentCountBadge: 'مرضى',
+    loadMorePatients: 'تحميل 5 مرضى إضافيين',
+    loadingMorePatients: 'جاري تحميل المزيد...',
+    allPatientsLoaded: 'تم تحميل جميع المرضى',
     bookNewAppointment: 'حجز موعد جديد في العيادة',
     bookingSubtitle: 'تسجيل حضور فوري، كشوفات أولى، أو متابعات لفرع',
     defaultDurationPrefix: 'مدة الكشف الافتراضية:',
@@ -1118,7 +1185,7 @@ const saTranslations: PortalTranslations = {
       dailyOps: 'العمليات والمتابعة اليومية',
       caseFollowups: 'متابعة الحالات',
       communications: 'مركز التواصل',
-      referrals: 'مركز الإحالات الطبية',
+      referrals: 'مركز الإحالات الطبية والتوجيه',
       financial: 'مركز الإيرادات والخزينة',
       catalog: 'كتالوج الخدمات والباقات',
       clinicalVault: 'الخطط والمستندات الطبية',
@@ -1160,12 +1227,16 @@ const saTranslations: PortalTranslations = {
       closeout: 'تقفيل الوردية',
       insurance: 'التأمين الطبي',
       accruals: 'مستحقات الأطباء',
+      subscriptions: 'الاشتراكات وتدقيق التحويل',
+      subscriptionsPending: 'طلبات التحويل المعلقة',
+      subscriptionsActive: 'سجل الاشتراكات الفعالة',
       catalogServices: 'الخدمات الإكلينيكية',
       catalogPackages: 'الباقات العلاجية',
       catalogPractitioners: 'تخصيصات الأطباء',
       clinicalDocuments: 'خزينة الخطط والمستندات',
       settingsFacility: 'إعدادات المنشأة والتشغيل',
       settingsGeneral: 'الملف التعريفي والمنشأة',
+      settingsBranches: 'فروع ومقرات المنشأة',
       settingsQueueDisplay: 'صالة الانتظار والشاشات',
       settingsBookingPolicies: 'سياسات وقواعد الحجز',
       settingsCurrencies: 'العملات وأسعار الصرف',
@@ -1279,7 +1350,7 @@ const egTranslations: PortalTranslations = {
     vipFeature3: 'تعديل فوري لنظامك مع عزومات البيت، الخروجات، والمناسبات',
     vipFeature4: 'جلسة استشارة فيديو كل أسبوعين مع استشاري التغذية العلاجية',
     vipFeature5: 'تحليل دوري لنتائج فحص مقاومة الإنسولين، الغدة، والدهون الثلاثية',
-    vipFeature6: 'تحميل فوري ومجاني لكل الأدلة الرقمية والكتب الإكلينيكية',
+    vipFeature6: 'تحميل فوري ومجاني لكل الكتب والأدوات الرقمية الإكلينيكية',
     vipWaText: 'أهلاً دكتور، عايز أشترك في "باقة الرعاية الشاملة VIP" وأبدأ المتابعة المباشرة وتظبيط الخطة.',
     intensiveName: 'معسكر الـ 90 يوم الأيضي المكثف',
     intensiveBadge: 'تغيير جذري لمقاومة الإنسولين',
@@ -1311,10 +1382,29 @@ const egTranslations: PortalTranslations = {
     availablePlansBadge: 'خطط الرعاية الإكلينيكية المعتمدة',
     availablePlansTitle: 'باقات المتابعة والعلاج المتاحة',
     availablePlansDesc: 'اختر الخطة العلاجية الأنسب لأهدافك وابدأ المتابعة المباشرة مع دكاترة العيادة.',
+    tab_1m: 'شهر واحد',
+    tab_3m: '3 شهور',
+    tab_6m: '6 شهور',
+    tab_12m: '12 شهر',
+    savingsBadge: 'توفير إضافي',
+    bestValueBadge: 'أفضل قيمة',
+    approxLabel: 'حوالي',
+    monthSuffix: 'شهر',
+    discountOff: 'خصم',
+    subscriptionsTabTitle: 'الاشتراكات وخطط الرعاية',
+    receiptsTabTitle: 'الفواتير والإيصالات المعتمدة',
+    freeTierTitle: 'باقة المتابعة الأساسية والملف الطبي المجاني',
+    freeTierDesc: 'ملفك الطبي مفعل على الباقة الأساسية المجانية. يمكنك تسجيل مقاساتك ومتابعة مؤشراتك الحيوية مع أطباء العيادة مجاناً، أو الترقية للحصول على أنظمة غذائية مخصصة ومتابعة يومية.',
+    freeTierBadge: 'الباقة المجانية ✓',
+    upgradeToPaidBtn: 'ترقية إلى باقة رعاية متكاملة ↓',
+    noActiveSubscription: 'لا يوجد اشتراك مدفوع مفعل حالياً.',
+    enrolledPlanLabel: 'الخطة الحالية:',
+    enrolledDoctorLabel: 'الطبيب المعالج:',
+    statusActiveLabel: 'نشط ومعتمد ✓',
   },
   productsTab: {
-    title: 'مكتبة الأدلة الرقمية والكتب الإكلينيكية',
-    desc: 'أدلة علمية مبسطة أعدها فريق NutriShift الطبي علشان تساعدك على التطبيق العملي اليومي بأكلات البيت.',
+    title: 'مكتبة الكتب والأدوات الرقمية الإكلينيكية',
+    desc: 'كتب التغذية المتخصصة و الملفات والادوات و المنتجات المصصمة من نيوتري شيفت',
     downloadGuide: 'تحميل وقراءة الدليل',
     pages: 'صفحة',
     rating: 'تقييم',
@@ -1326,17 +1416,17 @@ const egTranslations: PortalTranslations = {
     bestsellerBadge: 'الكتيب الأكثر مبيعاً 📘',
     viewDetailsBtn: 'شوف التفاصيل واطلب من الموقع 🌐',
     chatOrderBtn: '💬 اطلب علطول وكلم الدكتور واتساب',
-    purchasedSectionTitle: '📁 كتبي وأدلتي المقتناة (جاهزة للتحميل)',
+    purchasedSectionTitle: '📁 كتبي وأدواتي المقتناة (جاهزة للتحميل)',
     purchasedBadge: 'تم الشراء',
     purchasedDesc: 'النسخة الرقمية الكاملة + ضمان الاسترداد والتحديثات المستمرة.',
     openBookBtn: 'فتح الكتاب 📖',
-    emptyLibraryTitle: 'لم تقم باقتناء أي أدلة رقمية بعد',
-    emptyLibraryDesc: 'تصفح الأدلة والكتيبات الإكلينيكية المقترحة أدناه لاقتنائها والبدء في تطبيقها فوراً.',
-    browseStoreBtn: 'تصفح الأدلة المقترحة 🛒',
+    emptyLibraryTitle: 'لم تقم باقتناء أي كتب أو أدوات رقمية بعد',
+    emptyLibraryDesc: 'تصفح الكتب والأدوات الرقمية المقترحة أدناه لاقتنائها والبدء في تطبيقها فوراً.',
+    browseStoreBtn: 'تصفح الكتب والأدوات المقترحة 🛒',
     downloadOfflineBtn: 'تحميل نسخة أوفلاين 📥',
     accessTypeIncluded: 'مشمول باشتراكك ✓',
     upcomingBadge: 'قريباً في المتجر ⏳',
-    upcomingTitle: 'أدلة وكتب إكلينيكية هتنزل قريب',
+    upcomingTitle: 'كتب وأدوات رقمية هتنزل قريب',
     upcomingDesc: 'دكاترتنا بيجهزوا أدلة ووصفات جديدة بأكلات البيت وحلول لمقاومة الإنسولين هتنزل قريب جداً.',
     upcomingItem1Title: 'دليل مقاومة الإنسولين وتكيس المبايض بأكلات البيت',
     upcomingItem1Desc: 'بروتوكول علاجي متكامل لتنظيم الهرمونات وتنشيط الحرق ومحاربة تكيسات المبايض بدون حرمان.',
@@ -1477,7 +1567,7 @@ const egTranslations: PortalTranslations = {
     guideFeaturedTitle: 'كتيب 49 سراً للوزن المثالي بدون دايت',
     guideFeaturedPrice: '199 ج.م',
     guideFeaturedDesc: 'أكتر كتيب مبيعاً لتعديل العادات وتظبيط المقاسات بدون أي حرمان.',
-    btnBrowseStore: 'شوف باقي الأدلة والكتيبات ←',
+    btnBrowseStore: 'شوف باقي الكتب والأدوات والكتيبات ←',
     videoBadge: '#فيديو_دقيقة_مع_الدكتور',
     videoTitle: 'بتجوع بالليل وعايز تاكل وماتلخبطش الدايت؟ الحل هنا',
     videoDesc: 'فيديو قصير من دكاترة نيوتري شيفت هيقولك على حيل بسيطة تهدي بيها الجوع بليل من غير ما تبوظ خطتك.',
@@ -1529,40 +1619,12 @@ const egTranslations: PortalTranslations = {
     searchPh: 'ابحث في المواضيع، مثلاً: الإنسولين، الغدة، ثبات الوزن، أكل البيت...',
     readMoreBtn: 'اقرأ المقال الطبي كامل ←',
     articlesTitle: '📚 أحدث المقالات الطبية المنشورة',
-    articles: [
-      {
-        id: '1',
-        title: 'ليه حساب السعرات التقليدي بيفشل مع مقاومة الإنسولين؟',
-        excerpt: 'إزاي هرمونات الشبع وحرق الدهون بتتحكم في معدل الأيض والحرق بدون ما يفيدك تقليل الأكل والحرمان.',
-        readTime: '6 دقائق قراءة',
-        tag: 'مقاومة الإنسولين',
-        slug: '/insulin-resistance-calories-myth/',
-      },
-      {
-        id: '2',
-        title: 'إزاي تكسر ثبات الميزان والعزومات بدون ما تبوظ الدايت؟',
-        excerpt: 'الخطوات الطبية لإعادة تنشيط هرمون الليبتين والغدة الدرقية لما وزنك يثبت أكتر من أسبوعين.',
-        readTime: '8 دقائق قراءة',
-        tag: 'ثبات الوزن',
-        slug: '/weight-loss-plateau-protocol/',
-      },
-      {
-        id: '3',
-        title: 'دهون الكبد (NAFLD): إزاي تتخلص منها بأكلات البيت؟',
-        excerpt: 'أحدث التوصيات الطبية للتخلص من دهون الكبد الثلاثية وتحسين إنزيمات ALT و AST بأكل بيتك.',
-        readTime: '7 دقائق قراءة',
-        tag: 'صحة الكبد',
-        slug: '/fatty-liver-reversal-guide/',
-      },
-      {
-        id: '4',
-        title: 'التحاليل المهمة اللي لازم تعملها لو ماشي على نظام غذائي',
-        excerpt: 'فحوصات HOMA-IR ودهون الدم والغدة والحديد لتفصيل خطتك بدقة مع دكاترة العيادة.',
-        readTime: '5 دقائق قراءة',
-        tag: 'فحوصات وتحاليل',
-        slug: '/essential-metabolic-lab-tests/',
-      },
-    ],
+    ghostHubBadge: '🌿 موسوعة نيوتري شيفت الطبية (Ghost CMS)',
+    ghostHubDesc:
+      'تصفح كل المواضيع الطبية، وأحدث المقالات العلمية، والأدلة والمنتجات المجانية مباشرة على منصة المحتوى الطبي لنيوتري شيفت.',
+    ghostTopicsCta: 'تصفح المواضيع والتصنيفات الطبية ↗',
+    ghostArticlesCta: 'تصفح أحدث المقالات المنشورة ↗',
+    ghostGuidesCta: 'الأدلة والمنتجات المجانية ↗',
   },
   authGate: {
     badge: 'بوابة المشتركين الرسمية',
@@ -1582,6 +1644,32 @@ const egTranslations: PortalTranslations = {
     quoteTitle: 'علاج السبب مش مجرد ورقة دايت',
     quoteDesc: 'بنصلح لخبطة الهرمونات ومقاومة الإنسولين من الجذور بأكلات بيتك وبدون حرمان، مش بنجوعك وخلاص.',
     quoteAuthor: '— دكاترة واستشاريي نيوتري شيفت',
+  },
+  customerIntake: {
+    heroBadge: 'تفعيل الرعاية الطبية',
+    heroTitle: 'فتح وتفعيل ملفك الطبي كـ مريض (مجاناً)',
+    heroDesc: 'أكمل بياناتك الشخصية والسريرية لتسجيل ملفك الطبي الرسمي في قاعدة بيانات العيادة والحصول على رقم ملف PAT- الخاص بك والبدء في متابعة مقاساتك مجاناً.',
+    heroBtn: 'تفعيل الملف الطبي دلوقتي (مجاناً)',
+    modalTitle: 'استمارة تفعيل الملف الطبي الإكلينيكي',
+    modalSubtitle: 'سجل بياناتك الطبية لفتح ملفك المعتمد في منظومة نيوتري شيفت للرعاية الصحية.',
+    nameLabel: 'الاسم الثلاثي أو الرباعي *',
+    namePh: 'مثال: أحمد محمود علي',
+    sexLabel: 'النوع (الجنس) *',
+    male: 'ذكر',
+    female: 'أنثى',
+    dobLabel: 'تاريخ الميلاد *',
+    mobileLabel: 'رقم الموبايل (واتساب) *',
+    mobilePh: 'مثال: 01012345678',
+    countryLabel: 'دولة الإقامة *',
+    cityLabel: 'المدينة / المحافظة',
+    cityPh: 'مثال: القاهرة / الإسكندرية',
+    goalsLabel: 'الهدف الصحي أو الحالات الصحية السابقة (اختياري)',
+    goalsPh: 'مثال: مقاومة إنسولين، خمول غدة، رغبة في نزول الوزن...',
+    submitBtn: 'تأكيد وفتح الملف الطبي رسمياً',
+    submittingBtn: 'ثواني وبنفتح الملف في قاعدة البيانات...',
+    successTitle: 'تم فتح وتفعيل ملفك الطبي بنجاح! 🎉',
+    successDesc: 'تم ربط ملفك الطبي بحسابك بنجاح. رقم ملفك الطبي هو:',
+    closeBtn: 'إغلاق ومتابعة',
   },
   reception: {
     deskTitle: 'المواعيد و الحجوزات',
@@ -1618,6 +1706,9 @@ const egTranslations: PortalTranslations = {
     searchResultsTitle: 'نتائج البحث',
     loadingRecentPatients: 'جاري تحميل أحدث المرضى...',
     recentCountBadge: 'مرضى',
+    loadMorePatients: 'تحميل 5 مرضى كمان',
+    loadingMorePatients: 'بيحمّل الباقي...',
+    allPatientsLoaded: 'تم تحميل كل المرضى',
     bookNewAppointment: 'حجز ميعاد جديد في العيادة',
     bookingSubtitle: 'تسجيل حضور فوري أو كشوفات أولى أو استشارات لفرع',
     defaultDurationPrefix: 'مدة الكشف الافتراضية:',
@@ -1755,7 +1846,7 @@ const egTranslations: PortalTranslations = {
       dailyOps: 'العمليات والمتابعة اليومية',
       caseFollowups: 'متابعة الحالات',
       communications: 'مركز التواصل',
-      referrals: 'مركز الإحالات الطبية',
+      referrals: 'مركز الإحالات الطبية والتوجيه',
       financial: 'مركز الإيرادات والخزينة',
       catalog: 'كتالوج الخدمات والباقات',
       clinicalVault: 'الخطط والمستندات الطبية',
@@ -1797,12 +1888,16 @@ const egTranslations: PortalTranslations = {
       closeout: 'تقفيل الوردية',
       insurance: 'التأمين الطبي',
       accruals: 'مستحقات الأطباء',
+      subscriptions: 'الاشتراكات وتدقيق التحويل',
+      subscriptionsPending: 'طلبات التحويل المعلقة',
+      subscriptionsActive: 'سجل الاشتراكات الفعالة',
       catalogServices: 'الخدمات الإكلينيكية',
       catalogPackages: 'الباقات العلاجية',
       catalogPractitioners: 'تخصيصات الأطباء',
       clinicalDocuments: 'خزينة الخطط والمستندات',
       settingsFacility: 'إعدادات المنشأة والتشغيل',
       settingsGeneral: 'الملف التعريفي والمنشأة',
+      settingsBranches: 'فروع ومقرات المنشأة',
       settingsQueueDisplay: 'صالة الانتظار والشاشات',
       settingsBookingPolicies: 'سياسات وقواعد الحجز',
       settingsCurrencies: 'العملات وأسعار الصرف',
@@ -1903,12 +1998,12 @@ const aeTranslations: PortalTranslations = {
   },
   productsTab: {
     ...saTranslations.productsTab,
-    desc: 'أدلة إكلينيكية أعدها فريق NutriShift الطبي لتساعدك على التطبيق العملي اليومي.',
+    desc: 'كتب التغذية المتخصصة و الملفات والادوات و المنتجات المصصمة من نيوتري شيفت',
     guide1Title: 'دليل المائدة الخليجية المتوازنة (50 وجبة علاجية)',
     guide4Title: 'الدليل الصيدلاني للمكملات وفيتامينات الأيض',
     badgeMostPopular: 'الأكثر تحميلاً',
     bestsellerBadge: 'الكتيب الأكثر طلباً 📘',
-    upcomingTitle: 'إصدارات وأدلة رقمية قادمة',
+    upcomingTitle: 'إصدارات وكتب وأدوات رقمية قادمة',
     upcomingDesc: 'يعمل فريقنا الطبي على إعداد أدلة علاجية وقوائم مبتكرة تناسب نمط الحياة العصري.',
   },
   contactTab: {
@@ -1947,6 +2042,32 @@ const aeTranslations: PortalTranslations = {
     badge: 'بوابة المشتركين الرسمية',
     quoteAuthor: '— الفريق الطبي لعيادات نيوتري شيفت',
   },
+  customerIntake: {
+    heroBadge: 'تفعيل الرعاية الطبية',
+    heroTitle: 'فتح وتفعيل ملفك الطبي كـ مريض (مجاناً)',
+    heroDesc: 'أكمل بياناتك الشخصية والسريرية لتسجيل ملفك الطبي الرسمي في قاعدة بيانات العيادة والحصول على رقم ملف PAT- الخاص بك والبدء في متابعة مقاساتك مجاناً.',
+    heroBtn: 'تفعيل الملف الطبي الآن (مجاناً)',
+    modalTitle: 'استمارة تفعيل الملف الطبي الإكلينيكي',
+    modalSubtitle: 'سجل بياناتك الطبية لفتح ملفك المعتمد في منظومة نيوتري شيفت للرعاية الصحية.',
+    nameLabel: 'الاسم الثلاثي أو الرباعي *',
+    namePh: 'مثال: أحمد محمود علي',
+    sexLabel: 'النوع (الجنس) *',
+    male: 'ذكر',
+    female: 'أنثى',
+    dobLabel: 'تاريخ الميلاد *',
+    mobileLabel: 'رقم الهاتف المحمول (واتساب) *',
+    mobilePh: 'مثال: 01012345678',
+    countryLabel: 'دولة الإقامة *',
+    cityLabel: 'المدينة / المحافظة',
+    cityPh: 'مثال: الرياض / جدة',
+    goalsLabel: 'الهدف الصحي أو الحالات الصحية السابقة (اختياري)',
+    goalsPh: 'مثال: مقاومة أنسولين، خمول غدة، رغبة في نزول الوزن...',
+    submitBtn: 'تأكيد وفتح الملف الطبي رسمياً',
+    submittingBtn: 'جارٍ فتح الملف في قاعدة البيانات...',
+    successTitle: 'تم فتح وتفعيل ملفك الطبي بنجاح! 🎉',
+    successDesc: 'تم ربط ملفك الطبي بحسابك بنجاح. رقم ملفك الطبي هو:',
+    closeBtn: 'إغلاق ومتابعة',
+  },
 };
 
 // ============================================================================
@@ -1969,11 +2090,11 @@ const arTranslations: PortalTranslations = {
     activePlanDefaultDesc: 'حسابك معتمد في قاعدة بيانات عيادات نيوتري شيفت الدولية.',
     starterName: 'باقة المتابعة الأساسية (USD)',
     starterFeature1: 'خطة تغذية علاجية مخصصة حسب تحاليلك ونمط حياتك الشخصي',
-    starterFeature3: 'الوصول الكامل لمكتبة الوصفات والأدلة الرقمية الدولية',
+    starterFeature3: 'الوصول الكامل لمكتبة الوصفات والكتب والأدوات الرقمية الدولية',
     starterWaText: 'مرحباً دكتور، أود الاستفسار والاشتراك في باقة المتابعة الأساسية للبدء في خطتي العلاجية.',
     vipBadge: 'الأكثر اختياراً ونتائج',
     vipFeature3: 'إعادة تصميم الخطة فوراً عند حدوث أي ثبات وزن أو سفر أو مناسبات',
-    vipFeature6: 'تحميل مجاني لجميع الأدلة الرقمية والكتب الإكلينيكية الدولية',
+    vipFeature6: 'تحميل مجاني لجميع الكتب والأدوات الرقمية والكتب الإكلينيكية الدولية',
     vipWaText: 'مرحباً دكتور، أود الاستفسار والاشتراك في باقة الرعاية الشاملة VIP والبدء في الخطة.',
     intensiveBadge: 'تحول جذري شامل',
     intensiveWaText: 'مرحباً دكتور، أود تفعيل الاشتراك في المعسكر الأيضي المكثف لكسر ثبات الوزن.',
@@ -1984,14 +2105,14 @@ const arTranslations: PortalTranslations = {
   },
   productsTab: {
     ...saTranslations.productsTab,
-    desc: 'أدلة علمية مبسطة أعدها فريق NutriShift الطبي لتساعدك على التطبيق العملي اليومي لنمط حياتك الصحي.',
+    desc: 'كتب التغذية المتخصصة و الملفات والادوات و المنتجات المصصمة من نيوتري شيفت',
     guide1Title: 'دليل الوجبات الأيضية المتوازنة (50 وجبة علاجية مختارة)',
     guide1Sub: '49 سراً وحيلة عملية للوصول لوزنك المثالي بدون دايت وحرمان',
     guide1Desc: 'كتيب إكلينيكي مفصل بالجرامات والماكروز يضم أكلات صحية محبوبة بأسلوب علاجي يخفض مقاومة الأنسولين.',
     guide4Title: 'الدليل الصيدلاني للمكملات الغذائية وفيتامينات الأيض',
     badgeMostPopular: 'الأكثر تحميلاً',
     bestsellerBadge: 'الكتيب الأكثر مبيعاً 📘',
-    upcomingTitle: 'إصدارات وأدلة رقمية قادمة',
+    upcomingTitle: 'إصدارات وكتب وأدوات رقمية قادمة',
     upcomingDesc: 'فريقنا الطبي يعمل باستمرار على إعداد وتدقيق أدلة علاجية وقوائم مبتكرة لدعم صحتك.',
   },
   contactTab: {
@@ -2117,6 +2238,25 @@ const enTranslations: PortalTranslations = {
     availablePlansBadge: 'Verified Clinical Care Plans',
     availablePlansTitle: 'Available Care Plans & Memberships',
     availablePlansDesc: 'Choose the optimal clinical plan for your health objectives and start working directly with clinic physicians.',
+    tab_1m: '1 Month',
+    tab_3m: '3 Months',
+    tab_6m: '6 Months',
+    tab_12m: '12 Months',
+    savingsBadge: 'Extra Savings',
+    bestValueBadge: 'Best Value',
+    approxLabel: 'approx.',
+    monthSuffix: 'month',
+    discountOff: 'OFF',
+    subscriptionsTabTitle: 'Subscriptions & Care Plans',
+    receiptsTabTitle: 'Invoices & Certified Receipts',
+    freeTierTitle: 'Basic Follow-up & Free Medical File',
+    freeTierDesc: 'Your medical file is active on the free basic care tier. You can log measurements and track your vitals for free, or upgrade to a comprehensive plan for personalized nutrition protocols and daily medical oversight.',
+    freeTierBadge: 'Free Tier ✓',
+    upgradeToPaidBtn: 'Upgrade to Full Clinical Care Plan ↓',
+    noActiveSubscription: 'No active paid subscription at this moment.',
+    enrolledPlanLabel: 'Current Plan:',
+    enrolledDoctorLabel: 'Attending Physician:',
+    statusActiveLabel: 'Active & Verified ✓',
   },
   productsTab: {
     title: 'Digital Library & Clinical Guides',
@@ -2335,40 +2475,12 @@ const enTranslations: PortalTranslations = {
     searchPh: 'Search clinical topics, e.g., Insulin, Thyroid, Weight Plateau...',
     readMoreBtn: 'Read Full Clinical Article →',
     articlesTitle: '📚 Latest Clinical Publications',
-    articles: [
-      {
-        id: '1',
-        title: 'Why Traditional Calorie Counting Fails with Insulin Resistance',
-        excerpt: 'How satiety hormones and metabolic adaptations dictate basal metabolic rate (BMR) regardless of arithmetic deficits.',
-        readTime: '6 min read',
-        tag: 'Insulin Resistance',
-        slug: '/insulin-resistance-calories-myth/',
-      },
-      {
-        id: '2',
-        title: 'Clinical Protocol for Managing Weight Loss Plateaus',
-        excerpt: 'Evidence-based strategies to reset leptin sensitivity and thyroid feedback loops when weight remains stagnant for >2 weeks.',
-        readTime: '8 min read',
-        tag: 'Weight Plateau',
-        slug: '/weight-loss-plateau-protocol/',
-      },
-      {
-        id: '3',
-        title: 'Non-Alcoholic Fatty Liver Disease (NAFLD): How to Reverse It',
-        excerpt: 'Latest clinical dietary guidelines for clearing hepatic triglycerides and normalizing liver enzymes (ALT & AST).',
-        readTime: '7 min read',
-        tag: 'Liver Health',
-        slug: '/fatty-liver-reversal-guide/',
-      },
-      {
-        id: '4',
-        title: 'Essential Periodic Lab Panels for Clinical Nutrition Patients',
-        excerpt: 'Comprehensive panel checklist (HOMA-IR, Lipid Profile, TSH, Ferritin) for precise clinical customization.',
-        readTime: '5 min read',
-        tag: 'Lab Panels',
-        slug: '/essential-metabolic-lab-tests/',
-      },
-    ],
+    ghostHubBadge: '🌿 NutriShift Medical Hub (Ghost CMS)',
+    ghostHubDesc:
+      'Browse all clinical topics, newly published articles, and free interactive nutrition guides directly on our editorial hub.',
+    ghostTopicsCta: 'Browse Clinical Topics ↗',
+    ghostArticlesCta: 'View Latest Articles ↗',
+    ghostGuidesCta: 'Explore Free Guides ↗',
   },
   authGate: {
     badge: 'Official Member Portal - NutriShift Clinical Nutrition',
@@ -2388,6 +2500,32 @@ const enTranslations: PortalTranslations = {
     quoteTitle: 'Treating the Root Cause First',
     quoteDesc: 'We treat underlying hormonal and metabolic dysfunctions, never superficial symptoms.',
     quoteAuthor: '— NutriShift Clinical Team',
+  },
+  customerIntake: {
+    heroBadge: 'Clinical File Activation',
+    heroTitle: 'Activate Your Free Patient Medical File',
+    heroDesc: 'Complete your essential demographic and clinical baseline to open your certified medical record, receive your official PAT- ID, and unlock vital tracking for free.',
+    heroBtn: 'Activate Medical File Now (Free)',
+    modalTitle: 'Clinical Patient Intake Form',
+    modalSubtitle: 'Register your clinical profile to open your verified record in the NutriShift Healthcare Registry.',
+    nameLabel: 'Full Legal Name *',
+    namePh: 'e.g. John Doe',
+    sexLabel: 'Biological Sex *',
+    male: 'Male',
+    female: 'Female',
+    dobLabel: 'Date of Birth *',
+    mobileLabel: 'Mobile / WhatsApp Number *',
+    mobilePh: 'e.g. +201012345678',
+    countryLabel: 'Country of Residence *',
+    cityLabel: 'City / Governorate',
+    cityPh: 'e.g. Cairo / Riyadh',
+    goalsLabel: 'Health Goals & Medical History (Optional)',
+    goalsPh: 'e.g. Insulin resistance, hypothyroidism, weight management...',
+    submitBtn: 'Confirm & Open Official Medical File',
+    submittingBtn: 'Registering medical record...',
+    successTitle: 'Medical Record Successfully Activated! 🎉',
+    successDesc: 'Your official medical file has been linked to your account. Your Patient ID is:',
+    closeBtn: 'Close & Continue',
   },
   reception: {
     deskTitle: 'Reception Desk & Appointments Management',
@@ -2424,6 +2562,9 @@ const enTranslations: PortalTranslations = {
     searchResultsTitle: 'Search Results',
     loadingRecentPatients: 'Loading recent patients...',
     recentCountBadge: 'patients',
+    loadMorePatients: 'Load 5 more patients',
+    loadingMorePatients: 'Loading more...',
+    allPatientsLoaded: 'All patients loaded',
     bookNewAppointment: 'Book New Clinic Appointment',
     bookingSubtitle: 'Instant walk-in registration, initial consultations, or follow-ups for branch',
     defaultDurationPrefix: 'Default appointment duration:',
@@ -2561,7 +2702,7 @@ const enTranslations: PortalTranslations = {
       dailyOps: 'Daily Operations',
       caseFollowups: 'Case Follow-ups',
       communications: 'Communications Hub',
-      referrals: 'Medical Referrals',
+      referrals: 'Medical Referrals & Routing',
       financial: 'Revenue & Treasury',
       catalog: 'Services & Packages',
       clinicalVault: 'Clinical Plans & Vault',
@@ -2603,12 +2744,16 @@ const enTranslations: PortalTranslations = {
       closeout: 'Shift Closeout',
       insurance: 'Medical Insurance',
       accruals: 'Practitioner Accruals',
+      subscriptions: 'Subscriptions & Manual Review',
+      subscriptionsPending: 'Pending Payment Requests',
+      subscriptionsActive: 'Active Subscribers Ledger',
       catalogServices: 'Clinical Services',
       catalogPackages: 'Treatment Packages',
       catalogPractitioners: 'Practitioner Settings',
       clinicalDocuments: 'Documents & Plans Vault',
       settingsFacility: 'Facility & Operations',
       settingsGeneral: 'Clinic Profile & Info',
+      settingsBranches: 'Branches & Facilities',
       settingsQueueDisplay: 'Waiting Area Display',
       settingsBookingPolicies: 'Booking Policies',
       settingsCurrencies: 'Currencies & Exchange',

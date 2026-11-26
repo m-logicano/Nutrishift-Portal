@@ -1,6 +1,6 @@
 import React from 'react';
 import { requireStaff } from '@/lib/auth/guards';
-import { getClinicDefaults } from '@/modules/admin/clinic-settings';
+import { getClinicDefaults, getPrimaryBranch } from '@/modules/admin/clinic-settings';
 import { getFinancialOverview, getSalesInvoicesList } from '@/modules/admin/financial';
 import { InvoicesLedgerView } from '@/components/admin/financial/views/InvoicesLedgerView';
 
@@ -12,9 +12,10 @@ export const metadata = {
 export default async function FinancialInvoicesPage() {
   const staff = await requireStaff('admin', 'receptionist');
   const defaults = await getClinicDefaults();
+  const primaryBranch = getPrimaryBranch(defaults);
 
   const [metrics, invoices] = await Promise.all([
-    getFinancialOverview(defaults.defaultClinicBranch),
+    getFinancialOverview(primaryBranch.nameAr),
     getSalesInvoicesList({ limit: 50 }),
   ]);
 
@@ -23,7 +24,7 @@ export default async function FinancialInvoicesPage() {
       invoices={invoices}
       metrics={metrics}
       staffRole={staff.staffRole || 'receptionist'}
-      branchName={defaults.defaultClinicBranch}
+      branchName={primaryBranch.nameAr}
     />
   );
 }

@@ -1,6 +1,6 @@
 import React from 'react';
 import { requireStaff } from '@/lib/auth/guards';
-import { getClinicDefaults } from '@/modules/admin/clinic-settings';
+import { getClinicDefaults, getPrimaryBranch } from '@/modules/admin/clinic-settings';
 import { getDailyShiftSummary } from '@/modules/admin/financial';
 import { ShiftCloseoutView } from '@/components/admin/financial/views/ShiftCloseoutView';
 
@@ -12,14 +12,15 @@ export const metadata = {
 export default async function FinancialCloseoutPage() {
   const staff = await requireStaff('admin', 'receptionist');
   const defaults = await getClinicDefaults();
+  const primaryBranch = getPrimaryBranch(defaults);
 
-  const summary = await getDailyShiftSummary(undefined, defaults.defaultClinicBranch);
+  const summary = await getDailyShiftSummary(undefined, primaryBranch.nameAr);
 
   return (
     <ShiftCloseoutView
       summary={summary}
       staffName={staff.name || staff.email}
-      branchName={defaults.defaultClinicBranch}
+      branchName={primaryBranch.nameAr}
     />
   );
 }

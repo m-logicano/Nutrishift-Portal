@@ -9,7 +9,7 @@ import type {
   PublicQueueDisplaySettings,
   PublicQueueAnnouncement,
   PublicQueueAnnouncementCategory,
-} from '@/modules/admin/clinic-settings';
+} from '@/modules/admin/clinic-settings.types';
 import { SETTINGS_COPY } from '@/copy/settings';
 import {
   Save,

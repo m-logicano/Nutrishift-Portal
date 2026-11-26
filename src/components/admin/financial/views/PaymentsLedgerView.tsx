@@ -7,10 +7,6 @@ import {
   Filter,
   PlusCircle,
   RefreshCw,
-  Printer,
-  CreditCard,
-  Building2,
-  Calendar,
   AlertCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';

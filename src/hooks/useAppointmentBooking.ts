@@ -9,7 +9,7 @@ import {
   resolveEffectiveCatalogItems,
 } from '@/modules/catalog/domain/practitioner-customization-resolver';
 import { resolveDefaultServiceSelection } from '@/modules/appointments/domain/service-selection';
-import type { ClinicDefaults } from '@/modules/admin/clinic-settings';
+import { type ClinicDefaults, getPrimaryBranch } from '@/modules/admin/clinic-settings.types';
 import type { CatalogItem } from '@/modules/catalog/types';
 import type { EffectiveCatalogItem } from '@/modules/catalog/domain/contracts/booking-customization.contract';
 import type { BookingSuccessData } from '@/components/admin/BookingSuccessView';
@@ -223,7 +223,7 @@ export function useAppointmentBooking({
               paidAmount: res.paidAmount,
               currency: res.currency || 'EGP',
               notes: notes?.trim() ? notes.trim() : undefined,
-              branch: defaults.defaultClinicBranch,
+              branch: getPrimaryBranch(defaults).nameAr,
               financialSnapshot: res.financialSnapshot || financialSnapshot || undefined,
               paymentWarning: res.paymentWarning,
               modality,

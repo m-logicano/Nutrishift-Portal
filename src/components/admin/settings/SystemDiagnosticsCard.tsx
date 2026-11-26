@@ -2,7 +2,7 @@
 
 import React, { useState, useTransition } from 'react';
 import { resyncClinicConfigAction } from '@/actions/admin';
-import type { ClinicDefaults } from '@/modules/admin/clinic-settings';
+import type { ClinicDefaults } from '@/modules/admin/clinic-settings.types';
 import { SETTINGS_COPY } from '@/copy/settings';
 import {
   Code2,

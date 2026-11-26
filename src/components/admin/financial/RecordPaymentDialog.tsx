@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
   X,
@@ -14,7 +14,6 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
 import { recordClinicPaymentAction } from '@/actions/admin';
 import type { SalesInvoiceRecord, ReceiptData } from '@/modules/admin/financial-types';
 
@@ -33,16 +32,23 @@ export function RecordPaymentDialog({
   invoice,
   onPaymentSuccess,
 }: Props) {
-  const [amount, setAmount] = useState<string>('');
+  const [amount, setAmount] = useState<string>(() =>
+    invoice ? String(invoice.outstanding_amount || invoice.grand_total || '') : ''
+  );
   const [modeOfPayment, setModeOfPayment] = useState<PaymentMethodType>('Cash');
   const [referenceNo, setReferenceNo] = useState<string>('');
-  const [customerName, setCustomerName] = useState<string>('');
-  const [customerId, setCustomerId] = useState<string>('');
+  const [customerName, setCustomerName] = useState<string>(() =>
+    invoice ? invoice.patient_name || invoice.customer_name || invoice.customer : ''
+  );
+  const [customerId, setCustomerId] = useState<string>(() => invoice?.customer ?? '');
   const [notes, setNotes] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const resetKey = `${open ? '1' : '0'}:${invoice?.name ?? ''}`;
+  const [prevResetKey, setPrevResetKey] = useState(resetKey);
 
-  useEffect(() => {
+  if (prevResetKey !== resetKey) {
+    setPrevResetKey(resetKey);
     if (invoice) {
       setAmount(String(invoice.outstanding_amount || invoice.grand_total || ''));
       setCustomerName(invoice.patient_name || invoice.customer_name || invoice.customer);
@@ -58,7 +64,7 @@ export function RecordPaymentDialog({
       setNotes('');
       setErrorMessage(null);
     }
-  }, [invoice, open]);
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,8 +99,10 @@ export function RecordPaymentDialog({
       } else {
         setErrorMessage(res.error || 'فشل تسجيل السداد. يرجى مراجعة البيانات.');
       }
-    } catch (err: any) {
-      setErrorMessage(err.message || 'حدث خطأ غير متوقع أثناء تسجيل الدفعة.');
+    } catch (err: unknown) {
+      setErrorMessage(
+        err instanceof Error ? err.message : 'حدث خطأ غير متوقع أثناء تسجيل الدفعة.'
+      );
     } finally {
       setIsSubmitting(false);
     }

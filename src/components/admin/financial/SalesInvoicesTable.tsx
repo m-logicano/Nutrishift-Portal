@@ -3,20 +3,15 @@
 import React, { useState, useMemo } from 'react';
 import {
   Search,
-  Filter,
   Receipt,
   CreditCard,
   RotateCcw,
   Printer,
-  ChevronDown,
-  CheckCircle2,
-  Clock,
-  AlertTriangle,
   FileX,
-  ExternalLink,
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { PatientProfileLink } from '@/components/admin/PatientProfileLink';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatDateDDMMYYYY } from '@/lib/timezone';
@@ -197,7 +192,15 @@ export function SalesInvoicesTable({
                       {/* Patient Name & Customer Code */}
                       <TableCell className="py-3.5">
                         <div className="font-semibold text-slate-900">
-                          {inv.patient_name || inv.customer_name || inv.customer}
+                          {inv.patient ? (
+                            <PatientProfileLink
+                              patientId={inv.patient}
+                              patientName={inv.patient_name || inv.customer_name || inv.customer}
+                              className="font-semibold text-slate-900"
+                            />
+                          ) : (
+                            <span>{inv.patient_name || inv.customer_name || inv.customer}</span>
+                          )}
                         </div>
                         <div className="text-[10px] text-slate-400 font-mono mt-0.5">
                           {inv.patient || inv.customer}

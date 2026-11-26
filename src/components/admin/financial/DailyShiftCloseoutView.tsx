@@ -6,13 +6,11 @@ import {
   Banknote,
   CreditCard,
   ArrowRightLeft,
-  Shield,
   CheckCircle2,
   AlertTriangle,
   Lock,
   Loader2,
   FileText,
-  Printer,
   Calendar,
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
@@ -85,8 +83,10 @@ export function DailyShiftCloseoutView({
       } else {
         setErrorMessage(res.error || 'فشل في إغلاق الوردية.');
       }
-    } catch (err: any) {
-      setErrorMessage(err.message || 'حدث خطأ غير متوقع أثناء إغلاق الوردية.');
+    } catch (err: unknown) {
+      setErrorMessage(
+        err instanceof Error ? err.message : 'حدث خطأ غير متوقع أثناء إغلاق الوردية.'
+      );
     } finally {
       setIsSubmitting(false);
     }

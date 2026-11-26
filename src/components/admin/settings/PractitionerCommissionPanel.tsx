@@ -5,7 +5,7 @@ import { Percent, Save, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { savePractitionerCommissionRulesAction } from '@/actions/financial-accruals';
-import type { PractitionerConfig } from '@/modules/admin/clinic-settings';
+import type { PractitionerConfig } from '@/modules/admin/clinic-settings.types';
 import type { CatalogItem } from '@/modules/catalog/types';
 import type { CommissionRule } from '@/modules/admin/domain/accruals/accrual-types';
 

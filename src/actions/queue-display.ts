@@ -1,6 +1,11 @@
 'use server';
 
-import { getClinicDefaults, updateClinicDefaults, type PublicQueueDisplaySettings } from '@/modules/admin/clinic-settings';
+import {
+  getClinicDefaults,
+  updateClinicDefaults,
+  getPrimaryBranch,
+  type PublicQueueDisplaySettings,
+} from '@/modules/admin/clinic-settings';
 import { requireStaff } from '@/lib/auth/guards';
 import { getTodayAppointments } from '@/modules/admin/appointment-desk';
 import { getPractitionerDayScheduleSnapshot } from '@/modules/appointments/infrastructure/schedule.repo';
@@ -165,11 +170,8 @@ export async function getLiveTvQueueDataAction(clinicId?: string): Promise<Patie
       ? Math.max(50, 100 - telemetry.doctorDelayMinutes * 2)
       : 100;
 
-  const branchLabel = defaults.defaultClinicBranch
-    ? defaults.defaultClinicBranch.toLowerCase().includes('main')
-      ? 'الفرع الرئيسي'
-      : defaults.defaultClinicBranch
-    : 'الفرع الرئيسي';
+  const primaryBranch = getPrimaryBranch(defaults);
+  const branchLabel = primaryBranch.nameAr;
 
   return {
     clinicId: targetClinic || 'all',

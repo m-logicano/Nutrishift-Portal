@@ -8,11 +8,6 @@ import {
   Share2,
   X,
   CheckCircle2,
-  Building,
-  Calendar,
-  User,
-  CreditCard,
-  Phone,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { ReceiptData } from '@/modules/admin/financial-types';

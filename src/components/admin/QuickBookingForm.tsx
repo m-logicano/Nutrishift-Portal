@@ -26,7 +26,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { getClinicToday } from '@/lib/timezone';
-import type { ClinicDefaults } from '@/modules/admin/clinic-settings';
+import { type ClinicDefaults, getPrimaryBranch } from '@/modules/admin/clinic-settings.types';
 import type { CatalogItem } from '@/modules/catalog/types';
 import type { PatientPackageEntitlement } from '@/modules/catalog/domain/catalog.types';
 import type { BookingServiceLine } from '@/modules/appointments/domain/appointment.types';
@@ -356,7 +356,7 @@ export function QuickBookingForm({
           selectedDate,
           selectedSlot,
           notes,
-          branch: defaults.defaultClinicBranch,
+          branch: getPrimaryBranch(defaults).nameAr,
           localFinancialSnapshot: financialSnapshot,
           modality,
           meetingLink: modality === 'Telehealth' && meetingLink.trim() ? meetingLink.trim() : undefined,

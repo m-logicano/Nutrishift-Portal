@@ -3,7 +3,7 @@
 import React, { useState, useTransition } from 'react';
 import { X, Plus, Trash2, CheckCircle2, AlertCircle, Settings, Volume2 } from 'lucide-react';
 import { updatePublicQueueDisplaySettingsAction } from '@/actions/queue-display';
-import type { PublicQueueDisplaySettings, PublicQueueAnnouncement, PublicQueueAnnouncementCategory } from '@/modules/admin/clinic-settings';
+import type { PublicQueueDisplaySettings, PublicQueueAnnouncement, PublicQueueAnnouncementCategory } from '@/modules/admin/clinic-settings.types';
 
 interface CustomizeQueueNotesModalProps {
   isOpen: boolean;

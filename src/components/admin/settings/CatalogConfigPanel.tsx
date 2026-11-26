@@ -2,7 +2,7 @@
 
 import React, { useState, useTransition } from 'react';
 import { updateCatalogConfigAction, updateClinicDefaultsAction } from '@/actions/admin';
-import type { CatalogConfig } from '@/modules/admin/clinic-settings';
+import type { CatalogConfig } from '@/modules/admin/clinic-settings.types';
 import { Layers, Save, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';

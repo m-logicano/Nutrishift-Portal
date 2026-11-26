@@ -19,7 +19,6 @@ export interface FinancialLayoutClientProps {
 
 export function FinancialLayoutClient({
   branchName,
-  staffName,
   children,
 }: FinancialLayoutClientProps) {
   const router = useRouter();
@@ -33,7 +32,7 @@ export function FinancialLayoutClient({
   const [activeReceipt, setActiveReceipt] = useState<ReceiptData | null>(null);
 
   const [refundDialogOpen, setRefundDialogOpen] = useState(false);
-  const [selectedInvoiceForRefund, setSelectedInvoiceForRefund] = useState<SalesInvoiceRecord | null>(null);
+  const [selectedInvoiceForRefund] = useState<SalesInvoiceRecord | null>(null);
 
   const handleRefresh = () => {
     setIsRefreshing(true);

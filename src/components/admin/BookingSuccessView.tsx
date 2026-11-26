@@ -38,7 +38,7 @@ import {
   receptionCancelAppointmentAction,
   receptionRescheduleAppointmentAction,
 } from '@/actions/admin';
-import type { ClinicDefaults } from '@/modules/admin/clinic-settings';
+import type { ClinicDefaults } from '@/modules/admin/clinic-settings.types';
 import type { AppointmentFinancialSnapshot } from '@/modules/billing/types';
 
 export interface BookingSuccessData {

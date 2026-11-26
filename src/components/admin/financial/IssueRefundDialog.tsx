@@ -1,11 +1,10 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
   RotateCcw,
   X,
-  AlertTriangle,
   Loader2,
   CheckCircle2,
   ShieldAlert,
@@ -28,18 +27,23 @@ export function IssueRefundDialog({
   invoice,
   onRefundSuccess,
 }: Props) {
-  const [amount, setAmount] = useState<string>('');
+  const [amount, setAmount] = useState<string>(() =>
+    invoice ? String(invoice.grand_total || '') : ''
+  );
   const [reason, setReason] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const resetKey = `${open ? '1' : '0'}:${invoice?.name ?? ''}`;
+  const [prevResetKey, setPrevResetKey] = useState(resetKey);
 
-  useEffect(() => {
+  if (prevResetKey !== resetKey) {
+    setPrevResetKey(resetKey);
     if (invoice) {
       setAmount(String(invoice.grand_total || ''));
       setReason('');
       setErrorMessage(null);
     }
-  }, [invoice, open]);
+  }
 
   if (!invoice) return null;
 
@@ -80,8 +84,10 @@ export function IssueRefundDialog({
       } else {
         setErrorMessage(res.error || 'فشل في إصدار الإشعار الدائن.');
       }
-    } catch (err: any) {
-      setErrorMessage(err.message || 'حدث خطأ غير متوقع أثناء معالجة الاسترداد.');
+    } catch (err: unknown) {
+      setErrorMessage(
+        err instanceof Error ? err.message : 'حدث خطأ غير متوقع أثناء معالجة الاسترداد.'
+      );
     } finally {
       setIsSubmitting(false);
     }

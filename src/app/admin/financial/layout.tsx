@@ -1,6 +1,6 @@
 import React from 'react';
 import { requireStaff } from '@/lib/auth/guards';
-import { getClinicDefaults } from '@/modules/admin/clinic-settings';
+import { getClinicDefaults, getPrimaryBranch } from '@/modules/admin/clinic-settings';
 import { FinancialLayoutClient } from '@/components/admin/financial/FinancialLayoutClient';
 
 export interface FinancialLayoutProps {
@@ -10,10 +10,11 @@ export interface FinancialLayoutProps {
 export default async function FinancialLayout({ children }: FinancialLayoutProps) {
   const staff = await requireStaff('admin', 'receptionist');
   const defaults = await getClinicDefaults();
+  const primaryBranch = getPrimaryBranch(defaults);
 
   return (
     <FinancialLayoutClient
-      branchName={defaults.defaultClinicBranch}
+      branchName={primaryBranch.nameAr}
       staffName={staff.name || staff.email}
     >
       {children}

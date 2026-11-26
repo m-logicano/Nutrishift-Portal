@@ -1,6 +1,6 @@
 import React from 'react';
 import { requireStaff } from '@/lib/auth/guards';
-import { getClinicDefaults } from '@/modules/admin/clinic-settings';
+import { getClinicDefaults, getPrimaryBranch } from '@/modules/admin/clinic-settings';
 import { getPaymentEntriesList } from '@/modules/admin/financial-payments';
 import { PaymentsLedgerView } from '@/components/admin/financial/views/PaymentsLedgerView';
 
@@ -19,6 +19,7 @@ interface Props {
 export default async function FinancialPaymentsPage({ searchParams }: Props) {
   await requireStaff('admin', 'receptionist');
   const defaults = await getClinicDefaults();
+  const primaryBranch = getPrimaryBranch(defaults);
   const resolvedParams = searchParams ? await searchParams : undefined;
 
   const data = await getPaymentEntriesList({
@@ -29,7 +30,7 @@ export default async function FinancialPaymentsPage({ searchParams }: Props) {
 
   return (
     <PaymentsLedgerView
-      branchName={defaults.defaultClinicBranch}
+      branchName={primaryBranch.nameAr}
       initialEntries={data.entries}
       initialTotalAmount={data.totalAmount}
       initialCashTotal={data.cashTotal}
