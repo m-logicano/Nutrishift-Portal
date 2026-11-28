@@ -55,3 +55,5 @@ __pycache__/
 rendered_check.html
 
 
+.mcp.json
+.vscode/mcp.json
