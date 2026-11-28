@@ -1,10 +1,36 @@
-import { erpnext } from '@/lib/erpnext/client';
+import { erpnext, ERPNextApiError } from '@/lib/erpnext/client';
 import { CustomerDoc, CustomerDocSchema } from '@/lib/erpnext/types';
 import { z } from 'zod';
 
 const CustomerListSchema = z.array(CustomerDocSchema);
 
 export class ERPNextCustomerGateway {
+  /**
+   * Fetch Customer record directly by ERPNext Customer docname.
+   */
+  async getCustomerById(
+    customerId: string,
+    options: { skipCache?: boolean } = {}
+  ): Promise<CustomerDoc | null> {
+    const cleanId = (customerId || '').trim();
+    if (!cleanId) return null;
+
+    try {
+      const fetchOpts = options.skipCache
+        ? { revalidate: 0 }
+        : { tags: [`customer-id-${cleanId}`], revalidate: 60 };
+      return await erpnext.get<CustomerDoc>(
+        `/api/resource/Customer/${encodeURIComponent(cleanId)}`,
+        CustomerDocSchema,
+        fetchOpts
+      );
+    } catch (err) {
+      if (err instanceof ERPNextApiError && err.status === 404) {
+        return null;
+      }
+      throw err;
+    }
+  }
   /**
    * Search Customer by email or phone
    */
@@ -72,6 +98,31 @@ export class ERPNextCustomerGateway {
       `/api/resource/Customer/${encodeURIComponent(customerName)}`,
       CustomerDocSchema,
       { mobile_no: phone }
+    );
+  }
+
+  /**
+   * Update self-service profile fields on an existing Customer record.
+   */
+  async updateCustomerProfile(input: {
+    customerId: string;
+    customerName: string;
+    mobileNo: string;
+    territory: string;
+  }): Promise<CustomerDoc> {
+    const cleanId = (input.customerId || '').trim();
+    if (!cleanId) {
+      throw new Error('[ERPNextCustomerGateway] customerId is required to update customer profile');
+    }
+
+    return erpnext.put<CustomerDoc>(
+      `/api/resource/Customer/${encodeURIComponent(cleanId)}`,
+      CustomerDocSchema,
+      {
+        customer_name: input.customerName.trim(),
+        mobile_no: input.mobileNo.trim(),
+        territory: input.territory.trim(),
+      }
     );
   }
 }

@@ -113,9 +113,12 @@ describe('UnifiedPortalApp — Customer Experience in Main Portal Shell', () => 
       />
     );
 
-    // Profile tab guidance card
+    // Profile tab guidance card & self-service account card
     expect(html).toContain('customer-profile-apply-btn');
     expect(html).toContain('تفعيل الملف الطبي لمتابعة المقاسات والوزن');
+    expect(html).toContain('portal-account-card');
+    expect(html).toContain('portal-edit-profile-btn');
+    expect(html).toContain('portal-change-password-btn');
   });
 
   it('hides clinical/AI quota telemetry from customers and links packages to nutri-shift.com', () => {

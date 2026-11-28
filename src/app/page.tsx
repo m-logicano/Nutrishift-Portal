@@ -25,6 +25,8 @@ import type { AppointmentAssessmentDispatch } from '@/modules/assessments/domain
 import { mapPortalAppointmentDoc } from '@/modules/appointments/domain/appointment-duration-snapshot';
 import { loadCatalogNameMap } from '@/modules/catalog/infrastructure/catalog-name-map';
 import { getClinicDefaults, type ClinicDefaults } from '@/modules/admin/clinic-settings';
+import { getPortalProfileSnapshot } from '@/modules/patients/application/portal-profile.service';
+import type { PortalProfileSnapshot } from '@/modules/patients/domain/portal-profile.types';
 
 export default async function HomePage() {
   const session = await auth();
@@ -215,12 +217,27 @@ export default async function HomePage() {
     (p) => !purchasedCodes.has(p.itemCode) && !purchasedCodes.has(p.id)
   );
 
+  let portalProfileData: PortalProfileSnapshot | null = null;
+  if (session?.user?.email) {
+    try {
+      portalProfileData = await getPortalProfileSnapshot({
+        email: session.user.email,
+        name: session.user.name,
+        customerId: customerId || null,
+        patientId: patientId || null,
+      });
+    } catch (err) {
+      console.error('[HomePage] Portal profile snapshot fetch error:', err);
+    }
+  }
+
   return (
     <UnifiedPortalApp
       sessionUser={session?.user || null}
       isCustomer={isCustomer}
       customerId={customerId}
       profile={profileData}
+      portalProfile={portalProfileData}
       vitalSigns={vitalSignsData}
       patientFiles={filesData}
       invoices={invoicesData}

@@ -300,6 +300,46 @@ export class ERPNextPatientGateway {
   }
 
   /**
+   * Update self-service demographic and contact fields on Patient DocType.
+   */
+  async updatePatientDemographics(input: {
+    patientId: string;
+    patientName: string;
+    mobile: string;
+    country: string;
+    dob?: string;
+    sex?: 'Female' | 'Male' | null;
+    bloodGroup?: string | null;
+    maritalStatus?: string | null;
+    occupation?: string | null;
+  }): Promise<PatientDoc> {
+    const cleanId = (input.patientId || '').trim();
+    if (!cleanId) {
+      throw new Error('[ERPNextPatientGateway] patientId is required to update demographics');
+    }
+
+    const trimmedName = input.patientName.trim();
+    const payload: Record<string, unknown> = {
+      patient_name: trimmedName,
+      first_name: trimmedName.split(/\s+/)[0] || trimmedName,
+      mobile: input.mobile.trim(),
+      country: input.country.trim(),
+    };
+
+    if (input.dob !== undefined) payload.dob = input.dob || null;
+    if (input.sex !== undefined && input.sex !== null) payload.sex = input.sex;
+    if (input.bloodGroup !== undefined) payload.blood_group = input.bloodGroup || null;
+    if (input.maritalStatus !== undefined) payload.marital_status = input.maritalStatus || null;
+    if (input.occupation !== undefined) payload.occupation = input.occupation || null;
+
+    return erpnext.put<PatientDoc>(
+      `/api/resource/Patient/${encodeURIComponent(cleanId)}`,
+      PatientDocSchema,
+      payload
+    );
+  }
+
+  /**
    * Update arbitrary custom fields on Patient DocType in ERPNext
    */
   async updateCustomFields(patientId: string, fields: Record<string, unknown>): Promise<PatientDoc> {

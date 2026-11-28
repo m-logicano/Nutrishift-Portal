@@ -122,3 +122,51 @@ export async function findOrCreateGhostMember(data: {
     return null;
   }
 }
+
+/**
+ * Best-effort sync of Ghost member display name for an existing email.
+ */
+export async function updateGhostMemberName(email: string, fullName: string): Promise<boolean> {
+  if (!process.env.GHOST_ADMIN_API_KEY?.includes(':')) {
+    return false;
+  }
+  const ghostApiUrl = getGhostApiUrl();
+  const cleanEmail = email.toLowerCase().trim();
+  const cleanName = fullName.trim();
+  if (!cleanEmail || !cleanName) return false;
+
+  try {
+    const token = await getGhostAdminToken();
+    const searchRes = await fetch(
+      `${ghostApiUrl}/ghost/api/admin/members/?filter=email:${encodeURIComponent(cleanEmail)}`,
+      {
+        headers: {
+          Authorization: `Ghost ${token}`,
+          'Accept-Version': 'v5.0',
+        },
+        cache: 'no-store',
+      }
+    );
+
+    if (!searchRes.ok) return false;
+    const searchJson = (await searchRes.json()) as { members?: Array<{ id?: string }> };
+    const memberId = searchJson.members?.[0]?.id;
+    if (!memberId) return false;
+
+    const updateRes = await fetch(`${ghostApiUrl}/ghost/api/admin/members/${encodeURIComponent(memberId)}/`, {
+      method: 'PUT',
+      headers: {
+        Authorization: `Ghost ${token}`,
+        'Content-Type': 'application/json',
+        'Accept-Version': 'v5.0',
+      },
+      body: JSON.stringify({ members: [{ name: cleanName }] }),
+      cache: 'no-store',
+    });
+
+    return updateRes.ok;
+  } catch (err) {
+    console.warn('[Ghost Admin] Non-blocking updateGhostMemberName warning:', err);
+    return false;
+  }
+}

@@ -81,7 +81,14 @@ export const authConfig: NextAuthConfig = {
       return true;
     },
 
-    async jwt({ token, user, account }) {
+    async jwt({ token, user, account, trigger, session }) {
+      if (trigger === 'update' && session && typeof (session as { name?: unknown }).name === 'string') {
+        const updatedName = (session as { name: string }).name.trim();
+        if (updatedName) {
+          token.name = updatedName;
+        }
+      }
+
       if (account?.provider === 'google' && user?.email) {
         try {
           const { syncGoogleUserToERPAndGhost } = await import('@/lib/auth/google-sync');

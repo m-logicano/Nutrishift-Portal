@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import { signOut } from 'next-auth/react';
 import { useLocale } from '@/lib/i18n/LocaleContext';
 import type { SupportedLocale } from '@/lib/i18n/types';
@@ -26,6 +27,11 @@ import { calculateSubscriptionTelemetry } from '@/modules/subscriptions/domain/s
 import type { PlanTier } from '@/modules/subscriptions/domain/subscription.types';
 import { CustomerHubSection } from '@/components/portal/CustomerHubSection';
 import { ApplyAsPatientDialog } from '@/components/portal/ApplyAsPatientDialog';
+import { PortalAccountCard } from '@/components/portal/PortalAccountCard';
+import { ProfileEditModal } from '@/components/portal/ProfileEditModal';
+import { ChangePasswordModal } from '@/components/portal/ChangePasswordModal';
+import type { PortalProfileSnapshot } from '@/modules/patients/domain/portal-profile.types';
+import { getPortalProfileCopy } from '@/copy/portal-profile';
 import { PORTAL_CUSTOMER_COPY_AR } from '@/copy/portal-customer.ar';
 import { PORTAL_CUSTOMER_COPY_EN } from '@/copy/portal-customer.en';
 import { buildGhostCmsUrl } from '@/config/ghost';
@@ -96,6 +102,7 @@ interface UnifiedPortalAppProps {
   isCustomer?: boolean;
   customerId?: string;
   profile?: PatientProfileData | null;
+  portalProfile?: PortalProfileSnapshot | null;
   vitalSigns?: VitalSignRecord[];
   patientFiles?: PatientFileData[];
   invoices?: InvoiceRecord[];
@@ -114,6 +121,7 @@ export function UnifiedPortalApp({
   isCustomer = false,
   customerId,
   profile,
+  portalProfile = null,
   vitalSigns = [],
   patientFiles = [],
   invoices = [],
@@ -123,6 +131,7 @@ export function UnifiedPortalApp({
   storeProducts: initialStoreProducts,
   pendingAssessment = null,
 }: UnifiedPortalAppProps) {
+  const router = useRouter();
   // Internationalization & Context
   const { locale, config, t, setLocale } = useLocale();
   const currentLang = locale;
@@ -142,6 +151,9 @@ export function UnifiedPortalApp({
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
   const [uploadDocModalOpen, setUploadDocModalOpen] = useState(false);
   const [isApplyPatientOpen, setIsApplyPatientOpen] = useState(false);
+  const [profileEditModalOpen, setProfileEditModalOpen] = useState(false);
+  const [changePasswordModalOpen, setChangePasswordModalOpen] = useState(false);
+  const [profileSavedNotice, setProfileSavedNotice] = useState<string | null>(null);
   const [previewDoc, setPreviewDoc] = useState<PreviewableDocument | null>(null);
   const [portalAppointments, setPortalAppointments] = useState<Appointment[]>(appointments);
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceRecord | null>(null);
@@ -209,11 +221,57 @@ export function UnifiedPortalApp({
         sessionUser?.role === 'customer' ||
         !hasPatientId)
   );
-  const patientDisplayName = profile?.patientName || sessionUser?.name || (isEn ? 'Valued Patient' : 'عزيزنا المشترك');
-  const erpCode = profile?.patientId || sessionUser?.patientId || resolvedCustomerId || '--';
-  const bloodGroup = profile?.bloodGroup || 'غير محدد';
-  const country = profile?.country || 'Egypt';
-  const followUpStatus = profile?.status || 'Active';
+  const fallbackPortalSnapshot: PortalProfileSnapshot = useMemo(
+    () => ({
+      kind: hasPatientId ? 'patient' : 'customer',
+      email: profile?.email || sessionUser?.email || 'demo@nutri-shift.com',
+      customerId: resolvedCustomerId || null,
+      patientId: profile?.patientId || sessionUser?.patientId || null,
+      fullName: profile?.patientName || sessionUser?.name || (isEn ? 'Valued Patient' : 'عزيزنا المشترك'),
+      mobile: '',
+      country: profile?.country || 'Egypt',
+      countryCode: 'EG',
+      governorate: '',
+      city: '',
+      addressLine1: '',
+      addressDocName: null,
+      dob: '',
+      sex: null,
+      bloodGroup: null,
+      maritalStatus: null,
+      occupation: '',
+      status: profile?.status || null,
+    }),
+    [hasPatientId, profile, sessionUser, resolvedCustomerId, isEn]
+  );
+  const [savedPortalSnapshot, setSavedPortalSnapshot] = useState<PortalProfileSnapshot | null>(null);
+  const activePortalSnapshot = savedPortalSnapshot || portalProfile || fallbackPortalSnapshot;
+
+  const effectiveSessionUser = useMemo(
+    () =>
+      sessionUser
+        ? { ...sessionUser, name: activePortalSnapshot.fullName || sessionUser.name }
+        : null,
+    [sessionUser, activePortalSnapshot.fullName]
+  );
+  const portalProfileLocale: 'ar' | 'en' = isEn ? 'en' : 'ar';
+  const portalProfileCopy = getPortalProfileCopy(portalProfileLocale);
+
+  const patientDisplayName =
+    activePortalSnapshot.fullName ||
+    profile?.patientName ||
+    sessionUser?.name ||
+    (isEn ? 'Valued Patient' : 'عزيزنا المشترك');
+  const erpCode =
+    activePortalSnapshot.patientId ||
+    profile?.patientId ||
+    sessionUser?.patientId ||
+    activePortalSnapshot.customerId ||
+    resolvedCustomerId ||
+    '--';
+  const bloodGroup = activePortalSnapshot.bloodGroup || profile?.bloodGroup || 'غير محدد';
+  const country = activePortalSnapshot.country || profile?.country || 'Egypt';
+  const followUpStatus = activePortalSnapshot.status || profile?.status || 'Active';
 
   // Latest Vitals Computation (strictly from real records; null when empty)
   const latestVital = vitalSigns[0] || null;
@@ -294,7 +352,7 @@ export function UnifiedPortalApp({
     <>
       {/* 1. Header Navigation */}
       <Header
-        user={sessionUser}
+        user={effectiveSessionUser}
         erpCode={erpCode}
         activeTab={activeTab}
         onTabChange={handleTabChange}
@@ -519,7 +577,7 @@ export function UnifiedPortalApp({
               <section id="tab-hub" className={`gh-portal-tab-content ${activeTab === 'hub' ? 'active' : ''}`}>
                 {isCustomerUser ? (
                   <CustomerHubSection
-                    userName={sessionUser?.name || patientDisplayName || (isEn ? 'Valued Customer' : 'عزيزنا المشترك')}
+                    userName={activePortalSnapshot.fullName || sessionUser?.name || patientDisplayName || (isEn ? 'Valued Customer' : 'عزيزنا المشترك')}
                     customerId={resolvedCustomerId}
                     onOpenApplyDialog={() => setIsApplyPatientOpen(true)}
                     onNavigateTab={handleTabChange}
@@ -795,29 +853,50 @@ export function UnifiedPortalApp({
                    TAB 2: PROFILE (Medical File & Clinical History)
                    ------------------------------------------------------------- */}
               <section id="tab-profile" className={`gh-portal-tab-content ${activeTab === 'profile' ? 'active' : ''}`}>
-                {isCustomerUser ? (
-                  <div className="gh-card-box highlight-box" style={{ padding: '36px 24px', textAlign: 'center', margin: '20px 0' }}>
-                    <div style={{ maxWidth: '600px', margin: '0 auto' }}>
-                      <div className="box-tag" style={{ display: 'inline-block', marginBottom: '12px', background: '#FEF3C7', color: '#92400E' }}>
-                        {isEn ? PORTAL_CUSTOMER_COPY_EN.profileGuidance.badge : PORTAL_CUSTOMER_COPY_AR.profileGuidance.badge}
-                      </div>
-                      <h3 style={{ fontSize: '22px', fontWeight: 900, marginBottom: '12px', color: 'var(--ns-forest)' }}>
-                        {isEn ? PORTAL_CUSTOMER_COPY_EN.profileGuidance.title : PORTAL_CUSTOMER_COPY_AR.profileGuidance.title}
-                      </h3>
-                      <p style={{ color: 'var(--ns-text-muted)', lineHeight: '1.7', marginBottom: '24px', fontSize: '15px' }}>
-                        {isEn ? PORTAL_CUSTOMER_COPY_EN.profileGuidance.desc : PORTAL_CUSTOMER_COPY_AR.profileGuidance.desc}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setIsApplyPatientOpen(true)}
-                        className="gh-btn-accent"
-                        data-testid="customer-profile-apply-btn"
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
-                      >
-                        <span>{isEn ? PORTAL_CUSTOMER_COPY_EN.profileGuidance.cta : PORTAL_CUSTOMER_COPY_AR.profileGuidance.cta}</span>
-                      </button>
-                    </div>
+                {profileSavedNotice && (
+                  <div
+                    role="status"
+                    data-testid="profile-saved-banner"
+                    className="mb-4 rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs font-bold text-emerald-900"
+                  >
+                    {profileSavedNotice}
                   </div>
+                )}
+                {isCustomerUser ? (
+                  <>
+                    <PortalAccountCard
+                      snapshot={activePortalSnapshot}
+                      locale={portalProfileLocale}
+                      isDemoMode={isDemoMode || !sessionUser}
+                      onEditProfile={() => {
+                        setProfileSavedNotice(null);
+                        setProfileEditModalOpen(true);
+                      }}
+                      onChangePassword={() => setChangePasswordModalOpen(true)}
+                    />
+                    <div className="gh-card-box highlight-box" style={{ padding: '36px 24px', textAlign: 'center', margin: '20px 0' }}>
+                      <div style={{ maxWidth: '600px', margin: '0 auto' }}>
+                        <div className="box-tag" style={{ display: 'inline-block', marginBottom: '12px', background: '#FEF3C7', color: '#92400E' }}>
+                          {isEn ? PORTAL_CUSTOMER_COPY_EN.profileGuidance.badge : PORTAL_CUSTOMER_COPY_AR.profileGuidance.badge}
+                        </div>
+                        <h3 style={{ fontSize: '22px', fontWeight: 900, marginBottom: '12px', color: 'var(--ns-forest)' }}>
+                          {isEn ? PORTAL_CUSTOMER_COPY_EN.profileGuidance.title : PORTAL_CUSTOMER_COPY_AR.profileGuidance.title}
+                        </h3>
+                        <p style={{ color: 'var(--ns-text-muted)', lineHeight: '1.7', marginBottom: '24px', fontSize: '15px' }}>
+                          {isEn ? PORTAL_CUSTOMER_COPY_EN.profileGuidance.desc : PORTAL_CUSTOMER_COPY_AR.profileGuidance.desc}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setIsApplyPatientOpen(true)}
+                          className="gh-btn-accent"
+                          data-testid="customer-profile-apply-btn"
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+                        >
+                          <span>{isEn ? PORTAL_CUSTOMER_COPY_EN.profileGuidance.cta : PORTAL_CUSTOMER_COPY_AR.profileGuidance.cta}</span>
+                        </button>
+                      </div>
+                    </div>
+                  </>
                 ) : (
                   <>
                     <div className="section-title-wrap" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
@@ -884,6 +963,18 @@ export function UnifiedPortalApp({
                     <div className="erp-status-badge active" id="erp-patient-status-badge">{followUpStatus}</div>
                   </div>
                 </div>
+
+                {/* 1b. Self-Service Account & Contact Card */}
+                <PortalAccountCard
+                  snapshot={activePortalSnapshot}
+                  locale={portalProfileLocale}
+                  isDemoMode={isDemoMode || !sessionUser}
+                  onEditProfile={() => {
+                    setProfileSavedNotice(null);
+                    setProfileEditModalOpen(true);
+                  }}
+                  onChangePassword={() => setChangePasswordModalOpen(true)}
+                />
 
                 {/* 2. Clinical Files Card */}
                 <div className="gh-portal-files-card">
@@ -1690,6 +1781,24 @@ export function UnifiedPortalApp({
           setIsApplyPatientOpen(false);
           window.location.reload();
         }}
+      />
+
+      <ProfileEditModal
+        isOpen={profileEditModalOpen}
+        onClose={() => setProfileEditModalOpen(false)}
+        snapshot={activePortalSnapshot}
+        onSuccess={(updated) => {
+          setSavedPortalSnapshot(updated);
+          setProfileSavedNotice(portalProfileCopy.editModal.successToast);
+          router.refresh();
+        }}
+      />
+
+      <ChangePasswordModal
+        isOpen={changePasswordModalOpen}
+        onClose={() => setChangePasswordModalOpen(false)}
+        email={activePortalSnapshot.email}
+        fullName={activePortalSnapshot.fullName}
       />
     </>
   );

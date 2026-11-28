@@ -13,6 +13,7 @@ export const CustomerDocSchema = z.object({
   customer_name: z.string(),
   email_id: z.string().optional().nullable(),
   mobile_no: z.string().optional().nullable(),
+  territory: z.string().optional().nullable(),
   customer_group: z.string().optional().nullable(),
   creation: z.string().optional(),
 });
