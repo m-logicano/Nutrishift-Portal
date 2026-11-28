@@ -148,6 +148,7 @@ export function DocumentExtractionReview({
   initialConflictMessage = null,
 }: DocumentExtractionReviewProps): React.ReactElement {
   const copy = getDiagnosticsCopy(locale);
+  const isRtl = LOCALE_CONFIG.dirByUiLocale[locale] === 'rtl';
   const statusLabels: Readonly<Record<string, string>> = copy.statuses;
   const syncTargetLabels: Readonly<Record<string, string>> = copy.syncTargets;
 
@@ -398,8 +399,11 @@ export function DocumentExtractionReview({
       {activeTab === 'compare' && (
         <form onSubmit={handleVerifySubmit} className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* Left: Document Inspection Viewer */}
-            <Card className="lg:col-span-5 h-fit shadow-xs">
+            {/* Physical Left: Document Inspection Viewer */}
+            <Card
+              data-testid="review-document-preview-card"
+              className={`lg:col-span-5 h-fit shadow-xs ${isRtl ? 'lg:order-2' : 'lg:order-1'}`}
+            >
               <CardHeader className="flex flex-row items-center justify-between border-b border-slate-100 pb-3">
                 <CardTitle className="text-sm font-semibold">{copy.review.sourceDocumentTitle}</CardTitle>
                 <label className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 cursor-pointer">
@@ -438,8 +442,11 @@ export function DocumentExtractionReview({
               </CardContent>
             </Card>
 
-            {/* Right: Categorized Fields Form */}
-            <div className="lg:col-span-7 space-y-4">
+            {/* Physical Right: Categorized Fields Form */}
+            <div
+              data-testid="review-categorized-fields-column"
+              className={`lg:col-span-7 space-y-4 ${isRtl ? 'lg:order-1' : 'lg:order-2'}`}
+            >
               <CategorizedFieldsEditor
                 fields={fields}
                 values={values}

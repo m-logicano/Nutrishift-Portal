@@ -2527,7 +2527,7 @@
   }
 
   @media print {
-    body * {
+    body:has(#invoiceReceiptModal) * {
       visibility: hidden !important;
     }
     #invoiceReceiptModal, #invoiceReceiptModal * {

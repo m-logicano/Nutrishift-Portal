@@ -152,4 +152,48 @@ describe('DocumentExtractionReview component & helpers', () => {
     expect(html).toContain('أحمد محمد');
     expect(html).toContain('PAT-2026-00008');
   });
+
+  it('places categorized fields on physical right and document preview on physical left in both RTL and LTR', () => {
+    const arHtml = renderToStaticMarkup(
+      <DocumentExtractionReview
+        report={sampleReport}
+        templateMeta={{
+          templateId: 'tpl-custom-test',
+          nameAr: 'قالب تجريبي',
+          nameEn: 'Custom Test Panel',
+        }}
+        fields={sampleFields}
+        documentProxyUrl="/api/storage/files/DOC-1?action=view"
+        locale="ar"
+        onVerifyAndSync={vi.fn()}
+        onAmend={vi.fn()}
+        onRetrySyncTarget={vi.fn()}
+        onReplaceDocument={vi.fn()}
+      />
+    );
+
+    expect(arHtml).toMatch(/lg:col-span-5[^"]*lg:order-2[^>]*data-testid="review-document-preview-card"|data-testid="review-document-preview-card"[^>]*lg:col-span-5[^"]*lg:order-2/);
+    expect(arHtml).toMatch(/data-testid="review-categorized-fields-column"[^>]*lg:col-span-7[^"]*lg:order-1/);
+
+    const enHtml = renderToStaticMarkup(
+      <DocumentExtractionReview
+        report={sampleReport}
+        templateMeta={{
+          templateId: 'tpl-custom-test',
+          nameAr: 'قالب تجريبي',
+          nameEn: 'Custom Test Panel',
+        }}
+        fields={sampleFields}
+        documentProxyUrl="/api/storage/files/DOC-1?action=view"
+        locale="en"
+        onVerifyAndSync={vi.fn()}
+        onAmend={vi.fn()}
+        onRetrySyncTarget={vi.fn()}
+        onReplaceDocument={vi.fn()}
+      />
+    );
+
+    expect(enHtml).toMatch(/lg:col-span-5[^"]*lg:order-1[^>]*data-testid="review-document-preview-card"|data-testid="review-document-preview-card"[^>]*lg:col-span-5[^"]*lg:order-1/);
+    expect(enHtml).toMatch(/data-testid="review-categorized-fields-column"[^>]*lg:col-span-7[^"]*lg:order-2/);
+  });
 });
