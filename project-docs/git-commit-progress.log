@@ -2300,3 +2300,190 @@ f6aef0a feat(care): add clinic assessments awaiting filter and clinical review w
 1868ce5 feat(assessments): add tabbed appointment assessments modal and manual link dispatch (feature 066)
 f86fa37 chore(tooling): update Next.js, environment template, and architectural governance rules
 [2026-11-26 15:53:35] [SUCCESS] Completed Execution successfully.
+
+============================================================
+NutriShift Portal - Automated Feature Commit Run
+Started At: 2026-11-28 20:21:24 | Mode: DRY-RUN
+Manifest: scratch/commits_manifest_batch6.json | Commits: 6
+============================================================
+[2026-11-28 20:21:24] [INFO] Verified manifest safety: 127 files queued, 2 excluded.
+[2026-11-28 20:21:24] [INFO] Excluded [M]: .mcp.json (Excluded per user policy: local MCP configuration that could contain credentials)
+[2026-11-28 20:21:24] [INFO] Excluded [M]: .vscode/mcp.json (Excluded per user policy: VS Code MCP configuration that could contain credentials)
+[2026-11-28 20:21:24] [INFO] ------------------------------------------------------------
+[2026-11-28 20:21:24] [INFO] Step [01/06] Commit 01: chore(git): ignore local MCP configuration files (1 files)
+[2026-11-28 20:21:24] [INFO] [DRY-RUN] Verified 1 files; message has 6 lines.
+[2026-11-28 20:21:24] [INFO] ------------------------------------------------------------
+[2026-11-28 20:21:24] [INFO] Step [02/06] Commit 02: feat(assessments): unify schema-driven AI analysis config, defect validation, and workflow parity (feature 095) (38 files)
+[2026-11-28 20:21:24] [INFO] [DRY-RUN] Verified 38 files; message has 43 lines.
+[2026-11-28 20:21:24] [INFO] ------------------------------------------------------------
+[2026-11-28 20:21:24] [INFO] Step [03/06] Commit 03: feat(portal): add self-service profile, address upsert, and password management (feature 096) (32 files)
+[2026-11-28 20:21:24] [INFO] [DRY-RUN] Verified 32 files; message has 37 lines.
+[2026-11-28 20:21:24] [INFO] ------------------------------------------------------------
+[2026-11-28 20:21:24] [INFO] Step [04/06] Commit 04: feat(diagnostics): add read-only InBody report view modal and table action split (13 files)
+[2026-11-28 20:21:24] [INFO] [DRY-RUN] Verified 13 files; message has 18 lines.
+[2026-11-28 20:21:24] [INFO] ------------------------------------------------------------
+[2026-11-28 20:21:24] [INFO] Step [05/06] Commit 05: fix(diagnostics): harden multi-width thermal printing and RTL extraction review layout (9 files)
+[2026-11-28 20:21:24] [INFO] [DRY-RUN] Verified 9 files; message has 14 lines.
+[2026-11-28 20:21:24] [INFO] ------------------------------------------------------------
+[2026-11-28 20:21:24] [INFO] Step [06/06] Commit 06: refactor(storage): enforce fail-loud error handling, SSRF guards, and provider registry (34 files)
+[2026-11-28 20:21:24] [INFO] [DRY-RUN] Verified 34 files; message has 39 lines.
+[2026-11-28 20:21:24] [INFO] ============================================================
+[2026-11-28 20:21:24] [INFO] Remaining git status entries:
+M .env.example
+ M .gitignore
+ M .mcp.json
+ M .vscode/mcp.json
+ M src/actions/__tests__/appointment-payment-timezone.test.ts
+ M src/actions/__tests__/reception-booking-payment.test.ts
+ M src/actions/admin.ts
+ M src/actions/storage.ts
+ M src/app/admin/services/reports/__tests__/reports-views.test.ts
+ M src/app/api/portal/library/[itemCode]/access/route.ts
+ M src/app/api/storage/files/[fileId]/route.ts
+ M src/app/api/storage/upload/route.ts
+ M src/app/api/webhooks/assessments/ai-analysis/__tests__/route.test.ts
+ M src/app/api/webhooks/assessments/ai-analysis/route.ts
+ M src/app/api/webhooks/diet-plans/route.ts
+ M src/app/ghost-portal.css
+ M src/app/globals.css
+ M src/app/page.tsx
+ M src/auth.config.ts
+ M src/components/admin/ApproveDocumentBtn.tsx
+ M src/components/admin/DocumentsVaultTable.tsx
+ M src/components/admin/assessments/CollectiveSectionAnalysisPanel.tsx
+ M src/components/admin/assessments/dynamic/DynamicFormFieldItem.tsx
+ M src/components/admin/assessments/dynamic/SectionAnalysisColumn.tsx
+ M src/components/admin/assessments/dynamic/resolve-section-ai-analysis.ts
+ M src/components/admin/patients/PatientInBodyHistoryTable.tsx
+ M src/components/admin/patients/assessments/__tests__/assessment-view-helpers.test.ts
+ M src/components/admin/patients/assessments/assessment-view-helpers.ts
+ M src/components/diagnostics/CategorizedFieldsEditor.tsx
+ M src/components/diagnostics/DocumentExtractionReview.tsx
+ M src/components/diagnostics/__tests__/DocumentExtractionReview.test.tsx
+ M src/components/diagnostics/print/InBodyPrintableDocument.tsx
+ M src/components/diagnostics/print/InBodyReportPrintDialog.tsx
+ M src/components/diagnostics/print/__tests__/InBodyPrintableDocument.test.tsx
+ M src/components/diagnostics/print/inbody-print.css
+ M src/components/portal/UnifiedPortalApp.tsx
+ M src/components/portal/__tests__/UnifiedPortalApp-customer.test.tsx
+ M src/config/assessments.ts
+ M src/config/forms/__tests__/symptoms-complaint.adapter.test.ts
+ M src/config/forms/seed-catalog.ts
+ M src/config/storage.ts
+ M src/copy/assessments.ar.ts
+ M src/copy/assessments.en.ts
+ M src/copy/diagnostics.ar.ts
+ M src/copy/diagnostics.en.ts
+ M src/copy/storage.ts
+ M src/lib/erpnext/services.ts
+ M src/lib/erpnext/types.ts
+ M src/lib/ghost/admin.ts
+ M src/lib/storage/sanitize-filename.ts
+ M src/modules/admin/document-vault.ts
+ M src/modules/assessments/application/dispatch-ai-analysis-workflow.service.ts
+ M src/modules/assessments/application/ingest-assessment.action.ts
+ M src/modules/assessments/application/ports/assessment.ports.ts
+ M src/modules/assessments/domain/assessment.types.ts
+ M src/modules/assessments/domain/food-recall.types.ts
+ M src/modules/assessments/domain/symptoms-complaint.types.ts
+ M src/modules/assessments/infrastructure/adapters/__tests__/food-recall-schema.adapter.test.ts
+ M src/modules/assessments/infrastructure/adapters/food-recall-schema.adapter.ts
+ M src/modules/assessments/infrastructure/adapters/symptoms-complaint.adapter.ts
+ M src/modules/assessments/infrastructure/repositories/assessment-ledger.repo.ts
+ M src/modules/patients/infrastructure/erpnext-address.gateway.ts
+ M src/modules/patients/infrastructure/erpnext-customer.gateway.ts
+ M src/modules/patients/infrastructure/erpnext-patient.gateway.ts
+ M src/modules/storage/application/__tests__/evaluate-asset-access.test.ts
+ M src/modules/storage/application/__tests__/get-file-stream.service.test.ts
+ M src/modules/storage/application/document-status.service.ts
+ M src/modules/storage/application/evaluate-asset-access.ts
+ M src/modules/storage/application/get-file-stream.service.ts
+ M src/modules/storage/application/upload-document.service.ts
+ M src/modules/storage/domain/storage-provider.interface.ts
+ M src/modules/storage/domain/storage.types.ts
+ M src/modules/storage/infrastructure/erpnext-storage.provider.ts
+ M src/views/admin/care/__tests__/AssessmentDetailView.test.tsx
+ M src/views/admin/patients/PatientProfileWorkspace.tsx
+ M test/modules/storage/upload-document.service.test.ts
+?? docs/superpowers/plans/2026-11-26-inbody-report-view-modal.md
+?? docs/superpowers/specs/2026-11-26-inbody-report-view-modal-design.md
+?? specs/095-unified-assessment-analysis-config/
+?? specs/096-portal-profile-management/
+?? src/actions/portal-profile.ts
+?? src/components/admin/patients/inbody/InBodyReportViewModal.tsx
+?? src/components/admin/patients/inbody/__tests__/InBodyReportViewModal.test.tsx
+?? src/components/admin/patients/inbody/__tests__/inbody-report-display.test.ts
+?? src/components/admin/patients/inbody/inbody-report-display.ts
+?? src/components/diagnostics/print/print-page-rules.ts
+?? src/components/portal/ChangePasswordModal.tsx
+?? src/components/portal/PortalAccountCard.tsx
+?? src/components/portal/ProfileEditModal.tsx
+?? src/components/portal/__tests__/ChangePasswordModal.test.tsx
+?? src/components/portal/__tests__/ProfileEditModal.test.tsx
+?? src/config/portal-profile.ts
+?? src/copy/portal-profile.ar.ts
+?? src/copy/portal-profile.en.ts
+?? src/copy/portal-profile.ts
+?? src/lib/diagnostics/
+?? src/modules/assessments/application/__tests__/dispatch-ai-analysis-workflow.service.test.ts
+?? src/modules/assessments/application/__tests__/validate-section-ai.service.test.ts
+?? src/modules/assessments/application/validate-section-ai.service.ts
+?? src/modules/assessments/domain/__tests__/analysis-config.schema.test.ts
+?? src/modules/assessments/infrastructure/repositories/__tests__/
+?? src/modules/patients/application/__tests__/portal-profile.actions.test.ts
+?? src/modules/patients/application/__tests__/portal-profile.service.test.ts
+?? src/modules/patients/application/portal-profile.service.ts
+?? src/modules/patients/domain/__tests__/portal-profile.types.test.ts
+?? src/modules/patients/domain/portal-profile.types.ts
+?? src/modules/patients/infrastructure/erpnext-user.gateway.ts
+?? src/modules/storage/application/__tests__/parse-upload-form.test.ts
+?? src/modules/storage/application/__tests__/upload-document.service.test.ts
+?? src/modules/storage/application/diet-plan-notification.helper.ts
+?? src/modules/storage/application/file-access-policy.ts
+?? src/modules/storage/application/parse-upload-form.ts
+?? src/modules/storage/application/storage-cache.helper.ts
+?? src/modules/storage/domain/storage.errors.ts
+?? src/modules/storage/infrastructure/__tests__/
+?? src/modules/storage/infrastructure/storage-provider.factory.ts
+?? src/server/db/migrations/050-retire-internal-intake-and-sync-analysis-configs.sql
+[2026-11-28 20:21:24] [SUCCESS] Completed Dry Run successfully.
+
+============================================================
+NutriShift Portal - Automated Feature Commit Run
+Started At: 2026-11-28 20:21:40 | Mode: EXECUTE
+Manifest: scratch/commits_manifest_batch6.json | Commits: 6
+============================================================
+[2026-11-28 20:21:40] [INFO] Verified manifest safety: 127 files queued, 2 excluded.
+[2026-11-28 20:21:40] [INFO] Excluded [M]: .mcp.json (Excluded per user policy: local MCP configuration that could contain credentials)
+[2026-11-28 20:21:40] [INFO] Excluded [M]: .vscode/mcp.json (Excluded per user policy: VS Code MCP configuration that could contain credentials)
+[2026-11-28 20:21:40] [INFO] ------------------------------------------------------------
+[2026-11-28 20:21:40] [INFO] Step [01/06] Commit 01: chore(git): ignore local MCP configuration files (1 files)
+[2026-11-28 20:21:41] [SUCCESS] Committed 0bd926f: chore(git): ignore local MCP configuration files
+[2026-11-28 20:21:41] [INFO] ------------------------------------------------------------
+[2026-11-28 20:21:41] [INFO] Step [02/06] Commit 02: feat(assessments): unify schema-driven AI analysis config, defect validation, and workflow parity (feature 095) (38 files)
+[2026-11-28 20:21:44] [SUCCESS] Committed e490b00: feat(assessments): unify schema-driven AI analysis config, defect validation, and workflow parity (feature 095)
+[2026-11-28 20:21:44] [INFO] ------------------------------------------------------------
+[2026-11-28 20:21:44] [INFO] Step [03/06] Commit 03: feat(portal): add self-service profile, address upsert, and password management (feature 096) (32 files)
+[2026-11-28 20:21:47] [SUCCESS] Committed 7de9af1: feat(portal): add self-service profile, address upsert, and password management (feature 096)
+[2026-11-28 20:21:47] [INFO] ------------------------------------------------------------
+[2026-11-28 20:21:47] [INFO] Step [04/06] Commit 04: feat(diagnostics): add read-only InBody report view modal and table action split (13 files)
+[2026-11-28 20:21:48] [SUCCESS] Committed 0c9b3f1: feat(diagnostics): add read-only InBody report view modal and table action split
+[2026-11-28 20:21:48] [INFO] ------------------------------------------------------------
+[2026-11-28 20:21:48] [INFO] Step [05/06] Commit 05: fix(diagnostics): harden multi-width thermal printing and RTL extraction review layout (9 files)
+[2026-11-28 20:21:50] [SUCCESS] Committed 50cd98a: fix(diagnostics): harden multi-width thermal printing and RTL extraction review layout
+[2026-11-28 20:21:50] [INFO] ------------------------------------------------------------
+[2026-11-28 20:21:50] [INFO] Step [06/06] Commit 06: refactor(storage): enforce fail-loud error handling, SSRF guards, and provider registry (34 files)
+[2026-11-28 20:21:52] [SUCCESS] Committed 076f340: refactor(storage): enforce fail-loud error handling, SSRF guards, and provider registry
+[2026-11-28 20:21:53] [INFO] ============================================================
+[2026-11-28 20:21:53] [INFO] Remaining git status entries:
+M .mcp.json
+ M .vscode/mcp.json
+ M project-docs/git-commit-progress.log
+[2026-11-28 20:21:53] [INFO] Committed history:
+076f340 refactor(storage): enforce fail-loud error handling, SSRF guards, and provider registry
+50cd98a fix(diagnostics): harden multi-width thermal printing and RTL extraction review layout
+0c9b3f1 feat(diagnostics): add read-only InBody report view modal and table action split
+7de9af1 feat(portal): add self-service profile, address upsert, and password management (feature 096)
+e490b00 feat(assessments): unify schema-driven AI analysis config, defect validation, and workflow parity (feature 095)
+0bd926f chore(git): ignore local MCP configuration files
+[2026-11-28 20:21:53] [SUCCESS] Completed Execution successfully.
