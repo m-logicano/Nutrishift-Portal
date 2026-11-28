@@ -3,6 +3,8 @@ import type {
   AssessmentType,
   AssessmentVitals,
   ClinicalFlags,
+  FormAnalysisConfig,
+  InternalFormSection,
   RawUnmappedQuestion,
 } from '../domain/assessment.types';
 import { assessmentFormCatalogRepository } from '../infrastructure/repositories/assessment-form-catalog.repo';
@@ -23,39 +25,60 @@ export interface DispatchAiAnalysisWorkflowInput {
   readonly rawUnmappedQuestions: readonly RawUnmappedQuestion[];
 }
 
-function resolveTargetWebhookUrl(
-  formId: string,
-  assessmentType: AssessmentType
-): string | null {
-  if (assessmentType === 'food_recall' || formId.toLowerCase().includes('recall')) {
-    const recallUrl = process.env.N8N_FOOD_RECALL_WEBHOOK_URL?.trim();
-    return recallUrl ? recallUrl : null;
+function resolveTargetWebhookUrl(analysisConfig: FormAnalysisConfig): string | null {
+  const explicitUrl = analysisConfig.webhookUrl?.trim();
+  if (explicitUrl) {
+    return explicitUrl;
   }
-  if (formId === ASSESSMENT_CONFIG.primaryFormId || assessmentType === 'intake') {
-    const intakeUrl = process.env.N8N_PRIMARY_INTAKE_WEBHOOK_URL?.trim();
-    return intakeUrl ? intakeUrl : null;
+
+  const webhookPath = analysisConfig.webhookPath?.trim();
+  if (!webhookPath) {
+    return null;
   }
-  return null;
+
+  const baseUrl =
+    process.env.N8N_WEBHOOK_BASE_URL?.trim() || ASSESSMENT_CONFIG.aiWebhook.n8nBaseUrlFallback;
+  return `${baseUrl.replace(/\/+$/, '')}/${webhookPath.replace(/^\/+/, '')}`;
 }
 
 /**
  * Triggers the external n8n AI-Analysis workflow asynchronously after ledger ingestion.
- * Never throws or blocks ingestion SLA if n8n is unreachable or unconfigured.
+ * Resolves target routing and section guidance strictly from DB `formSchema.analysisConfig`.
+ * Never throws or blocks ingestion SLA, while logging missing config loudly.
  */
 export async function dispatchAiAnalysisWorkflow(
   input: DispatchAiAnalysisWorkflowInput
 ): Promise<{ dispatched: boolean; targetUrl?: string; reason?: string }> {
-  const targetUrl = resolveTargetWebhookUrl(input.formId, input.assessmentType);
-  if (!targetUrl) {
-    return { dispatched: false, reason: 'No n8n AI webhook URL configured for form type' };
-  }
+  let analysisConfig: FormAnalysisConfig | undefined;
+  let schemaSections: readonly InternalFormSection[] = [];
 
-  let schemaSections: unknown[] = [];
   try {
     const formDef = await assessmentFormCatalogRepository.findByFormId(input.formId);
+    analysisConfig = formDef?.formSchema?.analysisConfig;
     schemaSections = formDef?.formSchema?.sections ?? [];
-  } catch {
-    schemaSections = [];
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(
+      `[AI Workflow Trigger] Failed loading formSchema for formId=${input.formId} assessmentId=${input.assessmentId}:`,
+      err
+    );
+    return {
+      dispatched: false,
+      reason: `Failed loading formSchema.analysisConfig: ${message}`,
+    };
+  }
+
+  if (!analysisConfig) {
+    const reason = `Missing formSchema.analysisConfig for formId=${input.formId}`;
+    console.error(`[AI Workflow Trigger] ${reason} assessmentId=${input.assessmentId}`);
+    return { dispatched: false, reason };
+  }
+
+  const targetUrl = resolveTargetWebhookUrl(analysisConfig);
+  if (!targetUrl) {
+    const reason = `Missing webhookUrl/webhookPath in formSchema.analysisConfig for formId=${input.formId}`;
+    console.error(`[AI Workflow Trigger] ${reason} assessmentId=${input.assessmentId}`);
+    return { dispatched: false, reason };
   }
 
   const controller = new AbortController();
@@ -96,6 +119,7 @@ export async function dispatchAiAnalysisWorkflow(
         clinicalFlags: input.clinicalFlags,
         sections: input.sections,
         rawUnmappedQuestions: input.rawUnmappedQuestions,
+        analysisConfig,
         formSchemaSections: schemaSections,
         ngrokBaseUrl: process.env.LOCAL_NGROK_URL?.trim() || undefined,
       }),

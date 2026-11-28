@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { SEEDED_ASSESSMENT_FORMS } from '@/config/forms/seed-catalog';
+import { InternalFormSchemaDefinitionSchema } from '@/modules/assessments/domain/assessment.types';
 import type { PatientAssessmentLedgerEntry } from '@/modules/assessments/domain/assessment.types';
 import {
   calculateAssessmentTrajectories,
@@ -98,16 +100,23 @@ describe('assessment-view-helpers', () => {
       expect(enMeta.isExternal).toBe(true);
     });
 
-    it('resolves seeded native internal intake correctly', () => {
-      const arMeta = resolveFormMeta('nutrishift-internal-intake', 'ar');
-      expect(arMeta.title).toBe('استمارة التقييم الغذائي المباشر (داخلي)');
-      expect(arMeta.badge).toBe('استمارة داخلية');
-      expect(arMeta.isExternal).toBe(false);
+    it('retires nutrishift-internal-intake and keeps strictly 3 active forms with valid analysisConfig', () => {
+      const formIds = SEEDED_ASSESSMENT_FORMS.map((f) => f.formId);
+      expect(formIds).toEqual([
+        'evu5SnvQzaus',
+        'nutrishift-food-recall-72h',
+        'aevNFNY2Gcus',
+      ]);
 
-      const enMeta = resolveFormMeta('nutrishift-internal-intake', 'en');
-      expect(enMeta.title).toBe('Nutrishift Native Nutrition Intake (Internal)');
-      expect(enMeta.badge).toBe('Nutrishift Native');
-      expect(enMeta.isExternal).toBe(false);
+      for (const form of SEEDED_ASSESSMENT_FORMS) {
+        const parsed = InternalFormSchemaDefinitionSchema.parse(form.formSchema);
+        expect(parsed.analysisConfig).toBeDefined();
+        expect(parsed.analysisConfig?.webhookPath || parsed.analysisConfig?.webhookUrl).toBeTruthy();
+      }
+
+      const removedMeta = resolveFormMeta('nutrishift-internal-intake', 'ar');
+      expect(removedMeta.badge).toBe('استمارة خارجية');
+      expect(removedMeta.isExternal).toBe(true);
     });
 
     it('resolves type-based formId when not seeded', () => {

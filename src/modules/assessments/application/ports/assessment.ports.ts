@@ -1,4 +1,5 @@
 import type {
+  AnalysisValidationDefect,
   AppointmentAssessmentDispatch,
   AppointmentAssessmentSummary,
   AssessmentAiMeta,
@@ -94,8 +95,10 @@ export interface TransitionAssessmentWithLockInput {
 
 export interface MergeSectionAiAnalysisInput {
   id: string;
+  executionId?: string;
   sectionAiAnalysis?: Record<string, SectionAiAnalysisEntry>;
   aiAnalysisMeta?: AssessmentAiMeta;
+  validationDefects?: readonly AnalysisValidationDefect[];
   foodRecallAnalysis?: Record<string, unknown>;
 }
 

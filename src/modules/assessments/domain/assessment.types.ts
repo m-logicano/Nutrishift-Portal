@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { PREFILL_SOURCE_KEYS } from '@/config/assessments';
+import {
+  ANALYSIS_STRUCTURE_BUCKETS,
+  ASSESSMENT_TYPES,
+  PREFILL_SOURCE_KEYS,
+} from '@/config/assessments';
 
 export const AssessmentStatusSchema = z.enum([
   'Submitted',
@@ -11,13 +15,7 @@ export const AssessmentStatusSchema = z.enum([
 
 export type AssessmentStatus = z.infer<typeof AssessmentStatusSchema>;
 
-export const AssessmentTypeSchema = z.enum([
-  'intake',
-  'weekly_checkin',
-  'monthly_reassessment',
-  'food_recall',
-  'symptoms',
-]);
+export const AssessmentTypeSchema = z.enum(ASSESSMENT_TYPES);
 
 export type AssessmentType = z.infer<typeof AssessmentTypeSchema>;
 
@@ -190,18 +188,55 @@ export const InternalFormFieldSchema = z.object({
 });
 export type InternalFormField = z.infer<typeof InternalFormFieldSchema>;
 
+export const AnalysisTelemetryBannerSchema = z.enum(['none', 'food_recall_macros']);
+export type AnalysisTelemetryBanner = z.infer<typeof AnalysisTelemetryBannerSchema>;
+
+export const FormAnalysisConfigSchema = z
+  .object({
+    schemaVersion: z.string().min(1).default('clinical_analysis_v2'),
+    webhookPath: z.string().min(1).optional(),
+    webhookUrl: z.string().url().optional(),
+    telemetryBanner: AnalysisTelemetryBannerSchema.default('none'),
+    strictValidation: z.boolean().default(true),
+    outputStructure: z
+      .array(z.enum(ANALYSIS_STRUCTURE_BUCKETS))
+      .default([...ANALYSIS_STRUCTURE_BUCKETS]),
+  })
+  .refine((cfg) => Boolean(cfg.webhookUrl || cfg.webhookPath), {
+    message: 'analysisConfig requires either webhookPath or webhookUrl',
+  });
+export type FormAnalysisConfig = z.infer<typeof FormAnalysisConfigSchema>;
+
+export const AnalysisValidationDefectCodeSchema = z.enum([
+  'MISSING_SECTION',
+  'UNKNOWN_SECTION',
+  'INVALID_FIELD_REF',
+]);
+export type AnalysisValidationDefectCode = z.infer<typeof AnalysisValidationDefectCodeSchema>;
+
+export const AnalysisValidationDefectSchema = z.object({
+  code: AnalysisValidationDefectCodeSchema,
+  sectionId: z.string().min(1),
+  fieldId: z.string().optional(),
+  message: z.string().min(1),
+});
+export type AnalysisValidationDefect = z.infer<typeof AnalysisValidationDefectSchema>;
+
 export const InternalFormSectionSchema = z.object({
   id: z.string().min(1),
   titleAr: z.string().min(1),
   titleEn: z.string().min(1),
   descriptionAr: z.string().optional(),
   descriptionEn: z.string().optional(),
+  analysisGuidanceAr: z.string().optional(),
+  analysisGuidanceEn: z.string().optional(),
   fields: z.array(InternalFormFieldSchema).min(1),
 });
 export type InternalFormSection = z.infer<typeof InternalFormSectionSchema>;
 
 export const InternalFormSchemaDefinitionSchema = z
   .object({
+    analysisConfig: FormAnalysisConfigSchema.optional(),
     sections: z.array(InternalFormSectionSchema).optional().default([]),
     prefillBindings: z.array(FormPrefillBindingSchema).optional(),
   })
@@ -655,6 +690,7 @@ export const AssessmentAiMetaSchema = z.object({
   overallSummaryEn: z.string().optional(),
   clinicalRiskTier: z.string().optional(),
   analyzedAt: z.string().optional(),
+  validationDefects: z.array(AnalysisValidationDefectSchema).optional(),
 });
 export type AssessmentAiMeta = z.infer<typeof AssessmentAiMetaSchema>;
 

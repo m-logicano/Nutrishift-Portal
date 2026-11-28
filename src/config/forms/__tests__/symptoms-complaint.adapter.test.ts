@@ -122,4 +122,86 @@ describe('SymptomsComplaintSchemaAdapter', () => {
     expect((sections.chiefComplaints as { totalReported: number }).totalReported).toBe(0);
     expect(adapter.computeCompleteness([])).toBe(0);
   });
+
+  it('extracts all 5 verified Fillout aevNFNY2Gcus steps and filters "لا يوجد" from chiefComplaints', () => {
+    const questions: WebhookQuestion[] = [
+      { id: 'code_id', name: 'الكود', type: 'ShortAnswer', value: 'PAT-2026-00010' },
+      { id: 'name_id', name: 'الاسم', type: 'ShortAnswer', value: 'ندى علي' },
+      { id: 'email_id', name: 'البريد الإلكتروني', type: 'EmailInput', value: 'nada@example.com' },
+      { id: 'phone_id', name: 'رقم الهاتف', type: 'PhoneNumber', value: '+201012345678' },
+      { id: 'main_id', name: 'ما هي الشكوى الرئيسية؟', type: 'LongAnswer', value: 'دوخة وخمول مستمر' },
+      { id: 'anemia_id', name: 'هل بتحس بأي عرض من أعراض الأنيميا دي؟', type: 'Checkboxes', value: ['هبوط', 'دوخة'] },
+      { id: 'muscle_id', name: 'هل بتحس بأي وجع أو شد في عضلاتك أو عظامك؟', type: 'Checkboxes', value: ['لا يوجد'] },
+      { id: 'gi_has', name: 'هل بتشتكي من أي مشاكل أو تعب في جهازك الهضمي؟', type: 'MultipleChoice', value: 'نعم' },
+      {
+        id: 'gi_list',
+        name: 'علم على كل الأعراض اللي بتحس بيها:',
+        type: 'Checkboxes',
+        value: ['حاجة سريعة لدخول الحمام بعد الأكل مباشرة', 'مغص'],
+      },
+      { id: 'gi_cramps', name: 'هل بيجيلك مغص أو تقلصات بعد الأكل؟', type: 'MultipleChoice', value: 'نعم' },
+      { id: 'gi_urgent', name: 'هل بتحس برغبة ملحة ومفاجئة لدخول الحمام؟', type: 'MultipleChoice', value: 'لا' },
+      { id: 'urine_has', name: 'هل بتشتكي من أي مشاكل أو أعراض في البول؟', type: 'MultipleChoice', value: 'لا' },
+      { id: 'urine_color', name: 'لون البول المعتاد عندك أغلب الوقت:', type: 'Dropdown', value: 'أصفر فاتح / قشي (ترطيب مثالي)' },
+      { id: 'urine_pain', name: 'هل بتحس بحرقان أو ألم أثناء التبول؟', type: 'MultipleChoice', value: 'لا' },
+    ];
+
+    const sections = adapter.extractSections(questions) as Record<string, unknown>;
+
+    expect(sections.personal_and_complaint).toEqual({
+      code: 'PAT-2026-00010',
+      fullName: 'ندى علي',
+      email: 'nada@example.com',
+      phone: '+201012345678',
+      mainComplaint: 'دوخة وخمول مستمر',
+    });
+
+    expect(sections.anemia_symptoms).toEqual({
+      anemiaSymptoms: ['هبوط', 'دوخة'],
+    });
+
+    expect(sections.musculoskeletal_symptoms).toEqual({
+      muscleBonePain: ['لا يوجد'],
+    });
+
+    expect(sections.gi_colon_health).toEqual({
+      hasGiProblems: 'نعم',
+      giSymptomsChecklist: ['حاجة سريعة لدخول الحمام بعد الأكل مباشرة', 'مغص'],
+      postMealCramps: 'نعم',
+      urgentBowelDesire: 'لا',
+    });
+
+    expect(sections.kidney_urinary_health).toEqual({
+      hasUrinaryProblems: 'لا',
+      usualUrineColor: 'أصفر فاتح / قشي (ترطيب مثالي)',
+      dysuriaPain: 'لا',
+    });
+
+    const complaints = sections.chiefComplaints as {
+      items: Array<{ order: number; symptom: string }>;
+      totalReported: number;
+    };
+    expect(complaints.items.some((i) => i.symptom.includes('لا يوجد'))).toBe(false);
+    expect(complaints.items[0]?.symptom).toBe('دوخة وخمول مستمر');
+    expect(complaints.items.some((i) => i.symptom.includes('أعراض الأنيميا'))).toBe(true);
+    expect(complaints.items.some((i) => i.symptom.includes('أعراض الجهاز الهضمي'))).toBe(true);
+  });
+
+  it('handles conditional GI branch when hasGiProblems is لا without throwing or polluting chiefComplaints', () => {
+    const questions: WebhookQuestion[] = [
+      { id: 'main_id', name: 'ما هي الشكوى الرئيسية؟', type: 'LongAnswer', value: 'متابعة وزن روتينية' },
+      { id: 'anemia_id', name: 'هل بتحس بأي عرض من أعراض الأنيميا دي؟', type: 'Checkboxes', value: ['لا يوجد'] },
+      { id: 'muscle_id', name: 'هل بتحس بأي وجع أو شد في عضلاتك أو عظامك؟', type: 'Checkboxes', value: ['لا يوجد'] },
+      { id: 'gi_has', name: 'هل بتشتكي من أي مشاكل أو تعب في جهازك الهضمي؟', type: 'MultipleChoice', value: 'لا' },
+      { id: 'urine_has', name: 'هل بتشتكي من أي مشاكل أو أعراض في البول؟', type: 'MultipleChoice', value: 'لا' },
+      { id: 'urine_color', name: 'لون البول المعتاد عندك أغلب الوقت:', type: 'Dropdown', value: 'أصفر فاتح / قشي (ترطيب مثالي)' },
+      { id: 'urine_pain', name: 'هل بتحس بحرقان أو ألم أثناء التبول؟', type: 'MultipleChoice', value: 'لا' },
+    ];
+
+    const sections = adapter.extractSections(questions) as Record<string, unknown>;
+    expect(sections.gi_colon_health).toEqual({ hasGiProblems: 'لا' });
+    const complaints = sections.chiefComplaints as { items: Array<{ symptom: string }>; totalReported: number };
+    expect(complaints.totalReported).toBe(1);
+    expect(complaints.items[0]?.symptom).toBe('متابعة وزن روتينية');
+  });
 });

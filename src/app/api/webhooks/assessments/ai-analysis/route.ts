@@ -7,6 +7,7 @@ import { CARE_CONFIG } from '@/config/care';
 import { logAudit } from '@/lib/audit/logger';
 import { sanitizeAndParseRecallJson } from '@/modules/assessments/application/sanitize-recall-json.service';
 import { normalizeIncomingRecallAnalysis } from '@/modules/assessments/application/normalize-recall-ai-payload';
+import { validateSectionAiAgainstFormSchema } from '@/modules/assessments/application/validate-section-ai.service';
 import {
   AiClinicalPointSchema,
   AiMatchedFieldInsightSchema,
@@ -17,7 +18,7 @@ import {
   type PatientAssessmentLedgerEntry,
   type SectionAiAnalysisEntry,
 } from '@/modules/assessments/domain/assessment.types';
-import type { UnifiedFoodRecallAnalysis } from '@/modules/assessments/domain/food-recall.types';
+import { assessmentFormCatalogRepository } from '@/modules/assessments/infrastructure/repositories/assessment-form-catalog.repo';
 import { assessmentLedgerRepository } from '@/modules/assessments/infrastructure/repositories/assessment-ledger.repo';
 
 const InboundClinicalPointSchema = z.union([
@@ -234,53 +235,6 @@ function normalizeSectionEntries(
   return result;
 }
 
-function synthesizeFoodRecallSections(
-  recallData: UnifiedFoodRecallAnalysis,
-  analyzedAt?: string,
-  model?: string
-): Record<string, SectionAiAnalysisEntry> {
-  const result: Record<string, SectionAiAnalysisEntry> = {};
-  const defects = recallData.clinicalAssessment.identifiedNutritionalDefects ?? [];
-  const fixes = recallData.clinicalAssessment.proposedNutritionalFixes ?? [];
-
-  for (const day of recallData.recallDays.slice(0, 3)) {
-    const sectionId = `day_${day.dayIndex}_recall`;
-    const matchedFields = day.meals
-      .filter((m) => m.status === 'consumed')
-      .map((meal) => ({
-        fieldId: meal.mealSlot.startsWith('snack') ? 'snacks' : meal.mealSlot,
-        originalQuestion: meal.mealLabelAr,
-        valueSummary: `${Math.round(meal.mealTotals.caloriesKcal)} kcal • P:${meal.mealTotals.proteinG}g / C:${meal.mealTotals.carbsG}g / F:${meal.mealTotals.fatG}g`,
-        findingAr: meal.items.map((it) => it.nameAr || it.rawText).slice(0, 3).join(' + '),
-        severity: 'advisory' as const,
-      }));
-
-    result[sectionId] = SectionAiAnalysisEntrySchema.parse({
-      sectionId,
-      summaryAr:
-        day.dayIndex === 1
-          ? recallData.clinicalAssessment.summaryOfAnalysis
-          : `${Math.round(day.dailyTotals.caloriesKcal)} ككال | بروتين ${day.dailyTotals.proteinG} جم`,
-      riskLevel: defects.some((d) => d.severity === 'high')
-        ? 'high'
-        : defects.length > 0
-        ? 'moderate'
-        : 'low',
-      highlights:
-        day.dayIndex === 1 ? defects.map((d) => `${d.issue}: ${d.evidenceFromLog}`) : [],
-      recommendations:
-        day.dayIndex === 1
-          ? fixes.map((f) => `${f.targetMealOrHabit}: ${f.recommendedSwap}`)
-          : [],
-      matchedFields,
-      analyzedAt,
-      model,
-    });
-  }
-
-  return result;
-}
-
 async function resolveTargetAssessment(
   payload: z.infer<typeof AssessmentAiWebhookSchema>
 ): Promise<PatientAssessmentLedgerEntry | null> {
@@ -349,9 +303,26 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const incomingExecutionId =
+    (data.executionId ?? data.execution_id ?? undefined)?.trim() || undefined;
+  const existingMeta = (target.sections as Record<string, unknown> | undefined)?.aiAnalysisMeta as
+    | { executionId?: string }
+    | undefined;
+  if (incomingExecutionId && existingMeta?.executionId === incomingExecutionId) {
+    return NextResponse.json(
+      {
+        success: true,
+        duplicate: true,
+        assessmentId: target.id,
+        version: target.version,
+        executionId: incomingExecutionId,
+      },
+      { status: 200 }
+    );
+  }
+
   const analyzedAt = data.analyzedAt ?? data.analyzed_at ?? new Date().toISOString();
   let normalizedRecall: Record<string, unknown> | undefined;
-  let recallSynthesizedSections: Record<string, SectionAiAnalysisEntry> = {};
 
   if (data.clinical_analysis) {
     const rawRecallStr =
@@ -363,20 +334,35 @@ export async function POST(req: NextRequest) {
       const normalized = normalizeIncomingRecallAnalysis(sanitized.data, target.id);
       if (normalized) {
         normalizedRecall = normalized as unknown as Record<string, unknown>;
-        recallSynthesizedSections = synthesizeFoodRecallSections(
-          normalized,
-          analyzedAt,
-          data.model
-        );
       }
     }
   }
 
   const explicitSections = normalizeSectionEntries(data.sections, analyzedAt, data.model);
-  const mergedSectionAi = {
-    ...recallSynthesizedSections,
-    ...explicitSections,
-  };
+  let formSchema = null;
+  if (target.formId) {
+    try {
+      const formDef = await assessmentFormCatalogRepository.findByFormId(target.formId);
+      formSchema = formDef?.formSchema ?? null;
+    } catch (err) {
+      console.warn(
+        `[AI Analysis Webhook] Unable to load formSchema for formId=${target.formId} assessmentId=${target.id}:`,
+        err
+      );
+    }
+  }
+
+  const { sanitizedSections, defects } = validateSectionAiAgainstFormSchema(
+    explicitSections,
+    formSchema
+  );
+
+  if (defects.length > 0) {
+    console.warn(
+      `[AI Analysis Webhook] Validation defects detected for assessmentId=${target.id} formId=${target.formId}:`,
+      defects
+    );
+  }
 
   const summary = data.overallSummary ?? data.overall_summary;
   const aiMeta: AssessmentAiMeta = AssessmentAiMetaSchema.parse({
@@ -385,11 +371,12 @@ export async function POST(req: NextRequest) {
     googleDriveJsonId: data.googleDriveJsonId ?? data.google_drive_json_id ?? undefined,
     googleDriveJsonUrl: data.googleDriveJsonUrl ?? data.google_drive_json_url ?? undefined,
     workflowId: data.workflowId ?? data.workflow_id ?? undefined,
-    executionId: data.executionId ?? data.execution_id ?? undefined,
+    executionId: incomingExecutionId,
     overallSummaryAr: summary?.summaryAr ?? summary?.summary_ar,
     overallSummaryEn: summary?.summaryEn ?? summary?.summary_en,
     clinicalRiskTier: summary?.clinicalRiskTier ?? summary?.clinical_risk_tier,
     analyzedAt,
+    validationDefects: [...defects],
   });
 
   if (!assessmentLedgerRepository.mergeSectionAiAnalysis) {
@@ -401,8 +388,10 @@ export async function POST(req: NextRequest) {
 
   const updated = await assessmentLedgerRepository.mergeSectionAiAnalysis({
     id: target.id,
-    sectionAiAnalysis: mergedSectionAi,
+    executionId: incomingExecutionId,
+    sectionAiAnalysis: sanitizedSections,
     aiAnalysisMeta: aiMeta,
+    validationDefects: defects,
     foodRecallAnalysis: normalizedRecall,
   });
 
@@ -414,7 +403,9 @@ export async function POST(req: NextRequest) {
     targetType: 'patient_assessments',
     metadata: {
       formId: updated.formId,
-      sectionsUpdated: Object.keys(mergedSectionAi),
+      executionId: incomingExecutionId ?? null,
+      sectionsUpdated: Object.keys(sanitizedSections),
+      validationDefectsCount: defects.length,
       googleDocUrl: aiMeta.googleDocUrl ?? null,
       workflowId: aiMeta.workflowId ?? null,
     },
@@ -430,7 +421,8 @@ export async function POST(req: NextRequest) {
       success: true,
       assessmentId: updated.id,
       version: updated.version,
-      sectionsUpdated: Object.keys(mergedSectionAi),
+      sectionsUpdated: Object.keys(sanitizedSections),
+      validationDefects: defects,
       googleDocUrl: aiMeta.googleDocUrl ?? null,
     },
     { status: 200 }

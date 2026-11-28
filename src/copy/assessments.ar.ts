@@ -199,6 +199,8 @@ export const assessmentsCopyAr = {
     aiSummaryPlaceholder: 'ملخص القسم (اختياري)...',
     aiLinesPlaceholder: 'اكتب كل نقطة في سطر منفصل...',
     aiViewGoogleDoc: 'فتح التقرير في Google Docs',
+    aiValidationDefectsTitle: 'تنبيه عدم تطابق مخطط التحليل (Schema Validation Defects)',
+    aiValidationDefectsHint: 'رصد النظام فروقاً بين مخرجات التحليل التلقائي ومخطط الأسئلة المعتمد وتم تنظيف الإشارات غير الصالحة:',
     aiRiskLevels: {
       low: 'منخفض',
       moderate: 'متوسط',

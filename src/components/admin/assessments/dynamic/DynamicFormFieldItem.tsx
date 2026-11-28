@@ -147,7 +147,7 @@ function FieldHeaderRow({
   return (
     <div className="text-[13px] font-semibold text-slate-600 flex items-center gap-1.5">
       {fieldNumber !== undefined && (
-        <span className="inline-flex items-center justify-center min-w-5 h-5 px-1 rounded-md bg-white/90 border border-emerald-200/80 text-[11px] font-mono font-extrabold text-[#1C3B2B] shrink-0">
+        <span className="inline-flex items-center justify-center min-w-5 h-5 px-1 rounded-full bg-slate-100 border border-slate-200/90 text-[11px] font-mono font-bold text-slate-500 shrink-0">
           {fieldNumber}
         </span>
       )}

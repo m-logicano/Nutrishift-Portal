@@ -16,7 +16,6 @@ import {
   type InternalFormField,
   type SectionAiAnalysisEntry,
 } from '@/modules/assessments/domain/assessment.types';
-import type { UnifiedFoodRecallAnalysis } from '@/modules/assessments/domain/food-recall.types';
 import { normalizeUnicodeKey } from './resolve-field-value';
 
 const AFFIRMATIVE_VALUES = new Set(['yes', 'true', '1', 'نعم', 'أجل', 'نعم يومياً']);
@@ -102,50 +101,6 @@ function buildRuleProfileSnapshot(
   };
 }
 
-function buildRecallDayFallbackAnalysis(
-  sectionId: string,
-  allSectionsData: Record<string, unknown>
-): SectionAiAnalysisEntry | null {
-  const recall = allSectionsData.foodRecallAnalysis as UnifiedFoodRecallAnalysis | undefined;
-  if (!recall || !Array.isArray(recall.recallDays)) return null;
-
-  const match = normalizeUnicodeKey(sectionId).match(/^day([1-3])recall$/);
-  if (!match) return null;
-
-  const dayNum = Number(match[1]);
-  const day = recall.recallDays.find((d) => d.dayIndex === dayNum);
-  if (!day) return null;
-
-  const defects = recall.clinicalAssessment?.identifiedNutritionalDefects ?? [];
-  const fixes = recall.clinicalAssessment?.proposedNutritionalFixes ?? [];
-
-  return {
-    sectionId,
-    summaryAr: day.isRecorded
-      ? `${Math.round(day.dailyTotals.caloriesKcal)} سعرة • بروتين ${day.dailyTotals.proteinG} جم • كربوهيدرات ${day.dailyTotals.carbsG} جم • دهون ${day.dailyTotals.fatG} جم`
-      : undefined,
-    riskLevel: defects.some((d) => d.severity === 'high')
-      ? 'high'
-      : defects.length > 0
-      ? 'moderate'
-      : 'low',
-    pros: [],
-    cons: [],
-    suggestedActions: [],
-    highlights: dayNum === 1 ? defects.map((d) => `${d.issue}: ${d.evidenceFromLog}`) : [],
-    recommendations: dayNum === 1 ? fixes.map((f) => `${f.targetMealOrHabit}: ${f.recommendedSwap}`) : [],
-    matchedFields: day.meals
-      .filter((m) => m.status === 'consumed')
-      .map((m) => ({
-        fieldId: m.mealSlot.startsWith('snack') ? 'snacks' : m.mealSlot,
-        originalQuestion: m.mealLabelAr,
-        valueSummary: `${Math.round(m.mealTotals.caloriesKcal)} kcal`,
-        findingAr: m.items.map((it) => it.nameAr || it.rawText).slice(0, 3).join(' + '),
-        severity: 'advisory' as const,
-      })),
-  };
-}
-
 export interface ResolvedSectionAiViewModel {
   readonly storedAnalysis: SectionAiAnalysisEntry | null;
   readonly ruleActions: readonly ProposedClinicalAction[];
@@ -172,10 +127,6 @@ export function resolveSectionAiAnalysis(
         }
       }
     }
-  }
-
-  if (!storedAnalysis) {
-    storedAnalysis = buildRecallDayFallbackAnalysis(sectionId, allSectionsData);
   }
 
   const dossierKey = mapAssessmentSectionToDossierKey(sectionId);

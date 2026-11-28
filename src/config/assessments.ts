@@ -19,6 +19,14 @@ export const ASSESSMENT_TYPES = [
   'intake',
   'weekly_checkin',
   'monthly_reassessment',
+  'food_recall',
+  'symptoms',
+] as const;
+
+export const ANALYSIS_STRUCTURE_BUCKETS = [
+  'pros',
+  'cons',
+  'suggestedActions',
 ] as const;
 
 export type AssessmentType = (typeof ASSESSMENT_TYPES)[number];
@@ -97,8 +105,10 @@ export const ASSESSMENT_CONFIG = {
     signatureHeader: 'x-n8n-signature',
     maxDoctorSectionNoteLength: 4000,
     outboundTimeoutMs: 5000,
+    n8nBaseUrlFallback: 'https://n8n.mdibridge.com/webhook',
     intakeWebhookPath: 'nutrishift-primary-intake-ai-analysis',
     foodRecallWebhookPath: 'nutrishift-72h-food-recall-analysis',
+    symptomsWebhookPath: 'nutrishift-3-symptoms-ai-analysis',
   },
   sectionTones: {
     palette: PATIENT_PROFILE_CONFIG.dossierHeaderTones,
@@ -128,6 +138,18 @@ export const ASSESSMENT_CONFIG = {
       day_1_recall: 'emerald',
       day_2_recall: 'teal',
       day_3_recall: 'amber',
+      daily_indicators_notes: 'rose',
+      dailyindicatorsnotes: 'rose',
+      personal_and_complaint: 'emerald',
+      personalandcomplaint: 'emerald',
+      anemia_symptoms: 'rose',
+      anemiasymptoms: 'rose',
+      musculoskeletal_symptoms: 'amber',
+      musculoskeletalsymptoms: 'amber',
+      gi_colon_health: 'teal',
+      gicolonhealth: 'teal',
+      kidney_urinary_health: 'rose',
+      kidneyurinaryhealth: 'rose',
     } as const,
   },
 } as const;

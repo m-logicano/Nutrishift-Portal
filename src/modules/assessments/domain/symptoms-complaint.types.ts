@@ -16,23 +16,30 @@ export const ChiefComplaintItemSchema = z.object({
   notes: z.string().nullable().optional(),
 });
 
-export const SymptomsComplaintSectionsSchema = z.object({
-  chiefComplaints: z.object({
-    items: z.array(ChiefComplaintItemSchema),
-    submittedAt: z.string().optional(),
-    totalReported: z.number().int().min(0).max(3),
-    patientGeneralRemarks: z.string().nullable().optional(),
-  }),
-  vitals: z
-    .object({
-      weightKg: z.number().nullable().optional(),
-      heightCm: z.number().nullable().optional(),
-      age: z.number().nullable().optional(),
-      gender: z.enum(['Male', 'Female', 'Other']).nullable().optional(),
-    })
-    .optional(),
-  genericQA: z.record(z.string(), z.unknown()).optional(),
-});
+export const SymptomsComplaintSectionsSchema = z
+  .object({
+    chiefComplaints: z.object({
+      items: z.array(ChiefComplaintItemSchema),
+      submittedAt: z.string().optional(),
+      totalReported: z.number().int().min(0).max(3),
+      patientGeneralRemarks: z.string().nullable().optional(),
+    }),
+    personal_and_complaint: z.record(z.string(), z.unknown()).optional(),
+    anemia_symptoms: z.record(z.string(), z.unknown()).optional(),
+    musculoskeletal_symptoms: z.record(z.string(), z.unknown()).optional(),
+    gi_colon_health: z.record(z.string(), z.unknown()).optional(),
+    kidney_urinary_health: z.record(z.string(), z.unknown()).optional(),
+    vitals: z
+      .object({
+        weightKg: z.number().nullable().optional(),
+        heightCm: z.number().nullable().optional(),
+        age: z.number().nullable().optional(),
+        gender: z.enum(['Male', 'Female', 'Other']).nullable().optional(),
+      })
+      .optional(),
+    genericQA: z.record(z.string(), z.unknown()).optional(),
+  })
+  .passthrough();
 
 export type ChiefComplaintItem = z.infer<typeof ChiefComplaintItemSchema>;
 export type SymptomsComplaintSections = z.infer<typeof SymptomsComplaintSectionsSchema>;

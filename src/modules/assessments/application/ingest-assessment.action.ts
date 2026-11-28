@@ -186,7 +186,16 @@ export async function ingestAssessmentAction(
     urlParameters.assessment_type === 'food_recall' ||
     formId.toLowerCase().includes('recall');
 
-  const resolvedAssessmentType: AssessmentType = isFoodRecall ? 'food_recall' : 'intake';
+  const isSymptomsAssessment =
+    Boolean(sections.chiefComplaints) ||
+    urlParameters.assessment_type === 'symptoms' ||
+    formId === 'aevNFNY2Gcus';
+
+  const resolvedAssessmentType: AssessmentType = isFoodRecall
+    ? 'food_recall'
+    : isSymptomsAssessment
+    ? 'symptoms'
+    : 'intake';
   const resolvedRecallScope: FoodRecallScope | null = isFoodRecall
     ? ((sections.foodRecallAnalysis as { recallMeta?: { recallScope?: FoodRecallScope } })?.recallMeta?.recallScope ?? '72-h')
     : null;

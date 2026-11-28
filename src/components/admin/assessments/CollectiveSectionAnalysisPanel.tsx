@@ -115,6 +115,7 @@ export function CollectiveSectionAnalysisPanel({
       doctorNote,
     };
   });
+  const validationDefects = aiMeta?.validationDefects ?? [];
 
   const handleSaveDoctorNote = (sectionId: string) => {
     setDoctorErrorMsg(null);
@@ -168,34 +169,56 @@ export function CollectiveSectionAnalysisPanel({
   };
 
   return (
-    <div
-      data-testid="collective-analysis-panel"
-      className="w-full rounded-2xl border border-slate-200/90 bg-white overflow-hidden grid grid-cols-1 lg:grid-cols-2"
-    >
-      {/* Column 1: Collective AI Analysis across all sections */}
-      <div className="flex flex-col min-w-0">
-        <div className="w-full flex items-center justify-between gap-2 px-4 py-2.5 border-b border-amber-200/90 border-s-4 border-s-[#C59B48] bg-gradient-to-l from-amber-50/90 via-amber-50/35 to-white">
-          <div className="flex items-center gap-2 min-w-0">
-            <Sparkles className="w-4 h-4 text-[#C59B48] shrink-0" />
-            <h4 className="text-sm font-extrabold text-[#1C3B2B] whitespace-normal leading-tight">
-              {copy.aiAnalysisTitle}
-            </h4>
+    <div className="w-full space-y-3">
+      {validationDefects.length > 0 && (
+        <div
+          data-testid="ai-validation-defects-banner"
+          className="rounded-xl border border-amber-300 bg-amber-50/90 px-4 py-3 text-sm text-amber-950 space-y-1.5"
+        >
+          <div className="flex items-center gap-2 font-extrabold text-amber-900">
+            <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
+            <span>{copy.aiValidationDefectsTitle}</span>
           </div>
-          {aiMeta?.googleDocUrl && (
-            <a
-              href={aiMeta.googleDocUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-xs font-bold text-[#1C3B2B] hover:underline shrink-0"
-            >
-              <ExternalLink className="w-3.5 h-3.5 text-[#C59B48]" />
-              <span>{copy.aiViewGoogleDoc}</span>
-            </a>
-          )}
+          <p className="text-xs font-medium text-amber-900">{copy.aiValidationDefectsHint}</p>
+          <ul className="list-disc ps-5 space-y-0.5 text-xs font-mono text-amber-900">
+            {validationDefects.map((defect, idx) => (
+              <li key={`${defect.code}-${defect.sectionId}-${defect.fieldId ?? idx}`}>
+                [{defect.code}] {defect.sectionId}
+                {defect.fieldId ? `.${defect.fieldId}` : ''}: {defect.message}
+              </li>
+            ))}
+          </ul>
         </div>
+      )}
 
-        <div className="p-4 space-y-3 flex-1">
-          {resolvedSections.map(({ section, secTitle, aiAnalysis }) => {
+      <div
+        data-testid="collective-analysis-panel"
+        className="w-full rounded-2xl border border-slate-200/90 bg-white overflow-hidden grid grid-cols-1 lg:grid-cols-2"
+      >
+        {/* Column 1: Collective AI Analysis across all sections */}
+        <div className="flex flex-col min-w-0">
+          <div className="w-full flex items-center justify-between gap-2 px-4 py-2.5 border-b border-amber-200/90 border-s-4 border-s-[#C59B48] bg-gradient-to-l from-amber-50/90 via-amber-50/35 to-white">
+            <div className="flex items-center gap-2 min-w-0">
+              <Sparkles className="w-4 h-4 text-[#C59B48] shrink-0" />
+              <h4 className="text-sm font-extrabold text-[#1C3B2B] whitespace-normal leading-tight">
+                {copy.aiAnalysisTitle}
+              </h4>
+            </div>
+            {aiMeta?.googleDocUrl && (
+              <a
+                href={aiMeta.googleDocUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-bold text-[#1C3B2B] hover:underline shrink-0"
+              >
+                <ExternalLink className="w-3.5 h-3.5 text-[#C59B48]" />
+                <span>{copy.aiViewGoogleDoc}</span>
+              </a>
+            )}
+          </div>
+
+          <div className="p-4 space-y-3 flex-1">
+            {resolvedSections.map(({ section, secTitle, aiAnalysis }) => {
             const stored = aiAnalysis.storedAnalysis;
             const pros = stored?.pros ?? [];
             const cons = stored?.cons ?? [];
@@ -514,6 +537,7 @@ export function CollectiveSectionAnalysisPanel({
             );
           })}
         </div>
+      </div>
       </div>
     </div>
   );

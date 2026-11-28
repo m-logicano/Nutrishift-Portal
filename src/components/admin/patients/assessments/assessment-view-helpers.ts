@@ -161,7 +161,7 @@ export function resolveFormMeta(
     };
   }
 
-  const isExternal = Boolean(formId && formId.length > 0 && formId !== 'nutrishift-internal-intake');
+  const isExternal = Boolean(formId && formId.length > 0);
   const badge = isExternal
     ? (locale === 'en' ? 'External Form' : 'استمارة خارجية')
     : (locale === 'en' ? 'Nutrishift Native' : 'استمارة داخلية');

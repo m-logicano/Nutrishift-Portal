@@ -199,6 +199,8 @@ export const assessmentsCopyEn = {
     aiSummaryPlaceholder: 'Section summary (optional)...',
     aiLinesPlaceholder: 'One point per line...',
     aiViewGoogleDoc: 'Open AI Report in Google Docs',
+    aiValidationDefectsTitle: 'Analysis Schema Validation Defects Detected',
+    aiValidationDefectsHint: 'Mismatches were detected between inbound AI output and the authoritative form schema; invalid field references were stripped:',
     aiRiskLevels: {
       low: 'Low',
       moderate: 'Moderate',

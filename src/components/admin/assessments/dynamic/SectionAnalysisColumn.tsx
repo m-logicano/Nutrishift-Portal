@@ -70,7 +70,7 @@ function FieldReferenceChip({
         <button
           type="button"
           aria-label={`${refInfo.number}: ${refInfo.label}`}
-          className="inline-flex items-center justify-center min-w-4 h-4 px-1 rounded bg-emerald-50 hover:bg-[#1C3B2B] text-[#1C3B2B] hover:text-white border border-emerald-200/90 text-[10px] font-mono font-bold leading-none transition-colors cursor-help align-super"
+          className="inline-flex items-center justify-center min-w-3.5 h-3.5 px-0.5 rounded-[3px] bg-emerald-50 hover:bg-[#1C3B2B] text-[#1C3B2B] hover:text-white border border-emerald-200/90 text-[9px] font-mono font-bold leading-none transition-colors cursor-help align-super"
         >
           {refInfo.number}
         </button>

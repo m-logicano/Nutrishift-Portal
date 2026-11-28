@@ -361,46 +361,73 @@ export class MariaDbAssessmentLedgerRepository implements IAssessmentLedgerRepos
     input: MergeSectionAiAnalysisInput
   ): Promise<PatientAssessmentLedgerEntry> {
     assertMariaDbOrTest(getMariaDbPool(), 'MariaDbAssessmentLedgerRepository');
-    const existing = await this.findById(input.id);
-    if (!existing) {
-      throw new Error(`AssessmentLedgerRepository: assessment "${input.id}" not found`);
+    const maxAttempts = 3;
+    const incomingExecutionId = input.executionId ?? input.aiAnalysisMeta?.executionId;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const existing = await this.findById(input.id);
+      if (!existing) {
+        throw new Error(`AssessmentLedgerRepository: assessment "${input.id}" not found`);
+      }
+
+      const existingSections = (existing.sections ?? {}) as Record<string, unknown>;
+      const prevMeta = (existingSections.aiAnalysisMeta ?? {}) as Record<string, unknown>;
+
+      if (incomingExecutionId && prevMeta.executionId === incomingExecutionId) {
+        return existing;
+      }
+
+      const prevAiSections = (existingSections.sectionAiAnalysis ?? {}) as Record<string, unknown>;
+      const incomingAiSections = input.sectionAiAnalysis ?? {};
+      const mergedAiSections: Record<string, unknown> = { ...prevAiSections };
+
+      for (const [sectionId, entry] of Object.entries(incomingAiSections)) {
+        const current = prevAiSections[sectionId] as { model?: string } | undefined;
+        if (current?.model?.startsWith('edited-by:')) {
+          continue;
+        }
+        mergedAiSections[sectionId] = entry;
+      }
+
+      const nextSections: Record<string, unknown> = {
+        ...existingSections,
+        sectionAiAnalysis: mergedAiSections,
+        aiAnalysisMeta: {
+          ...prevMeta,
+          ...(input.aiAnalysisMeta ?? {}),
+          ...(incomingExecutionId ? { executionId: incomingExecutionId } : {}),
+          ...(input.validationDefects !== undefined
+            ? { validationDefects: [...input.validationDefects] }
+            : {}),
+        },
+      };
+
+      if (input.foodRecallAnalysis) {
+        nextSections.foodRecallAnalysis = input.foodRecallAnalysis;
+      }
+
+      const now = formatMariaDbDateTime(new Date());
+      const result = await executeQuery<ResultSetHeader>(
+        `UPDATE patient_assessments
+         SET sections_json = ?,
+             version = version + 1,
+             updated_at = ?
+         WHERE id = ? AND version = ?`,
+        [JSON.stringify(nextSections), now, existing.id, existing.version]
+      );
+
+      if (result.affectedRows > 0) {
+        const updated = await this.findById(existing.id);
+        if (!updated) {
+          throw new Error(`AssessmentLedgerRepository: failed reading updated assessment "${existing.id}"`);
+        }
+        return updated;
+      }
     }
 
-    const existingSections = (existing.sections ?? {}) as Record<string, unknown>;
-    const prevAiSections = (existingSections.sectionAiAnalysis ?? {}) as Record<string, unknown>;
-    const prevMeta = (existingSections.aiAnalysisMeta ?? {}) as Record<string, unknown>;
-
-    const nextSections: Record<string, unknown> = {
-      ...existingSections,
-      sectionAiAnalysis: {
-        ...prevAiSections,
-        ...(input.sectionAiAnalysis ?? {}),
-      },
-      aiAnalysisMeta: {
-        ...prevMeta,
-        ...(input.aiAnalysisMeta ?? {}),
-      },
-    };
-
-    if (input.foodRecallAnalysis) {
-      nextSections.foodRecallAnalysis = input.foodRecallAnalysis;
-    }
-
-    const now = formatMariaDbDateTime(new Date());
-    await executeQuery<ResultSetHeader>(
-      `UPDATE patient_assessments
-       SET sections_json = ?,
-           version = version + 1,
-           updated_at = ?
-       WHERE id = ?`,
-      [JSON.stringify(nextSections), now, existing.id]
+    throw new AssessmentConflictError(
+      `Optimistic lock conflict merging AI analysis on "${input.id}" after ${maxAttempts} attempts`
     );
-
-    const updated = await this.findById(existing.id);
-    if (!updated) {
-      throw new Error(`AssessmentLedgerRepository: failed reading updated assessment "${existing.id}"`);
-    }
-    return updated;
   }
 
   private async updateSectionJsonFieldWithLock(params: {

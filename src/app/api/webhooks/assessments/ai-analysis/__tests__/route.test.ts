@@ -6,6 +6,7 @@ import { POST, verifyN8nAiWebhookSecret } from '../route';
 const mockFindById = vi.fn();
 const mockFindLatestByPatientAndForm = vi.fn();
 const mockMergeSectionAiAnalysis = vi.fn();
+const mockFindByFormId = vi.fn();
 const mockLogAudit = vi.fn();
 
 vi.mock('next/cache', () => ({
@@ -14,6 +15,12 @@ vi.mock('next/cache', () => ({
 
 vi.mock('@/lib/audit/logger', () => ({
   logAudit: (...args: unknown[]) => mockLogAudit(...args),
+}));
+
+vi.mock('@/modules/assessments/infrastructure/repositories/assessment-form-catalog.repo', () => ({
+  assessmentFormCatalogRepository: {
+    findByFormId: (...args: unknown[]) => mockFindByFormId(...args),
+  },
 }));
 
 vi.mock('@/modules/assessments/infrastructure/repositories/assessment-ledger.repo', () => ({
@@ -29,6 +36,7 @@ describe('POST /api/webhooks/assessments/ai-analysis', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.N8N_WEBHOOK_SECRET = 'test-n8n-secret-123';
+    mockFindByFormId.mockResolvedValue(null);
   });
 
   it('enforces fail-closed webhook authentication via secret and HMAC signature', () => {
@@ -111,7 +119,7 @@ describe('POST /api/webhooks/assessments/ai-analysis', () => {
     expect(mockLogAudit).toHaveBeenCalledOnce();
   });
 
-  it('synthesizes day sections and repairs Food Recall clinical_analysis payload from P5gd4Jt1QZMCPce2', async () => {
+  it('persists canonical Food Recall clinical_analysis and canonical sections without synthesizing legacy day fallback sections', async () => {
     mockFindById.mockResolvedValue(null);
     mockFindLatestByPatientAndForm.mockResolvedValue({
       id: '6e10913c-5487-4648-9538-46a797cf56fa',
@@ -119,6 +127,32 @@ describe('POST /api/webhooks/assessments/ai-analysis', () => {
       patientId: 'PAT-2026-00009',
       sections: {},
       version: 1,
+    });
+    mockFindByFormId.mockResolvedValue({
+      formId: 'nutrishift-food-recall-72h',
+      formSchema: {
+        analysisConfig: {
+          schemaVersion: 'clinical_analysis_v2',
+          webhookPath: 'nutrishift-72h-food-recall-analysis',
+          telemetryBanner: 'food_recall_macros',
+          strictValidation: true,
+          outputStructure: ['pros', 'cons', 'suggestedActions'],
+        },
+        sections: [
+          {
+            id: 'day_1_recall',
+            titleAr: 'اليوم الأول',
+            titleEn: 'Day 1',
+            fields: [{ id: 'breakfast', labelAr: 'الإفطار', labelEn: 'Breakfast', type: 'textarea', required: false }],
+          },
+          {
+            id: 'daily_indicators_notes',
+            titleAr: 'المؤشرات اليومية',
+            titleEn: 'Daily Indicators',
+            fields: [{ id: 'waterIntake', labelAr: 'المياه', labelEn: 'Water', type: 'radio', required: true }],
+          },
+        ],
+      },
     });
     mockMergeSectionAiAnalysis.mockResolvedValue({
       id: '6e10913c-5487-4648-9538-46a797cf56fa',
@@ -136,37 +170,31 @@ describe('POST /api/webhooks/assessments/ai-analysis', () => {
       body: JSON.stringify({
         patientCode: 'PAT-2026-00009',
         formId: 'nutrishift-food-recall-72h',
+        executionId: 'exec-recall-100',
         googleDocUrl: 'https://docs.google.com/document/d/RECALL-DOC/edit',
+        sections: {
+          day_1_recall: {
+            summaryAr: 'يوم متوازن',
+            riskLevel: 'moderate',
+            pros: [{ textAr: 'بروتين مناسب في الإفطار', fieldIds: ['breakfast'] }],
+            cons: [{ textAr: 'ألياف منخفضة', fieldIds: ['breakfast'] }],
+            suggestedActions: [{ textAr: 'إضافة خضروات', fieldIds: ['breakfast'] }],
+          },
+          daily_indicators_notes: {
+            summaryAr: 'ترطيب جيد',
+            riskLevel: 'low',
+            pros: [{ textAr: 'شرب ماء كافٍ', fieldIds: ['waterIntake'] }],
+            cons: [],
+            suggestedActions: [],
+          },
+        },
         clinical_analysis: {
           recall_days: [
             {
               day_number: 1,
               is_recorded: true,
               daily_totals: { calories_kcal: 1650, protein_g: 95, carbs_g: 160, fat_g: 55, fiber_g: 22 },
-              meals: [
-                {
-                  meal_slot: 'breakfast',
-                  meal_label_ar: 'الإفطار',
-                  time: '08:30',
-                  status: 'consumed',
-                  meal_totals: { calories_kcal: 420, protein_g: 24, carbs_g: 42, fat_g: 15, fiber_g: 5 },
-                  items: [
-                    {
-                      raw_text: 'بيض وجبنة وعيش',
-                      name_ar: 'بيض وجبنة',
-                      name_en: 'Eggs and cheese',
-                      quantity: 1,
-                      unit: 'meal',
-                      estimated_grams: 180,
-                      is_quantity_assumed: true,
-                      preparation_method: 'boiled',
-                      source: 'homemade',
-                      estimated_macros: { calories_kcal: 420, protein_g: 24, carbs_g: 42, fat_g: 15, fiber_g: 5 },
-                      additives_or_notes: [],
-                    },
-                  ],
-                },
-              ],
+              meals: [],
             },
           ],
           overall_averages: {
@@ -179,23 +207,9 @@ describe('POST /api/webhooks/assessments/ai-analysis', () => {
             macro_calorie_split_pct: { protein_pct: 23, carbs_pct: 39, fat_pct: 38 },
           },
           clinical_assessment: {
-            identified_nutritional_defects: [
-              {
-                category: 'micronutrient_or_fiber_gap',
-                issue: 'انخفاض الخضروات',
-                evidence_from_log: 'غياب السلطة في الفطار',
-                severity: 'moderate',
-              },
-            ],
-            proposed_nutritional_fixes: [
-              {
-                target_meal_or_habit: 'الإفطار',
-                current_choice: 'عيش وجبنة فقط',
-                recommended_swap: 'إضافة طبق سلطة خضراء',
-                clinical_rationale: 'رفع الألياف وتحسين الشبع',
-              },
-            ],
-            summary_of_analysis: 'يوم غذائي متوازن نسبياً يحتاج زيادة الألياف.',
+            identified_nutritional_defects: [],
+            proposed_nutritional_fixes: [],
+            summary_of_analysis: 'يوم غذائي متوازن.',
           },
           clinical_data_quality: {
             missing_portion_items: [],
@@ -210,11 +224,124 @@ describe('POST /api/webhooks/assessments/ai-analysis', () => {
     const json = await res.json();
 
     expect(res.status).toBe(200);
-    expect(json.sectionsUpdated).toContain('day_1_recall');
+    expect(json.sectionsUpdated).toEqual(['day_1_recall', 'daily_indicators_notes']);
     expect(mockMergeSectionAiAnalysis).toHaveBeenCalledWith(
       expect.objectContaining({
+        executionId: 'exec-recall-100',
+        aiAnalysisMeta: expect.objectContaining({
+          validationDefects: [],
+        }),
         foodRecallAnalysis: expect.objectContaining({
           overallAverages: expect.objectContaining({ avgDailyCaloriesKcal: 1650 }),
+        }),
+      })
+    );
+  });
+
+  it('acknowledges duplicate executionId idempotently without re-merging or duplicating audit logs', async () => {
+    mockFindById.mockResolvedValue({
+      id: 'asm-dup-1',
+      formId: 'aevNFNY2Gcus',
+      patientId: 'PAT-2026-00010',
+      sections: {
+        aiAnalysisMeta: { executionId: 'exec-already-done' },
+        sectionAiAnalysis: { anemia_symptoms: { sectionId: 'anemia_symptoms' } },
+      },
+      version: 3,
+    });
+
+    const req = new NextRequest('http://localhost:3001/api/webhooks/assessments/ai-analysis', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-webhook-secret': 'test-n8n-secret-123',
+      },
+      body: JSON.stringify({
+        assessmentId: 'asm-dup-1',
+        executionId: 'exec-already-done',
+        sections: {
+          anemia_symptoms: { pros: [{ textAr: 'سليم', fieldIds: ['anemiaSymptoms'] }] },
+        },
+      }),
+    });
+
+    const res = await POST(req);
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json.duplicate).toBe(true);
+    expect(mockMergeSectionAiAnalysis).not.toHaveBeenCalled();
+    expect(mockLogAudit).not.toHaveBeenCalled();
+  });
+
+  it('records schema validationDefects and strips unknown sections & fieldIds from inbound payload', async () => {
+    mockFindById.mockResolvedValue({
+      id: 'asm-defect-1',
+      formId: 'aevNFNY2Gcus',
+      patientId: 'PAT-2026-00010',
+      sections: {},
+      version: 1,
+    });
+    mockFindByFormId.mockResolvedValue({
+      formId: 'aevNFNY2Gcus',
+      formSchema: {
+        analysisConfig: {
+          schemaVersion: 'clinical_analysis_v2',
+          webhookPath: 'nutrishift-3-symptoms-ai-analysis',
+          telemetryBanner: 'none',
+          strictValidation: true,
+          outputStructure: ['pros', 'cons', 'suggestedActions'],
+        },
+        sections: [
+          {
+            id: 'anemia_symptoms',
+            titleAr: '1- أعراض الأنيميا',
+            titleEn: '1- Anemia Symptoms',
+            fields: [{ id: 'anemiaSymptoms', labelAr: 'أعراض الأنيميا', labelEn: 'Anemia', type: 'checkbox', required: false }],
+          },
+        ],
+      },
+    });
+    mockMergeSectionAiAnalysis.mockResolvedValue({
+      id: 'asm-defect-1',
+      formId: 'aevNFNY2Gcus',
+      patientId: 'PAT-2026-00010',
+      version: 2,
+    });
+
+    const req = new NextRequest('http://localhost:3001/api/webhooks/assessments/ai-analysis', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-webhook-secret': 'test-n8n-secret-123',
+      },
+      body: JSON.stringify({
+        assessmentId: 'asm-defect-1',
+        executionId: 'exec-defect-2',
+        sections: {
+          anemia_symptoms: {
+            pros: [{ textAr: 'قوة جيدة', fieldIds: ['anemiaSymptoms', 'badFieldId'] }],
+          },
+          bogus_section: {
+            pros: [{ textAr: 'غير معروف', fieldIds: ['x'] }],
+          },
+        },
+      }),
+    });
+
+    const res = await POST(req);
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json.sectionsUpdated).toEqual(['anemia_symptoms']);
+    expect(json.validationDefects).toHaveLength(2);
+    expect(mockMergeSectionAiAnalysis).toHaveBeenCalledWith(
+      expect.objectContaining({
+        aiAnalysisMeta: expect.objectContaining({
+          validationDefects: expect.arrayContaining([
+            expect.objectContaining({ code: 'UNKNOWN_SECTION', sectionId: 'bogus_section' }),
+            expect.objectContaining({ code: 'INVALID_FIELD_REF', fieldId: 'badFieldId' }),
+          ]),
         }),
       })
     );

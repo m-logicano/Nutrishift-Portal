@@ -420,6 +420,10 @@ describe('AssessmentDetailView DB-Schema-Driven Architecture & Theme', () => {
     expect(html).toContain('التحديات والسلبيات');
     expect(html).toContain('الإجراءات المقترحة');
     expect(html).toContain('aria-label="1: وجبات مناسبة بدون عيش/أرز"');
+    // Compact AI reference chip (14px, 9px font) vs subtle slate circular field number badge
+    expect(html).toContain('min-w-3.5 h-3.5 px-0.5 rounded-[3px] bg-emerald-50');
+    expect(html).toContain('text-[9px] font-mono font-bold');
+    expect(html).toContain('min-w-5 h-5 px-1 rounded-full bg-slate-100 border border-slate-200/90 text-[11px] font-mono font-bold text-slate-500');
     expect(html).not.toContain('الحقول المرتبطة بالتحليل');
     expect(html).not.toContain('يدعم بروتوكول التحكم في الأنسولين');
     expect(html).toContain('https://docs.google.com/document/d/TEST-INTAKE-DOC/edit');
@@ -431,5 +435,58 @@ describe('AssessmentDetailView DB-Schema-Driven Architecture & Theme', () => {
     expect(html).toContain('اعتماد بديل الفراخ المشوية والسلطة 3 مرات أسبوعياً');
     expect(html).toContain('aria-label="تعديل التحليل"');
     expect(html).not.toContain('<span>تعديل التحليل</span>');
+  });
+
+  it('surfaces AI validationDefects alert banner and keeps section analysisGuidance hidden from UI cards', () => {
+    const html = renderToStaticMarkup(
+      <AssessmentDetailView
+        {...baseProps}
+        formTitle="استمارة تقييم الأعراض والشكاوى (5 خطوات)"
+        schemaSections={[
+          {
+            id: 'anemia_symptoms',
+            titleAr: '1- أعراض الأنيميا',
+            titleEn: '1- Anemia Symptoms',
+            analysisGuidanceAr: 'تقييم الدوخة والهبوط وربطها بمخزون الحديد.',
+            fields: [
+              {
+                id: 'anemiaSymptoms',
+                labelAr: 'أعراض الأنيميا',
+                labelEn: 'Anemia Symptoms',
+                type: 'checkbox',
+                required: false,
+              },
+            ],
+          },
+        ]}
+        allSectionsData={{
+          anemia_symptoms: { anemiaSymptoms: ['هبوط', 'دوخة'] },
+          sectionAiAnalysis: {
+            anemia_symptoms: {
+              sectionId: 'anemia_symptoms',
+              pros: [],
+              cons: [{ textAr: 'وجود أعراض دوخة متكررة', fieldIds: ['anemiaSymptoms'] }],
+              suggestedActions: [{ textAr: 'طلب صورة دم كاملة وفيريتين', fieldIds: ['anemiaSymptoms'] }],
+            },
+          },
+          aiAnalysisMeta: {
+            validationDefects: [
+              {
+                code: 'INVALID_FIELD_REF',
+                sectionId: 'anemia_symptoms',
+                fieldId: 'bogusField',
+                message: 'Field bogusField does not exist in section anemia_symptoms',
+              },
+            ],
+          },
+        }}
+      />
+    );
+
+    expect(html).toContain('data-testid="ai-validation-defects-banner"');
+    expect(html).toContain('INVALID_FIELD_REF');
+    expect(html).not.toContain('إرشادات التحليل الإكلينيكي');
+    expect(html).not.toContain('تقييم الدوخة والهبوط وربطها بمخزون الحديد.');
+    expect(html).toContain('aria-label="1: أعراض الأنيميا"');
   });
 });

@@ -171,7 +171,7 @@ export const RecallMetaSchema = z.object({
   coveragePct: z.number().min(0).max(100),
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  collectedVia: z.enum(['fillout', 'tally', 'internal', 'manual_entry']).default('fillout'),
+  collectedVia: z.enum(['fillout', 'tally', 'google_forms', 'internal', 'manual_entry']).default('fillout'),
 });
 export type RecallMeta = z.infer<typeof RecallMetaSchema>;
 
