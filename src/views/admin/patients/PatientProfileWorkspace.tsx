@@ -438,7 +438,14 @@ export function PatientProfileWorkspace({
             </header>
             <PatientInBodyQuickCapture patientId={profile.name} locale={locale} />
             <PatientInBodyTrendsCard assessments={assessments} locale={locale} />
-            <PatientInBodyHistoryTable assessments={assessments} locale={locale} />
+            <PatientInBodyHistoryTable
+              assessments={assessments}
+              locale={locale}
+              patientName={profile.patient_name || profile.name}
+              patientCode={profile.name}
+              patientAge={age}
+              patientGender={profile.sex || null}
+            />
           </div>
         ))}
 

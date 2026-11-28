@@ -94,10 +94,11 @@ vi.mock('next/link', () => ({
   default: ({
     href,
     children,
+    ...rest
   }: {
     href: string;
     children: React.ReactNode;
-  }) => React.createElement('a', { href }, children),
+  } & Record<string, unknown>) => React.createElement('a', { href, ...rest }, children),
 }));
 
 import { getPatientProfileSectionsBundleAction } from '@/actions/patient-profile';
@@ -185,6 +186,10 @@ describe('Diagnostics Patient InBody & Clinic Queue Routes (US3)', () => {
     expect(mocks.listByPatientId).toHaveBeenCalledWith('PAT-42');
     expect(mocks.listQueue).not.toHaveBeenCalled();
     expect(html).toContain('78.4');
+    expect(html).toContain('data-testid="view-inbody-report-inbody-10"');
+    expect(html).toContain('aria-label="عرض التقرير"');
+    expect(html).toContain('data-testid="edit-inbody-report-inbody-10"');
+    expect(html).toContain('aria-label="تعديل التقرير"');
     expect(html).toContain('/admin/services/reports/11111111-1111-4111-8111-111111111111/review');
   });
 

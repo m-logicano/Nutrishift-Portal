@@ -9,6 +9,7 @@ import {
   groupAndSortFieldsByCategory,
   type CategorizedFieldsGroup,
 } from '@/modules/service-reports/domain/metric-category.registry';
+import { resolveMetricGroupCopy } from '@/lib/diagnostics/inbody-display';
 import { BilingualFieldLabel } from '@/components/admin/patients/inbody/BilingualFieldLabel';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -48,28 +49,10 @@ export function CategorizedFieldsEditor({
     <div className="space-y-4">
       {categorizedGroups.map((group) => {
         const Icon = group.style.icon;
-        let groupTitle: string = group.style.key;
-        let groupSubtitle = '';
-
-        if (group.category === 'basic_measurements') {
-          groupTitle = groupsCopy.measurements;
-          groupSubtitle = groupsCopy.measurementsSub;
-        } else if (group.category === 'muscles_data') {
-          groupTitle = groupsCopy.musclesData;
-          groupSubtitle = groupsCopy.musclesDataSub;
-        } else if (group.category === 'fats_data') {
-          groupTitle = groupsCopy.fatsData;
-          groupSubtitle = groupsCopy.fatsDataSub;
-        } else if (group.category === 'metabolism_score') {
-          groupTitle = groupsCopy.metabolismAndScore;
-          groupSubtitle = groupsCopy.metabolismAndScoreSub;
-        } else if (group.category === 'segmental_symmetry') {
-          groupTitle = groupsCopy.symmetryAnalysis;
-          groupSubtitle = groupsCopy.symmetryAnalysisSub;
-        } else if (group.category === 'notes_metadata') {
-          groupTitle = groupsCopy.notesMetadata;
-          groupSubtitle = groupsCopy.notesMetadataSub;
-        }
+        const { title: groupTitle, subtitle: groupSubtitle } = resolveMetricGroupCopy(
+          group.category,
+          groupsCopy
+        );
 
         return (
           <div

@@ -3,7 +3,7 @@
 import React, { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ExternalLink, Scale, Pin, PinOff, Loader2 } from 'lucide-react';
+import { Eye, Loader2, Pencil, Pin, PinOff, Scale } from 'lucide-react';
 import { DIAGNOSTICS_CONFIG } from '@/config/diagnostics';
 import type { AdminUiLocale } from '@/config/locale';
 import { getDiagnosticsCopy } from '@/copy/diagnostics';
@@ -22,6 +22,11 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import {
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+} from '@/components/ui/hover-card';
+import {
   Table,
   TableBody,
   TableCell,
@@ -29,10 +34,36 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { InBodyReportViewModal } from './inbody/InBodyReportViewModal';
 
 export interface PatientInBodyHistoryTableProps {
   readonly assessments: readonly PatientInBodyAssessmentRecord[];
   readonly locale: AdminUiLocale;
+  readonly patientName?: string | null;
+  readonly patientCode?: string | null;
+  readonly patientAge?: number | null;
+  readonly patientGender?: string | null;
+}
+
+function IconActionTooltip({
+  label,
+  children,
+}: {
+  readonly label: string;
+  readonly children: React.ReactElement;
+}): React.ReactElement {
+  return (
+    <HoverCard openDelay={120} closeDelay={80}>
+      <HoverCardTrigger asChild>{children}</HoverCardTrigger>
+      <HoverCardContent
+        side="top"
+        align="center"
+        className="w-auto px-2.5 py-1 text-xs font-semibold text-stone-800 whitespace-nowrap rounded-lg shadow-md"
+      >
+        {label}
+      </HoverCardContent>
+    </HoverCard>
+  );
 }
 
 function formatNullableMetric(value: number | null): string {
@@ -41,14 +72,21 @@ function formatNullableMetric(value: number | null): string {
 
 /**
  * Renders the verified historical ledger of patient InBody assessments with
- * pinning controls, device models, and trace links back to the governing ServiceReport.
+ * pinning controls, device models, read-only view modal, and edit links.
  */
 export function PatientInBodyHistoryTable({
   assessments,
   locale,
+  patientName,
+  patientCode,
+  patientAge,
+  patientGender,
 }: PatientInBodyHistoryTableProps): React.ReactElement {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [viewReportTarget, setViewReportTarget] = useState<PatientInBodyAssessmentRecord | null>(
+    null
+  );
   const [confirmPinTarget, setConfirmPinTarget] = useState<PatientInBodyAssessmentRecord | null>(null);
   const [confirmUnpinTarget, setConfirmUnpinTarget] = useState<PatientInBodyAssessmentRecord | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -162,14 +200,31 @@ export function PatientInBodyHistoryTable({
                     </TableCell>
                     <TableCell className="text-xs text-slate-600">{row.verifiedBy}</TableCell>
                     <TableCell>
-                      <div className="flex items-center gap-2">
-                        <Link
-                          href={DIAGNOSTICS_CONFIG.routes.adminReportReview(row.serviceReportId)}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:underline"
-                        >
-                          <span>{patientInBody.openReportLabel}</span>
-                          <ExternalLink className="w-3 h-3" />
-                        </Link>
+                      <div className="flex items-center gap-1.5">
+                        <IconActionTooltip label={patientInBody.openReportLabel}>
+                          <button
+                            type="button"
+                            onClick={() => setViewReportTarget(row)}
+                            aria-label={patientInBody.openReportLabel}
+                            title={patientInBody.openReportLabel}
+                            data-testid={`view-inbody-report-${row.id}`}
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50/70 text-emerald-700 hover:bg-emerald-100 hover:text-emerald-900 transition-colors cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+                        </IconActionTooltip>
+
+                        <IconActionTooltip label={patientInBody.editReportLabel}>
+                          <Link
+                            href={DIAGNOSTICS_CONFIG.routes.adminReportReview(row.serviceReportId)}
+                            aria-label={patientInBody.editReportLabel}
+                            title={patientInBody.editReportLabel}
+                            data-testid={`edit-inbody-report-${row.id}`}
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-600 hover:bg-stone-100 hover:text-stone-900 transition-colors"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </Link>
+                        </IconActionTooltip>
 
                         {row.isPinned ? (
                           <button
@@ -278,6 +333,17 @@ export function PatientInBodyHistoryTable({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <InBodyReportViewModal
+        assessment={viewReportTarget}
+        isOpen={Boolean(viewReportTarget)}
+        onClose={() => setViewReportTarget(null)}
+        locale={locale}
+        patientName={patientName}
+        patientCode={patientCode}
+        patientAge={patientAge}
+        patientGender={patientGender}
+      />
     </Card>
   );
 }
