@@ -1,5 +1,6 @@
 import path from 'path';
 import crypto from 'crypto';
+import { STORAGE_CONFIG } from '@/config/storage';
 
 export interface SanitizedFilenameResult {
   storageFileName: string;
@@ -9,21 +10,25 @@ export interface SanitizedFilenameResult {
 
 /**
  * Generates a collision-resistant safe ASCII storage filename
- * while preserving the original UTF-8 (Arabic) title for UI display.
+ * while preserving a path-safe UTF-8 title for UI display.
  */
 export function sanitizeFileName(rawFileName: string): SanitizedFilenameResult {
-  const normalized = (rawFileName || 'document.pdf').trim();
-  const ext = path.extname(normalized).toLowerCase() || '.pdf';
-  const baseName = path.basename(normalized, ext);
+  const safeBaseInput = path.basename((rawFileName || STORAGE_CONFIG.FILENAME.DEFAULT_NAME).trim());
+  const normalized = safeBaseInput || STORAGE_CONFIG.FILENAME.DEFAULT_NAME;
+  const rawExt = path.extname(normalized).toLowerCase();
+  const ext = rawExt || STORAGE_CONFIG.FILENAME.DEFAULT_EXTENSION;
+  const baseName = path.basename(normalized, rawExt);
 
-  // Safe ASCII slug for physical storage: keep only alphanumeric, hyphens, and underscores
-  const asciiBase = baseName
-    .replace(/[^\w.-]/g, '_')
-    .replace(/_+/g, '_')
-    .slice(0, 40) || 'doc';
+  const asciiBase =
+    baseName
+      .replace(/[^\w.-]/g, '_')
+      .replace(/\.{2,}/g, '_')
+      .replace(/_+/g, '_')
+      .slice(0, STORAGE_CONFIG.FILENAME.MAX_BASE_LENGTH) ||
+    STORAGE_CONFIG.FILENAME.FALLBACK_BASE_NAME;
 
   const timestamp = Date.now();
-  const randomSuffix = crypto.randomBytes(4).toString('hex');
+  const randomSuffix = crypto.randomBytes(STORAGE_CONFIG.FILENAME.RANDOM_BYTES).toString('hex');
   const storageFileName = `${asciiBase}_${timestamp}_${randomSuffix}${ext}`;
 
   return {

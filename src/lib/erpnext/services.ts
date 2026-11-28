@@ -2,6 +2,7 @@ import 'server-only';
 import { z } from 'zod';
 import { erpnext, ERPNextApiError } from './client';
 import { AUTH_CONFIG, resolveCustomerTerritory } from '@/config/auth';
+import { STORAGE_CONFIG, type DocumentCategory } from '@/config/storage';
 import { AuthCopyLocale, getAuthCopy, mapFrappeAuthError } from '@/copy/auth';
 import {
   PatientDoc,
@@ -281,49 +282,35 @@ export async function getAppointmentVitalSigns(appointmentId: string): Promise<V
 
 /**
  * Retrieves clinical files attached to a patient.
- * If category is provided (e.g. 'Diet Plan'), uses strict database filtering
- * on file_category for 100% deterministic (0% error) classification.
+ * Uses strict ERPNext filtering on attached_to_doctype and optional file_category.
+ * Fails loud on ERPNext API or schema errors.
  */
-export async function getPatientFiles(patientId: string, category?: 'Diet Plan' | 'Lab Test / InBody' | 'Prescription' | 'Medical Report' | 'General Document'): Promise<ClinicalFile[]> {
-  if (!patientId) return [];
+export async function getPatientFiles(
+  patientId: string,
+  category?: DocumentCategory
+): Promise<ClinicalFile[]> {
+  if (!patientId) {
+    throw new Error('[getPatientFiles] patientId is required.');
+  }
 
   const fileListSchema = z.array(ClinicalFileSchema);
+  const filters: (string | number)[][] = [
+    ['attached_to_name', '=', patientId],
+    ['attached_to_doctype', '=', STORAGE_CONFIG.DEFAULTS.ATTACHED_TO_DOCTYPE],
+  ];
 
-  try {
-    const filters: (string | number)[][] = [
-      ['attached_to_name', '=', patientId],
-      ['attached_to_doctype', '=', 'Patient'],
-    ];
-
-    if (category) {
-      filters.push(['file_category', '=', category]);
-    }
-
-    const files = await erpnext.get<ClinicalFile[]>(
-      `/api/resource/File?filters=${encodeURIComponent(JSON.stringify(filters))}&fields=["name","file_name","file_url","file_category","creation"]&order_by=creation desc`,
-      fileListSchema,
-      {
-        tags: [`patient-${patientId}`, 'doctype-file'],
-        revalidate: 300,
-      }
-    );
-
-    // If a specific category was requested and none found, check if there are legacy files without category set yet
-    if (category === 'Diet Plan' && files.length === 0) {
-      const allFiles = await erpnext.get<ClinicalFile[]>(
-        `/api/resource/File?filters=[["attached_to_name","=","${encodeURIComponent(patientId)}"],["attached_to_doctype","=","Patient"]]&fields=["name","file_name","file_url","file_category","creation"]&order_by=creation desc`,
-        fileListSchema,
-        { tags: [`patient-${patientId}`, 'doctype-file'], revalidate: 300 }
-      );
-      // Fallback for files uploaded prior to custom field creation
-      return allFiles.filter(f => !f.file_category || f.file_category === 'Diet Plan');
-    }
-
-    return files;
-  } catch (err) {
-    console.warn(`[ERPNext Services] Clinical files fetch error for ${patientId}:`, err);
-    return [];
+  if (category) {
+    filters.push(['file_category', '=', category]);
   }
+
+  return erpnext.get<ClinicalFile[]>(
+    `/api/resource/File?filters=${encodeURIComponent(JSON.stringify(filters))}&fields=["name","file_name","file_url","file_category","creation"]&order_by=creation desc`,
+    fileListSchema,
+    {
+      tags: [`patient-${patientId}`, 'doctype-file'],
+      revalidate: STORAGE_CONFIG.DEFAULTS.PATIENT_FILES_CACHE_SECONDS,
+    }
+  );
 }
 
 /**

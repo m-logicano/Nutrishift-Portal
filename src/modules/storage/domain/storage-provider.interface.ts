@@ -1,3 +1,5 @@
+import type { AttachedDocType } from '@/config/storage';
+
 /**
  * Storage Provider Domain Interface (Ports & Adapters)
  * Decouples domain services from physical storage technologies (ERPNext, S3, MinIO, Local).
@@ -21,7 +23,7 @@ export interface StorageUploadInput {
   mimeType: string;
   isPrivate: boolean;
   folder?: string;
-  attachedToDocType?: string;
+  attachedToDocType?: AttachedDocType;
   attachedToName?: string;
 }
 

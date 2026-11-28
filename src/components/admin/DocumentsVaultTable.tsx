@@ -34,7 +34,7 @@ export function DocumentsVaultTable({ documents }: Props) {
         <div className="space-y-1">
           <p className="font-bold text-slate-700 text-sm">{STORAGE_COPY.ar.emptyVault}</p>
           <p className="text-xs text-slate-400 max-w-sm mx-auto leading-relaxed">
-            يمكنك استخدام النموذج أعلاه لإرفاق أول خطة علاجية أو فحص مخبري وربطه بملف المريض فوراً.
+            {STORAGE_COPY.ar.vaultEmptyHint}
           </p>
         </div>
       </div>
@@ -104,15 +104,12 @@ export function DocumentsVaultTable({ documents }: Props) {
                 </TableCell>
 
                 <TableCell className="py-4">
-                  {doc.status === 'approved' ? (
-                    <Badge variant="default" className="text-xs px-2.5 py-0.5">
-                      {STORAGE_COPY.ar.statuses.approved}
-                    </Badge>
-                  ) : (
-                    <Badge variant="gold" className="text-xs px-2.5 py-0.5">
-                      {STORAGE_COPY.ar.statuses.pending_review}
-                    </Badge>
-                  )}
+                  <Badge
+                    variant={doc.status === 'approved' ? 'default' : 'gold'}
+                    className="text-xs px-2.5 py-0.5"
+                  >
+                    {STORAGE_COPY.ar.statuses[doc.status]}
+                  </Badge>
                 </TableCell>
 
                 <TableCell className="py-4 text-xs text-slate-500 font-mono">

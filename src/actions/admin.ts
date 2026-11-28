@@ -15,10 +15,6 @@ import {
   validateAppointmentTransition,
 } from '@/modules/appointments/domain/appointment.types';
 import {
-  uploadVaultDocument,
-  approveVaultDocument,
-} from '@/modules/admin/document-vault';
-import {
   getClinicDefaults,
   updateClinicDefaults,
   ClinicDefaults,
@@ -574,62 +570,6 @@ export async function getAppointmentsListAction(filters?: AppointmentFilters): P
       success: false,
       appointments: [],
       error: userFacingMessage,
-    };
-  }
-}
-
-/**
- * Server Action: Upload / Attach Document to Patient Vault
- */
-export async function uploadDocumentAction(data: {
-  patientId: string;
-  fileName: string;
-  fileUrl: string;
-  category?: string;
-  status?: 'approved' | 'pending_review';
-}) {
-  const staff = await requireStaff('admin', 'receptionist', 'dietitian');
-
-  try {
-    const doc = await uploadVaultDocument(data, {
-      email: staff.email,
-      role: staff.staffRole,
-    });
-
-    revalidatePath('/admin/documents');
-    revalidatePath('/admin/dashboard');
-
-    return { success: true, document: doc };
-  } catch (err: unknown) {
-    console.error('[Upload Document Action Error]:', err);
-    return {
-      success: false,
-      error: err instanceof Error ? err.message : 'فشل رفع المستند إلى الخزينة.',
-    };
-  }
-}
-
-/**
- * Server Action: Approve Diet Plan or Document in Vault
- */
-export async function approveDocumentAction(documentId: string, patientId: string) {
-  const staff = await requireStaff('admin', 'dietitian');
-
-  try {
-    await approveVaultDocument(documentId, patientId, {
-      email: staff.email,
-      role: staff.staffRole,
-    });
-
-    revalidatePath('/admin/documents');
-    revalidatePath('/admin/dashboard');
-
-    return { success: true };
-  } catch (err: unknown) {
-    console.error('[Approve Document Action Error]:', err);
-    return {
-      success: false,
-      error: err instanceof Error ? err.message : 'فشل اعتماد المستند.',
     };
   }
 }

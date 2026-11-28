@@ -1,119 +1,102 @@
 import 'server-only';
-import { IStorageProvider } from '../domain/storage-provider.interface';
-import { ERPNextStorageProvider } from '../infrastructure/erpnext-storage.provider';
-import { ClinicalDocument, DocumentCategory, DocumentLifecycleStatus } from '../domain/storage.types';
-import { STORAGE_CONFIG } from '@/config/storage';
+import { z } from 'zod';
+import { STORAGE_CONFIG, type AllowedMimeType, type AttachedDocType } from '@/config/storage';
+import { STORAGE_COPY } from '@/copy/storage';
+import { logAudit } from '@/lib/audit/logger';
+import { erpnext } from '@/lib/erpnext/client';
 import { detectMimeTypeFromBuffer } from '@/lib/storage/magic-bytes';
 import { sanitizeFileName } from '@/lib/storage/sanitize-filename';
-import { erpnext } from '@/lib/erpnext/client';
-import { logAudit } from '@/lib/audit/logger';
-import { revalidateTag } from 'next/cache';
-import { sendNotification } from '@/modules/notifications/service';
-import { getPatientProfile } from '@/lib/erpnext/services';
-import { getRequiredDefaultTenantId } from '@/config/communications';
-import { z } from 'zod';
+import type { IStorageProvider, StoredFileDescriptor } from '../domain/storage-provider.interface';
+import { StorageUpstreamError, UploadValidationError } from '../domain/storage.errors';
+import type {
+  ClinicalDocument,
+  DocumentCategory,
+  DocumentLifecycleStatus,
+  StorageActorRole,
+} from '../domain/storage.types';
+import { getStorageProvider } from '../infrastructure/storage-provider.factory';
+import { dispatchDietPlanNotification } from './diet-plan-notification.helper';
+import { invalidatePatientFileCache } from './storage-cache.helper';
+
+export { UploadValidationError };
 
 export interface UploadDocumentServiceInput {
   tenantId?: string;
   fileBuffer: Buffer;
   fileName: string;
   patientId: string;
+  attachedToDocType?: AttachedDocType;
   category?: DocumentCategory;
   status?: DocumentLifecycleStatus;
   notes?: string;
   actor: {
     userId?: string;
     email: string;
-    role: 'patient' | 'doctor' | 'dietitian' | 'receptionist' | 'admin' | 'system';
+    role: StorageActorRole;
   };
   storageProvider?: IStorageProvider;
 }
 
-export class UploadValidationError extends Error {
-  constructor(message: string, public code: string) {
-    super(message);
-    this.name = 'UploadValidationError';
-  }
-}
-
-/**
- * Orchestrates secure binary upload, validation, ERPNext private storage,
- * metadata persistence, audit logging, and notification dispatch.
- */
-export async function uploadDocumentService(
-  input: UploadDocumentServiceInput
-): Promise<ClinicalDocument> {
-  const {
-    fileBuffer,
-    fileName,
-    patientId,
-    category = 'Diet Plan',
-    status = 'approved',
-    actor,
-    storageProvider = new ERPNextStorageProvider(),
-  } = input;
-
+function validateUploadBuffer(fileBuffer: Buffer): AllowedMimeType {
   if (!fileBuffer || fileBuffer.length === 0) {
-    throw new UploadValidationError('ملف فارغ أو غير صالح.', 'EMPTY_FILE');
+    throw new UploadValidationError(STORAGE_COPY.ar.errors.emptyFile, 'EMPTY_FILE', 400);
   }
 
-  // 1. Detect and verify MIME type via magic bytes
   const mimeType = detectMimeTypeFromBuffer(fileBuffer);
-
-  // 2. Enforce size limits based on MIME type
-  const isImage = mimeType.startsWith('image/');
-  const maxAllowedBytes = isImage
+  const maxAllowedBytes = mimeType.startsWith('image/')
     ? STORAGE_CONFIG.MAX_IMAGE_FILE_SIZE_BYTES
     : STORAGE_CONFIG.MAX_CLINICAL_FILE_SIZE_BYTES;
 
   if (fileBuffer.length > maxAllowedBytes) {
     const limitMb = Math.round(maxAllowedBytes / (1024 * 1024));
     throw new UploadValidationError(
-      `حجم الملف يتجاوز الحد المسموح به (${limitMb} ميجابايت).`,
-      'FILE_TOO_LARGE'
+      STORAGE_COPY.ar.errors.fileTooLargeWithLimit(limitMb),
+      'FILE_TOO_LARGE',
+      413
     );
   }
 
-  // 3. Sanitize filename
-  const { storageFileName, displayFileName } = sanitizeFileName(fileName);
+  return mimeType;
+}
 
-  // 4. Upload binary to storage with is_private = true
-  const stored = await storageProvider.upload({
-    fileBuffer,
-    fileName: storageFileName,
-    mimeType,
-    isPrivate: true,
-    folder: STORAGE_CONFIG.ERPNEXT.DEFAULT_FOLDER,
-    attachedToDocType: 'Patient',
-    attachedToName: patientId,
-  });
-
-  // 5. If using ERPNext, attach custom category & status metadata to the File record
-  if (stored.provider === 'erpnext') {
-    try {
-      await erpnext.put(
-        `/api/resource/File/${encodeURIComponent(stored.fileId)}`,
-        z.any(),
-        {
-          file_name: displayFileName,
-          file_category: category,
-          custom_document_status: status,
-        }
-      );
-    } catch (metaErr) {
-      console.warn('[Upload Document Service] Warning setting File metadata:', metaErr);
-    }
-  }
-
-  // 6. Cache invalidation
+async function persistFileMetadataWithRollback(
+  provider: IStorageProvider,
+  fileId: string,
+  displayFileName: string,
+  category: DocumentCategory,
+  status: DocumentLifecycleStatus
+): Promise<void> {
   try {
-    revalidateTag(`patient-${patientId}`, { expire: 0 });
-    revalidateTag('doctype-file', { expire: 0 });
-  } catch {
-    // Non-fatal if called outside Next.js request context (e.g. tests)
+    await erpnext.put(`/api/resource/File/${encodeURIComponent(fileId)}`, z.any(), {
+      file_name: displayFileName,
+      file_category: category,
+      custom_document_status: status,
+    });
+  } catch (metaErr) {
+    const rollbackOk = await provider.delete(fileId).catch((delErr) => {
+      console.error(`[UploadDocument] Rollback delete failed for fileId="${fileId}":`, delErr);
+      return false;
+    });
+    const reason = metaErr instanceof Error ? metaErr.message : String(metaErr);
+    throw new StorageUpstreamError(
+      'ERPNextFileMetadata',
+      `Failed to persist File metadata for "${fileId}" (rollback=${rollbackOk ? 'ok' : 'failed'}): ${reason}`,
+      undefined,
+      metaErr
+    );
   }
+}
 
-  // 7. Audit log
+async function recordDocumentUploadAudit(params: {
+  actor: UploadDocumentServiceInput['actor'];
+  stored: StoredFileDescriptor;
+  patientId: string;
+  displayFileName: string;
+  category: DocumentCategory;
+  status: DocumentLifecycleStatus;
+  mimeType: AllowedMimeType;
+}): Promise<void> {
+  const { actor, stored, patientId, displayFileName, category, status, mimeType } = params;
   await logAudit({
     actor: actor.email,
     actorRole: actor.role,
@@ -130,58 +113,95 @@ export async function uploadDocumentService(
       isPrivate: stored.isPrivate,
     },
   });
+}
 
-  // 8. If approved immediately and is Diet Plan, notify patient
-  if (status === 'approved' && category === 'Diet Plan') {
-    await dispatchDietPlanNotification(patientId, input.tenantId);
-  }
-
+function buildClinicalDocument(params: {
+  stored: StoredFileDescriptor;
+  displayFileName: string;
+  mimeType: AllowedMimeType;
+  category: DocumentCategory;
+  status: DocumentLifecycleStatus;
+  attachedToDocType: AttachedDocType;
+  patientId: string;
+  actor: UploadDocumentServiceInput['actor'];
+  notes?: string;
+}): ClinicalDocument {
+  const { stored, displayFileName, mimeType, category, status, attachedToDocType, patientId, actor, notes } =
+    params;
+  const encodedId = encodeURIComponent(stored.fileId);
   return {
     id: stored.fileId,
     fileName: displayFileName,
     fileUrl: stored.fileUrl,
-    downloadProxyUrl: `/api/storage/files/${encodeURIComponent(stored.fileId)}?action=download`,
-    viewProxyUrl: `/api/storage/files/${encodeURIComponent(stored.fileId)}?action=view`,
+    downloadProxyUrl: `/api/storage/files/${encodedId}?action=download`,
+    viewProxyUrl: `/api/storage/files/${encodedId}?action=view`,
     fileCategory: category,
     fileSize: stored.fileSize,
     mimeType,
     isPrivate: true,
-    attachedToDocType: 'Patient',
+    attachedToDocType,
     patientId,
-    uploadedBy: {
-      userId: actor.userId || actor.email,
-      email: actor.email,
-      role: actor.role,
-    },
+    uploadedBy: { userId: actor.userId || actor.email, email: actor.email, role: actor.role },
     status,
-    reviewNotes: input.notes,
+    reviewNotes: notes,
     creation: stored.createdAt,
     modified: stored.createdAt,
   };
 }
 
-async function dispatchDietPlanNotification(
-  patientId: string,
-  explicitTenantId?: string
-): Promise<void> {
-  try {
-    const patient = await getPatientProfile(patientId);
-    const targetEmail = patient?.email;
+/**
+ * Orchestrates binary validation, private storage upload, metadata persistence with rollback,
+ * cache invalidation, audit logging, and Diet Plan notification dispatch.
+ */
+export async function uploadDocumentService(
+  input: UploadDocumentServiceInput
+): Promise<ClinicalDocument> {
+  const category = input.category ?? STORAGE_CONFIG.DEFAULTS.CATEGORY;
+  const status = input.status ?? STORAGE_CONFIG.DEFAULTS.STATUS;
+  const attachedToDocType = input.attachedToDocType ?? STORAGE_CONFIG.DEFAULTS.ATTACHED_TO_DOCTYPE;
 
-    if (targetEmail) {
-      const tenantId = explicitTenantId?.trim() || getRequiredDefaultTenantId();
-      await sendNotification({
-        tenantId,
-        channel: 'email',
-        type: 'diet_plan_ready',
-        to: targetEmail,
-        patientId,
-        templateData: {
-          patientName: patient.patient_name || 'عزيزي العميل',
-        },
-      });
-    }
-  } catch (err) {
-    console.warn('[Upload Document Service] Notification dispatch warning:', err);
+  const mimeType = validateUploadBuffer(input.fileBuffer);
+  const { storageFileName, displayFileName } = sanitizeFileName(input.fileName);
+  const provider = input.storageProvider ?? getStorageProvider();
+
+  const stored = await provider.upload({
+    fileBuffer: input.fileBuffer,
+    fileName: storageFileName,
+    mimeType,
+    isPrivate: true,
+    folder: STORAGE_CONFIG.ERPNEXT.DEFAULT_FOLDER,
+    attachedToDocType,
+    attachedToName: input.patientId,
+  });
+
+  if (stored.provider === 'erpnext') {
+    await persistFileMetadataWithRollback(provider, stored.fileId, displayFileName, category, status);
   }
+
+  invalidatePatientFileCache(input.patientId);
+  await recordDocumentUploadAudit({
+    actor: input.actor,
+    stored,
+    patientId: input.patientId,
+    displayFileName,
+    category,
+    status,
+    mimeType,
+  });
+
+  if (status === 'approved' && category === 'Diet Plan') {
+    await dispatchDietPlanNotification(input.patientId, input.tenantId);
+  }
+
+  return buildClinicalDocument({
+    stored,
+    displayFileName,
+    mimeType,
+    category,
+    status,
+    attachedToDocType,
+    patientId: input.patientId,
+    actor: input.actor,
+    notes: input.notes,
+  });
 }

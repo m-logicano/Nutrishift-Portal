@@ -1,6 +1,6 @@
 /**
  * Arabic Localization for Storage and Document Management
- * (Constitution Principle II: Centralized Copy)
+ * (Engineering Principles §2: Centralized Copy)
  */
 
 export const STORAGE_COPY = {
@@ -46,7 +46,12 @@ export const STORAGE_COPY = {
     actionDownload: 'تحميل',
     actionApprove: 'اعتماد',
     actionReject: 'رفض',
+    actionApproveTitle: 'اعتماد المستند وإشعار المريض',
+    actionRejectTitle: 'رفض المستند',
+    approvedBadgeLabel: '✓ تم الاعتماد',
+    rejectedBadgeLabel: '✗ تم الرفض',
     emptyVault: 'لا توجد مستندات مسجلة في الخزينة حتى الآن',
+    vaultEmptyHint: 'يمكنك استخدام النموذج أعلاه لإرفاق أول خطة علاجية أو فحص مخبري وربطه بملف المريض فوراً.',
     emptyPatientFiles: 'لم يتم إرفاق أي مستندات أو فحوصات بعد.',
 
     // Categories
@@ -71,17 +76,37 @@ export const STORAGE_COPY = {
     patientUploadSubtitle: 'يمكنك إرفاق نتائج تحاليلك أو قياسات إنبودي ليطلع عليها طبيبك وأخصائي التغذية.',
     patientUploadButton: 'إرسال الفحص للتدقيق الطبي',
 
+    // Notifications
+    notifications: {
+      defaultPatientName: 'عزيزي العميل',
+    },
+
     // Errors
     errors: {
+      emptyFile: 'ملف فارغ أو غير صالح.',
       noFileSelected: 'يرجى اختيار ملف صالح للرفع.',
       fileTooLarge: 'حجم الملف يتجاوز الحد المسموح به (25 ميجابايت).',
+      fileTooLargeWithLimit: (limitMb: number) =>
+        `حجم الملف يتجاوز الحد المسموح به (${limitMb} ميجابايت).`,
       invalidMimeType: 'نوع الملف غير مدعوم. الصيغ المسموحة هي: PDF, JPEG, PNG, WebP.',
       corruptedFile: 'الملف تالف أو لا يتطابق محتواه مع امتداده المختار.',
       unauthorized: 'غير مصرح لك بتنفيذ هذه العملية. يرجى تسجيل الدخول أولاً.',
       forbidden: 'ليس لديك الصلاحية للوصول إلى هذا المستند أو تعديله.',
+      downloadDisabled: 'التحميل معطل من قبل إدارة العيادة. المستند للعرض فقط.',
       fileNotFound: 'المستند المطلوب غير موجود في الخزينة.',
       uploadFailed: 'فشل رفع وتأمين المستند. يرجى إعادة المحاولة.',
       patientRequired: 'يرجى تحديد المريض المراد إرفاق المستند له.',
+      invalidCategory: 'تصنيف المستند غير صالح.',
+      invalidStatus: 'حالة المستند غير صالحة.',
+      statusUpdateFailed: 'فشل تحديث حالة المستند.',
+      upstreamStorageError: 'تعذر الاتصال بخدمة تخزين الملفات. يرجى إعادة المحاولة.',
+      invalidRemoteUrl: 'رابط الملف غير صالح أو غير مسموح به.',
+    },
+    accessReasons: {
+      unauthenticated: 'Unauthenticated',
+      forbidden: 'Not authorized for this document',
+      downloadDisabled: 'Download is disabled by clinic administration. Document is view-only.',
+      fileNotFound: 'File not found',
     },
   },
 } as const;

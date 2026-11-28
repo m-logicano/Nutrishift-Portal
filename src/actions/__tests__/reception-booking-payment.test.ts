@@ -72,10 +72,6 @@ vi.mock('@/modules/admin/appointment-desk', async (importOriginal) => {
     getAppointmentsList: vi.fn(),
   };
 });
-vi.mock('@/modules/admin/document-vault', () => ({
-  uploadVaultDocument: vi.fn(),
-  approveVaultDocument: vi.fn(),
-}));
 vi.mock('@/modules/admin/patient-directory', () => ({
   searchPatients: vi.fn(),
   searchFamilyAccounts: vi.fn(),

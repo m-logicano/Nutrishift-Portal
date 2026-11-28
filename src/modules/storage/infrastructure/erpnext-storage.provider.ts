@@ -1,69 +1,88 @@
 import 'server-only';
+import { z } from 'zod';
+import { STORAGE_CONFIG } from '@/config/storage';
+import { ConfigurationError } from '@/lib/errors';
 import {
   IStorageProvider,
+  StorageStreamResult,
   StorageUploadInput,
   StoredFileDescriptor,
-  StorageStreamResult,
 } from '../domain/storage-provider.interface';
-import { STORAGE_CONFIG } from '@/config/storage';
+import { StorageUpstreamError } from '../domain/storage.errors';
 
-export class ERPNextStorageError extends Error {
+const ERPNextUploadPayloadSchema = z.object({
+  message: z.object({
+    name: z.string().min(1),
+    file_name: z.string().optional(),
+    file_url: z.string().min(1),
+    file_size: z.number().optional(),
+    is_private: z.union([z.number(), z.boolean()]).optional(),
+    creation: z.string().optional(),
+  }),
+});
+
+export class ERPNextStorageError extends StorageUpstreamError {
   constructor(
     message: string,
-    public status?: number,
-    public details?: unknown
+    public readonly status?: number,
+    details?: unknown
   ) {
-    super(message);
+    super('ERPNextStorage', message, status, details);
     this.name = 'ERPNextStorageError';
   }
 }
 
+function requireEnvValue(key: string): string {
+  const value = process.env[key]?.trim();
+  if (!value) {
+    throw new ConfigurationError(
+      key,
+      `${key} environment variable is required for ERPNextStorageProvider.`
+    );
+  }
+  return value;
+}
+
+function buildUploadFormData(input: StorageUploadInput): FormData {
+  const formData = new FormData();
+  const blob = new Blob([new Uint8Array(input.fileBuffer)], { type: input.mimeType });
+  formData.append('file', blob, input.fileName);
+  formData.append('filename', input.fileName);
+  formData.append('is_private', input.isPrivate ? '1' : '0');
+  formData.append('folder', input.folder || STORAGE_CONFIG.ERPNEXT.DEFAULT_FOLDER);
+
+  if (input.attachedToDocType) {
+    formData.append('doctype', input.attachedToDocType);
+  }
+  if (input.attachedToName) {
+    formData.append('docname', input.attachedToName);
+  }
+  return formData;
+}
+
+/**
+ * Storage provider backed by Frappe/ERPNext private file endpoints.
+ */
 export class ERPNextStorageProvider implements IStorageProvider {
   private readonly baseUrl: string;
-  private readonly apiKey: string;
-  private readonly apiSecret: string;
+  private readonly authHeader: string;
 
   constructor() {
-    this.baseUrl =
-      process.env.ERPNEXT_URL?.replace(/\/$/, '') || 'https://erpn.nutri-shift.com';
-    this.apiKey = process.env.ERPNEXT_ADMIN_API_KEY || '';
-    this.apiSecret = process.env.ERPNEXT_ADMIN_API_SECRET || '';
-  }
-
-  private getAuthHeader(): string {
-    if (this.apiKey && this.apiSecret) {
-      return `token ${this.apiKey}:${this.apiSecret}`;
-    }
-    return '';
+    this.baseUrl = requireEnvValue('ERPNEXT_URL').replace(/\/$/, '');
+    const apiKey = requireEnvValue('ERPNEXT_ADMIN_API_KEY');
+    const apiSecret = requireEnvValue('ERPNEXT_ADMIN_API_SECRET');
+    this.authHeader = `token ${apiKey}:${apiSecret}`;
   }
 
   /**
-   * Uploads binary file to ERPNext private storage via Frappe upload_file API
+   * Uploads binary file to ERPNext private storage via Frappe upload_file API.
    */
   async upload(input: StorageUploadInput): Promise<StoredFileDescriptor> {
-    const url = `${this.baseUrl}/api/method/upload_file`;
-
-    const formData = new FormData();
-    const blob = new Blob([new Uint8Array(input.fileBuffer)], { type: input.mimeType });
-    formData.append('file', blob, input.fileName);
-    formData.append('filename', input.fileName);
-    formData.append('is_private', input.isPrivate ? '1' : '0');
-    formData.append('folder', input.folder || STORAGE_CONFIG.ERPNEXT.DEFAULT_FOLDER);
-
-    if (input.attachedToDocType) {
-      formData.append('doctype', input.attachedToDocType);
-    }
-    if (input.attachedToName) {
-      formData.append('docname', input.attachedToName);
-    }
-
-    const authHeader = this.getAuthHeader();
-    const response = await fetch(url, {
+    const response = await fetch(`${this.baseUrl}/api/method/upload_file`, {
       method: 'POST',
-      headers: {
-        ...(authHeader ? { Authorization: authHeader } : {}),
-      },
-      body: formData,
+      headers: { Authorization: this.authHeader },
+      body: buildUploadFormData(input),
+      signal: AbortSignal.timeout(STORAGE_CONFIG.ERPNEXT.REQUEST_TIMEOUT_MS),
     });
 
     if (!response.ok) {
@@ -75,21 +94,21 @@ export class ERPNextStorageProvider implements IStorageProvider {
       );
     }
 
-    const json = await response.json();
-    const msg = json.message;
-    if (!msg || !msg.name) {
+    const parsed = ERPNextUploadPayloadSchema.safeParse(await response.json());
+    if (!parsed.success) {
       throw new ERPNextStorageError(
-        'ERPNext upload returned unexpected payload structure.',
+        `ERPNext upload returned invalid payload: ${parsed.error.message}`,
         response.status,
-        json
+        parsed.error.issues
       );
     }
 
+    const msg = parsed.data.message;
     return {
       fileId: msg.name,
       fileName: msg.file_name || input.fileName,
       fileUrl: msg.file_url,
-      fileSize: msg.file_size || input.fileBuffer.length,
+      fileSize: msg.file_size ?? input.fileBuffer.length,
       mimeType: input.mimeType,
       isPrivate: Boolean(msg.is_private ?? input.isPrivate),
       provider: 'erpnext',
@@ -99,22 +118,14 @@ export class ERPNextStorageProvider implements IStorageProvider {
   }
 
   /**
-   * Streams a private file from ERPNext with admin service authorization
+   * Streams a private file from ERPNext with admin service authorization.
    */
   async getStream(storageKeyOrUrl: string): Promise<StorageStreamResult> {
-    // Resolve full download URL
-    let downloadUrl = storageKeyOrUrl;
-    if (!downloadUrl.startsWith('http')) {
-      const cleanPath = storageKeyOrUrl.startsWith('/') ? storageKeyOrUrl : `/${storageKeyOrUrl}`;
-      downloadUrl = `${this.baseUrl}${cleanPath}`;
-    }
-
-    const authHeader = this.getAuthHeader();
+    const downloadUrl = this.resolveDownloadUrl(storageKeyOrUrl);
     const response = await fetch(downloadUrl, {
       method: 'GET',
-      headers: {
-        ...(authHeader ? { Authorization: authHeader } : {}),
-      },
+      headers: { Authorization: this.authHeader },
+      signal: AbortSignal.timeout(STORAGE_CONFIG.ERPNEXT.REQUEST_TIMEOUT_MS),
     });
 
     if (!response.ok || !response.body) {
@@ -124,32 +135,59 @@ export class ERPNextStorageProvider implements IStorageProvider {
       );
     }
 
-    const contentType = response.headers.get('content-type') || 'application/octet-stream';
+    const contentType =
+      response.headers.get('content-type') || STORAGE_CONFIG.ERPNEXT.FALLBACK_MIME_TYPE;
     const contentLengthHeader = response.headers.get('content-length');
     const contentLength = contentLengthHeader ? parseInt(contentLengthHeader, 10) : undefined;
 
     return {
       stream: response.body,
-      contentLength,
+      contentLength: Number.isFinite(contentLength) ? contentLength : undefined,
       contentType,
     };
   }
 
   /**
-   * Deletes a File document from ERPNext
+   * Deletes a File document from ERPNext. Returns false only if not found (404).
    */
   async delete(storageKeyOrUrl: string): Promise<boolean> {
     const fileId = storageKeyOrUrl.replace(/^.*\/File\//, '').split('?')[0];
     const url = `${this.baseUrl}/api/resource/File/${encodeURIComponent(fileId)}`;
 
-    const authHeader = this.getAuthHeader();
     const response = await fetch(url, {
       method: 'DELETE',
-      headers: {
-        ...(authHeader ? { Authorization: authHeader } : {}),
-      },
+      headers: { Authorization: this.authHeader },
+      signal: AbortSignal.timeout(STORAGE_CONFIG.ERPNEXT.REQUEST_TIMEOUT_MS),
     });
 
-    return response.ok;
+    if (response.status === 404) {
+      return false;
+    }
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new ERPNextStorageError(
+        `ERPNext delete failed with HTTP ${response.status}: ${errorText}`,
+        response.status,
+        errorText
+      );
+    }
+
+    return true;
+  }
+
+  private resolveDownloadUrl(storageKeyOrUrl: string): string {
+    if (storageKeyOrUrl.startsWith('http://') || storageKeyOrUrl.startsWith('https://')) {
+      const targetUrl = new URL(storageKeyOrUrl);
+      const baseOrigin = new URL(this.baseUrl).origin;
+      if (targetUrl.origin !== baseOrigin) {
+        throw new ERPNextStorageError(
+          `Refusing to stream external origin "${targetUrl.origin}" with ERPNext credentials.`,
+          400
+        );
+      }
+      return storageKeyOrUrl;
+    }
+    const cleanPath = storageKeyOrUrl.startsWith('/') ? storageKeyOrUrl : `/${storageKeyOrUrl}`;
+    return `${this.baseUrl}${cleanPath}`;
   }
 }

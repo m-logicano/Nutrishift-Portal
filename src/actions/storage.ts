@@ -1,11 +1,13 @@
 'use server';
 
-import { requireStaff } from '@/lib/auth/guards';
+import { revalidatePath } from 'next/cache';
 import { auth } from '@/auth';
-import { uploadDocumentService } from '@/modules/storage/application/upload-document.service';
-import { updateDocumentStatusService } from '@/modules/storage/application/document-status.service';
-import { DocumentCategory, DocumentLifecycleStatus } from '@/modules/storage/domain/storage.types';
+import { STORAGE_CONFIG } from '@/config/storage';
 import { STORAGE_COPY } from '@/copy/storage';
+import { requireStaff } from '@/lib/auth/guards';
+import { updateDocumentStatusService } from '@/modules/storage/application/document-status.service';
+import { parseUploadFormData } from '@/modules/storage/application/parse-upload-form';
+import { uploadDocumentService } from '@/modules/storage/application/upload-document.service';
 
 export interface ActionResponse<T = unknown> {
   success: boolean;
@@ -13,44 +15,33 @@ export interface ActionResponse<T = unknown> {
   error?: string;
 }
 
+function revalidateDocumentPaths(patientId: string): void {
+  try {
+    revalidatePath('/admin/documents');
+    revalidatePath(`/admin/patients/${encodeURIComponent(patientId)}`);
+  } catch {
+    // Non-fatal outside Next.js request lifecycle (e.g. unit tests)
+  }
+}
+
 /**
  * Server Action: Staff Binary File Upload
  */
 export async function uploadDocumentAction(formData: FormData): Promise<ActionResponse> {
   try {
-    const staff = await requireStaff('admin', 'receptionist', 'dietitian');
-
-    const file = formData.get('file') as File | null;
-    const patientId = (formData.get('patientId') as string | null)?.trim();
-    const category = (formData.get('category') as DocumentCategory | null) || 'Diet Plan';
-    const status = (formData.get('status') as DocumentLifecycleStatus | null) || 'approved';
-    const notes = (formData.get('notes') as string | null)?.trim();
-
-    if (!file || !(file instanceof File) || file.size === 0) {
-      return { success: false, error: STORAGE_COPY.ar.errors.noFileSelected };
-    }
-
-    if (!patientId) {
-      return { success: false, error: STORAGE_COPY.ar.errors.patientRequired };
-    }
-
-    const arrayBuffer = await file.arrayBuffer();
-    const fileBuffer = Buffer.from(arrayBuffer);
+    const staff = await requireStaff(...STORAGE_CONFIG.ACCESS.AUTH_STAFF_ROLES);
+    const parsed = await parseUploadFormData(formData);
 
     const doc = await uploadDocumentService({
-      fileBuffer,
-      fileName: file.name,
-      patientId,
-      category,
-      status,
-      notes,
+      ...parsed,
       actor: {
         userId: staff.email,
         email: staff.email,
-        role: staff.role as 'admin' | 'receptionist' | 'dietitian',
+        role: staff.staffRole,
       },
     });
 
+    revalidateDocumentPaths(parsed.patientId);
     return { success: true, data: doc };
   } catch (err: unknown) {
     console.error('[Upload Document Action Error]:', err);
@@ -72,31 +63,22 @@ export async function uploadPatientSelfServiceAction(formData: FormData): Promis
       return { success: false, error: STORAGE_COPY.ar.errors.unauthorized };
     }
 
-    const file = formData.get('file') as File | null;
-    const category = (formData.get('category') as DocumentCategory | null) || 'Lab Test / InBody';
-    const notes = (formData.get('notes') as string | null)?.trim();
-
-    if (!file || !(file instanceof File) || file.size === 0) {
-      return { success: false, error: STORAGE_COPY.ar.errors.noFileSelected };
-    }
-
-    const arrayBuffer = await file.arrayBuffer();
-    const fileBuffer = Buffer.from(arrayBuffer);
+    const parsed = await parseUploadFormData(formData, {
+      overridePatientId: patientId,
+      defaultCategory: STORAGE_CONFIG.DEFAULTS.PATIENT_SELF_SERVICE_CATEGORY,
+      forcedStatus: STORAGE_CONFIG.DEFAULTS.PATIENT_SELF_SERVICE_STATUS,
+    });
 
     const doc = await uploadDocumentService({
-      fileBuffer,
-      fileName: file.name,
-      patientId,
-      category,
-      status: 'pending_review',
-      notes,
+      ...parsed,
       actor: {
         userId: patientId,
-        email: session.user?.email || 'patient@portal',
+        email: session.user?.email || patientId,
         role: 'patient',
       },
     });
 
+    revalidateDocumentPaths(patientId);
     return { success: true, data: doc };
   } catch (err: unknown) {
     console.error('[Patient Upload Action Error]:', err);
@@ -115,7 +97,7 @@ export async function updateDocumentStatusAction(
   notes?: string
 ): Promise<ActionResponse> {
   try {
-    const staff = await requireStaff('admin', 'receptionist', 'dietitian');
+    const staff = await requireStaff(...STORAGE_CONFIG.ACCESS.AUTH_STAFF_ROLES);
 
     await updateDocumentStatusService({
       documentId,
@@ -124,13 +106,16 @@ export async function updateDocumentStatusAction(
       notes,
       actor: {
         email: staff.email,
-        role: staff.role,
+        role: staff.staffRole,
       },
     });
 
+    revalidateDocumentPaths(patientId);
     return { success: true };
   } catch (err: unknown) {
     console.error('[Update Document Status Action Error]:', err);
-    return { success: false, error: 'Failed to update document status.' };
+    const message =
+      err instanceof Error ? err.message : STORAGE_COPY.ar.errors.statusUpdateFailed;
+    return { success: false, error: message };
   }
 }

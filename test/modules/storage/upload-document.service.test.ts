@@ -32,6 +32,10 @@ vi.mock('next/cache', () => ({
   revalidateTag: vi.fn(),
 }));
 
+vi.mock('@/config/communications', () => ({
+  getRequiredDefaultTenantId: vi.fn().mockReturnValue('tenant-default'),
+}));
+
 describe('Upload Document Service', () => {
   let localStorageProvider: LocalStorageProvider;
 

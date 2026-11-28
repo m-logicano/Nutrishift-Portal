@@ -1,13 +1,21 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { DigitalAssetGovernanceService } from '../evaluate-asset-access';
-import { erpnext } from '@/lib/erpnext/client';
+import {
+  StorageOperationNotImplementedError,
+  StorageUpstreamError,
+} from '../../domain/storage.errors';
+import { ERPNextApiError, erpnext } from '@/lib/erpnext/client';
 
-vi.mock('@/lib/erpnext/client', () => ({
-  erpnext: {
-    get: vi.fn(),
-    post: vi.fn(),
-  },
-}));
+vi.mock('@/lib/erpnext/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/erpnext/client')>();
+  return {
+    ERPNextApiError: actual.ERPNextApiError,
+    erpnext: {
+      get: vi.fn(),
+      post: vi.fn(),
+    },
+  };
+});
 
 describe('DigitalAssetGovernanceService', () => {
   const service = new DigitalAssetGovernanceService();
@@ -90,5 +98,30 @@ describe('DigitalAssetGovernanceService', () => {
 
     expect(result.allowed).toBe(true);
     expect(result.mode).toBe('attachment_download');
+  });
+
+  it('returns File not found on ERPNext 404 and fails loud on upstream 500', async () => {
+    vi.mocked(erpnext.get).mockRejectedValueOnce(new ERPNextApiError(404, '/api/resource/File/404'));
+    const notFound = await service.evaluateFileAccess({
+      fileId: '404',
+      actor: { userId: 'u1', email: 'admin@example.com', role: 'admin' },
+      action: 'view',
+    });
+    expect(notFound).toEqual({ allowed: false, mode: 'denied', reason: 'File not found' });
+
+    vi.mocked(erpnext.get).mockRejectedValueOnce(new ERPNextApiError(500, '/api/resource/File/500'));
+    await expect(
+      service.evaluateFileAccess({
+        fileId: '500',
+        actor: { userId: 'u1', email: 'admin@example.com', role: 'admin' },
+        action: 'view',
+      })
+    ).rejects.toThrow(StorageUpstreamError);
+  });
+
+  it('fails loud on revokeDigitalProductFromCustomer instead of silent success', async () => {
+    await expect(
+      service.revokeDigitalProductFromCustomer({ customerId: 'CUST-1', itemCode: 'GUIDE-1' })
+    ).rejects.toThrow(StorageOperationNotImplementedError);
   });
 });

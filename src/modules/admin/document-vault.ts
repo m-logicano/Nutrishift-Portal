@@ -1,9 +1,8 @@
 import 'server-only';
 import { z } from 'zod';
+import { STORAGE_CONFIG, type DocumentLifecycleStatus } from '@/config/storage';
 import { erpnext } from '@/lib/erpnext/client';
-import { logAudit } from '@/lib/audit/logger';
-import { revalidateTag } from 'next/cache';
-import { updateDocumentStatusService } from '@/modules/storage/application/document-status.service';
+import { DocumentLifecycleStatusSchema } from '@/modules/storage/domain/storage.types';
 
 export interface VaultDocument {
   id: string;
@@ -12,145 +11,68 @@ export interface VaultDocument {
   fileCategory: string;
   patientId: string;
   patientName?: string;
-  status: 'approved' | 'pending_review' | 'rejected';
+  status: DocumentLifecycleStatus;
   creation: string;
 }
 
 const FileDocSchema = z.object({
-  name: z.string(),
-  file_name: z.string(),
-  file_url: z.string(),
+  name: z.string().min(1),
+  file_name: z.string().min(1),
+  file_url: z.string().min(1),
   file_category: z.string().optional().nullable(),
   attached_to_name: z.string().optional().nullable(),
   attached_to_doctype: z.string().optional().nullable(),
   custom_document_status: z.string().optional().nullable(),
-  creation: z.string().optional(),
+  creation: z.string().optional().nullable(),
 });
 
+function resolveDocumentStatus(rawStatus: string | null | undefined): DocumentLifecycleStatus {
+  if (!rawStatus) {
+    return STORAGE_CONFIG.DEFAULTS.STATUS;
+  }
+  return DocumentLifecycleStatusSchema.parse(rawStatus);
+}
+
 /**
- * Lists clinical and administrative documents in the vault with optional filters.
+ * Lists clinical and administrative documents in the ERPNext vault with optional filters.
+ * Fails loud on ERPNext API or schema errors.
  */
 export async function listVaultDocuments(filters?: {
   patientId?: string;
   category?: string;
   status?: string;
 }): Promise<VaultDocument[]> {
-  try {
-    const queryFilters: (string | number)[][] = [
-      ['attached_to_doctype', '=', 'Patient'],
-    ];
+  const queryFilters: (string | number)[][] = [
+    ['attached_to_doctype', '=', STORAGE_CONFIG.DEFAULTS.ATTACHED_TO_DOCTYPE],
+  ];
 
-    if (filters?.patientId) {
-      queryFilters.push(['attached_to_name', '=', filters.patientId]);
-    }
-    if (filters?.category) {
-      queryFilters.push(['file_category', '=', filters.category]);
-    }
-
-    const files = await erpnext.get<Array<z.infer<typeof FileDocSchema>>>(
-      `/api/resource/File?filters=${encodeURIComponent(JSON.stringify(queryFilters))}&fields=["name","file_name","file_url","file_category","attached_to_name","creation","custom_document_status"]&order_by=creation desc&limit_page_length=50`,
-      z.array(FileDocSchema),
-      {
-        revalidate: 60,
-        tags: ['doctype-file', ...(filters?.patientId ? [`patient-${filters.patientId}`] : [])],
-      }
-    );
-
-    return (files || []).map((f) => ({
-      id: f.name,
-      fileName: f.file_name,
-      fileUrl: f.file_url,
-      fileCategory: f.file_category || 'General Document',
-      patientId: f.attached_to_name || '',
-      status: (f.custom_document_status as 'approved' | 'pending_review' | 'rejected') || 'approved',
-      creation: f.creation || new Date().toISOString(),
-    }));
-  } catch (err) {
-    console.error('[Document Vault] Error listing documents:', err);
-    return [];
+  if (filters?.patientId) {
+    queryFilters.push(['attached_to_name', '=', filters.patientId]);
   }
-}
+  if (filters?.category) {
+    queryFilters.push(['file_category', '=', filters.category]);
+  }
+  if (filters?.status) {
+    queryFilters.push(['custom_document_status', '=', filters.status]);
+  }
 
-/**
- * @deprecated Use uploadDocumentService in '@/modules/storage/application/upload-document.service'
- * Uploads/links an external document URL to a patient in the vault. Enforces private storage.
- */
-export async function uploadVaultDocument(
-  data: {
-    patientId: string;
-    fileName: string;
-    fileUrl: string;
-    category?: string;
-    status?: 'approved' | 'pending_review';
-  },
-  actor: { email: string; role: string }
-): Promise<VaultDocument> {
-  const category = data.category || 'Diet Plan';
-  const initialStatus = data.status || 'approved';
-
-  const payload = {
-    file_name: data.fileName,
-    file_url: data.fileUrl,
-    file_category: category,
-    attached_to_doctype: 'Patient',
-    attached_to_name: data.patientId,
-    custom_document_status: initialStatus,
-    is_private: 1, // Strict private storage enforcement
-  };
-
-  const created = await erpnext.post<{ name: string }>(
-    '/api/resource/File',
-    z.object({ name: z.string() }),
-    payload
+  const limit = STORAGE_CONFIG.DEFAULTS.VAULT_PAGE_LIMIT;
+  const files = await erpnext.get<Array<z.infer<typeof FileDocSchema>>>(
+    `/api/resource/File?filters=${encodeURIComponent(JSON.stringify(queryFilters))}&fields=["name","file_name","file_url","file_category","attached_to_name","creation","custom_document_status"]&order_by=creation desc&limit_page_length=${limit}`,
+    z.array(FileDocSchema),
+    {
+      revalidate: STORAGE_CONFIG.DEFAULTS.CACHE_REVALIDATE_SECONDS,
+      tags: ['doctype-file', ...(filters?.patientId ? [`patient-${filters.patientId}`] : [])],
+    }
   );
 
-  // Invalidate cache
-  try {
-    revalidateTag(`patient-${data.patientId}`, { expire: 0 });
-    revalidateTag('doctype-file', { expire: 0 });
-  } catch {
-    // Non-fatal if outside request context
-  }
-
-  // Log audit
-  await logAudit({
-    actor: actor.email,
-    actorRole: actor.role,
-    action: 'document.upload',
-    targetType: 'File',
-    targetId: created.name,
-    metadata: {
-      patientId: data.patientId,
-      fileName: data.fileName,
-      category,
-      status: initialStatus,
-    },
-  });
-
-  return {
-    id: created.name,
-    fileName: data.fileName,
-    fileUrl: data.fileUrl,
-    fileCategory: category,
-    patientId: data.patientId,
-    status: initialStatus,
-    creation: new Date().toISOString(),
-  };
-}
-
-/**
- * @deprecated Use updateDocumentStatusService in '@/modules/storage/application/document-status.service'
- * Approves a pending document in the vault and notifies the patient.
- */
-export async function approveVaultDocument(
-  documentId: string,
-  patientId: string,
-  actor: { email: string; role: string }
-): Promise<boolean> {
-  return updateDocumentStatusService({
-    documentId,
-    patientId,
-    status: 'approved',
-    actor,
-  });
+  return files.map((f) => ({
+    id: f.name,
+    fileName: f.file_name,
+    fileUrl: f.file_url,
+    fileCategory: f.file_category || STORAGE_CONFIG.DEFAULTS.CATEGORY,
+    patientId: f.attached_to_name || '',
+    status: resolveDocumentStatus(f.custom_document_status),
+    creation: f.creation || '',
+  }));
 }

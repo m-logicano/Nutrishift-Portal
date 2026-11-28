@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
+import { STORAGE_COPY } from '@/copy/storage';
 import {
   getPatientProfile,
   getCustomerPurchasedItems,
   getRawStoreProducts,
 } from '@/lib/erpnext/services';
-import { ERPNextStorageProvider } from '@/modules/storage/infrastructure/erpnext-storage.provider';
+import { getStorageProvider } from '@/modules/storage/infrastructure/storage-provider.factory';
+import { ERPNextStorageError } from '@/modules/storage/infrastructure/erpnext-storage.provider';
 
 interface RouteContext {
   params: Promise<{
@@ -134,7 +136,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
 
   // Stream private ERPNext file securely through server
   try {
-    const provider = new ERPNextStorageProvider();
+    const provider = getStorageProvider();
     const streamResult = await provider.getStream(resolvedFileUrl);
 
     const safeName = encodeURIComponent(`${targetProduct.item_name || itemCode}.pdf`);
@@ -142,6 +144,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
     headers.set('Content-Type', streamResult.contentType || 'application/pdf');
     headers.set('Content-Disposition', `attachment; filename="${safeName}"; filename*=UTF-8''${safeName}`);
     headers.set('X-Content-Type-Options', 'nosniff');
+    headers.set('Cache-Control', 'private, no-store');
 
     if (streamResult.contentLength) {
       headers.set('Content-Length', streamResult.contentLength.toString());
@@ -153,7 +156,9 @@ export async function GET(req: NextRequest, context: RouteContext) {
     });
   } catch (streamErr) {
     console.error('[Library Access Streaming Error]:', streamErr);
-    const baseUrl = process.env.ERPNEXT_URL?.replace(/\/$/, '') || 'https://erpn.nutri-shift.com';
-    return NextResponse.redirect(`${baseUrl}${resolvedFileUrl}`, 307);
+    if (streamErr instanceof ERPNextStorageError && streamErr.status === 404) {
+      return NextResponse.json({ error: STORAGE_COPY.ar.errors.fileNotFound }, { status: 404 });
+    }
+    return NextResponse.json({ error: STORAGE_COPY.ar.errors.upstreamStorageError }, { status: 502 });
   }
 }
