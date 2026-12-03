@@ -49,7 +49,7 @@ describe('Feature 030: Clinic Settings Reorganization & Domain Schemas', () => {
     expect(profile.city).toBe('القاهرة');
   });
 
-  it('validates BookingPoliciesSchema with safe slot and cancellation horizons', () => {
+  it('validates BookingPoliciesSchema with safe slot, cancellation, and channel lead-time defaults', () => {
     const policies = BookingPoliciesSchema.parse({});
     expect(policies.defaultDurationMinutes).toBe(30);
     expect(policies.slotIntervalMinutes).toBe(30);
@@ -57,7 +57,76 @@ describe('Feature 030: Clinic Settings Reorganization & Domain Schemas', () => {
     expect(policies.reschedulingCutoffHours).toBe(6);
     expect(policies.slotHoldTimeoutMinutes).toBe(15);
     expect(policies.autoConfirmOnlineBookings).toBe(true);
+    expect(policies.leadTimeMinutesByChannel).toEqual({
+      staff: 0,
+      patient_portal: 30,
+      public: 30,
+    });
     expect(policies.intakeDefaults.defaultSex).toBe('Other');
+  });
+
+  it('enforces integer bounds (0..1440) and legacy hydration on leadTimeMinutesByChannel', () => {
+    const hydrated = BookingPoliciesSchema.parse({
+      cancellationCutoffHours: 24,
+    });
+    expect(hydrated.leadTimeMinutesByChannel).toEqual({
+      staff: 0,
+      patient_portal: 30,
+      public: 30,
+    });
+
+    expect(() =>
+      BookingPoliciesSchema.parse({
+        leadTimeMinutesByChannel: { staff: -1, patient_portal: 30, public: 30 },
+      })
+    ).toThrow();
+
+    expect(() =>
+      BookingPoliciesSchema.parse({
+        leadTimeMinutesByChannel: { staff: 0, patient_portal: 1441, public: 30 },
+      })
+    ).toThrow();
+
+    expect(() =>
+      BookingPoliciesSchema.parse({
+        leadTimeMinutesByChannel: { staff: 0, patient_portal: 30, public: 15.5 },
+      })
+    ).toThrow();
+  });
+
+  it('preserves sibling leadTimeMinutesByChannel values and revalidates booking paths in updateBookingPoliciesAction', async () => {
+    const { redis } = await import('@/lib/redis/client');
+    const { revalidatePath } = await import('next/cache');
+    const { updateBookingPoliciesAction } = await import('@/actions/admin');
+
+    const seededDefaults = ClinicDefaultsSchema.parse({
+      bookingPolicies: {
+        leadTimeMinutesByChannel: {
+          staff: 5,
+          patient_portal: 45,
+          public: 60,
+        },
+      },
+    });
+    vi.mocked(redis.get).mockResolvedValueOnce(JSON.stringify(seededDefaults));
+    vi.mocked(redis.get).mockResolvedValueOnce(JSON.stringify(seededDefaults));
+
+    const res = await updateBookingPoliciesAction({
+      leadTimeMinutesByChannel: { staff: 10 },
+    });
+
+    expect(res.success).toBe(true);
+    if (res.success) {
+      expect(res.policies.leadTimeMinutesByChannel).toEqual({
+        staff: 10,
+        patient_portal: 45,
+        public: 60,
+      });
+    }
+    expect(revalidatePath).toHaveBeenCalledWith('/admin/settings/booking-policies');
+    expect(revalidatePath).toHaveBeenCalledWith('/admin/appointments');
+    expect(revalidatePath).toHaveBeenCalledWith('/appointments');
+    expect(revalidatePath).toHaveBeenCalledWith('/book');
   });
 
   it('validates CurrencySettingsSchema with base currency and FX rates', () => {

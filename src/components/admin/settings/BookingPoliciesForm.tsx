@@ -2,7 +2,12 @@
 
 import React, { useState, useTransition } from 'react';
 import { updateBookingPoliciesAction } from '@/actions/admin';
-import type { ClinicDefaults, BookingPolicies } from '@/modules/admin/clinic-settings.types';
+import {
+  BookingPoliciesSchema,
+  type ClinicDefaults,
+  type BookingPolicies,
+} from '@/modules/admin/clinic-settings.types';
+import { APPOINTMENTS_CONFIG, BOOKING_CHANNELS, type BookingChannel } from '@/config/appointments';
 import { SETTINGS_COPY } from '@/copy/settings';
 import {
   Save,
@@ -28,22 +33,19 @@ export function BookingPoliciesForm({ initialDefaults }: Props) {
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  const [policies, setPolicies] = useState<BookingPolicies>(
-    initialDefaults.bookingPolicies || {
-      defaultDurationMinutes: initialDefaults.defaultAppointmentDurationMinutes || 30,
-      slotIntervalMinutes: initialDefaults.slotIntervalMinutes || 30,
-      advanceBookingMaxDays: 60,
-      cancellationCutoffHours: 12,
-      reschedulingCutoffHours: 6,
-      slotHoldTimeoutMinutes: 15,
-      autoConfirmOnlineBookings: true,
-      intakeDefaults: {
-        defaultSex: initialDefaults.defaultPatientSex || 'Other',
-        defaultCountry: initialDefaults.defaultCountry || 'Egypt',
-        defaultCustomerGroup: initialDefaults.defaultCustomerGroup || 'Commercial',
-      },
-    }
+  const [policies, setPolicies] = useState<BookingPolicies>(() =>
+    BookingPoliciesSchema.parse(initialDefaults.bookingPolicies ?? {})
   );
+
+  const updateChannelLeadTime = (channel: BookingChannel, value: number) => {
+    setPolicies((prev) => ({
+      ...prev,
+      leadTimeMinutesByChannel: {
+        ...prev.leadTimeMinutesByChannel,
+        [channel]: value,
+      },
+    }));
+  };
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -222,6 +224,44 @@ export function BookingPoliciesForm({ initialDefaults }: Props) {
                 }
               />
               <p className="text-[11px] text-slate-400">مهلة قفل الخانة في Redis لحين إتمام الدفع (دقائق).</p>
+            </div>
+          </div>
+
+          <div className="border-t border-slate-100 pt-5 space-y-3">
+            <div className="space-y-0.5">
+              <h4 className="text-xs font-bold text-slate-800">
+                {SETTINGS_COPY.bookingPolicies.leadTimeSectionTitle}
+              </h4>
+              <p className="text-[11px] text-slate-500">
+                {SETTINGS_COPY.bookingPolicies.leadTimeSectionDesc}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {BOOKING_CHANNELS.map((channel) => {
+                const channelCopy = SETTINGS_COPY.bookingPolicies.leadTimeChannels[channel];
+                return (
+                  <div key={channel} className="space-y-1.5">
+                    <label
+                      htmlFor={`lead-time-${channel}`}
+                      className="text-xs font-semibold text-slate-700"
+                    >
+                      {channelCopy.label}
+                    </label>
+                    <Input
+                      id={`lead-time-${channel}`}
+                      type="number"
+                      min={APPOINTMENTS_CONFIG.leadTimeBounds.minMinutes}
+                      max={APPOINTMENTS_CONFIG.leadTimeBounds.maxMinutes}
+                      step={1}
+                      required
+                      value={policies.leadTimeMinutesByChannel[channel]}
+                      onChange={(e) => updateChannelLeadTime(channel, Number(e.target.value))}
+                    />
+                    <p className="text-[11px] text-slate-400">{channelCopy.hint}</p>
+                  </div>
+                );
+              })}
             </div>
           </div>
 

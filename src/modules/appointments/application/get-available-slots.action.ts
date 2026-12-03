@@ -13,7 +13,7 @@ import { getClinicToday, getClinicNowMinutes } from '@/lib/timezone';
 import { getDoctorCustomizationsFromCache } from '@/modules/catalog/infrastructure/redis-catalog.repo';
 import { resolveDoctorCustomization } from '@/modules/catalog/domain/practitioner-customization-resolver';
 import { getClinicDefaults } from '@/modules/admin/clinic-settings';
-import { APPOINTMENTS_CONFIG } from '@/config/appointments';
+import { APPOINTMENTS_CONFIG, BOOKING_CHANNELS } from '@/config/appointments';
 
 const GetSlotsInputSchema = z
   .object({
@@ -23,6 +23,7 @@ const GetSlotsInputSchema = z
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     durationMinutes: z.number().int().positive().optional(),
     locale: z.string().optional(),
+    bookingChannel: z.enum(BOOKING_CHANNELS).default('public'),
   })
   .refine((data) => data.appointmentDate || data.date, {
     message: 'Must provide either appointmentDate or date',
@@ -119,6 +120,7 @@ export async function getAvailableSlots(rawInput: unknown): Promise<GetAvailable
   // For today: pass current time in Cairo to skip past slots
   const isToday = appointmentDate === getClinicToday();
   const nowMinutes = isToday ? getClinicNowMinutes() : undefined;
+  const leadTimeMinutes = defaults.bookingPolicies.leadTimeMinutesByChannel[input.bookingChannel];
 
   const slots = generateAvailableSlots(
     workingWindows,
@@ -130,7 +132,7 @@ export async function getAvailableSlots(rawInput: unknown): Promise<GetAvailable
       heldIntervals: activeHoldIntervals,
       bufferMinutes: doctorBufferMinutes,
       rasterMinutes: durationMinutes,
-      leadTimeMinutes: 30,
+      leadTimeMinutes,
       locale: activeLocale,
       breaks: applicableBreaks,
     }

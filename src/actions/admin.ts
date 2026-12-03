@@ -20,6 +20,8 @@ import {
   ClinicDefaults,
   ClinicProfile,
   BookingPolicies,
+  BookingPoliciesSchema,
+  type BookingLeadTimeByChannel,
   CurrencySettings,
   QueueTimingSettings,
   PublicQueueDisplaySettings,
@@ -635,26 +637,42 @@ export async function updateClinicProfileAction(
   }
 }
 
+export type BookingPoliciesUpdateInput = Partial<
+  Omit<BookingPolicies, 'leadTimeMinutesByChannel'>
+> & {
+  leadTimeMinutesByChannel?: Partial<BookingLeadTimeByChannel>;
+};
+
+function mergeBookingPolicies(
+  current: BookingPolicies,
+  updates: BookingPoliciesUpdateInput
+): BookingPolicies {
+  return BookingPoliciesSchema.parse({
+    ...current,
+    ...updates,
+    leadTimeMinutesByChannel: {
+      ...current.leadTimeMinutesByChannel,
+      ...(updates.leadTimeMinutesByChannel ?? {}),
+    },
+  });
+}
+
 /**
  * Server Action: Update Booking & Appointment Policies
  */
-export async function updateBookingPoliciesAction(policies: Partial<BookingPolicies>) {
+export async function updateBookingPoliciesAction(
+  policies: BookingPoliciesUpdateInput
+): Promise<{ success: true; policies: BookingPolicies } | { success: false; error: string }> {
   const staff = await requireStaff('admin');
 
   try {
     const current = await getClinicDefaults();
+    const validatedPolicies = mergeBookingPolicies(current.bookingPolicies, policies);
     const updatePayload: Partial<ClinicDefaults> = {
-      bookingPolicies: {
-        ...current.bookingPolicies,
-        ...policies,
-      },
+      bookingPolicies: validatedPolicies,
+      defaultAppointmentDurationMinutes: validatedPolicies.defaultDurationMinutes,
+      slotIntervalMinutes: validatedPolicies.slotIntervalMinutes,
     };
-    if (policies.defaultDurationMinutes) {
-      updatePayload.defaultAppointmentDurationMinutes = policies.defaultDurationMinutes;
-    }
-    if (policies.slotIntervalMinutes) {
-      updatePayload.slotIntervalMinutes = policies.slotIntervalMinutes;
-    }
 
     const saved = await updateClinicDefaults(updatePayload, {
       email: staff.email,
@@ -663,6 +681,8 @@ export async function updateBookingPoliciesAction(policies: Partial<BookingPolic
 
     revalidatePath('/admin/settings/booking-policies');
     revalidatePath('/admin/appointments');
+    revalidatePath('/appointments');
+    revalidatePath('/book');
 
     return { success: true, policies: saved.bookingPolicies };
   } catch (err: unknown) {

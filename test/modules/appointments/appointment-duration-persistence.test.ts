@@ -181,6 +181,13 @@ vi.mock('@/modules/admin/clinic-settings', () => ({
   getClinicDefaults: vi.fn().mockResolvedValue({
     defaultAppointmentType: 'Nutrition Consultation',
     activePractitioners: ['PRAC-1'],
+    bookingPolicies: {
+      leadTimeMinutesByChannel: {
+        staff: 0,
+        patient_portal: 30,
+        public: 30,
+      },
+    },
   }),
 }));
 

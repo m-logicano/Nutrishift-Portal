@@ -147,6 +147,7 @@ export async function getPublicAvailableSlotsAction(
       date,
       durationMinutes,
       locale,
+      bookingChannel: 'public',
     });
 
     const slots: Slot[] = result.slots.map((s) => ({

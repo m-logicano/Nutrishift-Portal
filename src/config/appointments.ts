@@ -3,7 +3,30 @@
  * Strictly adheres to Rule §2 (No Hardcoded Values)
  */
 
+export const BOOKING_CHANNELS = ['staff', 'patient_portal', 'public'] as const;
+export type BookingChannel = (typeof BOOKING_CHANNELS)[number];
+
 export const APPOINTMENTS_CONFIG = {
+  /**
+   * Validation bounds (in minutes) for configurable per-channel booking lead times.
+   */
+  leadTimeBounds: {
+    minMinutes: 0,
+    maxMinutes: 1440,
+  },
+
+  /**
+   * Default minimum lead time (in minutes from "now") required before a same-day slot can be booked.
+   * Overridden at runtime by ClinicDefaults.bookingPolicies.leadTimeMinutesByChannel.
+   * Staff walk-in/reception booking allows immediate slots (0 min), while patient portal
+   * and public self-booking enforce a buffer to prevent zero-notice bookings.
+   */
+  leadTimeMinutesByChannel: {
+    staff: 0,
+    patient_portal: 30,
+    public: 30,
+  } satisfies Record<BookingChannel, number>,
+
   /**
    * Pagination limits for ERPNext API queries
    */

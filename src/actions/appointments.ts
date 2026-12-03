@@ -13,6 +13,7 @@ import { BookingInputSchema, type Slot, type Appointment } from '@/modules/appoi
 import type { WorkingWindow } from '@/modules/appointments/infrastructure/schedule.repo';
 import { getCatalogItems } from '@/modules/catalog/service';
 import type { CatalogItem } from '@/modules/catalog/types';
+import type { BookingChannel } from '@/config/appointments';
 
 export async function getAvailableSlotsAction(
   practitionerId: string,
@@ -34,13 +35,16 @@ export async function getAvailableSlotsAction(
   | { success: false; error: string }
 > {
   try {
-    await requireAuth();
+    const session = await requireAuth();
+    const bookingChannel: BookingChannel =
+      session.kind === 'staff' ? 'staff' : 'patient_portal';
     const result = await getAvailableSlots({
       practitionerId,
       date,
       durationMinutes,
       locale,
       catalogItemId,
+      bookingChannel,
     });
 
     const slots: Slot[] = result.slots.map((s) => ({

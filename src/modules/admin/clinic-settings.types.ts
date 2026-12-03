@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { CommissionRuleSchema } from './domain/accruals/accrual-types';
 import { CompositePackageSchema, DoctorCustomizationSchema } from '../catalog/domain/catalog.types';
 import { QUEUE_TIMING_BOUNDS } from '@/config/queue';
+import { APPOINTMENTS_CONFIG } from '@/config/appointments';
+import { STORAGE_CONFIG } from '@/config/storage';
 import { ManualPaymentSettingsSchema } from '../appointments/domain/payment-proof.types';
 
 export const CLINICAL_SERVICE_DEFAULT_DURATIONS: Record<string, number> = {
@@ -208,6 +210,22 @@ export const ClinicProfileSchema = z.object({
 export type ClinicProfile = z.infer<typeof ClinicProfileSchema>;
 
 // --- Booking & Appointment Policies Schema ---
+const leadTimeChannelSchema = (defaultMinutes: number) =>
+  z
+    .number()
+    .int()
+    .min(APPOINTMENTS_CONFIG.leadTimeBounds.minMinutes)
+    .max(APPOINTMENTS_CONFIG.leadTimeBounds.maxMinutes)
+    .default(defaultMinutes);
+
+export const BookingLeadTimeByChannelSchema = z.object({
+  staff: leadTimeChannelSchema(APPOINTMENTS_CONFIG.leadTimeMinutesByChannel.staff),
+  patient_portal: leadTimeChannelSchema(APPOINTMENTS_CONFIG.leadTimeMinutesByChannel.patient_portal),
+  public: leadTimeChannelSchema(APPOINTMENTS_CONFIG.leadTimeMinutesByChannel.public),
+});
+
+export type BookingLeadTimeByChannel = z.infer<typeof BookingLeadTimeByChannelSchema>;
+
 export const BookingPoliciesSchema = z.object({
   defaultDurationMinutes: z.number().int().min(10).max(180).default(30),
   slotIntervalMinutes: z.number().int().min(5).max(60).default(30),
@@ -216,6 +234,9 @@ export const BookingPoliciesSchema = z.object({
   reschedulingCutoffHours: z.number().int().min(0).max(168).default(6),
   slotHoldTimeoutMinutes: z.number().int().min(5).max(60).default(15),
   autoConfirmOnlineBookings: z.boolean().default(true),
+  leadTimeMinutesByChannel: BookingLeadTimeByChannelSchema.default(() =>
+    BookingLeadTimeByChannelSchema.parse({})
+  ),
   intakeDefaults: z
     .object({
       defaultSex: z.enum(['Male', 'Female', 'Other']).default('Other'),
@@ -425,14 +446,8 @@ export const ClinicDefaultsSchema = z.object({
       vipEGP: 1000,
     }),
 
-  // Centralized Document Categories
-  documentCategories: z.array(z.string()).default([
-    'Diet Plan',
-    'Lab Test / InBody',
-    'Prescription',
-    'Medical Report',
-    'General Document',
-  ]),
+  // Centralized Document Categories (aligned with STORAGE_CONFIG.CATEGORIES)
+  documentCategories: z.array(z.string()).default([...STORAGE_CONFIG.CATEGORIES]),
 
   // Dynamic Catalog Configuration
   catalogConfig: CatalogConfigSchema.default(() => CatalogConfigSchema.parse({})),
