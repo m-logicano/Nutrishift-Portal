@@ -1,4 +1,37 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const gatewayMocks = vi.hoisted(() => ({
+  erpnextGet: vi.fn(),
+  redisGet: vi.fn(),
+  redisSet: vi.fn(),
+  isRedisAvailable: vi.fn(() => false),
+}));
+
+vi.mock('react', async () => {
+  const actual = await vi.importActual<typeof import('react')>('react');
+  return {
+    ...actual,
+    cache: <T extends (...args: never[]) => unknown>(fn: T) => fn,
+  };
+});
+
+vi.mock('@/lib/erpnext/client', () => ({
+  erpnext: {
+    get: gatewayMocks.erpnextGet,
+  },
+}));
+
+vi.mock('@/lib/redis/circuit', () => ({
+  isRedisAvailable: gatewayMocks.isRedisAvailable,
+}));
+
+vi.mock('@/lib/redis/client', () => ({
+  redis: {
+    get: gatewayMocks.redisGet,
+    set: gatewayMocks.redisSet,
+  },
+}));
+
 import { CompanyAccountingProfileSchema } from '../domain/accounting.types';
 import { CompanyAccountingGateway } from '../infrastructure/company-accounting.gateway';
 
@@ -117,6 +150,39 @@ describe('CompanyAccountingGateway', () => {
     expect(gateway.resolvePaymentAccount('Cash', profile)).toBe('1110 - Cash - NS');
     expect(gateway.resolvePaymentAccount('Wire Transfer', profile)).toBe(
       '1210 - Banque Misr Operating Account - NS'
+    );
+  });
+
+  it('fetches only existing ERPNext Modes of Payment without 404 lookups', async () => {
+    gatewayMocks.erpnextGet.mockImplementation(async (endpoint: string) => {
+      if (endpoint.startsWith('/api/resource/Company/')) {
+        return {
+          name: 'Nutrishift',
+          abbr: 'NS',
+          default_currency: 'EGP',
+        };
+      }
+      if (endpoint.startsWith('/api/resource/Mode of Payment?')) {
+        return [{ name: 'Cash' }, { name: 'Stripe' }];
+      }
+      if (endpoint === '/api/resource/Mode of Payment/Cash') {
+        return { name: 'Cash', accounts: [{ company: 'Nutrishift', default_account: '1110 - Cash - NS' }] };
+      }
+      if (endpoint === '/api/resource/Mode of Payment/Stripe') {
+        return { name: 'Stripe', accounts: [{ company: 'Nutrishift', default_account: '1250 - Stripe Clearing Account - NS' }] };
+      }
+      throw new Error(`Unexpected endpoint lookup: ${endpoint}`);
+    });
+
+    const gateway = new CompanyAccountingGateway();
+    const profile = await gateway.getActiveCompanyProfile('Nutrishift');
+
+    expect(profile.paymentModeAccounts['Cash']).toBe('1110 - Cash - NS');
+    expect(profile.paymentModeAccounts['Stripe']).toBe('1250 - Stripe Clearing Account - NS');
+    expect(gatewayMocks.erpnextGet).not.toHaveBeenCalledWith(
+      expect.stringContaining('Bank%20Transfer'),
+      expect.anything(),
+      expect.anything()
     );
   });
 });

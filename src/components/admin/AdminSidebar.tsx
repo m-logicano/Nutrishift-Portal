@@ -456,6 +456,7 @@ export function AdminSidebar({
         {!isCollapsed ? (
           <Link
             href="/admin/dashboard"
+            prefetch={false}
             className="flex items-center gap-3 overflow-hidden group py-1"
             title={`${t.adminShell.drawer.brandName} - ${t.adminShell.drawer.consoleTagline}`}
           >
@@ -487,6 +488,7 @@ export function AdminSidebar({
           <div className="w-full flex justify-center py-1">
             <Link
               href="/admin/dashboard"
+              prefetch={false}
               className="relative w-11 h-11 rounded-2xl overflow-hidden border border-emerald-200 shadow-sm bg-white flex items-center justify-center p-1 hover:border-emerald-500 transition-colors"
               title={`${t.adminShell.drawer.brandName} - ${t.adminShell.drawer.adminConsoleBadge}`}
             >
@@ -570,6 +572,7 @@ export function AdminSidebar({
                   <React.Fragment key={item.href}>
                     <Link
                       href={item.href}
+                      prefetch={false}
                       title={isCollapsed ? item.label : undefined}
                       aria-label={item.label}
                       className={cn(
@@ -630,6 +633,7 @@ export function AdminSidebar({
                             <Link
                               key={sub.href}
                               href={sub.href}
+                              prefetch={false}
                               className={cn(
                                 'block px-2.5 py-1 text-[11px] font-medium rounded-lg transition',
                                 isSubActive
@@ -683,6 +687,7 @@ export function AdminSidebar({
             <div className="flex items-center gap-2">
               <Link
                 href="/dashboard"
+                prefetch={false}
                 className="flex-1 text-[11px] px-2.5 py-1.5 rounded-xl bg-slate-50 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 border border-slate-200/90 shadow-2xs transition flex items-center justify-center gap-1.5 font-semibold truncate"
                 title={t.adminShell.topBar.patientPortalLink}
                 aria-label={t.adminShell.topBar.patientPortalLink}
@@ -690,14 +695,15 @@ export function AdminSidebar({
                 <span>{t.adminShell.topBar.patientPortalLink}</span>
                 <ExternalLink className="w-3 h-3 text-slate-400 group-hover:text-emerald-600" />
               </Link>
-              <Link
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- Auth.js signout route requires full document navigation */}
+              <a
                 href="/api/auth/signout"
                 className="p-1.5 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 border border-transparent hover:border-red-200 transition shrink-0"
                 title={t.adminShell.topBar.logout}
                 aria-label={t.adminShell.topBar.logout}
               >
                 <LogOut className="w-4 h-4" />
-              </Link>
+              </a>
             </div>
           </div>
         ) : (
@@ -713,20 +719,22 @@ export function AdminSidebar({
             </div>
             <Link
               href="/dashboard"
+              prefetch={false}
               className="p-2 rounded-xl text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 transition border border-transparent hover:border-emerald-200"
               title={t.adminShell.topBar.patientPortalLink}
               aria-label={t.adminShell.topBar.patientPortalLink}
             >
               <ExternalLink className="w-4 h-4" />
             </Link>
-            <Link
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- Auth.js signout route requires full document navigation */}
+            <a
               href="/api/auth/signout"
               className="p-2 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 transition border border-transparent hover:border-red-200"
               title={t.adminShell.topBar.logout}
               aria-label={t.adminShell.topBar.logout}
             >
               <LogOut className="w-4 h-4" />
-            </Link>
+            </a>
           </div>
         )}
       </div>

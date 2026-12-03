@@ -19,6 +19,7 @@ export async function GET(request: NextRequest): Promise<Response> {
   const encoder = new TextEncoder();
   let isCleanedUp = false;
   let heartbeatInterval: NodeJS.Timeout | null = null;
+  let maxDurationTimer: NodeJS.Timeout | null = null;
   let unsubscribe: (() => void) | null = null;
 
   const cleanup = () => {
@@ -28,6 +29,10 @@ export async function GET(request: NextRequest): Promise<Response> {
     if (heartbeatInterval) {
       clearInterval(heartbeatInterval);
       heartbeatInterval = null;
+    }
+    if (maxDurationTimer) {
+      clearTimeout(maxDurationTimer);
+      maxDurationTimer = null;
     }
     if (unsubscribe) {
       unsubscribe();
@@ -93,7 +98,17 @@ export async function GET(request: NextRequest): Promise<Response> {
         }
       }, NOTIFICATION_CONFIG.sse.keepAliveIntervalMs);
 
-      // 4. Cleanup on HTTP request abort
+      // 4. Close gracefully before Vercel's hard function timeout; browser reconnects via retry: directive
+      maxDurationTimer = setTimeout(() => {
+        cleanup();
+        try {
+          controller.close();
+        } catch {
+          // Already closed
+        }
+      }, NOTIFICATION_CONFIG.sse.maxStreamDurationMs);
+
+      // 5. Cleanup on HTTP request abort
       request.signal.addEventListener('abort', () => {
         cleanup();
         try {

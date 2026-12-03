@@ -27,6 +27,7 @@ export function NavLink({
   return (
     <Link
       href={href}
+      prefetch={false}
       onClick={onClick}
       className={cn(
         'px-3.5 py-2 rounded-xl text-sm font-medium transition-all duration-200 flex items-center gap-2 border',

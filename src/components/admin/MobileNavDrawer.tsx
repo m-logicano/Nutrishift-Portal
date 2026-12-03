@@ -169,6 +169,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                   )}>
                     <Link
                       href="/admin/online-care/sessions"
+                      prefetch={false}
                       onClick={() => setOpen(false)}
                       className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                     >
@@ -176,6 +177,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                     </Link>
                     <Link
                       href="/admin/online-care/assessments"
+                      prefetch={false}
                       onClick={() => setOpen(false)}
                       className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                     >
@@ -183,6 +185,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                     </Link>
                     <Link
                       href="/admin/online-care/plans"
+                      prefetch={false}
                       onClick={() => setOpen(false)}
                       className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                     >
@@ -203,6 +206,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                   )}>
                     <Link
                       href="/admin/clinic-care/sessions"
+                      prefetch={false}
                       onClick={() => setOpen(false)}
                       className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                     >
@@ -210,6 +214,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                     </Link>
                     <Link
                       href="/admin/clinic-care/assessments"
+                      prefetch={false}
                       onClick={() => setOpen(false)}
                       className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                     >
@@ -217,6 +222,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                     </Link>
                     <Link
                       href="/admin/clinic-care/plans"
+                      prefetch={false}
                       onClick={() => setOpen(false)}
                       className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                     >
@@ -252,6 +258,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                   )}>
                     <Link
                       href="/admin/notifications"
+                      prefetch={false}
                       onClick={() => setOpen(false)}
                       className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                     >
@@ -259,6 +266,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                     </Link>
                     <Link
                       href="/admin/notifications/broadcast"
+                      prefetch={false}
                       onClick={() => setOpen(false)}
                       className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                     >
@@ -266,6 +274,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                     </Link>
                     <Link
                       href="/admin/notifications/sent"
+                      prefetch={false}
                       onClick={() => setOpen(false)}
                       className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                     >
@@ -273,6 +282,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                     </Link>
                     <Link
                       href="/admin/notifications/preferences"
+                      prefetch={false}
                       onClick={() => setOpen(false)}
                       className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                     >
@@ -295,6 +305,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                   )}>
                     <Link
                       href="/admin/communications/chat"
+                      prefetch={false}
                       onClick={() => setOpen(false)}
                       className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                     >
@@ -302,6 +313,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                     </Link>
                     <Link
                       href="/admin/communications/campaigns"
+                      prefetch={false}
                       onClick={() => setOpen(false)}
                       className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                     >
@@ -309,6 +321,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                     </Link>
                     <Link
                       href="/admin/communications/logs"
+                      prefetch={false}
                       onClick={() => setOpen(false)}
                       className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                     >
@@ -316,6 +329,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                     </Link>
                     <Link
                       href="/admin/communications/providers"
+                      prefetch={false}
                       onClick={() => setOpen(false)}
                       className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                     >
@@ -433,6 +447,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                     )}>
                       <Link
                         href="/admin/settings/general"
+                        prefetch={false}
                         onClick={() => setOpen(false)}
                         className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                       >
@@ -440,6 +455,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                       </Link>
                       <Link
                         href="/admin/settings/queue-display"
+                        prefetch={false}
                         onClick={() => setOpen(false)}
                         className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                       >
@@ -447,6 +463,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                       </Link>
                       <Link
                         href="/admin/settings/booking-policies"
+                        prefetch={false}
                         onClick={() => setOpen(false)}
                         className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                       >
@@ -454,6 +471,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                       </Link>
                       <Link
                         href="/admin/settings/currencies"
+                        prefetch={false}
                         onClick={() => setOpen(false)}
                         className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                       >
@@ -476,6 +494,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                     )}>
                       <Link
                         href="/admin/settings/privileges"
+                        prefetch={false}
                         onClick={() => setOpen(false)}
                         className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                       >
@@ -483,6 +502,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                       </Link>
                       <Link
                         href="/admin/settings/staff"
+                        prefetch={false}
                         onClick={() => setOpen(false)}
                         className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                       >
@@ -490,6 +510,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                       </Link>
                       <Link
                         href="/admin/staff/roster"
+                        prefetch={false}
                         onClick={() => setOpen(false)}
                         className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                       >
@@ -497,6 +518,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                       </Link>
                       <Link
                         href="/admin/settings/holidays"
+                        prefetch={false}
                         onClick={() => setOpen(false)}
                         className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                       >
@@ -519,6 +541,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                     )}>
                       <Link
                         href="/admin/settings/audit"
+                        prefetch={false}
                         onClick={() => setOpen(false)}
                         className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                       >
@@ -526,6 +549,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                       </Link>
                       <Link
                         href="/admin/settings/integrations"
+                        prefetch={false}
                         onClick={() => setOpen(false)}
                         className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                       >
@@ -533,6 +557,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                       </Link>
                       <Link
                         href="/admin/settings/system"
+                        prefetch={false}
                         onClick={() => setOpen(false)}
                         className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                       >
@@ -554,6 +579,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
           <div className="space-y-3 pt-6 border-t border-slate-200">
             <Link
               href="/dashboard"
+              prefetch={false}
               onClick={() => setOpen(false)}
               className="w-full py-2.5 px-3 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900 border border-slate-200 text-xs font-semibold flex items-center justify-center gap-2 transition"
             >
@@ -561,13 +587,14 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
               <ExternalLink className="w-3.5 h-3.5" />
             </Link>
 
-            <Link
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- Auth.js signout route requires full document navigation */}
+            <a
               href="/api/auth/signout"
               className="w-full py-2.5 px-3 rounded-xl bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 text-xs font-semibold flex items-center justify-center gap-2 transition"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>{t.adminShell.topBar.logout}</span>
-            </Link>
+            </a>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

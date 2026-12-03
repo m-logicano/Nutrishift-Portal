@@ -1,7 +1,9 @@
 import 'server-only';
+import { cache } from 'react';
 import { z } from 'zod';
 import { revalidateTag } from 'next/cache';
 import { erpnext } from '@/lib/erpnext/client';
+import { isRedisAvailable } from '@/lib/redis/circuit';
 import { redis } from '@/lib/redis/client';
 import { logAudit } from '@/lib/audit/logger';
 
@@ -24,23 +26,45 @@ const NoteDocSchema = z.object({
   content: z.string().optional().nullable(),
 });
 
-/**
- * Retrieves the clinic defaults JSON configuration.
- * Resolution chain: Redis cache (<1ms) -> ERPNext Note DocType -> Default fallback with auto-bootstrap.
- */
-export async function getClinicDefaults(): Promise<ClinicDefaults> {
-  // 1. Check Redis cache
+async function readClinicDefaultsFromCache(): Promise<ClinicDefaults | null> {
+  if (!isRedisAvailable()) {
+    return null;
+  }
   try {
     const cached = await redis.get(REDIS_CONFIG_KEY);
-    if (cached) {
-      const parsed = JSON.parse(cached);
-      return ClinicDefaultsSchema.parse(parsed);
-    }
+    return cached ? ClinicDefaultsSchema.parse(JSON.parse(cached)) : null;
   } catch (redisErr) {
     console.warn('[Clinic Defaults] Redis read notice:', redisErr);
+    return null;
+  }
+}
+
+async function writeClinicDefaultsToCache(defaults: ClinicDefaults): Promise<void> {
+  if (!isRedisAvailable()) {
+    return;
+  }
+  try {
+    await redis.set(REDIS_CONFIG_KEY, JSON.stringify(defaults), 'EX', REDIS_TTL_SECONDS);
+  } catch (redisErr) {
+    console.warn('[Clinic Defaults] Redis write notice:', redisErr);
+  }
+}
+
+function parseClinicDefaultsNote(content: string): ClinicDefaults | null {
+  try {
+    return ClinicDefaultsSchema.parse(JSON.parse(content));
+  } catch (jsonErr) {
+    console.error('[Clinic Defaults] Corrupted JSON in ERPNext Note:', jsonErr);
+    return null;
+  }
+}
+
+async function fetchClinicDefaultsUncached(): Promise<ClinicDefaults> {
+  const cached = await readClinicDefaultsFromCache();
+  if (cached) {
+    return cached;
   }
 
-  // 2. Fetch from ERPNext
   try {
     const notes = await erpnext.get<Array<z.infer<typeof NoteDocSchema>>>(
       `/api/resource/Note?filters=[["title","=","${ERPNEXT_NOTE_TITLE}"]]&fields=["name","title","content"]`,
@@ -48,19 +72,14 @@ export async function getClinicDefaults(): Promise<ClinicDefaults> {
       { revalidate: 60, tags: ['clinic-defaults'] }
     );
 
-    if (notes && notes.length > 0 && notes[0].content) {
-      try {
-        const rawJson = JSON.parse(notes[0].content);
-        const validated = ClinicDefaultsSchema.parse(rawJson);
-
-        // Store back into Redis
-        await redis.set(REDIS_CONFIG_KEY, JSON.stringify(validated), 'EX', REDIS_TTL_SECONDS);
+    const noteContent = notes?.[0]?.content;
+    if (noteContent) {
+      const validated = parseClinicDefaultsNote(noteContent);
+      if (validated) {
+        await writeClinicDefaultsToCache(validated);
         return validated;
-      } catch (jsonErr) {
-        console.error('[Clinic Defaults] Corrupted JSON in ERPNext Note:', jsonErr);
       }
-    } else {
-      // 3. Auto-bootstrap defaults in ERPNext so it exists permanently
+    } else if (!notes || notes.length === 0) {
       await bootstrapClinicDefaultsInERPNext();
     }
   } catch (erpErr) {
@@ -70,6 +89,17 @@ export async function getClinicDefaults(): Promise<ClinicDefaults> {
   return DEFAULT_CLINIC_DEFAULTS;
 }
 
+const getCachedClinicDefaultsForRequest = cache(fetchClinicDefaultsUncached);
+
+/**
+ * Retrieves the clinic defaults JSON configuration.
+ * Deduplicated per RSC request via React cache().
+ * Resolution chain: Redis cache (<1ms) -> ERPNext Note DocType -> Default fallback with auto-bootstrap.
+ */
+export async function getClinicDefaults(): Promise<ClinicDefaults> {
+  return getCachedClinicDefaultsForRequest();
+}
+
 /**
  * Persists updated clinic defaults into ERPNext and purges caches.
  */
@@ -77,7 +107,7 @@ export async function updateClinicDefaults(
   updated: Partial<ClinicDefaults>,
   actor: { email: string; role: string }
 ): Promise<ClinicDefaults> {
-  const current = await getClinicDefaults();
+  const current = await fetchClinicDefaultsUncached();
 
   const merged = ClinicDefaultsSchema.parse({
     ...current,
@@ -115,12 +145,14 @@ export async function updateClinicDefaults(
     throw new Error('Failed to update clinic defaults in ERPNext.');
   }
 
-  // 2. Refresh Redis cache
-  await redis.set(REDIS_CONFIG_KEY, JSON.stringify(merged), 'EX', REDIS_TTL_SECONDS);
+  // 2. Refresh Redis cache (best-effort, non-fatal if Redis is temporarily unavailable)
+  await writeClinicDefaultsToCache(merged);
   try {
     revalidateTag('catalog', { expire: 0 });
     revalidateTag('clinic-defaults', { expire: 0 });
-    await redis.del('clinic:catalog-config');
+    if (isRedisAvailable()) {
+      await redis.del('clinic:catalog-config');
+    }
   } catch (cErr) {
     console.warn('[Clinic Defaults] Cache revalidation notice:', cErr);
   }
@@ -155,7 +187,7 @@ async function bootstrapClinicDefaultsInERPNext(): Promise<void> {
         public: 0,
       }
     );
-    await redis.set(REDIS_CONFIG_KEY, JSON.stringify(DEFAULT_CLINIC_DEFAULTS), 'EX', REDIS_TTL_SECONDS);
+    await writeClinicDefaultsToCache(DEFAULT_CLINIC_DEFAULTS);
   } catch (err) {
     console.warn('[Clinic Defaults Bootstrap] Notice creating initial defaults in ERPNext:', err);
   }

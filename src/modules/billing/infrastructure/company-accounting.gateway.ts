@@ -1,6 +1,8 @@
 import 'server-only';
 
+import { cache } from 'react';
 import { erpnext } from '@/lib/erpnext/client';
+import { isRedisAvailable } from '@/lib/redis/circuit';
 import { redis } from '@/lib/redis/client';
 import { ERPNEXT_CONFIG } from '@/config/erpnext';
 import {
@@ -10,6 +12,18 @@ import {
   type ERPNextCompanyDoc,
 } from '../domain/accounting.types';
 import { z } from 'zod';
+
+const KNOWN_PAYMENT_MODES = [
+  'Cash',
+  'Credit Card',
+  'Bank Transfer',
+  'Wire Transfer',
+  'InstaPay',
+  'Vodafone Cash',
+  'Stripe',
+] as const;
+
+const ModeOfPaymentListSchema = z.array(z.object({ name: z.string() }));
 
 const ModeOfPaymentDocSchema = z.object({
   name: z.string(),
@@ -21,46 +35,65 @@ const ModeOfPaymentDocSchema = z.object({
   ).default([]),
 });
 
+const getCachedProfilePerRequest = cache(
+  async (gateway: CompanyAccountingGateway, targetCompany: string): Promise<CompanyAccountingProfile> =>
+    gateway.fetchActiveCompanyProfileUncached(targetCompany)
+);
+
 export class CompanyAccountingGateway {
   /**
-   * Retrieves the live accounting profile for the active clinic company, cached in Redis.
+   * Retrieves the live accounting profile for the active clinic company,
+   * deduplicated per request via React cache() and cached in Redis.
    */
   async getActiveCompanyProfile(companyName?: string): Promise<CompanyAccountingProfile> {
     const targetCompany = companyName || ERPNEXT_CONFIG.defaultCompany;
-    const redisKey = ERPNEXT_CONFIG.redisKeys.companyProfile(targetCompany);
+    return getCachedProfilePerRequest(this, targetCompany);
+  }
 
-    // 1. Try Redis Cache
+  private async readCachedProfile(redisKey: string, targetCompany: string): Promise<CompanyAccountingProfile | null> {
+    if (!isRedisAvailable()) {
+      return null;
+    }
     try {
       const cached = await redis.get(redisKey);
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        return CompanyAccountingProfileSchema.parse(parsed);
-      }
+      return cached ? CompanyAccountingProfileSchema.parse(JSON.parse(cached)) : null;
     } catch (cacheErr) {
       console.warn(`[CompanyAccountingGateway] Redis read error for ${targetCompany}:`, cacheErr);
+      return null;
     }
+  }
 
-    // 2. Fetch live Company Doc from ERPNext
-    const companyDoc = await erpnext.get<ERPNextCompanyDoc>(
-      `/api/resource/Company/${encodeURIComponent(targetCompany)}`,
-      ERPNextCompanyDocSchema,
-      { tags: [`company-${targetCompany}`], revalidate: 300 }
-    );
+  private async writeCachedProfile(redisKey: string, targetCompany: string, profile: CompanyAccountingProfile): Promise<void> {
+    if (!isRedisAvailable()) {
+      return;
+    }
+    try {
+      await redis.set(redisKey, JSON.stringify(profile), 'EX', ERPNEXT_CONFIG.accountingCacheTtl);
+    } catch (saveErr) {
+      console.warn(`[CompanyAccountingGateway] Redis save error for ${targetCompany}:`, saveErr);
+    }
+  }
 
-    // 3. Resolve accounts for common modes of payment
-    const paymentModes = [
-      'Cash',
-      'Credit Card',
-      'Bank Transfer',
-      'Wire Transfer',
-      'InstaPay',
-      'Vodafone Cash',
-      'Stripe',
-    ];
+  private async resolveModesToFetch(): Promise<readonly string[]> {
+    try {
+      const existing = await erpnext.get<Array<z.infer<typeof ModeOfPaymentListSchema>[number]>>(
+        '/api/resource/Mode of Payment?fields=["name"]&limit_page_length=50',
+        ModeOfPaymentListSchema,
+        { tags: ['mode-of-payment-list'], revalidate: 300 }
+      );
+      const existingNames = new Set(existing.map((entry) => entry.name));
+      return KNOWN_PAYMENT_MODES.filter((mode) => existingNames.has(mode));
+    } catch {
+      return KNOWN_PAYMENT_MODES;
+    }
+  }
+
+  private async fetchPaymentModeAccounts(targetCompany: string): Promise<Record<string, string>> {
+    const modesToFetch = await this.resolveModesToFetch();
     const paymentModeAccounts: Record<string, string> = {};
 
     await Promise.all(
-      paymentModes.map(async (mode) => {
+      modesToFetch.map(async (mode) => {
         try {
           const mopDoc = await erpnext.get<z.infer<typeof ModeOfPaymentDocSchema>>(
             `/api/resource/Mode of Payment/${encodeURIComponent(mode)}`,
@@ -68,17 +101,38 @@ export class CompanyAccountingGateway {
             { tags: [`mop-${mode}`], revalidate: 300 }
           );
           const matched = mopDoc.accounts.find((acc) => acc.company === targetCompany);
-          if (matched && matched.default_account) {
+          if (matched?.default_account) {
             paymentModeAccounts[mode] = matched.default_account;
             if (mode === 'Credit Card') {
               paymentModeAccounts['Card'] = matched.default_account;
             }
           }
         } catch {
-          // If mode not found, fallback will handle it
+          // If mode lookup fails transiently, fallback defaults below handle it
         }
       })
     );
+
+    return paymentModeAccounts;
+  }
+
+  /**
+   * Uncached fetch path: Redis -> ERPNext Company + existing Mode of Payment records.
+   */
+  async fetchActiveCompanyProfileUncached(targetCompany: string): Promise<CompanyAccountingProfile> {
+    const redisKey = ERPNEXT_CONFIG.redisKeys.companyProfile(targetCompany);
+    const cached = await this.readCachedProfile(redisKey, targetCompany);
+    if (cached) {
+      return cached;
+    }
+
+    const companyDoc = await erpnext.get<ERPNextCompanyDoc>(
+      `/api/resource/Company/${encodeURIComponent(targetCompany)}`,
+      ERPNextCompanyDocSchema,
+      { tags: [`company-${targetCompany}`], revalidate: 300 }
+    );
+
+    const paymentModeAccounts = await this.fetchPaymentModeAccounts(targetCompany);
 
     const abbr = companyDoc.abbr;
     const defaultReceivable =
@@ -130,12 +184,7 @@ export class CompanyAccountingGateway {
       cachedAt: Date.now(),
     };
 
-    // 4. Save to Redis with configured TTL
-    try {
-      await redis.set(redisKey, JSON.stringify(profile), 'EX', ERPNEXT_CONFIG.accountingCacheTtl);
-    } catch (saveErr) {
-      console.warn(`[CompanyAccountingGateway] Redis save error for ${targetCompany}:`, saveErr);
-    }
+    await this.writeCachedProfile(redisKey, targetCompany, profile);
 
     return profile;
   }

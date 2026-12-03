@@ -3,6 +3,15 @@ import { STORAGE_CONFIG } from "./src/config/storage";
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ['geoip-lite'],
+  async redirects() {
+    return [
+      {
+        source: '/admin',
+        destination: '/admin/dashboard',
+        permanent: false,
+      },
+    ];
+  },
   experimental: {
     cpus: 4,
     proxyClientMaxBodySize: STORAGE_CONFIG.NEXT_BODY_SIZE_LIMIT_BYTES,

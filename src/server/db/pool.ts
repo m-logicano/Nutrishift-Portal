@@ -1,29 +1,64 @@
 import mysql, { type Pool, type PoolOptions, type RowDataPacket, type ResultSetHeader } from 'mysql2/promise';
+import { DATABASE_CONFIG } from '@/config/database';
 
 const globalForDb = globalThis as unknown as {
   mariaDbPool: Pool | null | undefined;
 };
 
+function resolveSslOptions(urlParams?: URLSearchParams): PoolOptions['ssl'] | undefined {
+  const sslEnv = process.env.MARIADB_SSL || process.env.MYSQL_SSL;
+  if (sslEnv === 'false') {
+    return undefined;
+  }
+
+  const requestedByEnv = sslEnv === 'true';
+  const requestedByUrl =
+    urlParams?.get('ssl') === 'true' || urlParams?.get('ssl-mode')?.toUpperCase() === 'REQUIRED';
+
+  if (!requestedByEnv && !requestedByUrl) {
+    return undefined;
+  }
+
+  return {
+    rejectUnauthorized: process.env.MARIADB_SSL_REJECT_UNAUTHORIZED === 'true',
+  };
+}
+
+function buildSharedPoolDefaults(): Omit<PoolOptions, 'host' | 'port' | 'user' | 'password' | 'database'> {
+  return {
+    waitForConnections: true,
+    connectionLimit:
+      process.env.VERCEL === '1'
+        ? DATABASE_CONFIG.serverlessConnectionLimit
+        : DATABASE_CONFIG.localConnectionLimit,
+    queueLimit: 0,
+    connectTimeout: DATABASE_CONFIG.connectTimeoutMs,
+    enableKeepAlive: true,
+    keepAliveInitialDelay: DATABASE_CONFIG.keepAliveInitialDelayMs,
+    timezone: DATABASE_CONFIG.defaultTimezoneOffset,
+    charset: DATABASE_CONFIG.defaultCharset,
+  };
+}
+
 /**
  * Parses connection parameters from DATABASE_URL or individual environment variables.
  */
-function getPoolConfig(): PoolOptions | null {
+export function buildPoolConfig(): PoolOptions | null {
   const dbUrl = process.env.DATABASE_URL || process.env.MARIADB_URL;
+  const shared = buildSharedPoolDefaults();
 
   if (dbUrl) {
     try {
       const parsed = new URL(dbUrl);
+      const ssl = resolveSslOptions(parsed.searchParams);
       return {
+        ...shared,
         host: parsed.hostname,
-        port: parseInt(parsed.port || '3306', 10),
-        user: decodeURIComponent(parsed.username || 'root'),
+        port: parseInt(parsed.port || String(DATABASE_CONFIG.defaultPort), 10),
+        user: decodeURIComponent(parsed.username || DATABASE_CONFIG.defaultUser),
         password: decodeURIComponent(parsed.password || ''),
         database: parsed.pathname.replace(/^\//, ''),
-        waitForConnections: true,
-        connectionLimit: 15,
-        queueLimit: 0,
-        timezone: '+02:00', // Africa/Cairo timezone
-        charset: 'utf8mb4',
+        ...(ssl ? { ssl } : {}),
       };
     } catch {
       // Fall through to individual variables
@@ -31,17 +66,19 @@ function getPoolConfig(): PoolOptions | null {
   }
 
   if (process.env.MARIADB_HOST || process.env.MYSQL_HOST) {
+    const ssl = resolveSslOptions();
     return {
-      host: process.env.MARIADB_HOST || process.env.MYSQL_HOST || '127.0.0.1',
-      port: parseInt(process.env.MARIADB_PORT || process.env.MYSQL_PORT || '3306', 10),
-      user: process.env.MARIADB_USER || process.env.MYSQL_USER || 'root',
+      ...shared,
+      host: process.env.MARIADB_HOST || process.env.MYSQL_HOST || DATABASE_CONFIG.defaultHost,
+      port: parseInt(
+        process.env.MARIADB_PORT || process.env.MYSQL_PORT || String(DATABASE_CONFIG.defaultPort),
+        10
+      ),
+      user: process.env.MARIADB_USER || process.env.MYSQL_USER || DATABASE_CONFIG.defaultUser,
       password: process.env.MARIADB_PASSWORD || process.env.MYSQL_PASSWORD || '',
-      database: process.env.MARIADB_DATABASE || process.env.MYSQL_DATABASE || 'nutrishift',
-      waitForConnections: true,
-      connectionLimit: 15,
-      queueLimit: 0,
-      timezone: '+02:00',
-      charset: 'utf8mb4',
+      database:
+        process.env.MARIADB_DATABASE || process.env.MYSQL_DATABASE || DATABASE_CONFIG.defaultDatabase,
+      ...(ssl ? { ssl } : {}),
     };
   }
 
@@ -69,7 +106,7 @@ export function getMariaDbPool(): Pool | null {
     return globalForDb.mariaDbPool;
   }
 
-  const config = getPoolConfig();
+  const config = buildPoolConfig();
   if (!config) {
     globalForDb.mariaDbPool = null;
     return null;

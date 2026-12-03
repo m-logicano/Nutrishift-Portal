@@ -25,6 +25,8 @@ export const NOTIFICATION_CONFIG = {
   sse: {
     keepAliveIntervalMs: 15_000,
     reconnectIntervalMs: 3_000,
+    /** Close cleanly before Vercel's 300s hard timeout; browser reconnects via retry: directive */
+    maxStreamDurationMs: 240_000,
   },
   retention: {
     /** Keep read notifications for 90 days */

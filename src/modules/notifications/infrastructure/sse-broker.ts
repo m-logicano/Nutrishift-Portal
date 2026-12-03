@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { InAppStreamEvent } from '../domain/contracts/in-app-stream.contract';
 import { COMMUNICATION_CONFIG } from '@/config/communications';
+import { isRedisAvailable } from '@/lib/redis/circuit';
 import { getRedisPublisher, getRedisSubscriber } from '@/lib/redis/client';
 import type Redis from 'ioredis';
 
@@ -136,7 +137,11 @@ export class NotificationSseBroker {
       }
     }
 
-    // 2. Broadcast across distributed cluster via Redis Pub/Sub
+    // 2. Broadcast across distributed cluster via Redis Pub/Sub when Redis is available (or injected in tests)
+    if (!this.publisher && !isRedisAvailable()) {
+      return;
+    }
+
     const channel = this.channelName(userId);
     const payload: DistributedSseMessage = {
       originNodeId: this.nodeId,
@@ -170,8 +175,8 @@ export class NotificationSseBroker {
 
     callbacks.add(onEvent);
 
-    // If first subscriber on this node, subscribe to the Redis channel
-    if (isFirstSubscriber) {
+    // If first subscriber on this node, subscribe to the Redis channel (skip if Redis is unavailable)
+    if (isFirstSubscriber && (this.subscriber !== null || isRedisAvailable())) {
       const channel = this.channelName(userId);
       try {
         const subscriber = this.getSubscriber();
@@ -200,10 +205,12 @@ export class NotificationSseBroker {
 
       if (activeCallbacks.size === 0) {
         this.userListeners.delete(userId);
+        if (!this.subscriber) {
+          return;
+        }
         const channel = this.channelName(userId);
         try {
-          const subscriber = this.getSubscriber();
-          subscriber.unsubscribe(channel).catch((err: Error) => {
+          this.subscriber.unsubscribe(channel).catch((err: Error) => {
             console.error(
               `[NotificationSseBroker:${this.nodeId}] Failed to unsubscribe from Redis channel "${channel}":`,
               err.message

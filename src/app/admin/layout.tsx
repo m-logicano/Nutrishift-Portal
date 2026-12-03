@@ -114,19 +114,21 @@ export default async function AdminLayout({
               <div className="flex lg:hidden items-center gap-1.5">
                 <Link
                   href="/dashboard"
+                  prefetch={false}
                   className="text-xs px-2.5 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 border border-slate-200/90 shadow-2xs transition flex items-center gap-1 font-medium"
                   title={t.adminShell.topBar.patientPortalLink}
                 >
                   <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
                 </Link>
 
-                <Link
+                {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- Auth.js signout route requires full document navigation */}
+                <a
                   href="/api/auth/signout"
                   className="p-1.5 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 border border-transparent hover:border-red-200 transition shrink-0"
                   title={t.adminShell.topBar.logout}
                 >
                   <LogOut className="w-4 h-4" />
-                </Link>
+                </a>
               </div>
             </div>
           </div>
