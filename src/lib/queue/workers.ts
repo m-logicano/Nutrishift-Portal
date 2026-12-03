@@ -3,10 +3,19 @@
  * Run standalone on VPS: npx tsx src/lib/queue/workers.ts
  * Or via npm script: pnpm worker
  */
-import { Worker, Queue, type Job } from 'bullmq';
+import { Worker, Queue, DelayedError, UnrecoverableError, type Job } from 'bullmq';
 import Redis from 'ioredis';
 import { queueConnection } from './client';
 import { COMMUNICATION_QUEUES, DEFAULT_NOTIFICATION_SUBJECT } from '@/config/communications';
+import { EXTERNAL_SYNC_CONFIG } from '@/config/integrations';
+import {
+  PermanentSyncError,
+  RateLimitSyncError,
+} from '@/modules/integrations/domain/external-patient-sync.port';
+import {
+  patientExternalSyncService,
+  type ExternalSyncJobPayload,
+} from '@/modules/integrations/application/patient-external-sync.service';
 import { NotificationPayloadSchema, type NotificationPayload } from '@/modules/notifications/types';
 import { renderTemplate } from '@/modules/notifications/templates';
 import { communicationService } from '@/modules/communications/application/communication.service';
@@ -171,6 +180,42 @@ export function startWorkers() {
     console.error(`✗ [Comm Worker: batch] Job ${job?.id} failed:`, err.message);
   });
 
+  const externalSyncWorker = new Worker(
+    EXTERNAL_SYNC_CONFIG.queue.name,
+    async (job: Job<ExternalSyncJobPayload>, token?: string) => {
+      try {
+        const result = await patientExternalSyncService.executeTargetSync(job.data);
+        return {
+          processed: true,
+          targetSystem: job.data.targetSystem,
+          patientId: job.data.patientId,
+          externalId: result.externalId,
+          created: result.created,
+        };
+      } catch (err) {
+        if (err instanceof PermanentSyncError) {
+          throw new UnrecoverableError(err.message);
+        }
+        if (err instanceof RateLimitSyncError) {
+          await job.moveToDelayed(Date.now() + err.retryAfterMs, token);
+          throw new DelayedError();
+        }
+        throw err;
+      }
+    },
+    {
+      connection: queueConnection,
+      concurrency: 5,
+    }
+  );
+
+  externalSyncWorker.on('completed', (job) => {
+    console.log(`✓ [ExternalSync Worker] Job ${job.id} synced successfully.`);
+  });
+  externalSyncWorker.on('failed', (job, err) => {
+    console.error(`✗ [ExternalSync Worker] Job ${job?.id} failed:`, err.message);
+  });
+
   // Worker Liveness Heartbeat in Redis
   const REDIS_URL = process.env.REDIS_URL || 'redis://127.0.0.1:6379';
   const heartbeatRedis = new Redis(REDIS_URL, { maxRetriesPerRequest: 1, lazyConnect: true });
@@ -201,6 +246,7 @@ export function startWorkers() {
     commStandardWorker,
     commImmediateWorker,
     commBatchWorker,
+    externalSyncWorker,
     heartbeatRedis,
     heartbeatInterval,
     outboxPoller: outboxPollerService,

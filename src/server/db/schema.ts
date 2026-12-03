@@ -744,6 +744,84 @@ export const AIExtractionProfileEntitySchema = z.object({
 export type AIExtractionProfileEntity = z.infer<typeof AIExtractionProfileEntitySchema>;
 
 // ============================================================================
+// Tables 29-30: External Account Targets & Patient External Links (Feature 098)
+// ============================================================================
+export const TenantExternalTargetEntitySchema = z.object({
+  id: z.string().uuid(),
+  tenant_id: z.string().max(64),
+  target_system: z.string().max(64),
+  base_url: z.string().url().max(255),
+  target_tenant_id: z.string().max(128),
+  secret_env_key: z.string().max(64),
+  timeout_ms: z.number().int().min(1000).max(30_000).default(8000),
+  is_enabled: z.boolean().default(true),
+  config_json: z.record(z.string(), z.unknown()).nullable().optional(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+export type TenantExternalTargetEntity = z.infer<typeof TenantExternalTargetEntitySchema>;
+
+export const TENANT_EXTERNAL_TARGETS_TABLE_SQL = `
+CREATE TABLE IF NOT EXISTS tenant_external_targets (
+  id VARCHAR(36) PRIMARY KEY,
+  tenant_id VARCHAR(64) NOT NULL,
+  target_system VARCHAR(64) NOT NULL,
+  base_url VARCHAR(255) NOT NULL,
+  target_tenant_id VARCHAR(128) NOT NULL,
+  secret_env_key VARCHAR(64) NOT NULL,
+  timeout_ms INT UNSIGNED NOT NULL DEFAULT 8000,
+  is_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  config_json JSON NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_tenant_target (tenant_id, target_system),
+  INDEX idx_target_enabled (target_system, is_enabled)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+`;
+
+export const PatientExternalLinkEntitySchema = z.object({
+  id: z.string().uuid(),
+  tenant_id: z.string().max(64),
+  patient_id: z.string().max(64),
+  customer_id: z.string().max(64),
+  target_system: z.string().max(64),
+  external_id: z.string().max(128).nullable().optional(),
+  sync_status: z.enum(['pending', 'synced', 'failed']).default('pending'),
+  last_event_type: z.enum(['patient.created', 'patient.updated']).default('patient.created'),
+  idempotency_key: z.string().max(128),
+  payload_hash: z.string().length(64).nullable().optional(),
+  attempts: z.number().int().nonnegative().default(0),
+  last_error: z.string().nullable().optional(),
+  synced_at: z.string().nullable().optional(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+export type PatientExternalLinkEntity = z.infer<typeof PatientExternalLinkEntitySchema>;
+
+export const PATIENT_EXTERNAL_LINKS_TABLE_SQL = `
+CREATE TABLE IF NOT EXISTS patient_external_links (
+  id VARCHAR(36) PRIMARY KEY,
+  tenant_id VARCHAR(64) NOT NULL,
+  patient_id VARCHAR(64) NOT NULL,
+  customer_id VARCHAR(64) NOT NULL,
+  target_system VARCHAR(64) NOT NULL,
+  external_id VARCHAR(128) NULL,
+  sync_status ENUM('pending', 'synced', 'failed') NOT NULL DEFAULT 'pending',
+  last_event_type ENUM('patient.created', 'patient.updated') NOT NULL DEFAULT 'patient.created',
+  idempotency_key VARCHAR(128) NOT NULL,
+  payload_hash CHAR(64) NULL,
+  attempts INT UNSIGNED NOT NULL DEFAULT 0,
+  last_error TEXT NULL,
+  synced_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_tenant_patient_target (tenant_id, patient_id, target_system),
+  UNIQUE KEY uq_link_idempotency_key (idempotency_key),
+  INDEX idx_link_status (tenant_id, target_system, sync_status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+`;
+
+// ============================================================================
 // Retention Policy Constants & Archival Strategy
 // ============================================================================
 export const RETENTION_POLICY = {

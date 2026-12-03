@@ -10,6 +10,7 @@ import { resolvePatientByIdentifier } from '@/lib/erpnext/services';
 import { validatePhoneNumber } from '@/lib/phoneUtils';
 import { getCountryEnglishName } from '@/lib/locations/location-helpers';
 import { formatZodError, extractZodFieldErrors } from '@/lib/validation/zod-error';
+import { triggerPatientExternalSyncSafe } from '@/modules/integrations/application/patient-external-sync.service';
 
 export interface ApplyAsPatientResult {
   success: boolean;
@@ -116,6 +117,21 @@ export async function applyAsPatientAction(
         ],
       });
     }
+
+    await triggerPatientExternalSyncSafe({
+      patientId: patientDoc.name,
+      customerId: resolvedCustomerId,
+      familyRole: 'Primary Account Holder',
+      fullName: input.patientName.trim(),
+      email: userEmail,
+      mobile: normalizedPhone,
+      sex: input.sex,
+      dob: input.dob,
+      country: resolvedCountry,
+      governorate: input.governorate || undefined,
+      city: input.city || undefined,
+      eventType: 'patient.created',
+    });
 
     revalidatePath('/');
     revalidatePath('/dashboard');

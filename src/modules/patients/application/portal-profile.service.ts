@@ -18,6 +18,10 @@ import {
 import { ERPNextCustomerGateway } from '../infrastructure/erpnext-customer.gateway';
 import { ERPNextPatientGateway } from '../infrastructure/erpnext-patient.gateway';
 import { ERPNextUserGateway } from '../infrastructure/erpnext-user.gateway';
+import {
+  triggerPatientExternalSyncSafe,
+  type PatientExternalSyncTrigger,
+} from '@/modules/integrations/application/patient-external-sync.service';
 import type {
   PortalProfileSnapshot,
   ProfileSyncTargetStatus,
@@ -40,6 +44,7 @@ export interface PortalProfileServiceDeps {
     'getUserByEmail' | 'updateUserDisplayName' | 'verifyCurrentPassword' | 'updateUserPassword'
   >;
   syncGhostName: (email: string, fullName: string) => Promise<boolean>;
+  syncExternalPatient?: (trigger: PatientExternalSyncTrigger) => Promise<unknown>;
 }
 
 function createDefaultDeps(): PortalProfileServiceDeps {
@@ -49,6 +54,7 @@ function createDefaultDeps(): PortalProfileServiceDeps {
     addressGateway: new ERPNextAddressGateway(),
     userGateway: new ERPNextUserGateway(),
     syncGhostName: updateGhostMemberName,
+    syncExternalPatient: triggerPatientExternalSyncSafe,
   };
 }
 
@@ -301,6 +307,24 @@ export async function updatePortalProfile(
     },
     deps
   );
+
+  if (resolvedPatientId && resolvedCustomerId) {
+    const syncFn = deps.syncExternalPatient ?? triggerPatientExternalSyncSafe;
+    await syncFn({
+      patientId: resolvedPatientId,
+      customerId: resolvedCustomerId,
+      fullName: updatedSnapshot.fullName || input.fullName.trim(),
+      email: cleanEmail,
+      mobile: updatedSnapshot.mobile || normalizedMobile,
+      sex: updatedSnapshot.sex ?? undefined,
+      dob: updatedSnapshot.dob || undefined,
+      country: updatedSnapshot.country || resolvedCountry,
+      governorate: updatedSnapshot.governorate || input.governorate || undefined,
+      city: updatedSnapshot.city || input.city || undefined,
+      addressLine1: updatedSnapshot.addressLine1 || input.addressLine1 || undefined,
+      eventType: 'patient.updated',
+    });
+  }
 
   return { snapshot: updatedSnapshot, syncReport };
 }

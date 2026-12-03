@@ -4,6 +4,7 @@ import { createHmac, timingSafeEqual } from 'crypto';
 import { webhookDedupRepo } from '@/server/erpnext/webhook-dedup.repo';
 import { outboxRepo } from '@/lib/outbox/outbox.repo';
 import { publishDomainEvent } from '@/modules/workflows/infrastructure/event-bus.listener';
+import { triggerPatientExternalSyncSafe } from '@/modules/integrations/application/patient-external-sync.service';
 
 /**
  * Hardened Webhook handler for ERPNext / Frappe DocType events.
@@ -129,7 +130,16 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 5. Dispatch to Workflows Center event bus
+    // 5. Safety-net external account sync for direct ERPNext Patient events
+    if (doctype === 'Patient' && docname) {
+      await triggerPatientExternalSyncSafe({
+        tenantId,
+        patientId: String(docname),
+        eventType: event === 'after_insert' ? 'patient.created' : 'patient.updated',
+      });
+    }
+
+    // 6. Dispatch to Workflows Center event bus
     if (doctype) {
       try {
         const eventName =

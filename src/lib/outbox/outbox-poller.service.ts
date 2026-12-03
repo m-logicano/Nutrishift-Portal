@@ -5,6 +5,7 @@ import {
   commBatchQueue,
   appointmentQueue,
   notificationQueue,
+  externalSyncQueue,
 } from '@/lib/queue/client';
 import { outboxRepo, OutboxRepository } from './outbox.repo';
 import type { PortalOutboxEventEntity } from '@/server/db/schema';
@@ -20,6 +21,7 @@ export interface OutboxQueueDependencies {
   commBatchQueue?: IQueueTarget;
   appointmentQueue?: IQueueTarget;
   notificationQueue?: IQueueTarget;
+  externalSyncQueue?: IQueueTarget;
 }
 
 const MAX_OUTBOX_RETRIES = 5;
@@ -37,6 +39,7 @@ export class OutboxPollerService {
       commBatchQueue,
       appointmentQueue,
       notificationQueue,
+      externalSyncQueue,
     }
   ) {}
 
@@ -61,6 +64,9 @@ export class OutboxPollerService {
     }
     if (eventType.startsWith('notification.')) {
       return this.queues.notificationQueue ?? notificationQueue;
+    }
+    if (eventType.startsWith('external_sync.')) {
+      return this.queues.externalSyncQueue ?? externalSyncQueue;
     }
     return null;
   }

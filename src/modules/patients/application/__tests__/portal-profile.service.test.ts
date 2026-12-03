@@ -209,4 +209,58 @@ describe('portal-profile.service', () => {
       )
     ).rejects.toThrow('ERPNext 503 Unavailable');
   });
+
+  it('triggers patient.updated external sync when an active Patient profile is updated', async () => {
+    const syncExternalPatient = vi.fn().mockResolvedValue(null);
+    const deps = makeMockDeps({
+      patientGateway: {
+        findPatientByCode: vi.fn().mockResolvedValue({
+          name: 'PAT-2026-00001',
+          patient_name: 'سارة محمد',
+          customer: 'CUST-001',
+          mobile: '+201099887766',
+          email: 'sara@example.com',
+          sex: 'Female',
+          dob: '1993-04-10',
+          country: 'Egypt',
+          status: 'Active',
+        }),
+        updatePatientDemographics: vi.fn().mockResolvedValue({
+          name: 'PAT-2026-00001',
+          patient_name: 'سارة محمد',
+          status: 'Active',
+        }),
+      },
+      syncExternalPatient,
+    });
+
+    await updatePortalProfile(
+      { email: 'sara@example.com', customerId: 'CUST-001', patientId: 'PAT-2026-00001' },
+      {
+        fullName: 'سارة محمد',
+        mobile: '01099887766',
+        phoneCountry: 'eg',
+        country: 'Egypt',
+        countryCode: 'EG',
+        governorate: 'الجيزة',
+        city: 'الشيخ زايد',
+        addressLine1: 'الحي الرابع',
+        dob: '1993-04-10',
+        sex: 'Female',
+        bloodGroup: '',
+        maritalStatus: '',
+        occupation: '',
+      },
+      deps
+    );
+
+    expect(syncExternalPatient).toHaveBeenCalledWith(
+      expect.objectContaining({
+        patientId: 'PAT-2026-00001',
+        customerId: 'CUST-001',
+        eventType: 'patient.updated',
+        fullName: 'سارة محمد',
+      })
+    );
+  });
 });

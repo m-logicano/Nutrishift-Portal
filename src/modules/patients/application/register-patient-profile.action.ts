@@ -3,6 +3,7 @@
 import { ERPNextPatientGateway } from '../infrastructure/erpnext-patient.gateway';
 import { z } from 'zod';
 import { FamilyRoleSchema } from '../domain/patient.types';
+import { triggerPatientExternalSyncSafe } from '@/modules/integrations/application/patient-external-sync.service';
 
 const RegisterPatientProfileSchema = z.object({
   customerId: z.string().min(1, 'Customer ID is required'),
@@ -42,6 +43,20 @@ export async function registerPatientProfileAction(
       country,
       custom_family_role: familyRole,
       custom_primary_patient: primaryPatientId,
+    });
+
+    await triggerPatientExternalSyncSafe({
+      patientId: patientDoc.name,
+      customerId,
+      familyRole,
+      primaryPatientId,
+      fullName: patientName,
+      email,
+      mobile,
+      sex,
+      dob,
+      country,
+      eventType: 'patient.created',
     });
 
     return {

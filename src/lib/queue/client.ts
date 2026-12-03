@@ -1,5 +1,6 @@
 import { Queue, type ConnectionOptions } from 'bullmq';
 import { COMMUNICATION_QUEUES, COMMUNICATION_CONFIG } from '@/config/communications';
+import { EXTERNAL_SYNC_CONFIG } from '@/config/integrations';
 
 function getQueueConnection(): ConnectionOptions {
   if (process.env.REDIS_URL) {
@@ -40,6 +41,7 @@ const globalForQueues = globalThis as unknown as {
   commBatchQueue?: Queue;
   commDlq?: Queue;
   workflowQueue?: Queue;
+  externalSyncQueue?: Queue;
 };
 
 export function getAppointmentQueue(): Queue {
@@ -243,6 +245,32 @@ export function getWorkflowQueue(): Queue {
 export const workflowQueue = new Proxy({} as Queue, {
   get(_target, prop) {
     const q = getWorkflowQueue();
+    const val = (q as unknown as Record<string, unknown>)[prop as string];
+    return typeof val === 'function' ? (val as (...args: unknown[]) => unknown).bind(q) : val;
+  },
+});
+
+export function getExternalSyncQueue(): Queue {
+  if (!globalForQueues.externalSyncQueue) {
+    globalForQueues.externalSyncQueue = new Queue(EXTERNAL_SYNC_CONFIG.queue.name, {
+      connection: queueConnection,
+      defaultJobOptions: {
+        attempts: EXTERNAL_SYNC_CONFIG.queue.maxAttempts,
+        backoff: {
+          type: EXTERNAL_SYNC_CONFIG.queue.backoffType,
+          delay: EXTERNAL_SYNC_CONFIG.queue.initialDelayMs,
+        },
+        removeOnComplete: { count: EXTERNAL_SYNC_CONFIG.queue.completedJobsCount },
+        removeOnFail: { count: EXTERNAL_SYNC_CONFIG.queue.failedJobsCount },
+      },
+    });
+  }
+  return globalForQueues.externalSyncQueue;
+}
+
+export const externalSyncQueue = new Proxy({} as Queue, {
+  get(_target, prop) {
+    const q = getExternalSyncQueue();
     const val = (q as unknown as Record<string, unknown>)[prop as string];
     return typeof val === 'function' ? (val as (...args: unknown[]) => unknown).bind(q) : val;
   },

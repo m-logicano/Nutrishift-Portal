@@ -7,6 +7,7 @@ import { logAudit } from '@/lib/audit/logger';
 import { requireStaff } from '@/lib/auth/guards';
 import { resolvePatientIdentity } from '@/modules/patients/application/resolve-patient-identity';
 import { ERPNextPatientGateway } from '@/modules/patients/infrastructure/erpnext-patient.gateway';
+import { triggerPatientExternalSyncSafe } from '@/modules/integrations/application/patient-external-sync.service';
 import { AssessmentConflictError } from '../domain/assessment.types';
 import { ERPNextAssessmentGateway } from '../infrastructure/erpnext-assessment.gateway';
 import { assessmentDispatchRepository } from '../infrastructure/repositories/assessment-dispatch.repo';
@@ -78,6 +79,12 @@ export async function resolveAssessmentConflictAction(
 
   try {
     let resolvedPatientId = selectedPatientId;
+    let createdPatientMeta: {
+      patientId: string;
+      customerId: string;
+      fullName: string;
+      familyRole: string;
+    } | null = null;
 
     if (resolutionAction === 'create_new_patient' && newPatientName && targetCustomerName) {
       const patient = await patientGateway.createPatient({
@@ -87,14 +94,27 @@ export async function resolveAssessmentConflictAction(
         custom_family_role: 'Primary Account Holder',
       });
       resolvedPatientId = patient.name;
+      createdPatientMeta = {
+        patientId: patient.name,
+        customerId: targetCustomerName,
+        fullName: newPatientName,
+        familyRole: 'Primary Account Holder',
+      };
     } else if (resolutionAction === 'create_family_member' && newPatientName && targetCustomerName) {
+      const resolvedFamilyRole = familyRole || 'Spouse';
       const patient = await patientGateway.createPatient({
         first_name: newPatientName.split(' ')[0] || newPatientName,
         patient_name: newPatientName,
         customer: targetCustomerName,
-        custom_family_role: familyRole || 'Spouse',
+        custom_family_role: resolvedFamilyRole,
       });
       resolvedPatientId = patient.name;
+      createdPatientMeta = {
+        patientId: patient.name,
+        customerId: targetCustomerName,
+        fullName: newPatientName,
+        familyRole: resolvedFamilyRole,
+      };
     } else if (resolutionAction === 'correct_phone_and_retry') {
       if (!correctedPhone || !correctedPhone.trim()) {
         return { success: false, message: 'يرجى إدخال رقم الهاتف المصحح' };
@@ -112,6 +132,17 @@ export async function resolveAssessmentConflictAction(
 
     if (!resolvedPatientId) {
       return { success: false, message: 'يجب اختيار أو إنشاء مريض لربط التقييم به' };
+    }
+
+    if (createdPatientMeta) {
+      await triggerPatientExternalSyncSafe({
+        patientId: createdPatientMeta.patientId,
+        customerId: createdPatientMeta.customerId,
+        familyRole: createdPatientMeta.familyRole,
+        fullName: createdPatientMeta.fullName,
+        eventType: 'patient.created',
+        hydrateFromErpNext: true,
+      });
     }
 
     const existing = await ledgerRepo.findById(assessmentId);

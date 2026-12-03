@@ -166,6 +166,13 @@ export class ERPNextPatientGateway {
     custom_subscription_tier?: string;
     custom_family_role?: string;
     custom_primary_patient?: string;
+    custom_insurance_company?: string;
+    custom_insurance_policy_no?: string;
+    custom_insurance_code?: string;
+    custom_insurance_plan?: string;
+    custom_insurance_expiry?: string;
+    custom_job_company?: string;
+    custom_referral_source?: string;
   }): Promise<PatientDoc> {
     return erpnext.post<PatientDoc>(
       '/api/resource/Patient',
@@ -188,6 +195,13 @@ export class ERPNextPatientGateway {
         email: data.email || undefined,
         custom_family_role: data.custom_family_role || 'Primary Account Holder',
         custom_primary_patient: data.custom_primary_patient || undefined,
+        custom_insurance_company: data.custom_insurance_company || undefined,
+        custom_insurance_policy_no: data.custom_insurance_policy_no || undefined,
+        custom_insurance_code: data.custom_insurance_code || undefined,
+        custom_insurance_plan: data.custom_insurance_plan || undefined,
+        custom_insurance_expiry: data.custom_insurance_expiry || undefined,
+        custom_job_company: data.custom_job_company || undefined,
+        custom_referral_source: data.custom_referral_source || undefined,
       }
     );
   }

@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { getMariaDbPool } from '@/server/db/pool';
 import { tenantRepository } from '@/modules/tenants/infrastructure/tenant.repo';
+import { tenantExternalTargetRepo } from '@/modules/integrations/infrastructure/tenant-external-target.repo';
+import { EXTERNAL_SYNC_CONFIG, isExternalSyncEnabled } from '@/config/integrations';
 import { providerAccountRepo } from '@/modules/communications/infrastructure/provider-account.repo';
 import {
   getPlatformSeedDefinitions,
@@ -53,6 +55,7 @@ const MIGRATION_FILES = [
   '044-inbody-collective-import-extensions.sql',
   '045-update-assessment-form-url-params.sql',
   '046-update-assessment-form-titles.sql',
+  '053-create-external-account-links.sql',
 ] as const;
 
 function parseSqlStatements(sql: string): string[] {
@@ -103,6 +106,25 @@ export async function seedPlatformDefaults(): Promise<SeedPlatformDefaultsResult
 
   // 2.5 Seed active provider catalog metadata (9 implemented providers)
   await seedProviderMetadata();
+
+  // 2.6 Seed optional MdiDiet external sync target when configured in environment
+  const mdidietBaseUrl = process.env.MDIDIET_API_BASE_URL?.trim();
+  const mdidietTenantId = process.env.MDIDIET_DEFAULT_TENANT_ID?.trim();
+  if (mdidietBaseUrl && mdidietTenantId) {
+    const parsedTimeout = Number(process.env.MDIDIET_SYNC_TIMEOUT_MS);
+    await tenantExternalTargetRepo.upsertTarget({
+      tenantId: tenant.id,
+      targetSystem: 'mdidiet',
+      baseUrl: mdidietBaseUrl,
+      targetTenantId: mdidietTenantId,
+      secretEnvKey: EXTERNAL_SYNC_CONFIG.mdidiet.defaultSecretEnvKey,
+      timeoutMs:
+        Number.isFinite(parsedTimeout) && parsedTimeout >= EXTERNAL_SYNC_CONFIG.timeouts.minMs
+          ? parsedTimeout
+          : EXTERNAL_SYNC_CONFIG.timeouts.defaultMs,
+      isEnabled: isExternalSyncEnabled(),
+    });
+  }
 
   const providersSeeded: SeedPlatformDefaultsResult['providersSeeded'] = [];
   const providersSkipped: SeedPlatformDefaultsResult['providersSkipped'] = [];
