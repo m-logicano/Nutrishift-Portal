@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { STORAGE_CONFIG } from '@/config/storage';
 import { STORAGE_COPY } from '@/copy/storage';
 import { formatZodError } from '@/lib/validation/zod-error';
@@ -26,6 +27,22 @@ export interface ParseUploadFormOptions {
   readonly defaultStatus?: DocumentLifecycleStatus;
 }
 
+function resolveDisplayFileName(originalName: string, rawDisplayName: string | null): string {
+  const trimmed = rawDisplayName ? path.basename(rawDisplayName.trim()) : '';
+  if (!trimmed) {
+    return originalName;
+  }
+  const originalExt = path.extname(originalName).toLowerCase();
+  if (!originalExt) {
+    return trimmed;
+  }
+  const stem = path.extname(trimmed).toLowerCase() === originalExt
+    ? path.basename(trimmed, path.extname(trimmed))
+    : trimmed;
+  const cleanStem = stem.trim();
+  return cleanStem ? `${cleanStem}${originalExt}` : originalName;
+}
+
 /**
  * Extracts and Zod-validates multipart FormData payloads shared by upload routes and Server Actions.
  */
@@ -47,6 +64,7 @@ export async function parseUploadFormData(
   const rawCategory = (formData.get('category') as string | null)?.trim();
   const rawStatus = options.forcedStatus ?? (formData.get('status') as string | null)?.trim();
   const rawNotes = (formData.get('notes') as string | null)?.trim();
+  const rawDisplayName = formData.get('displayName') as string | null;
 
   const parsed = UploadFileMetadataSchema.safeParse({
     patientId: rawPatientId,
@@ -67,7 +85,7 @@ export async function parseUploadFormData(
   const fileBuffer = Buffer.from(await file.arrayBuffer());
   return {
     fileBuffer,
-    fileName: file.name,
+    fileName: resolveDisplayFileName(file.name, rawDisplayName),
     patientId: parsed.data.patientId,
     category: parsed.data.category,
     status: parsed.data.status,

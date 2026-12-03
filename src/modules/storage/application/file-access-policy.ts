@@ -9,6 +9,7 @@ export const StoredFileMetadataSchema = z.object({
   name: z.string(),
   file_name: z.string(),
   file_url: z.string(),
+  file_category: z.string().optional().nullable(),
   is_private: z.union([z.number(), z.boolean()]).optional(),
   custom_allow_download: z.union([z.number(), z.boolean()]).optional().default(0),
   attached_to_doctype: z.string().optional().nullable(),

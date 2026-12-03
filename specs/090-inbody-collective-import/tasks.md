@@ -55,7 +55,7 @@ Organization: Tasks are grouped by foundational infrastructure and user stories 
 - [X] T021 [US2] Create multi-record review carousel `src/components/admin/patients/inbody/PatientInBodyReviewSlider.tsx` with scan tabs, editable metric fields (pre-filling patient height), and delete button
 - [X] T022 [US2] Implement `src/components/admin/patients/inbody/PatientInBodyCaptureModal.tsx` integrating Manual Entry, CSV Dropzone, Candidate Grid, and Review Slider
 - [X] T023 [US2] Write component tests for `PatientInBodyCaptureModal` in `src/components/admin/patients/inbody/__tests__/PatientInBodyCaptureModal.test.tsx`
-- [X] T024 [US2] Wire modal launch buttons into Tab 6 (`PatientInBodyQuickCapture.tsx`) and Tab 3 (`PatientDocumentsGrid.tsx`)
+- [X] T024 [US2] Wire modal launch buttons into Tab 6 (`PatientInBodyQuickCapture.tsx`) and Tab 3 (`PatientDocumentsGrid.tsx`) *(Note: Tab 3 `PatientDocumentsGrid.tsx` trigger later superseded by Feature 099 in-context document upload; InBody capture remains on Tab 6 & Appointments)*
 
 ---
 

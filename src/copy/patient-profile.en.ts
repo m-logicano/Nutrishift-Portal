@@ -262,10 +262,75 @@ export const patientProfileCopyEn = {
     documents: {
       title: 'Diet Plans & Clinical Documents',
       countBadge: (count: number): string => `${count} files`,
+      filteredCountBadge: (filtered: number, total: number): string =>
+        `${filtered} of ${total} files`,
       emptyTitle: 'No clinical files uploaded',
       emptyDescription: 'Diet plans, lab results, and uploaded patient attachments will appear here.',
+      uploadButton: 'Upload Document',
+      emptyCta: 'Upload First Document',
       defaultCategory: 'General Document',
-      previewTooltip: 'Preview / Download file',
+      uncategorizedCategory: 'Uncategorized',
+      allCategories: 'All Categories',
+      allStatuses: 'All Statuses',
+      searchPlaceholder: 'Search by file name, category, uploader, or date...',
+      clearSearchLabel: 'Clear search',
+      sortLabel: 'Sort',
+      sortNewest: 'Newest First',
+      sortOldest: 'Oldest First',
+      noFilterResultsTitle: 'No matching documents',
+      noFilterResultsDescription:
+        'Try adjusting your search query, category pill, or lifecycle status filter.',
+      clearFilters: 'Clear Filters',
+      limitNotice: (limit: number): string =>
+        `Showing the latest ${limit} files attached to this patient record.`,
+      previewTooltip: 'Preview file',
+      downloadTooltip: 'Download file',
+      changeCategoryLabel: 'Category',
+      categorySavingLabel: 'Saving...',
+      categoryUpdateFailed: 'Failed to update document category.',
+      uploaderLabel: 'Uploaded by',
+      categories: {
+        'Diet Plan': 'Diet Plan',
+        'Lab Test / InBody': 'Lab Test / InBody',
+        'Radiology & Scans': 'Radiology & Scans',
+        Prescription: 'Prescription / Medical Report',
+        'General Document': 'General Document',
+      },
+      statuses: {
+        approved: 'Approved',
+        pending_review: 'Pending Review',
+        rejected: 'Rejected',
+        archived: 'Archived',
+      },
+      uploadDialog: {
+        title: 'Upload & Categorize Patient Documents',
+        subtitle: 'Attach diet plans, lab reports, scans, or prescriptions directly to this patient vault.',
+        patientBadgeLabel: 'Patient',
+        defaultCategoryLabel: 'Default Category for Added Files',
+        statusLabel: 'Initial Lifecycle Status',
+        statusApproved: 'Approve Immediately',
+        statusApprovedDesc: 'Visible on patient portal immediately (sends email for Diet Plans).',
+        statusPending: 'Pending Review',
+        statusPendingDesc: 'Saved in vault until verified by a clinician.',
+        queuedFilesTitle: (count: number): string => `Queued Files (${count})`,
+        fileTitleLabel: 'Document Title (searchable)',
+        fileTitlePlaceholder: 'Enter clear document title...',
+        fileCategoryLabel: 'Category',
+        removeFileTooltip: 'Remove file from queue',
+        submitButton: (count: number): string =>
+          count === 1 ? 'Upload & Secure Document' : `Upload & Secure ${count} Documents`,
+        submittingButton: 'Uploading & securing...',
+        cancelButton: 'Cancel',
+        partialErrorSummary: (succeeded: number, failed: number): string =>
+          `${succeeded} file(s) uploaded, while ${failed} failed. Review the highlighted errors and retry.`,
+        uploadSuccess: 'Documents uploaded and secured successfully.',
+        validation: {
+          filesRequired: 'Select at least one valid file to upload.',
+          maxFilesExceeded: (max: number): string => `You can upload up to ${max} files per batch.`,
+          titleRequired: 'Document title cannot be empty.',
+          titleTooLong: (max: number): string => `Document title must be ${max} characters or fewer.`,
+        },
+      },
     },
     vitals: {
       title: 'Weight, BMI & Anthropometric Vitals',
@@ -592,10 +657,70 @@ export type PatientProfileCopy = {
     readonly documents: {
       readonly title: string;
       readonly countBadge: (count: number) => string;
+      readonly filteredCountBadge: (filtered: number, total: number) => string;
       readonly emptyTitle: string;
       readonly emptyDescription: string;
+      readonly uploadButton: string;
+      readonly emptyCta: string;
       readonly defaultCategory: string;
+      readonly uncategorizedCategory: string;
+      readonly allCategories: string;
+      readonly allStatuses: string;
+      readonly searchPlaceholder: string;
+      readonly clearSearchLabel: string;
+      readonly sortLabel: string;
+      readonly sortNewest: string;
+      readonly sortOldest: string;
+      readonly noFilterResultsTitle: string;
+      readonly noFilterResultsDescription: string;
+      readonly clearFilters: string;
+      readonly limitNotice: (limit: number) => string;
       readonly previewTooltip: string;
+      readonly downloadTooltip: string;
+      readonly changeCategoryLabel: string;
+      readonly categorySavingLabel: string;
+      readonly categoryUpdateFailed: string;
+      readonly uploaderLabel: string;
+      readonly categories: {
+        readonly 'Diet Plan': string;
+        readonly 'Lab Test / InBody': string;
+        readonly 'Radiology & Scans': string;
+        readonly Prescription: string;
+        readonly 'General Document': string;
+      };
+      readonly statuses: {
+        readonly approved: string;
+        readonly pending_review: string;
+        readonly rejected: string;
+        readonly archived: string;
+      };
+      readonly uploadDialog: {
+        readonly title: string;
+        readonly subtitle: string;
+        readonly patientBadgeLabel: string;
+        readonly defaultCategoryLabel: string;
+        readonly statusLabel: string;
+        readonly statusApproved: string;
+        readonly statusApprovedDesc: string;
+        readonly statusPending: string;
+        readonly statusPendingDesc: string;
+        readonly queuedFilesTitle: (count: number) => string;
+        readonly fileTitleLabel: string;
+        readonly fileTitlePlaceholder: string;
+        readonly fileCategoryLabel: string;
+        readonly removeFileTooltip: string;
+        readonly submitButton: (count: number) => string;
+        readonly submittingButton: string;
+        readonly cancelButton: string;
+        readonly partialErrorSummary: (succeeded: number, failed: number) => string;
+        readonly uploadSuccess: string;
+        readonly validation: {
+          readonly filesRequired: string;
+          readonly maxFilesExceeded: (max: number) => string;
+          readonly titleRequired: string;
+          readonly titleTooLong: (max: number) => string;
+        };
+      };
     };
     readonly vitals: {
       readonly title: string;

@@ -5,9 +5,11 @@ import { auth } from '@/auth';
 import { STORAGE_CONFIG } from '@/config/storage';
 import { STORAGE_COPY } from '@/copy/storage';
 import { requireStaff } from '@/lib/auth/guards';
+import { updateDocumentCategoryService } from '@/modules/storage/application/document-category.service';
 import { updateDocumentStatusService } from '@/modules/storage/application/document-status.service';
 import { parseUploadFormData } from '@/modules/storage/application/parse-upload-form';
 import { uploadDocumentService } from '@/modules/storage/application/upload-document.service';
+import type { DocumentCategory } from '@/modules/storage/domain/storage.types';
 
 export interface ActionResponse<T = unknown> {
   success: boolean;
@@ -116,6 +118,39 @@ export async function updateDocumentStatusAction(
     console.error('[Update Document Status Action Error]:', err);
     const message =
       err instanceof Error ? err.message : STORAGE_COPY.ar.errors.statusUpdateFailed;
+    return { success: false, error: message };
+  }
+}
+
+/**
+ * Server Action: Staff Reassign Document Category
+ */
+export async function updateDocumentCategoryAction(
+  documentId: string,
+  patientId: string,
+  category: DocumentCategory,
+  previousCategory?: string
+): Promise<ActionResponse> {
+  try {
+    const staff = await requireStaff(...STORAGE_CONFIG.ACCESS.AUTH_STAFF_ROLES);
+
+    await updateDocumentCategoryService({
+      documentId,
+      patientId,
+      category,
+      previousCategory,
+      actor: {
+        email: staff.email,
+        role: staff.staffRole,
+      },
+    });
+
+    revalidateDocumentPaths(patientId);
+    return { success: true };
+  } catch (err: unknown) {
+    console.error('[Update Document Category Action Error]:', err);
+    const message =
+      err instanceof Error ? err.message : STORAGE_COPY.ar.errors.categoryUpdateFailed;
     return { success: false, error: message };
   }
 }

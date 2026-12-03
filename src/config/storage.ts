@@ -12,6 +12,8 @@ export const STORAGE_CONFIG = {
   MAX_CLINICAL_FILE_SIZE_BYTES: 25 * 1024 * 1024, // 25 MB
   MAX_IMAGE_FILE_SIZE_BYTES: 15 * 1024 * 1024, // 15 MB
   DEFAULT_MAX_FILE_SIZE_BYTES: 25 * 1024 * 1024,
+  // +1 MB headroom for multipart/form-data boundaries & headers in Next.js Server Actions / Proxy
+  NEXT_BODY_SIZE_LIMIT_BYTES: 26 * 1024 * 1024,
 
   // Allowed MIME types
   ALLOWED_MIME_TYPES: [
@@ -61,6 +63,8 @@ export const STORAGE_CONFIG = {
     CACHE_REVALIDATE_SECONDS: 60,
     PATIENT_FILES_CACHE_SECONDS: 300,
     VAULT_PAGE_LIMIT: 50,
+    PATIENT_FILES_LIMIT: 200,
+    MAX_BATCH_UPLOAD_FILES: 10,
   },
 
   // Filename sanitization constants

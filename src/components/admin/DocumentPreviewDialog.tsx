@@ -5,7 +5,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Download, FileText, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
-import { STORAGE_COPY } from '@/copy/storage';
+import type { AdminUiLocale } from '@/config/locale';
+import { getStorageCopy } from '@/copy/storage';
 
 export interface PreviewableDocument {
   id: string;
@@ -18,14 +19,17 @@ interface DocumentPreviewDialogProps {
   isOpen: boolean;
   onClose: () => void;
   document: PreviewableDocument | null;
+  locale?: AdminUiLocale;
 }
 
 export function DocumentPreviewDialog({
   isOpen,
   onClose,
   document,
+  locale = 'ar',
 }: DocumentPreviewDialogProps) {
   const [zoomLevel, setZoomLevel] = useState(1);
+  const copy = getStorageCopy(locale);
 
   if (!document) return null;
 
@@ -35,28 +39,35 @@ export function DocumentPreviewDialog({
     document.mimeType?.startsWith('image/') ||
     /\.(jpg|jpeg|png|webp)$/i.test(document.fileName);
 
-  const handleZoomIn = () => setZoomLevel((prev) => Math.min(prev + 0.25, 3));
-  const handleZoomOut = () => setZoomLevel((prev) => Math.max(prev - 0.25, 0.5));
-  const handleResetZoom = () => setZoomLevel(1);
+  const categoryLabel = document.fileCategory
+    ? copy.categories[document.fileCategory as keyof typeof copy.categories] || document.fileCategory
+    : null;
+
+  const handleZoomIn = (): void => setZoomLevel((prev) => Math.min(prev + 0.25, 3));
+  const handleZoomOut = (): void => setZoomLevel((prev) => Math.max(prev - 0.25, 0.5));
+  const handleResetZoom = (): void => setZoomLevel(1);
 
   return (
     <Dialog open={isOpen} onOpenChange={(open: boolean) => !open && onClose()}>
-      <DialogContent className="max-w-4xl max-h-[92vh] flex flex-col bg-white rounded-2xl p-6 overflow-hidden">
+      <DialogContent
+        dir={locale === 'en' ? 'ltr' : 'rtl'}
+        className="max-w-4xl max-h-[92vh] flex flex-col bg-white rounded-2xl p-6 overflow-hidden"
+      >
         <DialogHeader className="flex flex-row items-center justify-between border-b border-slate-100 pb-3">
-          <div className="space-y-1 text-right">
+          <div className="space-y-1 text-start">
             <div className="flex items-center gap-2">
-              <FileText className="w-5 h-5 text-amber-600" />
+              <FileText className="w-5 h-5 text-amber-600 shrink-0" />
               <DialogTitle className="text-base font-bold text-slate-900 truncate max-w-md">
                 {document.fileName}
               </DialogTitle>
-              {document.fileCategory && (
+              {categoryLabel && (
                 <Badge variant="outline" className="text-xs">
-                  {document.fileCategory}
+                  {categoryLabel}
                 </Badge>
               )}
             </div>
             <DialogDescription className="text-xs text-slate-400">
-              معاينة مشفرة ومحمية من الخزينة الإكلينيكية
+              {copy.previewSubtitle}
             </DialogDescription>
           </div>
 
@@ -68,7 +79,7 @@ export function DocumentPreviewDialog({
                   size="icon"
                   onClick={handleZoomOut}
                   className="h-7 w-7 text-slate-600"
-                  title="تصغير"
+                  title={copy.zoomOut}
                 >
                   <ZoomOut className="w-3.5 h-3.5" />
                 </Button>
@@ -80,7 +91,7 @@ export function DocumentPreviewDialog({
                   size="icon"
                   onClick={handleZoomIn}
                   className="h-7 w-7 text-slate-600"
-                  title="تكبير"
+                  title={copy.zoomIn}
                 >
                   <ZoomIn className="w-3.5 h-3.5" />
                 </Button>
@@ -89,7 +100,7 @@ export function DocumentPreviewDialog({
                   size="icon"
                   onClick={handleResetZoom}
                   className="h-7 w-7 text-slate-600"
-                  title="إعادة ضبط"
+                  title={copy.resetZoom}
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                 </Button>
@@ -99,7 +110,7 @@ export function DocumentPreviewDialog({
             <Button variant="default" size="sm" asChild className="gap-1.5 text-xs h-8 font-bold">
               <a href={downloadUrl} download={document.fileName}>
                 <Download className="w-3.5 h-3.5" />
-                <span>{STORAGE_COPY.ar.actionDownload}</span>
+                <span>{copy.actionDownload}</span>
               </a>
             </Button>
           </div>

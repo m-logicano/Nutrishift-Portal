@@ -16,6 +16,7 @@ import { getPatientProfileCopy } from '@/copy/patient-profile';
 import { buildWhatsAppUrl } from '@/lib/whatsapp/url-builder';
 import { TierOverrideDialog } from '@/components/admin/TierOverrideDialog';
 import { Button } from '@/components/ui/button';
+import { PatientDocumentUploadDialog } from './PatientDocumentUploadDialog';
 
 export interface PatientIdCopyChipProps {
   readonly patientId: string;
@@ -86,64 +87,74 @@ export function PatientProfileHeaderActions({
   staffRole,
   locale,
 }: PatientProfileHeaderActionsProps): React.ReactElement {
+  const [isUploadOpen, setIsUploadOpen] = useState(false);
   const copy = getPatientProfileCopy(locale).header;
   const whatsappUrl = buildWhatsAppUrl(mobile);
   const telHref = sanitizeTelHref(mobile);
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {whatsappUrl && (
-        <a
-          href={whatsappUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 h-8.5 px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-emerald-950 text-xs font-bold transition shadow-xs"
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        {whatsappUrl && (
+          <a
+            href={whatsappUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 h-8.5 px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-emerald-950 text-xs font-bold transition shadow-xs"
+          >
+            <MessageCircle className="w-3.5 h-3.5" />
+            <span>{copy.actions.whatsApp}</span>
+          </a>
+        )}
+
+        {telHref && (
+          <a
+            href={telHref}
+            className="inline-flex items-center gap-1.5 h-8.5 px-3 rounded-lg bg-white/12 hover:bg-white/20 text-white border border-white/20 text-xs font-semibold transition"
+          >
+            <Phone className="w-3.5 h-3.5 text-[#E7C67A]" />
+            <span>{copy.actions.call}</span>
+          </a>
+        )}
+
+        <TierOverrideDialog
+          patientId={patientId}
+          patientName={patientName}
+          currentTier={tier}
+          staffRole={staffRole}
+        />
+
+        <Button
+          variant="default"
+          size="sm"
+          asChild
+          className="h-8.5 px-3 gap-1.5 bg-[#C59B48] hover:bg-[#b58b3a] text-[#12251B] font-bold shadow-xs"
         >
-          <MessageCircle className="w-3.5 h-3.5" />
-          <span>{copy.actions.whatsApp}</span>
-        </a>
-      )}
+          <Link href={PATIENT_PROFILE_CONFIG.routes.bookAppointment}>
+            <PlusCircle className="w-3.5 h-3.5" />
+            <span>{copy.actions.bookAppointment}</span>
+          </Link>
+        </Button>
 
-      {telHref && (
-        <a
-          href={telHref}
-          className="inline-flex items-center gap-1.5 h-8.5 px-3 rounded-lg bg-white/12 hover:bg-white/20 text-white border border-white/20 text-xs font-semibold transition"
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={() => setIsUploadOpen(true)}
+          className="h-8.5 px-3 gap-1.5 bg-white/12 hover:bg-white/20 text-white border border-white/20 font-semibold cursor-pointer"
         >
-          <Phone className="w-3.5 h-3.5 text-[#E7C67A]" />
-          <span>{copy.actions.call}</span>
-        </a>
-      )}
-
-      <TierOverrideDialog
-        patientId={patientId}
-        patientName={patientName}
-        currentTier={tier}
-        staffRole={staffRole}
-      />
-
-      <Button
-        variant="default"
-        size="sm"
-        asChild
-        className="h-8.5 px-3 gap-1.5 bg-[#C59B48] hover:bg-[#b58b3a] text-[#12251B] font-bold shadow-xs"
-      >
-        <Link href={PATIENT_PROFILE_CONFIG.routes.bookAppointment}>
-          <PlusCircle className="w-3.5 h-3.5" />
-          <span>{copy.actions.bookAppointment}</span>
-        </Link>
-      </Button>
-
-      <Button
-        variant="secondary"
-        size="sm"
-        asChild
-        className="h-8.5 px-3 gap-1.5 bg-white/12 hover:bg-white/20 text-white border border-white/20 font-semibold"
-      >
-        <Link href={PATIENT_PROFILE_CONFIG.routes.uploadDocument}>
           <FileUp className="w-3.5 h-3.5 text-[#E7C67A]" />
           <span>{copy.actions.uploadDocument}</span>
-        </Link>
-      </Button>
-    </div>
+        </Button>
+      </div>
+
+      <PatientDocumentUploadDialog
+        patientId={patientId}
+        patientName={patientName}
+        isOpen={isUploadOpen}
+        onClose={() => setIsUploadOpen(false)}
+        locale={locale}
+      />
+    </>
   );
 }

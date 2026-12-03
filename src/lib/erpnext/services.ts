@@ -2,6 +2,7 @@ import 'server-only';
 import { z } from 'zod';
 import { erpnext, ERPNextApiError } from './client';
 import { AUTH_CONFIG, resolveCustomerTerritory } from '@/config/auth';
+import { PATIENT_PROFILE_CONFIG } from '@/config/patient-profile';
 import { STORAGE_CONFIG, type DocumentCategory } from '@/config/storage';
 import { AuthCopyLocale, getAuthCopy, mapFrappeAuthError } from '@/copy/auth';
 import {
@@ -206,11 +207,12 @@ export async function getPatientAppointments(patientId: string): Promise<Appoint
   if (!patientId) return [];
 
   const appointmentListSchema = z.array(AppointmentDocSchema);
+  const limit = PATIENT_PROFILE_CONFIG.appointmentsFetchLimit;
 
   try {
     // 1. Try Patient Appointment doctype
     const appointments = await erpnext.get<AppointmentDoc[]>(
-      `/api/resource/Patient Appointment?filters=[["patient","=","${encodeURIComponent(patientId)}"]]&fields=["name","patient","patient_name","appointment_date","appointment_time","practitioner","practitioner_name","duration","custom_duration_minutes","custom_catalog_item_id","custom_price_snapshot","billing_item","appointment_type","status","notes"]&order_by=appointment_date desc`,
+      `/api/resource/Patient Appointment?filters=[["patient","=","${encodeURIComponent(patientId)}"]]&fields=["name","patient","patient_name","appointment_date","appointment_time","practitioner","practitioner_name","duration","custom_duration_minutes","custom_catalog_item_id","custom_price_snapshot","billing_item","appointment_type","status","notes"]&order_by=appointment_date desc&limit_page_length=${limit}`,
       appointmentListSchema,
       {
         tags: [`patient-${patientId}`, 'doctype-appointment'],
@@ -224,7 +226,7 @@ export async function getPatientAppointments(patientId: string): Promise<Appoint
 
     // 2. Fallback to Patient Encounter doctype if Marley HMS uses encounters
     return await erpnext.get<AppointmentDoc[]>(
-      `/api/resource/Patient Encounter?filters=[["patient","=","${encodeURIComponent(patientId)}"]]&fields=["name","patient","encounter_date","encounter_time","practitioner_name","status","google_meet_link","clinical_notes"]&order_by=encounter_date desc`,
+      `/api/resource/Patient Encounter?filters=[["patient","=","${encodeURIComponent(patientId)}"]]&fields=["name","patient","encounter_date","encounter_time","practitioner_name","status","google_meet_link","clinical_notes"]&order_by=encounter_date desc&limit_page_length=${limit}`,
       appointmentListSchema,
       {
         tags: [`patient-${patientId}`, 'doctype-encounter'],
@@ -233,8 +235,8 @@ export async function getPatientAppointments(patientId: string): Promise<Appoint
     );
   } catch (err) {
     assertAppointmentSchemaError(err);
-    console.warn(`[ERPNext Services] Appointments fetch error for ${patientId}:`, err);
-    return [];
+    console.error(`[ERPNext Services] Appointments fetch error for ${patientId}:`, err);
+    throw err;
   }
 }
 
@@ -304,7 +306,7 @@ export async function getPatientFiles(
   }
 
   return erpnext.get<ClinicalFile[]>(
-    `/api/resource/File?filters=${encodeURIComponent(JSON.stringify(filters))}&fields=["name","file_name","file_url","file_category","creation"]&order_by=creation desc`,
+    `/api/resource/File?filters=${encodeURIComponent(JSON.stringify(filters))}&fields=["name","file_name","file_url","file_category","custom_document_status","file_size","owner","creation"]&order_by=creation desc&limit_page_length=${STORAGE_CONFIG.DEFAULTS.PATIENT_FILES_LIMIT}`,
     fileListSchema,
     {
       tags: [`patient-${patientId}`, 'doctype-file'],
@@ -835,32 +837,33 @@ export async function syncMemberWithERPNext(data: {
   }
 
   // 3. Upsert Patient if not exists
+  let createdNewPatient = false;
   if (!patient && customer) {
     try {
-      patient = await erpnext.post<PatientDoc>(
-        '/api/resource/Patient',
-        PatientDocSchema,
-        {
-          first_name: cleanName,
-          patient_name: cleanName,
-          customer: customer.name,
-          sex: resolvedSex,
-          dob: data.dob || undefined,
-          status: 'Active',
-          country: normalizedCountryName,
-          mobile: cleanPhone || undefined,
-          email: cleanEmail,
-          custom_family_role: data.custom_family_role || undefined,
-          custom_primary_patient: data.custom_primary_patient || undefined,
-          custom_insurance_company: data.custom_insurance_company || undefined,
-          custom_insurance_policy_no: data.custom_insurance_policy_no || undefined,
-          custom_insurance_code: data.custom_insurance_code || undefined,
-          custom_insurance_plan: data.custom_insurance_plan || undefined,
-          custom_insurance_expiry: data.custom_insurance_expiry || undefined,
-          custom_job_company: data.custom_job_company || undefined,
-          custom_referral_source: data.custom_referral_source || undefined,
-        }
+      const { ERPNextPatientGateway } = await import(
+        '@/modules/patients/infrastructure/erpnext-patient.gateway'
       );
+      const patientGateway = new ERPNextPatientGateway();
+      patient = await patientGateway.createPatient({
+        first_name: cleanName.split(/\s+/)[0] || cleanName,
+        patient_name: cleanName,
+        customer: customer.name,
+        sex: resolvedSex,
+        dob: data.dob || undefined,
+        country: normalizedCountryName,
+        mobile: cleanPhone || undefined,
+        email: cleanEmail,
+        custom_family_role: data.custom_family_role || undefined,
+        custom_primary_patient: data.custom_primary_patient || undefined,
+        custom_insurance_company: data.custom_insurance_company || undefined,
+        custom_insurance_policy_no: data.custom_insurance_policy_no || undefined,
+        custom_insurance_code: data.custom_insurance_code || undefined,
+        custom_insurance_plan: data.custom_insurance_plan || undefined,
+        custom_insurance_expiry: data.custom_insurance_expiry || undefined,
+        custom_job_company: data.custom_job_company || undefined,
+        custom_referral_source: data.custom_referral_source || undefined,
+      });
+      createdNewPatient = true;
     } catch (patErr) {
       console.warn('[ERPNext Services] Patient creation notice:', patErr);
       const checkAgain = await resolvePatientByIdentifier(cleanEmail, { skipCache: true });
@@ -912,6 +915,29 @@ export async function syncMemberWithERPNext(data: {
     } catch (insErr) {
       console.warn('[ERPNext Services] Insurance Policy sync notice:', insErr);
     }
+  }
+
+  // 5.5 Trigger non-blocking outbound external sync when a new Patient is created
+  if (createdNewPatient && patient && customer) {
+    const { triggerPatientExternalSyncSafe } = await import(
+      '@/modules/integrations/application/patient-external-sync.service'
+    );
+    await triggerPatientExternalSyncSafe({
+      patientId: patient.name,
+      customerId: customer.name,
+      familyRole: data.custom_family_role || patient.custom_family_role || undefined,
+      primaryPatientId: data.custom_primary_patient || patient.custom_primary_patient || undefined,
+      fullName: cleanName,
+      email: cleanEmail,
+      mobile: cleanPhone || undefined,
+      sex: resolvedSex,
+      dob: data.dob || undefined,
+      country: normalizedCountryName,
+      governorate: data.governorate || undefined,
+      city: data.city || undefined,
+      addressLine1: data.address || undefined,
+      eventType: 'patient.created',
+    });
   }
 
   let role: UserRole = 'free';

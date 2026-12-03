@@ -3,43 +3,47 @@
 import React, { useState, useTransition } from 'react';
 import { Check, Loader2, X } from 'lucide-react';
 import { updateDocumentStatusAction } from '@/actions/storage';
+import type { AdminUiLocale } from '@/config/locale';
+import { getStorageCopy } from '@/copy/storage';
 import { Button } from '@/components/ui/button';
-import { STORAGE_COPY } from '@/copy/storage';
 
-interface Props {
-  documentId: string;
-  patientId: string;
+export interface ApproveDocumentBtnProps {
+  readonly documentId: string;
+  readonly patientId: string;
+  readonly locale?: AdminUiLocale;
+  readonly onDecision?: (status: 'approved' | 'rejected') => void;
 }
 
-export function ApproveDocumentBtn({ documentId, patientId }: Props) {
+export function ApproveDocumentBtn({
+  documentId,
+  patientId,
+  locale = 'ar',
+  onDecision,
+}: ApproveDocumentBtnProps): React.ReactElement {
   const [isPending, startTransition] = useTransition();
   const [doneStatus, setDoneStatus] = useState<'approved' | 'rejected' | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const copy = getStorageCopy(locale);
 
   if (doneStatus === 'approved') {
     return (
-      <span className="text-xs text-emerald-700 font-semibold">
-        {STORAGE_COPY.ar.approvedBadgeLabel}
-      </span>
+      <span className="text-xs text-emerald-700 font-semibold">{copy.approvedBadgeLabel}</span>
     );
   }
   if (doneStatus === 'rejected') {
-    return (
-      <span className="text-xs text-red-700 font-semibold">
-        {STORAGE_COPY.ar.rejectedBadgeLabel}
-      </span>
-    );
+    return <span className="text-xs text-red-700 font-semibold">{copy.rejectedBadgeLabel}</span>;
   }
 
-  const handleDecision = (nextStatus: 'approved' | 'rejected') => {
+  const handleDecision = (nextStatus: 'approved' | 'rejected'): void => {
     setErrorMessage(null);
     startTransition(async () => {
       const res = await updateDocumentStatusAction(documentId, patientId, nextStatus);
       if (res.success) {
         setDoneStatus(nextStatus);
+        onDecision?.(nextStatus);
         return;
       }
-      setErrorMessage(res.error || STORAGE_COPY.ar.errors.statusUpdateFailed);
+      setErrorMessage(res.error || copy.errors.statusUpdateFailed);
     });
   };
 
@@ -52,10 +56,10 @@ export function ApproveDocumentBtn({ documentId, patientId }: Props) {
           disabled={isPending}
           onClick={() => handleDecision('approved')}
           className="gap-1 text-xs h-7 px-2 font-medium shadow-xs"
-          title={STORAGE_COPY.ar.actionApproveTitle}
+          title={copy.actionApproveTitle}
         >
           {isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
-          <span>{STORAGE_COPY.ar.actionApprove}</span>
+          <span>{copy.actionApprove}</span>
         </Button>
 
         <Button
@@ -64,10 +68,10 @@ export function ApproveDocumentBtn({ documentId, patientId }: Props) {
           disabled={isPending}
           onClick={() => handleDecision('rejected')}
           className="gap-1 text-xs h-7 px-2 font-medium border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700"
-          title={STORAGE_COPY.ar.actionRejectTitle}
+          title={copy.actionRejectTitle}
         >
           <X className="w-3 h-3" />
-          <span>{STORAGE_COPY.ar.actionReject}</span>
+          <span>{copy.actionReject}</span>
         </Button>
       </div>
       {errorMessage && (

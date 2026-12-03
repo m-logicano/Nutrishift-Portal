@@ -4,6 +4,7 @@ import { logAudit } from '@/lib/audit/logger';
 import { ERPNextApiError, erpnext } from '@/lib/erpnext/client';
 import { FileNotFoundError, StorageUpstreamError } from '../domain/storage.errors';
 import { dispatchDietPlanNotification } from './diet-plan-notification.helper';
+import { fetchStoredFileMetadata } from './file-access-policy';
 import { invalidatePatientFileCache } from './storage-cache.helper';
 
 export interface UpdateDocumentStatusInput {
@@ -34,6 +35,8 @@ export async function updateDocumentStatusService(
   const { documentId, patientId, status, notes, actor, tenantId } = input;
   UpdateDocumentStatusInputSchema.parse({ documentId, patientId, status });
 
+  const fileMetadata = await fetchStoredFileMetadata(documentId, 0);
+
   try {
     await erpnext.put(`/api/resource/File/${encodeURIComponent(documentId)}`, z.any(), {
       custom_document_status: status,
@@ -62,7 +65,7 @@ export async function updateDocumentStatusService(
     metadata: { patientId, status, notes },
   });
 
-  if (status === 'approved') {
+  if (status === 'approved' && fileMetadata.file_category === 'Diet Plan') {
     await dispatchDietPlanNotification(patientId, tenantId);
   }
 

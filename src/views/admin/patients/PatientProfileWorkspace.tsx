@@ -187,7 +187,7 @@ export function PatientProfileWorkspace({
         ? `${baseUrl}?customerId=${encodeURIComponent(profile.customer)}`
         : baseUrl;
 
-      const res = await fetch(url, { signal });
+      const res = await fetch(url, { cache: 'no-store', signal });
       if (!res.ok) {
         throw new Error(navCopy.sectionLoadFailed);
       }
@@ -399,7 +399,13 @@ export function PatientProfileWorkspace({
       {/* Tab 3: المستندات */}
       {activeSection === 'documents' &&
         renderGuardedSection(bundle?.documents, navCopy, () => void handleRefreshBundle(), (files) => (
-          <PatientDocumentsGrid files={files} locale={locale} patientId={profile.name} />
+          <PatientDocumentsGrid
+            files={files}
+            locale={locale}
+            patientId={profile.name}
+            patientName={profile.patient_name || profile.name}
+            onDocumentsChanged={() => void handleRefreshBundle()}
+          />
         ))}
 
       {/* Tab 4: التقييمات الطبية */}
@@ -411,6 +417,10 @@ export function PatientProfileWorkspace({
             patientPhone={profile.mobile}
             assessments={data.assessments}
             dispatches={data.dispatches}
+            appointments={bundle?.appointments.ok ? bundle.appointments.data.appointments : []}
+            appointmentsError={
+              bundle?.appointments && !bundle.appointments.ok ? bundle.appointments.error : null
+            }
             formCatalog={data.formCatalog}
             locale={locale}
           />

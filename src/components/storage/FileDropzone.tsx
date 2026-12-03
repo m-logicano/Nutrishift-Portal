@@ -3,94 +3,134 @@
 import React, { useState, useRef, useCallback } from 'react';
 import { UploadCloud, FileText, AlertCircle, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import type { AdminUiLocale } from '@/config/locale';
 import { STORAGE_CONFIG } from '@/config/storage';
-import { STORAGE_COPY } from '@/copy/storage';
+import { getStorageCopy, type StorageCopyLocale } from '@/copy/storage';
 
-interface FileDropzoneProps {
-  onFileSelect: (file: File | null) => void;
-  selectedFile: File | null;
+export interface FileDropzoneProps {
+  onFileSelect?: (file: File | null) => void;
+  onFilesSelect?: (files: File[]) => void;
+  selectedFile?: File | null;
+  multiple?: boolean;
   isUploading?: boolean;
   disabled?: boolean;
   maxSizeBytes?: number;
+  locale?: AdminUiLocale;
 }
 
+function isImageFile(file: File): boolean {
+  if (file.type.startsWith('image/')) return true;
+  return /\.(jpg|jpeg|png|webp)$/i.test(file.name);
+}
+
+function validateCandidateFile(
+  file: File,
+  maxSizeBytes: number,
+  copy: StorageCopyLocale
+): string | null {
+  const effectiveMax = isImageFile(file)
+    ? Math.min(maxSizeBytes, STORAGE_CONFIG.MAX_IMAGE_FILE_SIZE_BYTES)
+    : maxSizeBytes;
+
+  if (file.size === 0) return copy.errors.emptyFile;
+  if (file.size > effectiveMax) {
+    return copy.errors.fileTooLargeWithLimit(Math.round(effectiveMax / (1024 * 1024)));
+  }
+
+  const ext = `.${file.name.split('.').pop()?.toLowerCase()}`;
+  const isAllowedExt = (STORAGE_CONFIG.ALLOWED_EXTENSIONS as readonly string[]).includes(ext);
+  const isAllowedMime = (STORAGE_CONFIG.ALLOWED_MIME_TYPES as readonly string[]).includes(file.type);
+  if (!isAllowedExt && !isAllowedMime) {
+    return copy.errors.invalidMimeType;
+  }
+  return null;
+}
+
+/**
+ * Reusable drag-and-drop file picker supporting single or multi-file clinical uploads.
+ */
 export function FileDropzone({
   onFileSelect,
-  selectedFile,
+  onFilesSelect,
+  selectedFile = null,
+  multiple = false,
   isUploading = false,
   disabled = false,
   maxSizeBytes = STORAGE_CONFIG.MAX_CLINICAL_FILE_SIZE_BYTES,
-}: FileDropzoneProps) {
+  locale = 'ar',
+}: FileDropzoneProps): React.ReactElement {
   const [isDragOver, setIsDragOver] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const copy = getStorageCopy(locale);
 
-  const validateAndSelect = useCallback(
-    (file: File) => {
+  const processSelection = useCallback(
+    (incoming: FileList) => {
       setErrorMessage(null);
+      const validFiles: File[] = [];
+      let firstError: string | null = null;
 
-      // Validate size
-      if (file.size > maxSizeBytes) {
-        setErrorMessage(STORAGE_COPY.ar.errors.fileTooLarge);
-        onFileSelect(null);
+      for (const file of Array.from(incoming)) {
+        const err = validateCandidateFile(file, maxSizeBytes, copy);
+        if (err) {
+          firstError ??= `${file.name}: ${err}`;
+        } else {
+          validFiles.push(file);
+        }
+      }
+
+      if (firstError) setErrorMessage(firstError);
+
+      if (multiple) {
+        if (validFiles.length > 0) onFilesSelect?.(validFiles);
         return;
       }
 
-      // Validate extension & MIME
-      const ext = `.${file.name.split('.').pop()?.toLowerCase()}`;
-      const isAllowedExt = (STORAGE_CONFIG.ALLOWED_EXTENSIONS as readonly string[]).includes(ext);
-      const isAllowedMime = (STORAGE_CONFIG.ALLOWED_MIME_TYPES as readonly string[]).includes(file.type);
-
-      if (!isAllowedExt && !isAllowedMime) {
-        setErrorMessage(STORAGE_COPY.ar.errors.invalidMimeType);
-        onFileSelect(null);
-        return;
+      if (validFiles[0]) {
+        onFileSelect?.(validFiles[0]);
+      } else if (firstError) {
+        onFileSelect?.(null);
       }
-
-      onFileSelect(file);
     },
-    [maxSizeBytes, onFileSelect]
+    [copy, maxSizeBytes, multiple, onFileSelect, onFilesSelect]
   );
 
-  const handleDragOver = (e: React.DragEvent) => {
+  const handleDragOver = (e: React.DragEvent): void => {
     e.preventDefault();
     e.stopPropagation();
-    if (!disabled && !isUploading) {
-      setIsDragOver(true);
-    }
+    if (!disabled && !isUploading) setIsDragOver(true);
   };
 
-  const handleDragLeave = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragOver(false);
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
+  const handleDragLeave = (e: React.DragEvent): void => {
     e.preventDefault();
     e.stopPropagation();
     setIsDragOver(false);
-    if (disabled || isUploading) return;
+  };
 
-    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      validateAndSelect(e.dataTransfer.files[0]);
+  const handleDrop = (e: React.DragEvent): void => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragOver(false);
+    if (!disabled && !isUploading && e.dataTransfer.files?.length) {
+      processSelection(e.dataTransfer.files);
     }
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      validateAndSelect(e.target.files[0]);
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
+    if (e.target.files?.length) {
+      processSelection(e.target.files);
+      if (multiple && fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
-  const clearSelection = (e: React.MouseEvent) => {
+  const clearSelection = (e: React.MouseEvent): void => {
     e.stopPropagation();
     setErrorMessage(null);
-    onFileSelect(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
+    onFileSelect?.(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
   };
+
+  const promptTitle = multiple ? copy.dropzoneTitleMultiple : copy.dropzoneTitle;
 
   return (
     <div className="space-y-2">
@@ -105,24 +145,25 @@ export function FileDropzone({
             ? 'border-emerald-500 bg-emerald-50/70 scale-[0.99]'
             : 'border-slate-200 bg-slate-50/50 hover:bg-slate-100/70',
           disabled && 'opacity-60 cursor-not-allowed',
-          selectedFile && 'border-emerald-500/80 bg-emerald-50/30'
+          selectedFile && !multiple && 'border-emerald-500/80 bg-emerald-50/30'
         )}
       >
         <input
           ref={fileInputRef}
           type="file"
+          multiple={multiple}
           accept={STORAGE_CONFIG.ALLOWED_EXTENSIONS.join(',')}
           onChange={handleFileChange}
           disabled={disabled || isUploading}
           className="hidden"
         />
 
-        {selectedFile ? (
+        {selectedFile && !multiple ? (
           <div className="flex items-center gap-3 w-full max-w-md p-3 bg-white rounded-xl border border-emerald-200 shadow-2xs">
             <div className="w-10 h-10 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
               <FileText className="w-5 h-5" />
             </div>
-            <div className="text-right flex-1 min-w-0">
+            <div className="text-start flex-1 min-w-0">
               <p className="font-semibold text-sm text-slate-800 truncate" title={selectedFile.name}>
                 {selectedFile.name}
               </p>
@@ -135,7 +176,7 @@ export function FileDropzone({
                 type="button"
                 onClick={clearSelection}
                 className="p-1 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 transition"
-                title="إلغاء الاختيار"
+                title={copy.clearSelection}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -148,11 +189,9 @@ export function FileDropzone({
             </div>
             <div className="space-y-1">
               <p className="text-sm font-semibold text-slate-800">
-                {isDragOver ? STORAGE_COPY.ar.dropzoneActive : STORAGE_COPY.ar.dropzoneTitle}
+                {isDragOver ? copy.dropzoneActive : promptTitle}
               </p>
-              <p className="text-xs text-slate-500">
-                {STORAGE_COPY.ar.dropzoneSubtitle}
-              </p>
+              <p className="text-xs text-slate-500">{copy.dropzoneSubtitle}</p>
             </div>
           </>
         )}
@@ -162,15 +201,16 @@ export function FileDropzone({
             <div className="h-1.5 w-full bg-slate-200 rounded-full overflow-hidden">
               <div className="h-full bg-emerald-600 rounded-full animate-pulse w-3/4" />
             </div>
-            <p className="text-[11px] text-emerald-700 font-medium">
-              {STORAGE_COPY.ar.uploadingFile}
-            </p>
+            <p className="text-[11px] text-emerald-700 font-medium">{copy.uploadingFile}</p>
           </div>
         )}
       </div>
 
       {errorMessage && (
-        <div className="flex items-center gap-2 p-3 text-xs bg-red-50 border border-red-200 rounded-xl text-red-700">
+        <div
+          role="alert"
+          className="flex items-center gap-2 p-3 text-xs bg-red-50 border border-red-200 rounded-xl text-red-700"
+        >
           <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
           <span>{errorMessage}</span>
         </div>

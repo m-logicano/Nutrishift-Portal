@@ -54,5 +54,40 @@ describe('parseUploadFormData', () => {
     expect(parsed.status).toBe('pending_review');
     expect(parsed.category).toBe('Lab Test / InBody');
     expect(parsed.fileBuffer.toString('utf8')).toBe('%PDF-1.4');
+    expect(parsed.fileName).toBe('lab.pdf');
+  });
+
+  it('applies optional displayName while preserving the original file extension', async () => {
+    const formData = new FormData();
+    formData.append('file', new File(['%PDF-1.4'], 'IMG_20261203.PDF', { type: 'application/pdf' }));
+    formData.append('patientId', 'PAT-001');
+    formData.append('category', 'Lab Test / InBody');
+    formData.append('displayName', 'تحليل صورة دم كاملة');
+
+    const parsed = await parseUploadFormData(formData);
+
+    expect(parsed.fileName).toBe('تحليل صورة دم كاملة.pdf');
+  });
+
+  it('strips nested path segments from displayName and preserves original extension when displayName already ends with it', async () => {
+    const formData = new FormData();
+    formData.append('file', new File(['%PDF-1.4'], 'raw_scan.png', { type: 'image/png' }));
+    formData.append('patientId', 'PAT-001');
+    formData.append('displayName', '../../folder/InBody Report.PNG');
+
+    const parsed = await parseUploadFormData(formData);
+
+    expect(parsed.fileName).toBe('InBody Report.png');
+  });
+
+  it('falls back to original file.name when displayName is whitespace only', async () => {
+    const formData = new FormData();
+    formData.append('file', new File(['%PDF-1.4'], 'original_plan.pdf', { type: 'application/pdf' }));
+    formData.append('patientId', 'PAT-001');
+    formData.append('displayName', '   ');
+
+    const parsed = await parseUploadFormData(formData);
+
+    expect(parsed.fileName).toBe('original_plan.pdf');
   });
 });
