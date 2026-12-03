@@ -10,7 +10,12 @@ import {
   getCustomerPurchasedItems,
   getPortalCarePackages,
 } from '@/lib/erpnext/services';
-import type { PublicStoreProduct, PurchasedDigitalProduct, PortalCarePackage } from '@/lib/erpnext/types';
+import type {
+  AppointmentDoc,
+  PortalCarePackage,
+  PublicStoreProduct,
+  PurchasedDigitalProduct,
+} from '@/lib/erpnext/types';
 import type { Appointment, Encounter } from '@/modules/appointments/types';
 import {
   UnifiedPortalApp,
@@ -77,7 +82,10 @@ export default async function HomePage() {
           getPatientProfile(patientId),
           getPatientVitalSigns(patientId),
           getPatientFiles(patientId),
-          getPatientAppointments(patientId),
+          getPatientAppointments(patientId).catch((err) => {
+            console.warn('[HomePage] Appointments fetch warning:', err);
+            return [] as AppointmentDoc[];
+          }),
           assessmentDispatchRepository.findByPatientId(patientId).catch((err) => {
             console.warn('[HomePage] Assessment dispatches fetch warning:', err);
             return [] as AppointmentAssessmentDispatch[];

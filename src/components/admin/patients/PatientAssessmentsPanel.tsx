@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState, useSyncExternalStore, useTransition } from 'react';
 import {
+  AlertTriangle,
   Archive,
   ClipboardCheck,
   FilterX,
@@ -10,11 +11,13 @@ import {
   Send,
 } from 'lucide-react';
 import { transitionAssessmentStatusAction } from '@/actions/online-care';
+import { ASSESSMENT_CONFIG } from '@/config/assessments';
 import type { AdminUiLocale } from '@/config/locale';
 import { PATIENT_PROFILE_CONFIG } from '@/config/patient-profile';
 import { assessmentsCopyAr } from '@/copy/assessments.ar';
 import { assessmentsCopyEn } from '@/copy/assessments.en';
 import { getPatientProfileCopy } from '@/copy/patient-profile';
+import type { AppointmentDoc } from '@/lib/erpnext/types';
 import { cn } from '@/lib/utils';
 import type {
   AppointmentAssessmentDispatch,
@@ -35,26 +38,31 @@ import {
 } from '@/components/ui/dialog';
 import {
   calculateAssessmentTrajectories,
+  computeOverallWeightSummary,
   filterAssessmentEntries,
+  paginateAssessmentEntries,
   resolveFormMeta,
+  resolveLastAppointment,
+  resolveRegisteredFilterForms,
   type AssessmentFiltersState,
   type AssessmentViewMode,
   type EnrichedAssessmentEntry,
 } from './assessments/assessment-view-helpers';
+import { AssessmentPaginationBar } from './assessments/AssessmentPaginationBar';
 import { PatientAssessmentsCardsView } from './assessments/PatientAssessmentsCardsView';
 import { PatientAssessmentsJourneyView } from './assessments/PatientAssessmentsJourneyView';
 import { PatientAssessmentsLedgerView } from './assessments/PatientAssessmentsLedgerView';
 import { PatientAssessmentsToolbar } from './assessments/PatientAssessmentsToolbar';
-import { PatientFoodRecallsView } from './recalls/PatientFoodRecallsView';
-
-const STORAGE_VIEW_KEY = 'nutrishift_assessments_view_mode';
 
 const INITIAL_FILTERS: AssessmentFiltersState = {
   searchQuery: '',
-  assessmentType: 'all',
+  selectedFormIds: [],
   status: 'all',
-  dateRange: 'all',
+  datePreset: 'all',
+  dateFrom: '',
+  dateTo: '',
   onlyWithAlerts: false,
+  onlyLastAppointment: false,
 };
 
 export interface PatientAssessmentsPanelProps {
@@ -63,37 +71,39 @@ export interface PatientAssessmentsPanelProps {
   readonly patientPhone?: string | null;
   readonly assessments: readonly PatientAssessmentLedgerEntry[];
   readonly dispatches: readonly AppointmentAssessmentDispatch[];
+  readonly appointments?: readonly AppointmentDoc[];
+  readonly appointmentsError?: string | null;
   readonly formCatalog?: Readonly<Record<string, AssessmentFormDefinition>>;
   readonly locale?: AdminUiLocale;
+  readonly initialTimelineExpanded?: boolean;
 }
 
-/**
- * useSyncExternalStore helpers for view-mode persistence.
- *
- * Using useSyncExternalStore (instead of useState with a lazy initializer that
- * reads localStorage) ensures the server snapshot ('cards') and the client
- * snapshot are reconciled without a hydration mismatch. A mismatch triggers
- * React 19 error-recovery re-mounts that cascade into an infinite re-render
- * loop tearing down SSE streams (Error Case #009).
- */
 function subscribeViewMode(callback: () => void): () => void {
   if (typeof window === 'undefined') return () => {};
   window.addEventListener('storage', callback);
-  return () => window.removeEventListener('storage', callback);
+  window.addEventListener(ASSESSMENT_CONFIG.patientTimeline.viewModeChangeEvent, callback);
+  return () => {
+    window.removeEventListener('storage', callback);
+    window.removeEventListener(ASSESSMENT_CONFIG.patientTimeline.viewModeChangeEvent, callback);
+  };
 }
 
 function getViewModeSnapshot(): AssessmentViewMode {
-  if (typeof window === 'undefined') return 'cards';
+  if (typeof window === 'undefined') return 'timeline';
   try {
-    const saved = localStorage.getItem(STORAGE_VIEW_KEY) as AssessmentViewMode | null;
-    if (saved && (saved === 'cards' || saved === 'ledger' || saved === 'timeline')) return saved;
+    const saved = localStorage.getItem(
+      ASSESSMENT_CONFIG.patientTimeline.viewModeStorageKey
+    ) as AssessmentViewMode | null;
+    if (saved === 'timeline' || saved === 'cards' || saved === 'ledger') {
+      return saved;
+    }
   } catch {
-    // Ignore storage access restrictions (e.g. private browsing in strict mode)
+    // Ignore storage access restrictions
   }
-  return 'cards';
+  return 'timeline';
 }
 
-const getViewModeServerSnapshot = (): AssessmentViewMode => 'cards';
+const getViewModeServerSnapshot = (): AssessmentViewMode => 'timeline';
 
 export function PatientAssessmentsPanel({
   patientId,
@@ -101,26 +111,47 @@ export function PatientAssessmentsPanel({
   patientPhone,
   assessments,
   dispatches,
+  appointments = [],
+  appointmentsError = null,
   formCatalog,
   locale = 'ar',
+  initialTimelineExpanded = false,
 }: PatientAssessmentsPanelProps): React.ReactElement {
-  // useSyncExternalStore guarantees SSR snapshot === 'cards' and client
-  // reads localStorage only after hydration — no mismatch, no re-mount storm.
-  const persistedViewMode = useSyncExternalStore(
+  const activeViewMode = useSyncExternalStore(
     subscribeViewMode,
     getViewModeSnapshot,
     getViewModeServerSnapshot
   );
-  const [activeViewMode, setActiveViewMode] = useState<AssessmentViewMode>(persistedViewMode);
   const [filters, setFilters] = useState<AssessmentFiltersState>(INITIAL_FILTERS);
+  const [page, setPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(
+    ASSESSMENT_CONFIG.patientTimeline.defaultPageSize
+  );
 
-  const handleViewModeChange = (mode: AssessmentViewMode) => {
-    setActiveViewMode(mode);
+  const handleViewModeChange = (mode: AssessmentViewMode): void => {
     try {
-      localStorage.setItem(STORAGE_VIEW_KEY, mode);
+      localStorage.setItem(ASSESSMENT_CONFIG.patientTimeline.viewModeStorageKey, mode);
     } catch {
-      // Ignore storage errors
+      // Ignore storage restrictions
     }
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event(ASSESSMENT_CONFIG.patientTimeline.viewModeChangeEvent));
+    }
+  };
+
+  const handleFiltersChange = (nextFilters: AssessmentFiltersState): void => {
+    setFilters(nextFilters);
+    setPage(1);
+  };
+
+  const handleResetFilters = (): void => {
+    setFilters(INITIAL_FILTERS);
+    setPage(1);
+  };
+
+  const handlePageSizeChange = (nextSize: number): void => {
+    setPageSize(nextSize);
+    setPage(1);
   };
 
   const copy = getPatientProfileCopy(locale).subRoutes.assessments;
@@ -132,13 +163,13 @@ export function PatientAssessmentsPanel({
   const [actionError, setActionError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  const handleArchiveToggle = (entry: EnrichedAssessmentEntry) => {
+  const handleArchiveToggle = (entry: EnrichedAssessmentEntry): void => {
     setActiveEntry(entry);
     setActionType(entry.status === 'Archived' ? 'restore' : 'archive');
     setActionError(null);
   };
 
-  const handleConfirmStatusTransition = () => {
+  const handleConfirmStatusTransition = (): void => {
     if (!activeEntry) return;
     setActionError(null);
     startTransition(async () => {
@@ -166,16 +197,45 @@ export function PatientAssessmentsPanel({
     });
   };
 
-  // Compute longitudinal trajectory metrics
   const enrichedEntries = useMemo(
-    () => calculateAssessmentTrajectories(assessments, locale, formCatalog),
-    [assessments, locale, formCatalog]
+    () => calculateAssessmentTrajectories(assessments, locale, formCatalog, appointments),
+    [assessments, locale, formCatalog, appointments]
   );
 
-  // Filter entries
+  const overallWeightSummary = useMemo(
+    () => computeOverallWeightSummary(enrichedEntries),
+    [enrichedEntries]
+  );
+
+  const formOptions = useMemo(
+    () => resolveRegisteredFilterForms(formCatalog, locale),
+    [formCatalog, locale]
+  );
+
+  const formCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const entry of assessments) {
+      counts[entry.formId] = (counts[entry.formId] ?? 0) + 1;
+    }
+    return counts;
+  }, [assessments]);
+
+  const lastAppointment = useMemo(
+    () => resolveLastAppointment(appointments),
+    [appointments]
+  );
+
   const filteredEntries = useMemo(
-    () => filterAssessmentEntries(enrichedEntries, filters),
-    [enrichedEntries, filters]
+    () =>
+      filterAssessmentEntries(enrichedEntries, filters, {
+        lastAppointmentId: lastAppointment?.id ?? null,
+      }),
+    [enrichedEntries, filters, lastAppointment]
+  );
+
+  const paginated = useMemo(
+    () => paginateAssessmentEntries(filteredEntries, page, pageSize),
+    [filteredEntries, page, pageSize]
   );
 
   return (
@@ -200,6 +260,16 @@ export function PatientAssessmentsPanel({
         </CardHeader>
 
         <CardContent className="p-4 sm:p-5 space-y-4">
+          {appointmentsError && (
+            <div
+              role="alert"
+              className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-xs font-semibold text-amber-900"
+            >
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>{assessCopy.filters.appointmentsLoadErrorBanner}</span>
+            </div>
+          )}
+
           {assessments.length === 0 ? (
             <div className="py-12 px-4 text-center space-y-2 rounded-xl bg-[#F9F8F6] border border-dashed border-slate-200">
               <div className="w-11 h-11 rounded-2xl bg-white border border-slate-200 flex items-center justify-center text-slate-400 mx-auto shadow-2xs">
@@ -212,27 +282,22 @@ export function PatientAssessmentsPanel({
             </div>
           ) : (
             <>
-              {/* Filters & View Switcher Toolbar */}
               <PatientAssessmentsToolbar
                 activeViewMode={activeViewMode}
                 onViewModeChange={handleViewModeChange}
                 filters={filters}
-                onFiltersChange={setFilters}
-                onResetFilters={() => setFilters(INITIAL_FILTERS)}
+                onFiltersChange={handleFiltersChange}
+                onResetFilters={handleResetFilters}
+                formOptions={formOptions}
+                formCounts={formCounts}
+                lastAppointment={lastAppointment}
+                appointmentsError={appointmentsError}
                 totalCount={assessments.length}
                 filteredCount={filteredEntries.length}
                 locale={locale}
               />
 
-              {/* View Renderers */}
-              {filters.assessmentType === 'food_recall' ? (
-                <PatientFoodRecallsView
-                  recalls={assessments.filter((a) => a.assessmentType === 'food_recall')}
-                  patientId={patientId}
-                  patientName={patientName || patientId}
-                  locale={locale}
-                />
-              ) : filteredEntries.length === 0 ? (
+              {filteredEntries.length === 0 ? (
                 <div className="py-10 px-4 text-center space-y-2 rounded-xl bg-slate-50 border border-dashed border-slate-200">
                   <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-400 mx-auto shadow-2xs">
                     <FilterX className="w-4 h-4" />
@@ -247,29 +312,54 @@ export function PatientAssessmentsPanel({
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => setFilters(INITIAL_FILTERS)}
+                    onClick={handleResetFilters}
                     className="text-xs font-bold mt-1"
                   >
                     {assessCopy.filters.resetFilters}
                   </Button>
                 </div>
-              ) : activeViewMode === 'cards' ? (
-                <PatientAssessmentsCardsView
-                  assessments={filteredEntries}
-                  formCatalog={formCatalog}
-                  locale={locale}
-                  onArchiveToggle={handleArchiveToggle}
-                  isPending={isPending}
-                />
-              ) : activeViewMode === 'ledger' ? (
-                <PatientAssessmentsLedgerView
-                  assessments={filteredEntries}
-                  locale={locale}
-                  onArchiveToggle={handleArchiveToggle}
-                  isPending={isPending}
-                />
               ) : (
-                <PatientAssessmentsJourneyView assessments={filteredEntries} locale={locale} />
+                <>
+                  {activeViewMode === 'timeline' ? (
+                    <PatientAssessmentsJourneyView
+                      assessments={paginated.pageItems}
+                      overallWeightSummary={overallWeightSummary}
+                      formCatalog={formCatalog}
+                      locale={locale}
+                      onArchiveToggle={handleArchiveToggle}
+                      isPending={isPending}
+                      initialExpandedAll={initialTimelineExpanded}
+                    />
+                  ) : activeViewMode === 'cards' ? (
+                    <PatientAssessmentsCardsView
+                      assessments={paginated.pageItems}
+                      formCatalog={formCatalog}
+                      locale={locale}
+                      onArchiveToggle={handleArchiveToggle}
+                      initialExpandedAll={initialTimelineExpanded}
+                      isPending={isPending}
+                    />
+                  ) : (
+                    <PatientAssessmentsLedgerView
+                      assessments={paginated.pageItems}
+                      locale={locale}
+                      onArchiveToggle={handleArchiveToggle}
+                      isPending={isPending}
+                    />
+                  )}
+
+                  <AssessmentPaginationBar
+                    currentPage={paginated.currentPage}
+                    totalPages={paginated.totalPages}
+                    pageSize={paginated.pageSize}
+                    totalItems={paginated.totalItems}
+                    startIndex={paginated.startIndex}
+                    endIndex={paginated.endIndex}
+                    onPageChange={setPage}
+                    onPageSizeChange={handlePageSizeChange}
+                    locale={locale}
+                  />
+                </>
               )}
             </>
           )}
@@ -311,9 +401,7 @@ export function PatientAssessmentsPanel({
                   >
                     <div className="space-y-1.5 text-xs">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h4 className="text-xs font-bold text-slate-900">
-                          {formMeta.title}
-                        </h4>
+                        <h4 className="text-xs font-bold text-slate-900">{formMeta.title}</h4>
                         <Badge
                           variant="outline"
                           className={cn(
@@ -380,9 +468,7 @@ export function PatientAssessmentsPanel({
                 <RotateCcw className="w-5 h-5 text-emerald-600" />
               )}
               <span>
-                {actionType === 'archive'
-                  ? copy.archiveConfirmTitle
-                  : copy.restoreConfirmTitle}
+                {actionType === 'archive' ? copy.archiveConfirmTitle : copy.restoreConfirmTitle}
               </span>
             </DialogTitle>
             <DialogDescription className="text-xs text-slate-500 mt-2 leading-relaxed">

@@ -1,6 +1,39 @@
 import React from 'react';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
+
+vi.mock('@/components/ui/dropdown-menu', () => ({
+  DropdownMenu: ({ children, dir }: { children: React.ReactNode; dir?: string }) => (
+    <div data-testid="dropdown-root" dir={dir}>
+      {children}
+    </div>
+  ),
+  DropdownMenuTrigger: ({ children }: { children: React.ReactNode; asChild?: boolean }) => children,
+  DropdownMenuContent: ({
+    children,
+    className,
+  }: {
+    children: React.ReactNode;
+    className?: string;
+  }) => (
+    <div role="menu" data-testid="assessment-more-actions-menu" className={className}>
+      {children}
+    </div>
+  ),
+  DropdownMenuItem: ({
+    children,
+    className,
+  }: {
+    children: React.ReactNode;
+    className?: string;
+    asChild?: boolean;
+  }) => (
+    <div role="menuitem" className={className}>
+      {children}
+    </div>
+  ),
+}));
+
 import { PatientAssessmentsPanel } from '../PatientAssessmentsPanel';
 
 describe('PatientAssessmentsPanel', () => {
@@ -109,6 +142,36 @@ describe('PatientAssessmentsPanel', () => {
       },
     ];
 
+    const mockAppointments = [
+      {
+        name: 'HLC-APP-2026-00063',
+        patient: 'PAT-2026-00008',
+        appointment_date: '2026-11-17',
+        appointment_time: '18:00:00',
+        appointment_type: 'كشف عيادة',
+        practitioner_name: 'د. نوران',
+        status: 'Closed',
+      },
+    ];
+
+    const defaultCollapsedHtml = renderToString(
+      <PatientAssessmentsPanel
+        patientId="PAT-2026-00008"
+        patientName="cre vira"
+        patientPhone={null}
+        assessments={[mockAssessment]}
+        dispatches={mockDispatches}
+        appointments={mockAppointments}
+        locale="ar"
+      />
+    );
+
+    expect(defaultCollapsedHtml).toContain('توسيع الكل');
+    expect(defaultCollapsedHtml).toContain('طي الكل');
+    expect(defaultCollapsedHtml).toContain('aria-expanded="false"');
+    expect(defaultCollapsedHtml).toContain('border-dashed');
+    expect(defaultCollapsedHtml).not.toContain('التحديات والسلبيات');
+
     const html = renderToString(
       <PatientAssessmentsPanel
         patientId="PAT-2026-00008"
@@ -116,19 +179,93 @@ describe('PatientAssessmentsPanel', () => {
         patientPhone={null}
         assessments={[mockAssessment]}
         dispatches={mockDispatches}
+        appointments={mockAppointments}
         locale="ar"
+        initialTimelineExpanded
       />
     );
 
     expect(html).toContain('سجل التقييمات الإكلينيكية للمريض');
     expect(html).toContain('سجل إرسال روابط التقييم قبل الجلسات');
     expect(html).toContain('HLC-APP-2026-00063');
+    expect(html).toContain('17/11/2026');
+    expect(html).toContain('كشف عيادة');
+    expect(html).toContain('د. نوران');
     expect(html).toContain('تقييم حالة التغذية الأساسي');
     expect(html).toContain('استمارة خارجية');
     expect(html).toContain('بطاقات المؤشرات الحيوية');
     expect(html).toContain('جدول البيانات الطبي (EMR)');
     expect(html).toContain('مسار الرحلة والتحول');
-    expect(html).toContain('115');
+    expect(html).toContain('التحديات والسلبيات');
+    expect(html).toContain('الإجراءات المقترحة');
+    expect(html).not.toContain('الوزن الحالي');
+    expect(html).not.toContain('الطول المسجل');
+    expect(html).toContain('6 / صفحة');
+    expect(html).toContain('المرتبطة بآخر موعد');
+    // Default timeline mode should be selected (bg-[#1C3B2B] on timeline button)
+    expect(html).toMatch(/bg-\[#1C3B2B\][^"]*[^>]*>.*?مسار الرحلة والتحول/);
+  });
+
+  it('paginates to 6 items per page by default and surfaces appointmentsError loudly', () => {
+    const manyAssessments = Array.from({ length: 8 }, (_, idx) => ({
+      id: `entry-page-${idx + 1}`,
+      externalSubmissionId: `sub-${idx + 1}`,
+      formId: 'evu5SnvQzaus',
+      appointmentId: 'HLC-APP-2026-00063',
+      dispatchId: null,
+      patientId: 'PAT-2026-00009',
+      patientNameSubmitted: 'Patient Nine',
+      patientPhoneSubmitted: null,
+      patientEmailSubmitted: null,
+      status: 'Submitted' as const,
+      modality: 'online-care' as const,
+      assessmentType: 'intake' as const,
+      identityTier: 'RESOLVED_EXACT_CODE',
+      conflictReason: null,
+      warnings: [],
+      vitals: { weightKg: 80, heightCm: 170, bmi: 27.7, age: null, gender: null },
+      clinicalFlags: {
+        hasChronicDiseases: false,
+        hasMedications: false,
+        hasAllergies: false,
+        isPregnantOrLactating: false,
+      },
+      sections: {},
+      rawUnmappedQuestions: [],
+      syncStatus: {
+        mariadb: { status: 'synced' as const },
+        erpnext_assessment: { status: 'pending' as const },
+        erpnext_vitals: { status: 'pending' as const },
+      },
+      erpnextAssessmentName: null,
+      erpnextVitalsName: null,
+      staffNotes: `unique-note-${idx + 1}`,
+      reviewedBy: null,
+      reviewedAt: null,
+      version: 1,
+      submittedAt: `2026-11-${String(20 - idx).padStart(2, '0')} 10:00:00`,
+      createdAt: `2026-11-${String(20 - idx).padStart(2, '0')} 10:00:00`,
+      updatedAt: `2026-11-${String(20 - idx).padStart(2, '0')} 10:00:00`,
+    }));
+
+    const html = renderToString(
+      <PatientAssessmentsPanel
+        patientId="PAT-2026-00009"
+        assessments={manyAssessments}
+        dispatches={[]}
+        appointments={[]}
+        appointmentsError="ERPNext timeout"
+        locale="ar"
+        initialTimelineExpanded
+      />
+    );
+
+    expect(html).toContain('عرض 1–6 من إجمالي 8');
+    expect(html).toContain('صفحة 1 من 2');
+    expect(html).toContain('unique-note-1');
+    expect(html).toContain('unique-note-6');
+    expect(html).not.toContain('unique-note-7');
+    expect(html).toContain('تعذر تحميل بيانات المواعيد المرتبطة حالياً');
   });
 
   it('renders localized empty state when patient has no assessments', () => {
@@ -192,6 +329,7 @@ describe('PatientAssessmentsPanel', () => {
         assessments={[activeAssessment, archivedAssessment]}
         dispatches={[]}
         locale="ar"
+        initialTimelineExpanded
       />
     );
 
@@ -204,6 +342,7 @@ describe('PatientAssessmentsPanel', () => {
         assessments={[activeAssessment, archivedAssessment]}
         dispatches={[]}
         locale="en"
+        initialTimelineExpanded
       />
     );
 

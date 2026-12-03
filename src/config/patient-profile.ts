@@ -64,6 +64,7 @@ export const PATIENT_PROFILE_CONFIG = {
     },
   } as const,
   auditLogLimit: 30,
+  appointmentsFetchLimit: 200,
   minTelDigits: 6,
   missingTimeSortSentinel: '23:59:59' as const,
   defaultBadgeStyle: 'bg-slate-100 text-slate-700 border-slate-200' as const,

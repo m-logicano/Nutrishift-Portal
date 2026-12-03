@@ -17,6 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { AssessmentAppointmentBadge } from './AssessmentAppointmentBadge';
 import type { EnrichedAssessmentEntry } from './assessment-view-helpers';
 
 export interface AssessmentPeekDialogProps {
@@ -80,6 +81,13 @@ export function AssessmentPeekDialog({
         </DialogHeader>
 
         <div className="space-y-4 py-2 text-xs">
+          <AssessmentAppointmentBadge
+            appointmentId={assessment.appointmentId}
+            linkedAppointment={assessment.linkedAppointment}
+            locale={locale}
+            variant="compact"
+          />
+
           {/* Vitals Summary Card */}
           <div className="rounded-xl bg-slate-50/80 p-3.5 border border-slate-200/80 space-y-2">
             <span className="font-bold text-slate-700 block">{peekCopy.vitalsSummary}</span>

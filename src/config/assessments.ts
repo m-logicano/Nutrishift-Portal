@@ -29,6 +29,20 @@ export const ANALYSIS_STRUCTURE_BUCKETS = [
   'suggestedActions',
 ] as const;
 
+export const ASSESSMENT_DATE_PRESETS = [
+  'all',
+  'today',
+  'yesterday',
+  'last_7_days',
+  'last_30_days',
+  'last_90_days',
+  'this_month',
+  'this_year',
+  'custom',
+] as const;
+
+export type AssessmentDatePreset = (typeof ASSESSMENT_DATE_PRESETS)[number];
+
 export type AssessmentType = (typeof ASSESSMENT_TYPES)[number];
 
 export const PREFILL_SOURCE_KEYS = [
@@ -100,6 +114,14 @@ export const ASSESSMENT_CONFIG = {
     maxStaffNotesLength: 4000,
     defaultQueueLimit: 100,
   },
+  patientTimeline: {
+    defaultPageSize: 6,
+    pageSizeOptions: [6, 12, 24, 50] as const,
+    viewModeStorageKey: 'nutrishift_assessments_view_mode_v2',
+    viewModeChangeEvent: 'nutrishift:assessments:view-mode-changed',
+    datePresets: ASSESSMENT_DATE_PRESETS,
+    dayHeaderTones: ['emerald', 'amber', 'teal', 'rose'] as const,
+  },
   aiWebhook: {
     secretHeader: 'x-webhook-secret',
     signatureHeader: 'x-n8n-signature',
@@ -109,6 +131,14 @@ export const ASSESSMENT_CONFIG = {
     intakeWebhookPath: 'nutrishift-primary-intake-ai-analysis',
     foodRecallWebhookPath: 'nutrishift-72h-food-recall-analysis',
     symptomsWebhookPath: 'nutrishift-3-symptoms-ai-analysis',
+    defaultOutputStructure: ANALYSIS_STRUCTURE_BUCKETS,
+    defaultPanels: {
+      showOverallTriage: true,
+      showPriorityActions: true,
+      showClinicalDataQuality: true,
+      showCalculatedMetrics: true,
+      showSectionSummary: false,
+    },
   },
   sectionTones: {
     palette: PATIENT_PROFILE_CONFIG.dossierHeaderTones,

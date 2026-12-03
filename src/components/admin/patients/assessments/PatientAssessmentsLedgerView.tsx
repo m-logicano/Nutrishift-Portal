@@ -8,6 +8,7 @@ import type { AdminUiLocale } from '@/config/locale';
 import { assessmentsCopyAr } from '@/copy/assessments.ar';
 import { assessmentsCopyEn } from '@/copy/assessments.en';
 import { getPatientProfileCopy } from '@/copy/patient-profile';
+import { formatDateDDMMYYYY } from '@/lib/formatters/date';
 import { AssessmentPeekDialog } from './AssessmentPeekDialog';
 import type { EnrichedAssessmentEntry } from './assessment-view-helpers';
 
@@ -88,10 +89,31 @@ export function PatientAssessmentsLedgerView({
                     </td>
 
                     {/* Date & Appointment */}
-                    <td className="py-3.5 px-3 font-mono text-[11px]">
-                      <span className="text-slate-800 font-semibold block">{entry.submittedAt}</span>
-                      {entry.appointmentId && (
-                        <span className="text-slate-500 text-[10px]">#{entry.appointmentId}</span>
+                    <td className="py-3.5 px-3 text-[11px]">
+                      <span className="text-slate-800 font-mono font-semibold block">
+                        {entry.submittedAt}
+                      </span>
+                      {entry.linkedAppointment ? (
+                        <div className="mt-1 space-y-0.5 text-[10px] text-slate-600">
+                          <span className="font-mono font-bold text-[#1C3B2B] block">
+                            #{entry.linkedAppointment.id}
+                            {entry.linkedAppointment.date
+                              ? ` • ${formatDateDDMMYYYY(entry.linkedAppointment.date)}`
+                              : ''}
+                          </span>
+                          <span className="block truncate max-w-[170px]">
+                            {entry.linkedAppointment.appointmentType || copy.appointment.defaultType}
+                            {entry.linkedAppointment.practitionerName
+                              ? ` • ${entry.linkedAppointment.practitionerName}`
+                              : ''}
+                          </span>
+                        </div>
+                      ) : (
+                        entry.appointmentId && (
+                          <span className="text-slate-500 font-mono text-[10px]">
+                            #{entry.appointmentId}
+                          </span>
+                        )
                       )}
                     </td>
 
