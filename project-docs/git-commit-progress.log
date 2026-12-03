@@ -2487,3 +2487,189 @@ M .mcp.json
 e490b00 feat(assessments): unify schema-driven AI analysis config, defect validation, and workflow parity (feature 095)
 0bd926f chore(git): ignore local MCP configuration files
 [2026-11-28 20:21:53] [SUCCESS] Completed Execution successfully.
+
+============================================================
+NutriShift Portal - Automated Feature Commit Run
+Started At: 2026-12-03 11:53:58 | Mode: DRY-RUN
+Manifest: scratch/commits_manifest_batch7.json | Commits: 6
+============================================================
+[2026-12-03 11:53:58] [INFO] Verified manifest safety: 148 files queued, 2 excluded.
+[2026-12-03 11:53:58] [INFO] Excluded [M]: .mcp.json (Local MCP server configuration (gitignored, excluded from git history))
+[2026-12-03 11:53:58] [INFO] Excluded [M]: .vscode/mcp.json (Local VS Code MCP server configuration (gitignored, excluded from git history))
+[2026-12-03 11:53:58] [INFO] ------------------------------------------------------------
+[2026-12-03 11:53:58] [INFO] Step [01/06] Commit 01: chore(env): align .env.example with active auth, clinic timezone, storage, and AI variables (1 files)
+[2026-12-03 11:53:58] [INFO] [DRY-RUN] Verified 1 files; message has 6 lines.
+[2026-12-03 11:53:58] [INFO] ------------------------------------------------------------
+[2026-12-03 11:53:58] [INFO] Step [02/06] Commit 02: feat(booking): add clinic-configurable per-channel booking lead times (feature 097) (18 files)
+[2026-12-03 11:53:58] [INFO] [DRY-RUN] Verified 18 files; message has 23 lines.
+[2026-12-03 11:53:58] [INFO] ------------------------------------------------------------
+[2026-12-03 11:53:58] [INFO] Step [03/06] Commit 03: feat(integrations): implement dynamic patient account linking and outbound sync to MdiDiet (feature 098) (37 files)
+[2026-12-03 11:53:58] [INFO] [DRY-RUN] Verified 37 files; message has 42 lines.
+[2026-12-03 11:53:58] [INFO] ------------------------------------------------------------
+[2026-12-03 11:53:58] [INFO] Step [04/06] Commit 04: feat(assessments): add Clinical AI Analysis v2 triage summary, DB-driven output structure, and field reference chips (27 files)
+[2026-12-03 11:53:58] [INFO] [DRY-RUN] Verified 27 files; message has 32 lines.
+[2026-12-03 11:53:58] [INFO] ------------------------------------------------------------
+[2026-12-03 11:53:58] [INFO] Step [05/06] Commit 05: feat(patient-assessments): upgrade patient assessments to paginated vertical timeline with appointment links and filters (25 files)
+[2026-12-03 11:53:58] [INFO] [DRY-RUN] Verified 25 files; message has 30 lines.
+[2026-12-03 11:53:58] [INFO] ------------------------------------------------------------
+[2026-12-03 11:53:58] [INFO] Step [06/06] Commit 06: feat(documents): implement patient profile documents upload, inline categorization, search, and preview (feature 099) (40 files)
+[2026-12-03 11:53:58] [INFO] [DRY-RUN] Verified 40 files; message has 45 lines.
+[2026-12-03 11:53:58] [INFO] ============================================================
+[2026-12-03 11:53:58] [INFO] Remaining git status entries:
+M .env.example
+ M .mcp.json
+ M .vscode/mcp.json
+ M next.config.ts
+ M specs/090-inbody-collective-import/tasks.md
+ M src/actions/admin.ts
+ M src/actions/appointments.ts
+ M src/actions/public-booking.ts
+ M src/actions/storage.ts
+ M src/app/admin/online-care/assessments/[id]/page.tsx
+ M src/app/api/webhooks/assessments/ai-analysis/__tests__/route.test.ts
+ M src/app/api/webhooks/assessments/ai-analysis/route.ts
+ M src/app/api/webhooks/erpnext/route.ts
+ M src/app/page.tsx
+ M src/components/admin/ApproveDocumentBtn.tsx
+ M src/components/admin/DocumentPreviewDialog.tsx
+ M src/components/admin/assessments/AssessmentReviewActionsBar.tsx
+ M src/components/admin/assessments/CollectiveSectionAnalysisPanel.tsx
+ M src/components/admin/assessments/dynamic/DynamicFormFieldItem.tsx
+ M src/components/admin/assessments/dynamic/DynamicFormSchemaRenderer.tsx
+ M src/components/admin/assessments/dynamic/DynamicFormSectionCard.tsx
+ M src/components/admin/assessments/dynamic/SectionAnalysisColumn.tsx
+ M src/components/admin/assessments/dynamic/index.ts
+ M src/components/admin/patients/PatientAssessmentsPanel.tsx
+ M src/components/admin/patients/PatientDocumentsGrid.tsx
+ M src/components/admin/patients/PatientProfileHeaderActions.tsx
+ M src/components/admin/patients/__tests__/PatientAssessmentsPanel.test.tsx
+ M src/components/admin/patients/assessments/AssessmentPeekDialog.tsx
+ M src/components/admin/patients/assessments/PatientAssessmentsCardsView.tsx
+ M src/components/admin/patients/assessments/PatientAssessmentsJourneyView.tsx
+ M src/components/admin/patients/assessments/PatientAssessmentsLedgerView.tsx
+ M src/components/admin/patients/assessments/PatientAssessmentsToolbar.tsx
+ M src/components/admin/patients/assessments/__tests__/PatientAssessmentsToolbar.test.tsx
+ M src/components/admin/patients/assessments/__tests__/PatientAssessmentsViews.test.tsx
+ M src/components/admin/patients/assessments/__tests__/assessment-view-helpers.test.ts
+ M src/components/admin/patients/assessments/assessment-view-helpers.ts
+ M src/components/admin/settings/BookingPoliciesForm.tsx
+ M src/components/storage/FileDropzone.tsx
+ M src/config/appointments.ts
+ M src/config/assessments.ts
+ M src/config/env.ts
+ M src/config/forms/evu5SnvQzaus.config.ts
+ M src/config/forms/seed-catalog.ts
+ M src/config/patient-profile.ts
+ M src/config/storage.ts
+ M src/copy/assessments.ar.ts
+ M src/copy/assessments.en.ts
+ M src/copy/index.ts
+ M src/copy/patient-profile.ar.ts
+ M src/copy/patient-profile.en.ts
+ M src/copy/settings.ts
+ M src/copy/storage.ts
+ M src/lib/erpnext/services.ts
+ M src/lib/erpnext/types.ts
+ M src/lib/outbox/outbox-poller.service.ts
+ M src/lib/queue/client.ts
+ M src/lib/queue/workers.ts
+ M src/modules/admin/clinic-settings.types.ts
+ M src/modules/appointments/application/get-available-slots.action.ts
+ M src/modules/assessments/application/resolve-conflict.action.ts
+ M src/modules/assessments/application/validate-section-ai.service.ts
+ M src/modules/assessments/domain/__tests__/analysis-config.schema.test.ts
+ M src/modules/assessments/domain/assessment.types.ts
+ M src/modules/assessments/domain/vitals-extractor.ts
+ M src/modules/assessments/infrastructure/adapters/__tests__/fillout.adapter.test.ts
+ M src/modules/patients/application/__tests__/portal-profile.service.test.ts
+ M src/modules/patients/application/apply-as-patient.action.ts
+ M src/modules/patients/application/portal-profile.service.ts
+ M src/modules/patients/application/register-patient-profile.action.ts
+ M src/modules/patients/infrastructure/erpnext-patient.gateway.ts
+ M src/modules/storage/application/__tests__/parse-upload-form.test.ts
+ M src/modules/storage/application/document-status.service.ts
+ M src/modules/storage/application/file-access-policy.ts
+ M src/modules/storage/application/parse-upload-form.ts
+ M src/server/db/schema.ts
+ M src/server/db/seed-platform-defaults.ts
+ M src/views/admin/care/AssessmentDetailView.tsx
+ M src/views/admin/care/__tests__/AssessmentDetailView.test.tsx
+ M src/views/admin/patients/PatientProfileWorkspace.tsx
+ M test/admin-settings-reorg.test.ts
+ M test/modules/appointments/appointment-duration-persistence.test.ts
+?? docs/clinical-ai-prompts.md
+?? docs/superpowers/plans/2026-12-02-patient-assessments-timeline-filters.md
+?? docs/superpowers/specs/2026-12-02-patient-assessments-timeline-filters-design.md
+?? scripts/backfill-mdidiet-patients.ts
+?? scripts/fixtures/
+?? scripts/test-fill-appointment-forms.ts
+?? specs/097-clinic-booking-lead-time/
+?? specs/098-mdidiet-patient-account-linking/
+?? specs/099-patient-documents-view/
+?? src/actions/__tests__/storage.test.ts
+?? src/components/admin/assessments/ClinicalTriageSummaryCard.tsx
+?? src/components/admin/assessments/dynamic/FieldReferenceChip.tsx
+?? src/components/admin/patients/PatientDocumentUploadDialog.tsx
+?? src/components/admin/patients/__tests__/PatientDocumentUploadDialog.test.tsx
+?? src/components/admin/patients/__tests__/PatientDocumentsGrid.test.tsx
+?? src/components/admin/patients/assessments/AssessmentAnswersAccordion.tsx
+?? src/components/admin/patients/assessments/AssessmentAppointmentBadge.tsx
+?? src/components/admin/patients/assessments/AssessmentCollectiveColumns.tsx
+?? src/components/admin/patients/assessments/AssessmentEntryCard.tsx
+?? src/components/admin/patients/assessments/AssessmentPaginationBar.tsx
+?? src/components/admin/patients/assessments/__tests__/AssessmentWidgets.test.tsx
+?? src/components/admin/patients/documents/
+?? src/config/integrations.ts
+?? src/copy/integrations.ar.ts
+?? src/copy/integrations.en.ts
+?? src/lib/erpnext/__tests__/patient-appointments.test.ts
+?? src/modules/appointments/application/__tests__/get-available-slots-lead-time.test.ts
+?? src/modules/assessments/application/resolve-analysis-config.ts
+?? src/modules/integrations/
+?? src/modules/storage/application/__tests__/document-category.service.test.ts
+?? src/modules/storage/application/__tests__/document-status.service.test.ts
+?? src/modules/storage/application/document-category.service.ts
+?? src/server/db/migrations/051-enrich-assessment-analysis-configs.sql
+?? src/server/db/migrations/052-add-evu5SnvQzaus-sweets-allergy-fields.sql
+?? src/server/db/migrations/053-create-external-account-links.sql
+[2026-12-03 11:53:58] [SUCCESS] Completed Dry Run successfully.
+
+============================================================
+NutriShift Portal - Automated Feature Commit Run
+Started At: 2026-12-03 11:58:19 | Mode: EXECUTE
+Manifest: scratch/commits_manifest_batch7.json | Commits: 6
+============================================================
+[2026-12-03 11:58:19] [INFO] Verified manifest safety: 148 files queued, 2 excluded.
+[2026-12-03 11:58:19] [INFO] Excluded [M]: .mcp.json (Local MCP server configuration (gitignored, excluded from git history))
+[2026-12-03 11:58:19] [INFO] Excluded [M]: .vscode/mcp.json (Local VS Code MCP server configuration (gitignored, excluded from git history))
+[2026-12-03 11:58:19] [INFO] ------------------------------------------------------------
+[2026-12-03 11:58:19] [INFO] Step [01/06] Commit 01: chore(env): align .env.example with active auth, clinic timezone, storage, and AI variables (1 files)
+[2026-12-03 11:58:20] [SUCCESS] Committed 231e11a: chore(env): align .env.example with active auth, clinic timezone, storage, and AI variables
+[2026-12-03 11:58:20] [INFO] ------------------------------------------------------------
+[2026-12-03 11:58:20] [INFO] Step [02/06] Commit 02: feat(booking): add clinic-configurable per-channel booking lead times (feature 097) (18 files)
+[2026-12-03 11:58:22] [SUCCESS] Committed 63c8c5a: feat(booking): add clinic-configurable per-channel booking lead times (feature 097)
+[2026-12-03 11:58:22] [INFO] ------------------------------------------------------------
+[2026-12-03 11:58:22] [INFO] Step [03/06] Commit 03: feat(integrations): implement dynamic patient account linking and outbound sync to MdiDiet (feature 098) (37 files)
+[2026-12-03 11:58:24] [SUCCESS] Committed fcc82c0: feat(integrations): implement dynamic patient account linking and outbound sync to MdiDiet (feature 098)
+[2026-12-03 11:58:24] [INFO] ------------------------------------------------------------
+[2026-12-03 11:58:24] [INFO] Step [04/06] Commit 04: feat(assessments): add Clinical AI Analysis v2 triage summary, DB-driven output structure, and field reference chips (27 files)
+[2026-12-03 11:58:26] [SUCCESS] Committed df286e8: feat(assessments): add Clinical AI Analysis v2 triage summary, DB-driven output structure, and field reference chips
+[2026-12-03 11:58:26] [INFO] ------------------------------------------------------------
+[2026-12-03 11:58:26] [INFO] Step [05/06] Commit 05: feat(patient-assessments): upgrade patient assessments to paginated vertical timeline with appointment links and filters (25 files)
+[2026-12-03 11:58:27] [SUCCESS] Committed 3ebde96: feat(patient-assessments): upgrade patient assessments to paginated vertical timeline with appointment links and filters
+[2026-12-03 11:58:27] [INFO] ------------------------------------------------------------
+[2026-12-03 11:58:27] [INFO] Step [06/06] Commit 06: feat(documents): implement patient profile documents upload, inline categorization, search, and preview (feature 099) (40 files)
+[2026-12-03 11:58:29] [SUCCESS] Committed 82365a9: feat(documents): implement patient profile documents upload, inline categorization, search, and preview (feature 099)
+[2026-12-03 11:58:29] [INFO] ============================================================
+[2026-12-03 11:58:29] [INFO] Remaining git status entries:
+M .mcp.json
+ M .vscode/mcp.json
+ M project-docs/git-commit-progress.log
+[2026-12-03 11:58:30] [INFO] Committed history:
+82365a9 feat(documents): implement patient profile documents upload, inline categorization, search, and preview (feature 099)
+3ebde96 feat(patient-assessments): upgrade patient assessments to paginated vertical timeline with appointment links and filters
+df286e8 feat(assessments): add Clinical AI Analysis v2 triage summary, DB-driven output structure, and field reference chips
+fcc82c0 feat(integrations): implement dynamic patient account linking and outbound sync to MdiDiet (feature 098)
+63c8c5a feat(booking): add clinic-configurable per-channel booking lead times (feature 097)
+231e11a chore(env): align .env.example with active auth, clinic timezone, storage, and AI variables
+[2026-12-03 11:58:30] [SUCCESS] Completed Execution successfully.
