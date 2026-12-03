@@ -199,6 +199,7 @@ export default async function AssessmentDetailPage(props: PageProps): Promise<Re
       locale={locale}
       assessmentType={ledgerEntry?.assessmentType ?? 'intake'}
       recallScope={ledgerEntry?.recallScope ?? null}
+      analysisConfig={formDef?.formSchema?.analysisConfig ?? null}
       schemaSections={schemaSections}
       allSectionsData={allSectionsData}
       missingSchemaFormId={missingSchemaFormId}

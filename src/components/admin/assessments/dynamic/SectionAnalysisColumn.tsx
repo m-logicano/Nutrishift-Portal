@@ -6,7 +6,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   ClipboardCheck,
-  ExternalLink,
   Loader2,
   Pencil,
   Save,
@@ -20,32 +19,80 @@ import type { AdminUiLocale } from '@/config/locale';
 import { assessmentsCopyAr } from '@/copy/assessments.ar';
 import { assessmentsCopyEn } from '@/copy/assessments.en';
 import { saveAssessmentSectionDoctorNoteAction } from '@/actions/online-care';
+import {
+  resolveAnalysisUiConfig,
+  type AnalysisOutputBucket,
+} from '@/modules/assessments/application/resolve-analysis-config';
 import type {
   AiClinicalPoint,
-  AssessmentAiMeta,
   DoctorSectionNoteEntry,
+  FormAnalysisConfig,
 } from '@/modules/assessments/domain/assessment.types';
 import { Badge } from '@/components/ui/badge';
-import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
+import type { DynamicFormDensity } from './DynamicFormFieldItem';
+import { FieldReferenceChip, type FieldRefInfo } from './FieldReferenceChip';
 import type { ResolvedSectionAiViewModel } from './resolve-section-ai-analysis';
 
-export interface FieldRefInfo {
-  readonly number: number;
-  readonly label: string;
-  readonly valueDisplay: string;
-}
+export type { FieldRefInfo };
 
 export interface SectionAnalysisColumnProps {
   readonly sectionId: string;
+  readonly analysisConfig?: FormAnalysisConfig | null;
   readonly assessmentId?: string;
   readonly version?: number;
   readonly canEditDoctorNotes?: boolean;
   readonly aiAnalysis: ResolvedSectionAiViewModel;
   readonly initialDoctorNote: DoctorSectionNoteEntry | null;
-  readonly aiMeta?: AssessmentAiMeta | null;
   readonly fieldRefMap?: Readonly<Record<string, FieldRefInfo>>;
   readonly locale?: AdminUiLocale;
+  readonly density?: DynamicFormDensity;
 }
+
+const ANALYSIS_DENSITY_STYLES: Readonly<
+  Record<
+    DynamicFormDensity,
+    {
+      readonly headerPad: string;
+      readonly headingText: string;
+      readonly bodyPad: string;
+      readonly summaryText: string;
+      readonly pointItemText: string;
+      readonly pointDot: string;
+      readonly rulePad: string;
+      readonly ruleTitle: string;
+      readonly ruleDesc: string;
+      readonly doctorNoteText: string;
+      readonly doctorEmptyPad: string;
+    }
+  >
+> = {
+  default: {
+    headerPad: 'px-4 py-2.5',
+    headingText: 'text-[11px]',
+    bodyPad: 'p-4 space-y-3',
+    summaryText: 'text-[13px] leading-relaxed p-3',
+    pointItemText: 'text-[13px] leading-relaxed',
+    pointDot: 'mt-2 w-1.5 h-1.5',
+    rulePad: 'p-2.5 space-y-1',
+    ruleTitle: 'text-[13px]',
+    ruleDesc: 'text-xs',
+    doctorNoteText: 'text-[13px] md:text-[15px]',
+    doctorEmptyPad: 'px-3 py-3 text-[13px]',
+  },
+  compact: {
+    headerPad: 'px-3 py-2',
+    headingText: 'text-[10px]',
+    bodyPad: 'p-2.5 space-y-2',
+    summaryText: 'text-xs leading-relaxed p-2',
+    pointItemText: 'text-xs leading-snug',
+    pointDot: 'mt-1.5 w-1 h-1',
+    rulePad: 'p-2 space-y-0.5',
+    ruleTitle: 'text-xs',
+    ruleDesc: 'text-[11px]',
+    doctorNoteText: 'text-xs',
+    doctorEmptyPad: 'px-2.5 py-2 text-xs',
+  },
+};
 
 const SEVERITY_BADGE_CLASSES: Readonly<Record<string, string>> = {
   critical: 'bg-rose-100 text-rose-800 border-rose-200',
@@ -57,40 +104,6 @@ const SEVERITY_BADGE_CLASSES: Readonly<Record<string, string>> = {
   low: 'bg-emerald-50 text-emerald-800 border-emerald-200',
 };
 
-function FieldReferenceChip({
-  refInfo,
-  valueLabel,
-}: {
-  readonly refInfo: FieldRefInfo;
-  readonly valueLabel: string;
-}): React.ReactElement {
-  return (
-    <HoverCard openDelay={120} closeDelay={80}>
-      <HoverCardTrigger asChild>
-        <button
-          type="button"
-          aria-label={`${refInfo.number}: ${refInfo.label}`}
-          className="inline-flex items-center justify-center min-w-3.5 h-3.5 px-0.5 rounded-[3px] bg-emerald-50 hover:bg-[#1C3B2B] text-[#1C3B2B] hover:text-white border border-emerald-200/90 text-[9px] font-mono font-bold leading-none transition-colors cursor-help align-super"
-        >
-          {refInfo.number}
-        </button>
-      </HoverCardTrigger>
-      <HoverCardContent side="top" className="w-72 p-3 text-[13px] space-y-1.5 bg-white border-slate-200 shadow-lg">
-        <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#1C3B2B]">
-          <span className="inline-flex items-center justify-center min-w-5 h-5 px-1 rounded bg-emerald-50 border border-emerald-200 font-mono">
-            #{refInfo.number}
-          </span>
-          <span className="truncate">{refInfo.label}</span>
-        </div>
-        <div className="text-[11px] font-semibold text-slate-400">{valueLabel}</div>
-        <div className="text-slate-900 font-bold leading-relaxed text-[13px] break-words">
-          {refInfo.valueDisplay}
-        </div>
-      </HoverCardContent>
-    </HoverCard>
-  );
-}
-
 function ClinicalPointsBlock({
   title,
   icon,
@@ -101,6 +114,7 @@ function ClinicalPointsBlock({
   isEn,
   fieldRefMap,
   refValueLabel,
+  density,
 }: {
   readonly title: string;
   readonly icon: React.ReactNode;
@@ -111,8 +125,10 @@ function ClinicalPointsBlock({
   readonly isEn: boolean;
   readonly fieldRefMap?: Readonly<Record<string, FieldRefInfo>>;
   readonly refValueLabel: string;
+  readonly density: DynamicFormDensity;
 }): React.ReactElement | null {
   if (points.length === 0) return null;
+  const styles = ANALYSIS_DENSITY_STYLES[density];
 
   return (
     <div className="space-y-2">
@@ -128,8 +144,8 @@ function ClinicalPointsBlock({
             .filter((r): r is FieldRefInfo => Boolean(r));
 
           return (
-            <li key={`${idx}-${text.slice(0, 24)}`} className={`flex items-start gap-1.5 text-[13px] leading-relaxed ${textClass}`}>
-              <span className={`mt-2 w-1.5 h-1.5 rounded-full shrink-0 ${dotClass}`} />
+            <li key={`${idx}-${text.slice(0, 24)}`} className={`flex items-start gap-1.5 ${styles.pointItemText} ${textClass}`}>
+              <span className={`rounded-full shrink-0 ${styles.pointDot} ${dotClass}`} />
               <div className="min-w-0 flex-1">
                 <span>{text}</span>
                 {resolvedRefs.length > 0 && (
@@ -154,24 +170,32 @@ function ClinicalPointsBlock({
 
 function AiAnalysisUpperBlock({
   aiAnalysis,
-  aiMeta,
+  analysisConfig,
   fieldRefMap,
   locale,
+  density,
 }: {
   readonly aiAnalysis: ResolvedSectionAiViewModel;
-  readonly aiMeta?: AssessmentAiMeta | null;
+  readonly analysisConfig?: FormAnalysisConfig | null;
   readonly fieldRefMap?: Readonly<Record<string, FieldRefInfo>>;
   readonly locale: AdminUiLocale;
+  readonly density: DynamicFormDensity;
 }): React.ReactElement {
   const isEn = locale === 'en';
   const copy = (isEn ? assessmentsCopyEn : assessmentsCopyAr).review;
+  const styles = ANALYSIS_DENSITY_STYLES[density];
+  const uiConfig = resolveAnalysisUiConfig(analysisConfig);
   const stored = aiAnalysis.storedAnalysis;
   const rules = aiAnalysis.ruleActions;
   const summaryText = isEn ? stored?.summaryEn || stored?.summaryAr : stored?.summaryAr || stored?.summaryEn;
-  const pros = stored?.pros ?? [];
-  const cons = stored?.cons ?? [];
-  const suggestedActions = stored?.suggestedActions ?? [];
-  const hasStructuredPoints = pros.length > 0 || cons.length > 0 || suggestedActions.length > 0;
+  const bucketPointsMap: Readonly<Record<AnalysisOutputBucket, readonly AiClinicalPoint[]>> = {
+    pros: stored?.pros ?? [],
+    cons: stored?.cons ?? [],
+    suggestedActions: stored?.suggestedActions ?? [],
+  };
+  const hasStructuredPoints = uiConfig.outputStructure.some(
+    (bucket) => bucketPointsMap[bucket].length > 0
+  );
   const hasStoredContent =
     Boolean(summaryText) ||
     hasStructuredPoints ||
@@ -179,12 +203,47 @@ function AiAnalysisUpperBlock({
     (stored?.recommendations.length ?? 0) > 0;
   const hasAnyFindings = hasStoredContent || rules.length > 0;
 
+  const bucketStyleMap: Readonly<
+    Record<
+      AnalysisOutputBucket,
+      {
+        readonly title: string;
+        readonly icon: React.ReactNode;
+        readonly headerClass: string;
+        readonly dotClass: string;
+        readonly textClass: string;
+      }
+    >
+  > = {
+    pros: {
+      title: copy.aiProsLabel,
+      icon: <ThumbsUp className="w-3 h-3 text-emerald-700 shrink-0" />,
+      headerClass: 'bg-emerald-50 border-emerald-200/90 text-emerald-900',
+      dotClass: 'bg-emerald-600',
+      textClass: 'text-emerald-950 font-medium',
+    },
+    cons: {
+      title: copy.aiConsLabel,
+      icon: <AlertTriangle className="w-3 h-3 text-amber-700 shrink-0" />,
+      headerClass: 'bg-amber-50 border-amber-200/90 text-amber-950',
+      dotClass: 'bg-amber-600',
+      textClass: 'text-slate-800 font-medium',
+    },
+    suggestedActions: {
+      title: copy.aiSuggestedActionsLabel,
+      icon: <ClipboardCheck className="w-3 h-3 text-[#1C3B2B] shrink-0" />,
+      headerClass: 'bg-[#1C3B2B]/8 border-[#1C3B2B]/25 text-[#1C3B2B]',
+      dotClass: 'bg-[#1C3B2B]',
+      textClass: 'text-[#1C3B2B] font-semibold',
+    },
+  };
+
   return (
     <div className="flex flex-col" data-testid="section-ai-analysis">
-      <div className="mt-[2px] w-full flex items-center justify-between gap-2 px-4 py-2.5 rounded-none border-y border-amber-200/90 border-s-4 border-s-[#C59B48] bg-gradient-to-l from-amber-50/90 via-amber-50/35 to-white">
+      <div className={`mt-[2px] w-full flex items-center justify-between gap-2 ${styles.headerPad} rounded-none border-y border-amber-200/90 border-s-4 border-s-[#C59B48] bg-gradient-to-l from-amber-50/90 via-amber-50/35 to-white`}>
         <div className="flex items-center gap-2 min-w-0">
           <Sparkles className="w-3.5 h-3.5 text-[#C59B48] shrink-0" />
-          <h4 className="text-[11px] font-extrabold tracking-tight text-[#1C3B2B] whitespace-normal leading-tight">
+          <h4 className={`${styles.headingText} font-extrabold tracking-tight text-[#1C3B2B] whitespace-normal leading-tight`}>
             {copy.aiAnalysisTitle}
           </h4>
         </div>
@@ -200,56 +259,39 @@ function AiAnalysisUpperBlock({
         )}
       </div>
 
-      <div className="p-4 space-y-3">
-        {!hasStructuredPoints && summaryText && (
-          <p className="text-[13px] leading-relaxed text-slate-800 font-semibold bg-[#F9F8F6] border border-slate-200/80 rounded-xl p-3">
+      <div className={styles.bodyPad}>
+        {(uiConfig.panels.showSectionSummary || !hasStructuredPoints) && summaryText && (
+          <p className={`${styles.summaryText} text-slate-800 font-semibold bg-[#F9F8F6] border border-slate-200/80 rounded-xl`}>
             {summaryText}
           </p>
         )}
 
-        <ClinicalPointsBlock
-          title={copy.aiProsLabel}
-          icon={<ThumbsUp className="w-3 h-3 text-emerald-700 shrink-0" />}
-          headerClass="bg-emerald-50 border-emerald-200/90 text-emerald-900"
-          points={pros}
-          dotClass="bg-emerald-600"
-          textClass="text-emerald-950 font-medium"
-          isEn={isEn}
-          fieldRefMap={fieldRefMap}
-          refValueLabel={copy.aiRefFieldValueLabel}
-        />
-
-        <ClinicalPointsBlock
-          title={copy.aiConsLabel}
-          icon={<AlertTriangle className="w-3 h-3 text-amber-700 shrink-0" />}
-          headerClass="bg-amber-50 border-amber-200/90 text-amber-950"
-          points={cons}
-          dotClass="bg-amber-600"
-          textClass="text-slate-800 font-medium"
-          isEn={isEn}
-          fieldRefMap={fieldRefMap}
-          refValueLabel={copy.aiRefFieldValueLabel}
-        />
-
-        <ClinicalPointsBlock
-          title={copy.aiSuggestedActionsLabel}
-          icon={<ClipboardCheck className="w-3 h-3 text-[#1C3B2B] shrink-0" />}
-          headerClass="bg-[#1C3B2B]/8 border-[#1C3B2B]/25 text-[#1C3B2B]"
-          points={suggestedActions}
-          dotClass="bg-[#1C3B2B]"
-          textClass="text-[#1C3B2B] font-semibold"
-          isEn={isEn}
-          fieldRefMap={fieldRefMap}
-          refValueLabel={copy.aiRefFieldValueLabel}
-        />
+        {uiConfig.outputStructure.map((bucket) => {
+          const meta = bucketStyleMap[bucket];
+          return (
+            <ClinicalPointsBlock
+              key={bucket}
+              title={meta.title}
+              icon={meta.icon}
+              headerClass={meta.headerClass}
+              points={bucketPointsMap[bucket]}
+              dotClass={meta.dotClass}
+              textClass={meta.textClass}
+              isEn={isEn}
+              fieldRefMap={fieldRefMap}
+              refValueLabel={copy.aiRefFieldValueLabel}
+              density={density}
+            />
+          );
+        })}
 
         {!hasStructuredPoints && stored && stored.highlights.length > 0 && (
           <div className="space-y-1">
             <div className="text-xs font-bold text-slate-600">{copy.aiHighlightsLabel}</div>
             <ul className="space-y-1">
               {stored.highlights.map((item) => (
-                <li key={item} className="flex items-start gap-1.5 text-[13px] text-slate-700">
-                  <span className="mt-2 w-1.5 h-1.5 rounded-full bg-[#C59B48] shrink-0" />
+                <li key={item} className={`flex items-start gap-1.5 ${styles.pointItemText} text-slate-700`}>
+                  <span className={`rounded-full bg-[#C59B48] shrink-0 ${styles.pointDot}`} />
                   <span>{item}</span>
                 </li>
               ))}
@@ -262,8 +304,8 @@ function AiAnalysisUpperBlock({
             <div className="text-xs font-bold text-slate-600">{copy.aiRecommendationsLabel}</div>
             <ul className="space-y-1">
               {stored.recommendations.map((rec) => (
-                <li key={rec} className="flex items-start gap-1.5 text-[13px] font-medium text-[#1C3B2B]">
-                  <span className="mt-2 w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0" />
+                <li key={rec} className={`flex items-start gap-1.5 ${styles.pointItemText} font-medium text-[#1C3B2B]`}>
+                  <span className={`rounded-full bg-emerald-600 shrink-0 ${styles.pointDot}`} />
                   <span>{rec}</span>
                 </li>
               ))}
@@ -278,17 +320,17 @@ function AiAnalysisUpperBlock({
               return (
                 <div
                   key={act.ruleId}
-                  className="rounded-xl bg-amber-50/40 border border-amber-200/80 p-2.5 space-y-1"
+                  className={`rounded-xl bg-amber-50/40 border border-amber-200/80 ${styles.rulePad}`}
                 >
                   <div className="flex items-start justify-between gap-1.5">
-                    <span className="text-[13px] font-extrabold text-slate-900">
+                    <span className={`${styles.ruleTitle} font-extrabold text-slate-900`}>
                       {isEn ? act.titleEn : act.titleAr}
                     </span>
                     <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${sevClass}`}>
                       {act.severity}
                     </span>
                   </div>
-                  <p className="text-xs leading-relaxed text-slate-700">
+                  <p className={`${styles.ruleDesc} leading-relaxed text-slate-700`}>
                     {isEn ? act.descriptionEn : act.descriptionAr}
                   </p>
                 </div>
@@ -303,18 +345,6 @@ function AiAnalysisUpperBlock({
             <p className="text-xs font-medium text-slate-500">{copy.aiNoFindings}</p>
           </div>
         )}
-
-        {aiMeta?.googleDocUrl && (
-          <a
-            href={aiMeta.googleDocUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1C3B2B] hover:underline pt-0.5"
-          >
-            <ExternalLink className="w-3.5 h-3.5 text-[#C59B48]" />
-            <span>{copy.aiViewGoogleDoc}</span>
-          </a>
-        )}
       </div>
     </div>
   );
@@ -322,18 +352,20 @@ function AiAnalysisUpperBlock({
 
 export function SectionAnalysisColumn({
   sectionId,
+  analysisConfig = null,
   assessmentId,
   version,
   canEditDoctorNotes = true,
   aiAnalysis,
   initialDoctorNote,
-  aiMeta,
   fieldRefMap,
   locale = 'ar',
+  density = 'default',
 }: SectionAnalysisColumnProps): React.ReactElement {
   const router = useRouter();
   const isEn = locale === 'en';
   const copy = (isEn ? assessmentsCopyEn : assessmentsCopyAr).review;
+  const styles = ANALYSIS_DENSITY_STYLES[density];
 
   const [optimisticEntry, setOptimisticEntry] = useState<DoctorSectionNoteEntry | null>(null);
   const [draft, setDraft] = useState<string>(initialDoctorNote?.note ?? '');
@@ -378,16 +410,17 @@ export function SectionAnalysisColumn({
     <div className="flex flex-col">
       <AiAnalysisUpperBlock
         aiAnalysis={aiAnalysis}
-        aiMeta={aiMeta}
+        analysisConfig={analysisConfig}
         fieldRefMap={fieldRefMap}
         locale={locale}
+        density={density}
       />
 
       <div className="flex flex-col" data-testid="section-doctor-analysis">
-        <div className="w-full flex items-center justify-between gap-2 px-4 py-2.5 rounded-none border-y border-emerald-200/90 border-s-4 border-s-[#1C3B2B] bg-gradient-to-l from-emerald-50/90 via-emerald-50/35 to-white">
+        <div className={`w-full flex items-center justify-between gap-2 ${styles.headerPad} rounded-none border-y border-emerald-200/90 border-s-4 border-s-[#1C3B2B] bg-gradient-to-l from-emerald-50/90 via-emerald-50/35 to-white`}>
           <div className="flex items-center gap-2 min-w-0">
             <Stethoscope className="w-3.5 h-3.5 text-[#1C3B2B] shrink-0" />
-            <h4 className="text-[11px] font-extrabold tracking-tight text-[#1C3B2B] truncate">
+            <h4 className={`${styles.headingText} font-extrabold tracking-tight text-[#1C3B2B] truncate`}>
               {copy.doctorAnalysisTitle}
             </h4>
           </div>
@@ -409,7 +442,7 @@ export function SectionAnalysisColumn({
           )}
         </div>
 
-        <div className="p-4 space-y-3">
+        <div className={styles.bodyPad}>
           {isEditing ? (
             <div className="space-y-2">
               <textarea
@@ -418,7 +451,7 @@ export function SectionAnalysisColumn({
                 maxLength={ASSESSMENT_CONFIG.aiWebhook.maxDoctorSectionNoteLength}
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder={copy.doctorAnalysisPlaceholder}
-                className="w-full rounded-xl bg-white border border-slate-300 px-3 py-2.5 text-[13px] md:text-[15px] text-slate-900 placeholder:text-slate-400 leading-relaxed focus:outline-none focus:border-[#1C3B2B] focus:ring-1 focus:ring-[#1C3B2B] resize-y"
+                className={`w-full rounded-xl bg-white border border-slate-300 px-3 py-2.5 ${styles.doctorNoteText} text-slate-900 placeholder:text-slate-400 leading-relaxed focus:outline-none focus:border-[#1C3B2B] focus:ring-1 focus:ring-[#1C3B2B] resize-y`}
               />
               {errorMsg && (
                 <p className="text-xs font-semibold text-rose-600">{errorMsg}</p>
@@ -450,7 +483,7 @@ export function SectionAnalysisColumn({
             </div>
           ) : savedEntry?.note ? (
             <div className="rounded-xl bg-[#F9F8F6] border border-slate-200/80 p-3 space-y-1.5">
-              <p className="text-[13px] md:text-[15px] font-semibold text-slate-900 leading-relaxed whitespace-pre-wrap break-words">
+              <p className={`${styles.doctorNoteText} font-semibold text-slate-900 leading-relaxed whitespace-pre-wrap break-words`}>
                 {savedEntry.note}
               </p>
               {savedEntry.updatedBy && (
@@ -460,7 +493,7 @@ export function SectionAnalysisColumn({
               )}
             </div>
           ) : (
-            <div className="rounded-xl bg-slate-50/70 border border-dashed border-slate-200 px-3 py-3 text-[13px] text-slate-400 italic">
+            <div className={`rounded-xl bg-slate-50/70 border border-dashed border-slate-200 ${styles.doctorEmptyPad} text-slate-400 italic`}>
               {copy.doctorAnalysisEmpty}
             </div>
           )}

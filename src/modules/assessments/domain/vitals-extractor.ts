@@ -91,9 +91,9 @@ export function extractAssessmentAnalysis(
     hasChronicDiseases: vitals.hasChronicDiseases,
     chronicDiseasesNotes: readNote('fam_disease_nature'),
     hasMedications: vitals.hasMedications,
-    medicationsNotes: readNote('meds_list_widget'),
+    medicationsNotes: readNote('cCaFSQEphjXGQyd25wHcek') ?? readNote('meds_list_widget'),
     hasAllergies: vitals.hasAllergies,
-    allergiesNotes: readNote('allergies_list_widget'),
+    allergiesNotes: readNote('xh4SLhPt7gTa3T4FZL3STc') ?? readNote('allergies_list_widget'),
     isPregnantOrLactating: vitals.isPregnantOrLactating,
   };
 

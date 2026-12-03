@@ -6,7 +6,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   ClipboardCheck,
-  ExternalLink,
   Loader2,
   Pencil,
   Save,
@@ -23,9 +22,14 @@ import {
   saveAssessmentSectionAiAnalysisAction,
   saveAssessmentSectionDoctorNoteAction,
 } from '@/actions/online-care';
+import {
+  resolveAnalysisUiConfig,
+  type AnalysisOutputBucket,
+} from '@/modules/assessments/application/resolve-analysis-config';
 import type {
   AiClinicalPoint,
   AssessmentVitals,
+  FormAnalysisConfig,
   InternalFormSection,
 } from '@/modules/assessments/domain/assessment.types';
 import { Badge } from '@/components/ui/badge';
@@ -38,6 +42,7 @@ import {
 export interface CollectiveSectionAnalysisPanelProps {
   readonly assessmentId: string;
   readonly version: number;
+  readonly analysisConfig?: FormAnalysisConfig | null;
   readonly schemaSections: readonly InternalFormSection[];
   readonly allSectionsData: Record<string, unknown>;
   readonly vitals?: AssessmentVitals | null;
@@ -76,6 +81,7 @@ function linesToPoints(
 export function CollectiveSectionAnalysisPanel({
   assessmentId,
   version,
+  analysisConfig = null,
   schemaSections,
   allSectionsData,
   vitals,
@@ -85,6 +91,7 @@ export function CollectiveSectionAnalysisPanel({
   const router = useRouter();
   const isEn = locale === 'en';
   const copy = (isEn ? assessmentsCopyEn : assessmentsCopyAr).review;
+  const uiConfig = resolveAnalysisUiConfig(analysisConfig);
   const aiMeta = extractAssessmentAiMeta(allSectionsData);
 
   // Doctor note editing state
@@ -204,17 +211,6 @@ export function CollectiveSectionAnalysisPanel({
                 {copy.aiAnalysisTitle}
               </h4>
             </div>
-            {aiMeta?.googleDocUrl && (
-              <a
-                href={aiMeta.googleDocUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-bold text-[#1C3B2B] hover:underline shrink-0"
-              >
-                <ExternalLink className="w-3.5 h-3.5 text-[#C59B48]" />
-                <span>{copy.aiViewGoogleDoc}</span>
-              </a>
-            )}
           </div>
 
           <div className="p-4 space-y-3 flex-1">
@@ -223,7 +219,48 @@ export function CollectiveSectionAnalysisPanel({
             const pros = stored?.pros ?? [];
             const cons = stored?.cons ?? [];
             const suggestedActions = stored?.suggestedActions ?? [];
-            const hasStructured = pros.length > 0 || cons.length > 0 || suggestedActions.length > 0;
+            const bucketPointsMap: Readonly<Record<AnalysisOutputBucket, readonly AiClinicalPoint[]>> = {
+              pros,
+              cons,
+              suggestedActions,
+            };
+            const bucketMetaMap: Readonly<
+              Record<
+                AnalysisOutputBucket,
+                {
+                  readonly label: string;
+                  readonly icon: React.ReactNode;
+                  readonly badgeClass: string;
+                  readonly dotClass: string;
+                  readonly textClass: string;
+                }
+              >
+            > = {
+              pros: {
+                label: copy.aiProsLabel,
+                icon: <ThumbsUp className="w-3 h-3 text-emerald-700" />,
+                badgeClass: 'bg-emerald-50 border-emerald-200/90 text-emerald-900',
+                dotClass: 'bg-emerald-600',
+                textClass: 'text-emerald-950 font-medium',
+              },
+              cons: {
+                label: copy.aiConsLabel,
+                icon: <AlertTriangle className="w-3 h-3 text-amber-700" />,
+                badgeClass: 'bg-amber-50 border-amber-200/90 text-amber-950',
+                dotClass: 'bg-amber-600',
+                textClass: 'text-slate-800 font-medium',
+              },
+              suggestedActions: {
+                label: copy.aiSuggestedActionsLabel,
+                icon: <ClipboardCheck className="w-3 h-3 text-[#1C3B2B]" />,
+                badgeClass: 'bg-[#1C3B2B]/8 border-[#1C3B2B]/25 text-[#1C3B2B]',
+                dotClass: 'bg-[#1C3B2B]',
+                textClass: 'text-[#1C3B2B] font-semibold',
+              },
+            };
+            const hasStructured = uiConfig.outputStructure.some(
+              (bucket) => bucketPointsMap[bucket].length > 0
+            );
             const summaryText = isEn
               ? stored?.summaryEn || stored?.summaryAr
               : stored?.summaryAr || stored?.summaryEn;
@@ -350,62 +387,33 @@ export function CollectiveSectionAnalysisPanel({
                       <p className="text-sm text-slate-400 italic">{copy.aiNoFindings}</p>
                     )}
 
-                    {!hasStructured && summaryText && (
+                    {(uiConfig.panels.showSectionSummary || !hasStructured) && summaryText && (
                       <p className="text-sm text-slate-700 font-medium leading-relaxed">{summaryText}</p>
                     )}
 
                     {hasStructured && (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {pros.length > 0 && (
-                          <div className="space-y-1.5">
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200/90 text-xs font-extrabold text-emerald-900">
-                              <ThumbsUp className="w-3 h-3 text-emerald-700" />
-                              <span>{copy.aiProsLabel}</span>
-                            </span>
-                            <ul className="space-y-1">
-                              {pros.map((pt, i) => (
-                                <li key={i} className="flex items-start gap-1.5 text-sm text-emerald-950 font-medium leading-relaxed">
-                                  <span className="mt-2 w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0" />
-                                  <span>{isEn ? pt.textEn || pt.textAr : pt.textAr}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-
-                        {cons.length > 0 && (
-                          <div className="space-y-1.5">
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-amber-50 border border-amber-200/90 text-xs font-extrabold text-amber-950">
-                              <AlertTriangle className="w-3 h-3 text-amber-700" />
-                              <span>{copy.aiConsLabel}</span>
-                            </span>
-                            <ul className="space-y-1">
-                              {cons.map((pt, i) => (
-                                <li key={i} className="flex items-start gap-1.5 text-sm text-slate-800 font-medium leading-relaxed">
-                                  <span className="mt-2 w-1.5 h-1.5 rounded-full bg-amber-600 shrink-0" />
-                                  <span>{isEn ? pt.textEn || pt.textAr : pt.textAr}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-
-                        {suggestedActions.length > 0 && (
-                          <div className="space-y-1.5">
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-[#1C3B2B]/8 border border-[#1C3B2B]/25 text-xs font-extrabold text-[#1C3B2B]">
-                              <ClipboardCheck className="w-3 h-3 text-[#1C3B2B]" />
-                              <span>{copy.aiSuggestedActionsLabel}</span>
-                            </span>
-                            <ul className="space-y-1">
-                              {suggestedActions.map((pt, i) => (
-                                <li key={i} className="flex items-start gap-1.5 text-sm text-[#1C3B2B] font-semibold leading-relaxed">
-                                  <span className="mt-2 w-1.5 h-1.5 rounded-full bg-[#1C3B2B] shrink-0" />
-                                  <span>{isEn ? pt.textEn || pt.textAr : pt.textAr}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
+                        {uiConfig.outputStructure.map((bucket) => {
+                          const pts = bucketPointsMap[bucket];
+                          if (pts.length === 0) return null;
+                          const meta = bucketMetaMap[bucket];
+                          return (
+                            <div key={bucket} className="space-y-1.5">
+                              <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border text-xs font-extrabold ${meta.badgeClass}`}>
+                                {meta.icon}
+                                <span>{meta.label}</span>
+                              </span>
+                              <ul className="space-y-1">
+                                {pts.map((pt, i) => (
+                                  <li key={i} className={`flex items-start gap-1.5 text-sm leading-relaxed ${meta.textClass}`}>
+                                    <span className={`mt-2 w-1.5 h-1.5 rounded-full shrink-0 ${meta.dotClass}`} />
+                                    <span>{isEn ? pt.textEn || pt.textAr : pt.textAr}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
 

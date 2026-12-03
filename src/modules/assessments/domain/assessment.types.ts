@@ -191,6 +191,23 @@ export type InternalFormField = z.infer<typeof InternalFormFieldSchema>;
 export const AnalysisTelemetryBannerSchema = z.enum(['none', 'food_recall_macros']);
 export type AnalysisTelemetryBanner = z.infer<typeof AnalysisTelemetryBannerSchema>;
 
+export const FormAnalysisUiPanelsSchema = z.object({
+  showOverallTriage: z.boolean().default(true),
+  showPriorityActions: z.boolean().default(true),
+  showClinicalDataQuality: z.boolean().default(true),
+  showCalculatedMetrics: z.boolean().default(true),
+  showSectionSummary: z.boolean().default(false),
+});
+export type FormAnalysisUiPanels = z.infer<typeof FormAnalysisUiPanelsSchema>;
+
+export const FormAnalysisClinicalDirectivesSchema = z.object({
+  guidelines: z.array(z.string()).default([]),
+  kpiFocus: z.array(z.string()).default([]),
+  safetyRules: z.array(z.string()).default([]),
+  systemPromptOverride: z.string().optional(),
+});
+export type FormAnalysisClinicalDirectives = z.infer<typeof FormAnalysisClinicalDirectivesSchema>;
+
 export const FormAnalysisConfigSchema = z
   .object({
     schemaVersion: z.string().min(1).default('clinical_analysis_v2'),
@@ -201,6 +218,8 @@ export const FormAnalysisConfigSchema = z
     outputStructure: z
       .array(z.enum(ANALYSIS_STRUCTURE_BUCKETS))
       .default([...ANALYSIS_STRUCTURE_BUCKETS]),
+    uiPanels: FormAnalysisUiPanelsSchema.optional(),
+    clinicalDirectives: FormAnalysisClinicalDirectivesSchema.optional(),
   })
   .refine((cfg) => Boolean(cfg.webhookUrl || cfg.webhookPath), {
     message: 'analysisConfig requires either webhookPath or webhookUrl',
@@ -679,6 +698,29 @@ export const DoctorSectionNoteEntrySchema = z.object({
 });
 export type DoctorSectionNoteEntry = z.infer<typeof DoctorSectionNoteEntrySchema>;
 
+export const AiClinicalDataQualitySchema = z.object({
+  redFlags: z.array(z.string()).default([]),
+  missingInfoFlags: z.array(z.string()).default([]),
+  followUpChecklist: z.array(z.string()).default([]),
+  dietitianReviewFlags: z.array(z.string()).default([]),
+});
+export type AiClinicalDataQuality = z.infer<typeof AiClinicalDataQualitySchema>;
+
+export const AiCalculatedMetricsSchema = z.object({
+  bmi: z.number().nullable().optional(),
+  bmiClass: z.string().nullable().optional(),
+  ibwKg: z.number().nullable().optional(),
+  adjBwKg: z.number().nullable().optional(),
+  bmrKcal: z.number().nullable().optional(),
+  tdeeEstimatedKcal: z.number().nullable().optional(),
+  proteinTargetRangeG: z.array(z.number()).optional(),
+  fluidTargetRangeL: z.array(z.number()).optional(),
+  oneYearDeltaKg: z.number().nullable().optional(),
+  yoyoAmplitudeKg: z.number().nullable().optional(),
+  eiBmrRatio: z.number().nullable().optional(),
+});
+export type AiCalculatedMetrics = z.infer<typeof AiCalculatedMetricsSchema>;
+
 export const AssessmentAiMetaSchema = z.object({
   googleDocId: z.string().optional(),
   googleDocUrl: z.string().url().optional(),
@@ -689,6 +731,9 @@ export const AssessmentAiMetaSchema = z.object({
   overallSummaryAr: z.string().optional(),
   overallSummaryEn: z.string().optional(),
   clinicalRiskTier: z.string().optional(),
+  priorityActions: z.array(z.string()).optional(),
+  clinicalDataQuality: AiClinicalDataQualitySchema.optional(),
+  calculatedMetrics: AiCalculatedMetricsSchema.optional(),
   analyzedAt: z.string().optional(),
   validationDefects: z.array(AnalysisValidationDefectSchema).optional(),
 });

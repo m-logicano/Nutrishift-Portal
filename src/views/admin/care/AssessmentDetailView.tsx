@@ -16,11 +16,14 @@ import {
   extractAssessmentAiMeta,
   filterRemainingUnmappedQuestions,
 } from '@/components/admin/assessments/dynamic';
+import { ClinicalTriageSummaryCard } from '@/components/admin/assessments/ClinicalTriageSummaryCard';
 import { FoodRecallTelemetryBanner } from '@/components/admin/assessments/FoodRecallTelemetryBanner';
+import { resolveAnalysisUiConfig } from '@/modules/assessments/application/resolve-analysis-config';
 import type {
   AssessmentSyncState,
   AssessmentType,
   AssessmentVitals,
+  FormAnalysisConfig,
   InternalFormSection,
   RawUnmappedQuestion,
 } from '@/modules/assessments/domain/assessment.types';
@@ -46,6 +49,7 @@ export interface AssessmentDetailViewProps {
   readonly locale?: AdminUiLocale;
   readonly assessmentType?: AssessmentType;
   readonly recallScope?: FoodRecallScope | null;
+  readonly analysisConfig?: FormAnalysisConfig | null;
   readonly schemaSections?: readonly InternalFormSection[];
   readonly allSectionsData?: Record<string, unknown>;
   readonly missingSchemaFormId?: string | null;
@@ -80,6 +84,7 @@ export function AssessmentDetailView({
   locale = 'ar',
   assessmentType = 'intake',
   recallScope,
+  analysisConfig = null,
   schemaSections = [],
   allSectionsData = {},
   missingSchemaFormId,
@@ -87,10 +92,11 @@ export function AssessmentDetailView({
   const isEn = locale === 'en';
   const copy = isEn ? assessmentsCopyEn : assessmentsCopyAr;
   const isConflict = docStatus === 'Conflict' || !patientId;
+  const uiConfig = resolveAnalysisUiConfig(analysisConfig);
 
-  const isFoodRecall =
-    assessmentType === 'food_recall' ||
-    Boolean(allSectionsData?.foodRecallAnalysis);
+  const showFoodRecallTelemetry = analysisConfig
+    ? uiConfig.telemetryBanner === 'food_recall_macros'
+    : assessmentType === 'food_recall' || Boolean(allSectionsData?.foodRecallAnalysis);
 
   const foodRecallAnalysis = allSectionsData?.foodRecallAnalysis as UnifiedFoodRecallAnalysis | undefined;
   const aiMeta = extractAssessmentAiMeta(allSectionsData);
@@ -226,6 +232,7 @@ export function AssessmentDetailView({
           patientPhone={patientPhone}
           conflictReason={conflictReason}
           initialStaffNotes={staffNotes}
+          analysisConfig={analysisConfig}
           schemaSections={schemaSections}
           allSectionsData={allSectionsData}
           vitals={vitals}
@@ -234,8 +241,15 @@ export function AssessmentDetailView({
         />
       </div>
 
-      {/* Specialized Clinical Telemetry Overlay: Food Recall */}
-      {isFoodRecall && foodRecallAnalysis && (
+      {/* Config-Driven Clinical Triage, KPIs, Red Flags & Priority Actions */}
+      <ClinicalTriageSummaryCard
+        aiMeta={aiMeta}
+        panels={uiConfig.panels}
+        locale={locale}
+      />
+
+      {/* Config-Driven Telemetry Overlay (e.g. Food Recall Macros) */}
+      {showFoodRecallTelemetry && foodRecallAnalysis && (
         <FoodRecallTelemetryBanner
           analysis={foodRecallAnalysis}
           scope={recallScope}
@@ -257,6 +271,7 @@ export function AssessmentDetailView({
       {/* Categorized DB Schema Section Cards Grid (plus any uncovered recorded sections) */}
       <DynamicFormSchemaRenderer
         sections={schemaSections}
+        analysisConfig={analysisConfig}
         allSectionsData={allSectionsData}
         rawUnmappedQuestions={rawUnmappedQuestions}
         vitals={vitals}

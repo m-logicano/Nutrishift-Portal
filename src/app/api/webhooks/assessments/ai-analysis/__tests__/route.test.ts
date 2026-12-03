@@ -346,4 +346,103 @@ describe('POST /api/webhooks/assessments/ai-analysis', () => {
       })
     );
   });
+
+  it('persists priorityActions, clinicalDataQuality, calculatedMetrics and enforces analysisConfig.outputStructure', async () => {
+    mockFindById.mockResolvedValue({
+      id: 'asm-triage-1',
+      formId: 'evu5SnvQzaus',
+      patientId: 'PAT-2026-00011',
+      sections: {},
+      version: 1,
+    });
+    mockFindByFormId.mockResolvedValue({
+      formId: 'evu5SnvQzaus',
+      formSchema: {
+        analysisConfig: {
+          schemaVersion: 'clinical_analysis_v2',
+          webhookPath: 'nutrishift-primary-intake-ai-analysis',
+          telemetryBanner: 'none',
+          strictValidation: true,
+          outputStructure: ['cons', 'suggestedActions'],
+        },
+        sections: [
+          {
+            id: 'medical_history',
+            titleAr: 'التاريخ الصحي',
+            titleEn: 'Medical History',
+            fields: [{ id: 'medicationsList', labelAr: 'الأدوية', labelEn: 'Medications', type: 'textarea', required: false }],
+          },
+        ],
+      },
+    });
+    mockMergeSectionAiAnalysis.mockResolvedValue({
+      id: 'asm-triage-1',
+      formId: 'evu5SnvQzaus',
+      patientId: 'PAT-2026-00011',
+      version: 2,
+    });
+
+    const req = new NextRequest('http://localhost:3001/api/webhooks/assessments/ai-analysis', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-webhook-secret': 'test-n8n-secret-123',
+      },
+      body: JSON.stringify({
+        assessmentId: 'asm-triage-1',
+        executionId: 'exec-triage-99',
+        overall_summary: {
+          summary_ar: 'حالة تتطلب متابعة دوائية دقيقة',
+          clinical_risk_tier: 'high',
+          priority_actions: ['طلب تحليل HbA1c وفيتامين B12'],
+        },
+        clinical_data_quality: {
+          red_flags: ['تناول ميتفورمين مع أعراض دوخة'],
+          missing_info_flags: ['الجرعة اليومية للدواء غير مسجلة'],
+          follow_up_checklist: ['مراجعة تحاليل الكلى'],
+        },
+        calculated_metrics: {
+          bmi: 32.4,
+          bmi_class: 'Obese I',
+          ibw_kg: 68.5,
+          bmr_kcal: 1620,
+          protein_target_range_g: [85, 110],
+        },
+        sections: {
+          medical_history: {
+            pros: [{ textAr: 'نقطة مستبعدة حسب outputStructure', fieldIds: ['medicationsList'] }],
+            cons: [{ textAr: 'استخدام ميتفورمين طويل المدى', fieldIds: ['medicationsList'] }],
+            suggested_actions: [{ textAr: 'فحص فيتامين B12', fieldIds: ['medicationsList'] }],
+          },
+        },
+      }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    expect(mockMergeSectionAiAnalysis).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sectionAiAnalysis: expect.objectContaining({
+          medical_history: expect.objectContaining({
+            pros: [],
+            cons: [expect.objectContaining({ textAr: 'استخدام ميتفورمين طويل المدى' })],
+          }),
+        }),
+        aiAnalysisMeta: expect.objectContaining({
+          clinicalRiskTier: 'high',
+          priorityActions: ['طلب تحليل HbA1c وفيتامين B12'],
+          clinicalDataQuality: expect.objectContaining({
+            redFlags: ['تناول ميتفورمين مع أعراض دوخة'],
+            missingInfoFlags: ['الجرعة اليومية للدواء غير مسجلة'],
+            followUpChecklist: ['مراجعة تحاليل الكلى'],
+          }),
+          calculatedMetrics: expect.objectContaining({
+            bmi: 32.4,
+            bmrKcal: 1620,
+            proteinTargetRangeG: [85, 110],
+          }),
+        }),
+      })
+    );
+  });
 });

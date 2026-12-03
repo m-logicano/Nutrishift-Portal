@@ -39,6 +39,29 @@ export const SEEDED_ASSESSMENT_FORMS: SeedAssessmentForm[] = [
         telemetryBanner: 'none',
         strictValidation: true,
         outputStructure: ['pros', 'cons', 'suggestedActions'],
+        uiPanels: {
+          showOverallTriage: true,
+          showPriorityActions: true,
+          showClinicalDataQuality: true,
+          showCalculatedMetrics: true,
+          showSectionSummary: false,
+        },
+        clinicalDirectives: {
+          guidelines: ['AND/NCP', 'ESPEN', 'ADA', 'WHO BMI', 'Mifflin-St Jeor'],
+          kpiFocus: [
+            'BMI_CLASS',
+            'IBW_ADJBW_PROTEIN_DOSING',
+            'MIFFLIN_BMR_TDEE',
+            'YOYO_CYCLING_AMPLITUDE',
+            'DRUG_NUTRIENT_INTERACTIONS',
+            'HYDRATION_GAP',
+          ],
+          safetyRules: [
+            'Enforce hard allergen exclusions from allergiesSummary',
+            'Flag insulin/sulfonylurea hypoglycemia risk before carb reduction',
+            'Audit takingHerbs and bariatric/cholecystectomy history',
+          ],
+        },
       },
       prefillBindings: [
         { source: 'patientEmail', urlParamKey: 'email' },
@@ -92,6 +115,7 @@ export const SEEDED_ASSESSMENT_FORMS: SeedAssessmentForm[] = [
             { id: 'sodaFrequency', labelAr: 'المشروبات الغازية', labelEn: 'Soda Frequency', originalQuestionAr: 'بتشرب مشروبات غازية ( حاجة ساقعة بيبسي و كده )', type: 'text', required: false, icon: 'Coffee' },
             { id: 'caffeineCupsPerDay', labelAr: 'أكواب الكافيين يومياً', labelEn: 'Caffeine Cups / Day', originalQuestionAr: 'بتشرب كام كوباية شاي او قهوة كل يوم ؟', type: 'number', required: false, icon: 'Coffee' },
             { id: 'sweetsOrSavory', labelAr: 'تفضيل الحلويات أم الحوادق', labelEn: 'Sweets or Savory Preference', originalQuestionAr: 'بتحب ايه أكثر؟', type: 'text', required: false, icon: 'Cookie' },
+            { id: 'sweetsFrequency', labelAr: 'تكرار تناول الحلويات', labelEn: 'Sweets Frequency', originalQuestionAr: 'بتاكل حلويات كل اد ايه ؟', type: 'text', required: false, icon: 'Cookie' },
           ],
         },
         {
@@ -160,6 +184,7 @@ export const SEEDED_ASSESSMENT_FORMS: SeedAssessmentForm[] = [
             { id: 'medicationsList', labelAr: 'قائمة الأدوية', labelEn: 'Medications List', originalQuestionAr: 'الأدوية', type: 'textarea', required: false, icon: 'Pill' },
             { id: 'takingHerbs', labelAr: 'تناول أعشاب أو مكملات', labelEn: 'Taking Herbs / Supplements', originalQuestionAr: 'ماشي على أي نوع من الأعشاب؟', type: 'text', required: false, icon: 'Pill' },
             { id: 'allergiesSummary', labelAr: 'الحساسية المعروفة', labelEn: 'Known Allergies', originalQuestionAr: 'عندك اي نوع من الحساسية؟', type: 'textarea', required: false, icon: 'ShieldAlert' },
+            { id: 'allergiesDetails', labelAr: 'تفاصيل الحساسية', labelEn: 'Allergy Details', originalQuestionAr: 'ايه الحساسية اللي عندك (حدد)', type: 'textarea', required: false, icon: 'ShieldAlert' },
             { id: 'hasPastSurgeries', labelAr: 'عمليات جراحية سابقة', labelEn: 'Past Surgeries', originalQuestionAr: 'عملت أي عمليات جراحية قبل كده ؟', type: 'text', required: false, icon: 'Scissors' },
             { id: 'surgeryDetails', labelAr: 'تفاصيل العمليات الجراحية', labelEn: 'Surgery Details', originalQuestionAr: 'نوع العملية', type: 'textarea', required: false, icon: 'Scissors' },
           ],
@@ -213,6 +238,29 @@ export const SEEDED_ASSESSMENT_FORMS: SeedAssessmentForm[] = [
         telemetryBanner: 'food_recall_macros',
         strictValidation: true,
         outputStructure: ['pros', 'cons', 'suggestedActions'],
+        uiPanels: {
+          showOverallTriage: true,
+          showPriorityActions: true,
+          showClinicalDataQuality: true,
+          showCalculatedMetrics: true,
+          showSectionSummary: false,
+        },
+        clinicalDirectives: {
+          guidelines: ['Atwater 4-4-9', 'AND/ESPEN', 'WHO Sugar <10%', 'NOVA', 'Goldberg EI:BMR'],
+          kpiFocus: [
+            'ATWATER_CALORIE_MACRO_SPLIT',
+            'PROTEIN_G_PER_KG',
+            'FIBER_DENSITY_25_35G',
+            'ADDED_SUGAR_LIMIT',
+            'NOCTURNAL_SKEW_GT_40PCT',
+            'EI_BMR_UNDERREPORTING_CHECK',
+          ],
+          safetyRules: [
+            'Never prescribe items listed in dislikedFoods or allergiesNotes',
+            'Respect digestiveSymptoms (no acid/vinegar in gastritis, low-FODMAP in IBS-D)',
+            'Preserve Ramadan/fasting slot rules without mislabeling nocturnal intake',
+          ],
+        },
       },
       prefillBindings: [
         { source: 'patientEmail', urlParamKey: 'entry.923817827' },
@@ -464,6 +512,28 @@ export const SEEDED_ASSESSMENT_FORMS: SeedAssessmentForm[] = [
         telemetryBanner: 'none',
         strictValidation: true,
         outputStructure: ['pros', 'cons', 'suggestedActions'],
+        uiPanels: {
+          showOverallTriage: true,
+          showPriorityActions: true,
+          showClinicalDataQuality: true,
+          showCalculatedMetrics: false,
+          showSectionSummary: false,
+        },
+        clinicalDirectives: {
+          guidelines: ['KDIGO Renal/Hydration', 'Rome IV / ACG GI', 'AND Anemia & Bone Workup'],
+          kpiFocus: [
+            'ANEMIA_BURDEN_SCORE',
+            'MSK_VITD_ELECTROLYTE_PATTERN',
+            'GI_MOTILITY_PHENOTYPE',
+            'URINE_HYDRATION_COLOR_INDEX',
+            'CROSS_SYSTEM_MALABSORPTION_CLUSTER',
+          ],
+          safetyRules: [
+            'Flag brown urine or dysuria for urgent Urinalysis/RFT medical referral',
+            'Screen anemia + diarrhea + bone pain cluster for celiac/malabsorption',
+            'Require ferritin/CBC/B12/TSH labs before therapeutic iron dosing',
+          ],
+        },
       },
       sections: [
         {

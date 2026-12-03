@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ASSESSMENT_TYPES } from '@/config/assessments';
+import { resolveAnalysisUiConfig } from '@/modules/assessments/application/resolve-analysis-config';
 import {
   AnalysisValidationDefectSchema,
   AssessmentAiMetaSchema,
@@ -90,5 +91,30 @@ describe('Feature 095 Domain Analysis Config Contracts', () => {
 
     expect(meta.validationDefects).toHaveLength(1);
     expect(meta.validationDefects?.[0]?.code).toBe('INVALID_FIELD_REF');
+  });
+
+  it('parses uiPanels and clinicalDirectives in DB analysisConfig and resolves defaults cleanly', () => {
+    const parsed = FormAnalysisConfigSchema.parse({
+      webhookPath: 'nutrishift-3-symptoms-ai-analysis',
+      outputStructure: ['cons', 'suggestedActions'],
+      uiPanels: {
+        showOverallTriage: true,
+        showPriorityActions: true,
+        showClinicalDataQuality: true,
+        showCalculatedMetrics: false,
+        showSectionSummary: true,
+      },
+      clinicalDirectives: {
+        guidelines: ['KDIGO', 'Rome IV'],
+        kpiFocus: ['URINE_HYDRATION_COLOR_INDEX'],
+        safetyRules: ['Flag brown urine urgently'],
+      },
+    });
+
+    const resolved = resolveAnalysisUiConfig(parsed);
+    expect(resolved.outputStructure).toEqual(['cons', 'suggestedActions']);
+    expect(resolved.panels.showCalculatedMetrics).toBe(false);
+    expect(resolved.panels.showSectionSummary).toBe(true);
+    expect(parsed.clinicalDirectives?.guidelines).toEqual(['KDIGO', 'Rome IV']);
   });
 });

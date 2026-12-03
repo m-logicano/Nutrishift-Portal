@@ -9,6 +9,8 @@ import type { InternalFormField } from '@/modules/assessments/domain/assessment.
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 import { FieldIcon } from '../FieldIcon';
 
+export type DynamicFormDensity = 'default' | 'compact';
+
 export interface DynamicFormFieldItemProps {
   readonly field: InternalFormField;
   readonly value: unknown;
@@ -16,7 +18,56 @@ export interface DynamicFormFieldItemProps {
   readonly locale?: AdminUiLocale;
   readonly iconName?: string;
   readonly matchedQuestionName?: string;
+  readonly density?: DynamicFormDensity;
 }
+
+const FIELD_DENSITY_STYLES: Readonly<
+  Record<
+    DynamicFormDensity,
+    {
+      readonly cardPad: string;
+      readonly headerRow: string;
+      readonly fieldNum: string;
+      readonly multiChoiceGrid: string;
+      readonly multiChoiceItem: string;
+      readonly multiChoiceDot: string;
+      readonly scaleBadge: string;
+      readonly textareaText: string;
+      readonly textareaFilledPad: string;
+      readonly valueText: string;
+      readonly valueFilledPad: string;
+    }
+  >
+> = {
+  default: {
+    cardPad: 'rounded-xl px-4 py-3',
+    headerRow: 'text-[13px] font-semibold text-slate-600 flex items-center gap-1.5',
+    fieldNum:
+      'inline-flex items-center justify-center min-w-5 h-5 px-1 rounded-full bg-slate-100 border border-slate-200/90 text-[11px] font-mono font-bold text-slate-500 shrink-0',
+    multiChoiceGrid: 'grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5',
+    multiChoiceItem: 'rounded-lg px-2.5 py-1.5 text-[15px] font-bold',
+    multiChoiceDot: 'mt-2 w-1.5 h-1.5',
+    scaleBadge: 'px-2.5 py-1 rounded-lg text-[15px] font-extrabold',
+    textareaText: 'text-[15px] leading-relaxed',
+    textareaFilledPad: 'rounded-lg px-3 py-2',
+    valueText: 'text-[15px]',
+    valueFilledPad: 'rounded-lg px-2.5 py-1',
+  },
+  compact: {
+    cardPad: 'rounded-lg px-2.5 py-2',
+    headerRow: 'text-[11px] font-semibold text-slate-600 flex items-center gap-1',
+    fieldNum:
+      'inline-flex items-center justify-center min-w-4 h-4 px-1 rounded-full bg-slate-100 border border-slate-200/90 text-[10px] font-mono font-bold text-slate-500 shrink-0',
+    multiChoiceGrid: 'grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-0.5',
+    multiChoiceItem: 'rounded-md px-2 py-1 text-xs font-bold',
+    multiChoiceDot: 'mt-1.5 w-1 h-1',
+    scaleBadge: 'px-2 py-0.5 rounded-md text-xs font-extrabold',
+    textareaText: 'text-xs leading-relaxed',
+    textareaFilledPad: 'rounded-md px-2.5 py-1.5',
+    valueText: 'text-xs',
+    valueFilledPad: 'rounded-md px-2 py-0.5',
+  },
+};
 
 function getScaleBadgeClass(val: number): string {
   if (val <= 3) return 'bg-emerald-50 text-emerald-800 border-emerald-200';
@@ -137,17 +188,20 @@ function FieldHeaderRow({
   label,
   originalQuestion,
   heading,
+  density,
 }: {
   readonly fieldNumber?: number;
   readonly effectiveIcon?: string;
   readonly label: string;
   readonly originalQuestion: string | null;
   readonly heading: string;
+  readonly density: DynamicFormDensity;
 }): React.ReactElement {
+  const styles = FIELD_DENSITY_STYLES[density];
   return (
-    <div className="text-[13px] font-semibold text-slate-600 flex items-center gap-1.5">
+    <div className={styles.headerRow}>
       {fieldNumber !== undefined && (
-        <span className="inline-flex items-center justify-center min-w-5 h-5 px-1 rounded-full bg-slate-100 border border-slate-200/90 text-[11px] font-mono font-bold text-slate-500 shrink-0">
+        <span className={styles.fieldNum}>
           {fieldNumber}
         </span>
       )}
@@ -170,9 +224,11 @@ export function DynamicFormFieldItem({
   locale = 'ar',
   iconName,
   matchedQuestionName,
+  density = 'default',
 }: DynamicFormFieldItemProps): React.ReactElement {
   const isEn = locale === 'en';
   const copy = isEn ? assessmentsCopyEn : assessmentsCopyAr;
+  const styles = FIELD_DENSITY_STYLES[density];
   const label = isEn ? field.labelEn || field.labelAr : field.labelAr || field.labelEn;
   const effectiveIcon = iconName || field.icon;
   const multiChoiceItems = extractMultiChoiceItems(value, field);
@@ -183,23 +239,24 @@ export function DynamicFormFieldItem({
   // 1. Multi-choice / Checkbox arrays (2+ items) rendered as crisp bullet points (max 2 per line)
   if (multiChoiceItems && multiChoiceItems.length > 1) {
     return (
-      <div className="rounded-xl bg-[#F9F8F6] border border-slate-200/80 px-4 py-3 space-y-2 col-span-1 sm:col-span-2">
+      <div className={`${styles.cardPad} bg-[#F9F8F6] border border-slate-200/80 space-y-2 col-span-1 sm:col-span-2`}>
         <FieldHeaderRow
           fieldNumber={fieldNumber}
           effectiveIcon={effectiveIcon}
           label={label}
           originalQuestion={originalQuestion}
           heading={copy.review.originalQuestionLabel}
+          density={density}
         />
-        <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
+        <ul className={styles.multiChoiceGrid}>
           {multiChoiceItems.map((choice) => (
             <li
               key={choice}
-              className="flex items-start gap-2 rounded-lg bg-emerald-50/50 border border-emerald-200/70 px-2.5 py-1.5 text-[15px] font-bold text-slate-900 leading-snug"
+              className={`flex items-start gap-2 bg-emerald-50/50 border border-emerald-200/70 text-slate-900 leading-snug ${styles.multiChoiceItem}`}
             >
               <span
                 aria-hidden="true"
-                className="mt-2 w-1.5 h-1.5 rounded-full bg-[#1C3B2B] shrink-0"
+                className={`rounded-full bg-[#1C3B2B] shrink-0 ${styles.multiChoiceDot}`}
               />
               <span className="break-words">{choice}</span>
             </li>
@@ -213,15 +270,16 @@ export function DynamicFormFieldItem({
   if (field.type === 'scale' && typeof value === 'number' && !isNaN(value)) {
     const scaleBadge = getScaleBadgeClass(value);
     return (
-      <div className="rounded-xl bg-[#F9F8F6] border border-slate-200/80 px-4 py-3 flex items-center justify-between gap-2">
+      <div className={`${styles.cardPad} bg-[#F9F8F6] border border-slate-200/80 flex items-center justify-between gap-2`}>
         <FieldHeaderRow
           fieldNumber={fieldNumber}
           effectiveIcon={effectiveIcon}
           label={label}
           originalQuestion={originalQuestion}
           heading={copy.review.originalQuestionLabel}
+          density={density}
         />
-        <span className={`px-2.5 py-1 rounded-lg text-[15px] font-extrabold border ${scaleBadge}`}>
+        <span className={`border ${styles.scaleBadge} ${scaleBadge}`}>
           {value} / 10
         </span>
       </div>
@@ -232,7 +290,7 @@ export function DynamicFormFieldItem({
   if (isComplex || field.type === 'textarea') {
     return (
       <div
-        className={`rounded-xl px-4 py-3 space-y-1.5 col-span-1 sm:col-span-2 border ${
+        className={`${styles.cardPad} space-y-1.5 col-span-1 sm:col-span-2 border ${
           isEmpty ? 'bg-slate-50/50 border-slate-100' : 'bg-[#F9F8F6] border-slate-200/80'
         }`}
       >
@@ -242,12 +300,13 @@ export function DynamicFormFieldItem({
           label={label}
           originalQuestion={originalQuestion}
           heading={copy.review.originalQuestionLabel}
+          density={density}
         />
         <div
-          className={`text-[15px] leading-relaxed whitespace-pre-wrap break-words ${
+          className={`${styles.textareaText} whitespace-pre-wrap break-words ${
             isEmpty
               ? 'text-slate-400 italic font-medium'
-              : 'rounded-lg bg-emerald-50/50 border border-emerald-200/70 px-3 py-2 text-slate-900 font-bold'
+              : `${styles.textareaFilledPad} bg-emerald-50/50 border border-emerald-200/70 text-slate-900 font-bold`
           }`}
         >
           {display}
@@ -259,7 +318,7 @@ export function DynamicFormFieldItem({
   // 4. Standard Field (DossierFieldRow-style stacked hierarchy)
   return (
     <div
-      className={`rounded-xl px-4 py-3 space-y-1.5 border ${
+      className={`${styles.cardPad} space-y-1.5 border ${
         isEmpty ? 'bg-slate-50/50 border-slate-100' : 'bg-[#F9F8F6] border-slate-200/80'
       }`}
     >
@@ -269,13 +328,14 @@ export function DynamicFormFieldItem({
         label={label}
         originalQuestion={originalQuestion}
         heading={copy.review.originalQuestionLabel}
+        density={density}
       />
       <div>
         <span
-          className={`inline-block text-[15px] break-words leading-snug ${
+          className={`inline-block ${styles.valueText} break-words leading-snug ${
             isEmpty
               ? 'font-medium text-slate-400 italic'
-              : `rounded-lg bg-emerald-50/50 border border-emerald-200/70 px-2.5 py-1 font-bold text-slate-900 ${
+              : `${styles.valueFilledPad} bg-emerald-50/50 border border-emerald-200/70 font-bold text-slate-900 ${
                   isMono ? 'font-mono' : ''
                 }`
           }`}

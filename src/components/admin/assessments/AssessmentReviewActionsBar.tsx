@@ -11,7 +11,11 @@ import {
   getAssessmentProfileDiffServerAction,
   approveAndSyncAssessmentServerAction,
 } from '@/actions/online-care';
-import type { AssessmentVitals, InternalFormSection } from '@/modules/assessments/domain/assessment.types';
+import type {
+  AssessmentVitals,
+  FormAnalysisConfig,
+  InternalFormSection,
+} from '@/modules/assessments/domain/assessment.types';
 import { ConflictResolutionDialog } from './ConflictResolutionDialog';
 import { AssessmentProfileDiffDialog } from './AssessmentProfileDiffDialog';
 import { CollectiveSectionAnalysisPanel } from './CollectiveSectionAnalysisPanel';
@@ -26,6 +30,7 @@ export interface AssessmentReviewActionsBarProps {
   readonly patientPhone?: string | null;
   readonly conflictReason?: string | null;
   readonly initialStaffNotes?: string | null;
+  readonly analysisConfig?: FormAnalysisConfig | null;
   readonly schemaSections?: readonly InternalFormSection[];
   readonly allSectionsData?: Record<string, unknown>;
   readonly vitals?: AssessmentVitals | null;
@@ -42,6 +47,7 @@ export function AssessmentReviewActionsBar({
   patientPhone,
   conflictReason,
   initialStaffNotes,
+  analysisConfig = null,
   schemaSections = [],
   allSectionsData = {},
   vitals,
@@ -125,6 +131,7 @@ export function AssessmentReviewActionsBar({
         <CollectiveSectionAnalysisPanel
           assessmentId={assessmentId}
           version={version}
+          analysisConfig={analysisConfig}
           schemaSections={schemaSections}
           allSectionsData={allSectionsData}
           vitals={vitals}

@@ -9,10 +9,14 @@ import { sanitizeAndParseRecallJson } from '@/modules/assessments/application/sa
 import { normalizeIncomingRecallAnalysis } from '@/modules/assessments/application/normalize-recall-ai-payload';
 import { validateSectionAiAgainstFormSchema } from '@/modules/assessments/application/validate-section-ai.service';
 import {
+  AiCalculatedMetricsSchema,
+  AiClinicalDataQualitySchema,
   AiClinicalPointSchema,
   AiMatchedFieldInsightSchema,
   AssessmentAiMetaSchema,
   SectionAiAnalysisEntrySchema,
+  type AiCalculatedMetrics,
+  type AiClinicalDataQuality,
   type AiClinicalPoint,
   type AssessmentAiMeta,
   type PatientAssessmentLedgerEntry,
@@ -67,6 +71,52 @@ const InboundSectionAiSchema = z.object({
   model: z.string().optional(),
 });
 
+const InboundOverallSummarySchema = z.object({
+  summaryAr: z.string().optional(),
+  summary_ar: z.string().optional(),
+  summaryEn: z.string().optional(),
+  summary_en: z.string().optional(),
+  clinicalRiskTier: z.string().optional(),
+  clinical_risk_tier: z.string().optional(),
+  priorityActions: z.array(z.string()).optional(),
+  priority_actions: z.array(z.string()).optional(),
+});
+
+const InboundDataQualitySchema = z.object({
+  redFlags: z.array(z.string()).optional(),
+  red_flags: z.array(z.string()).optional(),
+  missingInfoFlags: z.array(z.string()).optional(),
+  missing_info_flags: z.array(z.string()).optional(),
+  followUpChecklist: z.array(z.string()).optional(),
+  follow_up_checklist: z.array(z.string()).optional(),
+  dietitianReviewFlags: z.array(z.string()).optional(),
+  dietitian_review_flags: z.array(z.string()).optional(),
+});
+
+const InboundCalculatedMetricsSchema = z.object({
+  bmi: z.number().nullable().optional(),
+  bmiClass: z.string().nullable().optional(),
+  bmi_class: z.string().nullable().optional(),
+  ibwKg: z.number().nullable().optional(),
+  ibw_kg: z.number().nullable().optional(),
+  adjBwKg: z.number().nullable().optional(),
+  adj_bw_kg: z.number().nullable().optional(),
+  bmrKcal: z.number().nullable().optional(),
+  bmr_kcal: z.number().nullable().optional(),
+  tdeeEstimatedKcal: z.number().nullable().optional(),
+  tdee_estimated_kcal: z.number().nullable().optional(),
+  proteinTargetRangeG: z.array(z.number()).optional(),
+  protein_target_range_g: z.array(z.number()).optional(),
+  fluidTargetRangeL: z.array(z.number()).optional(),
+  fluid_target_range_l: z.array(z.number()).optional(),
+  oneYearDeltaKg: z.number().nullable().optional(),
+  one_year_delta_kg: z.number().nullable().optional(),
+  yoyoAmplitudeKg: z.number().nullable().optional(),
+  yoyo_amplitude_kg: z.number().nullable().optional(),
+  eiBmrRatio: z.number().nullable().optional(),
+  ei_bmr_ratio: z.number().nullable().optional(),
+});
+
 const AssessmentAiWebhookSchema = z.object({
   assessmentId: z.string().trim().min(1).optional(),
   assessment_id: z.string().trim().min(1).optional(),
@@ -95,26 +145,12 @@ const AssessmentAiWebhookSchema = z.object({
   analyzedAt: z.string().optional().nullable(),
   analyzed_at: z.string().optional().nullable(),
   model: z.string().optional(),
-  overallSummary: z
-    .object({
-      summaryAr: z.string().optional(),
-      summary_ar: z.string().optional(),
-      summaryEn: z.string().optional(),
-      summary_en: z.string().optional(),
-      clinicalRiskTier: z.string().optional(),
-      clinical_risk_tier: z.string().optional(),
-    })
-    .optional(),
-  overall_summary: z
-    .object({
-      summaryAr: z.string().optional(),
-      summary_ar: z.string().optional(),
-      summaryEn: z.string().optional(),
-      summary_en: z.string().optional(),
-      clinicalRiskTier: z.string().optional(),
-      clinical_risk_tier: z.string().optional(),
-    })
-    .optional(),
+  overallSummary: InboundOverallSummarySchema.optional(),
+  overall_summary: InboundOverallSummarySchema.optional(),
+  clinicalDataQuality: InboundDataQualitySchema.optional(),
+  clinical_data_quality: InboundDataQualitySchema.optional(),
+  calculatedMetrics: InboundCalculatedMetricsSchema.optional(),
+  calculated_metrics: InboundCalculatedMetricsSchema.optional(),
   sections: z.record(z.string(), InboundSectionAiSchema).optional(),
   clinical_analysis: z.union([z.record(z.string(), z.unknown()), z.string()]).optional(),
 });
@@ -189,6 +225,38 @@ function normalizeClinicalPoints(
     );
   }
   return normalized;
+}
+
+function normalizeDataQuality(
+  raw?: z.infer<typeof InboundDataQualitySchema>
+): AiClinicalDataQuality | undefined {
+  if (!raw) return undefined;
+  const clean = (arr?: string[]) => (arr ?? []).map((s) => s.trim()).filter(Boolean);
+  return AiClinicalDataQualitySchema.parse({
+    redFlags: clean(raw.redFlags ?? raw.red_flags),
+    missingInfoFlags: clean(raw.missingInfoFlags ?? raw.missing_info_flags),
+    followUpChecklist: clean(raw.followUpChecklist ?? raw.follow_up_checklist),
+    dietitianReviewFlags: clean(raw.dietitianReviewFlags ?? raw.dietitian_review_flags),
+  });
+}
+
+function normalizeCalculatedMetrics(
+  raw?: z.infer<typeof InboundCalculatedMetricsSchema>
+): AiCalculatedMetrics | undefined {
+  if (!raw) return undefined;
+  return AiCalculatedMetricsSchema.parse({
+    bmi: raw.bmi ?? undefined,
+    bmiClass: raw.bmiClass ?? raw.bmi_class ?? undefined,
+    ibwKg: raw.ibwKg ?? raw.ibw_kg ?? undefined,
+    adjBwKg: raw.adjBwKg ?? raw.adj_bw_kg ?? undefined,
+    bmrKcal: raw.bmrKcal ?? raw.bmr_kcal ?? undefined,
+    tdeeEstimatedKcal: raw.tdeeEstimatedKcal ?? raw.tdee_estimated_kcal ?? undefined,
+    proteinTargetRangeG: raw.proteinTargetRangeG ?? raw.protein_target_range_g,
+    fluidTargetRangeL: raw.fluidTargetRangeL ?? raw.fluid_target_range_l,
+    oneYearDeltaKg: raw.oneYearDeltaKg ?? raw.one_year_delta_kg ?? undefined,
+    yoyoAmplitudeKg: raw.yoyoAmplitudeKg ?? raw.yoyo_amplitude_kg ?? undefined,
+    eiBmrRatio: raw.eiBmrRatio ?? raw.ei_bmr_ratio ?? undefined,
+  });
 }
 
 function normalizeSectionEntries(
@@ -365,6 +433,17 @@ export async function POST(req: NextRequest) {
   }
 
   const summary = data.overallSummary ?? data.overall_summary;
+  const rawPriority = summary?.priorityActions ?? summary?.priority_actions;
+  const priorityActions = rawPriority
+    ? rawPriority.map((item) => item.trim()).filter(Boolean)
+    : undefined;
+  const clinicalDataQuality = normalizeDataQuality(
+    data.clinicalDataQuality ?? data.clinical_data_quality
+  );
+  const calculatedMetrics = normalizeCalculatedMetrics(
+    data.calculatedMetrics ?? data.calculated_metrics
+  );
+
   const aiMeta: AssessmentAiMeta = AssessmentAiMetaSchema.parse({
     googleDocId: data.googleDocId ?? data.google_doc_id ?? undefined,
     googleDocUrl: data.googleDocUrl ?? data.google_doc_url ?? undefined,
@@ -375,6 +454,9 @@ export async function POST(req: NextRequest) {
     overallSummaryAr: summary?.summaryAr ?? summary?.summary_ar,
     overallSummaryEn: summary?.summaryEn ?? summary?.summary_en,
     clinicalRiskTier: summary?.clinicalRiskTier ?? summary?.clinical_risk_tier,
+    priorityActions,
+    clinicalDataQuality,
+    calculatedMetrics,
     analyzedAt,
     validationDefects: [...defects],
   });

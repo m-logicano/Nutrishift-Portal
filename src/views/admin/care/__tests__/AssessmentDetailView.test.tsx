@@ -427,6 +427,7 @@ describe('AssessmentDetailView DB-Schema-Driven Architecture & Theme', () => {
     expect(html).not.toContain('الحقول المرتبطة بالتحليل');
     expect(html).not.toContain('يدعم بروتوكول التحكم في الأنسولين');
     expect(html).toContain('https://docs.google.com/document/d/TEST-INTAKE-DOC/edit');
+    expect(html.match(/https:\/\/docs\.google\.com\/document\/d\/TEST-INTAKE-DOC\/edit/g) ?? []).toHaveLength(1);
 
     // Lower Doctor's Analysis ("تحليل الطبيب") + icon-only edit trigger
     expect(html).toContain('data-testid="section-doctor-analysis"');
@@ -488,5 +489,75 @@ describe('AssessmentDetailView DB-Schema-Driven Architecture & Theme', () => {
     expect(html).not.toContain('إرشادات التحليل الإكلينيكي');
     expect(html).not.toContain('تقييم الدوخة والهبوط وربطها بمخزون الحديد.');
     expect(html).toContain('aria-label="1: أعراض الأنيميا"');
+  });
+
+  it('drives telemetryBanner, ClinicalTriageSummaryCard, and outputStructure strictly from DB analysisConfig', () => {
+    const html = renderToStaticMarkup(
+      <AssessmentDetailView
+        {...baseProps}
+        assessmentType="intake"
+        analysisConfig={{
+          schemaVersion: 'clinical_analysis_v2',
+          webhookPath: 'nutrishift-primary-intake-ai-analysis',
+          telemetryBanner: 'none',
+          strictValidation: true,
+          outputStructure: ['cons', 'suggestedActions'],
+          uiPanels: {
+            showOverallTriage: true,
+            showPriorityActions: true,
+            showClinicalDataQuality: true,
+            showCalculatedMetrics: true,
+            showSectionSummary: true,
+          },
+        }}
+        schemaSections={[
+          {
+            id: 'medical_history',
+            titleAr: 'التاريخ الصحي والإكلينيكي',
+            titleEn: 'Medical & Clinical History',
+            fields: [
+              { id: 'medicationsList', labelAr: 'قائمة الأدوية', labelEn: 'Medications List', type: 'textarea', required: false },
+            ],
+          },
+        ]}
+        allSectionsData={{
+          medicalHistory: { medicationsList: 'Metformin' },
+          sectionAiAnalysis: {
+            medical_history: {
+              sectionId: 'medical_history',
+              summaryAr: 'ملخص قسم التاريخ الصحي المعروض عبر التهيئة',
+              riskLevel: 'high',
+              pros: [{ textAr: 'نقطة إيجابية مخفية بواسطة outputStructure', fieldIds: ['medicationsList'] }],
+              cons: [{ textAr: 'استخدام دواء مزمن يتطلب متابعة B12', fieldIds: ['medicationsList'] }],
+              suggestedActions: [{ textAr: 'طلب تحليل B12', fieldIds: ['medicationsList'] }],
+            },
+          },
+          aiAnalysisMeta: {
+            overallSummaryAr: 'تقييم سريري شامل يتطلب مراجعة دوائية',
+            clinicalRiskTier: 'high',
+            priorityActions: ['طلب تحاليل أساسية قبل الحمية'],
+            clinicalDataQuality: {
+              redFlags: ['مؤشر خطورة دوائي مرتفع'],
+              missingInfoFlags: [],
+              followUpChecklist: ['تأكيد جرعة الميتفورمين'],
+              dietitianReviewFlags: [],
+            },
+            calculatedMetrics: {
+              bmi: 27.8,
+              bmiClass: 'Overweight',
+              bmrKcal: 1780,
+            },
+          },
+        }}
+      />
+    );
+
+    expect(html).toContain('data-testid="clinical-triage-summary-card"');
+    expect(html).toContain('تقييم سريري شامل يتطلب مراجعة دوائية');
+    expect(html).toContain('مؤشر خطورة دوائي مرتفع');
+    expect(html).toContain('1780 kcal');
+    expect(html).toContain('ملخص قسم التاريخ الصحي المعروض عبر التهيئة');
+    expect(html).not.toContain('نقطة إيجابية مخفية بواسطة outputStructure');
+    expect(html).toContain('استخدام دواء مزمن يتطلب متابعة B12');
   });
 });

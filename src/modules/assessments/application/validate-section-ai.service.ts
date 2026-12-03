@@ -96,18 +96,31 @@ export function validateSectionAiAgainstFormSchema(
       return !strictValidation;
     });
 
+    const allowedBuckets = new Set(
+      formSchema?.analysisConfig?.outputStructure ?? ['pros', 'cons', 'suggestedActions']
+    );
+
     sanitizedSections[key] = {
       ...entry,
       sectionId: targetSectionId,
-      pros: sanitizePointsFieldIds(targetSectionId, entry.pros, validFieldIds, strictValidation, defects),
-      cons: sanitizePointsFieldIds(targetSectionId, entry.cons, validFieldIds, strictValidation, defects),
-      suggestedActions: sanitizePointsFieldIds(
-        targetSectionId,
-        entry.suggestedActions,
-        validFieldIds,
-        strictValidation,
-        defects
-      ),
+      pros:
+        !strictValidation || allowedBuckets.has('pros')
+          ? sanitizePointsFieldIds(targetSectionId, entry.pros, validFieldIds, strictValidation, defects)
+          : [],
+      cons:
+        !strictValidation || allowedBuckets.has('cons')
+          ? sanitizePointsFieldIds(targetSectionId, entry.cons, validFieldIds, strictValidation, defects)
+          : [],
+      suggestedActions:
+        !strictValidation || allowedBuckets.has('suggestedActions')
+          ? sanitizePointsFieldIds(
+              targetSectionId,
+              entry.suggestedActions,
+              validFieldIds,
+              strictValidation,
+              defects
+            )
+          : [],
       matchedFields: validMatchedFields,
     };
   }

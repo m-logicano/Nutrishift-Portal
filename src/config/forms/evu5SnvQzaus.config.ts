@@ -132,8 +132,9 @@ export const evu5SnvQzausConfig: FormConfigDefinition = {
     },
     {
       flag: 'hasAllergies',
-      widgetIds: ['q_allergy'],
+      widgetIds: ['q_allergy', 'xh4SLhPt7gTa3T4FZL3STc'],
       triggerValues: ['نعم', 'yes', 'true'],
+      notesWidgetId: 'xh4SLhPt7gTa3T4FZL3STc',
     },
     {
       flag: 'isPregnantOrLactating',
@@ -248,6 +249,13 @@ export const evu5SnvQzausConfig: FormConfigDefinition = {
       fieldKey: 'sweetsOrSavory',
       section: 'eatingBehavior',
       targetKey: 'sweetsOrSavory',
+      transform: 'string',
+    },
+    {
+      widgetId: 'dc92ungwnn4JrqhCcx9SoR',
+      fieldKey: 'sweetsFrequency',
+      section: 'eatingBehavior',
+      targetKey: 'sweetsFrequency',
       transform: 'string',
     },
 
@@ -424,6 +432,13 @@ export const evu5SnvQzausConfig: FormConfigDefinition = {
       fieldKey: 'allergiesSummary',
       section: 'medicalHistory',
       targetKey: 'allergiesSummary',
+      transform: 'string',
+    },
+    {
+      widgetId: 'xh4SLhPt7gTa3T4FZL3STc',
+      fieldKey: 'allergiesDetails',
+      section: 'medicalHistory',
+      targetKey: 'allergiesDetails',
       transform: 'string',
     },
     {

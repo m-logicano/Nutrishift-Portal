@@ -4,16 +4,18 @@ import { assessmentsCopyAr } from '@/copy/assessments.ar';
 import { assessmentsCopyEn } from '@/copy/assessments.en';
 import type {
   AssessmentVitals,
+  FormAnalysisConfig,
   InternalFormField,
   InternalFormSection,
   RawUnmappedQuestion,
 } from '@/modules/assessments/domain/assessment.types';
+import type { DynamicFormDensity } from './DynamicFormFieldItem';
 import { DynamicFormSectionCard } from './DynamicFormSectionCard';
 import { normalizeUnicodeKey, type SubmittedIdentityFallback } from './resolve-field-value';
-import { extractAssessmentAiMeta } from './resolve-section-ai-analysis';
 
 export interface DynamicFormSchemaRendererProps {
   readonly sections: readonly InternalFormSection[];
+  readonly analysisConfig?: FormAnalysisConfig | null;
   readonly allSectionsData: Record<string, unknown>;
   readonly rawUnmappedQuestions?: readonly RawUnmappedQuestion[];
   readonly vitals?: AssessmentVitals | null;
@@ -23,7 +25,13 @@ export interface DynamicFormSchemaRendererProps {
   readonly assessmentId?: string;
   readonly version?: number;
   readonly canEditDoctorNotes?: boolean;
+  readonly density?: DynamicFormDensity;
 }
+
+const GRID_DENSITY_CLASSES: Readonly<Record<DynamicFormDensity, string>> = {
+  default: 'grid grid-cols-1 lg:grid-cols-2 gap-6 items-start',
+  compact: 'grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-start',
+};
 
 const ALWAYS_EXCLUDED_SECTIONS = new Set([
   'foodrecallanalysis',
@@ -105,6 +113,7 @@ function buildExtraRecordedSections(
 
 export function DynamicFormSchemaRenderer({
   sections,
+  analysisConfig = null,
   allSectionsData,
   rawUnmappedQuestions,
   vitals,
@@ -114,10 +123,10 @@ export function DynamicFormSchemaRenderer({
   assessmentId,
   version,
   canEditDoctorNotes = true,
+  density = 'default',
 }: DynamicFormSchemaRendererProps): React.ReactElement {
   const extraSections = buildExtraRecordedSections(sections, allSectionsData, locale);
   const combinedSections = [...sections, ...extraSections];
-  const aiMeta = extractAssessmentAiMeta(allSectionsData);
 
   if (combinedSections.length === 0) {
     return (
@@ -130,12 +139,13 @@ export function DynamicFormSchemaRenderer({
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+    <div className={GRID_DENSITY_CLASSES[density]}>
       {combinedSections.map((section, idx) => (
         <DynamicFormSectionCard
           key={section.id}
           section={section}
           sectionIndex={idx}
+          analysisConfig={analysisConfig}
           allSectionsData={allSectionsData}
           rawUnmappedQuestions={rawUnmappedQuestions}
           vitals={vitals}
@@ -145,7 +155,7 @@ export function DynamicFormSchemaRenderer({
           assessmentId={assessmentId}
           version={version}
           canEditDoctorNotes={canEditDoctorNotes}
-          aiMeta={aiMeta}
+          density={density}
         />
       ))}
     </div>

@@ -7,14 +7,18 @@ import type { AdminUiLocale } from '@/config/locale';
 import { assessmentsCopyAr } from '@/copy/assessments.ar';
 import { assessmentsCopyEn } from '@/copy/assessments.en';
 import type {
-  AssessmentAiMeta,
   AssessmentVitals,
+  FormAnalysisConfig,
   InternalFormSection,
   RawUnmappedQuestion,
 } from '@/modules/assessments/domain/assessment.types';
 import { Card, CardContent, CardTitle } from '@/components/ui/card';
 import { FieldIcon } from '../FieldIcon';
-import { DynamicFormFieldItem, formatFieldDisplayValue } from './DynamicFormFieldItem';
+import {
+  DynamicFormFieldItem,
+  formatFieldDisplayValue,
+  type DynamicFormDensity,
+} from './DynamicFormFieldItem';
 import { resolveFieldValueWithMeta, type SubmittedIdentityFallback } from './resolve-field-value';
 import {
   extractDoctorSectionNote,
@@ -25,6 +29,7 @@ import { SectionAnalysisColumn, type FieldRefInfo } from './SectionAnalysisColum
 export interface DynamicFormSectionCardProps {
   readonly section: InternalFormSection;
   readonly sectionIndex?: number;
+  readonly analysisConfig?: FormAnalysisConfig | null;
   readonly allSectionsData: Record<string, unknown>;
   readonly rawUnmappedQuestions?: readonly RawUnmappedQuestion[];
   readonly vitals?: AssessmentVitals | null;
@@ -34,13 +39,57 @@ export interface DynamicFormSectionCardProps {
   readonly assessmentId?: string;
   readonly version?: number;
   readonly canEditDoctorNotes?: boolean;
-  readonly aiMeta?: AssessmentAiMeta | null;
   readonly defaultOpen?: boolean;
+  readonly density?: DynamicFormDensity;
 }
+
+const SECTION_DENSITY_STYLES: Readonly<
+  Record<
+    DynamicFormDensity,
+    {
+      readonly headerPad: string;
+      readonly iconBox: string;
+      readonly iconSize: string;
+      readonly titleText: string;
+      readonly descText: string;
+      readonly countBadge: string;
+      readonly chevronBox: string;
+      readonly chevronIcon: string;
+      readonly fieldsPad: string;
+      readonly fieldsGrid: string;
+    }
+  >
+> = {
+  default: {
+    headerPad: 'px-5 py-3.5',
+    iconBox: 'w-10 h-10 rounded-xl',
+    iconSize: 'w-5 h-5',
+    titleText: 'text-base md:text-lg',
+    descText: 'text-[13px] leading-relaxed',
+    countBadge: 'text-xs px-2.5 py-1 rounded-lg',
+    chevronBox: 'w-7 h-7 rounded-lg',
+    chevronIcon: 'w-4 h-4',
+    fieldsPad: 'p-5',
+    fieldsGrid: 'grid grid-cols-1 sm:grid-cols-2 gap-3.5',
+  },
+  compact: {
+    headerPad: 'px-3.5 py-2.5',
+    iconBox: 'w-7 h-7 rounded-lg',
+    iconSize: 'w-3.5 h-3.5',
+    titleText: 'text-xs md:text-sm',
+    descText: 'text-[11px] leading-snug',
+    countBadge: 'text-[10px] px-2 py-0.5 rounded-md',
+    chevronBox: 'w-6 h-6 rounded-md',
+    chevronIcon: 'w-3.5 h-3.5',
+    fieldsPad: 'p-3',
+    fieldsGrid: 'grid grid-cols-1 sm:grid-cols-2 gap-2',
+  },
+};
 
 export function DynamicFormSectionCard({
   section,
   sectionIndex = 0,
+  analysisConfig = null,
   allSectionsData,
   rawUnmappedQuestions,
   vitals,
@@ -50,12 +99,13 @@ export function DynamicFormSectionCard({
   assessmentId,
   version,
   canEditDoctorNotes = true,
-  aiMeta,
   defaultOpen = true,
+  density = 'default',
 }: DynamicFormSectionCardProps): React.ReactElement {
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const isEn = locale === 'en';
   const copy = isEn ? assessmentsCopyEn : assessmentsCopyAr;
+  const styles = SECTION_DENSITY_STYLES[density];
   const title = isEn ? section.titleEn || section.titleAr : section.titleAr || section.titleEn;
   const description = isEn
     ? section.descriptionEn || section.descriptionAr
@@ -106,22 +156,22 @@ export function DynamicFormSectionCard({
             ? `${copy.review.accordionCollapse}: ${title}`
             : `${copy.review.accordionExpand}: ${title}`
         }
-        className={`w-full text-start px-5 py-3.5 border-b transition-colors flex items-center justify-between gap-3 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1C3B2B]/30 ${
+        className={`w-full text-start ${styles.headerPad} border-b transition-colors flex items-center justify-between gap-3 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1C3B2B]/30 ${
           toneStyles.headerBg
         } ${isOpen ? '' : 'border-b-0'}`}
       >
         <div className="flex items-center gap-3 min-w-0">
           <span
-            className={`w-10 h-10 rounded-xl border flex items-center justify-center shadow-2xs shrink-0 ${toneStyles.iconWrap}`}
+            className={`${styles.iconBox} border flex items-center justify-center shadow-2xs shrink-0 ${toneStyles.iconWrap}`}
           >
-            <FieldIcon name={sectionIcon} className="w-5 h-5" />
+            <FieldIcon name={sectionIcon} className={styles.iconSize} />
           </span>
           <div className="min-w-0 space-y-0.5">
-            <CardTitle className={`text-base md:text-lg font-extrabold truncate ${toneStyles.titleColor}`}>
+            <CardTitle className={`${styles.titleText} font-extrabold truncate ${toneStyles.titleColor}`}>
               {title}
             </CardTitle>
             {description && (
-              <p className={`text-[13px] font-medium leading-relaxed truncate ${toneStyles.subtitleColor}`}>
+              <p className={`${styles.descText} font-medium truncate ${toneStyles.subtitleColor}`}>
                 {description}
               </p>
             )}
@@ -130,16 +180,16 @@ export function DynamicFormSectionCard({
 
         <div className="flex items-center gap-2 shrink-0">
           <span
-            className={`text-xs font-bold bg-white/90 border border-white shadow-2xs px-2.5 py-1 rounded-lg ${toneStyles.titleColor}`}
+            className={`${styles.countBadge} font-bold bg-white/90 border border-white shadow-2xs ${toneStyles.titleColor}`}
           >
             {copy.review.fieldsCount(section.fields.length)}
           </span>
           <span
-            className={`w-7 h-7 rounded-lg bg-white/80 border border-white flex items-center justify-center transition-transform duration-200 ${
+            className={`${styles.chevronBox} bg-white/80 border border-white flex items-center justify-center transition-transform duration-200 ${
               toneStyles.chevronColor
             } ${isOpen ? 'rotate-180' : 'rotate-0'}`}
           >
-            <ChevronDown className="w-4 h-4" />
+            <ChevronDown className={styles.chevronIcon} />
           </span>
         </div>
       </button>
@@ -147,8 +197,8 @@ export function DynamicFormSectionCard({
       {isOpen && (
         <CardContent className="p-0 flex-1">
           <div className="grid grid-cols-1 lg:grid-cols-3 items-stretch">
-            <div className="lg:col-span-2 min-w-0 p-5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className={`lg:col-span-2 min-w-0 ${styles.fieldsPad}`}>
+              <div className={styles.fieldsGrid}>
                 {resolvedFields.map(({ field, fieldNumber, resolved }) => {
                   const iconOverride = fieldIcons?.[field.id] || field.icon;
 
@@ -161,6 +211,7 @@ export function DynamicFormSectionCard({
                       matchedQuestionName={resolved.matchedQuestionName}
                       locale={locale}
                       iconName={iconOverride}
+                      density={density}
                     />
                   );
                 })}
@@ -173,14 +224,15 @@ export function DynamicFormSectionCard({
             >
               <SectionAnalysisColumn
                 sectionId={section.id}
+                analysisConfig={analysisConfig}
                 assessmentId={assessmentId}
                 version={version}
                 canEditDoctorNotes={canEditDoctorNotes}
                 aiAnalysis={aiAnalysis}
                 initialDoctorNote={initialDoctorNote}
-                aiMeta={aiMeta}
                 fieldRefMap={fieldRefMap}
                 locale={locale}
+                density={density}
               />
             </aside>
           </div>
