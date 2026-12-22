@@ -23,7 +23,9 @@ import { ConditionNode } from '@/components/workflows/nodes/ConditionNode';
 import { DelayNode } from '@/components/workflows/nodes/DelayNode';
 import { WaitForWebhookNode } from '@/components/workflows/nodes/WaitForWebhookNode';
 import { TransformNode } from '@/components/workflows/nodes/TransformNode';
+import { ActionInspectorPanel } from '@/components/workflows/ActionInspectorPanel';
 import { JsonAstModal } from '@/components/workflows/JsonAstModal';
+import type { WorkflowCatalogDTO } from '@/lib/workflows/workflow-catalog';
 import { WorkflowAst, WorkflowNodeType } from '@/modules/workflows/domain/contracts/workflow-ast.contract';
 import { validateWorkflowAst } from '@/modules/workflows/domain/ast-validator';
 import { WORKFLOWS_COPY_EN } from '@/copy/workflows.en';
@@ -47,15 +49,46 @@ interface WorkflowCanvasEditorViewProps {
     is_active: boolean;
     ast_definition: WorkflowAst;
   };
+  catalog?: WorkflowCatalogDTO;
 }
 
-export function WorkflowCanvasEditorView({ initialWorkflow }: WorkflowCanvasEditorViewProps) {
+const EMPTY_CATALOG: WorkflowCatalogDTO = {
+  actions: [],
+  triggers: [],
+  routingProfiles: [],
+};
+
+export function WorkflowCanvasEditorView({
+  initialWorkflow,
+  catalog = EMPTY_CATALOG,
+}: WorkflowCanvasEditorViewProps) {
   const [nodes, setNodes] = useState<Node[]>(initialWorkflow.ast_definition.nodes as unknown as Node[]);
   const [edges, setEdges] = useState<Edge[]>(initialWorkflow.ast_definition.edges as unknown as Edge[]);
   const [workflowName, setWorkflowName] = useState(initialWorkflow.name);
   const [isSaving, setIsSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+
+  const selectedActionNode = useMemo(() => {
+    if (!selectedNodeId) return null;
+    const found = nodes.find((n) => n.id === selectedNodeId);
+    return found?.type === 'action' ? found : null;
+  }, [nodes, selectedNodeId]);
+
+  const handleUpdateActionNode = useCallback(
+    (next: { readonly actionId: string; readonly params: Record<string, unknown> }) => {
+      if (!selectedNodeId) return;
+      setNodes((nds) =>
+        nds.map((node) =>
+          node.id === selectedNodeId
+            ? { ...node, data: { ...node.data, actionId: next.actionId, params: next.params } }
+            : node
+        )
+      );
+    },
+    [selectedNodeId]
+  );
 
   const nodeTypes = useMemo(
     () => ({
@@ -212,20 +245,23 @@ export function WorkflowCanvasEditorView({ initialWorkflow }: WorkflowCanvasEdit
         </div>
       </div>
 
-      {/* Main Canvas + Floating Palette */}
-      <div className="relative flex-1">
-        <ReactFlow
-          nodes={nodes}
-          edges={edges}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onConnect={onConnect}
-          nodeTypes={nodeTypes}
-          fitView
-        >
-          <Controls />
-          <Background variant={BackgroundVariant.Dots} gap={16} size={1} />
-        </ReactFlow>
+      {/* Main Canvas + Floating Palette + Inspector */}
+      <div className="relative flex flex-1 overflow-hidden">
+        <div className="relative flex-1">
+          <ReactFlow
+            nodes={nodes}
+            edges={edges}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={onConnect}
+            onNodeClick={(_evt, node) => setSelectedNodeId(node.id)}
+            onPaneClick={() => setSelectedNodeId(null)}
+            nodeTypes={nodeTypes}
+            fitView
+          >
+            <Controls />
+            <Background variant={BackgroundVariant.Dots} gap={16} size={1} />
+          </ReactFlow>
 
         {/* Floating Node Palette */}
         <div className="absolute left-4 top-4 z-10 flex flex-col gap-1.5 rounded-lg border bg-card/95 p-2 shadow-lg backdrop-blur">
@@ -268,6 +304,23 @@ export function WorkflowCanvasEditorView({ initialWorkflow }: WorkflowCanvasEdit
             Wait Webhook
           </button>
         </div>
+        </div>
+
+        {selectedActionNode && (
+          <ActionInspectorPanel
+            nodeId={selectedActionNode.id}
+            actionId={String((selectedActionNode.data as { actionId?: unknown }).actionId ?? '')}
+            params={
+              ((selectedActionNode.data as { params?: Record<string, unknown> }).params ?? {}) as Record<
+                string,
+                unknown
+              >
+            }
+            catalog={catalog}
+            onChange={handleUpdateActionNode}
+            onClose={() => setSelectedNodeId(null)}
+          />
+        )}
       </div>
 
       <JsonAstModal

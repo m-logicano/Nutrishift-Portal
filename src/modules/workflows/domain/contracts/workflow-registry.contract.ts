@@ -35,6 +35,7 @@ export interface WorkflowActionContract<TInput = Record<string, unknown>> {
   label: string; // User-facing label e.g. 'Send WhatsApp Message'
   description: string;
   inputSchema: ZodType<TInput>;
+  outputHints?: readonly string[];
   execute: (input: TInput, context: WorkflowExecutionContext) => Promise<WorkflowActionResult>;
 }
 

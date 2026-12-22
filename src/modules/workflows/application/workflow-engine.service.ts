@@ -83,6 +83,7 @@ export class WorkflowEngineService implements IWorkflowEngineService {
 
     const nodesMap = new Map<string, WorkflowNode>(ast.nodes.map((n) => [n.id, n]));
     const context = { ...instance.current_context };
+    const stepHistory: Array<{ nodeId: string; output: Record<string, unknown> }> = [];
 
     // Determine entry nodes
     let currentNodes: string[] = [];
@@ -155,16 +156,36 @@ export class WorkflowEngineService implements IWorkflowEngineService {
             return;
           }
 
-          // Evaluate param variables from context (e.g., if param is a string starting with $ context lookup)
-          const resolvedParams: Record<string, unknown> = {};
-          for (const [k, v] of Object.entries(actionData.params || {})) {
-            if (typeof v === 'string' && v.startsWith('$')) {
-              const varKey = v.slice(1);
-              resolvedParams[k] = context[varKey] !== undefined ? context[varKey] : v;
-            } else {
-              resolvedParams[k] = v;
-            }
+          // Evaluate param variables recursively ($var and nested $var.nested dot-paths)
+          const rawParams = resolveWorkflowActionValue(actionData.params || {}, {
+            ...instance.initial_payload,
+            ...context,
+          }) as Record<string, unknown>;
+
+          // Validate against Zod inputSchema so defaults apply and bad params fail loud
+          const validatedParams = actionContract.inputSchema.safeParse(rawParams);
+          if (!validatedParams.success) {
+            const paramErr = `Invalid parameters for action '${actionData.actionId}': ${validatedParams.error.issues
+              .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+              .join('; ')}`;
+            await this.stepLogRepo.create({
+              instanceId,
+              nodeId,
+              nodeType: node.type,
+              actionId: actionData.actionId,
+              status: WORKFLOW_STEP_STATUSES.FAILED,
+              inputData: rawParams,
+              errorDetails: paramErr,
+              durationMs: Date.now() - startTime,
+            });
+            await this.instanceRepo.updateState(instanceId, instance.tenant_id, {
+              status: WORKFLOW_STATUSES.FAILED,
+              errorMessage: paramErr,
+            });
+            return;
           }
+
+          const resolvedParams = validatedParams.data as Record<string, unknown>;
 
           // Execute Action
           const actionResult = await actionContract.execute(resolvedParams, {
@@ -174,7 +195,7 @@ export class WorkflowEngineService implements IWorkflowEngineService {
             triggerEvent: instance.trigger_event,
             initialPayload: instance.initial_payload,
             variables: context,
-            stepHistory: [],
+            stepHistory: [...stepHistory],
           });
 
           if (!actionResult.success) {
@@ -196,9 +217,10 @@ export class WorkflowEngineService implements IWorkflowEngineService {
             return;
           }
 
-          // Merge output into context
+          // Merge output into context & step history
           if (actionResult.output) {
             Object.assign(context, actionResult.output);
+            stepHistory.push({ nodeId, output: actionResult.output });
           }
 
           await this.stepLogRepo.create({
@@ -387,6 +409,44 @@ export class WorkflowEngineService implements IWorkflowEngineService {
       errorMessage: instance.error_message,
     };
   }
+}
+
+const FORBIDDEN_PATH_SEGMENTS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function lookupNestedContextValue(
+  source: Record<string, unknown>,
+  rawPath: string
+): unknown {
+  const segments = rawPath.split('.').filter(Boolean);
+  if (segments.length === 0) return undefined;
+  let cursor: unknown = source;
+  for (const seg of segments) {
+    if (FORBIDDEN_PATH_SEGMENTS.has(seg)) return undefined;
+    if (cursor === null || cursor === undefined || typeof cursor !== 'object') return undefined;
+    const rec = cursor as Record<string, unknown>;
+    if (!Object.prototype.hasOwnProperty.call(rec, seg)) return undefined;
+    cursor = rec[seg];
+  }
+  return cursor;
+}
+
+function resolveWorkflowActionValue(value: unknown, context: Record<string, unknown>): unknown {
+  if (typeof value === 'string' && value.startsWith('$') && value.length > 1) {
+    const resolved = lookupNestedContextValue(context, value.slice(1));
+    return resolved !== undefined ? resolved : value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => resolveWorkflowActionValue(item, context));
+  }
+  if (value !== null && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (FORBIDDEN_PATH_SEGMENTS.has(k)) continue;
+      out[k] = resolveWorkflowActionValue(v, context);
+    }
+    return out;
+  }
+  return value;
 }
 
 export const workflowEngineService = new WorkflowEngineService();

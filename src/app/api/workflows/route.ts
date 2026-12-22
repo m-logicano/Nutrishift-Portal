@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { ensureWorkflowActionsBootstrapped } from '@/lib/bootstrap/register-workflow-actions';
+import { requirePermission, UnauthorizedError } from '@/modules/auth/application/permission-engine';
+import { resolveAuthorizedTenantId } from '@/modules/tenants/application/resolve-authorized-tenant';
 import { workflowDefinitionService } from '@/modules/workflows/application/workflow-definition.service';
 import { WorkflowAstSchema } from '@/modules/workflows/domain/contracts/workflow-ast.contract';
-import { z } from 'zod';
 
 const CreateWorkflowRequestSchema = z.object({
   name: z.string().min(2).max(128),
@@ -14,17 +17,24 @@ const CreateWorkflowRequestSchema = z.object({
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
-    const tenantId = request.headers.get('x-tenant-id') || 'tenant-default';
+    await requirePermission('admin:settings:general');
+    ensureWorkflowActionsBootstrapped();
+    const { tenantId } = await resolveAuthorizedTenantId(request.headers);
     const list = await workflowDefinitionService.listWorkflows(tenantId);
     return NextResponse.json({ workflows: list });
   } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      return NextResponse.json({ error: error.message }, { status: 403 });
+    }
     return NextResponse.json({ error: (error as Error).message }, { status: 500 });
   }
 }
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
-    const tenantId = request.headers.get('x-tenant-id') || 'tenant-default';
+    const permCtx = await requirePermission('admin:settings:general');
+    ensureWorkflowActionsBootstrapped();
+    const { tenantId } = await resolveAuthorizedTenantId(request.headers);
     const body = await request.json();
 
     const parseResult = CreateWorkflowRequestSchema.safeParse(body);
@@ -40,11 +50,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     const created = await workflowDefinitionService.createWorkflow({
       tenantId,
+      createdBy: parseResult.data.createdBy ?? permCtx.userId,
       ...parseResult.data,
     });
 
     return NextResponse.json({ success: true, workflow: created }, { status: 201 });
   } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      return NextResponse.json({ error: error.message }, { status: 403 });
+    }
     return NextResponse.json({ error: (error as Error).message }, { status: 400 });
   }
 }

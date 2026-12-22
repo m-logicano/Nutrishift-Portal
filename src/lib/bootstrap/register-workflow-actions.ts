@@ -1,4 +1,8 @@
 import { workflowRegistry } from '@/modules/workflows/application/workflow-registry.service';
+import { publishDomainEvent } from '@/modules/workflows/infrastructure/event-bus.listener';
+import { registerAiWorkflowActions } from '@/modules/ai/application/workflow-actions';
+import { aiGatewayService } from '@/modules/ai/application/ai-gateway.service';
+import { getFileStreamService } from '@/modules/storage/application/get-file-stream.service';
 import { registerCommunicationsWorkflowActions } from '@/modules/communications/application/workflow-actions';
 import { communicationService } from '@/modules/communications/application/communication.service';
 import { registerNotificationsWorkflowActions } from '@/modules/notifications/application/workflow-actions';
@@ -17,12 +21,52 @@ import { scopedUploadTokenService } from '@/modules/upload-tokens/application/sc
 import { NotificationOrchestrator } from '@/modules/notifications/application/orchestrator.service';
 import type { IWorkflowRegistry } from '@/modules/workflows/domain/contracts/workflow-registry.contract';
 
+async function streamToBuffer(stream: NodeJS.ReadableStream | ReadableStream): Promise<Buffer> {
+  if ('getReader' in stream) {
+    const reader = stream.getReader();
+    const chunks: Uint8Array[] = [];
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (value) chunks.push(value);
+    }
+    return Buffer.concat(chunks);
+  }
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+  return Buffer.concat(chunks);
+}
+
 /**
  * Composition Root for Workflow Action Registration.
  * Inverts dependencies: Domain modules never import the registry singleton;
  * they receive the registry contract and register their capabilities.
  */
 export function bootstrapAllWorkflowActions(registry: IWorkflowRegistry): void {
+  aiGatewayService.setDomainEventPublisher({
+    async publish(eventName, tenantId, payload) {
+      await publishDomainEvent(eventName, payload as Record<string, unknown>, tenantId);
+    },
+  });
+
+  registerAiWorkflowActions(registry, {
+    async loadDocumentAttachment(documentId) {
+      const { stream, contentType } = await getFileStreamService({
+        fileId: documentId,
+        actor: {
+          userId: 'system-workflow',
+          role: 'admin',
+          email: 'workflow@system.local',
+        },
+        action: 'download',
+      });
+      const fileBuffer = await streamToBuffer(stream);
+      return { fileBuffer, mimeType: contentType };
+    },
+  });
+
   registerCommunicationsWorkflowActions(registry);
   const orchestrator = new NotificationOrchestrator(communicationService);
   registerNotificationsWorkflowActions(registry, orchestrator);
@@ -92,9 +136,23 @@ export function bootstrapAllWorkflowActions(registry: IWorkflowRegistry): void {
   });
 }
 
+const WORKFLOW_BOOTSTRAP_KEY = '__nutrishiftWorkflowActionsBootstrapped';
+
+/**
+ * Idempotently initializes workflow actions and AI domain event wiring in Next.js or Worker runtimes.
+ */
+export function ensureWorkflowActionsBootstrapped(): void {
+  const g = globalThis as Record<string, unknown>;
+  if (g[WORKFLOW_BOOTSTRAP_KEY] === true) {
+    return;
+  }
+  bootstrapAllWorkflowActions(workflowRegistry);
+  g[WORKFLOW_BOOTSTRAP_KEY] = true;
+}
+
 /**
  * Convenience bootstrap helper for default standalone process initialization.
  */
 export function bootstrapDefaultWorkflowActions(): void {
-  bootstrapAllWorkflowActions(workflowRegistry);
+  ensureWorkflowActionsBootstrapped();
 }

@@ -3,8 +3,10 @@
 import React, { useState } from 'react';
 import { WorkflowAst } from '@/modules/workflows/domain/contracts/workflow-ast.contract';
 import { validateWorkflowAst } from '@/modules/workflows/domain/ast-validator';
+import { AI_CONFIG } from '@/config/ai';
+import { getAiCopy } from '@/copy/ai';
 import { WORKFLOWS_COPY_EN } from '@/copy/workflows.en';
-import { AlertCircle, Check, Copy, Upload } from 'lucide-react';
+import { AlertCircle, Check, Copy, Sparkles, Upload } from 'lucide-react';
 
 interface JsonAstModalProps {
   isOpen: boolean;
@@ -14,14 +16,40 @@ interface JsonAstModalProps {
 }
 
 export function JsonAstModal({ isOpen, onClose, currentAst, onImport }: JsonAstModalProps) {
+  const aiCopy = getAiCopy('en');
   const [activeTab, setActiveTab] = useState<'export' | 'import'>('export');
   const [importText, setImportText] = useState('');
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [isGenerating, setIsGenerating] = useState(false);
   const [errorMessages, setErrorMessages] = useState<string[]>([]);
   const [copied, setCopied] = useState(false);
 
   if (!isOpen) return null;
 
   const currentJsonString = JSON.stringify(currentAst, null, 2);
+
+  const handleGenerateWithAi = async () => {
+    if (!aiPrompt.trim()) return;
+    setErrorMessages([]);
+    setIsGenerating(true);
+    try {
+      const res = await fetch(AI_CONFIG.api.workflowGenerateAst, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: aiPrompt.trim() }),
+      });
+      const payload = (await res.json()) as { ast?: WorkflowAst; error?: string; details?: string[] };
+      if (!res.ok || !payload.ast) {
+        setErrorMessages([payload.error ?? 'AI AST generation failed.', ...(payload.details ?? [])]);
+        return;
+      }
+      setImportText(JSON.stringify(payload.ast, null, 2));
+    } catch (err) {
+      setErrorMessages([(err as Error).message]);
+    } finally {
+      setIsGenerating(false);
+    }
+  };
 
   const handleCopy = async () => {
     await navigator.clipboard.writeText(currentJsonString);
@@ -97,12 +125,32 @@ export function JsonAstModal({ isOpen, onClose, currentAst, onImport }: JsonAstM
               </p>
             </div>
           ) : (
-            <div>
+            <div className="space-y-3">
+              <div className="rounded-lg border border-[#C59B48]/40 bg-[#F9F8F6] p-3">
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={aiPrompt}
+                    onChange={(e) => setAiPrompt(e.target.value)}
+                    placeholder={aiCopy.workflowInspector.generateAstPlaceholder}
+                    className="flex-1 rounded-md border border-[#D8D3C8] bg-white px-3 py-1.5 text-xs text-slate-800 focus:border-[#1C3B2B] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleGenerateWithAi}
+                    disabled={isGenerating || aiPrompt.trim().length < 5}
+                    className="flex items-center gap-1.5 rounded-md bg-[#1C3B2B] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1C3B2B]/90 disabled:opacity-50"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-[#C59B48]" />
+                    {isGenerating ? '...' : aiCopy.workflowInspector.generateAstButton}
+                  </button>
+                </div>
+              </div>
               <textarea
                 placeholder="Paste AI-generated or custom Workflow JSON AST here..."
                 value={importText}
                 onChange={(e) => setImportText(e.target.value)}
-                rows={12}
+                rows={10}
                 className="w-full rounded-md border bg-background p-3 font-mono text-xs text-foreground focus:ring-2 focus:ring-primary focus:outline-none"
               />
 

@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { ensureWorkflowActionsBootstrapped } from '@/lib/bootstrap/register-workflow-actions';
+import { requirePermission, UnauthorizedError } from '@/modules/auth/application/permission-engine';
+import { resolveAuthorizedTenantId } from '@/modules/tenants/application/resolve-authorized-tenant';
 import { workflowDefinitionService } from '@/modules/workflows/application/workflow-definition.service';
 import { WorkflowAstSchema } from '@/modules/workflows/domain/contracts/workflow-ast.contract';
-import { z } from 'zod';
 
 const UpdateWorkflowRequestSchema = z.object({
   name: z.string().min(2).max(128).optional(),
@@ -17,8 +20,10 @@ export async function GET(
   context: { params: Promise<{ workflowId: string }> }
 ): Promise<NextResponse> {
   try {
+    await requirePermission('admin:settings:general');
+    ensureWorkflowActionsBootstrapped();
     const { workflowId } = await context.params;
-    const tenantId = request.headers.get('x-tenant-id') || 'tenant-default';
+    const { tenantId } = await resolveAuthorizedTenantId(request.headers);
 
     const item = await workflowDefinitionService.getWorkflow(workflowId, tenantId);
     if (!item) {
@@ -27,6 +32,9 @@ export async function GET(
 
     return NextResponse.json({ workflow: item });
   } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      return NextResponse.json({ error: error.message }, { status: 403 });
+    }
     return NextResponse.json({ error: (error as Error).message }, { status: 500 });
   }
 }
@@ -36,8 +44,10 @@ export async function PUT(
   context: { params: Promise<{ workflowId: string }> }
 ): Promise<NextResponse> {
   try {
+    await requirePermission('admin:settings:general');
+    ensureWorkflowActionsBootstrapped();
     const { workflowId } = await context.params;
-    const tenantId = request.headers.get('x-tenant-id') || 'tenant-default';
+    const { tenantId } = await resolveAuthorizedTenantId(request.headers);
     const body = await request.json();
 
     const parseResult = UpdateWorkflowRequestSchema.safeParse(body);
@@ -59,6 +69,9 @@ export async function PUT(
 
     return NextResponse.json({ success: true, workflow: updated });
   } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      return NextResponse.json({ error: error.message }, { status: 403 });
+    }
     return NextResponse.json({ error: (error as Error).message }, { status: 400 });
   }
 }

@@ -20,10 +20,10 @@ import { NotificationPayloadSchema, type NotificationPayload } from '@/modules/n
 import { renderTemplate } from '@/modules/notifications/templates';
 import { communicationService } from '@/modules/communications/application/communication.service';
 import type { SendMessageRequest } from '@/modules/communications/domain/contracts/communication-service';
-import { bootstrapAllWorkflowActions } from '@/lib/bootstrap/register-workflow-actions';
-import { workflowRegistry } from '@/modules/workflows/application/workflow-registry.service';
+import { ensureWorkflowActionsBootstrapped } from '@/lib/bootstrap/register-workflow-actions';
 import { outboxPollerService } from '@/lib/outbox/outbox-poller.service';
 import { createCommunicationWorker } from '@/modules/communications/infrastructure/worker';
+import { startWorkflowWorker } from '@/modules/workflows/infrastructure/worker';
 
 export function notificationPayloadToSendRequest(
   payload: NotificationPayload,
@@ -48,10 +48,11 @@ export function notificationPayloadToSendRequest(
 export function startWorkers() {
   console.log('🚀 [Nutrishift Worker] Initializing BullMQ Worker processes...');
 
-  // Initialize composition root for workflow action registry
-  bootstrapAllWorkflowActions(workflowRegistry);
+  // Initialize composition root for workflow action registry and AI domain events
+  ensureWorkflowActionsBootstrapped();
 
-  // Start Transactional Outbox Poller
+  // Start Workflow Engine BullMQ Worker + Outbox Poller
+  const workflowWorker = startWorkflowWorker();
   outboxPollerService.start();
 
   const notificationWorker = new Worker(
@@ -247,6 +248,7 @@ export function startWorkers() {
     commImmediateWorker,
     commBatchWorker,
     externalSyncWorker,
+    workflowWorker,
     heartbeatRedis,
     heartbeatInterval,
     outboxPoller: outboxPollerService,
