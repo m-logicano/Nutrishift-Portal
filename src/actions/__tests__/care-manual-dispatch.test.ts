@@ -56,7 +56,13 @@ describe('US1: confirmManualAssessmentDispatchAction (T002)', () => {
       formId: 'form-1',
     });
 
-    expect(requireStaff).toHaveBeenCalledWith('admin', 'dietitian', 'receptionist');
+    expect(requireStaff).toHaveBeenCalledWith(
+      'admin',
+      'clinic_manager',
+      'dietitian',
+      'nurse',
+      'receptionist'
+    );
     expect(res.success).toBe(true);
     expect(res.dispatchStatus).toBe('sent');
     expect(markAttemptSpy).toHaveBeenCalledWith(
@@ -100,7 +106,13 @@ describe('US1: confirmManualAssessmentDispatchAction (T002)', () => {
       formId: 'form-1',
     });
 
-    expect(requireStaff).toHaveBeenCalledWith('admin', 'dietitian', 'receptionist');
+    expect(requireStaff).toHaveBeenCalledWith(
+      'admin',
+      'clinic_manager',
+      'dietitian',
+      'nurse',
+      'receptionist'
+    );
     expect(res.success).toBe(true);
     expect(res.dispatchStatus).toBe('pending');
     expect(markAttemptSpy).toHaveBeenCalledWith(

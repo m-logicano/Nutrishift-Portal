@@ -1,9 +1,36 @@
 'use client';
 
-import React from 'react';
+import React, { createContext, useContext } from 'react';
 import { useSession } from 'next-auth/react';
 import type { PermissionKey } from '@/config/permissions';
 import { DEFAULT_ROLE_PERMISSIONS, SUPER_ADMIN_ROLE_ID } from '@/config/permissions';
+
+export interface AdminPermissionsContextValue {
+  readonly userId: string;
+  readonly roleId: string;
+  readonly permissions: readonly PermissionKey[];
+  readonly isImpersonating?: boolean;
+}
+
+const AdminPermissionsContext = createContext<AdminPermissionsContextValue | null>(null);
+
+export function AdminPermissionsProvider({
+  value,
+  children,
+}: {
+  readonly value: AdminPermissionsContextValue;
+  readonly children: React.ReactNode;
+}) {
+  return (
+    <AdminPermissionsContext.Provider value={value}>
+      {children}
+    </AdminPermissionsContext.Provider>
+  );
+}
+
+export function useAdminPermissions(): AdminPermissionsContextValue | null {
+  return useContext(AdminPermissionsContext);
+}
 
 interface PermissionGateProps {
   permission: PermissionKey;
@@ -12,11 +39,11 @@ interface PermissionGateProps {
 }
 
 /**
- * Declarative Client Component to conditionally render UI elements
- * based on user role and assigned permissions.
+ * Declarative Client Component to conditionally render UI elements based on
+ * live resolved permissions (RolePolicies + StaffOverrides) when inside AdminLayout,
+ * with fallback to DEFAULT_ROLE_PERMISSIONS outside admin context.
  *
- * NOTE: This is for UX presentation only. All mutations and routes MUST
- * enforce requirePermission() on the server boundary.
+ * NOTE: UX presentation only — mutations and routes MUST enforce requirePermission() server-side.
  */
 export function PermissionGate({
   permission,
@@ -24,26 +51,25 @@ export function PermissionGate({
   children,
 }: PermissionGateProps) {
   const { data: session } = useSession();
+  const liveContext = useAdminPermissions();
+
+  if (liveContext) {
+    return liveContext.permissions.includes(permission) ? <>{children}</> : <>{fallback}</>;
+  }
 
   if (!session?.user) {
     return <>{fallback}</>;
   }
 
-  const role = (session.user as { staffRole?: string; role?: string }).staffRole ||
-               (session.user as { role?: string }).role || 'free';
+  const role =
+    (session.user as { staffRole?: string; role?: string }).staffRole ||
+    (session.user as { role?: string }).role ||
+    'free';
 
-  // SuperAdmin has universal client visibility
   if (role === SUPER_ADMIN_ROLE_ID) {
     return <>{children}</>;
   }
 
-  // Check base role permissions
   const rolePerms = DEFAULT_ROLE_PERMISSIONS[role] || [];
-  const hasAccess = rolePerms.includes(permission);
-
-  if (hasAccess) {
-    return <>{children}</>;
-  }
-
-  return <>{fallback}</>;
+  return rolePerms.includes(permission) ? <>{children}</> : <>{fallback}</>;
 }

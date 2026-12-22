@@ -1,6 +1,7 @@
 import React from 'react';
 import { cookies } from 'next/headers';
 import { requireStaff } from '@/lib/auth/guards';
+import { STAFF_ROLE_GROUPS } from '@/config/permissions';
 import { getFilteredAssessmentsAction } from '@/actions/care';
 import { AssessmentsQueueView } from '@/components/admin/care/AssessmentsQueueView';
 import { CARE_CONFIG } from '@/config/care';
@@ -13,7 +14,7 @@ interface PageProps {
 }
 
 export default async function ClinicCareAssessmentsPage(props: PageProps) {
-  await requireStaff('admin', 'dietitian');
+  await requireStaff(...STAFF_ROLE_GROUPS.clinicalPractitioners);
   const [cookieStore, { status: filterStatus }] = await Promise.all([
     cookies(),
     props.searchParams,

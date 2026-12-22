@@ -1,5 +1,6 @@
 import React from 'react';
 import { requireStaff } from '@/lib/auth/guards';
+import { STAFF_ROLE_GROUPS } from '@/config/permissions';
 import { NavLink } from '@/components/admin/NavLink';
 import { Package2, Stethoscope, Layers, UserCog } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -9,7 +10,7 @@ export interface CatalogLayoutProps {
 }
 
 export default async function CatalogLayout({ children }: CatalogLayoutProps) {
-  await requireStaff('admin');
+  await requireStaff(...STAFF_ROLE_GROUPS.clinicManagement);
 
   return (
     <div className="space-y-6 pb-12">

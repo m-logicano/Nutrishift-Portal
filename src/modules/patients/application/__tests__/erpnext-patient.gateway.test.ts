@@ -1,12 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { erpnext, ERPNextApiError } from '@/lib/erpnext/client';
-import { ERPNextPatientGateway } from '../../infrastructure/erpnext-patient.gateway';
+import {
+  ERPNextPatientGateway,
+  resetOptionalPatientFieldExclusions,
+} from '../../infrastructure/erpnext-patient.gateway';
 
 describe('ERPNextPatientGateway fail-loud behavior', () => {
   let gateway: ERPNextPatientGateway;
 
   beforeEach(() => {
     vi.restoreAllMocks();
+    resetOptionalPatientFieldExclusions();
     gateway = new ERPNextPatientGateway();
   });
 
@@ -41,5 +45,32 @@ describe('ERPNextPatientGateway fail-loud behavior', () => {
     );
 
     await expect(gateway.findPatientsByPhone('01012345678')).rejects.toThrow(ERPNextApiError);
+  });
+
+  it('retries list queries without unprovisioned optional pinned fields like custom_pinned_symptoms_json', async () => {
+    const getSpy = vi
+      .spyOn(erpnext, 'get')
+      .mockRejectedValueOnce(
+        new ERPNextApiError(
+          417,
+          '/api/resource/Patient',
+          'Field not permitted in query: custom_pinned_symptoms_json'
+        )
+      )
+      .mockResolvedValueOnce([
+        {
+          name: 'PAT-0001',
+          patient_name: 'مريض تجريبي',
+          status: 'Active',
+          custom_subscription_tier: 'free',
+        },
+      ]);
+
+    const res = await gateway.findPatientsByEmail('patient@example.com');
+    expect(res).toHaveLength(1);
+    expect(res[0].name).toBe('PAT-0001');
+    expect(getSpy).toHaveBeenCalledTimes(2);
+    const secondCallUrl = getSpy.mock.calls[1][0] as string;
+    expect(secondCallUrl).not.toContain('custom_pinned_symptoms_json');
   });
 });

@@ -12,7 +12,9 @@ import { CommandPalette } from '@/components/admin/CommandPalette';
 import { AdminLanguageSwitcher } from '@/components/admin/AdminLanguageSwitcher';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { AdminBodyClass } from '@/components/admin/AdminBodyClass';
+import { AdminPermissionsProvider } from '@/components/auth/PermissionGate';
 import { getActiveImpersonationSession } from '@/modules/auth/application/impersonation.service';
+import { resolveEffectivePermissions } from '@/modules/auth/application/permission-engine';
 import { getClinicDefaults, getActiveBranch } from '@/modules/admin/clinic-settings';
 import { ImpersonationBanner } from '@/components/admin/ImpersonationBanner';
 import {
@@ -34,6 +36,12 @@ export default async function AdminLayout({
     cookies(),
   ]);
   const effectiveRole = impersonation?.assumedRole || staff.staffRole;
+  const permContext = await resolveEffectivePermissions(
+    impersonation?.assumedUserId || staff.userId,
+    effectiveRole,
+    Boolean(impersonation),
+    impersonation ? undefined : staff.email
+  );
 
   const activeBranchId = cookieStore.get('nutrishift_active_branch_id')?.value;
   const activeBranch = getActiveBranch(defaults, activeBranchId);
@@ -48,12 +56,13 @@ export default async function AdminLayout({
   const t = getPortalTranslations(activeLocale);
 
   return (
-    <div
-      className="admin-root min-h-screen bg-[#F8FAFC] text-slate-900 flex w-full"
-      dir={isEn ? 'ltr' : 'rtl'}
-      lang={isEn ? 'en' : 'ar'}
-      style={{ backgroundColor: '#F8FAFC', color: '#0F172A', width: '100%', minHeight: '100vh' }}
-    >
+    <AdminPermissionsProvider value={permContext}>
+      <div
+        className="admin-root min-h-screen bg-[#F8FAFC] text-slate-900 flex w-full"
+        dir={isEn ? 'ltr' : 'rtl'}
+        lang={isEn ? 'en' : 'ar'}
+        style={{ backgroundColor: '#F8FAFC', color: '#0F172A', width: '100%', minHeight: '100vh' }}
+      >
       {/* Ensure html.is-admin is attached for robust cross-browser rem/font-size scaling */}
       <AdminBodyClass />
 
@@ -142,6 +151,7 @@ export default async function AdminLayout({
           {children}
         </main>
       </div>
-    </div>
+      </div>
+    </AdminPermissionsProvider>
   );
 }

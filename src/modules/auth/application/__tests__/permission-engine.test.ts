@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   redirect: vi.fn(),
   getRolePolicies: vi.fn<() => Promise<RolePoliciesRegistry>>(),
   getStaffOverrides: vi.fn<() => Promise<StaffOverridesRegistry>>(),
+  isStaffUserRevoked: vi.fn<() => Promise<boolean>>(),
   getActiveImpersonationSession: vi.fn(),
 }));
 
@@ -20,6 +21,7 @@ vi.mock('next/navigation', () => ({ redirect: mocks.redirect }));
 vi.mock('../../infrastructure/role-policy.repo', () => ({
   getRolePolicies: mocks.getRolePolicies,
   getStaffOverrides: mocks.getStaffOverrides,
+  isStaffUserRevoked: mocks.isStaffUserRevoked,
 }));
 vi.mock('../impersonation.service', () => ({
   getActiveImpersonationSession: mocks.getActiveImpersonationSession,
@@ -35,6 +37,7 @@ describe('permission-engine', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getStaffOverrides.mockResolvedValue({});
+    mocks.isStaffUserRevoked.mockResolvedValue(false);
     mocks.getActiveImpersonationSession.mockResolvedValue(null);
   });
 
@@ -161,6 +164,176 @@ describe('permission-engine', () => {
     });
 
     await expect(requirePermission('clinical:inbody:read')).rejects.toBeInstanceOf(
+      UnauthorizedError
+    );
+  });
+
+  it('resolves email-keyed StaffOverride and overrides stale JWT baseRole when not impersonating', async () => {
+    mocks.getRolePolicies.mockResolvedValue({
+      receptionist: {
+        roleId: 'receptionist',
+        title: 'Receptionist',
+        description: '',
+        isSystem: true,
+        permissions: ['clinical:appointments:read'],
+        updatedAt: '2026-12-03 10:00:00',
+        updatedBy: 'system',
+      },
+      clinic_manager: {
+        roleId: 'clinic_manager',
+        title: 'Clinic Manager',
+        description: '',
+        isSystem: true,
+        permissions: ['clinical:appointments:read', 'admin:settings:general'],
+        updatedAt: '2026-12-03 10:00:00',
+        updatedBy: 'system',
+      },
+    });
+    mocks.getStaffOverrides.mockResolvedValue({
+      'sara@nutri-shift.com': {
+        userId: 'sara@nutri-shift.com',
+        roleId: 'clinic_manager',
+        customGranted: ['financial:reports:export'],
+        customRevoked: [],
+      },
+    });
+
+    const context = await resolveEffectivePermissions(
+      'PAT-2026-00010',
+      'receptionist',
+      false,
+      'Sara@nutri-shift.com'
+    );
+
+    expect(context.roleId).toBe('clinic_manager');
+    expect(context.permissions).toContain('admin:settings:general');
+    expect(context.permissions).toContain('financial:reports:export');
+  });
+
+  it('requirePermission honors live StaffOverride roleId keyed by user.email', async () => {
+    mocks.auth.mockResolvedValue({
+      user: {
+        id: 'PAT-2026-00010',
+        email: 'manager@nutri-shift.com',
+        role: 'receptionist',
+        staffRole: 'receptionist',
+      },
+    });
+    mocks.getRolePolicies.mockResolvedValue({
+      receptionist: {
+        roleId: 'receptionist',
+        title: 'Receptionist',
+        description: '',
+        isSystem: true,
+        permissions: ['clinical:appointments:read'],
+        updatedAt: '2026-12-03 10:00:00',
+        updatedBy: 'system',
+      },
+      clinic_manager: {
+        roleId: 'clinic_manager',
+        title: 'Clinic Manager',
+        description: '',
+        isSystem: true,
+        permissions: ['admin:settings:staff_roles'],
+        updatedAt: '2026-12-03 10:00:00',
+        updatedBy: 'system',
+      },
+    });
+    mocks.getStaffOverrides.mockResolvedValue({
+      'manager@nutri-shift.com': {
+        userId: 'manager@nutri-shift.com',
+        roleId: 'clinic_manager',
+        customGranted: [],
+        customRevoked: [],
+      },
+    });
+
+    const ctx = await requirePermission('admin:settings:staff_roles');
+    expect(ctx.roleId).toBe('clinic_manager');
+    expect(ctx.permissions).toContain('admin:settings:staff_roles');
+  });
+
+  it('uses assumedUserId overrides (not admin overrides) during impersonation', async () => {
+    mocks.auth.mockResolvedValue({
+      user: {
+        id: 'admin@nutri-shift.com',
+        email: 'admin@nutri-shift.com',
+        role: 'admin',
+        staffRole: 'admin',
+      },
+    });
+    mocks.getActiveImpersonationSession.mockResolvedValue({
+      isImpersonating: true,
+      assumedRole: 'receptionist',
+      assumedUserId: 'senior.reception@nutri-shift.com',
+    });
+    mocks.getRolePolicies.mockResolvedValue({
+      receptionist: {
+        roleId: 'receptionist',
+        title: 'Receptionist',
+        description: '',
+        isSystem: true,
+        permissions: ['clinical:appointments:read'],
+        updatedAt: '2026-12-03 10:00:00',
+        updatedBy: 'system',
+      },
+    });
+    mocks.getStaffOverrides.mockResolvedValue({
+      'admin@nutri-shift.com': {
+        userId: 'admin@nutri-shift.com',
+        roleId: 'admin',
+        customGranted: ['financial:reports:export'],
+        customRevoked: [],
+      },
+      'senior.reception@nutri-shift.com': {
+        userId: 'senior.reception@nutri-shift.com',
+        roleId: 'receptionist',
+        customGranted: ['clinical:inbody:read'],
+        customRevoked: [],
+      },
+    });
+
+    const ctx = await requirePermission('clinical:inbody:read');
+    expect(ctx.userId).toBe('senior.reception@nutri-shift.com');
+    expect(ctx.permissions).toContain('clinical:inbody:read');
+    expect(ctx.permissions).not.toContain('financial:reports:export');
+  });
+
+  it('rejects disabled/revoked staff sessions in requirePermission', async () => {
+    mocks.auth.mockResolvedValue({
+      user: {
+        id: 'disabled@nutri-shift.com',
+        email: 'disabled@nutri-shift.com',
+        role: 'receptionist',
+        staffRole: 'receptionist',
+      },
+    });
+    mocks.isStaffUserRevoked.mockResolvedValueOnce(true);
+
+    await expect(requirePermission('clinical:appointments:read')).rejects.toBeInstanceOf(
+      UnauthorizedError
+    );
+  });
+
+  it('rejects customer and patient sessions even if a stale StaffOverride exists in overrides', async () => {
+    mocks.auth.mockResolvedValue({
+      user: {
+        id: 'CUST-999',
+        email: 'leaked.customer@gmail.com',
+        kind: 'customer',
+        role: 'customer',
+      },
+    });
+    mocks.getStaffOverrides.mockResolvedValue({
+      'leaked.customer@gmail.com': {
+        userId: 'leaked.customer@gmail.com',
+        roleId: 'receptionist',
+        customGranted: ['clinical:appointments:read'],
+        customRevoked: [],
+      },
+    });
+
+    await expect(requirePermission('clinical:appointments:read')).rejects.toBeInstanceOf(
       UnauthorizedError
     );
   });

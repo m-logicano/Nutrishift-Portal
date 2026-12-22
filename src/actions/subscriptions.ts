@@ -3,6 +3,7 @@
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { auth } from '@/auth';
 import { requireStaff } from '@/lib/auth/guards';
+import { STAFF_ROLE_GROUPS } from '@/config/permissions';
 import { getPatientProfile } from '@/lib/erpnext/services';
 import { logAudit } from '@/lib/audit/logger';
 import { addClinicDays, getClinicToday } from '@/lib/timezone';
@@ -103,7 +104,7 @@ export async function activateSubscriptionAction(rawPayload: unknown): Promise<{
   message?: string;
   error?: string;
 }> {
-  const staff = await requireStaff('admin');
+  const staff = await requireStaff(...STAFF_ROLE_GROUPS.frontdeskOps);
   const parsed = ActivateSubscriptionSchema.safeParse(rawPayload);
   if (!parsed.success) {
     return {
@@ -234,7 +235,7 @@ export async function rejectSubscriptionAction(rawPayload: unknown): Promise<{
   message?: string;
   error?: string;
 }> {
-  const staff = await requireStaff('admin');
+  const staff = await requireStaff(...STAFF_ROLE_GROUPS.frontdeskOps);
   const parsed = RejectSubscriptionSchema.safeParse(rawPayload);
   if (!parsed.success) {
     return {
@@ -299,7 +300,7 @@ export async function getPendingSubscriptionsQueueAction(): Promise<{
   queue?: ManualPaymentRequest[];
   error?: string;
 }> {
-  await requireStaff('admin');
+  await requireStaff(...STAFF_ROLE_GROUPS.frontdeskOps);
   try {
     const queue = await getPendingManualPaymentRequests();
     return { success: true, queue };
@@ -339,7 +340,7 @@ export async function listActiveSubscriptionsAction(params: {
   total?: number;
   error?: string;
 }> {
-  await requireStaff('admin');
+  await requireStaff(...STAFF_ROLE_GROUPS.frontdeskOps);
   try {
     const { listPatients } = await import('@/modules/admin/patient-directory');
     const res = await listPatients({

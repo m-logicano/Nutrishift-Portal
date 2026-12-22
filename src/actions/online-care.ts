@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { erpnext } from '@/lib/erpnext/client';
 import { logAudit } from '@/lib/audit/logger';
 import { requireStaff } from '@/lib/auth/guards';
+import { STAFF_ROLE_GROUPS } from '@/config/permissions';
 import { careGateway } from '@/modules/care/infrastructure/erpnext-care.gateway';
 import { assessmentLedgerRepository } from '@/modules/assessments/infrastructure/repositories/assessment-ledger.repo';
 import { erpnextAssessmentSyncProjector } from '@/modules/assessments/infrastructure/sync/erpnext-assessment-sync.projector';
@@ -54,7 +55,7 @@ export async function getOnlineCareDaySessionsAction(
   practitionerId?: string
 ): Promise<{ success: boolean; data?: OnlineCareDayView; error?: string }> {
   try {
-    await requireStaff('admin', 'receptionist', 'dietitian');
+    await requireStaff(...STAFF_ROLE_GROUPS.clinicalTeam);
     const targetDate = date || getClinicToday();
 
     const allSessions = await careGateway.getSessions({
@@ -100,7 +101,7 @@ export async function updateOnlineCareSessionStatusAction(
   newStatus: CareSessionStatus
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const staff = await requireStaff('admin', 'receptionist', 'dietitian');
+    const staff = await requireStaff(...STAFF_ROLE_GROUPS.clinicalTeam);
     await careGateway.updateSessionStatus(appointmentId, newStatus, {
       email: staff.email,
       name: staff.name || staff.email,
@@ -127,7 +128,7 @@ export async function getOnlineCareTaskboardAction(): Promise<{
   error?: string;
 }> {
   try {
-    await requireStaff('admin', 'dietitian');
+    await requireStaff(...STAFF_ROLE_GROUPS.clinicalPractitioners);
 
     const endpoint = buildErpNextListQuery('Patient Assessment', {
       fields: ERPNEXT_VERIFIED_FIELDS.patientAssessment,
@@ -192,7 +193,7 @@ export async function transitionAssessmentStatusAction(
 ): Promise<{ success: boolean; version?: number; error?: string }> {
   try {
     const parsed = TransitionAssessmentReviewInputSchema.parse(rawInput);
-    const staff = await requireStaff('admin', 'dietitian');
+    const staff = await requireStaff(...STAFF_ROLE_GROUPS.clinicalPractitioners);
     const ledgerRepo = deps.ledgerRepo ?? assessmentLedgerRepository;
     const syncProjector = deps.syncProjector ?? erpnextAssessmentSyncProjector;
 
@@ -329,7 +330,7 @@ export async function approveAndSyncAssessmentServerAction(input: {
   staffNotes?: string;
 }): Promise<{ success: boolean; error?: string }> {
   try {
-    const staff = await requireStaff('admin', 'dietitian');
+    const staff = await requireStaff(...STAFF_ROLE_GROUPS.clinicalPractitioners);
     const reviewerId = staff.email || 'admin@nutri-shift.com';
 
     const { approveAndSyncAssessmentAction } = await import(
@@ -379,7 +380,7 @@ export async function saveAssessmentSectionDoctorNoteAction(
   error?: string;
 }> {
   try {
-    const staff = await requireStaff('admin', 'dietitian');
+    const staff = await requireStaff(...STAFF_ROLE_GROUPS.clinicalPractitioners);
     const parsed = SaveSectionDoctorNoteInputSchema.parse(input);
     const ledgerRepo = deps.ledgerRepo ?? assessmentLedgerRepository;
 
@@ -468,7 +469,7 @@ export async function saveAssessmentSectionAiAnalysisAction(
   error?: string;
 }> {
   try {
-    const staff = await requireStaff('admin', 'dietitian');
+    const staff = await requireStaff(...STAFF_ROLE_GROUPS.clinicalPractitioners);
     const parsed = SaveSectionAiAnalysisInputSchema.parse(input);
     const ledgerRepo = deps.ledgerRepo ?? assessmentLedgerRepository;
 

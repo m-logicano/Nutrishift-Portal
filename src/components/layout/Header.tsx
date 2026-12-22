@@ -7,6 +7,7 @@ import { useLocale } from '@/lib/i18n/LocaleContext';
 import type { SupportedLocale } from '@/lib/i18n/types';
 import { buildWhatsAppUrl, resolveClinicWhatsapp } from '@/lib/whatsapp/url-builder';
 import { WHATSAPP_CONFIG } from '@/config/communications';
+import { isStaffRoleId } from '@/config/permissions';
 
 interface HeaderProps {
   user?: {
@@ -356,10 +357,7 @@ export function Header({
               ) : (
                 /* Logged-In Member State: Pill + Signout */
                 <div className="gh-ns-member-actions-group">
-                  {(user.role === 'admin' ||
-                    user.role === 'receptionist' ||
-                    user.role === 'dietitian' ||
-                    user.kind === 'staff') && (
+                  {(isStaffRoleId(user.role) || user.kind === 'staff') && (
                     <Link
                       href="/admin/dashboard"
                       className="gh-ns-admin-switch-btn"

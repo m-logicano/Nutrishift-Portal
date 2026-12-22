@@ -4,7 +4,14 @@ import type { UpdatePatientMedicalDataInput } from '../domain/patient.types';
 import { z } from 'zod';
 
 const PatientListSchema = z.array(PatientDocSchema);
-const GATEWAY_PATIENT_FIELDS = JSON.stringify([
+
+const OPTIONAL_PINNED_PATIENT_FIELDS = [
+  'custom_pinned_food_recall_json',
+  'custom_pinned_symptoms_json',
+  'custom_pinned_inbody_json',
+] as const;
+
+const CORE_GATEWAY_PATIENT_FIELDS = [
   'name',
   'patient_name',
   'customer',
@@ -37,17 +44,78 @@ const GATEWAY_PATIENT_FIELDS = JSON.stringify([
   'custom_lifestyle_activity_json',
   'custom_family_clinical_history_json',
   'custom_extra_clinical_fields_json',
-  'custom_pinned_food_recall_json',
-  'custom_pinned_symptoms_json',
-  'custom_pinned_inbody_json',
+  ...OPTIONAL_PINNED_PATIENT_FIELDS,
   'creation',
-]);
+] as const;
+
+const unavailableOptionalPatientFields = new Set<string>();
+
+function extractMissingOptionalPatientField(err: unknown): string | null {
+  if (!(err instanceof ERPNextApiError) || err.status !== 417) {
+    return null;
+  }
+  const bodyText =
+    typeof err.responseBody === 'string'
+      ? err.responseBody
+      : JSON.stringify(err.responseBody ?? '');
+  const fullText = `${err.message} ${bodyText}`;
+  const isMissingFieldError =
+    fullText.includes('Field not permitted in query') ||
+    fullText.includes('Unknown column') ||
+    fullText.includes('Unknown field');
+  if (!isMissingFieldError) {
+    return null;
+  }
+  return OPTIONAL_PINNED_PATIENT_FIELDS.find((f) => fullText.includes(f)) ?? null;
+}
+
+function getActiveGatewayPatientFieldsJson(): string {
+  return JSON.stringify(
+    CORE_GATEWAY_PATIENT_FIELDS.filter((f) => !unavailableOptionalPatientFields.has(f))
+  );
+}
+
+/** Clears cached optional-field exclusions (for unit tests). */
+export function resetOptionalPatientFieldExclusions(): void {
+  unavailableOptionalPatientFields.clear();
+}
 
 export class ERPNextPatientGateway {
+  private async queryPatientList(
+    buildEndpoint: (fieldsJson: string) => string,
+    fetchOptions?: { revalidate?: number | false; tags?: string[] }
+  ): Promise<PatientDoc[]> {
+    const maxAttempts = OPTIONAL_PINNED_PATIENT_FIELDS.length + 1;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const fieldsJson = getActiveGatewayPatientFieldsJson();
+      try {
+        const res = await erpnext.get<PatientDoc[]>(
+          buildEndpoint(fieldsJson),
+          PatientListSchema,
+          fetchOptions
+        );
+        return res || [];
+      } catch (err) {
+        const missingOptional = extractMissingOptionalPatientField(err);
+        if (missingOptional && !unavailableOptionalPatientFields.has(missingOptional)) {
+          unavailableOptionalPatientFields.add(missingOptional);
+          console.warn(
+            `[ERPNextPatientGateway] Optional Patient field '${missingOptional}' is not provisioned in ERPNext; excluding it from list queries.`
+          );
+          continue;
+        }
+        throw err;
+      }
+    }
+    return [];
+  }
   /**
    * Find patient by explicit code or name (e.g. PAT-00100)
    */
-  async findPatientByCode(code: string): Promise<PatientDoc | null> {
+  async findPatientByCode(
+    code: string,
+    options?: { skipCache?: boolean }
+  ): Promise<PatientDoc | null> {
     const cleanCode = (code || '').trim();
     if (!cleanCode) return null;
 
@@ -55,7 +123,7 @@ export class ERPNextPatientGateway {
       return await erpnext.get<PatientDoc>(
         `/api/resource/Patient/${encodeURIComponent(cleanCode)}`,
         PatientDocSchema,
-        { tags: [`patient-${cleanCode}`], revalidate: 60 }
+        options?.skipCache ? { revalidate: 0 } : { tags: [`patient-${cleanCode}`], revalidate: 60 }
       );
     } catch (err) {
       if (err instanceof ERPNextApiError && err.status === 404) {
@@ -67,6 +135,25 @@ export class ERPNextPatientGateway {
   }
 
   /**
+   * Find patients whose portal email matches cleanly without Next.js cache staleness.
+   */
+  async findPatientsByEmail(email: string): Promise<PatientDoc[]> {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!cleanEmail) return [];
+
+    return this.queryPatientList(
+      (fields) => {
+        const params = new URLSearchParams({
+          filters: JSON.stringify([['email', '=', cleanEmail]]),
+          fields,
+        });
+        return `/api/resource/Patient?${params.toString()}`;
+      },
+      { revalidate: 0 }
+    );
+  }
+
+  /**
    * Find patient by intake idempotency hash
    */
   async findPatientByIntakeHash(hash: string): Promise<PatientDoc | null> {
@@ -74,12 +161,12 @@ export class ERPNextPatientGateway {
     if (!cleanHash) return null;
 
     try {
-      const res = await erpnext.get<PatientDoc[]>(
-        `/api/resource/Patient?filters=[["custom_intake_hash","=","${encodeURIComponent(cleanHash)}"]]&fields=${GATEWAY_PATIENT_FIELDS}`,
-        PatientListSchema,
+      const res = await this.queryPatientList(
+        (fields) =>
+          `/api/resource/Patient?filters=[["custom_intake_hash","=","${encodeURIComponent(cleanHash)}"]]&fields=${fields}`,
         { tags: [`patient-hash-${cleanHash}`], revalidate: 0 }
       );
-      return res && res.length > 0 ? res[0] : null;
+      return res.length > 0 ? res[0] : null;
     } catch (err) {
       console.error('[ERPNextPatientGateway] Error finding patient by intake hash:', err);
       throw err;
@@ -94,12 +181,11 @@ export class ERPNextPatientGateway {
     if (!cleanCustomer) return [];
 
     try {
-      const res = await erpnext.get<PatientDoc[]>(
-        `/api/resource/Patient?filters=[["customer","=","${encodeURIComponent(cleanCustomer)}"]]&fields=${GATEWAY_PATIENT_FIELDS}`,
-        PatientListSchema,
+      return await this.queryPatientList(
+        (fields) =>
+          `/api/resource/Patient?filters=[["customer","=","${encodeURIComponent(cleanCustomer)}"]]&fields=${fields}`,
         { tags: [`patients-cust-${cleanCustomer}`], revalidate: 60 }
       );
-      return res || [];
     } catch (err) {
       console.error('[ERPNextPatientGateway] Error finding patients by customer:', err);
       throw err;
@@ -118,12 +204,11 @@ export class ERPNextPatientGateway {
 
       const quoted = validPhones.map((p) => `"${encodeURIComponent(p)}"`).join(',');
       try {
-        const res = await erpnext.get<PatientDoc[]>(
-          `/api/resource/Patient?filters=[["mobile","in",[${quoted}]]]&fields=${GATEWAY_PATIENT_FIELDS}`,
-          PatientListSchema,
+        return await this.queryPatientList(
+          (fields) =>
+            `/api/resource/Patient?filters=[["mobile","in",[${quoted}]]]&fields=${fields}`,
           { tags: [`patients-phone-dual-${validPhones[0]}`], revalidate: 60 }
         );
-        return res || [];
       } catch (err) {
         console.error('[ERPNextPatientGateway] Error finding patients by dual phone:', err);
         throw err;
@@ -134,12 +219,11 @@ export class ERPNextPatientGateway {
     if (!cleanDigits) return [];
 
     try {
-      const res = await erpnext.get<PatientDoc[]>(
-        `/api/resource/Patient?filters=[["mobile","like","%${encodeURIComponent(cleanDigits)}%"]]&fields=${GATEWAY_PATIENT_FIELDS}`,
-        PatientListSchema,
+      return await this.queryPatientList(
+        (fields) =>
+          `/api/resource/Patient?filters=[["mobile","like","%${encodeURIComponent(cleanDigits)}%"]]&fields=${fields}`,
         { tags: [`patients-phone-${cleanDigits}`], revalidate: 60 }
       );
-      return res || [];
     } catch (err) {
       console.error('[ERPNextPatientGateway] Error finding patients by phone:', err);
       throw err;
@@ -365,6 +449,32 @@ export class ERPNextPatientGateway {
       `/api/resource/Patient/${encodeURIComponent(cleanId)}`,
       PatientDocSchema,
       fields
+    );
+  }
+
+  /**
+   * Updates portal login email (and optional linked Customer ID) on a Patient record.
+   */
+  async updatePatientEmailAndCustomer(
+    patientId: string,
+    email: string,
+    customerId?: string
+  ): Promise<PatientDoc> {
+    const cleanId = (patientId || '').trim();
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!cleanId || !cleanEmail) {
+      throw new Error('[ERPNextPatientGateway] patientId and email are required');
+    }
+
+    const payload: Record<string, unknown> = { email: cleanEmail };
+    if (customerId?.trim()) {
+      payload.customer = customerId.trim();
+    }
+
+    return erpnext.put<PatientDoc>(
+      `/api/resource/Patient/${encodeURIComponent(cleanId)}`,
+      PatientDocSchema,
+      payload
     );
   }
 }

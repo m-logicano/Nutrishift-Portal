@@ -31,12 +31,14 @@ import {
   ArrowUpRight,
   Inbox,
   TrendingUp,
+  Sparkles,
 } from 'lucide-react';
 import { NavLink } from './NavLink';
 import { Badge } from '@/components/ui/badge';
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import { AdminLanguageSwitcher } from './AdminLanguageSwitcher';
 import { cn } from '@/lib/utils';
+import { canAccessAdminSettings, resolveAdminRoleLabel } from '@/lib/auth/role-label';
 
 interface MobileNavDrawerProps {
   staffRole: string;
@@ -48,14 +50,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
   const { locale, t } = useSafeLocale();
   const isEn = locale === 'en';
 
-  const roleLabel =
-    staffRole === 'admin'
-      ? t.adminShell.roles.admin
-      : staffRole === 'receptionist'
-      ? t.adminShell.roles.receptionist
-      : staffRole === 'dietitian'
-      ? t.adminShell.roles.dietitian
-      : t.adminShell.roles.staff;
+  const roleLabel = resolveAdminRoleLabel(staffRole, t.adminShell.roles);
 
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
@@ -421,7 +416,7 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                 <span>{t.adminShell.nav.clinicalDocuments}</span>
               </NavLink>
 
-              {staffRole === 'admin' && (
+              {canAccessAdminSettings(staffRole) && (
                 <div className="flex flex-col gap-1 pt-2 border-t border-slate-100">
                   <div className="flex items-center gap-2 px-2.5 py-1.5 my-1 rounded-lg bg-gradient-to-r from-slate-100/95 via-emerald-50/40 to-slate-50/90 border border-slate-200/80 shadow-2xs backdrop-blur-xs border-s-[3px] border-s-emerald-600/70 w-full">
                     <span className="w-2 h-2 rounded-full bg-slate-400 shrink-0 ring-2 ring-white/90 shadow-2xs" />
@@ -482,7 +477,10 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
 
                   {/* 2. Staff & Privileges */}
                   <div className="flex flex-col">
-                    <NavLink href="/admin/settings/privileges" onClick={() => setOpen(false)}>
+                    <NavLink
+                      href={staffRole === 'admin' ? '/admin/settings/privileges' : '/admin/settings/staff'}
+                      onClick={() => setOpen(false)}
+                    >
                       <ShieldCheck className="w-4 h-4 text-indigo-600" />
                       <span>{t.adminShell.nav.settingsStaff}</span>
                     </NavLink>
@@ -492,14 +490,16 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                         ? 'ml-6 border-l border-slate-200 pl-2'
                         : 'mr-6 border-r border-slate-200 pr-2'
                     )}>
-                      <Link
-                        href="/admin/settings/privileges"
-                        prefetch={false}
-                        onClick={() => setOpen(false)}
-                        className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
-                      >
-                        • {t.adminShell.nav.settingsPrivileges}
-                      </Link>
+                      {staffRole === 'admin' && (
+                        <Link
+                          href="/admin/settings/privileges"
+                          prefetch={false}
+                          onClick={() => setOpen(false)}
+                          className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
+                        >
+                          • {t.adminShell.nav.settingsPrivileges}
+                        </Link>
+                      )}
                       <Link
                         href="/admin/settings/staff"
                         prefetch={false}
@@ -507,6 +507,14 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                         className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                       >
                         • {t.adminShell.nav.settingsStaffAccounts}
+                      </Link>
+                      <Link
+                        href="/admin/settings/portal-users"
+                        prefetch={false}
+                        onClick={() => setOpen(false)}
+                        className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
+                      >
+                        • {t.adminShell.nav.settingsPortalUsers}
                       </Link>
                       <Link
                         href="/admin/staff/roster"
@@ -562,6 +570,53 @@ export function MobileNavDrawer({ staffRole, staffName }: MobileNavDrawerProps) 
                         className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
                       >
                         • {t.adminShell.nav.settingsSystem}
+                      </Link>
+                    </div>
+                  </div>
+
+                  {/* 4. Dynamic AI Platform */}
+                  <div className="flex flex-col">
+                    <NavLink href="/admin/ai/accounts" onClick={() => setOpen(false)}>
+                      <Sparkles className="w-4 h-4 text-[#C59B48]" />
+                      <span>{t.adminShell.nav.aiPlatform}</span>
+                    </NavLink>
+                    <div className={cn(
+                      'my-1 space-y-1',
+                      isEn
+                        ? 'ml-6 border-l border-slate-200 pl-2'
+                        : 'mr-6 border-r border-slate-200 pr-2'
+                    )}>
+                      <Link
+                        href="/admin/ai/accounts"
+                        prefetch={false}
+                        onClick={() => setOpen(false)}
+                        className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
+                      >
+                        • {t.adminShell.nav.aiAccounts}
+                      </Link>
+                      <Link
+                        href="/admin/ai/providers"
+                        prefetch={false}
+                        onClick={() => setOpen(false)}
+                        className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
+                      >
+                        • {t.adminShell.nav.aiProviders}
+                      </Link>
+                      <Link
+                        href="/admin/ai/profiles"
+                        prefetch={false}
+                        onClick={() => setOpen(false)}
+                        className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
+                      >
+                        • {t.adminShell.nav.aiProfiles}
+                      </Link>
+                      <Link
+                        href="/admin/ai/usage"
+                        prefetch={false}
+                        onClick={() => setOpen(false)}
+                        className="block px-2 py-1 text-xs text-slate-500 hover:text-emerald-700 hover:bg-slate-50 rounded"
+                      >
+                        • {t.adminShell.nav.aiUsage}
                       </Link>
                     </div>
                   </div>

@@ -1,82 +1,193 @@
 'use server';
 
-import { z } from 'zod';
+import { revalidatePath } from 'next/cache';
 import { auth } from '@/auth';
-import { redis } from '@/lib/redis/client';
+import { formatZodError } from '@/lib/validation/zod-error';
+import { validatePhoneNumber } from '@/lib/phoneUtils';
 import {
-  requirePermission,
-} from './permission-engine';
+  isStaffRoleId,
+  RESTRICTED_IMPERSONATION_PERMISSIONS,
+  SUPER_ADMIN_ROLE_ID,
+  type PermissionKey,
+} from '@/config/permissions';
 import {
-  getStaffOverrides,
-  saveStaffOverrides,
-} from '../infrastructure/role-policy.repo';
+  inferPortalRoleFromFrappeRoles,
+  isCustomerOnlyFrappeUser,
+  STAFF_DIRECTORY_CONFIG,
+} from '@/config/staff-management';
+import { requirePermission } from './permission-engine';
 import { assertNotImpersonating } from './impersonation.service';
+import { listLiveStaffMembers, listUnlinkedPractitioners } from './staff-directory.service';
+import { recordSecurityAuditEvent } from './security-audit.service';
 import {
-  PermissionKeySchema,
+  getRolePolicies,
+  getStaffOverrides,
+  getStaffOverridesStrict,
+  saveStaffOverrides,
+  setStaffRevocationState,
+} from '../infrastructure/role-policy.repo';
+import {
+  erpnextUserAdminGateway,
+  type ERPNextUserWithRoles,
+} from '../infrastructure/erpnext-user-admin.gateway';
+import type {
+  EffectivePermissionContext,
   StaffOverride,
+  StaffOverridesRegistry,
 } from '../domain/permissions.types';
-import type { PermissionKey } from '@/config/permissions';
+import type {
+  PractitionerSummary,
+  StaffUserItem,
+} from '../domain/staff-directory.types';
+import {
+  AssignStaffRoleInputSchema,
+  buildCreateStaffUserSchema,
+  buildResetStaffPasswordSchema,
+  ToggleStaffActiveInputSchema,
+  type AssignStaffRoleInput,
+  type CreateStaffUserInput,
+  type ResetStaffPasswordInput,
+  type ToggleStaffActiveInput,
+} from '../domain/staff-user-schemas';
 
-const REDIS_AUDIT_LOG_KEY = 'auth:audit:log:list';
+const ADMIN_STAFF_SETTINGS_PATH = '/admin/settings/staff';
+const ADMIN_STAFF_ROSTER_PATH = '/admin/staff/roster';
 
-export interface StaffUserItem {
-  userId: string;
-  email: string;
-  fullName: string;
-  roleId: string;
-  active: boolean;
-  practitionerId?: string | null;
-  customGranted: PermissionKey[];
-  customRevoked: PermissionKey[];
+function isProtectedStaffIdentifier(identifier: string): boolean {
+  const cleanLower = identifier.trim().toLowerCase();
+  return STAFF_DIRECTORY_CONFIG.protectedUserIds.includes(cleanLower);
 }
 
-export interface SecurityAuditItem {
-  id: string;
-  eventType: string;
-  actorEmail: string;
-  targetId?: string;
-  details: string;
-  timestamp: string;
+function isProtectedStaffUser(user: ERPNextUserWithRoles | null | undefined): boolean {
+  if (!user) return false;
+  if (isProtectedStaffIdentifier(user.name) || isProtectedStaffIdentifier(user.email)) {
+    return true;
+  }
+  return user.roles.some((r) => r.trim().toLowerCase() === 'administrator');
 }
 
-const AssignStaffRoleInputSchema = z.object({
-  userId: z.string().min(1),
-  roleId: z.string().min(2),
-  customGranted: z.array(PermissionKeySchema).default([]),
-  customRevoked: z.array(PermissionKeySchema).default([]),
-});
+function isActorSuperAdmin(actorCtx: EffectivePermissionContext): boolean {
+  return actorCtx.roleId === SUPER_ADMIN_ROLE_ID && !actorCtx.isImpersonating;
+}
 
-export type AssignStaffRoleInput = z.infer<typeof AssignStaffRoleInputSchema>;
+function assertActorCanAssignRoleAndPermissions(
+  actorCtx: EffectivePermissionContext,
+  targetRoleId: string,
+  customGranted: readonly PermissionKey[] = []
+): void {
+  if (isActorSuperAdmin(actorCtx)) {
+    return;
+  }
 
-/**
- * Logs a security audit event to append-only Redis list.
- */
-export async function recordSecurityAuditEvent(
-  eventType: string,
-  actorEmail: string,
-  details: Record<string, unknown>,
-  targetId?: string
-): Promise<void> {
-  const item: SecurityAuditItem = {
-    id: `audit-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    eventType,
-    actorEmail,
-    targetId,
-    details: JSON.stringify(details),
-    timestamp: new Date().toISOString().slice(0, 19).replace('T', ' '),
-  };
+  if (targetRoleId === SUPER_ADMIN_ROLE_ID) {
+    throw new Error(
+      'ERR_PRIVILEGE_ESCALATION_FORBIDDEN: لا يملك سوى مدير النظام الرئيسي صلاحية تعيين أو إنشاء دور مدير النظام'
+    );
+  }
 
-  try {
-    await redis.lpush(REDIS_AUDIT_LOG_KEY, JSON.stringify(item));
-    // Keep last 500 audit items
-    await redis.ltrim(REDIS_AUDIT_LOG_KEY, 0, 499);
-  } catch (err) {
-    console.warn('[Audit Logger] Failed to record audit event to Redis:', err);
+  const restrictedSet = new Set<PermissionKey>(RESTRICTED_IMPERSONATION_PERMISSIONS);
+  const actorPermSet = new Set<PermissionKey>(actorCtx.permissions);
+  for (const permission of customGranted) {
+    if (restrictedSet.has(permission) || !actorPermSet.has(permission)) {
+      throw new Error(
+        `ERR_PRIVILEGE_ESCALATION_FORBIDDEN: لا يمكنك منح صلاحية مقيدة أو غير مملوكة [${permission}]`
+      );
+    }
   }
 }
 
+function resolveExistingTargetRole(
+  targetKey: string,
+  overrides: StaffOverridesRegistry,
+  erpUser: ERPNextUserWithRoles | null | undefined
+): string | null {
+  const nameKey = erpUser?.name.trim().toLowerCase();
+  const override =
+    overrides[targetKey] ??
+    (erpUser ? overrides[erpUser.name] : undefined) ??
+    (nameKey ? overrides[nameKey] : undefined);
+  if (override?.roleId) {
+    return override.roleId;
+  }
+  return erpUser ? inferPortalRoleFromFrappeRoles(erpUser.roles, erpUser.name) : null;
+}
+
+function assertActorCanModifyExistingTarget(
+  actorCtx: EffectivePermissionContext,
+  targetKey: string,
+  overrides: StaffOverridesRegistry,
+  erpUser: ERPNextUserWithRoles | null | undefined
+): void {
+  if (isActorSuperAdmin(actorCtx)) {
+    return;
+  }
+  const currentRole = resolveExistingTargetRole(targetKey, overrides, erpUser);
+  if (currentRole === SUPER_ADMIN_ROLE_ID) {
+    throw new Error(
+      'ERR_PRIVILEGE_ESCALATION_FORBIDDEN: لا يملك غير مدير النظام الرئيسي صلاحية تعديل حساب مدير نظام'
+    );
+  }
+}
+
+function assertTargetIsStaffAccount(erpUser: ERPNextUserWithRoles | null | undefined): void {
+  if (!erpUser) return;
+  if (
+    erpUser.userType === STAFF_DIRECTORY_CONFIG.websiteUserType ||
+    isCustomerOnlyFrappeUser(erpUser.roles)
+  ) {
+    throw new Error(
+      'ERR_PORTAL_USER_NOT_STAFF: هذا الحساب مسجل كعميل/مريض بوابة ويجب إدارته من صفحة حسابات البوابة وليس كموظف عيادة'
+    );
+  }
+}
+
+async function resolveActorEmail(): Promise<string> {
+  const session = await auth();
+  const email = ((session?.user?.email as string) || '').trim().toLowerCase();
+  if (!email) {
+    throw new Error('ERR_ACTOR_IDENTITY_MISSING: تعذر التحقق من هوية المستخدم الحالي');
+  }
+  return email;
+}
+
+function revalidateStaffViews(): void {
+  revalidatePath(ADMIN_STAFF_SETTINGS_PATH);
+  revalidatePath(ADMIN_STAFF_ROSTER_PATH);
+}
+
+async function provisionPractitionerForStaff(
+  practitionerMode: 'none' | 'link_existing' | 'create_new',
+  params: {
+    existingPractitionerName: string;
+    practitionerName: string;
+    department: string;
+    email: string;
+    formattedPhone?: string;
+  }
+): Promise<string | null> {
+  if (practitionerMode === 'link_existing') {
+    const linked = await erpnextUserAdminGateway.linkUserToHealthcarePractitioner(
+      params.existingPractitionerName,
+      params.email
+    );
+    return linked.name;
+  }
+
+  if (practitionerMode === 'create_new') {
+    const created = await erpnextUserAdminGateway.createHealthcarePractitioner({
+      practitionerName: params.practitionerName,
+      userEmail: params.email,
+      department: params.department || undefined,
+      mobilePhone: params.formattedPhone,
+    });
+    return created.name;
+  }
+
+  return null;
+}
+
 /**
- * Fetches staff members with resolved role assignments and overrides.
+ * Fetches live staff members from ERPNext User & Practitioner records merged with RBAC overrides.
  */
 export async function getStaffMembersAction(): Promise<{
   success: boolean;
@@ -85,78 +196,8 @@ export async function getStaffMembersAction(): Promise<{
 }> {
   try {
     await requirePermission('admin:settings:staff_roles');
-
-    const overrides = await getStaffOverrides();
-
-    // Default clinic team roster
-    const defaultRoster: StaffUserItem[] = [
-      {
-        userId: 'admin@nutri-shift.com',
-        email: 'admin@nutri-shift.com',
-        fullName: 'د. محمود مصطفى',
-        roleId: 'admin',
-        active: true,
-        practitionerId: 'Mahmoud Mostafa',
-        customGranted: [],
-        customRevoked: [],
-      },
-      {
-        userId: 'dr.nada@nutri-shift.com',
-        email: 'dr.nada@nutri-shift.com',
-        fullName: 'د. ندى أحمد',
-        roleId: 'dietitian',
-        active: true,
-        practitionerId: 'Dr. Nada Ahmed',
-        customGranted: [],
-        customRevoked: [],
-      },
-      {
-        userId: 'reception@nutri-shift.com',
-        email: 'reception@nutri-shift.com',
-        fullName: 'سارة إبراهيم (مكتب الاستقبال)',
-        roleId: 'receptionist',
-        active: true,
-        practitionerId: null,
-        customGranted: [],
-        customRevoked: [],
-      },
-      {
-        userId: 'nurse@nutri-shift.com',
-        email: 'nurse@nutri-shift.com',
-        fullName: 'فريق التمريض الإكلينيكي',
-        roleId: 'nurse',
-        active: true,
-        practitionerId: null,
-        customGranted: [],
-        customRevoked: [],
-      },
-      {
-        userId: 'accounts@nutri-shift.com',
-        email: 'accounts@nutri-shift.com',
-        fullName: 'أحمد كمال (المحاسب المالي)',
-        roleId: 'accountant',
-        active: true,
-        practitionerId: null,
-        customGranted: [],
-        customRevoked: [],
-      },
-    ];
-
-    // Merge overrides
-    const merged = defaultRoster.map((member) => {
-      const userOverride = overrides[member.userId] || overrides[member.email];
-      if (userOverride) {
-        return {
-          ...member,
-          roleId: userOverride.roleId || member.roleId,
-          customGranted: userOverride.customGranted || [],
-          customRevoked: userOverride.customRevoked || [],
-        };
-      }
-      return member;
-    });
-
-    return { success: true, data: merged };
+    const staff = await listLiveStaffMembers();
+    return { success: true, data: staff };
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'فشل في تحميل قائمة الطاقم';
     return { success: false, error: message };
@@ -164,23 +205,203 @@ export async function getStaffMembersAction(): Promise<{
 }
 
 /**
- * Assigns role and custom overrides to a staff member.
+ * Lists active ERPNext Healthcare Practitioners not yet linked to a User account.
+ */
+export async function getAvailablePractitionersForLinkingAction(): Promise<{
+  success: boolean;
+  data?: PractitionerSummary[];
+  error?: string;
+}> {
+  try {
+    await requirePermission('admin:settings:staff_roles');
+    const practitioners = await listUnlinkedPractitioners();
+    return { success: true, data: practitioners };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'فشل في تحميل قائمة الممارسين';
+    return { success: false, error: message };
+  }
+}
+
+/**
+ * Creates a new ERPNext System User, optional Healthcare Practitioner link, and RBAC assignment.
+ */
+export async function createStaffUserAction(
+  rawInput: CreateStaffUserInput
+): Promise<{ success: boolean; data?: StaffUserItem; error?: string }> {
+  try {
+    const actorCtx = await requirePermission('admin:settings:staff_roles');
+    await assertNotImpersonating('إنشاء حساب موظف جديد');
+
+    const actorEmail = await resolveActorEmail();
+    const parsed = buildCreateStaffUserSchema('ar').parse(rawInput);
+    assertActorCanAssignRoleAndPermissions(actorCtx, parsed.roleId);
+    const cleanEmail = parsed.email.trim().toLowerCase();
+
+    const [policies, existingUser] = await Promise.all([
+      getRolePolicies(),
+      erpnextUserAdminGateway.getUserWithRoles(cleanEmail),
+    ]);
+
+    if (!policies[parsed.roleId] && !isStaffRoleId(parsed.roleId)) {
+      return { success: false, error: `الدور الوظيفي [${parsed.roleId}] غير مسجل بالمنظومة` };
+    }
+
+    if (existingUser) {
+      return {
+        success: false,
+        error: `البريد الإلكتروني [${cleanEmail}] مسجل بالفعل في ERPNext`,
+      };
+    }
+
+    const frappeRoles = await erpnextUserAdminGateway.resolveValidFrappeRolesForPortalRole(
+      parsed.roleId
+    );
+
+    const trimmedPhone = (parsed.phone || '').trim();
+    const formattedPhone = trimmedPhone
+      ? validatePhoneNumber(trimmedPhone, undefined, parsed.phoneCountryCode).formatted
+      : undefined;
+
+    await erpnextUserAdminGateway.createFrappeUser({
+      email: cleanEmail,
+      fullName: parsed.fullName,
+      password: parsed.password,
+      userType: STAFF_DIRECTORY_CONFIG.systemUserType,
+      roles: frappeRoles,
+      mobileNo: formattedPhone,
+    });
+
+    let linkedPractitionerId: string | null = null;
+    try {
+      linkedPractitionerId = await provisionPractitionerForStaff(parsed.practitionerMode, {
+        existingPractitionerName: parsed.existingPractitionerName,
+        practitionerName: parsed.practitionerName,
+        department: parsed.department,
+        email: cleanEmail,
+        formattedPhone,
+      });
+    } catch (pracErr) {
+      try {
+        await erpnextUserAdminGateway.deleteFrappeUser(cleanEmail);
+      } catch (rollbackErr) {
+        console.error('[createStaffUserAction] Rollback user deletion failed:', {
+          email: cleanEmail,
+          error: rollbackErr,
+        });
+      }
+      throw pracErr;
+    }
+
+    const overrides = await getStaffOverridesStrict();
+    const newOverride: StaffOverride = {
+      userId: cleanEmail,
+      roleId: parsed.roleId,
+      customGranted: [],
+      customRevoked: [],
+      updatedAt: new Date().toISOString().slice(0, 19).replace('T', ' '),
+      updatedBy: actorEmail,
+    };
+
+    await saveStaffOverrides({
+      ...overrides,
+      [cleanEmail]: newOverride,
+    });
+    await setStaffRevocationState([cleanEmail], false);
+
+    await recordSecurityAuditEvent(
+      'staff_created',
+      actorEmail,
+      {
+        targetUser: cleanEmail,
+        roleId: parsed.roleId,
+        frappeRoles,
+        practitionerMode: parsed.practitionerMode,
+        practitionerId: linkedPractitionerId,
+      },
+      cleanEmail
+    );
+
+    revalidateStaffViews();
+
+    return {
+      success: true,
+      data: {
+        userId: cleanEmail,
+        email: cleanEmail,
+        fullName: parsed.fullName,
+        roleId: parsed.roleId,
+        active: true,
+        practitionerId: linkedPractitionerId,
+        customGranted: [],
+        customRevoked: [],
+        frappeRoles,
+        isProtected: false,
+      },
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: formatZodError(err, 'فشل في إنشاء حساب الموظف الجديد'),
+    };
+  }
+}
+
+/**
+ * Assigns role and custom overrides to a staff member, preserving unrelated ERPNext Desk roles.
  */
 export async function assignStaffRoleAction(
   input: AssignStaffRoleInput
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    await requirePermission('admin:settings:staff_roles');
+    const actorCtx = await requirePermission('admin:settings:staff_roles');
     await assertNotImpersonating('تعديل أدوار الطاقم');
 
-    const session = await auth();
-    const actorEmail = (session?.user?.email as string) || 'admin@nutri-shift.com';
-
+    const actorEmail = await resolveActorEmail();
     const parsed = AssignStaffRoleInputSchema.parse(input);
-    const overrides = await getStaffOverrides();
+    const targetKey = parsed.userId.trim().toLowerCase();
 
+    assertActorCanAssignRoleAndPermissions(actorCtx, parsed.roleId, parsed.customGranted);
+
+    const [policies, overrides, erpUser] = await Promise.all([
+      getRolePolicies(),
+      getStaffOverridesStrict(),
+      erpnextUserAdminGateway.getUserWithRoles(parsed.userId),
+    ]);
+
+    if (!policies[parsed.roleId] && !isStaffRoleId(parsed.roleId)) {
+      return { success: false, error: `الدور الوظيفي [${parsed.roleId}] غير مسجل بالمنظومة` };
+    }
+
+    if (isProtectedStaffIdentifier(targetKey) || isProtectedStaffUser(erpUser)) {
+      return {
+        success: false,
+        error: 'ERR_CANNOT_MODIFY_PROTECTED_ACCOUNT: لا يمكن تعديل صلاحيات حساب النظام الرئيسي',
+      };
+    }
+
+    assertActorCanModifyExistingTarget(actorCtx, targetKey, overrides, erpUser);
+    assertTargetIsStaffAccount(erpUser);
+
+    if (actorEmail === targetKey && parsed.roleId !== SUPER_ADMIN_ROLE_ID && isActorSuperAdmin(actorCtx)) {
+      return {
+        success: false,
+        error: 'ERR_CANNOT_DEMOTE_SELF: لا يمكنك سحب صلاحية مدير النظام من حسابك الحالي',
+      };
+    }
+
+    const ensureRoles = await erpnextUserAdminGateway.resolveValidFrappeRolesForPortalRole(
+      parsed.roleId
+    );
+
+    const frappeTarget = erpUser?.name || targetKey;
+    await erpnextUserAdminGateway.updateFrappeUser(frappeTarget, {
+      ensureRoles,
+      replaceManagedRoles: true,
+    });
+
+    const canonicalEmailKey = (erpUser?.email || targetKey).trim().toLowerCase();
     const updatedOverride: StaffOverride = {
-      userId: parsed.userId,
+      userId: canonicalEmailKey,
       roleId: parsed.roleId,
       customGranted: parsed.customGranted,
       customRevoked: parsed.customRevoked,
@@ -188,57 +409,142 @@ export async function assignStaffRoleAction(
       updatedBy: actorEmail,
     };
 
-    const newOverrides = {
+    await saveStaffOverrides({
       ...overrides,
-      [parsed.userId]: updatedOverride,
-    };
-
-    await saveStaffOverrides(newOverrides);
+      [canonicalEmailKey]: updatedOverride,
+    });
 
     await recordSecurityAuditEvent(
       'staff_role_assigned',
       actorEmail,
       {
-        targetUser: parsed.userId,
+        targetUser: canonicalEmailKey,
         newRole: parsed.roleId,
         customGranted: parsed.customGranted,
         customRevoked: parsed.customRevoked,
       },
-      parsed.userId
+      canonicalEmailKey
     );
 
+    revalidateStaffViews();
     return { success: true };
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'فشل في تعيين دور الموظف';
-    return { success: false, error: message };
+    return {
+      success: false,
+      error: formatZodError(err, 'فشل في تعيين دور الموظف'),
+    };
   }
 }
 
 /**
- * Reads security audit events.
+ * Resets a staff member's ERPNext login password without logging the raw secret.
  */
-export async function getSecurityAuditLogsAction(): Promise<{
-  success: boolean;
-  data?: SecurityAuditItem[];
-  error?: string;
-}> {
+export async function resetStaffPasswordAction(
+  rawInput: ResetStaffPasswordInput
+): Promise<{ success: boolean; error?: string }> {
   try {
-    await requirePermission('admin:settings:audit_logs');
+    const actorCtx = await requirePermission('admin:settings:staff_roles');
+    await assertNotImpersonating('تغيير كلمة مرور موظف');
 
-    const rawList = await redis.lrange(REDIS_AUDIT_LOG_KEY, 0, 99);
-    const items: SecurityAuditItem[] = rawList
-      .map((str) => {
-        try {
-          return JSON.parse(str);
-        } catch {
-          return null;
-        }
-      })
-      .filter((item): item is SecurityAuditItem => item !== null);
+    const actorEmail = await resolveActorEmail();
+    const parsed = buildResetStaffPasswordSchema('ar').parse(rawInput);
+    const targetKey = parsed.userId.trim().toLowerCase();
 
-    return { success: true, data: items };
+    const [overrides, erpUser] = await Promise.all([
+      getStaffOverrides(),
+      erpnextUserAdminGateway.getUserWithRoles(parsed.userId),
+    ]);
+
+    if (isProtectedStaffIdentifier(targetKey) || isProtectedStaffUser(erpUser)) {
+      return {
+        success: false,
+        error: 'ERR_CANNOT_MODIFY_PROTECTED_ACCOUNT: لا يمكن تعديل كلمة مرور حساب النظام الرئيسي من هنا',
+      };
+    }
+
+    assertActorCanModifyExistingTarget(actorCtx, targetKey, overrides, erpUser);
+    assertTargetIsStaffAccount(erpUser);
+
+    const frappeTarget = erpUser?.name || targetKey;
+    await erpnextUserAdminGateway.updateFrappeUser(frappeTarget, {
+      newPassword: parsed.newPassword,
+    });
+
+    await recordSecurityAuditEvent(
+      'staff_password_reset',
+      actorEmail,
+      { targetUser: targetKey },
+      targetKey
+    );
+
+    return { success: true };
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'فشل في تحميل سجل العمليات';
-    return { success: false, error: message };
+    return {
+      success: false,
+      error: formatZodError(err, 'فشل في تحديث كلمة مرور الموظف'),
+    };
+  }
+}
+
+/**
+ * Enables or disables a staff member's ERPNext User login account and updates session revocation state.
+ */
+export async function toggleStaffActiveAction(
+  rawInput: ToggleStaffActiveInput
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const actorCtx = await requirePermission('admin:settings:staff_roles');
+    await assertNotImpersonating('تغيير حالة تفعيل حساب موظف');
+
+    const actorEmail = await resolveActorEmail();
+    const parsed = ToggleStaffActiveInputSchema.parse(rawInput);
+    const targetKey = parsed.userId.trim().toLowerCase();
+
+    const [overrides, erpUser] = await Promise.all([
+      getStaffOverrides(),
+      erpnextUserAdminGateway.getUserWithRoles(parsed.userId),
+    ]);
+
+    if (isProtectedStaffIdentifier(targetKey) || isProtectedStaffUser(erpUser)) {
+      return {
+        success: false,
+        error: 'ERR_CANNOT_MODIFY_PROTECTED_ACCOUNT: لا يمكن تعطيل حساب النظام الرئيسي',
+      };
+    }
+
+    assertActorCanModifyExistingTarget(actorCtx, targetKey, overrides, erpUser);
+    assertTargetIsStaffAccount(erpUser);
+
+    if (actorEmail === targetKey && !parsed.active) {
+      return {
+        success: false,
+        error: 'ERR_CANNOT_DISABLE_SELF: لا يمكنك تعطيل حسابك الحالي أثناء تسجيل الدخول',
+      };
+    }
+
+    const frappeTarget = erpUser?.name || targetKey;
+    await erpnextUserAdminGateway.updateFrappeUser(frappeTarget, {
+      enabled: parsed.active,
+    });
+
+    await setStaffRevocationState(
+      [targetKey, frappeTarget, ...(erpUser?.email ? [erpUser.email] : [])],
+      !parsed.active
+    );
+
+    await recordSecurityAuditEvent(
+      'staff_status_updated',
+      actorEmail,
+      { targetUser: targetKey, active: parsed.active },
+      targetKey
+    );
+
+    revalidateStaffViews();
+    return { success: true };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: formatZodError(err, 'فشل في تحديث حالة حساب الموظف'),
+    };
   }
 }

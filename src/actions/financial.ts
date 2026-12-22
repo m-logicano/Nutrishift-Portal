@@ -2,6 +2,7 @@
 
 import { z } from 'zod';
 import { requireStaff } from '@/lib/auth/guards';
+import { STAFF_ROLE_GROUPS } from '@/config/permissions';
 import {
   getPaymentEntriesList,
   type PaymentEntriesListResult,
@@ -55,7 +56,7 @@ export async function getRefundCreditNotesAction(
   rawFilters?: RefundsLedgerFilters
 ): Promise<GetRefundCreditNotesActionResult> {
   try {
-    await requireStaff('admin', 'receptionist');
+    await requireStaff(...STAFF_ROLE_GROUPS.financialAudit);
 
     const parsedFilters = RefundsLedgerFiltersSchema.parse(rawFilters);
     const result = await getRefundCreditNotesList(parsedFilters);
@@ -81,7 +82,7 @@ export async function getPaymentEntriesAction(
   rawFilters?: PaymentsLedgerFilters
 ): Promise<GetPaymentEntriesActionResult> {
   try {
-    await requireStaff('admin', 'receptionist');
+    await requireStaff(...STAFF_ROLE_GROUPS.financialAccess);
 
     const parsedFilters = PaymentsLedgerFiltersSchema.parse(rawFilters);
     const result = await getPaymentEntriesList(parsedFilters);
@@ -111,7 +112,7 @@ export async function invoiceUnbilledAppointmentAction(appointmentId: string): P
   alreadyInvoiced?: boolean;
   error?: string;
 }> {
-  await requireStaff('admin', 'receptionist');
+  await requireStaff(...STAFF_ROLE_GROUPS.financialAccess);
 
   if (!appointmentId || typeof appointmentId !== 'string') {
     return { success: false, error: 'معرّف الموعد غير صحيح' };
@@ -290,7 +291,7 @@ export async function batchInvoiceUnbilledAppointmentsAction(): Promise<{
   failedCount: number;
   details: Array<{ appointmentId: string; status: 'invoiced' | 'skipped' | 'failed'; invoice?: string; error?: string }>;
 }> {
-  await requireStaff('admin');
+  await requireStaff(...STAFF_ROLE_GROUPS.financialAudit);
 
   try {
     const unbilledAppointments = await erpnext.get<Array<{ name: string }>>(

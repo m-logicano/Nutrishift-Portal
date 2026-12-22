@@ -33,7 +33,7 @@ export interface RetryPatientSyncResult {
 export async function retryPatientExternalSyncAction(
   rawInput: RetryPatientSyncInput
 ): Promise<RetryPatientSyncResult> {
-  await requireStaff('admin', 'receptionist', 'dietitian');
+  await requireStaff('admin', 'clinic_manager', 'dietitian', 'nurse', 'receptionist');
 
   const parsed = RetryPatientSyncSchema.safeParse(rawInput);
   if (!parsed.success) {

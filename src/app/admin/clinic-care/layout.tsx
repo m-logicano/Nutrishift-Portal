@@ -2,6 +2,7 @@ import React from 'react';
 import { cookies } from 'next/headers';
 import { Stethoscope, FileText, ClipboardList, MapPin } from 'lucide-react';
 import { requireStaff } from '@/lib/auth/guards';
+import { STAFF_ROLE_GROUPS } from '@/config/permissions';
 import { NavLink } from '@/components/admin/NavLink';
 import { Badge } from '@/components/ui/badge';
 import { getClinicDefaults, getPrimaryBranch } from '@/modules/admin/clinic-settings';
@@ -15,7 +16,7 @@ export interface ClinicCareLayoutProps {
 export default async function ClinicCareLayout({
   children,
 }: ClinicCareLayoutProps) {
-  await requireStaff('admin', 'receptionist', 'dietitian');
+  await requireStaff(...STAFF_ROLE_GROUPS.clinicalTeam);
 
   const [clinicDefaults, cookieStore] = await Promise.all([
     getClinicDefaults(),

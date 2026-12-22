@@ -1,5 +1,6 @@
 import React from 'react';
 import { requireStaff } from '@/lib/auth/guards';
+import { STAFF_ROLE_GROUPS } from '@/config/permissions';
 import { getClinicDefaults, getPrimaryBranch } from '@/modules/admin/clinic-settings';
 import { getSalesInvoicesList } from '@/modules/admin/financial';
 import { InsuranceLedgerView } from '@/components/admin/financial/views/InsuranceLedgerView';
@@ -10,7 +11,7 @@ export const metadata = {
 };
 
 export default async function FinancialInsurancePage() {
-  await requireStaff('admin', 'receptionist');
+  await requireStaff(...STAFF_ROLE_GROUPS.financialAccess);
   const defaults = await getClinicDefaults();
   const primaryBranch = getPrimaryBranch(defaults);
 

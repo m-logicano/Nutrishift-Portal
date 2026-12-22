@@ -39,7 +39,13 @@ describe('retryPatientExternalSyncAction', () => {
       locale: 'en',
     });
 
-    expect(mocks.requireStaff).toHaveBeenCalledWith('admin', 'receptionist', 'dietitian');
+    expect(mocks.requireStaff).toHaveBeenCalledWith(
+      'admin',
+      'clinic_manager',
+      'dietitian',
+      'nurse',
+      'receptionist'
+    );
     expect(mocks.retrySingleTarget).toHaveBeenCalledWith({
       tenantId: 'nutrishift-main',
       patientId: 'PAT-00999',

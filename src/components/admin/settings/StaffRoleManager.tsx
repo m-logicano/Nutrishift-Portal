@@ -1,51 +1,108 @@
 'use client';
 
-import React, { useState, useTransition } from 'react';
+import React, { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import * as Dialog from '@radix-ui/react-dialog';
 import {
-  StaffUserItem,
-  assignStaffRoleAction,
-} from '@/modules/auth/application/staff-roles.action';
-import { startImpersonationAction } from '@/actions/impersonation';
-import { ROLE_LABELS } from '@/copy/settings';
+  AlertTriangle,
+  CheckCircle2,
+  Eye,
+  Key,
+  KeyRound,
+  Lock,
+  Power,
+  Search,
+  Shield,
+  Stethoscope,
+  UserPlus,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import {
-  Eye,
-  Shield,
-  UserCheck,
-  CheckCircle2,
-  AlertTriangle,
-  Search,
-  X,
-} from 'lucide-react';
+import { ROLE_LABELS } from '@/copy/settings';
+import { getStaffManagementCopy, type StaffCopyLocale } from '@/copy/staff-management';
+import { startImpersonationAction } from '@/actions/impersonation';
+import { toggleStaffActiveAction } from '@/modules/auth/application/staff-roles.action';
+import { isStaffRoleId, SUPER_ADMIN_ROLE_ID, type PermissionKey } from '@/config/permissions';
+import { UNASSIGNED_STAFF_ROLE_ID } from '@/config/staff-management';
+import type { RolePoliciesRegistry } from '@/modules/auth/domain/permissions.types';
+import type { PractitionerSummary, StaffUserItem } from '@/modules/auth/domain/staff-directory.types';
+import { CreateStaffUserDialog } from './CreateStaffUserDialog';
+import { ProvisionPortalAccountDialog } from './ProvisionPortalAccountDialog';
+import { EditStaffAccessDialog } from './EditStaffAccessDialog';
+import { ResetStaffPasswordDialog } from './ResetStaffPasswordDialog';
 
 interface StaffRoleManagerProps {
-  initialStaff: StaffUserItem[];
+  readonly initialStaff: StaffUserItem[];
+  readonly rolePolicies: RolePoliciesRegistry;
+  readonly unlinkedPractitioners: PractitionerSummary[];
+  readonly currentUserEmail?: string;
+  readonly actorRoleId?: string;
+  readonly actorPermissions?: readonly PermissionKey[];
+  readonly isImpersonating?: boolean;
+  readonly locale?: StaffCopyLocale;
+  readonly loadError?: string | null;
 }
 
-export function StaffRoleManager({ initialStaff }: StaffRoleManagerProps) {
+type StatusFilter = 'all' | 'active' | 'disabled';
+
+export function StaffRoleManager({
+  initialStaff,
+  rolePolicies,
+  unlinkedPractitioners,
+  currentUserEmail,
+  actorRoleId,
+  actorPermissions,
+  isImpersonating = false,
+  locale = 'ar',
+  loadError,
+}: StaffRoleManagerProps): React.ReactElement {
+  const actorIsSuperAdmin = actorRoleId === SUPER_ADMIN_ROLE_ID && !isImpersonating;
   const router = useRouter();
+  const copy = getStaffManagementCopy(locale);
+
+  const [prevInitial, setPrevInitial] = useState(initialStaff);
   const [staffList, setStaffList] = useState<StaffUserItem[]>(initialStaff);
+  if (prevInitial !== initialStaff) {
+    setPrevInitial(initialStaff);
+    setStaffList(initialStaff);
+  }
+
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedStaff, setSelectedStaff] = useState<StaffUserItem | null>(null);
-  const [editingRole, setEditingRole] = useState<string>('receptionist');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [isPending, startTransition] = useTransition();
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
   );
 
-  const filtered = staffList.filter(
-    (s) =>
-      s.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      s.email.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const [isCreateStaffOpen, setIsCreateStaffOpen] = useState(false);
+  const [isProvisionPortalOpen, setIsProvisionPortalOpen] = useState(false);
+  const [editingMember, setEditingMember] = useState<StaffUserItem | null>(null);
+  const [resettingMember, setResettingMember] = useState<StaffUserItem | null>(null);
 
-  const handleStartImpersonate = (member: StaffUserItem) => {
+  const normalizedSelf = (currentUserEmail || '').trim().toLowerCase();
+
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return staffList.filter((member) => {
+      if (statusFilter === 'active' && !member.active) return false;
+      if (statusFilter === 'disabled' && member.active) return false;
+      if (!q) return true;
+      return (
+        member.fullName.toLowerCase().includes(q) ||
+        member.email.toLowerCase().includes(q) ||
+        (member.practitionerId || '').toLowerCase().includes(q)
+      );
+    });
+  }, [staffList, searchQuery, statusFilter]);
+
+  const handleStartImpersonate = (member: StaffUserItem): void => {
+    if (!isStaffRoleId(member.roleId)) {
+      setFeedback({ type: 'error', message: copy.feedback.impersonationFailed });
+      return;
+    }
+    const targetRole = member.roleId;
     startTransition(async () => {
       const res = await startImpersonationAction({
-        targetRole: member.roleId,
+        targetRole,
         targetUserId: member.userId,
         targetUserName: member.fullName,
       });
@@ -56,62 +113,122 @@ export function StaffRoleManager({ initialStaff }: StaffRoleManagerProps) {
       } else {
         setFeedback({
           type: 'error',
-          message: res.error || 'فشل في بدء وضع المحاكاة',
+          message: res.error || copy.feedback.impersonationFailed,
         });
       }
     });
   };
 
-  const handleSaveRoleAssignment = () => {
-    if (!selectedStaff) return;
-
+  const handleToggleActive = (member: StaffUserItem): void => {
+    const nextActive = !member.active;
     startTransition(async () => {
-      const res = await assignStaffRoleAction({
-        userId: selectedStaff.userId,
-        roleId: editingRole,
-        customGranted: selectedStaff.customGranted,
-        customRevoked: selectedStaff.customRevoked,
+      const res = await toggleStaffActiveAction({
+        userId: member.userId,
+        active: nextActive,
       });
-
       if (res.success) {
         setStaffList((prev) =>
-          prev.map((s) => (s.userId === selectedStaff.userId ? { ...s, roleId: editingRole } : s))
+          prev.map((s) => (s.userId === member.userId ? { ...s, active: nextActive } : s))
         );
-        setSelectedStaff(null);
         setFeedback({
           type: 'success',
-          message: `تم تحديث دور الموظف [${selectedStaff.fullName}] بنجاح`,
+          message: copy.feedback.statusUpdated(member.fullName, nextActive),
         });
+        router.refresh();
       } else {
         setFeedback({
           type: 'error',
-          message: res.error || 'فشل في حفظ التعديلات',
+          message: res.error || 'فشل في تحديث حالة الحساب',
         });
       }
     });
   };
 
   return (
-    <div className="space-y-5" dir="rtl">
-      {/* Top Search & Filter Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 text-slate-400 absolute right-3 top-3" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="بحث بالاسم أو البريد الإلكتروني..."
-            className="w-full pl-3 pr-9 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition"
-          />
+    <div className="space-y-5" dir={locale === 'en' ? 'ltr' : 'rtl'}>
+      {/* Action Header Bar */}
+      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
+          <div className="relative w-full sm:w-72">
+            <Search className="w-4 h-4 text-slate-400 absolute start-3 top-2.5" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={copy.roster.searchPlaceholder}
+              className="w-full ps-9 pe-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1C3B2B]/20 focus:border-[#1C3B2B] transition"
+            />
+          </div>
+
+          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5 self-start">
+            {(['all', 'active', 'disabled'] as const).map((status) => {
+              const label =
+                status === 'all'
+                  ? copy.roster.statusFilterAll
+                  : status === 'active'
+                  ? copy.roster.statusFilterActive
+                  : copy.roster.statusFilterDisabled;
+              const isSelected = statusFilter === status;
+              return (
+                <button
+                  key={status}
+                  type="button"
+                  onClick={() => setStatusFilter(status)}
+                  className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                    isSelected
+                      ? 'bg-[#1C3B2B] text-white shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="text-xs text-slate-500 font-medium sm:ms-2">
+            {copy.roster.totalStaffLabel}:{' '}
+            <span className="font-bold text-slate-900">{filtered.length}</span>
+          </div>
         </div>
 
-        <div className="text-xs text-slate-500 font-medium">
-          إجمالي أعضاء الطاقم: <span className="font-bold text-slate-900">{filtered.length}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setIsProvisionPortalOpen(true)}
+            className="text-xs font-bold gap-1.5 border-[#C59B48] text-[#1C3B2B] hover:bg-[#F9F8F6] cursor-pointer"
+          >
+            <KeyRound className="w-3.5 h-3.5 text-[#C59B48]" />
+            <span>{copy.header.provisionPatientBtn}</span>
+          </Button>
+
+          <Button
+            type="button"
+            onClick={() => setIsCreateStaffOpen(true)}
+            className="text-xs font-bold gap-1.5 bg-[#1C3B2B] hover:bg-[#12251B] text-white cursor-pointer"
+          >
+            <UserPlus className="w-3.5 h-3.5 text-[#E7C67A]" />
+            <span>{copy.header.addStaffBtn}</span>
+          </Button>
         </div>
       </div>
 
-      {/* Feedback Banner */}
+      {/* Fail Loud Directory Load Alert */}
+      {loadError && (
+        <div
+          role="alert"
+          className="p-4 rounded-2xl border border-rose-200 bg-rose-50 text-rose-900 flex items-start gap-3 text-xs"
+        >
+          <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+          <div className="space-y-0.5">
+            <div className="font-extrabold">{copy.roster.loadErrorTitle}</div>
+            <div className="text-rose-800 font-medium">{loadError}</div>
+          </div>
+        </div>
+      )}
+
+      {/* Action Feedback Banner */}
       {feedback && (
         <div
           className={`p-3.5 rounded-xl border flex items-center gap-2.5 text-xs font-medium ${
@@ -129,157 +246,259 @@ export function StaffRoleManager({ initialStaff }: StaffRoleManagerProps) {
         </div>
       )}
 
-      {/* Staff Roster Cards Table */}
+      {/* Staff Roster Table */}
       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-right text-xs">
+          <table className="w-full text-start text-xs">
             <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-600 font-bold">
               <tr>
-                <th className="py-3 px-4">عضو الطاقم</th>
-                <th className="py-3 px-4">الدور الوظيفي الحالي</th>
-                <th className="py-3 px-4">الحالة</th>
-                <th className="py-3 px-4 text-left">إجراءات الإدارة والمحاكاة</th>
+                <th className="py-3 px-4 text-start">{copy.roster.memberCol}</th>
+                <th className="py-3 px-4 text-start">{copy.roster.roleCol}</th>
+                <th className="py-3 px-4 text-start">{copy.roster.practitionerCol}</th>
+                <th className="py-3 px-4 text-start">{copy.roster.statusCol}</th>
+                <th className="py-3 px-4 text-end">{copy.roster.actionsCol}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filtered.map((member) => {
-                const roleMeta = ROLE_LABELS[member.roleId] || { title: member.roleId };
-                const isAdmin = member.roleId === 'admin';
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-8 px-4 text-center text-xs text-slate-500">
+                    {copy.roster.emptySearch}
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((member) => {
+                  const isUnassigned = member.roleId === UNASSIGNED_STAFF_ROLE_ID;
+                  const roleTitle = isUnassigned
+                    ? copy.roster.unassignedBadge
+                    : rolePolicies[member.roleId]?.title ||
+                      ROLE_LABELS[member.roleId]?.title ||
+                      member.roleId;
+                  const isAdmin = member.roleId === SUPER_ADMIN_ROLE_ID;
+                  const isSelf = normalizedSelf !== '' && member.email.toLowerCase() === normalizedSelf;
+                  const isLocked = Boolean(member.isProtected);
+                  const canImpersonateTarget =
+                    actorIsSuperAdmin &&
+                    isStaffRoleId(member.roleId) &&
+                    !isAdmin &&
+                    member.active &&
+                    !isSelf;
+                  const canModifyTarget = !isLocked && (actorIsSuperAdmin || !isAdmin);
 
-                return (
-                  <tr key={member.userId} className="hover:bg-slate-50/50 transition">
-                    <td className="py-3.5 px-4">
-                      <div className="font-bold text-slate-900">{member.fullName}</div>
-                      <div className="text-[11px] text-slate-400 font-mono" dir="ltr">
-                        {member.email}
-                      </div>
-                    </td>
+                  return (
+                    <tr key={member.userId} className="hover:bg-slate-50/50 transition">
+                      <td className="py-3.5 px-4">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-slate-900">{member.fullName}</span>
+                          {isLocked && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                              <Lock className="w-2.5 h-2.5" />
+                              <span>{copy.roster.protectedBadge}</span>
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-slate-400 font-mono" dir="ltr">
+                          {member.email}
+                        </div>
+                      </td>
 
-                    <td className="py-3.5 px-4">
-                      <Badge
-                        variant={isAdmin ? 'gold' : 'secondary'}
-                        className="text-[11px] px-2 py-0.5 font-bold"
-                      >
-                        {roleMeta.title}
-                      </Badge>
-                      {member.customGranted.length > 0 && (
-                        <span className="text-[10px] text-emerald-600 mr-2 font-semibold">
-                          +{member.customGranted.length} استثناء
-                        </span>
-                      )}
-                    </td>
-
-                    <td className="py-3.5 px-4">
-                      <div className="flex items-center gap-1.5 text-emerald-700">
-                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                        <span className="font-semibold text-[11px]">نشط</span>
-                      </div>
-                    </td>
-
-                    <td className="py-3.5 px-4 text-left">
-                      <div className="flex items-center justify-end gap-2">
-                        {/* Quick Impersonation Button */}
-                        {!isAdmin && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={isPending}
-                            onClick={() => handleStartImpersonate(member)}
-                            className="text-xs gap-1.5 hover:border-amber-400 hover:bg-amber-50 hover:text-amber-900"
-                            title={`معاينة المنظومة بصلاحية ${roleMeta.title}`}
+                      <td className="py-3.5 px-4">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge
+                            variant={isAdmin ? 'gold' : 'secondary'}
+                            className={`text-[11px] px-2 py-0.5 font-bold ${
+                              isUnassigned ? 'bg-amber-50 text-amber-800 border-amber-200' : ''
+                            }`}
                           >
-                            <Eye className="w-3.5 h-3.5 text-amber-600" />
-                            <span>معاينة كـ ({roleMeta.title.split(' ')[0]})</span>
-                          </Button>
-                        )}
+                            {roleTitle}
+                          </Badge>
+                          {(member.customGranted.length > 0 || member.customRevoked.length > 0) && (
+                            <span className="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-2 py-0.5 font-semibold">
+                              {copy.roster.overridesBadge(
+                                member.customGranted.length,
+                                member.customRevoked.length
+                              )}
+                            </span>
+                          )}
+                        </div>
+                      </td>
 
-                        {/* Edit Role Button */}
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={isPending}
-                          onClick={() => {
-                            setSelectedStaff(member);
-                            setEditingRole(member.roleId);
-                          }}
-                          className="text-xs gap-1.5 text-purple-700 hover:bg-purple-50 hover:text-purple-900"
-                        >
-                          <Shield className="w-3.5 h-3.5" />
-                          <span>تعديل الدور</span>
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
+                      <td className="py-3.5 px-4">
+                        {member.practitionerId ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-1 text-[11px] font-bold text-[#1C3B2B]">
+                            <Stethoscope className="w-3 h-3 text-emerald-700" />
+                            <span>{member.practitionerId}</span>
+                          </span>
+                        ) : (
+                          <span className="text-[11px] text-slate-400">
+                            {copy.roster.noPractitionerLabel}
+                          </span>
+                        )}
+                      </td>
+
+                      <td className="py-3.5 px-4">
+                        {member.active ? (
+                          <div className="flex items-center gap-1.5 text-emerald-700">
+                            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                            <span className="font-semibold text-[11px]">{copy.roster.activeBadge}</span>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-1.5 text-slate-400">
+                            <span className="w-2 h-2 rounded-full bg-slate-300" />
+                            <span className="font-semibold text-[11px]">{copy.roster.disabledBadge}</span>
+                          </div>
+                        )}
+                      </td>
+
+                      <td className="py-3.5 px-4 text-end">
+                        <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                          {canImpersonateTarget && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={isPending}
+                              onClick={() => handleStartImpersonate(member)}
+                              className="text-xs gap-1 hover:border-amber-400 hover:bg-amber-50 hover:text-amber-900"
+                            >
+                              <Eye className="w-3.5 h-3.5 text-amber-600" />
+                              <span>{copy.roster.impersonateBtn(roleTitle)}</span>
+                            </Button>
+                          )}
+
+                          {canModifyTarget && (
+                            <>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={isPending}
+                                onClick={() => setEditingMember(member)}
+                                className="text-xs gap-1 text-[#1C3B2B] hover:bg-emerald-50"
+                              >
+                                <Shield className="w-3.5 h-3.5" />
+                                <span>{copy.roster.editAccessBtn}</span>
+                              </Button>
+
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={isPending}
+                                onClick={() => setResettingMember(member)}
+                                className="text-xs gap-1 text-slate-600 hover:bg-slate-100"
+                              >
+                                <Key className="w-3.5 h-3.5" />
+                                <span>{copy.roster.resetPasswordBtn}</span>
+                              </Button>
+
+                              {!isSelf && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  disabled={isPending}
+                                  onClick={() => handleToggleActive(member)}
+                                  className={`text-xs gap-1 ${
+                                    member.active
+                                      ? 'text-rose-600 hover:bg-rose-50'
+                                      : 'text-emerald-700 hover:bg-emerald-50'
+                                  }`}
+                                >
+                                  <Power className="w-3.5 h-3.5" />
+                                  <span>
+                                    {member.active
+                                      ? copy.roster.disableAccountBtn
+                                      : copy.roster.enableAccountBtn}
+                                  </span>
+                                </Button>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
       </div>
 
-      {/* Edit Role Dialog */}
-      <Dialog.Root open={!!selectedStaff} onOpenChange={(open: boolean) => !open && setSelectedStaff(null)}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 bg-black/40 backdrop-blur-xs z-50 animate-in fade-in" />
-          <Dialog.Content className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md bg-white rounded-2xl p-6 shadow-xl z-50 border border-slate-200" dir="rtl">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <Dialog.Title className="text-base font-bold flex items-center gap-2">
-                <UserCheck className="w-5 h-5 text-purple-600" />
-                <span>تعديل الدور الوظيفي للموظف</span>
-              </Dialog.Title>
-              <Dialog.Close asChild>
-                <button
-                  type="button"
-                  className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-                  aria-label="إغلاق"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </Dialog.Close>
-            </div>
+      {/* Add Staff User Dialog */}
+      <CreateStaffUserDialog
+        open={isCreateStaffOpen}
+        onOpenChange={setIsCreateStaffOpen}
+        rolePolicies={rolePolicies}
+        unlinkedPractitioners={unlinkedPractitioners}
+        actorRoleId={actorRoleId}
+        locale={locale}
+        onCreated={(newMember) => {
+          setStaffList((prev) => [...prev, newMember]);
+          setFeedback({
+            type: 'success',
+            message: copy.feedback.staffCreated(newMember.fullName),
+          });
+          router.refresh();
+        }}
+      />
 
-            <Dialog.Description className="text-xs text-slate-500 mt-2">
-              تحديد الدور الوظيفي المسند لـ <span className="font-bold text-slate-800">{selectedStaff?.fullName}</span>
-            </Dialog.Description>
+      {/* Provision Patient/Customer Portal Dialog */}
+      <ProvisionPortalAccountDialog
+        open={isProvisionPortalOpen}
+        onOpenChange={setIsProvisionPortalOpen}
+        locale={locale}
+        onProvisioned={(result) => {
+          setFeedback({
+            type: 'success',
+            message:
+              result.actionTaken === 'password_reset'
+                ? copy.feedback.portalPasswordReset(result.email)
+                : copy.feedback.portalAccountProvisioned(result.email),
+          });
+        }}
+      />
 
-            <div className="space-y-4 py-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700">الدور الوظيفي المعتمد:</label>
-                <select
-                  value={editingRole}
-                  onChange={(e) => setEditingRole(e.target.value)}
-                  className="w-full text-xs rounded-xl border border-slate-200 bg-slate-50 p-2.5 font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"
-                >
-                  {Object.entries(ROLE_LABELS).map(([rId, meta]) => (
-                    <option key={rId} value={rId}>
-                      {meta.title}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
+      {/* Edit Role & Overrides Dialog */}
+      <EditStaffAccessDialog
+        member={editingMember}
+        onOpenChange={(open) => !open && setEditingMember(null)}
+        rolePolicies={rolePolicies}
+        actorRoleId={actorRoleId}
+        actorPermissions={actorPermissions}
+        locale={locale}
+        onSaved={(updated) => {
+          const targetName = editingMember?.fullName || updated.userId;
+          setStaffList((prev) =>
+            prev.map((s) =>
+              s.userId === updated.userId
+                ? {
+                    ...s,
+                    roleId: updated.roleId,
+                    customGranted: updated.customGranted,
+                    customRevoked: updated.customRevoked,
+                  }
+                : s
+            )
+          );
+          setFeedback({
+            type: 'success',
+            message: copy.feedback.roleUpdated(targetName),
+          });
+          router.refresh();
+        }}
+        onError={(message) => setFeedback({ type: 'error', message })}
+      />
 
-            <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setSelectedStaff(null)}
-                className="text-xs"
-              >
-                إلغاء
-              </Button>
-              <Button
-                type="button"
-                onClick={handleSaveRoleAssignment}
-                disabled={isPending}
-                className="bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold"
-              >
-                {isPending ? 'جاري الحفظ...' : 'حفظ وتطبيق الدور'}
-              </Button>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      {/* Reset Staff Password Dialog */}
+      <ResetStaffPasswordDialog
+        member={resettingMember}
+        onOpenChange={(open) => !open && setResettingMember(null)}
+        locale={locale}
+        onResetSuccess={(member) => {
+          setFeedback({
+            type: 'success',
+            message: copy.feedback.passwordUpdated(member.fullName),
+          });
+        }}
+      />
     </div>
   );
 }

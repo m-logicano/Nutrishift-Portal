@@ -11,6 +11,41 @@ export type PermissionDomain = (typeof PERMISSION_DOMAINS)[number];
 export const PERMISSION_RISK_LEVELS = ['standard', 'operational', 'critical'] as const;
 export type PermissionRiskLevel = (typeof PERMISSION_RISK_LEVELS)[number];
 
+/**
+ * Canonical staff role identifiers matching DEFAULT_ROLE_PERMISSIONS.
+ * Single Source of Truth across auth guards, NextAuth config, RBAC, and admin UI.
+ */
+export const STAFF_ROLE_IDS = [
+  'admin',
+  'clinic_manager',
+  'dietitian',
+  'receptionist',
+  'nurse',
+  'accountant',
+] as const;
+
+export type StaffRole = (typeof STAFF_ROLE_IDS)[number];
+
+/**
+ * Type guard checking whether a string is a canonical clinic staff role ID.
+ */
+export function isStaffRoleId(role: string | null | undefined): role is StaffRole {
+  return typeof role === 'string' && (STAFF_ROLE_IDS as readonly string[]).includes(role);
+}
+
+/**
+ * Canonical role groups aligned with DEFAULT_ROLE_PERMISSIONS for page and action `requireStaff` guards.
+ */
+export const STAFF_ROLE_GROUPS = {
+  financialAccess: ['admin', 'clinic_manager', 'accountant', 'receptionist'] as readonly StaffRole[],
+  financialAudit: ['admin', 'clinic_manager', 'accountant'] as readonly StaffRole[],
+  clinicalTeam: ['admin', 'clinic_manager', 'dietitian', 'nurse', 'receptionist'] as readonly StaffRole[],
+  clinicalPractitioners: ['admin', 'clinic_manager', 'dietitian', 'nurse'] as readonly StaffRole[],
+  clinicalPrescribers: ['admin', 'clinic_manager', 'dietitian'] as readonly StaffRole[],
+  frontdeskOps: ['admin', 'clinic_manager', 'receptionist'] as readonly StaffRole[],
+  clinicManagement: ['admin', 'clinic_manager'] as readonly StaffRole[],
+} as const;
+
 export const PERMISSION_KEYS = [
   // Clinical Domain
   'clinical:appointments:read',
@@ -59,6 +94,11 @@ export const PERMISSION_KEYS = [
   'admin:settings:audit_logs',
   'admin:ops:telemetry',
   'admin:impersonation:assume',
+  'admin:ai:read',
+  'admin:ai:manage_providers',
+  'admin:ai:manage_accounts',
+  'admin:ai:manage_shared_vault',
+  'admin:ai:manage_profiles',
 ] as const;
 
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
@@ -359,6 +399,41 @@ export const PERMISSION_DEFINITIONS: Record<PermissionKey, PermissionDefinition>
     action: 'assume',
     risk: 'critical',
   },
+  'admin:ai:read': {
+    key: 'admin:ai:read',
+    domain: 'admin',
+    resource: 'ai',
+    action: 'read',
+    risk: 'standard',
+  },
+  'admin:ai:manage_providers': {
+    key: 'admin:ai:manage_providers',
+    domain: 'admin',
+    resource: 'ai',
+    action: 'manage_providers',
+    risk: 'critical',
+  },
+  'admin:ai:manage_accounts': {
+    key: 'admin:ai:manage_accounts',
+    domain: 'admin',
+    resource: 'ai',
+    action: 'manage_accounts',
+    risk: 'operational',
+  },
+  'admin:ai:manage_shared_vault': {
+    key: 'admin:ai:manage_shared_vault',
+    domain: 'admin',
+    resource: 'ai',
+    action: 'manage_shared_vault',
+    risk: 'critical',
+  },
+  'admin:ai:manage_profiles': {
+    key: 'admin:ai:manage_profiles',
+    domain: 'admin',
+    resource: 'ai',
+    action: 'manage_profiles',
+    risk: 'operational',
+  },
 };
 
 /**
@@ -404,6 +479,9 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     'admin:settings:staff_roles',
     'admin:settings:audit_logs',
     'admin:ops:telemetry',
+    'admin:ai:read',
+    'admin:ai:manage_accounts',
+    'admin:ai:manage_profiles',
   ],
   dietitian: [
     'clinical:appointments:read',
@@ -484,6 +562,7 @@ export const RBAC_STORAGE_CONFIG = {
   erpnextOverridesNote: 'nutrishift_staff_overrides',
   redisPoliciesKey: 'auth:role_policies',
   redisOverridesKey: 'auth:staff_overrides',
+  redisRevokedUsersKey: 'auth:staff:revoked',
   redisVersionKey: 'auth:permissions:version',
   redisBootstrapLockKey: 'auth:role_policies:bootstrap_lock',
   redisTtlSeconds: 86_400, // 24 hours

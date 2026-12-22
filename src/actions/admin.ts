@@ -1,6 +1,7 @@
 'use server';
 
 import { requireStaff } from '@/lib/auth/guards';
+import { STAFF_ROLE_GROUPS } from '@/config/permissions';
 import {
   DeskAppointmentDocSchema,
   updateAppointmentStatus,
@@ -104,6 +105,7 @@ export interface ReceptionBookingInput {
   services?: BookingServiceLine[];
   appointmentDate: string; // YYYY-MM-DD
   slotStartTime: string;   // HH:mm
+  periodIndex?: number;
   currency?: 'EGP' | 'USD';
   packageSubscriptionId?: string;
   notes?: string;
@@ -137,7 +139,7 @@ function reconcileUncollectedSnapshot(
  * Replaces legacy quickBookAppointmentAction for the rebuilt form.
  */
 export async function receptionBookAppointmentAction(data: ReceptionBookingInput) {
-  await requireStaff('admin', 'receptionist');
+  await requireStaff(...STAFF_ROLE_GROUPS.frontdeskOps);
 
   try {
     // Resolve patient email from ERPNext (needed by bookAppointment to resolve the patient)
@@ -165,6 +167,8 @@ export async function receptionBookAppointmentAction(data: ReceptionBookingInput
         services: data.services,
         appointmentDate: data.appointmentDate,
         slotStartTime: data.slotStartTime,
+        periodIndex: data.periodIndex,
+        bookingChannel: 'staff',
         currency: data.currency ?? 'EGP',
         packageSubscriptionId: data.packageSubscriptionId,
         notes: cleanNotes,
@@ -234,6 +238,8 @@ export async function receptionBookAppointmentAction(data: ReceptionBookingInput
       appointmentId: confirmation.appointmentId,
       patientId: confirmation.patientId,
       queueToken: confirmation.bookingSequenceNumber,
+      bookingMode: confirmation.bookingMode,
+      sequentialTurnNumber: confirmation.sequentialTurnNumber,
       serviceName: confirmation.serviceName,
       durationMinutes: confirmation.durationMinutes,
       paidAmount: persistedSnapshot ? persistedSnapshot.paidAmount : 0,
@@ -262,7 +268,7 @@ export async function receptionCancelAppointmentAction(
   appointmentId: string,
   reason: string = 'حُجز بالخطأ - إلغاء فوري من موظف الاستقبال'
 ) {
-  const staff = await requireStaff('admin', 'receptionist');
+  const staff = await requireStaff(...STAFF_ROLE_GROUPS.frontdeskOps);
 
   try {
     await cancelAppointment({
@@ -292,10 +298,11 @@ export async function receptionRescheduleAppointmentAction(data: {
   appointmentId: string;
   newDate: string;
   newSlotStartTime: string;
+  periodIndex?: number;
   reason?: string;
   patientEmail?: string;
 }) {
-  const staff = await requireStaff('admin', 'receptionist');
+  const staff = await requireStaff(...STAFF_ROLE_GROUPS.frontdeskOps);
 
   try {
     const result = await rescheduleAppointment(
@@ -303,6 +310,8 @@ export async function receptionRescheduleAppointmentAction(data: {
         appointmentId: data.appointmentId,
         newDate: data.newDate,
         newSlotStartTime: data.newSlotStartTime,
+        periodIndex: data.periodIndex,
+        bookingChannel: 'staff',
         reason: data.reason || 'إعادة جدولة من موظف الاستقبال',
         actorEmail: staff.email,
         actorRole: staff.staffRole || 'admin',
@@ -317,6 +326,8 @@ export async function receptionRescheduleAppointmentAction(data: {
       success: true as const,
       newAppointmentId: result.newAppointmentId,
       bookingSequenceNumber: result.bookingSequenceNumber,
+      bookingMode: result.bookingMode,
+      sequentialTurnNumber: result.sequentialTurnNumber,
       newDate: result.newDate,
       newSlotStartTime: result.newSlotStartTime,
       durationMinutes: result.durationMinutes,
@@ -336,7 +347,7 @@ export async function receptionRescheduleAppointmentAction(data: {
  * Creates a new patient in ERPNext and returns their resolved PAT-ID.
  */
 export async function createWalkInPatientAction(input: CreateWalkInPatientInput) {
-  await requireStaff('admin', 'receptionist');
+  await requireStaff(...STAFF_ROLE_GROUPS.frontdeskOps);
 
   const validated = CreateWalkInPatientInputSchema.parse(input);
 
@@ -404,7 +415,7 @@ export async function createWalkInPatientAction(input: CreateWalkInPatientInput)
  * Server Action: Retrieve system-supported insurance payors and plans
  */
 export async function getInsurancePayorsAction() {
-  await requireStaff('admin', 'receptionist');
+  await requireStaff(...STAFF_ROLE_GROUPS.frontdeskOps);
   const { SYSTEM_INSURANCE_PAYORS } = await import('@/lib/insurance/system-insurances');
   return {
     success: true as const,
@@ -423,7 +434,7 @@ export async function updateAppointmentStatusAction(
   currentStatus?: string,
   clinicalStatus?: string
 ): Promise<UpdateAppointmentStatusResult> {
-  const staff = await requireStaff('admin', 'receptionist');
+  const staff = await requireStaff(...STAFF_ROLE_GROUPS.clinicalTeam);
 
   if (!appointmentId || typeof appointmentId !== 'string' || !appointmentId.trim()) {
     return { success: false, error: 'معرّف الموعد مطلوب وغير صحيح.' };
@@ -505,7 +516,7 @@ export async function updateConfirmationStatusAction(
     return { success: false, error: 'حالة التأكيد غير صالحة' };
   }
 
-  const staff = await requireStaff('admin', 'receptionist');
+  const staff = await requireStaff(...STAFF_ROLE_GROUPS.frontdeskOps);
 
   try {
     await erpnext.put(
@@ -548,7 +559,7 @@ export async function getAppointmentsListAction(filters?: AppointmentFilters): P
   appointments: TodayAppointmentItem[];
   error?: string;
 }> {
-  await requireStaff('admin', 'receptionist', 'dietitian');
+  await requireStaff(...STAFF_ROLE_GROUPS.clinicalTeam);
 
   try {
     const appointments = await getAppointmentsList(filters);
@@ -580,7 +591,7 @@ export async function getAppointmentsListAction(filters?: AppointmentFilters): P
  * Server Action: Update Pre-configured Clinic Defaults (JSON config in ERPNext)
  */
 export async function updateClinicDefaultsAction(updated: Partial<ClinicDefaults>) {
-  const staff = await requireStaff('admin');
+  const staff = await requireStaff(...STAFF_ROLE_GROUPS.clinicManagement);
 
   try {
     const saved = await updateClinicDefaults(updated, {
@@ -608,7 +619,7 @@ export async function updateClinicDefaultsAction(updated: Partial<ClinicDefaults
 export async function updateClinicProfileAction(
   profile: Partial<ClinicProfile>
 ) {
-  const staff = await requireStaff('admin');
+  const staff = await requireStaff(...STAFF_ROLE_GROUPS.clinicManagement);
 
   try {
     const current = await getClinicDefaults();
@@ -663,7 +674,7 @@ function mergeBookingPolicies(
 export async function updateBookingPoliciesAction(
   policies: BookingPoliciesUpdateInput
 ): Promise<{ success: true; policies: BookingPolicies } | { success: false; error: string }> {
-  const staff = await requireStaff('admin');
+  const staff = await requireStaff(...STAFF_ROLE_GROUPS.clinicManagement);
 
   try {
     const current = await getClinicDefaults();
@@ -698,7 +709,7 @@ export async function updateBookingPoliciesAction(
  * Server Action: Update Dynamic Manual Payment Channels in ClinicDefaults
  */
 export async function updateManualPaymentSettingsAction(rawSettings: unknown) {
-  const staff = await requireStaff('admin');
+  const staff = await requireStaff(...STAFF_ROLE_GROUPS.clinicManagement);
   const parseResult = ManualPaymentSettingsSchema.safeParse(rawSettings);
   if (!parseResult.success) {
     return {
@@ -730,7 +741,7 @@ export async function updateManualPaymentSettingsAction(rawSettings: unknown) {
  * Server Action: Update Currency Settings & FX Rates
  */
 export async function updateCurrencySettingsAction(currencySettings: Partial<CurrencySettings>) {
-  const staff = await requireStaff('admin');
+  const staff = await requireStaff(...STAFF_ROLE_GROUPS.clinicManagement);
 
   try {
     const current = await getClinicDefaults();
@@ -769,7 +780,7 @@ export async function updateQueueDisplayAction(
   timing: Partial<QueueTimingSettings>,
   display: Partial<PublicQueueDisplaySettings>
 ) {
-  const staff = await requireStaff('admin');
+  const staff = await requireStaff(...STAFF_ROLE_GROUPS.clinicManagement);
 
   try {
     const current = await getClinicDefaults();
@@ -812,7 +823,7 @@ export async function updateQueueDisplayAction(
  * Server Action: Re-sync Configuration from ERPNext Note & Purge Redis
  */
 export async function resyncClinicConfigAction() {
-  await requireStaff('admin');
+  await requireStaff(...STAFF_ROLE_GROUPS.clinicManagement);
 
   try {
     const { redis } = await import('@/lib/redis/client');
@@ -837,7 +848,7 @@ export async function resyncClinicConfigAction() {
  * Server Action: Get Integrations & Gateway Health
  */
 export async function getIntegrationsHealthAction() {
-  await requireStaff('admin');
+  await requireStaff(...STAFF_ROLE_GROUPS.clinicManagement);
 
   try {
     const healthResults = [];
@@ -894,7 +905,7 @@ export async function getIntegrationsHealthAction() {
  * Server Action: Search Patients for Quick-Lookup and Command Palette
  */
 export async function searchPatientsAction(query: string, limit: number = 10) {
-  await requireStaff('admin', 'receptionist', 'dietitian');
+  await requireStaff('admin', 'clinic_manager', 'receptionist', 'dietitian', 'nurse');
 
   try {
     const patients = await searchPatients(query, limit);
@@ -913,7 +924,7 @@ export async function searchPatientsAction(query: string, limit: number = 10) {
  * Server Action: Get Recent Patients for Combobox Dropdown
  */
 export async function getRecentPatientsAction(limit: number = 5) {
-  await requireStaff('admin', 'receptionist', 'dietitian');
+  await requireStaff('admin', 'clinic_manager', 'receptionist', 'dietitian', 'nurse');
 
   try {
     const patients = await searchPatients('', limit);
@@ -932,7 +943,7 @@ export async function getRecentPatientsAction(limit: number = 5) {
  * Server Action: Search Family Accounts for Primary Account Combobox (US6)
  */
 export async function searchFamilyAccountsAction(query: string, limit: number = 8) {
-  await requireStaff('admin', 'receptionist', 'dietitian');
+  await requireStaff(...STAFF_ROLE_GROUPS.clinicalTeam);
 
   try {
     const accounts = await searchFamilyAccounts(query, limit);
@@ -951,7 +962,7 @@ export async function searchFamilyAccountsAction(query: string, limit: number = 
  * Server Action: Manual Subscription Tier Override (Admin Only)
  */
 export async function overridePatientTierAction(input: TierOverrideInput) {
-  const staff = await requireStaff('admin');
+  const staff = await requireStaff(...STAFF_ROLE_GROUPS.clinicManagement);
 
   try {
     const result = await overridePatientTier(input, {
@@ -986,7 +997,7 @@ export async function updateCatalogConfigAction(data: {
   subscriptionPackageItemCodes: string[];
   excludedItemCodePrefixes?: string[];
 }) {
-  const staff = await requireStaff('admin');
+  const staff = await requireStaff(...STAFF_ROLE_GROUPS.clinicManagement);
   const defaults = await getClinicDefaults();
   await updateClinicDefaults(
     {
@@ -1008,7 +1019,7 @@ export async function updateCatalogConfigAction(data: {
  * Server Action: Update Practitioner -> Service Mapping
  */
 export async function updatePractitionerServicesAction(data: Record<string, string[]>) {
-  const staff = await requireStaff('admin');
+  const staff = await requireStaff(...STAFF_ROLE_GROUPS.clinicManagement);
   await updateClinicDefaults(
     {
       practitionerServices: data,
@@ -1025,7 +1036,7 @@ export async function updatePractitionerServicesAction(data: Record<string, stri
 export async function updatePractitionerPricingAction(
   data: Record<string, Record<string, { rateEgp?: number; durationMinutes?: number }>>
 ) {
-  const staff = await requireStaff('admin');
+  const staff = await requireStaff(...STAFF_ROLE_GROUPS.clinicManagement);
   await updateClinicDefaults(
     {
       practitionerPricing: data,
@@ -1048,7 +1059,7 @@ export async function getFinancialOverviewAction(params?: { branch?: string }): 
   metrics: FinancialOverviewMetrics;
   error?: string;
 }> {
-  await requireStaff('admin', 'receptionist');
+  await requireStaff(...STAFF_ROLE_GROUPS.financialAccess);
   try {
     const metrics = await getFinancialOverview(params?.branch);
     return { success: true, metrics };
@@ -1087,7 +1098,7 @@ export async function getSalesInvoicesListAction(filters?: {
   invoices: SalesInvoiceRecord[];
   error?: string;
 }> {
-  await requireStaff('admin', 'receptionist');
+  await requireStaff(...STAFF_ROLE_GROUPS.financialAccess);
   try {
     const invoices = await getSalesInvoicesList(filters);
     return { success: true, invoices };
@@ -1110,7 +1121,7 @@ export async function recordClinicPaymentAction(input: RecordPaymentInput): Prom
   receiptData?: ReceiptData;
   error?: string;
 }> {
-  const staff = await requireStaff('admin', 'receptionist');
+  const staff = await requireStaff(...STAFF_ROLE_GROUPS.financialAccess);
   const parsed = RecordPaymentInputSchema.safeParse(input);
 
   if (!parsed.success) {
@@ -1240,7 +1251,7 @@ export async function getDailyShiftSummaryAction(params?: {
   summary: ShiftCloseoutSummary;
   error?: string;
 }> {
-  await requireStaff('admin', 'receptionist');
+  await requireStaff(...STAFF_ROLE_GROUPS.financialAccess);
   try {
     const summary = await getDailyShiftSummary(params?.date, params?.branch);
     return { success: true, summary };
@@ -1283,7 +1294,7 @@ export async function closeDailyShiftAction(input: {
   summary?: ShiftCloseoutSummary;
   error?: string;
 }> {
-  const staff = await requireStaff('admin', 'receptionist');
+  const staff = await requireStaff(...STAFF_ROLE_GROUPS.financialAccess);
   try {
     const result = await saveDailyShiftCloseout({
       date: input.date,
@@ -1324,7 +1335,7 @@ export async function issueInvoiceRefundAction(input: {
   currency?: string;
   error?: string;
 }> {
-  const staff = await requireStaff('admin'); // Strictly Admin!
+  const staff = await requireStaff(...STAFF_ROLE_GROUPS.financialAudit); // Refund Execution!
   try {
     const result = await issueRefund({
       invoiceId: input.invoiceId,
@@ -1392,7 +1403,7 @@ export async function collectAppointmentPaymentAction(
   paymentEntryId?: string;
   error?: string;
 }> {
-  const staff = await requireStaff('admin', 'receptionist');
+  const staff = await requireStaff(...STAFF_ROLE_GROUPS.financialAccess);
 
   const parsedInput = CollectAppointmentPaymentSchema.safeParse(rawInput);
   if (!parsedInput.success) {
@@ -1718,7 +1729,7 @@ export async function getPatientQuickCardDataAction(input: {
   data?: PatientQuickCardData;
   error?: string;
 }> {
-  await requireStaff('admin', 'receptionist', 'dietitian');
+  await requireStaff(...STAFF_ROLE_GROUPS.clinicalTeam);
 
   try {
     const { patientId, appointmentId } = input;
@@ -1836,7 +1847,7 @@ export async function verifyAppointmentPaymentProofAction(rawInput: unknown): Pr
   message?: string;
   error?: string;
 }> {
-  const staff = await requireStaff('admin', 'receptionist');
+  const staff = await requireStaff(...STAFF_ROLE_GROUPS.financialAccess);
   const parsed = VerifyPaymentProofActionInputSchema.safeParse(rawInput);
   if (!parsed.success) {
     return {
@@ -1963,7 +1974,7 @@ export async function rejectAppointmentPaymentProofAction(rawInput: unknown): Pr
   message?: string;
   error?: string;
 }> {
-  const staff = await requireStaff('admin', 'receptionist');
+  const staff = await requireStaff(...STAFF_ROLE_GROUPS.financialAccess);
   const parsed = RejectPaymentProofInputSchema.safeParse(rawInput);
   if (!parsed.success) {
     return {
@@ -2040,7 +2051,7 @@ export async function rejectAppointmentPaymentProofAction(rawInput: unknown): Pr
  * Server Action: Retrieve all Pending Appointment Payment Proofs
  */
 export async function getPendingPaymentProofsAction() {
-  await requireStaff('admin', 'receptionist');
+  await requireStaff(...STAFF_ROLE_GROUPS.financialAccess);
   try {
     const proofs = await getPendingAppointmentPaymentProofs();
     return { success: true, proofs };

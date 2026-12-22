@@ -1,8 +1,10 @@
+import type { StaffRole } from '@/config/permissions';
+
 export type UserKind = 'customer' | 'patient' | 'staff';
 
 export type PatientTier = 'free' | 'starter' | 'vip' | 'intensive' | 'elite';
 
-export type StaffRole = 'receptionist' | 'dietitian' | 'admin';
+export type { StaffRole };
 
 // Union of all roles/tiers for backwards compatibility
 export type UserRole =
@@ -10,12 +12,15 @@ export type UserRole =
   | 'free'
   | 'paid'
   | 'admin'
+  | 'clinic_manager'
   | 'starter'
   | 'vip'
   | 'intensive'
   | 'elite'
   | 'receptionist'
-  | 'dietitian';
+  | 'dietitian'
+  | 'nurse'
+  | 'accountant';
 
 export interface NutriUser {
   id: string;

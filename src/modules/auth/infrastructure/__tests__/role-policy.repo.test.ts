@@ -5,6 +5,12 @@ import {
   RBAC_STORAGE_CONFIG,
   type PermissionKey,
 } from '@/config/permissions';
+import { ERPNextApiError } from '@/lib/erpnext/client';
+import {
+  isRedisCircuitOpen,
+  openRedisCircuit,
+  resetRedisCircuit,
+} from '@/lib/redis/circuit';
 import type { RolePoliciesRegistry } from '../../domain/permissions.types';
 
 const mocks = vi.hoisted(() => ({
@@ -14,29 +20,41 @@ const mocks = vi.hoisted(() => ({
   redisGet: vi.fn(),
   redisSet: vi.fn(),
   redisIncr: vi.fn(),
+  redisSismember: vi.fn(),
+  redisSadd: vi.fn(),
+  redisSrem: vi.fn(),
   revalidateTag: vi.fn(),
 }));
 
 vi.mock('server-only', () => ({}));
 vi.mock('next/cache', () => ({ revalidateTag: mocks.revalidateTag }));
-vi.mock('@/lib/erpnext/client', () => ({
-  erpnext: {
-    get: mocks.erpGet,
-    post: mocks.erpPost,
-    put: mocks.erpPut,
-  },
-}));
+vi.mock('@/lib/erpnext/client', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/erpnext/client')>('@/lib/erpnext/client');
+  return {
+    ERPNextApiError: actual.ERPNextApiError,
+    erpnext: {
+      get: mocks.erpGet,
+      post: mocks.erpPost,
+      put: mocks.erpPut,
+    },
+  };
+});
 vi.mock('@/lib/redis/client', () => ({
   redis: {
     get: mocks.redisGet,
     set: mocks.redisSet,
     incr: mocks.redisIncr,
+    sismember: mocks.redisSismember,
+    sadd: mocks.redisSadd,
+    srem: mocks.redisSrem,
   },
 }));
 
 import {
   generateInitialRolePolicies,
   getRolePolicies,
+  getStaffOverrides,
+  isStaffUserRevoked,
   saveRolePolicies,
 } from '../role-policy.repo';
 
@@ -109,6 +127,8 @@ function buildStalePersistedRegistry(): RolePoliciesRegistry {
 describe('role-policy.repo', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.erpGet.mockReset();
+    resetRedisCircuit();
     mocks.redisSet.mockResolvedValue('OK');
     mocks.redisIncr.mockResolvedValue(1);
     mocks.erpPut.mockResolvedValue({});
@@ -204,5 +224,78 @@ describe('role-policy.repo', () => {
       expect.anything(),
       expect.objectContaining({ content: expect.any(String) })
     );
+  });
+
+  it('fails loud in getStaffOverrides when Redis misses and ERPNext fetch fails (never silently returns empty overrides)', async () => {
+    mocks.redisGet.mockResolvedValueOnce(null);
+    mocks.erpGet.mockRejectedValueOnce(new Error('ERPNext offline'));
+
+    await expect(getStaffOverrides()).rejects.toThrow('ERPNext offline');
+  });
+
+  it('checks Redis fast path in isStaffUserRevoked without querying ERPNext when healthy', async () => {
+    mocks.redisSismember.mockResolvedValueOnce(0);
+    await expect(isStaffUserRevoked(['sara@nutri-shift.com'])).resolves.toBe(false);
+    expect(mocks.erpGet).not.toHaveBeenCalled();
+
+    mocks.redisSismember.mockResolvedValueOnce(1);
+    await expect(isStaffUserRevoked(['sara@nutri-shift.com'])).resolves.toBe(true);
+    expect(mocks.erpGet).not.toHaveBeenCalled();
+  });
+
+  it('trips circuit and falls back to ERPNext User.enabled when Redis fails in isStaffUserRevoked', async () => {
+    mocks.redisSismember.mockRejectedValueOnce(new Error('connect ECONNREFUSED 127.0.0.1:6379'));
+    mocks.erpGet.mockResolvedValueOnce({
+      name: 'sara@nutri-shift.com',
+      email: 'sara@nutri-shift.com',
+      enabled: 1,
+      user_type: 'System User',
+      roles: [],
+    });
+
+    await expect(
+      isStaffUserRevoked(['PAT-2026-00010', 'sara@nutri-shift.com'])
+    ).resolves.toBe(false);
+    expect(isRedisCircuitOpen()).toBe(true);
+    expect(mocks.erpGet).toHaveBeenCalledWith(
+      '/api/resource/User/sara%40nutri-shift.com',
+      expect.anything(),
+      { revalidate: 0 }
+    );
+  });
+
+  it('skips Redis when circuit is open and fails closed if ERPNext user is disabled or missing', async () => {
+    openRedisCircuit();
+    mocks.erpGet.mockResolvedValueOnce({
+      name: 'sara@nutri-shift.com',
+      email: 'sara@nutri-shift.com',
+      enabled: 0,
+      user_type: 'System User',
+      roles: [],
+    });
+
+    await expect(isStaffUserRevoked(['sara@nutri-shift.com'])).resolves.toBe(true);
+    expect(mocks.redisSismember).not.toHaveBeenCalled();
+
+    mocks.erpGet.mockRejectedValueOnce(
+      new ERPNextApiError(404, '/api/resource/User/missing%40nutri-shift.com')
+    );
+    mocks.erpGet.mockResolvedValueOnce([]);
+    await expect(isStaffUserRevoked(['missing@nutri-shift.com'])).resolves.toBe(true);
+  });
+
+  it('fails loud in isStaffUserRevoked when both Redis and ERPNext fail', async () => {
+    mocks.redisSismember.mockRejectedValueOnce(new Error('Command timed out'));
+    mocks.erpGet.mockRejectedValueOnce(new Error('ERPNext offline'));
+
+    await expect(isStaffUserRevoked(['sara@nutri-shift.com'])).rejects.toThrow('ERPNext offline');
+  });
+
+  it('fails loud in setStaffRevocationState when Redis update errors', async () => {
+    mocks.redisSadd.mockRejectedValueOnce(new Error('Redis write failed'));
+
+    await expect(
+      (await import('../role-policy.repo')).setStaffRevocationState(['sara@nutri-shift.com'], true)
+    ).rejects.toThrow('Redis write failed');
   });
 });

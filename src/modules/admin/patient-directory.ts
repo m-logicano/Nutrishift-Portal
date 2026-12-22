@@ -128,6 +128,7 @@ export async function searchPatients(
     'patient_name',
     'email',
     'mobile',
+    'custom_family_role',
     'status',
     'creation',
   ]);

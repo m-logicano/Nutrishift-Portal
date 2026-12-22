@@ -1,11 +1,12 @@
 import React, { Suspense } from 'react';
 import { requireStaff } from '@/lib/auth/guards';
+import { STAFF_ROLE_GROUPS } from '@/config/permissions';
 import { getClinicDefaults } from '@/modules/admin/clinic-settings';
 import { getTodayAppointments } from '@/modules/admin/appointment-desk';
 import { AppointmentsDeskManager } from '@/components/admin/AppointmentsDeskManager';
 
 export default async function AppointmentsDeskPage() {
-  await requireStaff('admin', 'receptionist');
+  await requireStaff(...STAFF_ROLE_GROUPS.clinicalTeam);
 
   const [defaults, appointments] = await Promise.all([
     getClinicDefaults(),

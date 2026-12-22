@@ -1,6 +1,7 @@
 import React from 'react';
 import { cookies } from 'next/headers';
 import { requireStaff } from '@/lib/auth/guards';
+import { STAFF_ROLE_GROUPS } from '@/config/permissions';
 import { NavLink } from '@/components/admin/NavLink';
 import { Video, FileText, ClipboardList } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -12,7 +13,7 @@ export interface OnlineCareLayoutProps {
 }
 
 export default async function OnlineCareLayout({ children }: OnlineCareLayoutProps) {
-  await requireStaff('admin', 'receptionist', 'dietitian');
+  await requireStaff(...STAFF_ROLE_GROUPS.clinicalTeam);
 
   const cookieStore = await cookies();
   const rawLocale = cookieStore.get('NEXT_LOCALE')?.value || cookieStore.get('NS_LOCALE')?.value;

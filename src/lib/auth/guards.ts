@@ -1,6 +1,12 @@
 import 'server-only';
 import { auth } from '@/auth';
 import { redirect } from 'next/navigation';
+import { isStaffRoleId } from '@/config/permissions';
+import {
+  getStaffOverrides,
+  isStaffUserRevoked,
+} from '@/modules/auth/infrastructure/role-policy.repo';
+import { getActiveImpersonationSession } from '@/modules/auth/application/impersonation.service';
 import type {
   UserRole,
   UserKind,
@@ -44,7 +50,7 @@ async function getRawUser() {
 export async function requirePatient(): Promise<PatientSession> {
   const user = await getRawUser();
   const role = (user.role as UserRole) || 'free';
-  const kind = (user.kind as UserKind) || (['admin', 'receptionist', 'dietitian'].includes(role) ? 'staff' : 'patient');
+  const kind = (user.kind as UserKind) || (isStaffRoleId(role) ? 'staff' : 'patient');
 
   if (kind === 'staff') {
     redirect('/admin/dashboard');
@@ -72,27 +78,53 @@ export async function requirePatient(): Promise<PatientSession> {
 
 /**
  * Strictly gates staff/admin console views (Receptionist desk, Patient directory, Ops).
- * If a patient visits, redirects them back to their patient dashboard.
+ * Honors active revocation, impersonation assumedRole, and live StaffOverridesRegistry,
+ * failing closed on unrecognized staff roles.
  */
 export async function requireStaff(...allowedRoles: StaffRole[]): Promise<StaffSession> {
   const user = await getRawUser();
   const role = (user.role as UserRole) || 'free';
-  const kind = (user.kind as UserKind) || (['admin', 'receptionist', 'dietitian'].includes(role) ? 'staff' : 'patient');
+  const kind = (user.kind as UserKind) || (isStaffRoleId(role) ? 'staff' : 'patient');
 
   if (kind !== 'staff') {
     redirect('/dashboard?reason=staff_only');
   }
 
-  const staffRole: StaffRole =
-    (user.staffRole as StaffRole) ||
-    (role === 'receptionist' ? 'receptionist' : role === 'dietitian' ? 'dietitian' : 'admin');
+  const userId = (user.id as string) || '';
+  const emailLower = ((user.email as string) || '').trim().toLowerCase();
+
+  if (await isStaffUserRevoked([userId, emailLower])) {
+    redirect('/login?reason=account_disabled');
+  }
+
+  const impersonation = await getActiveImpersonationSession();
+  let staffRole: StaffRole | null = null;
+
+  if (impersonation && isStaffRoleId(impersonation.assumedRole)) {
+    staffRole = impersonation.assumedRole;
+  } else {
+    const rawStaffRole = (user.staffRole as string) || (isStaffRoleId(role) ? role : '');
+    staffRole = isStaffRoleId(rawStaffRole) ? rawStaffRole : null;
+
+    if (userId || emailLower) {
+      const overrides = await getStaffOverrides();
+      const override = overrides[userId] ?? (emailLower ? overrides[emailLower] : undefined);
+      if (override && isStaffRoleId(override.roleId)) {
+        staffRole = override.roleId;
+      }
+    }
+  }
+
+  if (!staffRole) {
+    redirect('/login?reason=invalid_staff_role');
+  }
 
   if (allowedRoles.length > 0 && !allowedRoles.includes(staffRole)) {
     redirect('/admin/dashboard?reason=insufficient_role');
   }
 
   return {
-    userId: (user.id as string) || '',
+    userId,
     email: (user.email as string) || '',
     name: (user.name as string) || '',
     kind: 'staff',
@@ -104,12 +136,12 @@ export async function requireStaff(...allowedRoles: StaffRole[]): Promise<StaffS
 
 /**
  * Universal auth guard supporting both Patient and Staff sessions.
- * Preserved for backwards compatibility with existing server actions.
+ * Resolves live revocation, impersonation, and StaffOverridesRegistry for staff users.
  */
 export async function requireAuth(): Promise<AuthenticatedSession> {
   const user = await getRawUser();
-  const role = (user.role as UserRole) || 'free';
-  const kind = (user.kind as UserKind) || (['admin', 'receptionist', 'dietitian'].includes(role) ? 'staff' : 'patient');
+  let role = (user.role as UserRole) || 'free';
+  const kind = (user.kind as UserKind) || (isStaffRoleId(role) ? 'staff' : 'patient');
   const patientId = (user.patient_id as string) || '';
 
   // For patients, require patientId. Staff can proceed without a patientId.
@@ -117,15 +149,40 @@ export async function requireAuth(): Promise<AuthenticatedSession> {
     redirect('/login?reason=no_patient');
   }
 
-  const staffRole: StaffRole | undefined =
-    (user.staffRole as StaffRole) ||
-    (role === 'receptionist' ? 'receptionist' : role === 'dietitian' ? 'dietitian' : role === 'admin' ? 'admin' : undefined);
+  const userId = (user.id as string) || '';
+  const email = (user.email as string) || '';
+  const emailLower = email.trim().toLowerCase();
+
+  let staffRole: StaffRole | undefined;
+  if (kind === 'staff') {
+    if (await isStaffUserRevoked([userId, emailLower])) {
+      redirect('/login?reason=account_disabled');
+    }
+
+    const impersonation = await getActiveImpersonationSession();
+    if (impersonation && isStaffRoleId(impersonation.assumedRole)) {
+      staffRole = impersonation.assumedRole;
+      role = impersonation.assumedRole;
+    } else {
+      const candidateStaffRole = (user.staffRole as string) || (isStaffRoleId(role) ? role : undefined);
+      staffRole = isStaffRoleId(candidateStaffRole) ? candidateStaffRole : undefined;
+
+      if (userId || emailLower) {
+        const overrides = await getStaffOverrides();
+        const override = overrides[userId] ?? (emailLower ? overrides[emailLower] : undefined);
+        if (override && isStaffRoleId(override.roleId)) {
+          staffRole = override.roleId;
+          role = override.roleId;
+        }
+      }
+    }
+  }
 
   const tier = (user.tier as PatientTier) || (role === 'paid' ? 'vip' : (role as PatientTier)) || 'free';
 
   return {
-    userId: (user.id as string) || '',
-    email: (user.email as string) || '',
+    userId,
+    email,
     name: (user.name as string) || '',
     patientId,
     customerId: (user.customer_id as string) || '',
@@ -144,7 +201,7 @@ export async function requireRole(...allowedRoles: UserRole[]): Promise<Authenti
   const session = await requireAuth();
 
   if (!allowedRoles.includes(session.role)) {
-    const isStaff = session.kind === 'staff' || ['admin', 'receptionist', 'dietitian'].includes(session.role);
+    const isStaff = session.kind === 'staff' || isStaffRoleId(session.role);
     if (isStaff) {
       redirect('/admin/dashboard?reason=insufficient_role');
     } else {

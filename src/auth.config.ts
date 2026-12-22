@@ -3,6 +3,7 @@ import Credentials from 'next-auth/providers/credentials';
 import Google from 'next-auth/providers/google';
 import { z } from 'zod';
 import { UserRole, UserKind, PatientTier } from '@/lib/auth/types';
+import { isStaffRoleId } from '@/config/permissions';
 import { buildLoginRedirectUrl, resolveSafeCallbackPath } from '@/lib/auth/callback-url';
 
 export const authConfig: NextAuthConfig = {
@@ -32,7 +33,7 @@ export const authConfig: NextAuthConfig = {
         if (!isLoggedIn) return Response.redirect(buildLoginRedirectUrl(nextUrl));
         const rawRole = (auth?.user as { role?: string })?.role;
         const rawKind = (auth?.user as { kind?: string })?.kind;
-        const isStaff = rawKind === 'staff' || ['admin', 'receptionist', 'dietitian'].includes(rawRole || '');
+        const isStaff = rawKind === 'staff' || isStaffRoleId(rawRole);
         if (!isStaff) {
           return Response.redirect(new URL('/dashboard', nextUrl));
         }
@@ -43,7 +44,7 @@ export const authConfig: NextAuthConfig = {
         if (!isLoggedIn) return Response.redirect(buildLoginRedirectUrl(nextUrl));
         const rawRole = (auth?.user as { role?: string })?.role;
         const rawKind = (auth?.user as { kind?: string })?.kind;
-        const isStaff = rawKind === 'staff' || ['admin', 'receptionist', 'dietitian'].includes(rawRole || '');
+        const isStaff = rawKind === 'staff' || isStaffRoleId(rawRole);
         const patientId = (auth?.user as { patient_id?: string })?.patient_id;
         if (isStaff && !patientId) {
           return Response.redirect(new URL('/admin/dashboard', nextUrl));
@@ -63,7 +64,7 @@ export const authConfig: NextAuthConfig = {
       if (isLoggedIn && isAuthRoute) {
         const rawRole = (auth?.user as { role?: string })?.role;
         const rawKind = (auth?.user as { kind?: string })?.kind;
-        const isStaff = rawKind === 'staff' || ['admin', 'receptionist', 'dietitian'].includes(rawRole || '');
+        const isStaff = rawKind === 'staff' || isStaffRoleId(rawRole);
         const safeCallback = resolveSafeCallbackPath(
           nextUrl.searchParams.get('callbackUrl'),
           nextUrl.origin
@@ -108,7 +109,9 @@ export const authConfig: NextAuthConfig = {
         }
       } else if (user) {
         token.role = user.role || 'customer';
-        token.kind = user.kind || (['admin', 'receptionist', 'dietitian'].includes(user.role as string) ? 'staff' : user.patient_id ? 'patient' : 'customer');
+        token.kind =
+          user.kind ||
+          (isStaffRoleId(user.role as string) ? 'staff' : user.patient_id ? 'patient' : 'customer');
         token.staffRole = user.staffRole;
         token.tier = user.tier;
         token.patient_id = user.patient_id || '';

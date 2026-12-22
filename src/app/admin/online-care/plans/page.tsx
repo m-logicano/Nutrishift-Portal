@@ -1,13 +1,17 @@
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { requireStaff } from '@/lib/auth/guards';
+import { STAFF_ROLE_GROUPS } from '@/config/permissions';
 import { getOnlineCareTaskboardAction } from '@/actions/online-care';
 import { CareTaskboardView } from '@/components/admin/online-care/CareTaskboardView';
 import { CARE_CONFIG } from '@/config/care';
 import { CARE_COPY } from '@/copy/care';
 
+// Matches STORAGE_CONFIG.ERPNEXT.ROUTE_MAX_DURATION_SECONDS (Next.js requires a static literal)
+export const maxDuration = 240;
+
 export default async function OnlineCarePlansPage() {
-  await requireStaff('admin', 'dietitian');
+  await requireStaff(...STAFF_ROLE_GROUPS.clinicalPractitioners);
 
   const res = await getOnlineCareTaskboardAction();
 

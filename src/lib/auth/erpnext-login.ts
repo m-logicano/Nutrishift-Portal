@@ -2,6 +2,15 @@ import 'server-only';
 import { NutriUser, UserKind, StaffRole, PatientTier, UserRole } from './types';
 import { findOrCreateGhostMember } from '@/lib/ghost/admin';
 import { resolvePatientByIdentifier } from '@/lib/erpnext/services';
+import { isStaffRoleId } from '@/config/permissions';
+import {
+  inferPortalRoleFromFrappeRoles,
+  STAFF_DIRECTORY_CONFIG,
+} from '@/config/staff-management';
+import { erpnextUserAdminGateway } from '@/modules/auth/infrastructure/erpnext-user-admin.gateway';
+import { getStaffOverrides } from '@/modules/auth/infrastructure/role-policy.repo';
+
+import { ERPNEXT_CONFIG } from '@/config/erpnext';
 
 interface ERPLoginResponse {
   message?: string;
@@ -9,72 +18,41 @@ interface ERPLoginResponse {
   full_name?: string;
 }
 
-interface FrappeRoleItem {
-  role: string;
-}
-
-interface FrappeUserResponse {
-  data?: {
-    name?: string;
-    email?: string;
-    full_name?: string;
-    roles?: FrappeRoleItem[];
-  };
-}
-
 /**
- * Checks ERPNext for staff roles for a given email or username.
+ * Checks ERPNext for staff roles for a given email or username, honoring explicit
+ * StaffOverrides when the ERPNext System User is enabled.
+ * Rejects Website Users from ever elevating into staff sessions.
+ * Fails loud on non-404 HTTP/network errors so transient outages do not silently
+ * downgrade staff accounts into patient sessions.
  */
 export async function checkERPNextStaffRole(identifier: string): Promise<StaffRole | null> {
-  const baseUrl = process.env.ERPNEXT_URL?.replace(/\/$/, '') || 'https://erpn.nutri-shift.com';
   const cleanId = identifier.trim().toLowerCase();
 
   if (!process.env.ERPNEXT_ADMIN_API_KEY || !process.env.ERPNEXT_ADMIN_API_SECRET) {
     return null;
   }
 
-  try {
-    const userRes = await fetch(`${baseUrl}/api/resource/User/${encodeURIComponent(cleanId)}`, {
-      headers: {
-        Authorization: `token ${process.env.ERPNEXT_ADMIN_API_KEY}:${process.env.ERPNEXT_ADMIN_API_SECRET}`,
-        Accept: 'application/json',
-      },
-      cache: 'no-store',
-    });
-
-    if (!userRes.ok) return null;
-
-    const userData: FrappeUserResponse = await userRes.json();
-    const roles = (userData.data?.roles || []).map((r) => r.role.toLowerCase());
-
-    if (
-      roles.includes('system manager') ||
-      roles.includes('administrator') ||
-      roles.includes('healthcare administrator') ||
-      cleanId === 'administrator'
-    ) {
-      return 'admin';
-    }
-    if (
-      roles.includes('receptionist') ||
-      roles.includes('front desk') ||
-      roles.includes('nursing user') ||
-      roles.includes('support team')
-    ) {
-      return 'receptionist';
-    }
-    if (
-      roles.includes('dietitian') ||
-      roles.includes('nutritionist') ||
-      roles.includes('physician')
-    ) {
-      return 'dietitian';
-    }
-    return null;
-  } catch (err) {
-    console.warn('[ERPNext Staff Check] Error:', err);
+  const erpUser = await erpnextUserAdminGateway.getUserWithRoles(cleanId);
+  if (!erpUser || !erpUser.enabled) {
     return null;
   }
+
+  if (erpUser.userType === STAFF_DIRECTORY_CONFIG.websiteUserType) {
+    return null;
+  }
+
+  const overrides = await getStaffOverrides();
+  const docName = erpUser.name.trim();
+  const emailLower = erpUser.email.trim().toLowerCase();
+  const override =
+    overrides[cleanId] ??
+    overrides[emailLower] ??
+    (docName ? overrides[docName] ?? overrides[docName.toLowerCase()] : undefined);
+  if (override && isStaffRoleId(override.roleId)) {
+    return override.roleId;
+  }
+
+  return inferPortalRoleFromFrappeRoles(erpUser.roles, docName || cleanId);
 }
 
 export async function loginWithERPNext(identifier: string, password: string): Promise<NutriUser | null> {
@@ -87,45 +65,46 @@ export async function loginWithERPNext(identifier: string, password: string): Pr
     // Skip Next.js fetch cache so newly registered customers resolve immediately on post-signup login.
     const { customer, patient } = await resolvePatientByIdentifier(cleanId, { skipCache: true });
 
-    // Determine login username to pass to Frappe
-    const frappeUsername = (customer?.email_id || (isEmail ? cleanId.toLowerCase() : cleanId)).trim();
+    // For email logins, authenticate with the exact typed email (critical for family dependents
+    // whose Frappe/Patient email differs from Customer.email_id). For phone logins, resolve
+    // Patient.email before Customer.email_id.
+    const frappeUsername = isEmail
+      ? cleanId.toLowerCase()
+      : (patient?.email?.trim().toLowerCase() || customer?.email_id?.trim().toLowerCase() || cleanId);
 
     let authenticated = false;
     let fullName = patient?.patient_name || customer?.customer_name || cleanId.split('@')[0];
     let staffRole: StaffRole | undefined;
     let isStaff = false;
 
-    // 2. Try authenticating with Frappe / ERPNext Desk User API
-    try {
-      const loginRes = await fetch(`${baseUrl}/api/method/login`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify({
-          usr: frappeUsername,
-          pwd: password,
-        }),
-        cache: 'no-store',
-      });
+    // 2. Authenticate with Frappe / ERPNext Desk User API
+    const loginRes = await fetch(`${baseUrl}/api/method/login`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        usr: frappeUsername,
+        pwd: password,
+      }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(ERPNEXT_CONFIG.apiTimeoutMs),
+    });
 
-      if (loginRes.ok) {
-        const loginData: ERPLoginResponse = await loginRes.json();
-        if (loginData.full_name) {
-          fullName = loginData.full_name;
-        }
-        authenticated = true;
-
-        // Query User Roles via Admin API
-        const roleFromERP = await checkERPNextStaffRole(frappeUsername);
-        if (roleFromERP) {
-          isStaff = true;
-          staffRole = roleFromERP;
-        }
+    if (loginRes.ok) {
+      const loginData: ERPLoginResponse = await loginRes.json();
+      if (loginData.full_name) {
+        fullName = loginData.full_name;
       }
-    } catch (err) {
-      console.warn('[ERPNext Login] Method login error:', err);
+      authenticated = true;
+
+      // Query User Roles via Admin API (throws on transient 5xx -> aborts login cleanly)
+      const roleFromERP = await checkERPNextStaffRole(frappeUsername);
+      if (roleFromERP) {
+        isStaff = true;
+        staffRole = roleFromERP;
+      }
     }
 
     // 3. In accordance with SEC-01 & Constitution Principle I (Fail Loud), strictly require successful Frappe credentials authentication
@@ -144,22 +123,23 @@ export async function loginWithERPNext(identifier: string, password: string): Pr
         tier = rawTier as PatientTier;
       } else if (rawTier === 'paid' || rawTier === 'premium' || rawTier === 'pro') {
         tier = 'vip';
-      } else if (rawTier === 'admin' && !isStaff) {
-        isStaff = true;
-        staffRole = 'admin';
       }
     }
 
     const role: UserRole = isStaff && staffRole ? staffRole : patient ? tier : 'customer';
 
-    // Normalized user email for Auth.js session (virtual email if only phone was used)
-    const userEmail =
-      customer?.email_id ||
-      (isEmail ? cleanId.toLowerCase() : `${cleanId.replace(/[^0-9]/g, '')}@portal.nutri-shift.com`);
+    // Normalized user email for Auth.js session (preserve patient's own email over family Customer.email_id)
+    const userEmail = isEmail
+      ? (patient?.email?.trim().toLowerCase() || cleanId.toLowerCase())
+      : (
+          patient?.email?.trim().toLowerCase() ||
+          customer?.email_id?.trim().toLowerCase() ||
+          `${cleanId.replace(/[^0-9]/g, '')}@portal.nutri-shift.com`
+        );
 
     // 5. Auto-provision or link Ghost Member in background (only for patients or content users)
     let ghostMemberId = '';
-    if (!isStaff && (customer?.email_id || isEmail)) {
+    if (!isStaff && (patient?.email || customer?.email_id || isEmail)) {
       try {
         const ghostMember = await findOrCreateGhostMember({
           email: userEmail,

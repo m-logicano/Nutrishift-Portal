@@ -1,5 +1,6 @@
 import React from 'react';
 import { requireStaff } from '@/lib/auth/guards';
+import { STAFF_ROLE_GROUPS } from '@/config/permissions';
 import { getClinicDefaults } from '@/modules/admin/clinic-settings';
 import {
   getCatalogServicesFromCache,
@@ -9,7 +10,7 @@ import {
 import { PractitionerPreferencesView } from '@/components/admin/catalog/views/PractitionerPreferencesView';
 
 export default async function CatalogPractitionersPage() {
-  await requireStaff('admin');
+  await requireStaff(...STAFF_ROLE_GROUPS.clinicManagement);
 
   const [defaults, services, packages, customizations] = await Promise.all([
     getClinicDefaults(),

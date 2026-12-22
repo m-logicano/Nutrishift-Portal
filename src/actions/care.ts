@@ -20,6 +20,7 @@ import type {
 } from '@/modules/care/domain/care-gateway.interface';
 import type { CareTaskboardResponse } from '@/modules/online-care/contracts/online-care.contract';
 import { CARE_CONFIG } from '@/config/care';
+import { STAFF_ROLE_GROUPS } from '@/config/permissions';
 import { ASSESSMENT_CONFIG } from '@/config/assessments';
 import { CARE_COPY } from '@/copy/care';
 import { z } from 'zod';
@@ -46,7 +47,7 @@ export async function getCareSessionsAction(
   filter: CareSessionFilter
 ): Promise<{ success: boolean; data?: CareSession[]; error?: string }> {
   try {
-    await requireStaff('admin', 'receptionist', 'dietitian');
+    await requireStaff(...STAFF_ROLE_GROUPS.clinicalTeam);
     const sessions = await careGateway.getSessions(filter);
     return { success: true, data: sessions };
   } catch (error: unknown) {
@@ -67,7 +68,7 @@ export async function updateCareSessionStatusAction(
   modality: CareModality
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const staff = await requireStaff('admin', 'receptionist', 'dietitian');
+    const staff = await requireStaff(...STAFF_ROLE_GROUPS.clinicalTeam);
     await careGateway.updateSessionStatus(sessionId, newStatus, {
       email: staff.email,
       name: staff.name || staff.email,
@@ -93,7 +94,7 @@ export async function getVitalsLedgerAction(
   filter: CareVitalsFilter = {}
 ): Promise<{ success: boolean; data?: VitalSignsRecord[]; error?: string }> {
   try {
-    await requireStaff('admin', 'receptionist', 'dietitian');
+    await requireStaff(...STAFF_ROLE_GROUPS.clinicalTeam);
     const ledger = await careGateway.getVitalsLedger(filter);
     return { success: true, data: ledger };
   } catch (error: unknown) {
@@ -113,7 +114,7 @@ export async function recordQuickVitalsAction(
 ): Promise<{ success: boolean; data?: VitalSignsRecord; error?: string }> {
   try {
     const validatedInput = QuickVitalsInputSchema.parse(rawInput);
-    const staff = await requireStaff('admin', 'receptionist', 'dietitian');
+    const staff = await requireStaff(...STAFF_ROLE_GROUPS.clinicalTeam);
 
     const created = await careGateway.recordQuickVitals(validatedInput, {
       email: staff.email,
@@ -147,7 +148,7 @@ export async function getAppointmentVitalsAction(
   error?: string;
 }> {
   try {
-    await requireStaff('admin', 'receptionist', 'dietitian');
+    await requireStaff(...STAFF_ROLE_GROUPS.clinicalTeam);
 
     if (!appointmentId && !patientId) {
       return { success: false, error: 'Appointment ID or Patient ID is required' };
@@ -185,7 +186,7 @@ export async function getFilteredAssessmentsAction(
   status?: string
 ): Promise<{ success: boolean; data?: CareAssessmentListItem[]; error?: string }> {
   try {
-    await requireStaff('admin', 'dietitian');
+    await requireStaff(...STAFF_ROLE_GROUPS.clinicalPractitioners);
     const items = await careGateway.getFilteredAssessments(modality, status);
     return { success: true, data: items };
   } catch (error: unknown) {
@@ -204,7 +205,7 @@ export async function getCareTaskboardAction(
   modality: CareModality
 ): Promise<{ success: boolean; data?: CareTaskboardResponse; error?: string }> {
   try {
-    await requireStaff('admin', 'dietitian');
+    await requireStaff(...STAFF_ROLE_GROUPS.clinicalPractitioners);
     const board = await careGateway.getCareTaskboard(modality);
     return { success: true, data: board };
   } catch (error: unknown) {
@@ -242,7 +243,7 @@ export async function dispatchAssessmentLinkAction(rawInput: unknown): Promise<{
   error?: string;
   recoverable?: boolean;
 }> {
-  await requireStaff('admin', 'receptionist', 'dietitian');
+  await requireStaff(...STAFF_ROLE_GROUPS.clinicalTeam);
   const parsed = ManualDispatchActionInputSchema.parse(rawInput);
 
   let patientId = '';
@@ -374,7 +375,7 @@ export async function getAppointmentAssessmentFormsAction(
   appointmentId: string
 ): Promise<{ success: boolean; data?: AppointmentAssessmentsModalPayload; error?: string }> {
   try {
-    await requireStaff('admin', 'dietitian', 'receptionist');
+    await requireStaff(...STAFF_ROLE_GROUPS.clinicalTeam);
     const data = await appointmentAssessmentsQueryService.getAppointmentAssessmentsModalPayload(appointmentId);
     return { success: true, data };
   } catch (error: unknown) {
@@ -393,7 +394,7 @@ export async function assignAssessmentFormAction(
   input: AssignFormToAppointmentInput
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    const session = await requireStaff('admin', 'dietitian', 'receptionist');
+    const session = await requireStaff(...STAFF_ROLE_GROUPS.clinicalTeam);
     const form = await assessmentFormCatalogRepository.findByFormId(input.formId);
     if (!form) {
       return { success: false, error: 'النموذج المحدد غير موجود' };
@@ -456,7 +457,7 @@ export async function dispatchFormForAppointmentAction(
   input: DispatchFormForAppointmentInput
 ): Promise<{ success: boolean; dispatchStatus: DispatchStatus; assessmentUrl: string; error?: string }> {
   try {
-    await requireStaff('admin', 'dietitian', 'receptionist');
+    await requireStaff(...STAFF_ROLE_GROUPS.clinicalTeam);
     const dispatch = await assessmentDispatchRepository.findByAppointmentAndForm(
       input.appointmentId,
       input.formId
@@ -572,7 +573,7 @@ export async function confirmManualAssessmentDispatchAction(
   rawInput: unknown
 ): Promise<{ success: boolean; dispatchStatus?: DispatchStatus; error?: string }> {
   try {
-    const session = await requireStaff('admin', 'dietitian', 'receptionist');
+    const session = await requireStaff(...STAFF_ROLE_GROUPS.clinicalTeam);
     const parsed = ConfirmManualAssessmentDispatchSchema.safeParse(rawInput);
     if (!parsed.success) {
       return {
@@ -682,7 +683,7 @@ export async function undoManualAssessmentDispatchAction(
   rawInput: ConfirmManualAssessmentDispatchInput
 ): Promise<{ success: boolean; dispatchStatus?: string; error?: string }> {
   try {
-    await requireStaff('admin', 'dietitian', 'receptionist');
+    await requireStaff(...STAFF_ROLE_GROUPS.clinicalTeam);
     const parsed = ConfirmManualAssessmentDispatchSchema.safeParse(rawInput);
     if (!parsed.success) {
       return {

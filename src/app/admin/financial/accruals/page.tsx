@@ -1,5 +1,6 @@
 import React from 'react';
 import { requireStaff } from '@/lib/auth/guards';
+import { STAFF_ROLE_GROUPS } from '@/config/permissions';
 import { getClinicToday } from '@/lib/timezone';
 import { getClinicDefaults } from '@/modules/admin/clinic-settings';
 import { getAccrualsLedger } from '@/modules/admin/financial-accruals';
@@ -11,7 +12,7 @@ export const metadata = {
 };
 
 export default async function FinancialAccrualsPage() {
-  await requireStaff('admin', 'receptionist');
+  await requireStaff(...STAFF_ROLE_GROUPS.financialAudit);
 
   const today = getClinicToday();
   const startDate = `${today.substring(0, 7)}-01`;

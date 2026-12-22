@@ -14,6 +14,7 @@ export interface SelectedPatient {
   patientName: string;
   email: string;
   phone: string;
+  customFamilyRole?: string | null;
 }
 
 export interface PatientSearchComboboxProps {
@@ -377,6 +378,7 @@ export function PatientSearchCombobox({
       patientName: patient.patient_name || patient.name,
       email: patient.email || `${(patient.mobile || '').replace(/[^0-9]/g, '')}@portal.nutri-shift.com`,
       phone: patient.mobile || '',
+      customFamilyRole: patient.custom_family_role ?? null,
     };
     onSelect(selected);
     onQueryChange?.(selected.patientName);

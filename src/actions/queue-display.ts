@@ -7,6 +7,7 @@ import {
   type PublicQueueDisplaySettings,
 } from '@/modules/admin/clinic-settings';
 import { requireStaff } from '@/lib/auth/guards';
+import { STAFF_ROLE_GROUPS } from '@/config/permissions';
 import { getTodayAppointments } from '@/modules/admin/appointment-desk';
 import { getPractitionerDayScheduleSnapshot } from '@/modules/appointments/infrastructure/schedule.repo';
 import { getClinicToday, getClinicNowMinutes } from '@/lib/timezone';
@@ -234,7 +235,7 @@ export async function updatePublicQueueDisplaySettingsAction(
   settings: Partial<PublicQueueDisplaySettings>
 ) {
   try {
-    const staff = await requireStaff('admin', 'receptionist');
+    const staff = await requireStaff(...STAFF_ROLE_GROUPS.frontdeskOps);
     const defaults = await getClinicDefaults();
     const currentSettings = defaults.publicQueueDisplaySettings;
 

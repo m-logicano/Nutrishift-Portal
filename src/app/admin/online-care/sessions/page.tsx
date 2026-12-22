@@ -1,5 +1,6 @@
 import React from 'react';
 import { requireStaff } from '@/lib/auth/guards';
+import { STAFF_ROLE_GROUPS } from '@/config/permissions';
 import { getOnlineCareDaySessionsAction } from '@/actions/online-care';
 import { OnlineCareSessionsView } from '@/components/admin/online-care/OnlineCareSessionsView';
 import { getClinicToday } from '@/lib/timezone';
@@ -7,7 +8,7 @@ import { AlertCircle } from 'lucide-react';
 import { CARE_COPY } from '@/copy/care';
 
 export default async function OnlineCareSessionsPage() {
-  await requireStaff('admin', 'receptionist', 'dietitian');
+  await requireStaff(...STAFF_ROLE_GROUPS.clinicalTeam);
 
   const today = getClinicToday();
   const res = await getOnlineCareDaySessionsAction(today);

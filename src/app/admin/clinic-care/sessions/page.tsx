@@ -102,7 +102,7 @@ async function ClinicSessionsStream({
 }
 
 export default async function ClinicCareSessionsPage(props: PageProps) {
-  await requireStaff('admin', 'receptionist', 'dietitian');
+  await requireStaff('admin', 'clinic_manager', 'receptionist', 'dietitian', 'nurse');
   const { date, branch, practitioner } = await props.searchParams;
 
   return (

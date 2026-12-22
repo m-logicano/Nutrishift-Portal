@@ -117,9 +117,6 @@ export async function syncGoogleUserToERPAndGhost(profile: {
   if (staffFromERP) {
     isStaff = true;
     staffRole = staffFromERP;
-  } else if (patient?.custom_subscription_tier === 'admin') {
-    isStaff = true;
-    staffRole = 'admin';
   }
 
   const kind: UserKind = isStaff ? 'staff' : patient ? 'patient' : 'customer';

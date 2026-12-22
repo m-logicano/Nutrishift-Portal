@@ -1,6 +1,7 @@
 import React, { Suspense } from 'react';
 import { Activity, AlertCircle } from 'lucide-react';
 import { requireStaff } from '@/lib/auth/guards';
+import { STAFF_ROLE_GROUPS } from '@/config/permissions';
 import { getVitalsLedgerAction } from '@/actions/care';
 import { Badge } from '@/components/ui/badge';
 import { VitalsLedgerView } from '@/components/admin/care/VitalsLedgerView';
@@ -53,7 +54,7 @@ async function VitalsLedgerStream({
 }
 
 export default async function AdminVitalsPage(props: PageProps) {
-  await requireStaff('admin', 'receptionist', 'dietitian');
+  await requireStaff(...STAFF_ROLE_GROUPS.clinicalTeam);
   const { patientId, risk } = await props.searchParams;
   const copy = CARE_COPY.ar.vitals;
 

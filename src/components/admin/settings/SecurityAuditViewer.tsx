@@ -1,28 +1,105 @@
 'use client';
 
 import React, { useState, useTransition } from 'react';
-import { History, Search, RefreshCw, Shield, AlertTriangle, UserCheck, Key, Terminal } from 'lucide-react';
+import {
+  History,
+  Search,
+  RefreshCw,
+  Shield,
+  AlertTriangle,
+  UserCheck,
+  UserPlus,
+  Key,
+  KeyRound,
+  Power,
+  Terminal,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
-import { SecurityAuditItem, getSecurityAuditLogsAction } from '@/modules/auth/application/staff-roles.action';
+import type { SecurityAuditItem } from '@/modules/auth/domain/staff-directory.types';
 
 interface SecurityAuditViewerProps {
   initialLogs: SecurityAuditItem[];
 }
 
+const AUDIT_EVENT_META: Record<
+  string,
+  { label: string; className: string; icon: React.ComponentType<{ className?: string }> }
+> = {
+  role_policy_updated: {
+    label: 'تحديث سياسة دور',
+    className: 'bg-purple-100 text-purple-800 border-purple-200',
+    icon: Key,
+  },
+  staff_role_assigned: {
+    label: 'تعيين دور موظف',
+    className: 'bg-blue-100 text-blue-800 border-blue-200',
+    icon: UserCheck,
+  },
+  staff_created: {
+    label: 'إنشاء حساب موظف',
+    className: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+    icon: UserPlus,
+  },
+  staff_password_reset: {
+    label: 'تحديث كلمة مرور موظف',
+    className: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+    icon: KeyRound,
+  },
+  staff_status_updated: {
+    label: 'تغيير حالة حساب موظف',
+    className: 'bg-slate-100 text-slate-800 border-slate-200',
+    icon: Power,
+  },
+  portal_account_provisioned: {
+    label: 'توفير حساب بوابة',
+    className: 'bg-teal-100 text-teal-800 border-teal-200',
+    icon: KeyRound,
+  },
+  portal_user_status_updated: {
+    label: 'تغيير حالة حساب بوابة',
+    className: 'bg-cyan-100 text-cyan-800 border-cyan-200',
+    icon: Power,
+  },
+  portal_user_password_reset: {
+    label: 'تحديث كلمة مرور بوابة',
+    className: 'bg-sky-100 text-sky-800 border-sky-200',
+    icon: KeyRound,
+  },
+  impersonation_started: {
+    label: 'بدء وضع المحاكاة',
+    className: 'bg-amber-100 text-amber-800 border-amber-200',
+    icon: AlertTriangle,
+  },
+  impersonation_ended: {
+    label: 'إنهاء المحاكاة',
+    className: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+    icon: Shield,
+  },
+};
+
 export function SecurityAuditViewer({ initialLogs }: SecurityAuditViewerProps) {
   const [logs, setLogs] = useState<SecurityAuditItem[]>(initialLogs);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedEventType, setSelectedEventType] = useState<string>('all');
+  const [refreshError, setRefreshError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const handleRefresh = () => {
+    setRefreshError(null);
     startTransition(async () => {
-      const res = await getSecurityAuditLogsAction();
-      if (res.success && res.data) {
-        setLogs(res.data);
+      try {
+        const res = await fetch('/api/admin/security-audit', { cache: 'no-store' });
+        const body = (await res.json()) as { logs?: SecurityAuditItem[]; error?: string };
+        if (!res.ok || !body.logs) {
+          setRefreshError(body.error || 'تعذر تحديث سجل الأمان');
+          return;
+        }
+        setLogs(body.logs);
+      } catch {
+        setRefreshError('تعذر الاتصال بالخادم لتحديث سجل الأمان');
       }
     });
   };
@@ -40,47 +117,25 @@ export function SecurityAuditViewer({ initialLogs }: SecurityAuditViewerProps) {
   });
 
   const getEventBadge = (eventType: string) => {
-    switch (eventType) {
-      case 'role_policy_updated':
-        return (
-          <Badge className="bg-purple-100 text-purple-800 border-purple-200 flex items-center gap-1">
-            <Key className="w-3 h-3" />
-            <span>تحديث سياسة دور</span>
-          </Badge>
-        );
-      case 'staff_role_assigned':
-        return (
-          <Badge className="bg-blue-100 text-blue-800 border-blue-200 flex items-center gap-1">
-            <UserCheck className="w-3 h-3" />
-            <span>تعيين دور موظف</span>
-          </Badge>
-        );
-      case 'impersonation_started':
-        return (
-          <Badge className="bg-amber-100 text-amber-800 border-amber-200 flex items-center gap-1">
-            <AlertTriangle className="w-3 h-3 text-amber-600" />
-            <span>بدء وضع المحاكاة</span>
-          </Badge>
-        );
-      case 'impersonation_ended':
-        return (
-          <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 flex items-center gap-1">
-            <Shield className="w-3 h-3 text-emerald-600" />
-            <span>إنهاء المحاكاة</span>
-          </Badge>
-        );
-      default:
-        return (
-          <Badge variant="outline" className="text-slate-600 border-slate-300">
-            {eventType}
-          </Badge>
-        );
+    const meta = AUDIT_EVENT_META[eventType];
+    if (!meta) {
+      return (
+        <Badge variant="outline" className="text-slate-600 border-slate-300">
+          {eventType}
+        </Badge>
+      );
     }
+    const Icon = meta.icon;
+    return (
+      <Badge className={`${meta.className} flex items-center gap-1`}>
+        <Icon className="w-3 h-3" />
+        <span>{meta.label}</span>
+      </Badge>
+    );
   };
 
   return (
     <div className="space-y-4">
-      {/* Search and Filters Bar */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-slate-200/90 shadow-2xs">
         <div className="relative flex-1 w-full">
           <Search className="absolute right-3 top-2.5 w-4 h-4 text-slate-400" />
@@ -101,10 +156,11 @@ export function SecurityAuditViewer({ initialLogs }: SecurityAuditViewerProps) {
             className="text-xs py-1.5 px-3 rounded-xl border border-slate-200 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
           >
             <option value="all">كل العمليات</option>
-            <option value="role_policy_updated">تحديث سياسة دور</option>
-            <option value="staff_role_assigned">تعيين دور موظف</option>
-            <option value="impersonation_started">بدء المحاكاة</option>
-            <option value="impersonation_ended">إنهاء المحاكاة</option>
+            {Object.entries(AUDIT_EVENT_META).map(([eventKey, meta]) => (
+              <option key={eventKey} value={eventKey}>
+                {meta.label}
+              </option>
+            ))}
           </select>
 
           <Button
@@ -120,7 +176,15 @@ export function SecurityAuditViewer({ initialLogs }: SecurityAuditViewerProps) {
         </div>
       </div>
 
-      {/* Audit Log Items */}
+      {refreshError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-800"
+        >
+          {refreshError}
+        </div>
+      )}
+
       {filtered.length === 0 ? (
         <Card className="p-12 text-center border-dashed border-slate-200">
           <History className="w-10 h-10 text-slate-300 mx-auto mb-3" />

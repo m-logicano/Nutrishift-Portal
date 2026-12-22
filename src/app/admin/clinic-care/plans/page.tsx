@@ -2,14 +2,18 @@ import React from 'react';
 import { cookies } from 'next/headers';
 import { AlertTriangle } from 'lucide-react';
 import { requireStaff } from '@/lib/auth/guards';
+import { STAFF_ROLE_GROUPS } from '@/config/permissions';
 import { getCareTaskboardAction } from '@/actions/care';
 import { listClinicPlansAction } from '@/actions/clinic-plans';
 import { ClinicPlansView } from '@/components/admin/care/ClinicPlansView';
 import { CARE_CONFIG } from '@/config/care';
 import { CARE_COPY } from '@/copy/care';
 
+// Matches STORAGE_CONFIG.ERPNEXT.ROUTE_MAX_DURATION_SECONDS (Next.js requires a static literal)
+export const maxDuration = 240;
+
 export default async function ClinicCarePlansPage() {
-  await requireStaff('admin', 'dietitian');
+  await requireStaff(...STAFF_ROLE_GROUPS.clinicalPractitioners);
 
   const [cookieStore, taskboardRes, plansRes] = await Promise.all([
     cookies(),

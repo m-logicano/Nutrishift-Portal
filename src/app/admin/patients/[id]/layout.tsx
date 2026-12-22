@@ -194,6 +194,8 @@ export default async function AdminPatientDetailLayout({
             <PatientProfileHeaderActions
               patientId={profile.name}
               patientName={displayName}
+              patientEmail={profile.email}
+              customFamilyRole={profile.custom_family_role}
               mobile={profile.mobile}
               tier={tier}
               staffRole={staff.staffRole}

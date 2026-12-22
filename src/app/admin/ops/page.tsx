@@ -31,7 +31,7 @@ function computeWorkerHeartbeatStatus(heartbeat: string): {
 }
 
 export default async function AdminOpsPage() {
-  await requireStaff('admin');
+  await requireStaff('admin', 'clinic_manager');
 
   let notificationMetrics: Record<string, number> = { active: 0, completed: 0, failed: 0, delayed: 0, waiting: 0 };
   let paymentMetrics: Record<string, number> = { active: 0, completed: 0, failed: 0, delayed: 0, waiting: 0 };

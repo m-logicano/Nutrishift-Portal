@@ -2,6 +2,7 @@
 
 import { z } from 'zod';
 import { requireStaff } from '@/lib/auth/guards';
+import { STAFF_ROLE_GROUPS } from '@/config/permissions';
 import {
   getAccrualsLedger,
   settlePractitionerAccruals,
@@ -40,7 +41,7 @@ export interface SettleAccrualsActionResult {
 export async function getAccrualsLedgerAction(
   rawFilters?: { startDate?: string; endDate?: string; practitionerId?: string }
 ): Promise<GetAccrualsActionResult> {
-  await requireStaff('admin', 'receptionist');
+  await requireStaff(...STAFF_ROLE_GROUPS.financialAudit);
 
   const parsed = AccrualsFilterSchema.safeParse(rawFilters);
   if (!parsed.success) {
@@ -64,7 +65,7 @@ export async function getPractitionerCommissionRulesAction(): Promise<{
   rules?: Record<string, CommissionRule>;
   error?: string;
 }> {
-  await requireStaff('admin');
+  await requireStaff(...STAFF_ROLE_GROUPS.financialAudit);
 
   try {
     const rulesMap = await commissionRulesRepo.getAllRules();
@@ -85,7 +86,7 @@ export async function getPractitionerCommissionRulesAction(): Promise<{
 export async function savePractitionerCommissionRulesAction(
   rawRules: Record<string, CommissionRule>
 ): Promise<{ success: boolean; error?: string }> {
-  const staff = await requireStaff('admin');
+  const staff = await requireStaff(...STAFF_ROLE_GROUPS.financialAudit);
 
   const parsed = z.record(z.string(), CommissionRuleSchema).safeParse(rawRules);
   if (!parsed.success) {
@@ -110,7 +111,7 @@ export async function savePractitionerCommissionRulesAction(
 export async function settlePractitionerAccrualsAction(
   rawInput: SettleAccrualsInput
 ): Promise<SettleAccrualsActionResult> {
-  const staff = await requireStaff('admin');
+  const staff = await requireStaff(...STAFF_ROLE_GROUPS.financialAudit);
 
   const parsed = SettleAccrualsInputSchema.safeParse(rawInput);
   if (!parsed.success) {

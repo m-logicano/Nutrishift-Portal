@@ -3,8 +3,11 @@ import { SupportedLocale } from './types';
 export interface AdminShellTranslations {
   roles: {
     admin: string;
+    clinic_manager: string;
     receptionist: string;
     dietitian: string;
+    nurse: string;
+    accountant: string;
     staff: string;
   };
   groups: {
@@ -42,6 +45,11 @@ export interface AdminShellTranslations {
     commsLogs: string;
     commsProviders: string;
     workflows: string;
+    aiPlatform: string;
+    aiAccounts: string;
+    aiProviders: string;
+    aiProfiles: string;
+    aiUsage: string;
     referrals: string;
     referralsOutbound: string;
     referralsInbound: string;
@@ -69,6 +77,7 @@ export interface AdminShellTranslations {
     settingsStaff: string;
     settingsPrivileges: string;
     settingsStaffAccounts: string;
+    settingsPortalUsers: string;
     settingsStaffRoster: string;
     settingsHolidays: string;
     settingsSecurity: string;
@@ -403,9 +412,18 @@ export interface PortalTranslations {
     filesSectionTitle: string;
     filesUpdatedBadge: string;
     tabDietPlans: string;
+    tabFollowUpPhotos: string;
     tabOtherFiles: string;
     btnDownloadPlan: string;
     filesEmptyNotice: string;
+    followUpPhotosEmptyNotice: string;
+    followUpPhotosUploadButton: string;
+    followUpPhotosPreviewBtn: string;
+    followUpPhotosThumbnailError: string;
+    btnUploadDocument: string;
+    recentDateFallback: string;
+    fileStatusApproved: string;
+    fileStatusPending: string;
     tableMeasurementsTitle: string;
     btnLogNewMeasurement: string;
     thUpperWaist: string;
@@ -941,9 +959,18 @@ const saTranslations: PortalTranslations = {
     filesSectionTitle: 'الملفات والخطط العلاجية المعتمدة',
     filesUpdatedBadge: 'محدثة ومعتمدة من العيادة',
     tabDietPlans: '🥗 خطط التغذية (Nutrition Plans)',
+    tabFollowUpPhotos: '📸 صور شخصية للمتابعة',
     tabOtherFiles: '🧪 الملفات والتقارير الأخرى (Other Files)',
     btnDownloadPlan: 'تحميل الخطة ⬇',
     filesEmptyNotice: '📋 ملف خطتك العلاجية قيد المراجعة الطبية.. سيقوم طبيبك المعالج برفعها هنا فور اعتمادها.',
+    followUpPhotosEmptyNotice: '📸 لا توجد صور شخصية للمتابعة بعد.. يمكنك رفع صور المتابعة الدورية ليراجعها فريقك الطبي بسرية تامة.',
+    followUpPhotosUploadButton: '+ رفع صورة متابعة',
+    followUpPhotosPreviewBtn: 'معاينة',
+    followUpPhotosThumbnailError: 'تعذر تحميل المعاينة المصغرة',
+    btnUploadDocument: '+ رفع فحص أو تحليل',
+    recentDateFallback: 'حديث',
+    fileStatusApproved: 'معتمد',
+    fileStatusPending: 'قيد التدقيق الطبي',
     tableMeasurementsTitle: 'سجل القياسات الأسبوعية',
     btnLogNewMeasurement: '+ تسجيل قياس جديد',
     thUpperWaist: 'الخصر العلوي (سم)',
@@ -1177,8 +1204,11 @@ const saTranslations: PortalTranslations = {
   adminShell: {
     roles: {
       admin: 'مدير النظام',
+      clinic_manager: 'مدير العيادة',
       receptionist: 'مكتب الاستقبال',
       dietitian: 'أخصائي التغذية',
+      nurse: 'طاقم التمريض',
+      accountant: 'المحاسب المالي',
       staff: 'طاقم العيادة',
     },
     groups: {
@@ -1216,6 +1246,11 @@ const saTranslations: PortalTranslations = {
       commsLogs: 'سجل الرسائل والتسليم',
       commsProviders: 'بوابات ومزودي الخدمة',
       workflows: 'مسارات العمل والأتمتة',
+      aiPlatform: 'منصة الذكاء الاصطناعي',
+      aiAccounts: 'الحسابات والخزينة المشفرة',
+      aiProviders: 'المزودون والمخططات',
+      aiProfiles: 'ملفات التوجيه والبدائل',
+      aiUsage: 'الاستهلاك والحصص',
       referrals: 'مركز الإحالات والتوجيه',
       referralsOutbound: 'الإحالات الصادرة والمتابعة',
       referralsInbound: 'منصة فحص واستقبال الإحالات',
@@ -1243,6 +1278,7 @@ const saTranslations: PortalTranslations = {
       settingsStaff: 'إدارة الطاقم والصلاحيات',
       settingsPrivileges: 'مصفوفة الأدوار والصلاحيات',
       settingsStaffAccounts: 'إدارة حسابات الطاقم',
+      settingsPortalUsers: 'حسابات بوابة العملاء',
       settingsStaffRoster: 'جدول دوام الطاقم والورديات',
       settingsHolidays: 'العطلات الرسمية والإجازات',
       settingsSecurity: 'الأمان والتكاملات والنظام',
@@ -1602,9 +1638,18 @@ const egTranslations: PortalTranslations = {
     filesSectionTitle: 'ملفات خطتي العلاجية المعتمدة',
     filesUpdatedBadge: 'محدثة ومعتمدة من العيادة',
     tabDietPlans: '🥗 خطط الأكل والدايت (Nutrition Plans)',
+    tabFollowUpPhotos: '📸 صور شخصية للمتابعة',
     tabOtherFiles: '🧪 التحاليل والتقارير الطبية (Other Files)',
     btnDownloadPlan: 'تحميل الخطة ⬇',
     filesEmptyNotice: '📋 ملف خطتك الغذائية بيتراجع حالياً من دكاترتنا.. وهينزل هنا أول ما يعتمد فوراً.',
+    followUpPhotosEmptyNotice: '📸 مفيش صور شخصية للمتابعة مرفوعة لسه.. تقدر ترفع صور المتابعة من هنا وهيتابعها دكتورك بسرية تامة.',
+    followUpPhotosUploadButton: '+ رفع صورة متابعة',
+    followUpPhotosPreviewBtn: 'معاينة',
+    followUpPhotosThumbnailError: 'تعذر تحميل الصورة المصغرة',
+    btnUploadDocument: '+ رفع فحص أو تحليل',
+    recentDateFallback: 'حديث',
+    fileStatusApproved: 'معتمد',
+    fileStatusPending: 'قيد المراجعة الطبية',
     tableMeasurementsTitle: 'سجل الميزان والمقاسات الأسبوعية',
     btnLogNewMeasurement: '+ تسجيل ميزان ومقاس جديد',
     thUpperWaist: 'الوسط العلوي (سم)',
@@ -1838,8 +1883,11 @@ const egTranslations: PortalTranslations = {
   adminShell: {
     roles: {
       admin: 'مدير النظام',
+      clinic_manager: 'مدير العيادة',
       receptionist: 'مكتب الاستقبال',
       dietitian: 'أخصائي التغذية',
+      nurse: 'طاقم التمريض',
+      accountant: 'المحاسب المالي',
       staff: 'طاقم العيادة',
     },
     groups: {
@@ -1877,6 +1925,11 @@ const egTranslations: PortalTranslations = {
       commsLogs: 'سجل الرسائل والتسليم',
       commsProviders: 'بوابات ومزودي الخدمة',
       workflows: 'مسارات العمل والأتمتة',
+      aiPlatform: 'منصة الذكاء الاصطناعي',
+      aiAccounts: 'الحسابات والخزينة المشفرة',
+      aiProviders: 'المزودون والمخططات',
+      aiProfiles: 'ملفات التوجيه والبدائل',
+      aiUsage: 'الاستهلاك والحصص',
       referrals: 'مركز الإحالات والتوجيه',
       referralsOutbound: 'الإحالات الصادرة والمتابعة',
       referralsInbound: 'منصة فحص واستقبال الإحالات',
@@ -1904,6 +1957,7 @@ const egTranslations: PortalTranslations = {
       settingsStaff: 'إدارة الطاقم والصلاحيات',
       settingsPrivileges: 'مصفوفة الأدوار والصلاحيات',
       settingsStaffAccounts: 'إدارة حسابات الطاقم',
+      settingsPortalUsers: 'حسابات بوابة العملاء',
       settingsStaffRoster: 'جدول دوام الطاقم والورديات',
       settingsHolidays: 'العطلات الرسمية والإجازات',
       settingsSecurity: 'الأمان والتكاملات والنظام',
@@ -2458,9 +2512,18 @@ const enTranslations: PortalTranslations = {
     filesSectionTitle: 'My Clinical Care Plans & Files',
     filesUpdatedBadge: 'Verified & Approved by Clinic',
     tabDietPlans: '🥗 Nutrition Plans',
+    tabFollowUpPhotos: '📸 Follow-up Personal Photos',
     tabOtherFiles: '🧪 Other Lab Reports & Files',
     btnDownloadPlan: 'Download Plan ⬇',
     filesEmptyNotice: '📋 Your customized clinical therapy file is currently under review by your physician and will appear here upon certification.',
+    followUpPhotosEmptyNotice: '📸 No follow-up personal photos uploaded yet. Upload your confidential progress photos for your nutrition team to review.',
+    followUpPhotosUploadButton: '+ Upload Follow-up Photo',
+    followUpPhotosPreviewBtn: 'Preview',
+    followUpPhotosThumbnailError: 'Thumbnail preview unavailable',
+    btnUploadDocument: '+ Upload Lab or Report',
+    recentDateFallback: 'Recent',
+    fileStatusApproved: 'Approved',
+    fileStatusPending: 'Pending Clinical Review',
     tableMeasurementsTitle: 'Weekly Biometrics Log',
     btnLogNewMeasurement: '+ Log New Measurement',
     thUpperWaist: 'Upper Waist (cm)',
@@ -2694,8 +2757,11 @@ const enTranslations: PortalTranslations = {
   adminShell: {
     roles: {
       admin: 'System Admin',
+      clinic_manager: 'Clinic Manager',
       receptionist: 'Reception Desk',
       dietitian: 'Clinical Dietitian',
+      nurse: 'Nursing Staff',
+      accountant: 'Accountant',
       staff: 'Clinic Staff',
     },
     groups: {
@@ -2733,6 +2799,11 @@ const enTranslations: PortalTranslations = {
       commsLogs: 'Delivery Logs',
       commsProviders: 'Gateways & Providers',
       workflows: 'Workflows & Automation',
+      aiPlatform: 'Dynamic AI Platform',
+      aiAccounts: 'Accounts & Vault',
+      aiProviders: 'Providers & Schemas',
+      aiProfiles: 'Routing Profiles',
+      aiUsage: 'Usage & Quotas',
       referrals: 'Referrals & Routing',
       referralsOutbound: 'Outbound Referrals',
       referralsInbound: 'Inbound Referral Intake',
@@ -2760,6 +2831,7 @@ const enTranslations: PortalTranslations = {
       settingsStaff: 'Staff & Permissions',
       settingsPrivileges: 'Roles & Privileges Matrix',
       settingsStaffAccounts: 'Staff Accounts',
+      settingsPortalUsers: 'Portal Customers & Patients',
       settingsStaffRoster: 'Staff Roster & Shifts',
       settingsHolidays: 'Holidays & Time Off',
       settingsSecurity: 'Security & Integrations',

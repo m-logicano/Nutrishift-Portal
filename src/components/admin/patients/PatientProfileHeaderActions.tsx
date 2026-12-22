@@ -6,6 +6,7 @@ import {
   Check,
   Copy,
   FileUp,
+  KeyRound,
   MessageCircle,
   Phone,
   PlusCircle,
@@ -13,8 +14,10 @@ import {
 import { PATIENT_PROFILE_CONFIG } from '@/config/patient-profile';
 import type { AdminUiLocale } from '@/config/locale';
 import { getPatientProfileCopy } from '@/copy/patient-profile';
+import { getStaffManagementCopy } from '@/copy/staff-management';
 import { buildWhatsAppUrl } from '@/lib/whatsapp/url-builder';
 import { TierOverrideDialog } from '@/components/admin/TierOverrideDialog';
+import { ProvisionPortalAccountDialog } from '@/components/admin/settings/ProvisionPortalAccountDialog';
 import { Button } from '@/components/ui/button';
 import { PatientDocumentUploadDialog } from './PatientDocumentUploadDialog';
 
@@ -65,6 +68,8 @@ export function PatientIdCopyChip({
 export interface PatientProfileHeaderActionsProps {
   readonly patientId: string;
   readonly patientName: string;
+  readonly patientEmail?: string | null;
+  readonly customFamilyRole?: string | null;
   readonly mobile: string | null | undefined;
   readonly tier: string;
   readonly staffRole?: string;
@@ -82,13 +87,18 @@ function sanitizeTelHref(phone: string | null | undefined): string | null {
 export function PatientProfileHeaderActions({
   patientId,
   patientName,
+  patientEmail,
+  customFamilyRole,
   mobile,
   tier,
   staffRole,
   locale,
 }: PatientProfileHeaderActionsProps): React.ReactElement {
   const [isUploadOpen, setIsUploadOpen] = useState(false);
+  const [isPortalAccountOpen, setIsPortalAccountOpen] = useState(false);
   const copy = getPatientProfileCopy(locale).header;
+  const staffCopy = getStaffManagementCopy(locale === 'en' ? 'en' : 'ar');
+  const canProvisionPortalAccount = staffRole === 'admin' || staffRole === 'clinic_manager';
   const whatsappUrl = buildWhatsAppUrl(mobile);
   const telHref = sanitizeTelHref(mobile);
 
@@ -146,6 +156,19 @@ export function PatientProfileHeaderActions({
           <FileUp className="w-3.5 h-3.5 text-[#E7C67A]" />
           <span>{copy.actions.uploadDocument}</span>
         </Button>
+
+        {canProvisionPortalAccount && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => setIsPortalAccountOpen(true)}
+            className="h-8.5 px-3 gap-1.5 bg-white/12 hover:bg-white/20 text-white border border-white/20 font-semibold cursor-pointer"
+          >
+            <KeyRound className="w-3.5 h-3.5 text-[#E7C67A]" />
+            <span>{staffCopy.provisionPortalDialog.headerQuickButton}</span>
+          </Button>
+        )}
       </div>
 
       <PatientDocumentUploadDialog
@@ -155,6 +178,21 @@ export function PatientProfileHeaderActions({
         onClose={() => setIsUploadOpen(false)}
         locale={locale}
       />
+
+      {canProvisionPortalAccount && (
+        <ProvisionPortalAccountDialog
+          open={isPortalAccountOpen}
+          onOpenChange={setIsPortalAccountOpen}
+          locale={locale === 'en' ? 'en' : 'ar'}
+          initialPatient={{
+            patientId,
+            patientName,
+            email: patientEmail,
+            phone: mobile,
+            customFamilyRole,
+          }}
+        />
+      )}
     </>
   );
 }

@@ -54,7 +54,7 @@ function safeParseJson(str?: string): Record<string, unknown> {
 
 export default async function AssessmentDetailPage(props: PageProps): Promise<React.ReactElement> {
   const [, { locale }, { id }] = await Promise.all([
-    requireStaff('admin', 'dietitian', 'receptionist'),
+    requireStaff('admin', 'clinic_manager', 'dietitian', 'nurse', 'receptionist'),
     resolveAdminLocale(),
     props.params,
   ]);

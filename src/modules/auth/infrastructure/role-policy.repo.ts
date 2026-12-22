@@ -1,8 +1,11 @@
 import 'server-only';
+import { cache } from 'react';
 import { z } from 'zod';
 import { revalidateTag } from 'next/cache';
 import { erpnext } from '@/lib/erpnext/client';
+import { isRedisAvailable, tripRedisCircuitOnError } from '@/lib/redis/circuit';
 import { redis } from '@/lib/redis/client';
+import { erpnextUserAdminGateway } from './erpnext-user-admin.gateway';
 import {
   RolePoliciesRegistry,
   RolePoliciesRegistrySchema,
@@ -60,6 +63,7 @@ export function generateInitialRolePolicies(): RolePoliciesRegistry {
 export const INITIAL_ROLE_POLICIES = generateInitialRolePolicies();
 
 async function cachePoliciesInRedis(registry: RolePoliciesRegistry): Promise<void> {
+  if (!isRedisAvailable()) return;
   try {
     await redis.set(
       RBAC_STORAGE_CONFIG.redisPoliciesKey,
@@ -68,6 +72,7 @@ async function cachePoliciesInRedis(registry: RolePoliciesRegistry): Promise<voi
       RBAC_STORAGE_CONFIG.redisTtlSeconds
     );
   } catch (err) {
+    tripRedisCircuitOnError(err);
     console.warn('[Role Policy Repo] Failed to update Redis policies cache:', err);
   }
 }
@@ -109,6 +114,7 @@ async function persistReconciledPoliciesToERPNext(
 }
 
 async function readPoliciesFromRedis(): Promise<RolePoliciesRegistry | null> {
+  if (!isRedisAvailable()) return null;
   try {
     const cached = await redis.get(RBAC_STORAGE_CONFIG.redisPoliciesKey);
     if (!cached) return null;
@@ -120,6 +126,7 @@ async function readPoliciesFromRedis(): Promise<RolePoliciesRegistry | null> {
     }
     return reconciled.registry;
   } catch (err) {
+    tripRedisCircuitOnError(err);
     console.warn('[Role Policy Repo] Redis read notice:', err);
     return null;
   }
@@ -162,6 +169,7 @@ export async function getRolePolicies(): Promise<RolePoliciesRegistry> {
  * Auto-bootstraps role policies into ERPNext Note guarded by an atomic Redis NX lock.
  */
 async function bootstrapRolePoliciesInERPNext(): Promise<void> {
+  if (!isRedisAvailable()) return;
   const content = JSON.stringify(INITIAL_ROLE_POLICIES, null, 2);
   try {
     const lockAcquired = await redis.set(
@@ -180,6 +188,7 @@ async function bootstrapRolePoliciesInERPNext(): Promise<void> {
     });
     await cachePoliciesInRedis(INITIAL_ROLE_POLICIES);
   } catch (err) {
+    tripRedisCircuitOnError(err);
     console.warn('[Role Policy Repo] Failed to auto-bootstrap policies in ERPNext:', err);
   }
 }
@@ -216,57 +225,160 @@ export async function saveRolePolicies(
     throw new Error('فشل في حفظ سياسات الصلاحيات في ERPNext');
   }
 
-  try {
-    await redis.set(
-      RBAC_STORAGE_CONFIG.redisPoliciesKey,
-      JSON.stringify(validated),
-      'EX',
-      RBAC_STORAGE_CONFIG.redisTtlSeconds
-    );
-    await redis.incr(RBAC_STORAGE_CONFIG.redisVersionKey);
-  } catch (err) {
-    console.warn('[Role Policy Repo] Failed to update Redis cache:', err);
+  if (isRedisAvailable()) {
+    try {
+      await redis.set(
+        RBAC_STORAGE_CONFIG.redisPoliciesKey,
+        JSON.stringify(validated),
+        'EX',
+        RBAC_STORAGE_CONFIG.redisTtlSeconds
+      );
+      await redis.incr(RBAC_STORAGE_CONFIG.redisVersionKey);
+    } catch (err) {
+      tripRedisCircuitOnError(err);
+      console.warn('[Role Policy Repo] Failed to update Redis cache:', err);
+    }
   }
 
   revalidateTag('permissions', { expire: 0 });
   return validated;
 }
 
-/**
- * Loads staff role overrides registry.
- */
-export async function getStaffOverrides(): Promise<StaffOverridesRegistry> {
-  try {
-    const cached = await redis.get(RBAC_STORAGE_CONFIG.redisOverridesKey);
-    if (cached) {
-      return StaffOverridesRegistrySchema.parse(JSON.parse(cached));
-    }
-  } catch (err) {
-    console.warn('[Role Policy Repo] Redis overrides read notice:', err);
-  }
+async function loadStaffOverridesFromERPNext(): Promise<StaffOverridesRegistry> {
+  const notes = await erpnext.get<Array<z.infer<typeof NOTE_DOC_SCHEMA>>>(
+    buildLatestNoteEndpoint(RBAC_STORAGE_CONFIG.erpnextOverridesNote, ['name', 'title', 'content']),
+    z.array(NOTE_DOC_SCHEMA),
+    { revalidate: 60, tags: ['permissions'] }
+  );
 
-  try {
-    const notes = await erpnext.get<Array<z.infer<typeof NOTE_DOC_SCHEMA>>>(
-      buildLatestNoteEndpoint(RBAC_STORAGE_CONFIG.erpnextOverridesNote, ['name', 'title', 'content']),
-      z.array(NOTE_DOC_SCHEMA),
-      { revalidate: 60, tags: ['permissions'] }
-    );
-
-    if (notes && notes.length > 0 && notes[0].content) {
-      const parsed = StaffOverridesRegistrySchema.parse(JSON.parse(notes[0].content));
-      await redis.set(
-        RBAC_STORAGE_CONFIG.redisOverridesKey,
-        JSON.stringify(parsed),
-        'EX',
-        RBAC_STORAGE_CONFIG.redisTtlSeconds
-      );
-      return parsed;
+  if (notes && notes.length > 0 && notes[0].content) {
+    const parsed = StaffOverridesRegistrySchema.parse(JSON.parse(notes[0].content));
+    if (isRedisAvailable()) {
+      try {
+        await redis.set(
+          RBAC_STORAGE_CONFIG.redisOverridesKey,
+          JSON.stringify(parsed),
+          'EX',
+          RBAC_STORAGE_CONFIG.redisTtlSeconds
+        );
+      } catch (redisErr) {
+        tripRedisCircuitOnError(redisErr);
+        console.warn('[Role Policy Repo] Redis overrides cache write notice:', redisErr);
+      }
     }
-  } catch (err) {
-    console.warn('[Role Policy Repo] Fetch overrides error:', err);
+    return parsed;
   }
 
   return {};
+}
+
+/**
+ * Loads staff role overrides registry for read/authorization resolution.
+ */
+export async function getStaffOverrides(): Promise<StaffOverridesRegistry> {
+  if (isRedisAvailable()) {
+    try {
+      const cached = await redis.get(RBAC_STORAGE_CONFIG.redisOverridesKey);
+      if (cached) {
+        return StaffOverridesRegistrySchema.parse(JSON.parse(cached));
+      }
+    } catch (err) {
+      tripRedisCircuitOnError(err);
+      console.warn('[Role Policy Repo] Redis overrides read notice:', err);
+    }
+  }
+
+  return await loadStaffOverridesFromERPNext();
+}
+
+/**
+ * Strict override reader for write/mutation paths (Fail Loud).
+ * Prevents read-modify-write mutations from overwriting the ERPNext Note with `{}` on transient errors.
+ */
+export async function getStaffOverridesStrict(): Promise<StaffOverridesRegistry> {
+  if (isRedisAvailable()) {
+    try {
+      const cached = await redis.get(RBAC_STORAGE_CONFIG.redisOverridesKey);
+      if (cached) {
+        return StaffOverridesRegistrySchema.parse(JSON.parse(cached));
+      }
+    } catch (err) {
+      tripRedisCircuitOnError(err);
+      console.warn('[Role Policy Repo] Redis strict overrides read notice:', err);
+    }
+  }
+
+  return await loadStaffOverridesFromERPNext();
+}
+
+const getCachedERPNextUserForRevocation = cache(
+  async (identifier: string) => erpnextUserAdminGateway.getUserWithRoles(identifier)
+);
+
+async function checkERPNextRevocationFallback(identifiers: readonly string[]): Promise<boolean> {
+  const ordered = [
+    ...identifiers.filter((id) => id.includes('@')),
+    ...identifiers.filter((id) => !id.includes('@')),
+  ];
+
+  for (const identifier of ordered) {
+    const erpUser = await getCachedERPNextUserForRevocation(identifier);
+    if (erpUser) {
+      return !erpUser.enabled;
+    }
+  }
+
+  // Fail closed when no matching Frappe User exists in ERPNext
+  return true;
+}
+
+/**
+ * Marks or clears staff session revocation immediately in Redis so disabled accounts
+ * are rejected on active JWT sessions without waiting for token expiry.
+ */
+export async function setStaffRevocationState(
+  identifiers: readonly string[],
+  revoked: boolean
+): Promise<void> {
+  const normalized = Array.from(
+    new Set(identifiers.map((id) => id.trim().toLowerCase()).filter(Boolean))
+  );
+  if (normalized.length === 0) return;
+
+  if (revoked) {
+    await redis.sadd(RBAC_STORAGE_CONFIG.redisRevokedUsersKey, ...normalized);
+  } else {
+    await redis.srem(RBAC_STORAGE_CONFIG.redisRevokedUsersKey, ...normalized);
+  }
+}
+
+/**
+ * Checks whether any identifier associated with a staff user is currently revoked.
+ * Uses Redis as the fast path and falls back to ERPNext `User.enabled` (fail-closed if unavailable).
+ */
+export async function isStaffUserRevoked(identifiers: readonly string[]): Promise<boolean> {
+  const normalized = Array.from(
+    new Set(identifiers.map((id) => id.trim().toLowerCase()).filter(Boolean))
+  );
+  if (normalized.length === 0) return false;
+
+  if (isRedisAvailable()) {
+    try {
+      for (const identifier of normalized) {
+        const member = await redis.sismember(RBAC_STORAGE_CONFIG.redisRevokedUsersKey, identifier);
+        if (member === 1) return true;
+      }
+      return false;
+    } catch (err) {
+      tripRedisCircuitOnError(err);
+      console.warn('[Role Policy Repo] Redis revocation check failed, falling back to ERPNext:', {
+        identifiers: normalized,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  return await checkERPNextRevocationFallback(normalized);
 }
 
 /**
@@ -301,16 +413,19 @@ export async function saveStaffOverrides(
     throw new Error('فشل في حفظ استثناءات الطاقم في ERPNext');
   }
 
-  try {
-    await redis.set(
-      RBAC_STORAGE_CONFIG.redisOverridesKey,
-      JSON.stringify(validated),
-      'EX',
-      RBAC_STORAGE_CONFIG.redisTtlSeconds
-    );
-    await redis.incr(RBAC_STORAGE_CONFIG.redisVersionKey);
-  } catch (err) {
-    console.warn('[Role Policy Repo] Failed to update Redis overrides cache:', err);
+  if (isRedisAvailable()) {
+    try {
+      await redis.set(
+        RBAC_STORAGE_CONFIG.redisOverridesKey,
+        JSON.stringify(validated),
+        'EX',
+        RBAC_STORAGE_CONFIG.redisTtlSeconds
+      );
+      await redis.incr(RBAC_STORAGE_CONFIG.redisVersionKey);
+    } catch (err) {
+      tripRedisCircuitOnError(err);
+      console.warn('[Role Policy Repo] Failed to update Redis overrides cache:', err);
+    }
   }
 
   revalidateTag('permissions', { expire: 0 });

@@ -1,6 +1,6 @@
 import React from 'react';
 import { requirePermission } from '@/modules/auth/application/permission-engine';
-import { getSecurityAuditLogsAction } from '@/modules/auth/application/staff-roles.action';
+import { listSecurityAuditLogs } from '@/modules/auth/application/security-audit.service';
 import { SecurityAuditViewer } from '@/components/admin/settings/SecurityAuditViewer';
 import { History } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -14,8 +14,7 @@ export default async function AuditSettingsPage() {
   // Enforce server-level authorization (Fail Loud)
   await requirePermission('admin:settings:audit_logs');
 
-  const res = await getSecurityAuditLogsAction();
-  const logs = res.success && res.data ? res.data : [];
+  const logs = await listSecurityAuditLogs();
 
   return (
     <div className="space-y-6">

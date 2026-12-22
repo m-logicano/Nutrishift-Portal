@@ -2,6 +2,7 @@ import 'server-only';
 import { auth } from '@/auth';
 import { redirect } from 'next/navigation';
 import {
+  isStaffRoleId,
   PERMISSION_KEYS,
   type PermissionKey,
   RESTRICTED_IMPERSONATION_PERMISSIONS,
@@ -10,6 +11,7 @@ import {
 import {
   getRolePolicies,
   getStaffOverrides,
+  isStaffUserRevoked,
 } from '../infrastructure/role-policy.repo';
 import { EffectivePermissionContext } from '../domain/permissions.types';
 import { getActiveImpersonationSession } from './impersonation.service';
@@ -32,25 +34,28 @@ export class UnauthorizedError extends Error {
 export async function resolveEffectivePermissions(
   userId: string,
   baseRole: string,
-  isImpersonating = false
+  isImpersonating = false,
+  userEmail?: string
 ): Promise<EffectivePermissionContext> {
-  if (baseRole === SUPER_ADMIN_ROLE_ID && !isImpersonating) {
-    return {
-      userId,
-      roleId: baseRole,
-      permissions: [...PERMISSION_KEYS],
-      isImpersonating: false,
-    };
-  }
-
   const [policies, overrides] = await Promise.all([
     getRolePolicies(),
     getStaffOverrides(),
   ]);
 
-  const rolePolicy = policies[baseRole];
-  const userOverride = overrides[userId];
+  const normalizedEmail = userEmail?.trim().toLowerCase();
+  const userOverride = overrides[userId] ?? (normalizedEmail ? overrides[normalizedEmail] : undefined);
+  const resolvedRole = !isImpersonating && userOverride?.roleId ? userOverride.roleId : baseRole;
 
+  if (resolvedRole === SUPER_ADMIN_ROLE_ID && !isImpersonating) {
+    return {
+      userId,
+      roleId: resolvedRole,
+      permissions: [...PERMISSION_KEYS],
+      isImpersonating: false,
+    };
+  }
+
+  const rolePolicy = policies[resolvedRole];
   const effectiveSet = new Set<PermissionKey>(rolePolicy?.permissions || []);
 
   if (userOverride) {
@@ -71,7 +76,7 @@ export async function resolveEffectivePermissions(
 
   return {
     userId,
-    roleId: baseRole,
+    roleId: resolvedRole,
     permissions: Array.from(effectiveSet),
     isImpersonating,
   };
@@ -112,17 +117,44 @@ export async function requirePermission(
     redirect('/login?reason=session_expired');
   }
 
+  const actorIdentifiers = [
+    (user.id as string) || '',
+    ((user.email as string) || '').trim().toLowerCase(),
+  ].filter(Boolean);
+  if (await isStaffUserRevoked(actorIdentifiers)) {
+    throw new UnauthorizedError(requiredPermission, 'تم تعطيل هذا الحساب وإلغاء صلاحياته');
+  }
+
   // Check if an impersonation session is active
   const impersonation = await getActiveImpersonationSession();
-  const effectiveRole = impersonation
-    ? impersonation.assumedRole
-    : (user.staffRole as string) || (user.role as string) || 'free';
   const isImpersonating = !!impersonation;
 
+  const userKind = user.kind as string | undefined;
+  const rawStaffRole = user.staffRole as string | undefined;
+  const isExplicitPortalUser = userKind === 'customer' || userKind === 'patient';
+  const hasStaffClaim =
+    userKind === 'staff' ||
+    isStaffRoleId(rawStaffRole) ||
+    isStaffRoleId(user.role as string);
+
+  if (!isImpersonating && (isExplicitPortalUser || !hasStaffClaim)) {
+    throw new UnauthorizedError(requiredPermission, 'غير مصرح: هذا الحساب مخصص لبوابة العملاء والمرضى فقط');
+  }
+
+  const effectiveRole = impersonation
+    ? impersonation.assumedRole
+    : rawStaffRole || (user.role as string) || 'free';
+
+  const targetUserId = isImpersonating
+    ? impersonation.assumedUserId || ''
+    : (user.id as string) || (user.email as string);
+  const targetEmail = isImpersonating ? undefined : (user.email as string | undefined);
+
   const context = await resolveEffectivePermissions(
-    (user.id as string) || (user.email as string),
+    targetUserId,
     effectiveRole,
-    isImpersonating
+    isImpersonating,
+    targetEmail
   );
 
   if (!hasPermission(context, requiredPermission)) {

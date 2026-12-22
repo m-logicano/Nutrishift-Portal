@@ -1,5 +1,6 @@
 import React, { Suspense } from 'react';
 import { requireStaff } from '@/lib/auth/guards';
+import { STAFF_ROLE_GROUPS } from '@/config/permissions';
 import { getClinicDefaults } from '@/modules/admin/clinic-settings';
 import { getTodayAppointments } from '@/modules/admin/appointment-desk';
 import { LiveQueueBoard } from '@/components/admin/LiveQueueBoard';
@@ -10,7 +11,7 @@ import { getRequiredDefaultTenantId } from '@/config/communications';
 import { investigationAlertSinkRegistry } from '@/modules/investigations/infrastructure/alert-sink-registry';
 
 export default async function LiveQueuePage() {
-  const staff = await requireStaff('admin', 'receptionist', 'dietitian');
+  const staff = await requireStaff(...STAFF_ROLE_GROUPS.clinicalTeam);
 
   const [defaults, appointments, criticalInvestigationAlerts] = await Promise.all([
     getClinicDefaults(),

@@ -19,6 +19,7 @@ import {
   Briefcase,
   ClipboardCheck,
   MapPin,
+  KeyRound,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -129,6 +130,11 @@ export const NAV_SECTIONS: NavSection[] = [
         icon: Users,
       },
       {
+        href: '/admin/settings/portal-users',
+        label: SETTINGS_COPY.tabs.portalUsers,
+        icon: KeyRound,
+      },
+      {
         href: '/admin/staff/roster',
         label: 'جدول دوام الطاقم والورديات',
         icon: CalendarDays,
@@ -178,6 +184,7 @@ export function getActiveSettingsSection(pathname: string): NavSection {
   if (
     pathname.startsWith('/admin/settings/privileges') ||
     pathname.startsWith('/admin/settings/staff') ||
+    pathname.startsWith('/admin/settings/portal-users') ||
     pathname.startsWith('/admin/settings/holidays') ||
     pathname.startsWith('/admin/staff')
   ) {

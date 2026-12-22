@@ -1,5 +1,6 @@
 import React from 'react';
 import { requireStaff } from '@/lib/auth/guards';
+import { STAFF_ROLE_GROUPS } from '@/config/permissions';
 import { ActiveSubscriptionsLedgerView } from '@/components/admin/subscriptions/ActiveSubscriptionsLedgerView';
 
 export const metadata = {
@@ -7,7 +8,7 @@ export const metadata = {
 };
 
 export default async function ActiveSubscriptionsPage() {
-  await requireStaff('admin', 'receptionist');
+  await requireStaff(...STAFF_ROLE_GROUPS.frontdeskOps);
 
   return <ActiveSubscriptionsLedgerView />;
 }

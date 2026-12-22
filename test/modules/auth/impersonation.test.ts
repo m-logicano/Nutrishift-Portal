@@ -28,6 +28,9 @@ vi.mock('@/lib/redis/client', () => ({
       delete mockRedisStore[key];
       return Promise.resolve(1);
     }),
+    sismember: vi.fn().mockResolvedValue(0),
+    lpush: vi.fn().mockResolvedValue(1),
+    ltrim: vi.fn().mockResolvedValue('OK'),
   },
 }));
 
@@ -40,6 +43,16 @@ let mockUser: { id: string; email: string; role: string; name?: string } | null 
 
 vi.mock('@/auth', () => ({
   auth: vi.fn().mockImplementation(() => Promise.resolve(mockUser ? { user: mockUser } : null)),
+}));
+
+vi.mock('@/modules/auth/infrastructure/role-policy.repo', () => ({
+  getRolePolicies: vi.fn().mockResolvedValue({
+    admin: { roleId: 'admin', permissions: ['admin:impersonation:assume'] },
+    receptionist: { roleId: 'receptionist', permissions: ['clinical:appointments:read'] },
+    dietitian: { roleId: 'dietitian', permissions: ['clinical:appointments:read'] },
+  }),
+  getStaffOverrides: vi.fn().mockResolvedValue({}),
+  isStaffUserRevoked: vi.fn().mockResolvedValue(false),
 }));
 
 describe('Impersonation Service Unit Tests', () => {

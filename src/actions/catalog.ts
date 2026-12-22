@@ -2,6 +2,7 @@
 
 import { revalidateTag } from 'next/cache';
 import { requireStaff } from '@/lib/auth/guards';
+import { STAFF_ROLE_GROUPS } from '@/config/permissions';
 import { redis } from '@/lib/redis/client';
 import { getClinicDefaults, updateClinicDefaults } from '@/modules/admin/clinic-settings';
 import { getCatalogItems } from '@/modules/catalog/service';
@@ -70,7 +71,7 @@ export async function getCompositePackagesAction(): Promise<{
 export async function saveCatalogServiceAction(
   rawInput: unknown
 ): Promise<{ success: boolean; service?: CatalogService; message: string }> {
-  await requireStaff('admin');
+  await requireStaff(...STAFF_ROLE_GROUPS.clinicManagement);
   const service = CatalogServiceSchema.parse(rawInput);
 
   try {
@@ -100,7 +101,7 @@ export async function saveCatalogServiceAction(
 export async function saveCompositePackageAction(
   rawInput: unknown
 ): Promise<{ success: boolean; package?: CompositePackage; message: string }> {
-  const staff = await requireStaff('admin');
+  const staff = await requireStaff(...STAFF_ROLE_GROUPS.clinicManagement);
   const pkg = CompositePackageSchema.parse(rawInput);
 
   try {
@@ -141,7 +142,7 @@ export async function saveCompositePackageAction(
 export async function saveDoctorCustomizationAction(
   rawInput: unknown
 ): Promise<{ success: boolean; practitioner_id?: string; message: string }> {
-  const staff = await requireStaff('admin');
+  const staff = await requireStaff(...STAFF_ROLE_GROUPS.clinicManagement);
   const customization = DoctorCustomizationSchema.parse(rawInput);
 
   try {
@@ -199,7 +200,7 @@ export async function createPatientPackageEntitlementAction(
   patientId: string,
   packageId: string
 ): Promise<{ success: boolean; entitlement?: PatientPackageEntitlement; message: string }> {
-  await requireStaff('admin');
+  await requireStaff(...STAFF_ROLE_GROUPS.frontdeskOps);
 
   try {
     const defaults = await getClinicDefaults();

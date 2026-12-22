@@ -2,6 +2,8 @@ import 'server-only';
 import { z } from 'zod';
 import { erpnext, ERPNextApiError } from './client';
 import { AUTH_CONFIG, resolveCustomerTerritory } from '@/config/auth';
+import { STAFF_DIRECTORY_CONFIG } from '@/config/staff-management';
+import { erpnextUserAdminGateway } from '@/modules/auth/infrastructure/erpnext-user-admin.gateway';
 import { PATIENT_PROFILE_CONFIG } from '@/config/patient-profile';
 import { STORAGE_CONFIG, type DocumentCategory } from '@/config/storage';
 import { AuthCopyLocale, getAuthCopy, mapFrappeAuthError } from '@/copy/auth';
@@ -94,7 +96,7 @@ function buildLookupCacheOpt(tag: string, skipCache?: boolean) {
 }
 
 function pickPrimaryPatient(patients: PatientDoc[], emailLower?: string): PatientDoc | null {
-  if (patients.length === 0) return null;
+  if (!Array.isArray(patients) || patients.length === 0) return null;
   if (emailLower) {
     const emailMatch = patients.find((p) => (p.email || '').trim().toLowerCase() === emailLower);
     if (emailMatch) return emailMatch;
@@ -102,13 +104,66 @@ function pickPrimaryPatient(patients: PatientDoc[], emailLower?: string): Patien
   return patients.find((p) => p.custom_family_role === PRIMARY_FAMILY_ROLE) ?? patients[0];
 }
 
-async function resolveByEmail(emailLower: string, skipCache?: boolean): Promise<CustomerDoc | null> {
+async function fetchLinkedCustomerById(
+  customerId: string,
+  skipCache?: boolean
+): Promise<CustomerDoc | null> {
+  try {
+    return await erpnext.get<CustomerDoc>(
+      `/api/resource/Customer/${encodeURIComponent(customerId)}`,
+      CustomerDocSchema,
+      buildLookupCacheOpt(`customer-id-${customerId}`, skipCache)
+    );
+  } catch (err) {
+    if (err instanceof ERPNextApiError && err.status === 404) {
+      return null;
+    }
+    throw err;
+  }
+}
+
+function buildErpNextQueryUrl(
+  resource: 'Customer' | 'Patient',
+  filters: unknown[][],
+  fields: string,
+  orderByCreationAsc = false
+): string {
+  const params = new URLSearchParams({
+    filters: JSON.stringify(filters),
+    fields,
+  });
+  return orderByCreationAsc
+    ? `/api/resource/${resource}?${params.toString()}&order_by=creation%20asc`
+    : `/api/resource/${resource}?${params.toString()}`;
+}
+
+async function resolveByEmail(
+  emailLower: string,
+  skipCache?: boolean
+): Promise<{ customer: CustomerDoc | null; patient: PatientDoc | null }> {
   const custRes = await erpnext.get<CustomerDoc[]>(
-    `/api/resource/Customer?filters=[["email_id","=","${encodeURIComponent(emailLower)}"]]&fields=${CUSTOMER_LOOKUP_FIELDS}`,
+    buildErpNextQueryUrl('Customer', [['email_id', '=', emailLower]], CUSTOMER_LOOKUP_FIELDS),
     CUSTOMER_LIST_SCHEMA,
     buildLookupCacheOpt(`customer-${emailLower}`, skipCache)
   );
-  return custRes?.[0] ?? null;
+  const directCustomer = custRes?.[0] ?? null;
+  if (directCustomer) {
+    return { customer: directCustomer, patient: null };
+  }
+
+  // Secondary lookup: support patients (including family dependents) whose Patient.email differs from Customer.email_id
+  const patRes = await erpnext.get<PatientDoc[]>(
+    buildErpNextQueryUrl('Patient', [['email', '=', emailLower]], PATIENT_LOOKUP_FIELDS, true),
+    PATIENT_LIST_SCHEMA,
+    buildLookupCacheOpt(`patient-email-${emailLower}`, skipCache)
+  );
+  const directPatient = pickPrimaryPatient(patRes || [], emailLower);
+  if (!directPatient?.customer) {
+    return { customer: null, patient: directPatient };
+  }
+
+  const linkedCustomer = await fetchLinkedCustomerById(directPatient.customer, skipCache);
+  return { customer: linkedCustomer, patient: directPatient };
 }
 
 async function resolveByPhone(
@@ -117,18 +172,26 @@ async function resolveByPhone(
 ): Promise<{ customer: CustomerDoc | null; patient: PatientDoc | null }> {
   const searchDigits = normalizePhoneForSearch(cleanId);
   if (!searchDigits) return { customer: null, patient: null };
+
   const custRes = await erpnext.get<CustomerDoc[]>(
-    `/api/resource/Customer?filters=[["mobile_no","like","%${encodeURIComponent(searchDigits)}%"]]&fields=${CUSTOMER_LOOKUP_FIELDS}`,
+    buildErpNextQueryUrl('Customer', [['mobile_no', 'like', `%${searchDigits}%`]], CUSTOMER_LOOKUP_FIELDS),
     CUSTOMER_LIST_SCHEMA,
     buildLookupCacheOpt(`customer-phone-${searchDigits}`, skipCache)
   );
   if (custRes && custRes.length > 0) return { customer: custRes[0], patient: null };
+
   const patRes = await erpnext.get<PatientDoc[]>(
-    `/api/resource/Patient?filters=[["mobile","like","%${encodeURIComponent(searchDigits)}%"]]&fields=${PATIENT_LOOKUP_FIELDS}&order_by=creation%20asc`,
+    buildErpNextQueryUrl('Patient', [['mobile', 'like', `%${searchDigits}%`]], PATIENT_LOOKUP_FIELDS, true),
     PATIENT_LIST_SCHEMA,
     buildLookupCacheOpt(`patient-phone-${searchDigits}`, skipCache)
   );
-  return { customer: null, patient: pickPrimaryPatient(patRes || []) };
+  const directPatient = pickPrimaryPatient(patRes || []);
+  if (!directPatient?.customer) {
+    return { customer: null, patient: directPatient };
+  }
+
+  const linkedCustomer = await fetchLinkedCustomerById(directPatient.customer, skipCache);
+  return { customer: linkedCustomer, patient: directPatient };
 }
 
 /**
@@ -152,14 +215,14 @@ export async function resolvePatientByIdentifier(
     let patient: PatientDoc | null = null;
 
     if (emailLower) {
-      customer = await resolveByEmail(emailLower, options.skipCache);
+      ({ customer, patient } = await resolveByEmail(emailLower, options.skipCache));
     } else {
       ({ customer, patient } = await resolveByPhone(cleanId, options.skipCache));
     }
 
     if (customer && !patient) {
       const patRes = await erpnext.get<PatientDoc[]>(
-        `/api/resource/Patient?filters=[["customer","=","${encodeURIComponent(customer.name)}"]]&fields=${PATIENT_LOOKUP_FIELDS}&order_by=creation%20asc`,
+        buildErpNextQueryUrl('Patient', [['customer', '=', customer.name]], PATIENT_LOOKUP_FIELDS, true),
         PATIENT_LIST_SCHEMA,
         buildLookupCacheOpt(`patient-cust-${customer.name}`, options.skipCache)
       );
@@ -969,26 +1032,25 @@ async function checkERPNextUserExists(cleanEmail: string): Promise<boolean> {
   }
 }
 
-async function createFrappeUserRecord(cleanEmail: string, cleanName: string, password: string): Promise<void> {
-  await erpnext.post(
-    '/api/resource/User',
-    z.unknown(),
-    {
-      email: cleanEmail,
-      first_name: cleanName,
-      new_password: password,
-      send_welcome_email: 0,
-      roles: [{ role: AUTH_CONFIG.erpnext.defaultUserRole }],
-    },
-    { revalidate: 0 }
-  );
+async function createFrappeUserRecord(
+  cleanEmail: string,
+  cleanName: string,
+  password: string,
+  phone?: string
+): Promise<void> {
+  await erpnextUserAdminGateway.createFrappeUser({
+    email: cleanEmail,
+    fullName: cleanName,
+    password,
+    userType: STAFF_DIRECTORY_CONFIG.websiteUserType,
+    roles: [AUTH_CONFIG.erpnext.defaultUserRole],
+    mobileNo: phone?.trim() || undefined,
+  });
 }
 
 async function rollbackFrappeUserRecord(cleanEmail: string): Promise<void> {
   try {
-    await erpnext.delete(`/api/resource/User/${encodeURIComponent(cleanEmail)}`, z.unknown(), {
-      revalidate: 0,
-    });
+    await erpnextUserAdminGateway.deleteFrappeUser(cleanEmail);
   } catch (rollbackErr) {
     console.error('[createERPNextUserWithPassword] Rollback user deletion failed:', {
       email: cleanEmail,
@@ -1018,7 +1080,8 @@ async function ensureFrappeUserCreated(
   cleanEmail: string,
   cleanName: string,
   password: string,
-  locale: AuthCopyLocale
+  locale: AuthCopyLocale,
+  phone?: string
 ): Promise<UserRegistrationResult | null> {
   const copy = getAuthCopy(locale);
 
@@ -1036,7 +1099,7 @@ async function ensureFrappeUserCreated(
   }
 
   try {
-    await createFrappeUserRecord(cleanEmail, cleanName, password);
+    await createFrappeUserRecord(cleanEmail, cleanName, password, phone);
     return null;
   } catch (createErr) {
     const rawMessage = createErr instanceof Error ? createErr.message : String(createErr);
@@ -1104,7 +1167,7 @@ export async function createERPNextUserWithPassword(data: {
     return buildRegistrationFailure(400, copy.errors.invalidPasswordLength, 'free');
   }
 
-  const userError = await ensureFrappeUserCreated(cleanEmail, cleanName, data.password, locale);
+  const userError = await ensureFrappeUserCreated(cleanEmail, cleanName, data.password, locale, data.phone);
   if (userError) return userError;
 
   const customer = await provisionCustomerForRegistration(cleanEmail, cleanName, data.phone, data.country);

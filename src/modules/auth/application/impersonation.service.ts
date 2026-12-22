@@ -2,7 +2,21 @@ import 'server-only';
 import { cookies } from 'next/headers';
 import crypto from 'crypto';
 import { auth } from '@/auth';
+import { isRedisAvailable, tripRedisCircuitOnError } from '@/lib/redis/circuit';
 import { redis } from '@/lib/redis/client';
+import { isStaffRoleId, SUPER_ADMIN_ROLE_ID } from '@/config/permissions';
+import {
+  inferPortalRoleFromFrappeRoles,
+  isCustomerOnlyFrappeUser,
+  STAFF_DIRECTORY_CONFIG,
+} from '@/config/staff-management';
+import { erpnextUserAdminGateway } from '../infrastructure/erpnext-user-admin.gateway';
+import { recordSecurityAuditEvent } from './security-audit.service';
+import {
+  getRolePolicies,
+  getStaffOverrides,
+  isStaffUserRevoked,
+} from '../infrastructure/role-policy.repo';
 import {
   IMPERSONATION_COOKIE_NAME,
   IMPERSONATION_TTL_SECONDS,
@@ -21,7 +35,7 @@ export async function getActiveImpersonationSession(): Promise<ImpersonationSess
     const cookieStore = await cookies();
     const token = cookieStore.get(IMPERSONATION_COOKIE_NAME)?.value;
 
-    if (!token) return null;
+    if (!token || !isRedisAvailable()) return null;
 
     const raw = await redis.get(`${REDIS_IMPERSONATION_PREFIX}${token}`);
     if (!raw) {
@@ -39,6 +53,7 @@ export async function getActiveImpersonationSession(): Promise<ImpersonationSess
 
     return session.data;
   } catch (err) {
+    tripRedisCircuitOnError(err);
     console.warn('[Impersonation Service] Error reading impersonation session:', err);
     return null;
   }
@@ -52,12 +67,88 @@ export async function startImpersonation(
 ): Promise<{ success: boolean; session?: ImpersonationSession; error?: string }> {
   const currentSession = await auth();
   const user = currentSession?.user as Record<string, unknown> | undefined;
+  const actorId = ((user?.id as string) || '').trim();
+  const actorEmail = ((user?.email as string) || '').trim().toLowerCase();
 
-  if (!user || user.role !== 'admin') {
+  if (!user || (!actorId && !actorEmail)) {
+    return {
+      success: false,
+      error: 'غير مصرح: يرجى تسجيل الدخول أولاً',
+    };
+  }
+
+  if (await isStaffUserRevoked([actorId, actorEmail])) {
+    return {
+      success: false,
+      error: 'غير مصرح: تم تعطيل هذا الحساب',
+    };
+  }
+
+  const [overrides, policies] = await Promise.all([
+    getStaffOverrides(),
+    getRolePolicies(),
+  ]);
+  const actorOverride = overrides[actorId] ?? (actorEmail ? overrides[actorEmail] : undefined);
+  const resolvedRole =
+    actorOverride?.roleId ||
+    ((user.staffRole as string) || (user.role as string) || '');
+  const rolePermissions = new Set(policies[resolvedRole]?.permissions || []);
+  for (const granted of actorOverride?.customGranted || []) {
+    rolePermissions.add(granted);
+  }
+  for (const revoked of actorOverride?.customRevoked || []) {
+    rolePermissions.delete(revoked);
+  }
+
+  const canImpersonate =
+    resolvedRole === SUPER_ADMIN_ROLE_ID ||
+    rolePermissions.has('admin:impersonation:assume');
+
+  if (!canImpersonate) {
     return {
       success: false,
       error: 'غير مصرح: بدء وضع المحاكاة متاح فقط لمديري النظام',
     };
+  }
+
+  if (!isStaffRoleId(input.targetRole) || input.targetRole === SUPER_ADMIN_ROLE_ID) {
+    return {
+      success: false,
+      error: 'غير مصرح: يمكن محاكاة أدوار طاقم العيادة المعتمدة فقط ودون مدير النظام الرئيسي',
+    };
+  }
+
+  if (input.targetUserId?.trim()) {
+    const targetIdClean = input.targetUserId.trim().toLowerCase();
+    const targetUser = await erpnextUserAdminGateway.getUserWithRoles(targetIdClean);
+    const targetOverride =
+      overrides[targetIdClean] ??
+      (targetUser ? overrides[targetUser.name] ?? overrides[targetUser.email] : undefined);
+
+    if (
+      !targetUser ||
+      !targetUser.enabled ||
+      targetUser.userType === STAFF_DIRECTORY_CONFIG.websiteUserType ||
+      isCustomerOnlyFrappeUser(targetUser.roles)
+    ) {
+      return {
+        success: false,
+        error: 'غير مصرح: لا يمكن محاكاة حساب غير نشط أو حساب عميل/مريض بوابة',
+      };
+    }
+
+    const effectiveTargetRole =
+      targetOverride?.roleId || inferPortalRoleFromFrappeRoles(targetUser.roles, targetUser.name);
+    if (
+      !effectiveTargetRole ||
+      effectiveTargetRole === SUPER_ADMIN_ROLE_ID ||
+      effectiveTargetRole !== input.targetRole
+    ) {
+      return {
+        success: false,
+        error: 'غير مصرح: الدور المطلوب للمحاكاة لا يطابق الدور الفعلي للحساب المستهدف',
+      };
+    }
   }
 
   // Prevent nested impersonation
@@ -76,10 +167,10 @@ export async function startImpersonation(
   const impersonationSession: ImpersonationSession = {
     token,
     isImpersonating: true,
-    actorId: (user.id as string) || (user.email as string),
-    actorEmail: (user.email as string) || 'admin@nutri-shift.com',
+    actorId: actorId || actorEmail,
+    actorEmail: (user.email as string) || actorId,
     actorName: (user.name as string) || 'مدير النظام',
-    originalRole: 'admin',
+    originalRole: resolvedRole || 'admin',
     assumedRole: input.targetRole,
     assumedUserId: input.targetUserId,
     assumedUserName: input.targetUserName,
@@ -108,6 +199,17 @@ export async function startImpersonation(
       maxAge: IMPERSONATION_TTL_SECONDS,
     });
 
+    await recordSecurityAuditEvent(
+      'impersonation_started',
+      actorEmail || actorId,
+      {
+        assumedRole: input.targetRole,
+        assumedUserId: input.targetUserId ?? null,
+        assumedUserName: input.targetUserName ?? null,
+      },
+      input.targetUserId || actorEmail || actorId
+    );
+
     return {
       success: true,
       session: impersonationSession,
@@ -132,6 +234,12 @@ export async function exitImpersonation(): Promise<{ success: boolean; error?: s
     if (token) {
       await redis.del(`${REDIS_IMPERSONATION_PREFIX}${token}`);
       cookieStore.delete(IMPERSONATION_COOKIE_NAME);
+
+      const currentSession = await auth();
+      const actorEmail = ((currentSession?.user?.email as string) || '').trim().toLowerCase();
+      if (actorEmail) {
+        await recordSecurityAuditEvent('impersonation_ended', actorEmail, {}, actorEmail);
+      }
     }
 
     return { success: true };

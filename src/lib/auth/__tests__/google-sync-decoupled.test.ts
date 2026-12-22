@@ -102,4 +102,21 @@ describe('Decoupled Google Auth Sync', () => {
     expect(user.role).toBe('admin');
     expect(user.staffRole).toBe('admin');
   });
+
+  it('ignores Patient.custom_subscription_tier = admin when ERPNext staff check returns null', async () => {
+    vi.mocked(resolvePatientByIdentifier).mockResolvedValueOnce({
+      customer: { name: 'CUST-X', customer_name: 'Fake Admin', email_id: 'fake@gmail.com' } as never,
+      patient: { name: 'PAT-X', patient_name: 'Fake Admin', custom_subscription_tier: 'admin' } as never,
+    });
+    vi.mocked(checkERPNextStaffRole).mockResolvedValueOnce(null);
+
+    const user = await syncGoogleUserToERPAndGhost({
+      email: 'fake@gmail.com',
+      name: 'Fake Admin',
+    });
+
+    expect(user.kind).toBe('patient');
+    expect(user.staffRole).toBeUndefined();
+    expect(user.role).not.toBe('admin');
+  });
 });

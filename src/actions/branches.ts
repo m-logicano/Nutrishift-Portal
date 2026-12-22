@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { requireStaff } from '@/lib/auth/guards';
+import { STAFF_ROLE_GROUPS } from '@/config/permissions';
 import {
   getClinicDefaults,
   updateClinicDefaults,
@@ -27,7 +28,7 @@ const ACTIVE_BRANCH_COOKIE = 'nutrishift_active_branch_id';
 export async function saveClinicBranchAction(
   payload: SaveClinicBranchPayload
 ): Promise<SaveClinicBranchResponse> {
-  const staff = await requireStaff('admin');
+  const staff = await requireStaff(...STAFF_ROLE_GROUPS.clinicManagement);
 
   try {
     const parsed = SaveClinicBranchPayloadSchema.safeParse(payload);
@@ -53,6 +54,7 @@ export async function saveClinicBranchAction(
       addressStreet: branchData.addressStreet.trim(),
       city: branchData.city.trim(),
       phone: branchData.phone.trim(),
+      whatsapp: branchData.whatsapp?.trim() || undefined,
       workingHoursStart: branchData.workingHoursStart || '09:00',
       workingHoursEnd: branchData.workingHoursEnd || '21:00',
       workingDays: branchData.workingDays || [0, 1, 2, 3, 4],
@@ -113,7 +115,7 @@ export async function saveClinicBranchAction(
 export async function deleteClinicBranchAction(
   payload: DeleteClinicBranchPayload
 ): Promise<DeleteClinicBranchResponse> {
-  const staff = await requireStaff('admin');
+  const staff = await requireStaff(...STAFF_ROLE_GROUPS.clinicManagement);
 
   try {
     const parsed = DeleteClinicBranchPayloadSchema.safeParse(payload);

@@ -35,7 +35,7 @@ vi.mock('@/modules/patients/infrastructure/erpnext-customer.gateway', () => ({
   },
 }));
 
-import { createERPNextUserWithPassword } from './services';
+import { createERPNextUserWithPassword, resolvePatientByIdentifier } from './services';
 import { ERPNextApiError } from './client';
 import { resolveCustomerTerritory } from '@/config/auth';
 import { mapFrappeAuthError } from '@/copy/auth';
@@ -81,9 +81,9 @@ describe('createERPNextUserWithPassword (Fail-Loud Auth Provisioning)', () => {
     expect(mockPost).not.toHaveBeenCalled();
   });
 
-  it('creates Frappe User and maps UAE / Kuwait territories accurately', async () => {
+  it('creates Frappe User as Website User and maps UAE / Kuwait territories accurately', async () => {
     mockGet.mockRejectedValueOnce(new ERPNextApiError(404, '/api/resource/User/u@test.com', 'Not found'));
-    mockPost.mockResolvedValueOnce({ name: 'u@test.com' });
+    mockPost.mockResolvedValueOnce({ name: 'u@test.com', user_type: 'Website User', roles: [{ role: 'Customer' }] });
     mockFindCustomerByIdentifier.mockResolvedValueOnce(null);
     mockCreateCustomer.mockResolvedValueOnce({
       name: 'Sara Test',
@@ -101,12 +101,49 @@ describe('createERPNextUserWithPassword (Fail-Loud Auth Provisioning)', () => {
     });
 
     expect(result.success).toBe(true);
+    expect(mockPost).toHaveBeenCalledWith(
+      '/api/resource/User',
+      expect.anything(),
+      expect.objectContaining({
+        email: 'u@test.com',
+        user_type: 'Website User',
+        roles: [{ role: 'Customer' }],
+      }),
+      { revalidate: 0 }
+    );
     expect(mockCreateCustomer).toHaveBeenCalledWith(
       expect.objectContaining({
         territory: 'UAE',
         email_id: 'u@test.com',
       })
     );
+  });
+
+  it('fails loud and rolls back Frappe User if ERPNext coerces a Website User into System User', async () => {
+    mockGet.mockRejectedValueOnce(new ERPNextApiError(404, '/api/resource/User/leak@test.com', 'Not found'));
+    mockPost.mockResolvedValueOnce({
+      name: 'leak@test.com',
+      email: 'leak@test.com',
+      user_type: 'System User',
+      roles: [{ role: 'Customer' }],
+    });
+    mockDelete.mockResolvedValueOnce('ok');
+
+    const result = await createERPNextUserWithPassword({
+      email: 'leak@test.com',
+      name: 'Leak Guard',
+      password: 'StrongPassword#849',
+      locale: 'en',
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.statusCode).toBe(500);
+    expect(mockDelete).toHaveBeenCalledWith(
+      '/api/resource/User/leak%40test.com',
+      expect.anything(),
+      { revalidate: 0 }
+    );
+    expect(mockCreateCustomer).not.toHaveBeenCalled();
   });
 
   it('rolls back newly created Frappe User if Customer creation fails completely', async () => {
@@ -150,5 +187,29 @@ describe('Auth Config & Error Mapping Helpers', () => {
     );
     expect(mapped).not.toContain('<ul>');
     expect(mapped).toContain('security requirements');
+  });
+
+  it('resolves Patient and linked Customer by Patient.email when Customer.email_id differs (family account)', async () => {
+    mockGet
+      .mockResolvedValueOnce([]) // Customer by email_id returns empty
+      .mockResolvedValueOnce([
+        {
+          name: 'PAT-FAM-2',
+          patient_name: 'Child Member',
+          customer: 'CUST-FAM-PRIMARY',
+          email: 'child@example.com',
+          status: 'Active',
+        },
+      ]) // Patient by email fallback
+      .mockResolvedValueOnce({
+        name: 'CUST-FAM-PRIMARY',
+        customer_name: 'Primary Holder',
+        email_id: 'primary@example.com',
+      }); // Linked Customer lookup
+
+    const resolved = await resolvePatientByIdentifier('Child@example.com', { skipCache: true });
+
+    expect(resolved.patient?.name).toBe('PAT-FAM-2');
+    expect(resolved.customer?.name).toBe('CUST-FAM-PRIMARY');
   });
 });

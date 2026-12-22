@@ -33,12 +33,14 @@ import {
   TrendingUp,
   Video,
   FlaskConical,
+  Sparkles,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { getInvestigationsCopy } from '@/copy/investigations';
 import { cn } from '@/lib/utils';
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
+import { canAccessAdminSettings, resolveAdminRoleLabel } from '@/lib/auth/role-label';
 
 export interface AdminSidebarProps {
   staffRole?: string;
@@ -111,14 +113,7 @@ export function AdminSidebar({
     }
   };
 
-  const roleLabel =
-    staffRole === 'admin'
-      ? t.adminShell.roles.admin
-      : staffRole === 'receptionist'
-      ? t.adminShell.roles.receptionist
-      : staffRole === 'dietitian'
-      ? t.adminShell.roles.dietitian
-      : t.adminShell.roles.staff;
+  const roleLabel = resolveAdminRoleLabel(staffRole, t.adminShell.roles);
 
   const navGroups: NavGroup[] = [
     {
@@ -376,7 +371,7 @@ export function AdminSidebar({
       title: t.adminShell.groups.systemConfig,
       accentColor: 'bg-purple-500',
       items: [
-        ...(staffRole === 'admin'
+        ...(canAccessAdminSettings(staffRole)
           ? [
               {
                 id: 'settings-facility',
@@ -396,14 +391,17 @@ export function AdminSidebar({
               },
               {
                 id: 'settings-staff',
-                href: '/admin/settings/privileges',
+                href: staffRole === 'admin' ? '/admin/settings/privileges' : '/admin/settings/staff',
                 label: t.adminShell.nav.settingsStaff,
                 icon: ShieldCheck,
                 color: 'text-indigo-600',
                 adminOnly: true,
                 subItems: [
-                  { href: '/admin/settings/privileges', label: t.adminShell.nav.settingsPrivileges },
+                  ...(staffRole === 'admin'
+                    ? [{ href: '/admin/settings/privileges', label: t.adminShell.nav.settingsPrivileges }]
+                    : []),
                   { href: '/admin/settings/staff', label: t.adminShell.nav.settingsStaffAccounts },
+                  { href: '/admin/settings/portal-users', label: t.adminShell.nav.settingsPortalUsers },
                   { href: '/admin/staff/roster', label: t.adminShell.nav.settingsStaffRoster },
                   { href: '/admin/settings/holidays', label: t.adminShell.nav.settingsHolidays },
                 ],
@@ -419,6 +417,20 @@ export function AdminSidebar({
                   { href: '/admin/settings/audit', label: t.adminShell.nav.settingsAudit },
                   { href: '/admin/settings/integrations', label: t.adminShell.nav.settingsIntegrations },
                   { href: '/admin/settings/system', label: t.adminShell.nav.settingsSystem },
+                ],
+              },
+              {
+                id: 'ai-platform',
+                href: '/admin/ai/accounts',
+                label: t.adminShell.nav.aiPlatform,
+                icon: Sparkles,
+                color: 'text-[#C59B48]',
+                adminOnly: true,
+                subItems: [
+                  { href: '/admin/ai/accounts', label: t.adminShell.nav.aiAccounts },
+                  { href: '/admin/ai/providers', label: t.adminShell.nav.aiProviders },
+                  { href: '/admin/ai/profiles', label: t.adminShell.nav.aiProfiles },
+                  { href: '/admin/ai/usage', label: t.adminShell.nav.aiUsage },
                 ],
               },
             ]

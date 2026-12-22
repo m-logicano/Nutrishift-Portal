@@ -102,6 +102,23 @@ export class ERPNextCustomerGateway {
   }
 
   /**
+   * Updates billing/portal email on an existing Customer record.
+   */
+  async updateCustomerEmail(customerName: string, email: string): Promise<CustomerDoc> {
+    const cleanName = (customerName || '').trim();
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!cleanName || !cleanEmail) {
+      throw new Error('[ERPNextCustomerGateway] customerName and email are required');
+    }
+
+    return erpnext.put<CustomerDoc>(
+      `/api/resource/Customer/${encodeURIComponent(cleanName)}`,
+      CustomerDocSchema,
+      { email_id: cleanEmail }
+    );
+  }
+
+  /**
    * Update self-service profile fields on an existing Customer record.
    */
   async updateCustomerProfile(input: {
