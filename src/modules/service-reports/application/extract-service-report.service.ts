@@ -110,6 +110,8 @@ export async function uploadReportDocumentAndExtract(
     expectedVersion: number;
     fileBuffer: Buffer;
     fileName: string;
+    tenantId: string;
+    profileKey?: string;
   },
   actor: ExtractServiceReportActor,
   deps: ExtractServiceReportDeps = {}
@@ -145,6 +147,9 @@ export async function uploadReportDocumentAndExtract(
     fieldDescriptors: template.fields,
     responseSchema: template.extractionSchema as z.ZodType<Record<string, unknown>>,
     supplementaryHint: template.supplementaryExtractionHint,
+    tenantId: params.tenantId,
+    actorUserId: actor.userId,
+    profileKey: params.profileKey ?? DIAGNOSTICS_CONFIG.ai.defaultProfileKey,
     traceContext: {
       module: 'service-reports',
       entityId: report.id,

@@ -19,6 +19,11 @@ export const EnvSchema = z.object({
   MDIDIET_DEFAULT_TENANT_ID: z.string().min(1).optional(),
   MDIDIET_SYNC_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30_000).default(8_000),
   MDIDIET_FAST_PATH_TIMEOUT_MS: z.coerce.number().int().min(500).max(10_000).default(2_500),
+  AI_ALLOW_PRIVATE_ENDPOINTS: z.enum(['true', 'false']).default('false'),
+  GEMINI_API_KEY: z.string().min(1).optional(),
+  OPENAI_API_KEY: z.string().min(1).optional(),
+  OPENROUTER_API_KEY: z.string().min(1).optional(),
+  ANTHROPIC_API_KEY: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

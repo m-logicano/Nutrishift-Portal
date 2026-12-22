@@ -77,15 +77,6 @@ export type StructuredExtractionResult<TFields extends Record<string, unknown>> 
       error: ExtractionErrorDetail;
     };
 
-export interface ResolvedAIProfile {
-  readonly profileKey: string;
-  readonly provider: 'google_gemini';
-  readonly modelName: string;
-  readonly temperature: number;
-  readonly timeoutMs: number;
-  readonly maxTransientRetries: number;
-}
-
 export interface MediaAttachmentInput {
   readonly fileBuffer: Buffer;
   readonly mimeType: string;
@@ -97,7 +88,10 @@ export interface StructuredExtractionInput<TSchema extends z.ZodType<Record<stri
   readonly fieldDescriptors: readonly ExtractableFieldDescriptor[];
   readonly responseSchema: TSchema;
   readonly supplementaryHint?: string;
-  readonly profile?: ResolvedAIProfile;
+  readonly tenantId: string;
+  readonly profileKey: string;
+  readonly actorUserId?: string;
+  readonly temperatureOverride?: number;
   readonly traceContext: {
     readonly module: 'service-reports' | 'investigations';
     readonly entityId: string;
@@ -109,7 +103,10 @@ export interface DynamicSchemaExtractionInput<TSchema extends z.ZodType<Record<s
   readonly attachments: readonly MediaAttachmentInput[];
   readonly prompt: string;
   readonly responseSchema: TSchema;
-  readonly profile: ResolvedAIProfile;
+  readonly tenantId: string;
+  readonly profileKey: string;
+  readonly actorUserId?: string;
+  readonly temperatureOverride?: number;
   readonly traceContext: {
     readonly module: 'service-reports' | 'investigations';
     readonly entityId: string;

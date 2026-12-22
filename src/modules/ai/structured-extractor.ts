@@ -1,8 +1,15 @@
 import * as Sentry from '@sentry/nextjs';
-import { createPartFromBase64, GoogleGenAI, type ContentListUnion } from '@google/genai';
 import { z } from 'zod';
-import { DIAGNOSTICS_CONFIG } from '@/config/diagnostics';
+import type { AICapability } from '@/config/ai';
+import { STORAGE_CONFIG } from '@/config/storage';
 import { formatMariaDbDateTime } from '@/server/db/schema';
+import { aiGatewayService, type AIGatewayService } from './application/ai-gateway.service';
+import {
+  AccountAuthorizationError,
+  AccountQuotaExceededError,
+  ProtocolExecutionError,
+  SchemaValidationError,
+} from './domain/ai.errors';
 import {
   buildExtractionEnvelopeSchema,
   buildStructuredExtractionPrompt,
@@ -16,7 +23,6 @@ import type {
   ExtractionFailureCategory,
   IStructuredExtractor,
   MediaAttachmentInput,
-  ResolvedAIProfile,
   StructuredExtractionInput,
   StructuredExtractionOutput,
   StructuredExtractionResult,
@@ -25,76 +31,7 @@ import type {
 export * from './structured-extractor.types';
 
 export interface StructuredExtractorDeps {
-  readonly generateContent?: (params: {
-    model: string;
-    contents: ContentListUnion;
-    config: {
-      responseMimeType: string;
-      responseJsonSchema: unknown;
-      temperature?: number;
-      abortSignal: AbortSignal;
-    };
-  }) => Promise<{ text?: string }>;
-  readonly sleep?: (ms: number) => Promise<void>;
-}
-
-const defaultSleep = (ms: number): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, ms));
-
-function createDefaultGenerateContent(): NonNullable<StructuredExtractorDeps['generateContent']> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || apiKey.trim().length === 0) {
-    throw new Error('GEMINI_API_KEY environment variable is required for structured AI extraction.');
-  }
-  const ai = new GoogleGenAI({ apiKey });
-  return async (params) => {
-    const response = await ai.models.generateContent(params);
-    return { text: response.text };
-  };
-}
-
-function getHttpStatus(error: unknown): number | null {
-  if (typeof error === 'object' && error !== null && 'status' in error) {
-    const raw = (error as { status?: unknown }).status;
-    return typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
-  }
-  return null;
-}
-
-function isQuotaError(error: unknown): boolean {
-  const status = getHttpStatus(error);
-  if (status === 429) {
-    return true;
-  }
-  const msg = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
-  return msg.includes('resource_exhausted') || msg.includes('429');
-}
-
-function isNonRetryableClientError(error: unknown): boolean {
-  const status = getHttpStatus(error);
-  return status !== null && DIAGNOSTICS_CONFIG.ai.failFastHttpStatusCodes.includes(status as 429 | 400 | 401 | 403);
-}
-
-function isTransientError(error: unknown): boolean {
-  if (isQuotaError(error) || isNonRetryableClientError(error)) {
-    return false;
-  }
-  const status = getHttpStatus(error);
-  if (status !== null && status >= 500) {
-    return true;
-  }
-  if (error instanceof Error) {
-    const name = error.name.toLowerCase();
-    const msg = error.message.toLowerCase();
-    return (
-      name.includes('abort') ||
-      name.includes('timeout') ||
-      msg.includes('timeout') ||
-      msg.includes('econnreset') ||
-      msg.includes('network')
-    );
-  }
-  return false;
+  readonly gateway?: Pick<AIGatewayService, 'executeStructured'>;
 }
 
 function buildErrorDetail(
@@ -133,13 +70,22 @@ function captureInfraOrUnexpectedError(
   });
 }
 
-function classifyFailure(error: unknown): ExtractionErrorDetail {
+function classifyGatewayFailure(error: unknown): ExtractionErrorDetail {
   const message = error instanceof Error ? error.message : String(error);
-  if (isQuotaError(error)) {
+  if (error instanceof SchemaValidationError) {
+    return buildErrorDetail('unexpected', 'SCHEMA_VALIDATION_FAILED', message, false);
+  }
+  if (
+    error instanceof AccountQuotaExceededError ||
+    (error instanceof ProtocolExecutionError && error.isRateLimit)
+  ) {
     return buildErrorDetail('infrastructure', 'QUOTA_EXCEEDED', message, true);
   }
-  if (isTransientError(error)) {
+  if (error instanceof ProtocolExecutionError && error.isTransient) {
     return buildErrorDetail('infrastructure', 'UPSTREAM_TIMEOUT', message, true);
+  }
+  if (error instanceof AccountAuthorizationError) {
+    return buildErrorDetail('unexpected', 'UNEXPECTED_ERROR', message, false);
   }
   return buildErrorDetail('unexpected', 'UNEXPECTED_ERROR', message, false);
 }
@@ -150,66 +96,11 @@ function hasAnyPopulatedField(fields: Record<string, ExtractedFieldEnvelope>): b
   );
 }
 
-function parseRawModelJson(
-  rawText: string | undefined
-): { ok: true; data: unknown } | { ok: false; error: ExtractionErrorDetail } {
-  if (!rawText || rawText.trim().length === 0) {
-    return {
-      ok: false,
-      error: buildErrorDetail('domain', 'UNREADABLE_DOCUMENT', 'Model returned empty text.', true),
-    };
-  }
-  try {
-    return { ok: true, data: JSON.parse(rawText) };
-  } catch (err) {
-    return {
-      ok: false,
-      error: buildErrorDetail('domain', 'UNREADABLE_DOCUMENT', (err as Error).message, true),
-    };
-  }
-}
-
-function validateExtractedPayload<TSchema extends z.ZodType<Record<string, unknown>>>(
-  rawText: string | undefined,
-  responseSchema: TSchema,
-  latencyMs: number,
-  traceContext: StructuredExtractionInput<TSchema>['traceContext']
-): StructuredExtractionResult<z.infer<TSchema>> {
-  const parsed = parseRawModelJson(rawText);
-  if (!parsed.ok) return { ok: false, error: parsed.error };
-
-  const validated = buildExtractionEnvelopeSchema(responseSchema).safeParse(parsed.data);
-  if (!validated.success) {
-    const detail = buildErrorDetail(
-      'unexpected',
-      'SCHEMA_VALIDATION_FAILED',
-      validated.error.message,
-      false
-    );
-    captureInfraOrUnexpectedError(validated.error, detail, traceContext);
-    return { ok: false, error: detail };
-  }
-
-  const fields = validated.data as Record<string, ExtractedFieldEnvelope>;
-  if (!hasAnyPopulatedField(fields)) {
-    return {
-      ok: false,
-      error: buildErrorDetail('domain', 'EMPTY_EXTRACTION', 'No fields detected in document.', true),
-    };
-  }
-  return {
-    ok: true,
-    fields: fields as StructuredExtractionOutput<z.infer<TSchema>>,
-    rawModel: DIAGNOSTICS_CONFIG.ai.extractionModel,
-    latencyMs,
-  };
-}
-
 function validateMediaList(attachments: readonly MediaAttachmentInput[]): ExtractionErrorDetail | null {
   if (attachments.length === 0) {
     return buildErrorDetail('domain', 'UNREADABLE_DOCUMENT', 'No attachments provided.', false);
   }
-  const allowed = DIAGNOSTICS_CONFIG.upload.allowedMimeTypes as readonly string[];
+  const allowed = STORAGE_CONFIG.ALLOWED_MIME_TYPES as readonly string[];
   for (const attachment of attachments) {
     if (attachment.fileBuffer.length === 0) {
       return buildErrorDetail('domain', 'UNREADABLE_DOCUMENT', 'Uploaded document buffer is empty.', false);
@@ -226,173 +117,85 @@ function validateMediaList(attachments: readonly MediaAttachmentInput[]): Extrac
   return null;
 }
 
-function resolveEffectiveProfile(profile?: ResolvedAIProfile): ResolvedAIProfile {
-  if (profile) return profile;
-  return {
-    profileKey: 'service_reports_default',
-    provider: 'google_gemini',
-    modelName: DIAGNOSTICS_CONFIG.ai.extractionModel,
-    temperature: 0.1,
-    timeoutMs: DIAGNOSTICS_CONFIG.ai.timeoutMs,
-    maxTransientRetries: DIAGNOSTICS_CONFIG.ai.maxTransientRetries,
-  };
-}
-
-async function runAttemptWithProfile(params: {
-  readonly prompt: string;
-  readonly attachments: readonly MediaAttachmentInput[];
-  readonly jsonSchema: unknown;
-  readonly profile: ResolvedAIProfile;
-  readonly generateContent: NonNullable<StructuredExtractorDeps['generateContent']>;
-}): Promise<{ text?: string }> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), params.profile.timeoutMs);
-  const mediaParts = params.attachments.map((att) =>
-    createPartFromBase64(att.fileBuffer.toString('base64'), att.mimeType)
-  );
-  try {
-    return await params.generateContent({
-      model: params.profile.modelName,
-      contents: [params.prompt, ...mediaParts],
-      config: {
-        responseMimeType: 'application/json',
-        responseJsonSchema: params.jsonSchema,
-        temperature: params.profile.temperature,
-        abortSignal: controller.signal,
-      },
-    });
-  } finally {
-    clearTimeout(timer);
+function deriveRequiredCapabilities(attachments: readonly MediaAttachmentInput[]): AICapability[] {
+  const caps: AICapability[] = ['structured_json'];
+  if (attachments.some((att) => att.mimeType === 'application/pdf')) {
+    caps.push('pdf');
   }
-}
-
-async function runWithBoundedRetries<TSchema extends z.ZodType<Record<string, unknown>>>(
-  input: StructuredExtractionInput<TSchema>,
-  generateContent: NonNullable<StructuredExtractorDeps['generateContent']>,
-  sleep: NonNullable<StructuredExtractorDeps['sleep']>
-): Promise<StructuredExtractionResult<z.infer<TSchema>>> {
-  const profile = resolveEffectiveProfile(input.profile);
-  const prompt = buildStructuredExtractionPrompt(input.fieldDescriptors, input.supplementaryHint);
-  const jsonSchema = z.toJSONSchema(buildExtractionEnvelopeSchema(input.responseSchema));
-  const attachments: readonly MediaAttachmentInput[] = [
-    { fileBuffer: input.fileBuffer, mimeType: input.mimeType },
-  ];
-  const startedAt = Date.now();
-  const maxAttempts = 1 + profile.maxTransientRetries;
-
-  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-    try {
-      const response = await runAttemptWithProfile({
-        prompt,
-        attachments,
-        jsonSchema,
-        profile,
-        generateContent,
-      });
-      const validated = validateExtractedPayload(
-        response.text,
-        input.responseSchema,
-        Date.now() - startedAt,
-        input.traceContext
-      );
-      return validated.ok ? { ...validated, rawModel: profile.modelName } : validated;
-    } catch (error) {
-      if (attempt < maxAttempts && isTransientError(error)) {
-        await sleep(DIAGNOSTICS_CONFIG.ai.retryBackoffMs[attempt - 1] ?? 4_000);
-        continue;
-      }
-      const detail = classifyFailure(error);
-      captureInfraOrUnexpectedError(error, detail, input.traceContext);
-      return { ok: false, error: detail };
-    }
+  if (attachments.some((att) => att.mimeType.startsWith('image/'))) {
+    caps.push('vision');
   }
-
-  return {
-    ok: false,
-    error: buildErrorDetail('infrastructure', 'UPSTREAM_TIMEOUT', 'Extraction retry budget exhausted.', true),
-  };
-}
-
-function validateDynamicPayload<TSchema extends z.ZodType<Record<string, unknown>>>(
-  rawText: string | undefined,
-  responseSchema: TSchema,
-  modelName: string,
-  latencyMs: number,
-  traceContext: DynamicSchemaExtractionInput<TSchema>['traceContext']
-): DynamicSchemaExtractionResult<z.infer<TSchema>> {
-  const parsed = parseRawModelJson(rawText);
-  if (!parsed.ok) return { ok: false, error: parsed.error };
-
-  const validated = responseSchema.safeParse(parsed.data);
-  if (!validated.success) {
-    const detail = buildErrorDetail(
-      'unexpected',
-      'SCHEMA_VALIDATION_FAILED',
-      validated.error.message,
-      false
-    );
-    captureInfraOrUnexpectedError(validated.error, detail, traceContext);
-    return { ok: false, error: detail };
-  }
-
-  return { ok: true, data: validated.data, rawModel: modelName, latencyMs };
-}
-
-async function runDynamicWithBoundedRetries<TSchema extends z.ZodType<Record<string, unknown>>>(
-  input: DynamicSchemaExtractionInput<TSchema>,
-  generateContent: NonNullable<StructuredExtractorDeps['generateContent']>,
-  sleep: NonNullable<StructuredExtractorDeps['sleep']>
-): Promise<DynamicSchemaExtractionResult<z.infer<TSchema>>> {
-  const jsonSchema = z.toJSONSchema(input.responseSchema);
-  const startedAt = Date.now();
-  const maxAttempts = 1 + input.profile.maxTransientRetries;
-
-  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-    try {
-      const response = await runAttemptWithProfile({
-        prompt: input.prompt,
-        attachments: input.attachments,
-        jsonSchema,
-        profile: input.profile,
-        generateContent,
-      });
-      return validateDynamicPayload(
-        response.text,
-        input.responseSchema,
-        input.profile.modelName,
-        Date.now() - startedAt,
-        input.traceContext
-      );
-    } catch (error) {
-      if (attempt < maxAttempts && isTransientError(error)) {
-        await sleep(DIAGNOSTICS_CONFIG.ai.retryBackoffMs[attempt - 1] ?? 4_000);
-        continue;
-      }
-      const detail = classifyFailure(error);
-      captureInfraOrUnexpectedError(error, detail, input.traceContext);
-      return { ok: false, error: detail };
-    }
-  }
-
-  return {
-    ok: false,
-    error: buildErrorDetail('infrastructure', 'UPSTREAM_TIMEOUT', 'Extraction retry budget exhausted.', true),
-  };
+  return caps;
 }
 
 /**
- * Factory creating a configured IStructuredExtractor using `@google/genai` multimodal + Zod 4 JSON Schema.
+ * Factory creating a dynamic multi-provider `IStructuredExtractor` routed through `AIGatewayService`.
  */
 export function createStructuredExtractor(deps?: StructuredExtractorDeps): IStructuredExtractor {
-  const sleep = deps?.sleep ?? defaultSleep;
+  const gateway = deps?.gateway ?? aiGatewayService;
+
   return {
     async extract<TSchema extends z.ZodType<Record<string, unknown>>>(
       input: StructuredExtractionInput<TSchema>
     ): Promise<StructuredExtractionResult<z.infer<TSchema>>> {
-      const mediaError = validateMediaList([{ fileBuffer: input.fileBuffer, mimeType: input.mimeType }]);
+      const attachment: MediaAttachmentInput = {
+        fileBuffer: input.fileBuffer,
+        mimeType: input.mimeType,
+      };
+      const mediaError = validateMediaList([attachment]);
       if (mediaError) return { ok: false, error: mediaError };
-      const generateContent = deps?.generateContent ?? createDefaultGenerateContent();
-      return runWithBoundedRetries(input, generateContent, sleep);
+
+      const prompt = buildStructuredExtractionPrompt(input.fieldDescriptors, input.supplementaryHint);
+      const envelopeSchema = buildExtractionEnvelopeSchema(input.responseSchema);
+      const tenantId = input.tenantId.trim();
+      const profileKey = input.profileKey.trim();
+      if (!tenantId || !profileKey) {
+        throw new SchemaValidationError('StructuredExtractor.extract requires non-empty tenantId and profileKey.');
+      }
+      const startedAt = Date.now();
+
+      try {
+        const res = await gateway.executeStructured({
+          tenantId,
+          userId: input.actorUserId,
+          profileKey,
+          temperatureOverride: input.temperatureOverride,
+          requiredCapabilities: deriveRequiredCapabilities([attachment]),
+          messages: [
+            {
+              role: 'user',
+              content: prompt,
+              parts: [
+                {
+                  type: 'attachment',
+                  mimeType: attachment.mimeType,
+                  base64Data: attachment.fileBuffer.toString('base64'),
+                },
+              ],
+            },
+          ],
+          outputSpec: { kind: 'zod', schema: envelopeSchema },
+        });
+
+        const fields = res.data as Record<string, ExtractedFieldEnvelope>;
+        if (!hasAnyPopulatedField(fields)) {
+          return {
+            ok: false,
+            error: buildErrorDetail('domain', 'EMPTY_EXTRACTION', 'No fields detected in document.', true),
+          };
+        }
+
+        return {
+          ok: true,
+          fields: fields as StructuredExtractionOutput<z.infer<TSchema>>,
+          rawModel: res.modelName,
+          latencyMs: res.usage.latencyMs || Date.now() - startedAt,
+        };
+      } catch (error) {
+        const detail = classifyGatewayFailure(error);
+        captureInfraOrUnexpectedError(error, detail, input.traceContext);
+        return { ok: false, error: detail };
+      }
     },
 
     async extractDynamic<TSchema extends z.ZodType<Record<string, unknown>>>(
@@ -400,8 +203,46 @@ export function createStructuredExtractor(deps?: StructuredExtractorDeps): IStru
     ): Promise<DynamicSchemaExtractionResult<z.infer<TSchema>>> {
       const mediaError = validateMediaList(input.attachments);
       if (mediaError) return { ok: false, error: mediaError };
-      const generateContent = deps?.generateContent ?? createDefaultGenerateContent();
-      return runDynamicWithBoundedRetries(input, generateContent, sleep);
+
+      const tenantId = input.tenantId.trim();
+      const profileKey = input.profileKey.trim();
+      if (!tenantId || !profileKey) {
+        throw new SchemaValidationError('StructuredExtractor.extractDynamic requires non-empty tenantId and profileKey.');
+      }
+      const startedAt = Date.now();
+
+      try {
+        const res = await gateway.executeStructured({
+          tenantId,
+          userId: input.actorUserId,
+          profileKey,
+          temperatureOverride: input.temperatureOverride,
+          requiredCapabilities: deriveRequiredCapabilities(input.attachments),
+          messages: [
+            {
+              role: 'user',
+              content: input.prompt,
+              parts: input.attachments.map((att) => ({
+                type: 'attachment' as const,
+                mimeType: att.mimeType,
+                base64Data: att.fileBuffer.toString('base64'),
+              })),
+            },
+          ],
+          outputSpec: { kind: 'zod', schema: input.responseSchema },
+        });
+
+        return {
+          ok: true,
+          data: res.data as z.infer<TSchema>,
+          rawModel: res.modelName,
+          latencyMs: res.usage.latencyMs || Date.now() - startedAt,
+        };
+      } catch (error) {
+        const detail = classifyGatewayFailure(error);
+        captureInfraOrUnexpectedError(error, detail, input.traceContext);
+        return { ok: false, error: detail };
+      }
     },
   };
 }

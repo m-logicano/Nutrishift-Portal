@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { getRequiredDefaultTenantId } from '@/config/communications';
 import { INVESTIGATIONS_CONFIG } from '@/config/investigations';
 import { erpnext } from '@/lib/erpnext/client';
-import { buildEnvFallbackAIProfile, aiExtractionProfileRepository } from '@/modules/ai/extraction-profile.repo';
+import { ensureDefaultAIRoutingProfile } from '@/server/db/seed-ai-defaults';
 import { getMariaDbPool } from '@/server/db/pool';
 import { normalizeMatchKey } from '../../domain/catalog-matcher';
 import type { InvestigationDomain } from '../../domain/investigation.enums';
@@ -313,11 +313,7 @@ export async function seedInvestigationsFromHms(
   let aliasesPromoted = 0;
   let hmsMatchedCount = 0;
 
-  await aiExtractionProfileRepository.upsertProfile(tenantId, {
-    ...buildEnvFallbackAIProfile(INVESTIGATIONS_CONFIG.ai.defaultProfileKey),
-    isDefault: true,
-    isActive: true,
-  });
+  await ensureDefaultAIRoutingProfile(tenantId, INVESTIGATIONS_CONFIG.ai.defaultProfileKey);
 
   // 1. Seed Laboratory Templates (Marely HMS + JSON + Curated Ranges)
   const seenCodes = new Set<string>();

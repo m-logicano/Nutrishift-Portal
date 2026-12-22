@@ -1,8 +1,10 @@
 'use server';
 
+import { headers } from 'next/headers';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { auth } from '@/auth';
 import { DIAGNOSTICS_CONFIG } from '@/config/diagnostics';
+import { resolveAuthorizedTenantId } from '@/modules/tenants/application/resolve-authorized-tenant';
 import type { PermissionKey } from '@/config/permissions';
 import { requirePermission } from '@/modules/auth/application/permission-engine';
 import {
@@ -107,8 +109,16 @@ export async function uploadReportDocumentAndExtractAction(
     }
 
     const fileBuffer = Buffer.from(await file.arrayBuffer());
+    const { tenantId } = await resolveAuthorizedTenantId(await headers());
     const result = await uploadReportDocumentAndExtract(
-      { reportId, expectedVersion, fileBuffer, fileName: file.name },
+      {
+        reportId,
+        expectedVersion,
+        fileBuffer,
+        fileName: file.name,
+        tenantId,
+        profileKey: DIAGNOSTICS_CONFIG.ai.defaultProfileKey,
+      },
       actor
     );
     revalidateReportPaths(result.report);

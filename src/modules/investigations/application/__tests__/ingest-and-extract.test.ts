@@ -257,16 +257,6 @@ describe('Ad-hoc ingestion, SHA-256 deduplication, retroactive linking & Gemini 
       {
         resultRepo,
         catalogRepo,
-        profileRepo: {
-          resolveActiveProfile: vi.fn().mockResolvedValue({
-            profileKey: 'clinical_investigations_default',
-            provider: 'google_gemini',
-            modelName: 'gemini-2.5-flash',
-            temperature: 0.1,
-            timeoutMs: 35000,
-            maxTransientRetries: 2,
-          }),
-        },
         extractor,
         loadDocumentAttachment: vi.fn().mockResolvedValue({
           fileBuffer: Buffer.from('pdf'),
@@ -305,16 +295,6 @@ describe('Ad-hoc ingestion, SHA-256 deduplication, retroactive linking & Gemini 
           listCatalogItems: vi.fn().mockResolvedValue([glucoseCatalogItem]),
           listAliases: vi.fn().mockResolvedValue([]),
         } as unknown as IInvestigationCatalogRepository,
-        profileRepo: {
-          resolveActiveProfile: vi.fn().mockResolvedValue({
-            profileKey: 'clinical_investigations_default',
-            provider: 'google_gemini',
-            modelName: 'gemini-2.5-flash',
-            temperature: 0.1,
-            timeoutMs: 35000,
-            maxTransientRetries: 2,
-          }),
-        },
         extractor: {
           extract: vi.fn(),
           extractDynamic: vi.fn().mockResolvedValue({

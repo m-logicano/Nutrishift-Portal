@@ -1,15 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/guards';
+import { getPatientProfile, getPatientVitalSigns } from '@/lib/erpnext/services';
+import { clinicalConsultationService } from '@/modules/ai/application/clinical-consultation.service';
 import { checkAiQuota } from '@/modules/ai/quota';
-import { streamClinicalConsultation } from '@/modules/ai/gemini';
-import { getPatientVitalSigns, getPatientProfile } from '@/lib/erpnext/services';
 import type { PlanTier } from '@/modules/subscriptions/types';
+import { resolveAuthorizedTenantId } from '@/modules/tenants/application/resolve-authorized-tenant';
 
 export const runtime = 'nodejs';
 
 export async function POST(req: NextRequest) {
   try {
-    const { patientId, role, name: userName } = await requireAuth();
+    const { patientId, userId, role, name: userName } = await requireAuth();
 
     const body = await req.json();
     const prompt = (body?.prompt || '').trim();
@@ -21,16 +22,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Determine plan tier for token bucket allocation
+    const { tenantId } = await resolveAuthorizedTenantId(req.headers);
+
     const tier: PlanTier | 'free' =
       role === 'admin' ? 'elite' : role === 'paid' ? 'vip' : 'free';
 
-    // 1. Enforce Token Quota Guardrail in Redis
     const quota = await checkAiQuota(
       patientId,
       tier,
       role === 'free' ? 'none' : 'active',
-      450 // Estimated tokens per consultation turn
+      450
     );
 
     if (!quota.allowed) {
@@ -45,7 +46,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 2. Fetch live clinical context from ERPNext
     const [profile, vitals] = await Promise.all([
       getPatientProfile(patientId),
       getPatientVitalSigns(patientId),
@@ -53,13 +53,17 @@ export async function POST(req: NextRequest) {
 
     const latestVital = vitals[0] || null;
 
-    // 3. Initiate SSE Web Stream
-    const stream = await streamClinicalConsultation(prompt, {
-      patientName: profile?.patient_name || userName,
-      weight: latestVital?.weight || null,
-      bmi: latestVital?.bmi || null,
-      whtr: latestVital?.waist_to_height_ratio ? Number(latestVital.waist_to_height_ratio) : null,
-      gender: profile?.sex || null,
+    const stream = await clinicalConsultationService.streamConsultation({
+      tenantId,
+      userId,
+      prompt,
+      clinicalContext: {
+        patientName: profile?.patient_name || userName,
+        weight: latestVital?.weight || null,
+        bmi: latestVital?.bmi || null,
+        whtr: latestVital?.waist_to_height_ratio ? Number(latestVital.waist_to_height_ratio) : null,
+        gender: profile?.sex || null,
+      },
     });
 
     return new Response(stream, {

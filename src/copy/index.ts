@@ -1,3 +1,4 @@
+export * from './ai';
 export * from './forms';
 export * from './integrations.ar';
 export * from './integrations.en';

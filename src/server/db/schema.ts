@@ -483,7 +483,10 @@ export const ServiceReportEntitySchema = z.object({
   entitlement_id: z.string().max(64).nullable().optional(),
   appointment_id: z.string().max(64).nullable().optional(),
   document_id: z.string().max(64).nullable().optional(),
-  capture_method: z.enum(['app_ai_ocr', 'hardware_lcd_derived', 'manual_full']).nullable().optional(),
+  capture_method: z
+    .enum(['app_ai_ocr', 'hardware_lcd_derived', 'manual_full', 'device_file_import'])
+    .nullable()
+    .optional(),
   status: z.enum([
     'registered',
     'awaiting_document',
@@ -727,21 +730,149 @@ export const InvestigationResultEntitySchema = z.object({
 });
 export type InvestigationResultEntity = z.infer<typeof InvestigationResultEntitySchema>;
 
-export const AIExtractionProfileEntitySchema = z.object({
-  id: z.string().uuid(),
-  tenant_id: z.string().max(64),
-  profile_key: z.string().max(64),
-  provider: z.enum(['google_gemini']),
-  model_name: z.string().max(96),
-  temperature: z.number().min(0).max(1),
-  timeout_ms: z.number().int().min(5_000).max(120_000),
-  max_transient_retries: z.number().int().min(0).max(5),
-  is_default: z.boolean(),
-  is_active: z.boolean(),
+export const AIProviderEntitySchema = z.object({
+  id: z.string().min(1).max(64),
+  provider_key: z.string().min(2).max(64),
+  display_name: z.string().min(1).max(120),
+  display_name_ar: z.string().min(1).max(120),
+  protocol_family: z.enum([
+    'google_gemini',
+    'openai_compatible',
+    'anthropic_messages',
+    'custom_http',
+  ]),
+  description: z.string().max(500).nullable().optional(),
+  is_built_in: z.boolean().default(false),
+  is_active: z.boolean().default(true),
+  credential_schema_json: z.array(z.record(z.string(), z.unknown())),
+  model_config_schema_json: z.array(z.record(z.string(), z.unknown())),
+  mapping_config_json: z.record(z.string(), z.unknown()),
+  available_models_json: z.array(z.record(z.string(), z.unknown())),
+  capabilities_json: z.array(z.string()),
   created_at: z.string(),
   updated_at: z.string(),
 });
-export type AIExtractionProfileEntity = z.infer<typeof AIExtractionProfileEntitySchema>;
+export type AIProviderEntity = z.infer<typeof AIProviderEntitySchema>;
+
+export const AIProviderAccountEntitySchema = z.object({
+  id: z.string().min(1).max(64),
+  provider_id: z.string().min(1).max(64),
+  account_name: z.string().min(1).max(140),
+  ownership_scope: z.enum(['tenant', 'shared_assigned', 'platform_global', 'user_byok']),
+  owner_tenant_id: z.string().max(64).nullable().optional(),
+  branch_id: z.string().max(64).nullable().optional(),
+  owner_user_id: z.string().max(64).nullable().optional(),
+  credentials_encrypted: z.string().min(1),
+  credential_hints_json: z.record(z.string(), z.string()),
+  model_config_overrides_json: z.record(z.string(), z.unknown()).nullable().optional(),
+  default_model: z.string().max(140).nullable().optional(),
+  allowed_models_json: z.array(z.string()).nullable().optional(),
+  priority: z.number().int().default(100),
+  daily_request_limit: z.number().int().positive().nullable().optional(),
+  daily_token_limit: z.number().int().positive().nullable().optional(),
+  monthly_token_limit: z.number().int().positive().nullable().optional(),
+  is_enabled: z.boolean().default(true),
+  health_status: z.enum(['healthy', 'degraded', 'failing', 'unconfigured']).default('unconfigured'),
+  last_health_check_at: z.string().nullable().optional(),
+  last_health_error: z.string().max(500).nullable().optional(),
+  cooldown_until: z.string().nullable().optional(),
+  created_by: z.string().max(64).nullable().optional(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+export type AIProviderAccountEntity = z.infer<typeof AIProviderAccountEntitySchema>;
+
+export const AIProviderAccountAssignmentEntitySchema = z.object({
+  id: z.string().min(1).max(64),
+  account_id: z.string().min(1).max(64),
+  tenant_id: z.string().min(1).max(64),
+  priority: z.number().int().default(100),
+  allowed_models_json: z.array(z.string()).nullable().optional(),
+  daily_request_limit: z.number().int().positive().nullable().optional(),
+  daily_token_limit: z.number().int().positive().nullable().optional(),
+  monthly_token_limit: z.number().int().positive().nullable().optional(),
+  is_enabled: z.boolean().default(true),
+  assigned_by: z.string().max(64).nullable().optional(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+export type AIProviderAccountAssignmentEntity = z.infer<
+  typeof AIProviderAccountAssignmentEntitySchema
+>;
+
+export const AIUserAccountAccessEntitySchema = z.object({
+  id: z.string().min(1).max(64),
+  account_id: z.string().min(1).max(64),
+  tenant_id: z.string().min(1).max(64),
+  user_id: z.string().min(1).max(64),
+  is_enabled: z.boolean().default(true),
+  daily_token_limit: z.number().int().positive().nullable().optional(),
+  monthly_token_limit: z.number().int().positive().nullable().optional(),
+  granted_by: z.string().max(64).nullable().optional(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+export type AIUserAccountAccessEntity = z.infer<typeof AIUserAccountAccessEntitySchema>;
+
+export const AIRoutingProfileEntitySchema = z.object({
+  id: z.string().min(1).max(64),
+  scope_tenant_key: z.string().min(1).max(64),
+  tenant_id: z.string().max(64).nullable().optional(),
+  profile_key: z.string().min(1).max(80),
+  display_name: z.string().min(1).max(140),
+  display_name_ar: z.string().max(140).nullable().optional(),
+  capability: z.enum([
+    'chat_stream',
+    'structured_extraction',
+    'multimodal_extraction',
+    'text_completion',
+  ]),
+  system_prompt: z.string().nullable().optional(),
+  temperature: z.number().min(0).max(2).default(0.1),
+  max_output_tokens: z.number().int().positive().nullable().optional(),
+  timeout_ms: z.number().int().min(1_000).max(180_000).default(35_000),
+  max_retries: z.number().int().min(0).max(5).default(2),
+  is_active: z.boolean().default(true),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+export type AIRoutingProfileEntity = z.infer<typeof AIRoutingProfileEntitySchema>;
+
+export const AIRoutingProfileRouteEntitySchema = z.object({
+  id: z.string().min(1).max(64),
+  profile_id: z.string().min(1).max(64),
+  route_order: z.number().int().positive(),
+  provider_id: z.string().min(1).max(64),
+  account_id: z.string().max(64).nullable().optional(),
+  model_name: z.string().min(1).max(140),
+  model_config_json: z.record(z.string(), z.unknown()).nullable().optional(),
+  is_enabled: z.boolean().default(true),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+export type AIRoutingProfileRouteEntity = z.infer<typeof AIRoutingProfileRouteEntitySchema>;
+
+export const AIUsageStatsEntitySchema = z.object({
+  id: z.string().min(1).max(64),
+  bucket_hour: z.string(),
+  tenant_id: z.string().min(1).max(64),
+  account_id: z.string().min(1).max(64),
+  provider_id: z.string().min(1).max(64),
+  model_name: z.string().min(1).max(140),
+  scope_profile_key: z.string().max(80).default('__none__'),
+  profile_key: z.string().max(80).nullable().optional(),
+  scope_user_key: z.string().max(64).default('__all__'),
+  user_id: z.string().max(64).nullable().optional(),
+  request_count: z.number().int().nonnegative().default(0),
+  error_count: z.number().int().nonnegative().default(0),
+  prompt_tokens: z.number().int().nonnegative().default(0),
+  completion_tokens: z.number().int().nonnegative().default(0),
+  total_tokens: z.number().int().nonnegative().default(0),
+  total_latency_ms: z.number().int().nonnegative().default(0),
+  estimated_cost_usd: z.number().nonnegative().default(0),
+  updated_at: z.string(),
+});
+export type AIUsageStatsEntity = z.infer<typeof AIUsageStatsEntitySchema>;
 
 // ============================================================================
 // Tables 29-30: External Account Targets & Patient External Links (Feature 098)

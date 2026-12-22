@@ -12,6 +12,7 @@ import {
 import { getPlatformTenantSeedConfig } from '@/config/organization';
 import { seedProviderMetadata } from './seed-provider-metadata';
 import { seedAssessmentCatalog, type SeedAssessmentCatalogResult } from './seed-assessment-catalog';
+import { seedAiDefaults, type SeedAiDefaultsResult } from './seed-ai-defaults';
 
 export interface SeedPlatformDefaultsResult {
   tenantSeeded: {
@@ -29,6 +30,7 @@ export interface SeedPlatformDefaultsResult {
     reason: string;
   }>;
   assessmentCatalogSeeded?: SeedAssessmentCatalogResult;
+  aiPlatformSeeded?: SeedAiDefaultsResult;
 }
 
 const MIGRATION_FILES = [
@@ -55,7 +57,9 @@ const MIGRATION_FILES = [
   '044-inbody-collective-import-extensions.sql',
   '045-update-assessment-form-url-params.sql',
   '046-update-assessment-form-titles.sql',
+  '047-create-investigations-tables.sql',
   '053-create-external-account-links.sql',
+  '054-create-dynamic-ai-platform.sql',
 ] as const;
 
 function parseSqlStatements(sql: string): string[] {
@@ -191,6 +195,13 @@ export async function seedPlatformDefaults(): Promise<SeedPlatformDefaultsResult
     console.warn('[seedPlatformDefaults] Assessment catalog seed warning:', err);
   }
 
+  let aiPlatformSeeded: SeedAiDefaultsResult | undefined;
+  try {
+    aiPlatformSeeded = await seedAiDefaults(tenant.id);
+  } catch (err) {
+    console.warn('[seedPlatformDefaults] AI platform seed warning:', err);
+  }
+
   return {
     tenantSeeded: {
       tenantId: tenant.id,
@@ -200,6 +211,7 @@ export async function seedPlatformDefaults(): Promise<SeedPlatformDefaultsResult
     providersSeeded,
     providersSkipped,
     assessmentCatalogSeeded,
+    aiPlatformSeeded,
   };
 }
 

@@ -3,6 +3,8 @@
 import React, { useState, useTransition, useEffect } from 'react';
 import Link from 'next/link';
 import { getIntegrationsHealthAction } from '@/actions/admin';
+import { AI_CONFIG } from '@/config/ai';
+import { AI_COPY_AR } from '@/copy/ai.ar';
 import { SETTINGS_COPY } from '@/copy/settings';
 import {
   Activity,
@@ -14,6 +16,7 @@ import {
   MessagesSquare,
   CreditCard,
   ArrowLeft,
+  Sparkles,
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -185,6 +188,35 @@ export function IntegrationsHealthCard() {
               <Link href="/admin/financial/invoices">
                 <CreditCard className="w-4 h-4" />
                 <span>مركز الفواتير والخزينة</span>
+                <ArrowLeft className="w-3.5 h-3.5 mr-0.5" />
+              </Link>
+            </Button>
+          </div>
+        </CardHeader>
+      </Card>
+
+      {/* 4. Dynamic AI Platform Gateway Card */}
+      <Card className="border-[#C59B48]/40 bg-[#F9F8F6]">
+        <CardHeader className="pb-3 border-b border-[#C59B48]/20">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <CardTitle className="text-base text-[#1C3B2B] flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-[#C59B48]" />
+                <span>{AI_COPY_AR.title}</span>
+              </CardTitle>
+              <CardDescription className="text-xs text-slate-600 mt-1">
+                {AI_COPY_AR.subtitle}
+              </CardDescription>
+            </div>
+            <Button
+              variant="outline"
+              asChild
+              size="sm"
+              className="gap-1.5 border-[#C59B48]/50 text-[#1C3B2B] hover:bg-[#C59B48]/10 shadow-2xs shrink-0"
+            >
+              <Link href={AI_CONFIG.routes.accounts}>
+                <Sparkles className="w-4 h-4 text-[#C59B48]" />
+                <span>{AI_COPY_AR.nav.accounts}</span>
                 <ArrowLeft className="w-3.5 h-3.5 mr-0.5" />
               </Link>
             </Button>

@@ -1,3 +1,4 @@
+import { AI_CONFIG } from './ai';
 import { STORAGE_CONFIG } from './storage';
 
 /**
@@ -93,13 +94,10 @@ export const INVESTIGATIONS_CONFIG = {
     rateLimitMaxAttemptsPerIp: 15,
   },
   ai: {
-    defaultProfileKey: 'clinical_investigations_default' as const,
-    defaultProvider: 'google_gemini' as const,
-    defaultTimeoutMs: 35_000,
-    defaultMaxTransientRetries: 2,
-    defaultTemperature: 0.1,
-    envFallbackModelKey: 'GEMINI_INVESTIGATIONS_MODEL' as const,
-    defaultFallbackModelName: 'gemini-2.5-flash' as const,
+    defaultProfileKey: AI_CONFIG.profileKeys.investigationsDefault,
+    defaultTimeoutMs: AI_CONFIG.execution.defaultTimeoutMs,
+    defaultMaxTransientRetries: AI_CONFIG.execution.defaultMaxTransientRetries,
+    defaultTemperature: AI_CONFIG.execution.defaultTemperature,
   },
   ehrSync: {
     labDoctype: 'Lab Test' as const,

@@ -2,14 +2,11 @@ import { z } from 'zod';
 import { getPatientProfile } from '@/lib/erpnext/services';
 import { computePatientAge } from '@/lib/patients/patient-profile-metrics';
 import { formatMariaDbDateTime } from '@/server/db/schema';
+import { AI_CONFIG } from '@/config/ai';
 import {
   buildMultiPanelDiagnosticPrompt,
   type DiagnosticPromptTestHint,
 } from '@/modules/ai/extraction-prompt.builder';
-import {
-  aiExtractionProfileRepository,
-  type AIExtractionProfileRepository,
-} from '@/modules/ai/extraction-profile.repo';
 import { structuredExtractor } from '@/modules/ai/structured-extractor';
 import {
   ExtractionConfidenceSchema,
@@ -83,7 +80,6 @@ export interface ExtractInvestigationDeps {
   readonly resultRepo?: IInvestigationResultRepository;
   readonly orderRepo?: IInvestigationOrderRepository;
   readonly catalogRepo?: IInvestigationCatalogRepository;
-  readonly profileRepo?: Pick<AIExtractionProfileRepository, 'resolveActiveProfile'>;
   readonly extractor?: IStructuredExtractor;
   readonly loadDocumentAttachment?: (documentId: string, mimeType: string) => Promise<MediaAttachmentInput>;
   readonly loadPatientDemographics?: (
@@ -256,7 +252,6 @@ export async function extractInvestigationResult(
   const resultRepo = deps.resultRepo ?? investigationResultRepository;
   const orderRepo = deps.orderRepo ?? investigationOrderRepository;
   const catalogRepo = deps.catalogRepo ?? investigationCatalogRepository;
-  const profileRepo = deps.profileRepo ?? aiExtractionProfileRepository;
   const extractor = deps.extractor ?? structuredExtractor;
   const loadAttachment = deps.loadDocumentAttachment ?? defaultLoadAttachment;
   const loadDemographics = deps.loadPatientDemographics ?? defaultLoadDemographics;
@@ -270,8 +265,9 @@ export async function extractInvestigationResult(
     throw new Error(`Investigation result "${params.resultId}" has no attached documents.`);
   }
 
-  const [profile, catalogItems, aliases, demographics, order] = await Promise.all([
-    profileRepo.resolveActiveProfile(params.tenantId, result.aiProfileKey),
+  const requestedProfileKey =
+    result.aiProfileKey ?? AI_CONFIG.profileKeys.investigationsDefault;
+  const [catalogItems, aliases, demographics, order] = await Promise.all([
     catalogRepo.listCatalogItems(params.tenantId, { activeOnly: true }),
     catalogRepo.listAliases(params.tenantId),
     loadDemographics(result.patientId),
@@ -308,7 +304,9 @@ export async function extractInvestigationResult(
     attachments,
     prompt,
     responseSchema: getSchemaForDomain(result.domain),
-    profile,
+    tenantId: params.tenantId,
+    profileKey: requestedProfileKey,
+    actorUserId: params.actorId,
     traceContext: {
       module: 'investigations',
       entityId: result.id,
@@ -322,7 +320,7 @@ export async function extractInvestigationResult(
       : {
           category: 'domain',
           code: 'UNREADABLE_DOCUMENT',
-          message: 'Document marked unreadable by Gemini extraction model.',
+          message: 'Document marked unreadable by AI extraction model.',
           retryable: true,
           occurredAt: formatMariaDbDateTime(new Date()),
         };
@@ -332,7 +330,7 @@ export async function extractInvestigationResult(
       resultId: result.id,
       expectedVersion: result.version,
       status: 'extraction_failed',
-      aiProfileKey: profile.profileKey,
+      aiProfileKey: requestedProfileKey,
       performingCenter: result.performingCenter,
       reportDate: result.reportDate,
       extractedPayload: null,
@@ -377,7 +375,7 @@ export async function extractInvestigationResult(
         resultId: result.id,
         expectedVersion: result.version,
         status: 'extraction_failed',
-        aiProfileKey: profile.profileKey,
+        aiProfileKey: requestedProfileKey,
         performingCenter: labData.performingCenter ?? result.performingCenter,
         reportDate: normalizeIsoDateOnly(labData.reportDate) ?? result.reportDate,
         extractedPayload: null,
@@ -418,7 +416,7 @@ export async function extractInvestigationResult(
     resultId: result.id,
     expectedVersion: result.version,
     status: 'preliminary',
-    aiProfileKey: profile.profileKey,
+    aiProfileKey: requestedProfileKey,
     performingCenter: extraction.data.performingCenter ?? result.performingCenter,
     reportDate: normalizeIsoDateOnly(extraction.data.reportDate) ?? result.reportDate,
     extractedPayload: payload,

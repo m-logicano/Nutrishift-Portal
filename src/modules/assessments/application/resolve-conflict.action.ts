@@ -55,7 +55,7 @@ export async function resolveAssessmentConflictAction(
     return { success: false, message: parsed.error.issues[0]?.message || 'بيانات غير صالحة' };
   }
 
-  const staff = await requireStaff('admin', 'dietitian', 'receptionist');
+  const staff = await requireStaff('admin', 'clinic_manager', 'dietitian', 'nurse', 'receptionist');
 
   const {
     ledgerRepo = assessmentLedgerRepository,

@@ -132,8 +132,8 @@ export function registerInvestigationsWorkflowActions(
   registry.registerAction({
     id: 'investigations.extract_document',
     module: 'investigations',
-    label: 'Extract Investigation Document (Gemini)',
-    description: 'Runs dynamic Google Gemini multimodal extraction and deterministic flag evaluation.',
+    label: 'Extract Investigation Document (AI)',
+    description: 'Runs dynamic multi-provider AI multimodal extraction and deterministic flag evaluation.',
     inputSchema: z.object({
       resultId: z.string().min(1),
       actorId: z.string().default('system'),

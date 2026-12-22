@@ -1,5 +1,10 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import {
+  AccountQuotaExceededError,
+  ProtocolExecutionError,
+  SchemaValidationError,
+} from './domain/ai.errors';
 import {
   buildMultiPanelDiagnosticPrompt,
   buildStructuredExtractionPrompt,
@@ -69,16 +74,24 @@ describe('buildStructuredExtractionPrompt & structuredExtractor', () => {
     expect(prompt).toContain('InBody Dial H30 sheet');
   });
 
-  it('extracts and validates JSON Schema envelope payloads cleanly', async () => {
-    const generateContent = vi.fn().mockResolvedValue({
-      text: JSON.stringify({
+  it('routes extract through AIGatewayService with dynamic tenant, profileKey, and vision/pdf capabilities', async () => {
+    const executeStructured = vi.fn().mockResolvedValue({
+      data: {
         weightKg: { value: 78.4, confidence: 'high', sourceSnippet: 'Weight 78.4 kg' },
         pbf: { value: 22.1, confidence: 'medium', sourceSnippet: 'PBF 22.1%' },
-      }),
+      },
+      providerKey: 'anthropic',
+      accountId: 'acct-1',
+      modelName: 'claude-3-5-haiku-latest',
+      profileKey: 'service_reports_inbody_ocr',
+      usage: { promptTokens: 20, completionTokens: 10, totalTokens: 30, latencyMs: 140, estimatedCostUsd: 0 },
     });
 
-    const extractor = createStructuredExtractor({ generateContent, sleep: vi.fn() });
+    const extractor = createStructuredExtractor({ gateway: { executeStructured } });
     const result = await extractor.extract({
+      tenantId: 'clinic-cairo',
+      actorUserId: 'doc-9',
+      profileKey: 'service_reports_inbody_ocr',
       fileBuffer: Buffer.from('fake-image-bytes'),
       mimeType: 'image/png',
       fieldDescriptors: sampleDescriptors,
@@ -89,22 +102,28 @@ describe('buildStructuredExtractionPrompt & structuredExtractor', () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.fields.weightKg.value).toBe(78.4);
-      expect(result.fields.pbf.confidence).toBe('medium');
+      expect(result.rawModel).toBe('claude-3-5-haiku-latest');
     }
-    expect(generateContent).toHaveBeenCalledTimes(1);
-    const callArg = generateContent.mock.calls[0][0];
-    expect(callArg.config.responseMimeType).toBe('application/json');
-    expect(callArg.config.responseJsonSchema).toBeDefined();
+    expect(executeStructured).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId: 'clinic-cairo',
+        userId: 'doc-9',
+        profileKey: 'service_reports_inbody_ocr',
+        requiredCapabilities: ['structured_json', 'vision'],
+      })
+    );
     expect(sentryMocks.captureException).not.toHaveBeenCalled();
   });
 
-  it('fails fast with zero retries on HTTP 429 quota exhaustion and notifies Sentry', async () => {
-    const quotaErr = Object.assign(new Error('429 RESOURCE_EXHAUSTED'), { status: 429 });
-    const generateContent = vi.fn().mockRejectedValue(quotaErr);
-    const sleep = vi.fn();
+  it('maps HTTP 429 / AccountQuotaExceededError to QUOTA_EXCEEDED and notifies Sentry', async () => {
+    const executeStructured = vi
+      .fn()
+      .mockRejectedValue(new AccountQuotaExceededError('Daily quota exhausted'));
 
-    const extractor = createStructuredExtractor({ generateContent, sleep });
+    const extractor = createStructuredExtractor({ gateway: { executeStructured } });
     const result = await extractor.extract({
+      tenantId: 'nutrishift',
+      profileKey: 'service_reports_inbody_ocr',
       fileBuffer: Buffer.from('img'),
       mimeType: 'image/jpeg',
       fieldDescriptors: sampleDescriptors,
@@ -112,8 +131,6 @@ describe('buildStructuredExtractionPrompt & structuredExtractor', () => {
       traceContext,
     });
 
-    expect(generateContent).toHaveBeenCalledTimes(1);
-    expect(sleep).not.toHaveBeenCalled();
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.error.category).toBe('infrastructure');
@@ -122,13 +139,15 @@ describe('buildStructuredExtractionPrompt & structuredExtractor', () => {
     expect(sentryMocks.captureException).toHaveBeenCalledTimes(1);
   });
 
-  it('retries transient 503 errors with 1s and 4s backoff then fails cleanly with Sentry capture', async () => {
-    const err503 = Object.assign(new Error('503 Service Unavailable'), { status: 503 });
-    const generateContent = vi.fn().mockRejectedValue(err503);
-    const sleep = vi.fn().mockResolvedValue(undefined);
+  it('maps transient gateway timeouts cleanly', async () => {
+    const executeStructured = vi.fn().mockRejectedValue(
+      new ProtocolExecutionError('Upstream 503', { httpStatus: 503, isTransient: true })
+    );
 
-    const extractor = createStructuredExtractor({ generateContent, sleep });
+    const extractor = createStructuredExtractor({ gateway: { executeStructured } });
     const result = await extractor.extract({
+      tenantId: 'nutrishift',
+      profileKey: 'service_reports_inbody_ocr',
       fileBuffer: Buffer.from('pdf-bytes'),
       mimeType: 'application/pdf',
       fieldDescriptors: sampleDescriptors,
@@ -136,9 +155,6 @@ describe('buildStructuredExtractionPrompt & structuredExtractor', () => {
       traceContext,
     });
 
-    expect(generateContent).toHaveBeenCalledTimes(3);
-    expect(sleep).toHaveBeenNthCalledWith(1, 1000);
-    expect(sleep).toHaveBeenNthCalledWith(2, 4000);
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.error.category).toBe('infrastructure');
@@ -148,15 +164,22 @@ describe('buildStructuredExtractionPrompt & structuredExtractor', () => {
   });
 
   it('returns domain failure without Sentry spam when document produces all null values', async () => {
-    const generateContent = vi.fn().mockResolvedValue({
-      text: JSON.stringify({
+    const executeStructured = vi.fn().mockResolvedValue({
+      data: {
         weightKg: { value: null, confidence: 'low', sourceSnippet: null },
         pbf: { value: null, confidence: 'low', sourceSnippet: null },
-      }),
+      },
+      providerKey: 'google_gemini',
+      accountId: 'acct-1',
+      modelName: 'gemini-2.5-flash',
+      profileKey: 'service_reports_inbody_ocr',
+      usage: { promptTokens: 5, completionTokens: 5, totalTokens: 10, latencyMs: 30, estimatedCostUsd: 0 },
     });
 
-    const extractor = createStructuredExtractor({ generateContent, sleep: vi.fn() });
+    const extractor = createStructuredExtractor({ gateway: { executeStructured } });
     const result = await extractor.extract({
+      tenantId: 'nutrishift',
+      profileKey: 'service_reports_inbody_ocr',
       fileBuffer: Buffer.from('blank'),
       mimeType: 'image/webp',
       fieldDescriptors: sampleDescriptors,
@@ -172,15 +195,15 @@ describe('buildStructuredExtractionPrompt & structuredExtractor', () => {
     expect(sentryMocks.captureException).not.toHaveBeenCalled();
   });
 
-  it('returns unexpected SCHEMA_VALIDATION_FAILED and captures Sentry when payload violates schema', async () => {
-    const generateContent = vi.fn().mockResolvedValue({
-      text: JSON.stringify({
-        weightKg: { value: 'not-a-number', confidence: 'high', sourceSnippet: 'bad' },
-      }),
-    });
+  it('returns unexpected SCHEMA_VALIDATION_FAILED on SchemaValidationError and captures Sentry', async () => {
+    const executeStructured = vi
+      .fn()
+      .mockRejectedValue(new SchemaValidationError('Invalid schema payload'));
 
-    const extractor = createStructuredExtractor({ generateContent, sleep: vi.fn() });
+    const extractor = createStructuredExtractor({ gateway: { executeStructured } });
     const result = await extractor.extract({
+      tenantId: 'nutrishift',
+      profileKey: 'service_reports_inbody_ocr',
       fileBuffer: Buffer.from('img'),
       mimeType: 'image/png',
       fieldDescriptors: sampleDescriptors,
@@ -196,7 +219,7 @@ describe('buildStructuredExtractionPrompt & structuredExtractor', () => {
     expect(sentryMocks.captureException).toHaveBeenCalledTimes(1);
   });
 
-  it('extracts multi-attachment payloads via extractDynamic using custom ResolvedAIProfile', async () => {
+  it('extracts multi-attachment payloads via extractDynamic requiring pdf + vision capabilities', async () => {
     const dynamicSchema = z.object({
       overallReadability: z.enum(['readable', 'partial', 'unreadable']),
       items: z.array(z.object({ testName: z.string(), value: z.string() })),
@@ -211,14 +234,19 @@ describe('buildStructuredExtractionPrompt & structuredExtractor', () => {
         },
       ],
     });
-    const generateContent = vi.fn().mockResolvedValue({
-      text: JSON.stringify({
+    const executeStructured = vi.fn().mockResolvedValue({
+      data: {
         overallReadability: 'readable',
         items: [{ testName: 'Glucose', value: '95' }],
-      }),
+      },
+      providerKey: 'google_gemini',
+      accountId: 'acct-1',
+      modelName: 'gemini-custom-test-model',
+      profileKey: 'investigations_multipage_v2',
+      usage: { promptTokens: 40, completionTokens: 20, totalTokens: 60, latencyMs: 85, estimatedCostUsd: 0 },
     });
 
-    const extractor = createStructuredExtractor({ generateContent, sleep: vi.fn() });
+    const extractor = createStructuredExtractor({ gateway: { executeStructured } });
     const result = await extractor.extractDynamic({
       attachments: [
         { fileBuffer: Buffer.from('page-1'), mimeType: 'image/png' },
@@ -226,14 +254,9 @@ describe('buildStructuredExtractionPrompt & structuredExtractor', () => {
       ],
       prompt,
       responseSchema: dynamicSchema,
-      profile: {
-        profileKey: 'investigations_multipage_v2',
-        provider: 'google_gemini',
-        modelName: 'gemini-custom-test-model',
-        temperature: 0.05,
-        timeoutMs: 30_000,
-        maxTransientRetries: 1,
-      },
+      tenantId: 'clinic-a',
+      profileKey: 'investigations_multipage_v2',
+      temperatureOverride: 0.05,
       traceContext: {
         module: 'investigations',
         entityId: 'res-001',
@@ -247,10 +270,11 @@ describe('buildStructuredExtractionPrompt & structuredExtractor', () => {
       expect(result.data.overallReadability).toBe('readable');
       expect(result.data.items).toHaveLength(1);
     }
-    expect(generateContent).toHaveBeenCalledWith(
+    expect(executeStructured).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: 'gemini-custom-test-model',
-        contents: expect.arrayContaining([prompt]),
+        tenantId: 'clinic-a',
+        profileKey: 'investigations_multipage_v2',
+        requiredCapabilities: ['structured_json', 'pdf', 'vision'],
       })
     );
   });
