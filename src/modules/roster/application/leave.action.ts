@@ -58,7 +58,7 @@ export async function submitLeaveRequestAction(input: {
   error?: string;
 }> {
   try {
-    await requireStaff('admin', 'dietitian', 'receptionist');
+    await requireStaff('admin', 'clinic_manager', 'dietitian', 'nurse', 'receptionist');
 
     const validated = SubmitLeaveRequestInputSchema.parse(input);
     const applicationId = await erpNextRoster.createLeaveApplication({
@@ -87,7 +87,7 @@ export async function reviewLeaveApplicationAction(params: {
   error?: string;
 }> {
   try {
-    await requireStaff('admin');
+    await requireStaff('admin', 'clinic_manager');
 
     await erpNextRoster.reviewLeaveApplication(params.applicationId, params.action);
     revalidateTag('roster-leaves', { expire: 0 });

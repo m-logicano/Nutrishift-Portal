@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { APPOINTMENTS_CONFIG } from '@/config/appointments';
 import { ConfigurationError, ServiceConfigurationError } from '@/lib/errors';
 import { ERPNextApiError, erpnext } from '@/lib/erpnext/client';
+import { isRedisAvailable, tripRedisCircuitOnError } from '@/lib/redis/circuit';
 import { redis } from '@/lib/redis/client';
 
 const AppointmentTypeDocSchema = z.object({
@@ -48,6 +49,9 @@ function buildCacheKey(baseType: string, durationMinutes: number): string {
 }
 
 async function readCachedType(cacheKey: string): Promise<EnsureAppointmentTypeResult | null> {
+  if (!isRedisAvailable()) {
+    return null;
+  }
   try {
     const raw = await redis.get(cacheKey);
     if (!raw) {
@@ -63,12 +67,16 @@ async function readCachedType(cacheKey: string): Promise<EnsureAppointmentTypeRe
       created: false,
     };
   } catch (err) {
+    tripRedisCircuitOnError(err);
     console.warn('[appointment-type.repo] Redis read skipped:', err instanceof Error ? err.message : String(err));
     return null;
   }
 }
 
 async function writeCachedType(cacheKey: string, result: EnsureAppointmentTypeResult): Promise<void> {
+  if (!isRedisAvailable()) {
+    return;
+  }
   try {
     await redis.set(
       cacheKey,
@@ -80,6 +88,7 @@ async function writeCachedType(cacheKey: string, result: EnsureAppointmentTypeRe
       APPOINTMENTS_CONFIG.appointmentTypes.cacheTtlSeconds
     );
   } catch (err) {
+    tripRedisCircuitOnError(err);
     console.warn('[appointment-type.repo] Redis write skipped:', err instanceof Error ? err.message : String(err));
   }
 }

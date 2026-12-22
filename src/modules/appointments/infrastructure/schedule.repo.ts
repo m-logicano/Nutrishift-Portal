@@ -6,12 +6,21 @@ import { getClinicDayOfWeek, getClinicNowMinutes } from '@/lib/timezone';
 import { resolveActiveShiftWindow } from '@/modules/appointments/domain/doctor-shift-telemetry';
 import type { PractitionerScheduleSnapshot } from '@/modules/appointments/domain/queue-telemetry-contracts';
 import type { PractitionerDoc } from './practitioner.repo';
+import type { BookingMode, PeriodOnlineAccess } from '@/config/appointments';
 
 export interface WorkingWindow {
   fromTime: string; // 'HH:mm'
   toTime: string;   // 'HH:mm'
   periodIndex?: number;
   periodName?: string;
+  bookingMode?: BookingMode;
+  maxSequentialCapacity?: number;
+  onlineAccess?: PeriodOnlineAccess;
+  onlineFromTime?: string;
+  onlineToTime?: string;
+  onlineMaxCapacity?: number;
+  parentFromTime?: string;
+  parentToTime?: string;
 }
 
 function normalizeTimeToHHmm(timeStr: string): string {
@@ -72,8 +81,8 @@ export const getPractitionerDaySchedule = cache(
             return [];
           }
 
-          // If working day, extract active working periods
-          const periods =
+          // If working day, extract active working periods sorted chronologically
+          const rawPeriods =
             dayConfig.periods && dayConfig.periods.length > 0
               ? dayConfig.periods
               : [
@@ -81,18 +90,48 @@ export const getPractitionerDaySchedule = cache(
                     fromTime: dayConfig.fromTime || '09:00',
                     toTime: dayConfig.toTime || '17:00',
                     periodName: undefined,
+                    bookingMode: 'time_slotted' as const,
+                    maxSequentialCapacity: undefined,
+                    onlineAccess: 'all_hours' as const,
+                    onlineFromTime: undefined,
+                    onlineToTime: undefined,
+                    onlineMaxCapacity: undefined,
                   },
                 ];
 
-          const windows: WorkingWindow[] = periods.map((p, idx) => ({
-            fromTime: normalizeTimeToHHmm(p.fromTime),
-            toTime: normalizeTimeToHHmm(p.toTime),
-            periodIndex: idx,
-            periodName: ('periodName' in p && p.periodName) ? p.periodName : `فترة ${idx + 1}`,
-          }));
+          const sortedPeriods = [...rawPeriods].sort((a, b) =>
+            normalizeTimeToHHmm(a.fromTime).localeCompare(normalizeTimeToHHmm(b.fromTime))
+          );
 
-          // Sort windows chronologically by day time (e.g. 01:00-05:00 precedes 09:00-23:59)
-          return windows.sort((a, b) => a.fromTime.localeCompare(b.fromTime));
+          const windows: WorkingWindow[] = sortedPeriods.map((p, idx) => {
+            const win: WorkingWindow = {
+              fromTime: normalizeTimeToHHmm(p.fromTime),
+              toTime: normalizeTimeToHHmm(p.toTime),
+              periodIndex: idx,
+              periodName: ('periodName' in p && p.periodName) ? p.periodName : `فترة ${idx + 1}`,
+            };
+            if ('bookingMode' in p && p.bookingMode && p.bookingMode !== 'time_slotted') {
+              win.bookingMode = p.bookingMode;
+            }
+            if ('maxSequentialCapacity' in p && p.maxSequentialCapacity !== undefined) {
+              win.maxSequentialCapacity = p.maxSequentialCapacity;
+            }
+            if ('onlineAccess' in p && p.onlineAccess && p.onlineAccess !== 'all_hours') {
+              win.onlineAccess = p.onlineAccess;
+            }
+            if ('onlineFromTime' in p && p.onlineFromTime) {
+              win.onlineFromTime = normalizeTimeToHHmm(p.onlineFromTime);
+            }
+            if ('onlineToTime' in p && p.onlineToTime) {
+              win.onlineToTime = normalizeTimeToHHmm(p.onlineToTime);
+            }
+            if ('onlineMaxCapacity' in p && p.onlineMaxCapacity !== undefined) {
+              win.onlineMaxCapacity = p.onlineMaxCapacity;
+            }
+            return win;
+          });
+
+          return windows;
         }
       }
     } catch (cacheErr) {

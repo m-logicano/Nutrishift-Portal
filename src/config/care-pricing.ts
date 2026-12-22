@@ -37,13 +37,13 @@ export const CARE_CACHE_CONFIG = {
 };
 
 export const CARE_WHATSAPP_CONFIG = {
-  defaultPhone: process.env.NEXT_PUBLIC_WHATSAPP_PHONE || '201069677332',
+  defaultPhone: process.env.NEXT_PUBLIC_WHATSAPP_PHONE || '201000000000',
 };
 
 export const CARE_MANUAL_PAYMENT_CONFIG = {
   instapayUsername: process.env.NEXT_PUBLIC_INSTAPAY_USERNAME || 'nutrishift@instapay',
   vodafoneCashNumber: process.env.NEXT_PUBLIC_VODAFONE_CASH_NUMBER || '01000000000',
-  whatsappPhone: process.env.NEXT_PUBLIC_WHATSAPP_PHONE || '201069677332',
+  whatsappPhone: process.env.NEXT_PUBLIC_WHATSAPP_PHONE || '201000000000',
 };
 
 /**

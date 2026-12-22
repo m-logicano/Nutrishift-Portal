@@ -9,7 +9,7 @@ import { ROSTER_COPY_AR } from '@/copy/roster.ar';
 import { formatTimeRange12h } from '@/lib/formatters/time';
 import { getStaffScheduleAction } from '@/modules/roster/application/staff-schedule.action';
 import { getDoctorBreaksAction } from '@/modules/roster/application/doctor-break.action';
-import type { StaffWeeklySchedule, DoctorBreak } from '@/modules/roster/domain/roster.types';
+import type { StaffWeeklySchedule, DoctorBreak, WorkingPeriod } from '@/modules/roster/domain/roster.types';
 
 interface ViewScheduleModalProps {
   userId: string;
@@ -120,7 +120,7 @@ export function ViewScheduleModal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {schedule?.days.map((day) => {
                     const label = dayNames[day.dayOfWeek] || day.dayOfWeek;
-                    const periods =
+                    const periods: WorkingPeriod[] =
                       day.periods && day.periods.length > 0
                         ? day.periods
                         : day.isWorkingDay
@@ -132,6 +132,8 @@ export function ViewScheduleModal({
                               toTime: day.toTime || '17:00',
                               slotDurationMinutes: day.slotDurationMinutes || 30,
                               breaks: [],
+                              bookingMode: 'time_slotted',
+                              onlineAccess: 'all_hours',
                             },
                           ]
                         : [];
@@ -189,6 +191,37 @@ export function ViewScheduleModal({
                                     })}
                                   </span>
                                 </div>
+
+                                {/* Booking Mode & Online Visibility Badges */}
+                                {(p.bookingMode === 'sequential' || (p.onlineAccess && p.onlineAccess !== 'all_hours')) && (
+                                  <div className="flex flex-wrap gap-1 mt-0.5">
+                                    {p.bookingMode === 'sequential' && (
+                                      <span className="text-[10px] text-purple-800 bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200 font-sans font-semibold">
+                                        {ROSTER_COPY_AR.schedule.bookingMode.sequential}
+                                        {p.maxSequentialCapacity
+                                          ? ` (${ROSTER_COPY_AR.schedule.bookingMode.capacityBadge.replace('{count}', String(p.maxSequentialCapacity))})`
+                                          : ''}
+                                      </span>
+                                    )}
+                                    {p.onlineAccess === 'staff_only' && (
+                                      <span className="text-[10px] text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200 font-sans">
+                                        {ROSTER_COPY_AR.schedule.bookingMode.staffOnly}
+                                      </span>
+                                    )}
+                                    {p.onlineAccess === 'custom_window' && p.onlineFromTime && p.onlineToTime && (
+                                      <span className="text-[10px] text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200 font-sans">
+                                        {ROSTER_COPY_AR.schedule.bookingMode.onlineWindowBadge
+                                          .replace('{from}', formatTimeRange12h(p.onlineFromTime, p.onlineToTime, { locale: 'ar', padZero: true }))
+                                          .replace(' - {to}', '')}
+                                      </span>
+                                    )}
+                                    {p.bookingMode === 'sequential' && p.onlineMaxCapacity && (
+                                      <span className="text-[10px] text-teal-800 bg-teal-50 px-1.5 py-0.5 rounded border border-teal-200 font-sans">
+                                        {ROSTER_COPY_AR.schedule.bookingMode.onlineQuotaBadge.replace('{count}', String(p.onlineMaxCapacity))}
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
 
                                 {p.breaks && p.breaks.length > 0 && (
                                   <div className="flex flex-wrap gap-1 mt-0.5">

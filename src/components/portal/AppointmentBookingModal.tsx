@@ -17,6 +17,7 @@ import { getClinicToday, formatDateDDMMYYYY } from '@/lib/timezone';
 import { formatTime12h } from '@/lib/formatters/time';
 import { DateInput } from '@/components/ui/date-input';
 import { SlotConflictPopover } from '@/components/admin/SlotConflictPopover';
+import { SequentialTurnCard } from '@/components/appointments/SequentialTurnCard';
 import { AssessmentLinkActions } from '@/components/assessments/AssessmentLinkActions';
 
 interface AppointmentBookingModalProps {
@@ -151,7 +152,13 @@ export function AppointmentBookingModal({
     }
 
     const duration = effectiveDuration || selectedService?.duration_minutes || 30;
-    const res = await acquireSlotLeaseAction(defaultPractitionerId, selectedDate, timeStr, duration);
+    const res = await acquireSlotLeaseAction(
+      defaultPractitionerId,
+      selectedDate,
+      timeStr,
+      duration,
+      slot.bookingMode ?? 'time_slotted'
+    );
     if (res.success && res.leased) {
       setSelectedSlot(slot);
       setLeasedSlotTime(timeStr);
@@ -175,6 +182,7 @@ export function AppointmentBookingModal({
       itemId: selectedService.id,
       date: selectedDate,
       startTime: timeStr,
+      periodIndex: selectedSlot.periodIndex,
       currency: 'EGP',
       notes: notes.trim() || undefined,
     });
@@ -206,7 +214,7 @@ export function AppointmentBookingModal({
     <Dialog.Root open={isOpen} onOpenChange={open => !open && handleClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-full max-w-xl -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-[#0f172a] border border-slate-800 p-6 shadow-2xl text-right text-slate-100 font-cairo outline-none" dir="rtl">
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-1.5rem)] sm:w-full max-w-xl max-h-[90dvh] overflow-y-auto -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-[#0f172a] border border-slate-800 p-6 shadow-2xl text-right text-slate-100 font-cairo outline-none" dir="rtl">
           {/* Header */}
           <div className="flex items-center justify-between pb-4 border-b border-slate-800">
             <div className="flex items-center gap-2">
@@ -419,11 +427,13 @@ export function AppointmentBookingModal({
                     ) : (
                       <div className="space-y-4 max-h-[380px] overflow-y-auto p-1 pr-1.5">
                         {(() => {
-                          const morningSlots = slots.filter(s => {
+                          const sequentialSlots = slots.filter(s => s.bookingMode === 'sequential');
+                          const timedSlots = slots.filter(s => s.bookingMode !== 'sequential');
+                          const morningSlots = timedSlots.filter(s => {
                             const time = s.startTime.split('T')[1]?.slice(0, 5) || s.startTime.slice(0, 5);
                             return time < '13:00';
                           });
-                          const eveningSlots = slots.filter(s => {
+                          const eveningSlots = timedSlots.filter(s => {
                             const time = s.startTime.split('T')[1]?.slice(0, 5) || s.startTime.slice(0, 5);
                             return time >= '13:00';
                           });
@@ -511,6 +521,29 @@ export function AppointmentBookingModal({
 
                           return (
                             <>
+                              {sequentialSlots.length > 0 && (
+                                <div className="space-y-2">
+                                  <div className="flex items-center justify-between text-[11px] font-bold text-purple-300 border-b border-slate-800 pb-1">
+                                    <span>{APPOINTMENTS_COPY.ar.slots.sequential.sectionTitle}</span>
+                                  </div>
+                                  <div className="grid grid-cols-1 gap-2.5">
+                                    {sequentialSlots.map((s) => (
+                                      <SequentialTurnCard
+                                        key={`seq-${s.periodIndex ?? s.startTime}`}
+                                        slot={s}
+                                        isSelected={
+                                          selectedSlot?.bookingMode === 'sequential' &&
+                                          selectedSlot?.periodIndex === s.periodIndex
+                                        }
+                                        onSelect={handleSelectSlot}
+                                        locale="ar"
+                                        variant="dark"
+                                        isPublic={true}
+                                      />
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
                               {morningSlots.length > 0 && (
                                 <div className="space-y-2">
                                   <div className="flex items-center justify-between text-xs font-semibold text-slate-300 border-b border-slate-800/80 pb-1">

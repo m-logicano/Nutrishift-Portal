@@ -11,8 +11,17 @@ import {
   acquireSlotHold,
   releaseSlotHold,
   nextBookingSequence,
+  acquireSequentialPeriodLock,
+  releaseSequentialPeriodLock,
+  nextSequentialPeriodTurn,
 } from '../infrastructure/queue.cache';
 import { intervalsOverlap } from '../domain/slot-generator';
+import {
+  resolveTargetPeriodForBooking,
+  validateAndPrepareSequentialAllocation,
+} from '../domain/channel-policy-guard';
+import { APPOINTMENTS_CONFIG, BOOKING_CHANNELS } from '@/config/appointments';
+import { getClinicToday, getClinicNowMinutes } from '@/lib/timezone';
 import { resolveMultiServiceDuration } from '../domain/duration-resolver';
 import { getCatalogServicesFromCache, getDoctorCustomizationsFromCache } from '@/modules/catalog/infrastructure/redis-catalog.repo';
 import { resolveDoctorCustomization } from '@/modules/catalog/domain/practitioner-customization-resolver';
@@ -69,6 +78,8 @@ export const BookAppointmentInputSchema = z
     patientId: z.string().max(140).optional(),
     appointmentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     slotStartTime: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/),
+    periodIndex: z.number().int().nonnegative().optional(),
+    bookingChannel: z.enum(BOOKING_CHANNELS).default('staff'),
     currency: z.enum(['EGP', 'USD']).default('EGP'),
     packageSubscriptionId: z.string().optional(),
     notes: z.string().max(500).optional(),
@@ -225,48 +236,121 @@ export async function bookAppointment(
     durationMinutes
   );
 
-  // 6. Acquire Duration-Aware Slot Hold (Redis NX — configured TTL, re-entrant for current patient)
-  const acquired = await acquireSlotHold(
-    input.practitionerId,
-    appointmentDate,
+  // 5.5 Enforce channel visibility, lead-time, and resolve bookingMode (time_slotted vs sequential)
+  const isToday = appointmentDate === getClinicToday();
+  const nowMinutes = isToday ? getClinicNowMinutes() : undefined;
+  const leadTimeMinutes =
+    defaults?.bookingPolicies?.leadTimeMinutesByChannel?.[input.bookingChannel] ??
+    APPOINTMENTS_CONFIG.leadTimeMinutesByChannel[input.bookingChannel];
+
+  const resolvedPeriod = resolveTargetPeriodForBooking({
+    workingWindows,
+    bookingChannel: input.bookingChannel,
     slotStartTime,
-    QUEUE_CONFIG.redisTtl.slotHoldSeconds,
-    patientEmail,
-    durationMinutes
-  );
-  if (!acquired) {
-    throw new SlotUnavailableError(slotStartTime);
+    durationMinutes,
+    periodIndex: input.periodIndex,
+    isToday,
+    nowMinutes,
+    leadTimeMinutes,
+  });
+  const isSequential = resolvedPeriod.bookingMode === 'sequential';
+
+  // 6. Acquire Concurrency Lock (per-period lock for sequential, duration-aware HH:mm hold for time_slotted)
+  if (isSequential) {
+    const acquiredPeriodLock = await acquireSequentialPeriodLock(
+      input.practitionerId,
+      appointmentDate,
+      resolvedPeriod.periodIndex
+    );
+    if (!acquiredPeriodLock) {
+      throw new SlotUnavailableError(slotStartTime);
+    }
+  } else {
+    const acquired = await acquireSlotHold(
+      input.practitionerId,
+      appointmentDate,
+      slotStartTime,
+      QUEUE_CONFIG.redisTtl.slotHoldSeconds,
+      patientEmail,
+      durationMinutes
+    );
+    if (!acquired) {
+      throw new SlotUnavailableError(slotStartTime);
+    }
   }
 
-  try {
-    // 7. Server-Side Overlap Validation for the total required contiguous duration
-    const booked = await getBookedIntervals(input.practitionerId, appointmentDate);
-    const [slotH, slotM] = slotStartTime.split(':').map(Number);
-    const candidateStart = (slotH || 0) * 60 + (slotM || 0);
-    const candidateEnd = candidateStart + durationMinutes;
+  let effectiveSlotStartTime = slotStartTime;
+  let sequentialTurnNumber: number | undefined;
 
-    const hasConflict = booked.some((b) =>
-      intervalsOverlap(candidateStart, candidateEnd, b)
-    );
-    if (hasConflict) {
-      throw new SlotUnavailableError(slotStartTime);
+  try {
+    // 7. Server-Side Capacity / Overlap Validation
+    const booked = await getBookedIntervals(input.practitionerId, appointmentDate);
+    if (isSequential) {
+      const { rosterCacheRepo } = await import('@/modules/roster/infrastructure/roster-cache.repo');
+      const rawBreaks = await rosterCacheRepo.getDoctorBreaks(input.practitionerId).catch(() => []);
+      const dayOfWeekIndex = new Date(`${appointmentDate}T00:00:00Z`).getUTCDay();
+      const applicableBreaks = rawBreaks.filter(
+        (b) => (b.date && b.date === appointmentDate) || b.everyDay || Boolean(b.weeklyDays?.includes(dayOfWeekIndex))
+      );
+
+      const allocation = validateAndPrepareSequentialAllocation({
+        window: resolvedPeriod.effectiveWindow,
+        periodIndex: resolvedPeriod.periodIndex,
+        booked,
+        bookingChannel: input.bookingChannel,
+        durationMinutes,
+        isToday,
+        nowMinutes,
+        leadTimeMinutes,
+        breaks: applicableBreaks,
+      });
+      effectiveSlotStartTime = allocation.estimatedSlotStartTime;
+      sequentialTurnNumber = await nextSequentialPeriodTurn(
+        input.practitionerId,
+        appointmentDate,
+        resolvedPeriod.periodIndex,
+        allocation.maxExistingTurn
+      );
+    } else {
+      const [slotH, slotM] = slotStartTime.split(':').map(Number);
+      const candidateStart = (slotH || 0) * 60 + (slotM || 0);
+      const candidateEnd = candidateStart + durationMinutes;
+
+      const hasConflict = booked.some((b) => {
+        if (
+          b.bookingMode === 'sequential' &&
+          b.periodIndex !== undefined &&
+          b.periodIndex !== resolvedPeriod.periodIndex
+        ) {
+          return false;
+        }
+        return intervalsOverlap(candidateStart, candidateEnd, b);
+      });
+      if (hasConflict) {
+        throw new SlotUnavailableError(slotStartTime);
+      }
     }
 
     // 8. Capture Unified Multi-Service Price Snapshot
     const multiServiceSnapshot = generateMultiServicePriceSnapshot({
       practitionerId: input.practitionerId,
       appointmentDate,
-      slotStartTime,
+      slotStartTime: effectiveSlotStartTime,
       lines: appointmentLines,
       currency: input.currency,
       packageSubscriptionId: input.packageSubscriptionId,
+      bookingMode: resolvedPeriod.bookingMode,
+      periodIndex: resolvedPeriod.periodIndex,
+      periodName: resolvedPeriod.effectiveWindow.periodName,
+      sequentialTurnNumber,
+      bookingChannel: input.bookingChannel,
     });
 
     // 9. Resolve Active Accounting Profile & Prepare Payload
     const companyProfile = await companyAccountingGateway.getActiveCompanyProfile();
 
     // 10. Write to ERPNext (before mutating Redis sequence, package quotas, or queues)
-    const appointmentTime = `${slotStartTime}:00`; // HH:mm → HH:mm:ss
+    const appointmentTime = `${effectiveSlotStartTime}:00`; // HH:mm → HH:mm:ss
     const primaryLine = appointmentLines.find((l) => l.is_primary) || appointmentLines[0];
     const serializedSnapshot = JSON.stringify(multiServiceSnapshot);
     const displayServiceName = resolveAppointmentServiceLabel(
@@ -322,6 +406,7 @@ export async function bookAppointment(
           custom_payment_status: 'Unpaid',
           custom_price_snapshot: serializedSnapshot,
           notes: cleanNotes,
+          position_in_queue: sequentialTurnNumber,
           custom_confirmation_status: input.custom_confirmation_status || 'Unconfirmed',
           custom_modality: input.custom_modality || 'In-Clinic',
           custom_meeting_link: input.custom_meeting_link || undefined,
@@ -343,7 +428,15 @@ export async function bookAppointment(
       input.practitionerId,
       appointmentDate
     );
-    await releaseSlotHold(input.practitionerId, appointmentDate, slotStartTime, patientEmail);
+    if (isSequential) {
+      await releaseSequentialPeriodLock(
+        input.practitionerId,
+        appointmentDate,
+        resolvedPeriod.periodIndex
+      );
+    } else {
+      await releaseSlotHold(input.practitionerId, appointmentDate, slotStartTime, patientEmail);
+    }
 
     // 13. Trigger Queue Recomputation (async BullMQ)
     try {
@@ -492,10 +585,10 @@ export async function bookAppointment(
             patientName: patient.patient_name || 'عزيزي العميل',
             serviceName: displayServiceName,
             date: appointmentDate,
-            startTime: formatTime12h(slotStartTime, { locale: 'ar' }),
+            startTime: formatTime12h(effectiveSlotStartTime, { locale: 'ar' }),
             durationMinutes: durationMinutes.toString(),
             price: `${multiServiceSnapshot.total_amount_egp} ${input.currency || 'EGP'}`,
-            bookingSequenceNumber: bookingSequenceNumber.toString(),
+            bookingSequenceNumber: (sequentialTurnNumber ?? bookingSequenceNumber).toString(),
             assessmentUrl: primaryAssessmentUrl,
           },
         });
@@ -515,9 +608,12 @@ export async function bookAppointment(
         patientId: patient.name,
         practitionerId: input.practitionerId,
         appointmentDate,
-        slotStartTime,
+        slotStartTime: effectiveSlotStartTime,
         durationMinutes,
         bookingSequenceNumber,
+        bookingMode: resolvedPeriod.bookingMode,
+        sequentialTurnNumber,
+        bookingChannel: input.bookingChannel,
         servicesCount: appointmentLines.length,
       },
     });
@@ -549,9 +645,14 @@ export async function bookAppointment(
 
     return {
       appointmentId: created.name,
-      bookingSequenceNumber,
-      scheduledStartTime: slotStartTime,
+      bookingSequenceNumber: sequentialTurnNumber ?? bookingSequenceNumber,
+      scheduledStartTime: effectiveSlotStartTime,
       durationMinutes,
+      bookingMode: resolvedPeriod.bookingMode,
+      sequentialTurnNumber,
+      periodIndex: resolvedPeriod.periodIndex,
+      periodName: resolvedPeriod.effectiveWindow.periodName,
+      bookingChannel: input.bookingChannel,
       priceSnapshot: legacySnapshot,
       multiServicePriceSnapshot: multiServiceSnapshot,
       patientId: patient.name,
@@ -566,7 +667,15 @@ export async function bookAppointment(
       assessmentDispatchStatus,
     };
   } catch (err) {
-    await releaseSlotHold(input.practitionerId, appointmentDate, slotStartTime, patientEmail);
+    if (isSequential) {
+      await releaseSequentialPeriodLock(
+        input.practitionerId,
+        appointmentDate,
+        resolvedPeriod.periodIndex
+      );
+    } else {
+      await releaseSlotHold(input.practitionerId, appointmentDate, slotStartTime, patientEmail);
+    }
     throw err;
   }
 }

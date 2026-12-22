@@ -57,7 +57,7 @@ export async function assignStaffShiftAction(params: {
   error?: string;
 }> {
   try {
-    await requireStaff('admin');
+    await requireStaff('admin', 'clinic_manager');
     if (!params.employeeId || !params.shiftId || !params.startDate) {
       return { success: false, error: 'Missing required assignment parameters' };
     }

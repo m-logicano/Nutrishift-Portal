@@ -332,3 +332,79 @@ export async function recordAlertDedup(
     return false;
   }
 }
+
+/** Acquires a short exclusive lock for booking inside a sequential period. */
+export async function acquireSequentialPeriodLock(
+  practitionerId: string,
+  date: string,
+  periodIndex: number,
+  ttlSeconds: number = APPOINTMENTS_CONFIG.sequential.periodLockTtlSeconds
+): Promise<boolean> {
+  const key = `${QUEUE_CONFIG.keyPrefixes.seqPeriodLock}:${practitionerId}:${date}:${periodIndex}`;
+  try {
+    const res = await redis.set(key, String(Date.now()), 'EX', ttlSeconds, 'NX');
+    return res === 'OK';
+  } catch (err) {
+    console.error('[Queue Cache] Failed to acquire sequential period lock:', err);
+    return false;
+  }
+}
+
+/** Releases a sequential period booking lock. */
+export async function releaseSequentialPeriodLock(
+  practitionerId: string,
+  date: string,
+  periodIndex: number
+): Promise<void> {
+  const key = `${QUEUE_CONFIG.keyPrefixes.seqPeriodLock}:${practitionerId}:${date}:${periodIndex}`;
+  try {
+    await redis.del(key);
+  } catch (err) {
+    console.warn('[Queue Cache] Failed to release sequential period lock:', err);
+  }
+}
+
+/**
+ * Generates a monotonic per-period sequential turn number, ensuring it never collides
+ * with existing turns even if earlier turns were cancelled or Redis was reset.
+ */
+export async function nextSequentialPeriodTurn(
+  practitionerId: string,
+  date: string,
+  periodIndex: number,
+  floorTurn: number = 0
+): Promise<number> {
+  const key = `${QUEUE_CONFIG.keyPrefixes.seqPeriodTurn}:${practitionerId}:${date}:${periodIndex}`;
+  try {
+    const seq = await redis.incr(key);
+    const ttl = getClinicEndOfDayTTL(date);
+    if (seq === 1) {
+      await redis.expire(key, ttl);
+    }
+    if (seq <= floorTurn) {
+      const target = floorTurn + 1;
+      await redis.set(key, String(target), 'EX', ttl);
+      return target;
+    }
+    return seq;
+  } catch (err) {
+    console.warn('[Queue Cache] Redis error generating sequential turn number:', err);
+    throw err;
+  }
+}
+
+/** Reads the current sequential turn high-water mark for a period without incrementing. */
+export async function getSequentialPeriodTurnFloor(
+  practitionerId: string,
+  date: string,
+  periodIndex: number
+): Promise<number> {
+  const key = `${QUEUE_CONFIG.keyPrefixes.seqPeriodTurn}:${practitionerId}:${date}:${periodIndex}`;
+  try {
+    const raw = await redis.get(key);
+    const val = raw ? Number(raw) : 0;
+    return Number.isInteger(val) && val > 0 ? val : 0;
+  } catch {
+    return 0;
+  }
+}

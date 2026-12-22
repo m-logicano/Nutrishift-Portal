@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useTransition, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useTransition, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import {
   User,
@@ -33,7 +33,8 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { getClinicToday, formatDateDDMMYYYY } from '@/lib/timezone';
-import { isArabicLocale } from '@/lib/formatters/time';
+import { isArabicLocale, formatTime12h } from '@/lib/formatters/time';
+import type { Slot } from '@/modules/appointments/types';
 import { useLocale } from '@/lib/i18n/LocaleContext';
 import type { ClinicDefaults } from '@/modules/admin/clinic-settings.types';
 import { useForm, useWatch, type FieldErrors } from 'react-hook-form';
@@ -153,6 +154,8 @@ export function PortalBookingView({
   });
 
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
+  const [selectedSlotMeta, setSelectedSlotMeta] = useState<Slot | null>(null);
+  const selectedSlotMetaRef = useRef<Slot | null>(null);
 
   // Patient Intake States (Self vs Other Person)
   const [isBookingForOther, setIsBookingForOther] = useState(false);
@@ -303,20 +306,32 @@ export function PortalBookingView({
     };
   }, [services]);
 
-  // Handle slot selection with optimistic lease acquisition
+  // Handle slot selection with optimistic lease acquisition (skip single-slot lease for sequential turns)
+  const handleSlotMetaSelect = useCallback((slotMeta: Slot | null) => {
+    selectedSlotMetaRef.current = slotMeta;
+    setSelectedSlotMeta(slotMeta);
+    setValue('periodIndex', slotMeta?.periodIndex, { shouldValidate: false });
+  }, [setValue]);
+
   const handleSlotSelect = useCallback(
     (slotTime: string | null) => {
       setError(null);
       setSelectedSlot(slotTime);
       setValue('slotStartTime', slotTime || '', { shouldValidate: true });
-      if (slotTime && formPhone.trim().length >= 10) {
+      const activeMode = selectedSlotMetaRef.current?.bookingMode ?? 'time_slotted';
+      if (
+        slotTime &&
+        activeMode !== 'sequential' &&
+        formPhone.trim().length >= 10
+      ) {
         const duration = selectedService?.duration_minutes ?? 30;
         acquirePublicSlotLeaseAction(
           practitionerId,
           selectedDate,
           slotTime,
           formPhone.trim(),
-          duration
+          duration,
+          activeMode
         ).then((res) => {
           if (!res.success || !res.leased) {
             console.warn('[PortalBookingView] Slot lease notice');
@@ -324,7 +339,13 @@ export function PortalBookingView({
         });
       }
     },
-    [practitionerId, selectedDate, formPhone, selectedService?.duration_minutes, setValue]
+    [
+      practitionerId,
+      selectedDate,
+      formPhone,
+      selectedService?.duration_minutes,
+      setValue,
+    ]
   );
 
   // Toggle Booking For Self vs Booking For Other Person
@@ -370,6 +391,7 @@ export function PortalBookingView({
         catalogItemId: data.catalogItemId,
         appointmentDate: data.appointmentDate,
         slotStartTime: data.slotStartTime,
+        periodIndex: selectedSlotMeta?.periodIndex,
         notes: data.notes?.trim() || undefined,
       });
 
@@ -577,7 +599,10 @@ Awaiting clinic confirmation for my visit.`;
             <div className="flex justify-between items-center py-2 border-b border-slate-200/70">
               <span className="text-slate-500 font-medium">{copy.stepSlot}:</span>
               <span className="font-mono font-bold text-emerald-800 text-sm">
-                {formatDateDDMMYYYY(successData.appointmentDate)} · {successData.formattedTime12h}
+                {formatDateDDMMYYYY(successData.appointmentDate)} ·{' '}
+                {successData.bookingMode === 'sequential'
+                  ? `${isAr ? 'الدور التسلسلي' : 'Sequential Turn'} #${successData.sequentialTurnNumber ?? successData.queueToken} (${isAr ? 'تقديري' : 'est.'} ${successData.formattedTime12h})`
+                  : successData.formattedTime12h}
               </span>
             </div>
             <div className="flex justify-between items-center py-2">
@@ -1097,6 +1122,7 @@ Awaiting clinic confirmation for my visit.`;
                   onDateChange={setSelectedDate}
                   selectedSlot={selectedSlot}
                   onSlotSelect={handleSlotSelect}
+                  onSlotMetaSelect={handleSlotMetaSelect}
                   isPublic={true}
                   fetchSlotsAction={getPublicAvailableSlotsAction}
                 />
@@ -1149,7 +1175,10 @@ Awaiting clinic confirmation for my visit.`;
                 <div>
                   <span className="text-slate-500 block text-[10px]">الموعد المختار:</span>
                   <span className="font-bold font-mono text-emerald-900 text-sm">
-                    {formatDateDDMMYYYY(selectedDate)} · {selectedSlot}
+                    {formatDateDDMMYYYY(selectedDate)} ·{' '}
+                    {selectedSlotMeta?.bookingMode === 'sequential'
+                      ? `${APPOINTMENTS_COPY[isAr ? 'ar' : 'en'].slots.sequential.turnShort(selectedSlotMeta.sequentialTurnNumber ?? 1)} (${selectedSlot ? formatTime12h(selectedSlot, { locale: currentLang }) : ''})`
+                      : selectedSlot}
                   </span>
                 </div>
                 <div>

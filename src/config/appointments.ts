@@ -6,7 +6,23 @@
 export const BOOKING_CHANNELS = ['staff', 'patient_portal', 'public'] as const;
 export type BookingChannel = (typeof BOOKING_CHANNELS)[number];
 
+export const BOOKING_MODES = ['time_slotted', 'sequential'] as const;
+export type BookingMode = (typeof BOOKING_MODES)[number];
+
+export const PERIOD_ONLINE_ACCESS_MODES = ['all_hours', 'staff_only', 'custom_window'] as const;
+export type PeriodOnlineAccess = (typeof PERIOD_ONLINE_ACCESS_MODES)[number];
+
 export const APPOINTMENTS_CONFIG = {
+  /**
+   * Validation bounds and defaults for sequential (order-based) period capacity and locking.
+   */
+  sequential: {
+    defaultMaxCapacity: 20,
+    minCapacity: 1,
+    maxCapacity: 200,
+    periodLockTtlSeconds: 15,
+  },
+
   /**
    * Validation bounds (in minutes) for configurable per-channel booking lead times.
    */

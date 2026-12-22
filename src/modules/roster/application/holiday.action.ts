@@ -16,7 +16,7 @@ export async function seedDefaultOfficialHolidaysAction(
   error?: string;
 }> {
   try {
-    await requireStaff('admin');
+    await requireStaff('admin', 'clinic_manager');
 
     const holidayListName = `الإجازات الرسمية - مصر ${year}`;
     const holidays = EGYPT_OFFICIAL_HOLIDAYS_2026.map((h) => ({
@@ -67,7 +67,7 @@ export async function addCustomHolidayAction(params: {
   error?: string;
 }> {
   try {
-    await requireStaff('admin');
+    await requireStaff('admin', 'clinic_manager');
 
     const lists = await erpNextRoster.getHolidayLists();
     const target = lists.find((l) => l.id === params.holidayListId);

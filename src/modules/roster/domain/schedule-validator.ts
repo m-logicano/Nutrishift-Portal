@@ -8,8 +8,9 @@
  */
 
 import { ROSTER_COPY_AR } from '@/copy/roster.ar';
+import { APPOINTMENTS_CONFIG } from '@/config/appointments';
 import { formatTime12h, formatTimeRange12h } from '@/lib/formatters/time';
-import type { DayWorkingConfig } from './roster.types';
+import type { DayWorkingConfig, WorkingPeriod } from './roster.types';
 
 export function timeToMinutes(hhmm: string): number {
   if (!hhmm || typeof hhmm !== 'string') return 0;
@@ -91,6 +92,79 @@ export function validateInPeriodBreak(
 }
 
 /**
+ * Validates per-period sequential capacity and online booking window constraints.
+ */
+export function validatePeriodBookingPolicy(
+  period: Pick<
+    WorkingPeriod,
+    | 'fromTime'
+    | 'toTime'
+    | 'bookingMode'
+    | 'maxSequentialCapacity'
+    | 'onlineAccess'
+    | 'onlineFromTime'
+    | 'onlineToTime'
+    | 'onlineMaxCapacity'
+  >
+): { isValid: boolean; error?: string } {
+  const { minCapacity, maxCapacity } = APPOINTMENTS_CONFIG.sequential;
+
+  if (period.bookingMode === 'sequential') {
+    const cap = period.maxSequentialCapacity;
+    if (typeof cap !== 'number' || !Number.isInteger(cap) || cap < minCapacity || cap > maxCapacity) {
+      return {
+        isValid: false,
+        error: ROSTER_COPY_AR.schedule.validation.invalidSequentialCapacity,
+      };
+    }
+  }
+
+  if (period.onlineAccess === 'custom_window') {
+    if (!period.onlineFromTime || !period.onlineToTime) {
+      return {
+        isValid: false,
+        error: ROSTER_COPY_AR.schedule.validation.invalidOnlineWindowTiming,
+      };
+    }
+
+    const pStart = timeToMinutes(period.fromTime);
+    const pEnd = timeToMinutes(period.toTime);
+    const oStart = timeToMinutes(period.onlineFromTime);
+    const oEnd = timeToMinutes(period.onlineToTime);
+
+    if (oEnd <= oStart) {
+      return {
+        isValid: false,
+        error: ROSTER_COPY_AR.schedule.validation.invalidOnlineWindowTiming,
+      };
+    }
+
+    if (oStart < pStart || oEnd > pEnd) {
+      return {
+        isValid: false,
+        error: ROSTER_COPY_AR.schedule.validation.onlineWindowOutOfBounds,
+      };
+    }
+  }
+
+  if (period.bookingMode === 'sequential' && period.onlineMaxCapacity !== undefined) {
+    const maxTotal = period.maxSequentialCapacity ?? maxCapacity;
+    if (
+      !Number.isInteger(period.onlineMaxCapacity) ||
+      period.onlineMaxCapacity < minCapacity ||
+      period.onlineMaxCapacity > maxTotal
+    ) {
+      return {
+        isValid: false,
+        error: ROSTER_COPY_AR.schedule.validation.invalidOnlineCapacity,
+      };
+    }
+  }
+
+  return { isValid: true };
+}
+
+/**
  * Validates all periods and breaks for a specific day configuration.
  */
 export function validateDayPeriods(day: DayWorkingConfig): DayValidationResult {
@@ -105,12 +179,18 @@ export function validateDayPeriods(day: DayWorkingConfig): DayValidationResult {
     return result;
   }
 
-  // 1. Validate each period's start/end and its breaks
+  // 1. Validate each period's start/end, booking/online policy, and breaks
   for (const period of day.periods) {
     const periodCheck = validatePeriodTiming(period);
     if (!periodCheck.isValid && periodCheck.error) {
       result.isValid = false;
       result.periodErrors[period.id] = periodCheck.error;
+    } else {
+      const policyCheck = validatePeriodBookingPolicy(period);
+      if (!policyCheck.isValid && policyCheck.error) {
+        result.isValid = false;
+        result.periodErrors[period.id] = policyCheck.error;
+      }
     }
 
     if (period.breaks && period.breaks.length > 0) {

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BOOKING_CHANNELS, BOOKING_MODES } from '@/config/appointments';
 
 export const ServiceTypeEnum = z.enum([
   'consultation',   // Primary doctor consultation (blocks schedule)
@@ -98,6 +99,11 @@ export const MultiServicePriceSnapshotSchema = z.object({
   total_amount_usd: z.number().nonnegative(),
   has_practitioner_overrides: z.boolean(),
   package_subscription_id: z.string().optional(),
+  booking_mode: z.enum(BOOKING_MODES).optional(),
+  period_index: z.number().int().nonnegative().optional(),
+  period_name: z.string().optional(),
+  sequential_turn_number: z.number().int().positive().optional(),
+  booking_channel: z.enum(BOOKING_CHANNELS).optional(),
   snapshot_at: z.string(),
 });
 

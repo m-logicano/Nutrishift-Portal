@@ -47,9 +47,23 @@ export function normalizePractitionerSlug(id: string): string {
  * Resolves the canonical ERPNext Healthcare Practitioner name from a staff user's email or ID.
  * Returns null if the staff member is not a clinical practitioner.
  */
-export function resolvePractitionerFromStaff(userIdOrEmail?: string | null): string | null {
+export function resolvePractitionerFromStaff(
+  userIdOrEmail?: string | null,
+  liveStaff?: ReadonlyArray<{ userId: string; email: string; practitionerId?: string | null }>
+): string | null {
   if (!userIdOrEmail) return null;
   const normalizedInput = userIdOrEmail.trim().toLowerCase();
+
+  if (liveStaff && liveStaff.length > 0) {
+    const liveMatch = liveStaff.find(
+      (s) =>
+        s.userId.toLowerCase() === normalizedInput ||
+        s.email.toLowerCase() === normalizedInput
+    );
+    if (liveMatch?.practitionerId) {
+      return liveMatch.practitionerId;
+    }
+  }
 
   const link = CANONICAL_STAFF_PRACTITIONERS.find(
     (p) =>
@@ -63,10 +77,26 @@ export function resolvePractitionerFromStaff(userIdOrEmail?: string | null): str
 /**
  * Resolves the staff user ID / email from an ERPNext Healthcare Practitioner ID or slug.
  */
-export function resolveStaffFromPractitioner(practitionerId?: string | null): string | null {
+export function resolveStaffFromPractitioner(
+  practitionerId?: string | null,
+  liveStaff?: ReadonlyArray<{ userId: string; practitionerId?: string | null }>
+): string | null {
   if (!practitionerId) return null;
   const inputTrim = practitionerId.trim();
   const inputNorm = normalizePractitionerSlug(inputTrim);
+
+  if (liveStaff && liveStaff.length > 0) {
+    const liveMatch = liveStaff.find((s) => {
+      if (!s.practitionerId) return false;
+      return (
+        s.practitionerId.toLowerCase() === inputTrim.toLowerCase() ||
+        normalizePractitionerSlug(s.practitionerId) === inputNorm
+      );
+    });
+    if (liveMatch) {
+      return liveMatch.userId;
+    }
+  }
 
   const link = CANONICAL_STAFF_PRACTITIONERS.find((p) => {
     return (

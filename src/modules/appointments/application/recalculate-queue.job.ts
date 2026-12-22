@@ -5,13 +5,27 @@ import { APPOINTMENTS_CONFIG } from '@/config/appointments';
 import { TERMINAL_STATUSES } from '../domain/appointment.types';
 import { writeQueueStateCache } from '../infrastructure/queue.cache';
 import { timeStringToMinutes } from '../domain/queue-card-timing';
+import { MultiServicePriceSnapshotSchema } from '@/modules/catalog/domain/catalog.types';
 
 const ActiveAppointmentSchema = z.object({
   name: z.string(),
   appointment_time: z.string(),
   custom_check_in_timestamp: z.string().optional().nullable(),
   position_in_queue: z.number().int().optional().nullable(),
+  custom_price_snapshot: z.string().optional().nullable(),
 });
+
+function extractImmutableSequentialTurn(rawSnapshot: string | null | undefined): number | null {
+  if (!rawSnapshot?.trim()) return null;
+  try {
+    const parsed = MultiServicePriceSnapshotSchema.safeParse(JSON.parse(rawSnapshot));
+    return parsed.success && parsed.data.sequential_turn_number
+      ? parsed.data.sequential_turn_number
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 const QueueRankUpdateResponseSchema = z.object({ name: z.string() });
 
@@ -37,7 +51,7 @@ export async function recalculateWaitingRanks(
   const records = await erpnext.get(
     `/api/resource/Patient Appointment` +
       `?filters=${encodeURIComponent(filters)}` +
-      `&fields=["name","appointment_time","custom_check_in_timestamp","position_in_queue"]` +
+      `&fields=["name","appointment_time","custom_check_in_timestamp","position_in_queue","custom_price_snapshot"]` +
       `&limit_page_length=${APPOINTMENTS_CONFIG.pagination.defaultBatchPageSize}`,
     z.array(ActiveAppointmentSchema),
     { revalidate: 0 }
@@ -65,9 +79,11 @@ export async function recalculateWaitingRanks(
     const minB = timeStringToMinutes(b.appointment_time);
     if (minA !== minB) return minA - minB;
 
-    // Fallback: position_in_queue
-    const posA = a.position_in_queue ?? QUEUE_CONFIG.sorting.unrankedTieBreakerIndex;
-    const posB = b.position_in_queue ?? QUEUE_CONFIG.sorting.unrankedTieBreakerIndex;
+    // Fallback: immutable sequential_turn_number from snapshot, then position_in_queue
+    const turnA = extractImmutableSequentialTurn(a.custom_price_snapshot);
+    const turnB = extractImmutableSequentialTurn(b.custom_price_snapshot);
+    const posA = turnA ?? a.position_in_queue ?? QUEUE_CONFIG.sorting.unrankedTieBreakerIndex;
+    const posB = turnB ?? b.position_in_queue ?? QUEUE_CONFIG.sorting.unrankedTieBreakerIndex;
     return posA - posB;
   });
 

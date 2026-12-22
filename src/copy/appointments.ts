@@ -31,6 +31,21 @@ export const APPOINTMENTS_COPY = {
       schedule: {
         banner: (dayName: string, fromTime: string, toTime: string) => `الدوام: ${dayName} ${fromTime} - ${toTime}`,
         offDuty: 'اليوم عطلة للطبيب المختار (لا يوجد دوام مسجل)',
+        onlineClosedForChannel: 'المواعيد المتاحة في هذا اليوم مخصصة للحجز عبر الاستقبال فقط',
+      },
+      sequential: {
+        sectionTitle: 'الحجز بنظام الدور التسلسلي',
+        modeBadge: 'دور تسلسلي',
+        nextTurnLabel: (turn: number) => `الدور التالي: #${turn}`,
+        turnShort: (turn: number) => `دور #${turn}`,
+        remainingCapacity: (remaining: number, max: number) => `المتاح: ${remaining} من ${max} دور`,
+        estimatedTimeLabel: (time12h: string) => `موعد تقريبي: ${time12h}`,
+        selectedBadge: 'تم اختيار الدور',
+        selectTurnCta: 'احجز هذا الدور',
+        fullBadge: 'اكتمل العدد',
+        closedForTodayBadge: 'انتهى وقت الفترة',
+        onlineQuotaNote: (remaining: number, max: number) => `حصة الحجز الإلكتروني المتبقية: ${remaining} من ${max}`,
+        defaultPeriodTitle: (index: number) => `فترة ${index + 1}`,
       },
       capacity: {
         pill: (available: number, total: number) => `المتاح: ${available} من ${total} موعد`,
@@ -596,6 +611,21 @@ export const APPOINTMENTS_COPY = {
       schedule: {
         banner: (dayName: string, fromTime: string, toTime: string) => `Schedule: ${dayName} ${fromTime} - ${toTime}`,
         offDuty: 'Practitioner off duty on this day',
+        onlineClosedForChannel: 'Working hours on this day are reserved for clinic reception booking only',
+      },
+      sequential: {
+        sectionTitle: 'Sequential Turn Queue',
+        modeBadge: 'Sequential',
+        nextTurnLabel: (turn: number) => `Next Turn: #${turn}`,
+        turnShort: (turn: number) => `Turn #${turn}`,
+        remainingCapacity: (remaining: number, max: number) => `Available: ${remaining} of ${max} turns`,
+        estimatedTimeLabel: (time12h: string) => `Est. time: ${time12h}`,
+        selectedBadge: 'Turn Selected',
+        selectTurnCta: 'Book This Turn',
+        fullBadge: 'Queue Full',
+        closedForTodayBadge: 'Shift Window Closed',
+        onlineQuotaNote: (remaining: number, max: number) => `Online quota left: ${remaining} of ${max}`,
+        defaultPeriodTitle: (index: number) => `Period ${index + 1}`,
       },
       capacity: {
         pill: (available: number, total: number) => `Available: ${available} of ${total} slots`,

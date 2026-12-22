@@ -2,6 +2,11 @@ import type { WorkingWindow } from '../infrastructure/schedule.repo';
 import type { SlotConflictItem, SlotStatus } from './appointment.types';
 import { formatTime12h } from '@/lib/formatters/time';
 import { APPOINTMENTS_COPY } from '@/copy/appointments';
+import {
+  APPOINTMENTS_CONFIG,
+  type BookingChannel,
+  type BookingMode,
+} from '@/config/appointments';
 import { hasBreakCollision } from '@/modules/roster/domain/break-calculator';
 import type { DoctorBreak } from '@/modules/roster/domain/roster.types';
 
@@ -14,6 +19,10 @@ export interface BookedInterval {
   isConfirmed?: boolean;
   startMinutes: number; // minutes from midnight
   endMinutes: number;
+  bookingMode?: BookingMode;
+  periodIndex?: number;
+  sequentialTurnNumber?: number;
+  bookingChannel?: BookingChannel;
 }
 
 export interface AvailableSlot {
@@ -32,6 +41,15 @@ export interface AvailableSlot {
   hasConfirmedConflict?: boolean;
   periodIndex?: number;
   periodName?: string;
+  bookingMode?: BookingMode;
+  sequentialTurnNumber?: number;
+  bookedCount?: number;
+  maxCapacity?: number;
+  remainingCapacity?: number;
+  periodFromTime?: string;
+  periodToTime?: string;
+  onlineQuotaRemaining?: number;
+  onlineMaxCapacity?: number;
 }
 
 export interface GenerateSlotsOptions {
@@ -39,8 +57,10 @@ export interface GenerateSlotsOptions {
   rasterMinutes?: number;
   leadTimeMinutes?: number;
   locale?: 'ar' | 'en';
+  bookingChannel?: BookingChannel;
   breaks?: DoctorBreak[];
   approvedDelayMinutes?: number;
+  sequentialTurnFloorByPeriod?: Record<number, number>;
   heldIntervals?: Array<{
     startMinutes: number;
     endMinutes: number;
@@ -72,6 +92,194 @@ export function intervalsOverlap(
 }
 
 /**
+ * Filters bookings belonging to a specific working period, using explicit periodIndex when recorded
+ * and falling back to parent window bounds for un-tagged appointments.
+ */
+export function filterBookingsForPeriod(
+  booked: BookedInterval[],
+  window: WorkingWindow,
+  periodIndex: number
+): BookedInterval[] {
+  const parentStart = toMinutes(window.parentFromTime ?? window.fromTime);
+  const parentEnd = toMinutes(window.parentToTime ?? window.toTime);
+
+  return booked.filter((b) => {
+    if (b.periodIndex !== undefined) {
+      return b.periodIndex === periodIndex;
+    }
+    return b.startMinutes >= parentStart && b.startMinutes < parentEnd;
+  });
+}
+
+/**
+ * Computes a break-safe, delay-safe estimated start time (in minutes from midnight) for a sequential turn,
+ * clamped strictly inside [effectiveStart, max(effectiveStart, effectiveEnd - serviceDuration)].
+ */
+export function computeSequentialEstimatedMinutes(params: {
+  effectiveStart: number;
+  effectiveEnd: number;
+  serviceDuration: number;
+  activeCountInPeriod: number;
+  nowMinutes?: number;
+  leadTimeMinutes?: number;
+  approvedDelayMinutes?: number;
+  breaks?: DoctorBreak[];
+}): number {
+  const {
+    effectiveStart,
+    effectiveEnd,
+    serviceDuration,
+    activeCountInPeriod,
+    nowMinutes,
+    leadTimeMinutes = 0,
+    approvedDelayMinutes,
+    breaks = [],
+  } = params;
+
+  const maxAllowedStart = Math.max(effectiveStart, effectiveEnd - serviceDuration);
+  const earliestAnchor = Math.max(
+    effectiveStart,
+    nowMinutes !== undefined ? nowMinutes + leadTimeMinutes : effectiveStart,
+    approvedDelayMinutes ?? effectiveStart
+  );
+
+  let estimated = Math.min(maxAllowedStart, earliestAnchor + activeCountInPeriod * serviceDuration);
+
+  // Advance past any colliding doctor breaks (bounded to avoid infinite loops)
+  for (let guard = 0; guard < 5 && breaks.length > 0; guard++) {
+    const collision = hasBreakCollision(estimated, estimated + serviceDuration, breaks);
+    if (!collision.hasBreak) {
+      break;
+    }
+    const matchingBreak = breaks.find((brk) => {
+      const bStart = toMinutes(brk.breakFrom);
+      const bEnd = toMinutes(brk.breakTo);
+      return estimated < bEnd && estimated + serviceDuration > bStart;
+    });
+    if (!matchingBreak) break;
+    const breakEnd = toMinutes(matchingBreak.breakTo);
+    if (breakEnd <= estimated) break;
+    estimated = Math.min(maxAllowedStart, breakEnd);
+  }
+
+  return Math.max(effectiveStart, Math.min(maxAllowedStart, estimated));
+}
+
+function buildSequentialPeriodSlot(params: {
+  window: WorkingWindow;
+  periodIndex: number;
+  serviceDuration: number;
+  booked: BookedInterval[];
+  nowMinutes?: number;
+  leadTimeMinutes: number;
+  bookingChannel: BookingChannel;
+  locale: 'ar' | 'en';
+  breaks: DoctorBreak[];
+  approvedDelayMinutes?: number;
+  turnFloor: number;
+}): AvailableSlot {
+  const {
+    window,
+    periodIndex,
+    serviceDuration,
+    booked,
+    nowMinutes,
+    leadTimeMinutes,
+    bookingChannel,
+    locale,
+    breaks,
+    approvedDelayMinutes,
+    turnFloor,
+  } = params;
+
+  const dict = locale === 'en' ? APPOINTMENTS_COPY.en.slots : APPOINTMENTS_COPY.ar.slots;
+  const effectiveStart = toMinutes(window.fromTime);
+  const effectiveEnd = toMinutes(window.toTime);
+  const periodBookings = filterBookingsForPeriod(booked, window, periodIndex);
+
+  const maxCapacity = window.maxSequentialCapacity ?? APPOINTMENTS_CONFIG.sequential.defaultMaxCapacity;
+  const bookedCount = periodBookings.length;
+  const totalRemaining = Math.max(0, maxCapacity - bookedCount);
+
+  let remainingCapacity = totalRemaining;
+  let onlineQuotaRemaining: number | undefined;
+  let onlineMaxCapacity: number | undefined;
+
+  if (bookingChannel !== 'staff' && window.onlineMaxCapacity !== undefined) {
+    onlineMaxCapacity = window.onlineMaxCapacity;
+    const onlineBookedCount = periodBookings.filter(
+      (b) => b.bookingChannel === 'patient_portal' || b.bookingChannel === 'public'
+    ).length;
+    onlineQuotaRemaining = Math.max(0, window.onlineMaxCapacity - onlineBookedCount);
+    remainingCapacity = Math.min(totalRemaining, onlineQuotaRemaining);
+  }
+
+  const maxExistingTurn = periodBookings.reduce(
+    (max, b, idx) => Math.max(max, b.sequentialTurnNumber ?? idx + 1),
+    0
+  );
+  const nextTurnNumber = Math.max(maxExistingTurn, turnFloor, bookedCount) + 1;
+
+  const isPastCutoff = nowMinutes !== undefined && nowMinutes + leadTimeMinutes >= effectiveEnd;
+  const isAvailable = remainingCapacity > 0 && !isPastCutoff;
+
+  const estimatedStart = computeSequentialEstimatedMinutes({
+    effectiveStart,
+    effectiveEnd,
+    serviceDuration,
+    activeCountInPeriod: bookedCount,
+    nowMinutes,
+    leadTimeMinutes,
+    approvedDelayMinutes,
+    breaks,
+  });
+
+  const startHHmm = toHHmm(estimatedStart);
+  const endHHmm = toHHmm(Math.min(effectiveEnd, estimatedStart + serviceDuration));
+  const reservedPercentage = maxCapacity > 0
+    ? Math.min(100, Math.round(((maxCapacity - remainingCapacity) / maxCapacity) * 100))
+    : 100;
+
+  let status: SlotStatus = 'available';
+  if (isPastCutoff) {
+    status = 'disabled';
+  } else if (remainingCapacity <= 0) {
+    status = 'reserved';
+  }
+
+  const canAccommodateReason = isPastCutoff
+    ? dict.sequential.closedForTodayBadge
+    : remainingCapacity <= 0
+    ? dict.sequential.fullBadge
+    : `${dict.sequential.nextTurnLabel(nextTurnNumber)} · ${dict.sequential.remainingCapacity(remainingCapacity, maxCapacity)}`;
+
+  return {
+    startTime: startHHmm,
+    endTime: endHHmm,
+    durationMinutes: serviceDuration,
+    isAvailable,
+    status,
+    reservedMinutes: bookedCount * serviceDuration,
+    reservedPercentage,
+    conflicts: [],
+    canAccommodate: isAvailable,
+    canAccommodateReason,
+    isHeld: false,
+    periodIndex,
+    periodName: window.periodName ?? dict.sequential.defaultPeriodTitle(periodIndex),
+    bookingMode: 'sequential',
+    sequentialTurnNumber: nextTurnNumber,
+    bookedCount,
+    maxCapacity,
+    remainingCapacity,
+    periodFromTime: window.fromTime,
+    periodToTime: window.toTime,
+    onlineQuotaRemaining,
+    onlineMaxCapacity,
+  };
+}
+
+/**
  * Pure function: generates available appointment slots for a practitioner day.
  *
  * @param workingWindows  From Practitioner Schedule (may be multiple windows e.g. morning + afternoon)
@@ -79,7 +287,7 @@ export function intervalsOverlap(
  * @param booked          Pre-processed booked intervals [{ startMinutes, endMinutes }]
  * @param held            Active Redis slot holds Map<'HH:mm', expiryMs>
  * @param nowMinutes      Current time in minutes from midnight (for today's date filtering)
- * @param options         Configurable raster, buffer, lead-time, and hold intervals
+ * @param options         Configurable raster, buffer, lead-time, channel, breaks, and hold intervals
  */
 export function generateAvailableSlots(
   workingWindows: WorkingWindow[],
@@ -102,14 +310,48 @@ export function generateAvailableSlots(
   const leadTimeMinutes = options?.leadTimeMinutes ?? 0;
   const heldIntervals = options?.heldIntervals ?? [];
   const locale = options?.locale ?? 'ar';
+  const bookingChannel: BookingChannel = options?.bookingChannel ?? 'staff';
+  const breaks = options?.breaks ?? [];
   const dict = locale === 'en' ? APPOINTMENTS_COPY.en.slots : APPOINTMENTS_COPY.ar.slots;
 
   const slots: AvailableSlot[] = [];
   const MAX_SLOTS = 150;
 
-  for (const window of workingWindows) {
+  for (let wIdx = 0; wIdx < workingWindows.length; wIdx++) {
+    const window = workingWindows[wIdx];
+    const periodIdx = window.periodIndex ?? wIdx;
+
+    if (window.bookingMode === 'sequential') {
+      slots.push(
+        buildSequentialPeriodSlot({
+          window,
+          periodIndex: periodIdx,
+          serviceDuration,
+          booked,
+          nowMinutes,
+          leadTimeMinutes,
+          bookingChannel,
+          locale,
+          breaks,
+          approvedDelayMinutes: options?.approvedDelayMinutes,
+          turnFloor: options?.sequentialTurnFloorByPeriod?.[periodIdx] ?? 0,
+        })
+      );
+      continue;
+    }
+
     const windowStart = toMinutes(window.fromTime);
     const windowEnd = toMinutes(window.toTime);
+
+    // Isolate time-slotted overlap checks from sequential bookings in adjacent periods
+    const relevantBookings = booked.filter(
+      (b) =>
+        !(
+          b.bookingMode === 'sequential' &&
+          b.periodIndex !== undefined &&
+          b.periodIndex !== periodIdx
+        )
+    );
 
     // Calculate initial cursor based on window start and optional nowMinutes + leadTimeMinutes
     let cursor = windowStart;
@@ -130,7 +372,7 @@ export function generateAvailableSlots(
       // Check booking conflict with buffer:
       // candidate and booked conflict if:
       // candidateStart < b.endMinutes + bufferMinutes && candidateEnd + bufferMinutes > b.startMinutes
-      const overlappingBookings = booked.filter((b) =>
+      const overlappingBookings = relevantBookings.filter((b) =>
         intervalsOverlap(cursor, candidateEnd, b) ||
         (bufferMinutes > 0 && cursor < b.endMinutes + bufferMinutes && candidateEnd + bufferMinutes > b.startMinutes)
       );
@@ -248,8 +490,9 @@ export function generateAvailableSlots(
         isHeld,
         holdExpiresAt,
         hasConfirmedConflict: hasConfirmedInSlot,
-        periodIndex: window.periodIndex,
+        periodIndex: periodIdx,
         periodName: window.periodName,
+        bookingMode: 'time_slotted',
       });
 
       slotCount++;

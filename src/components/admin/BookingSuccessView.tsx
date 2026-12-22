@@ -40,10 +40,14 @@ import {
 } from '@/actions/admin';
 import type { ClinicDefaults } from '@/modules/admin/clinic-settings.types';
 import type { AppointmentFinancialSnapshot } from '@/modules/billing/types';
+import type { Slot } from '@/modules/appointments/types';
+import type { BookingMode } from '@/config/appointments';
 
 export interface BookingSuccessData {
   appointmentId: string;
   queueToken?: number;
+  bookingMode?: BookingMode;
+  sequentialTurnNumber?: number;
   patientId: string;
   patientName: string;
   patientPhone?: string;
@@ -93,6 +97,7 @@ export function BookingSuccessView({
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
   const [newDate, setNewDate] = useState(booking.appointmentDate);
   const [newSlot, setNewSlot] = useState<string | null>(null);
+  const [newSlotMeta, setNewSlotMeta] = useState<Slot | null>(null);
   const [rescheduleReason, setRescheduleReason] = useState('تعديل الموعد من موظف الاستقبال');
   const [isRescheduling, startRescheduleTransition] = useTransition();
 
@@ -128,6 +133,7 @@ export function BookingSuccessView({
         appointmentId: booking.appointmentId,
         newDate,
         newSlotStartTime: newSlot,
+        periodIndex: newSlotMeta?.periodIndex,
         reason: rescheduleReason.trim() || undefined,
         patientEmail: booking.patientEmail,
       });
@@ -137,6 +143,8 @@ export function BookingSuccessView({
           ...prev,
           appointmentId: res.newAppointmentId,
           queueToken: res.bookingSequenceNumber,
+          bookingMode: res.bookingMode,
+          sequentialTurnNumber: res.sequentialTurnNumber,
           appointmentDate: res.newDate,
           scheduledTime: res.newSlotStartTime,
         }));
@@ -346,7 +354,9 @@ export function BookingSuccessView({
                     #{booking.queueToken}
                   </div>
                   <span className="inline-block text-[10px] font-bold text-emerald-950 bg-white border border-emerald-300 px-3 py-0.5 rounded-full shadow-2xs">
-                    تذكرة الكشف لليوم
+                    {booking.bookingMode === 'sequential'
+                      ? (locale === 'en' ? 'Sequential Turn Ticket' : 'تذكرة الدور التسلسلي')
+                      : 'تذكرة الكشف لليوم'}
                   </span>
                 </div>
               ) : null}
@@ -793,6 +803,7 @@ export function BookingSuccessView({
                   onDateChange={setNewDate}
                   selectedSlot={newSlot}
                   onSlotSelect={setNewSlot}
+                  onSlotMetaSelect={setNewSlotMeta}
                 />
               </div>
 

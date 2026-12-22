@@ -1,6 +1,7 @@
 import type { DayStatusMap, DayCapacityStatus } from './appointment.types';
 import type { RangeBookedAppointment } from '../infrastructure/appointment.repo';
 import type { WorkingWindow } from '../infrastructure/schedule.repo';
+import { APPOINTMENTS_CONFIG } from '@/config/appointments';
 import { toMinutes } from './slot-generator';
 
 function addOneDay(isoDate: string): string {
@@ -102,12 +103,28 @@ export function calculateDayStatusSummaries(
     const isHoliday = typeof holidayCheck === 'object' ? holidayCheck.isHoliday : Boolean(holidayCheck);
     const isOnLeave = Boolean(options?.isOnLeave?.(current));
 
+    const sequentialWindows = windows.filter((w) => w.bookingMode === 'sequential');
+    const hasOnlySequentialWindows =
+      windows.length > 0 && sequentialWindows.length === windows.length;
+    const totalSequentialCapacity = sequentialWindows.reduce(
+      (sum, w) => sum + (w.maxSequentialCapacity ?? APPOINTMENTS_CONFIG.sequential.defaultMaxCapacity),
+      0
+    );
+
     if (isHoliday) {
       status = 'holiday';
     } else if (isOnLeave) {
       status = 'on_leave';
     } else if (totalClinicMinutes <= 0) {
       status = 'no_schedule';
+    } else if (hasOnlySequentialWindows) {
+      if (reservedCount >= totalSequentialCapacity && totalSequentialCapacity > 0) {
+        status = 'fully_reserved';
+      } else if (reservedCount > 0) {
+        status = 'partially_reserved';
+      } else {
+        status = 'available';
+      }
     } else if (reservedMinutes >= totalClinicMinutes && reservedMinutes > 0) {
       status = 'fully_reserved';
     } else if (reservedMinutes > 0) {

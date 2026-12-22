@@ -26,6 +26,7 @@ import {
 import * as Dialog from '@radix-ui/react-dialog';
 import { formatTime12h } from '@/lib/formatters/time';
 import { DateInput } from '@/components/ui/date-input';
+import { SequentialTurnCard } from '@/components/appointments/SequentialTurnCard';
 
 interface AppointmentsWidgetProps {
   appointments: Appointment[];
@@ -164,7 +165,8 @@ export function AppointmentsWidget({
       reschedulingApt.practitionerId,
       rescheduleDate,
       timeStr,
-      reschedulingApt.durationMinutes || 30
+      reschedulingApt.durationMinutes || 30,
+      slot.bookingMode ?? 'time_slotted'
     );
     if (res.success && res.leased) {
       setSelectedSlot(slot);
@@ -187,6 +189,7 @@ export function AppointmentsWidget({
       appointmentId: reschedulingApt.id,
       newDate: rescheduleDate,
       newSlotStartTime: timeStr,
+      periodIndex: selectedSlot.periodIndex,
       reason: rescheduleReason.trim() || undefined,
     });
 
@@ -490,7 +493,7 @@ export function AppointmentsWidget({
       <Dialog.Root open={!!reschedulingApt} onOpenChange={(open) => !open && handleCloseReschedule()}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 animate-fade-in" />
-          <Dialog.Content className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl z-50 text-right animate-scale-up" dir="rtl">
+          <Dialog.Content className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100%-1.5rem)] sm:w-full max-w-lg max-h-[90dvh] overflow-y-auto bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl z-50 text-right animate-scale-up" dir="rtl">
             <div className="flex items-center justify-between border-b border-slate-800 pb-4 mb-4">
               <Dialog.Title className="text-base font-bold text-slate-100 flex items-center gap-2">
                 <RotateCcw className="w-4 h-4 text-[#C59B48]" />
@@ -555,27 +558,53 @@ export function AppointmentsWidget({
                       لا توجد أوقات متاحة في هذا اليوم. يرجى اختيار تاريخ آخر.
                     </p>
                   ) : (
-                    <div className="grid grid-cols-4 gap-2 max-h-44 overflow-y-auto p-1">
-                      {availableSlots.map((slot) => {
-                        const isSelected = selectedSlot?.startTime === slot.startTime;
-                        return (
-                          <button
-                            key={slot.startTime}
-                            type="button"
-                            disabled={!slot.isAvailable}
-                            onClick={() => handleSelectSlot(slot)}
-                            className={`py-2 px-1 text-center text-xs rounded-xl font-medium transition-all ${
-                              isSelected
-                                ? 'bg-[#C59B48] text-slate-950 font-bold shadow-md shadow-[#C59B48]/20'
-                                : slot.isAvailable
-                                ? 'bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700'
-                                : 'bg-slate-900/40 text-slate-600 border border-slate-800/40 cursor-not-allowed'
-                            }`}
-                          >
-                            {formatTime12h(slot.startTime, { locale: 'ar' })}
-                          </button>
-                        );
-                      })}
+                    <div className="space-y-3 max-h-56 overflow-y-auto p-1">
+                      {availableSlots.some((s) => s.bookingMode === 'sequential') && (
+                        <div className="grid grid-cols-1 gap-2">
+                          {availableSlots
+                            .filter((s) => s.bookingMode === 'sequential')
+                            .map((slot) => (
+                              <SequentialTurnCard
+                                key={`seq-res-${slot.periodIndex ?? slot.startTime}`}
+                                slot={slot}
+                                isSelected={
+                                  selectedSlot?.bookingMode === 'sequential' &&
+                                  selectedSlot?.periodIndex === slot.periodIndex
+                                }
+                                onSelect={handleSelectSlot}
+                                locale="ar"
+                                variant="dark"
+                                isPublic={true}
+                              />
+                            ))}
+                        </div>
+                      )}
+                      {availableSlots.some((s) => s.bookingMode !== 'sequential') && (
+                        <div className="grid grid-cols-4 gap-2">
+                          {availableSlots
+                            .filter((s) => s.bookingMode !== 'sequential')
+                            .map((slot) => {
+                              const isSelected = selectedSlot?.startTime === slot.startTime;
+                              return (
+                                <button
+                                  key={slot.startTime}
+                                  type="button"
+                                  disabled={!slot.isAvailable}
+                                  onClick={() => handleSelectSlot(slot)}
+                                  className={`py-2 px-1 text-center text-xs rounded-xl font-medium transition-all ${
+                                    isSelected
+                                      ? 'bg-[#C59B48] text-slate-950 font-bold shadow-md shadow-[#C59B48]/20'
+                                      : slot.isAvailable
+                                      ? 'bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700'
+                                      : 'bg-slate-900/40 text-slate-600 border border-slate-800/40 cursor-not-allowed'
+                                  }`}
+                                >
+                                  {formatTime12h(slot.startTime, { locale: 'ar' })}
+                                </button>
+                              );
+                            })}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>

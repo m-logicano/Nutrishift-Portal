@@ -30,6 +30,7 @@ import { type ClinicDefaults, getPrimaryBranch } from '@/modules/admin/clinic-se
 import type { CatalogItem } from '@/modules/catalog/types';
 import type { PatientPackageEntitlement } from '@/modules/catalog/domain/catalog.types';
 import type { BookingServiceLine } from '@/modules/appointments/domain/appointment.types';
+import type { Slot } from '@/modules/appointments/types';
 import { getCatalogItemsAction, getPatientPackageEntitlementsAction } from '@/actions/catalog';
 import { receptionBookAppointmentAction } from '@/actions/admin';
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
@@ -62,6 +63,8 @@ export interface BuildQuickBookingFormSuccessParams {
   res: {
     appointmentId: string;
     queueToken?: number;
+    bookingMode?: BookingSuccessData['bookingMode'];
+    sequentialTurnNumber?: number;
     serviceName?: string;
     durationMinutes?: number;
     scheduledTime?: string;
@@ -101,6 +104,8 @@ export function buildQuickBookingFormSuccessData(
   return {
     appointmentId: res.appointmentId,
     queueToken: res.queueToken,
+    bookingMode: res.bookingMode,
+    sequentialTurnNumber: res.sequentialTurnNumber,
     patientId: selectedPatient.patientId,
     patientName: selectedPatient.patientName,
     patientPhone: selectedPatient.phone,
@@ -156,9 +161,13 @@ export function QuickBookingForm({
   const [addonCategoryFilter, setAddonCategoryFilter] = useState<'all' | 'consultation' | 'follow_up' | 'package_session'>('all');
   const [selectedDate, setSelectedDate] = useState(() => getClinicToday());
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
+  const [selectedSlotMeta, setSelectedSlotMeta] = useState<Slot | null>(null);
   const [isConfirmed, setIsConfirmed] = useState(true);
   const handleSlotSelect = useCallback((slot: string | null) => {
     setSelectedSlot(slot);
+  }, []);
+  const handleSlotMetaSelect = useCallback((slot: Slot | null) => {
+    setSelectedSlotMeta(slot);
   }, []);
   const [notes, setNotes] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'consultation' | 'follow_up' | 'package_session'>('all');
@@ -334,6 +343,7 @@ export function QuickBookingForm({
         packageSubscriptionId: usePackage && activeEntitlement ? activeEntitlement.id : undefined,
         appointmentDate: selectedDate,
         slotStartTime: selectedSlot,
+        periodIndex: selectedSlotMeta?.periodIndex,
         currency: 'EGP',
         notes: notes?.trim() ? notes.trim() : undefined,
         financialSnapshot: financialSnapshot || undefined,
@@ -368,6 +378,7 @@ export function QuickBookingForm({
         // Reset form inputs for next booking
         setSelectedPatient(null);
         setSelectedSlot(null);
+        setSelectedSlotMeta(null);
         setSelectedCatalogItemId(null);
         setSelectedAddonIds([]);
         setNotes('');
@@ -385,6 +396,7 @@ export function QuickBookingForm({
     setError(null);
     setSelectedPatient(null);
     setSelectedSlot(null);
+    setSelectedSlotMeta(null);
     setSelectedCatalogItemId(null);
     setIsConfirmed(true);
     setSelectedAddonIds([]);
@@ -1215,6 +1227,7 @@ export function QuickBookingForm({
                 onDateChange={setSelectedDate}
                 selectedSlot={selectedSlot}
                 onSlotSelect={handleSlotSelect}
+                onSlotMetaSelect={handleSlotMetaSelect}
               />
             </div>
 

@@ -45,6 +45,7 @@ import {
   type FamilyRole,
 } from './patients/FamilyAccountSelector';
 import type { FamilyAccountLookupResult } from '@/lib/erpnext/types';
+import type { Slot } from '@/modules/appointments/types';
 
 interface Props {
   open: boolean;
@@ -275,6 +276,7 @@ export function QuickAppointmentDialog({
   // Date & Slot Selection
   const [selectedDate, setSelectedDate] = useState(() => initialDate || getClinicToday());
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
+  const [selectedSlotMeta, setSelectedSlotMeta] = useState<Slot | null>(null);
   const [isConfirmed, setIsConfirmed] = useState(true);
   const [notes, setNotes] = useState('');
   const [financialSnapshot, setFinancialSnapshot] = useState<AppointmentFinancialSnapshot | null>(null);
@@ -469,6 +471,7 @@ export function QuickAppointmentDialog({
         catalogItemId: selectedCatalogItemId,
         appointmentDate: selectedDate,
         slotStartTime: selectedSlot,
+        periodIndex: selectedSlotMeta?.periodIndex,
         currency: 'EGP',
         notes: notes?.trim() ? notes.trim() : undefined,
         financialSnapshot: financialSnapshot || undefined,
@@ -481,6 +484,8 @@ export function QuickAppointmentDialog({
         const successData: BookingSuccessData = {
           appointmentId: res.appointmentId,
           queueToken: res.queueToken,
+          bookingMode: res.bookingMode,
+          sequentialTurnNumber: res.sequentialTurnNumber,
           patientId: selectedPatient.patientId,
           patientName: selectedPatient.patientName,
           patientPhone: selectedPatient.phone,
@@ -519,6 +524,7 @@ export function QuickAppointmentDialog({
     setError(null);
     setSelectedPatient(null);
     setSelectedSlot(null);
+    setSelectedSlotMeta(null);
     setIsConfirmed(true);
     setFinancialSnapshot(null);
     setNotes('');
@@ -920,6 +926,7 @@ export function QuickAppointmentDialog({
                     onDateChange={setSelectedDate}
                     selectedSlot={selectedSlot}
                     onSlotSelect={setSelectedSlot}
+                    onSlotMetaSelect={setSelectedSlotMeta}
                   />
                 </div>
 

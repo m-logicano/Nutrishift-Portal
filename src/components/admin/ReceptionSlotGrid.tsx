@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useTransition, useCallback } from 'react';
+import React, { useState, useEffect, useTransition, useCallback, useRef } from 'react';
 import { Calendar, Clock, Loader2, RefreshCw, Sparkles } from 'lucide-react';
 import { getAvailableSlotsAction } from '@/actions/appointments';
 import type { Slot } from '@/modules/appointments/types';
@@ -13,6 +13,7 @@ import { formatSlotTime, isArabicLocale } from '@/lib/formatters/time';
 import { APPOINTMENTS_COPY } from '@/copy/appointments';
 import { DateInput } from '@/components/ui/date-input';
 import { SlotConflictPopover } from './SlotConflictPopover';
+import { SequentialTurnCard } from '@/components/appointments/SequentialTurnCard';
 
 export { formatSlotTime };
 
@@ -24,6 +25,7 @@ interface Props {
   onDateChange: (date: string) => void;
   selectedSlot: string | null; // HH:mm
   onSlotSelect: (slot: string | null) => void;
+  onSlotMetaSelect?: (slot: Slot | null) => void;
   isPublic?: boolean;
   fetchSlotsAction?: (
     practitionerId: string,
@@ -52,6 +54,7 @@ export function ReceptionSlotGrid({
   onDateChange,
   selectedSlot,
   onSlotSelect,
+  onSlotMetaSelect,
   isPublic = false,
   fetchSlotsAction,
 }: Props) {
@@ -66,10 +69,23 @@ export function ReceptionSlotGrid({
   const [scheduleSummary, setScheduleSummary] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [selectedPeriodIndex, setSelectedPeriodIndex] = useState<number | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const today = getClinicToday();
   const [reloadToken, setReloadToken] = useState(0);
+
+  const onSlotSelectRef = useRef(onSlotSelect);
+  const onSlotMetaSelectRef = useRef(onSlotMetaSelect);
+  const fetchSlotsActionRef = useRef(fetchSlotsAction);
+  const failedToLoadMsgRef = useRef(t.reception?.failedToLoadSlots);
+
+  useEffect(() => {
+    onSlotSelectRef.current = onSlotSelect;
+    onSlotMetaSelectRef.current = onSlotMetaSelect;
+    fetchSlotsActionRef.current = fetchSlotsAction;
+    failedToLoadMsgRef.current = t.reception?.failedToLoadSlots;
+  });
 
   const loadSlots = useCallback(() => {
     setReloadToken((prev) => prev + 1);
@@ -82,7 +98,8 @@ export function ReceptionSlotGrid({
     startTransition(async () => {
       setLoading(true);
       setError(null);
-      const slotFetcher = fetchSlotsAction || getAvailableSlotsAction;
+      setSelectedPeriodIndex(null);
+      const slotFetcher = fetchSlotsActionRef.current || getAvailableSlotsAction;
       const res = await slotFetcher(practitionerId, selectedDate, effectiveDuration, locale);
       if (!isMounted) return;
       if (res.success) {
@@ -91,7 +108,7 @@ export function ReceptionSlotGrid({
         setIsDayOff(res.isDayOff ?? (res.workingWindows?.length === 0));
         setScheduleSummary(res.scheduleSummary ?? null);
       } else {
-        setError(res.error || (t.reception?.failedToLoadSlots ?? 'تعذر تحميل المواعيد المتاحة لهذا الطبيب.'));
+        setError(res.error || (failedToLoadMsgRef.current ?? 'تعذر تحميل المواعيد المتاحة لهذا الطبيب.'));
         setSlots([]);
         setIsDayOff(false);
         setWorkingWindows([]);
@@ -100,12 +117,13 @@ export function ReceptionSlotGrid({
       setLoading(false);
     });
 
-    onSlotSelect(null);
+    onSlotSelectRef.current(null);
+    onSlotMetaSelectRef.current?.(null);
 
     return () => {
       isMounted = false;
     };
-  }, [practitionerId, selectedDate, effectiveDuration, locale, reloadToken, t.reception?.failedToLoadSlots, onSlotSelect, fetchSlotsAction]);
+  }, [practitionerId, selectedDate, effectiveDuration, locale, reloadToken]);
 
   const isSlotBookable = (s: Slot) => Boolean(s.isAvailable || (s.status === 'partially_reserved' && s.canAccommodate));
 
@@ -114,7 +132,18 @@ export function ReceptionSlotGrid({
     const timeHHmm = slot.startTime.includes('T')
       ? slot.startTime.split('T')[1]?.slice(0, 5) ?? ''
       : slot.startTime.slice(0, 5);
-    onSlotSelect(timeHHmm === selectedSlot ? null : timeHHmm);
+    const sameSelection =
+      timeHHmm === selectedSlot &&
+      (slot.bookingMode !== 'sequential' || slot.periodIndex === selectedPeriodIndex);
+    if (sameSelection) {
+      setSelectedPeriodIndex(null);
+      onSlotMetaSelectRef.current?.(null);
+      onSlotSelectRef.current(null);
+    } else {
+      setSelectedPeriodIndex(slot.periodIndex ?? null);
+      onSlotMetaSelectRef.current?.(slot);
+      onSlotSelectRef.current(timeHHmm);
+    }
   };
 
   const isLoading = loading || isPending;
@@ -207,52 +236,28 @@ export function ReceptionSlotGrid({
           {isDayOff
             ? dict.schedule.offDuty
             : slots.length === 0
-            ? (t.reception?.noSlotsAvailable ?? (isAr ? 'لا توجد أوقات متاحة في هذا اليوم للطبيب المختار' : 'No slots available on this day for the selected practitioner'))
+            ? (scheduleSummary || t.reception?.noSlotsAvailable || (isAr ? 'لا توجد أوقات متاحة في هذا اليوم للطبيب المختار' : 'No slots available on this day for the selected practitioner'))
             : dict.capacity.fullyBookedNotice}
         </div>
       ) : (
-        <div className="space-y-3.5 mt-2">
-          {/* Legacy HMS Color Legend */}
-          <div className="flex items-center gap-3.5 text-xs text-slate-600 pt-1 pb-1 flex-wrap font-medium">
-            <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded bg-emerald-500 inline-block" />
-              {dict.legend.available}
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded bg-[#fdd663] border border-amber-400 inline-block" />
-              {dict.legend.pending}
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded bg-[#f6c2be] border border-rose-400 inline-block" />
-              {dict.legend.reserved}
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span
-                className="w-3.5 h-2.5 rounded inline-block border border-amber-300"
-                style={{ background: 'linear-gradient(to right, #fce8e6 50%, #ecfdf5 50%)' }}
-              />
-              {dict.legend.partiallyReserved}
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded bg-amber-500 inline-block" />
-              {dict.legend.held}
-            </span>
-          </div>
-
+        <div className="space-y-4 mt-2">
           {(() => {
-            const nightSlots = slots.filter((slot) => {
+            const sequentialSlots = slots.filter((slot) => slot.bookingMode === 'sequential');
+            const timedSlots = slots.filter((slot) => slot.bookingMode !== 'sequential');
+
+            const nightSlots = timedSlots.filter((slot) => {
               const timeHHmm = slot.startTime.includes('T')
                 ? slot.startTime.split('T')[1]?.slice(0, 5) ?? ''
                 : slot.startTime.slice(0, 5);
               return timeHHmm < '07:00';
             });
-            const morningSlots = slots.filter((slot) => {
+            const morningSlots = timedSlots.filter((slot) => {
               const timeHHmm = slot.startTime.includes('T')
                 ? slot.startTime.split('T')[1]?.slice(0, 5) ?? ''
                 : slot.startTime.slice(0, 5);
               return timeHHmm >= '07:00' && timeHHmm < '13:00';
             });
-            const eveningSlots = slots.filter((slot) => {
+            const eveningSlots = timedSlots.filter((slot) => {
               const timeHHmm = slot.startTime.includes('T')
                 ? slot.startTime.split('T')[1]?.slice(0, 5) ?? ''
                 : slot.startTime.slice(0, 5);
@@ -370,6 +375,66 @@ export function ReceptionSlotGrid({
 
             return (
               <div className="space-y-4 pt-1.5">
+                {sequentialSlots.length > 0 && (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between text-xs font-bold text-purple-900 border-b border-purple-200/80 pb-1.5">
+                      <span>{dict.sequential.sectionTitle}</span>
+                      <span className="text-[11px] font-mono font-medium text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full border border-purple-200/60">
+                        {dict.timeBands?.availableBadge(sequentialSlots.filter(isSlotBookable).length)}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {sequentialSlots.map((slot) => {
+                        const timeHHmm = slot.startTime.includes('T')
+                          ? slot.startTime.split('T')[1]?.slice(0, 5) ?? ''
+                          : slot.startTime.slice(0, 5);
+                        const isSeqSelected =
+                          timeHHmm === selectedSlot &&
+                          (selectedPeriodIndex === null || slot.periodIndex === selectedPeriodIndex);
+                        return (
+                          <SequentialTurnCard
+                            key={`seq-${slot.periodIndex ?? slot.startTime}`}
+                            slot={slot}
+                            isSelected={isSeqSelected}
+                            onSelect={handleSlotClick}
+                            locale={locale}
+                            variant="light"
+                            isPublic={isPublic}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {timedSlots.length > 0 && (
+                  <div className="flex items-center gap-3.5 text-xs text-slate-600 pt-1 pb-1 flex-wrap font-medium">
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded bg-emerald-500 inline-block" />
+                      {dict.legend.available}
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded bg-[#fdd663] border border-amber-400 inline-block" />
+                      {dict.legend.pending}
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded bg-[#f6c2be] border border-rose-400 inline-block" />
+                      {dict.legend.reserved}
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span
+                        className="w-3.5 h-2.5 rounded inline-block border border-amber-300"
+                        style={{ background: 'linear-gradient(to right, #fce8e6 50%, #ecfdf5 50%)' }}
+                      />
+                      {dict.legend.partiallyReserved}
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded bg-amber-500 inline-block" />
+                      {dict.legend.held}
+                    </span>
+                  </div>
+                )}
+
                 {nightAvailableCount > 0 && (
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-xs font-bold text-slate-700 border-b border-purple-200/80 pb-1.5">

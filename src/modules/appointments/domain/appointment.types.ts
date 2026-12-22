@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BOOKING_CHANNELS, type BookingChannel, type BookingMode } from '@/config/appointments';
 import type { PriceSnapshot } from '@/modules/catalog/types';
 import type { MultiServicePriceSnapshot } from '@/modules/catalog/domain/catalog.types';
 
@@ -248,6 +249,17 @@ export interface AvailableSlot {
   isHeld: boolean;
   holdExpiresAt?: number;
   hasConfirmedConflict?: boolean;
+  periodIndex?: number;
+  periodName?: string;
+  bookingMode?: BookingMode;
+  sequentialTurnNumber?: number;
+  bookedCount?: number;
+  maxCapacity?: number;
+  remainingCapacity?: number;
+  periodFromTime?: string;
+  periodToTime?: string;
+  onlineQuotaRemaining?: number;
+  onlineMaxCapacity?: number;
 }
 
 export type DayCapacityStatus =
@@ -299,6 +311,8 @@ export const BookingRequestSchema = z.object({
   services: z.array(BookingServiceLineSchema).min(1, 'Select at least one service'),
   appointmentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), // 'YYYY-MM-DD'
   slotStartTime: z.string(), // 'HH:mm'
+  periodIndex: z.number().int().nonnegative().optional(),
+  bookingChannel: z.enum(BOOKING_CHANNELS).default('staff'),
   currency: z.enum(['EGP', 'USD']).default('EGP'),
   packageSubscriptionId: z.string().optional(),
   notes: z.string().optional(),
@@ -310,6 +324,11 @@ export interface BookingConfirmation {
   bookingSequenceNumber: number;
   scheduledStartTime: string;
   durationMinutes: number;
+  bookingMode?: BookingMode;
+  sequentialTurnNumber?: number;
+  periodIndex?: number;
+  periodName?: string;
+  bookingChannel?: BookingChannel;
   priceSnapshot?: PriceSnapshot;
   multiServicePriceSnapshot?: MultiServicePriceSnapshot;
   patientId?: string;

@@ -12,11 +12,13 @@
 
 import { z } from 'zod';
 import { erpnext } from '@/lib/erpnext/client';
-import type {
-  HolidayListDoc,
-  LeaveType,
-  LeaveApplication,
-  DayWorkingConfig,
+import {
+  StaffWeeklyScheduleSchema,
+  type HolidayListDoc,
+  type LeaveType,
+  type LeaveApplication,
+  type DayWorkingConfig,
+  type StaffWeeklySchedule,
 } from '../domain/roster.types';
 
 // ========================================================
@@ -412,6 +414,82 @@ export class ErpNextRosterAdapter {
     }
 
     return { scheduleName, timeSlotsCount: timeSlotRows.length, syncWarning };
+  }
+
+  // --------------------------------------------------------
+  // 5. Durable Schedule Policy Note Persistence (Survives Redis Flushes)
+  // --------------------------------------------------------
+
+  private buildScheduleNoteTitle(userId: string): string {
+    return `nutrishift_roster_schedule:${userId.trim()}`;
+  }
+
+  private buildPractitionerNoteTitle(practitionerId: string): string {
+    return `nutrishift_roster_prac:${practitionerId.trim()}`;
+  }
+
+  async saveSchedulePolicyNote(schedule: StaffWeeklySchedule): Promise<void> {
+    const serialized = JSON.stringify(schedule);
+    const titlesToSync = [this.buildScheduleNoteTitle(schedule.userId)];
+    if (schedule.practitionerId) {
+      titlesToSync.push(this.buildPractitionerNoteTitle(schedule.practitionerId));
+    }
+
+    for (const title of titlesToSync) {
+      const filters = JSON.stringify([['title', '=', title]]);
+      const existing = await erpnext.get(
+        `/api/resource/Note?filters=${encodeURIComponent(filters)}&fields=["name","title"]&limit_page_length=1`,
+        z.array(z.object({ name: z.string(), title: z.string().optional() })),
+        { revalidate: 0 }
+      );
+
+      if (existing && existing.length > 0) {
+        await erpnext.put(
+          `/api/resource/Note/${encodeURIComponent(existing[0].name)}`,
+          z.object({ name: z.string() }),
+          { content: serialized }
+        );
+      } else {
+        await erpnext.post(
+          '/api/resource/Note',
+          z.object({ name: z.string() }),
+          { title, content: serialized, public: 0 }
+        );
+      }
+    }
+  }
+
+  async getSchedulePolicyNoteByUserId(userId: string): Promise<StaffWeeklySchedule | null> {
+    return this.fetchSchedulePolicyNoteByTitle(this.buildScheduleNoteTitle(userId));
+  }
+
+  async getSchedulePolicyNoteByPractitionerId(practitionerId: string): Promise<StaffWeeklySchedule | null> {
+    return this.fetchSchedulePolicyNoteByTitle(this.buildPractitionerNoteTitle(practitionerId));
+  }
+
+  private async fetchSchedulePolicyNoteByTitle(title: string): Promise<StaffWeeklySchedule | null> {
+    try {
+      const filters = JSON.stringify([['title', '=', title]]);
+      const notes = await erpnext.get(
+        `/api/resource/Note?filters=${encodeURIComponent(filters)}&fields=["name","title","content"]&limit_page_length=1`,
+        z.array(z.object({ name: z.string(), title: z.string().optional(), content: z.string().nullable().optional() })),
+        { revalidate: 60, tags: ['roster-schedule', 'practitioner-schedules'] }
+      );
+
+      const content = notes?.[0]?.content;
+      if (!content) {
+        return null;
+      }
+      const parsed = StaffWeeklyScheduleSchema.safeParse(JSON.parse(content));
+      if (!parsed.success) {
+        console.warn(`[ErpNextRosterAdapter] Invalid schedule policy Note schema for ${title}`);
+        return null;
+      }
+      return parsed.data;
+    } catch (err) {
+      console.warn(`[ErpNextRosterAdapter] Failed fetching schedule policy Note ${title}:`, err);
+      return null;
+    }
   }
 }
 

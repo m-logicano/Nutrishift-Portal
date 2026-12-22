@@ -12,7 +12,7 @@ export async function saveDoctorBreakAction(input: z.infer<typeof SaveDoctorBrea
   error?: string;
 }> {
   try {
-    await requireStaff('admin', 'dietitian');
+    await requireStaff('admin', 'clinic_manager', 'dietitian');
 
     const validated = SaveDoctorBreakInputSchema.parse(input);
     const result = await rosterAvailabilityService.saveDoctorBreak(
@@ -44,7 +44,7 @@ export async function deleteDoctorBreakAction(params: {
   error?: string;
 }> {
   try {
-    await requireStaff('admin', 'dietitian');
+    await requireStaff('admin', 'clinic_manager', 'dietitian');
 
     if (!params.breakId || !params.practitionerId) {
       throw new Error('Missing breakId or practitionerId');

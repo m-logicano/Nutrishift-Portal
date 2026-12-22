@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BOOKING_MODES } from '@/config/appointments';
 
 export const AppointmentStatusSchema = z.enum([
   'Open',
@@ -57,6 +58,15 @@ export const SlotSchema = z.object({
   hasConfirmedConflict: z.boolean().optional(),
   periodIndex: z.number().int().min(0).optional(),
   periodName: z.string().optional(),
+  bookingMode: z.enum(BOOKING_MODES).optional(),
+  sequentialTurnNumber: z.number().int().positive().optional(),
+  bookedCount: z.number().int().nonnegative().optional(),
+  maxCapacity: z.number().int().positive().optional(),
+  remainingCapacity: z.number().int().nonnegative().optional(),
+  periodFromTime: z.string().optional(),
+  periodToTime: z.string().optional(),
+  onlineQuotaRemaining: z.number().int().nonnegative().optional(),
+  onlineMaxCapacity: z.number().int().positive().optional(),
 });
 export type Slot = z.infer<typeof SlotSchema>;
 
@@ -73,6 +83,8 @@ export const AppointmentSchema = z.object({
   durationMinutes: z.number().int().positive(),
   status: AppointmentStatusSchema,
   queueToken: z.number().int().optional(),
+  bookingMode: z.enum(BOOKING_MODES).optional(),
+  sequentialTurnNumber: z.number().int().positive().optional(),
   googleMeetLink: z.string().optional(),
   notes: z.string().optional(),
   assessmentUrl: z.string().optional(),
@@ -111,6 +123,7 @@ export const BookingInputSchema = z
       .optional(),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), // YYYY-MM-DD
     startTime: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/), // HH:mm or HH:mm:ss
+    periodIndex: z.number().int().nonnegative().optional(),
     currency: z.enum(['EGP', 'USD']).default('EGP'),
     packageSubscriptionId: z.string().optional(),
     notes: z.string().max(500).optional(),

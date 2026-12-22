@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { erpnext } from '@/lib/erpnext/client';
-import { APPOINTMENTS_CONFIG } from '@/config/appointments';
+import { APPOINTMENTS_CONFIG, type BookingChannel, type BookingMode } from '@/config/appointments';
 import { TERMINAL_STATUSES } from '../domain/appointment.types';
 import type { BookedInterval } from '../domain/slot-generator';
 import { assertAppointmentSchemaError } from '@/lib/erpnext/appointment-schema-guard';
@@ -11,7 +11,7 @@ import {
 import { loadCatalogNameMap } from '@/modules/catalog/infrastructure/catalog-name-map';
 
 const APPOINTMENT_DURATION_QUERY_FIELDS =
-  '["name","patient","patient_name","appointment_date","appointment_time","duration","custom_duration_minutes","custom_catalog_item_id","custom_price_snapshot","status","custom_confirmation_status","custom_payment_status","billing_item","appointment_type"]';
+  '["name","patient","patient_name","appointment_date","appointment_time","duration","custom_duration_minutes","custom_catalog_item_id","custom_price_snapshot","status","custom_confirmation_status","custom_payment_status","billing_item","appointment_type","position_in_queue"]';
 
 const BookedAppointmentSchema = z.object({
   name: z.string().optional(),
@@ -28,6 +28,7 @@ const BookedAppointmentSchema = z.object({
   custom_payment_status: z.string().optional().nullable(),
   billing_item: z.string().optional().nullable(),
   appointment_type: z.string().optional().nullable(),
+  position_in_queue: z.number().int().optional().nullable(),
 });
 
 async function fetchAppointmentsWithDurationGuard(endpoint: string) {
@@ -90,6 +91,12 @@ export async function getBookedIntervals(
       isConfirmed: isAppointmentConfirmed(rec),
       startMinutes,
       endMinutes: startMinutes + resolved.durationMinutes,
+      bookingMode: resolved.parsedSnapshot?.booking_mode,
+      periodIndex: resolved.parsedSnapshot?.period_index,
+      sequentialTurnNumber:
+        resolved.parsedSnapshot?.sequential_turn_number ??
+        (rec.position_in_queue && rec.position_in_queue > 0 ? rec.position_in_queue : undefined),
+      bookingChannel: resolved.parsedSnapshot?.booking_channel,
     };
   });
 }
@@ -104,6 +111,10 @@ export interface RangeBookedAppointment {
   status: string;
   serviceName: string;
   isConfirmed?: boolean;
+  bookingMode?: BookingMode;
+  periodIndex?: number;
+  sequentialTurnNumber?: number;
+  bookingChannel?: BookingChannel;
 }
 
 /**
@@ -146,6 +157,12 @@ export async function getRangeBookedAppointments(
       status: rec.status,
       serviceName,
       isConfirmed: isAppointmentConfirmed(rec),
+      bookingMode: resolved.parsedSnapshot?.booking_mode,
+      periodIndex: resolved.parsedSnapshot?.period_index,
+      sequentialTurnNumber:
+        resolved.parsedSnapshot?.sequential_turn_number ??
+        (rec.position_in_queue && rec.position_in_queue > 0 ? rec.position_in_queue : undefined),
+      bookingChannel: resolved.parsedSnapshot?.booking_channel,
     };
   });
 }

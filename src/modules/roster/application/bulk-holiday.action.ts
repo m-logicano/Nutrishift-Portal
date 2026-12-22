@@ -2,7 +2,7 @@
 
 import { revalidateTag } from 'next/cache';
 import { erpNextRoster } from '../infrastructure/erpnext-roster.adapter';
-import { getStaffMembersAction } from '@/modules/auth/application/staff-roles.action';
+import { listLiveStaffMembers } from '@/modules/auth/application/staff-directory.service';
 import { requireStaff } from '@/lib/auth/guards';
 import {
   BulkApplyHolidaysInputSchema,
@@ -15,7 +15,7 @@ export async function bulkApplyHolidaysAction(input: BulkApplyHolidaysInput): Pr
   error?: string;
 }> {
   try {
-    await requireStaff('admin');
+    await requireStaff('admin', 'clinic_manager');
 
     const validated = BulkApplyHolidaysInputSchema.parse(input);
     let targetEmployeeIds: string[] = [];
@@ -24,8 +24,7 @@ export async function bulkApplyHolidaysAction(input: BulkApplyHolidaysInput): Pr
       targetEmployeeIds = validated.employeeIds;
     } else {
       // Resolve staff members by role or all
-      const staffRes = await getStaffMembersAction();
-      const allStaff = staffRes.success && staffRes.data ? staffRes.data : [];
+      const allStaff = await listLiveStaffMembers();
 
       if (validated.targetType === 'all') {
         targetEmployeeIds = allStaff.map((s) => s.userId);

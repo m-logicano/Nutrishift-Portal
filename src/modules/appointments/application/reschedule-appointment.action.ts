@@ -10,8 +10,18 @@ import {
   acquireSlotHold,
   releaseSlotHold,
   nextBookingSequence,
+  acquireSequentialPeriodLock,
+  releaseSequentialPeriodLock,
+  nextSequentialPeriodTurn,
 } from '../infrastructure/queue.cache';
 import { intervalsOverlap } from '../domain/slot-generator';
+import {
+  resolveTargetPeriodForBooking,
+  validateAndPrepareSequentialAllocation,
+} from '../domain/channel-policy-guard';
+import { APPOINTMENTS_CONFIG, BOOKING_CHANNELS, type BookingMode } from '@/config/appointments';
+import { MultiServicePriceSnapshotSchema } from '@/modules/catalog/domain/catalog.types';
+import { getClinicToday, getClinicNowMinutes } from '@/lib/timezone';
 import { canRescheduleAppointment } from '../domain/appointment.types';
 import { getClinicDefaults } from '@/modules/admin/clinic-settings';
 import { getNotificationQueue, getAppointmentQueue } from '@/lib/queue/client';
@@ -39,6 +49,8 @@ const RescheduleInputSchema = z.object({
   appointmentId: z.string().min(1),
   newDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   newSlotStartTime: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/),
+  periodIndex: z.number().int().nonnegative().optional(),
+  bookingChannel: z.enum(BOOKING_CHANNELS).default('staff'),
   reason: z.string().max(500).optional(),
   patientId: z.string().optional(),
   actorEmail: z.string().optional(),
@@ -75,6 +87,8 @@ export async function rescheduleAppointment(
   newSlotStartTime: string;
   durationMinutes: number;
   serviceName: string;
+  bookingMode?: BookingMode;
+  sequentialTurnNumber?: number;
 }> {
   const input = RescheduleInputSchema.parse(rawInput);
   const newSlotStartTime = input.newSlotStartTime.slice(0, 5); // ensure HH:mm
@@ -150,36 +164,118 @@ export async function rescheduleAppointment(
     resolvedDuration.parsedSnapshot?.lines[0]?.service_id ||
     undefined;
 
-  // 5. Acquire Duration-Aware Slot Hold on new date & time
-  const acquired = await acquireSlotHold(
-    practitionerId,
-    input.newDate,
-    newSlotStartTime,
-    QUEUE_CONFIG.redisTtl.slotHoldSeconds,
-    patientEmail,
-    durationMinutes
-  );
-  if (!acquired) {
-    throw new SlotUnavailableError(newSlotStartTime);
+  // 5. Enforce channel visibility & resolve target period (time_slotted vs sequential)
+  const isToday = input.newDate === getClinicToday();
+  const nowMinutes = isToday ? getClinicNowMinutes() : undefined;
+  const leadTimeMinutes =
+    defaults?.bookingPolicies?.leadTimeMinutesByChannel?.[input.bookingChannel] ??
+    APPOINTMENTS_CONFIG.leadTimeMinutesByChannel[input.bookingChannel];
+
+  const resolvedPeriod = resolveTargetPeriodForBooking({
+    workingWindows,
+    bookingChannel: input.bookingChannel,
+    slotStartTime: newSlotStartTime,
+    durationMinutes,
+    periodIndex: input.periodIndex,
+    isToday,
+    nowMinutes,
+    leadTimeMinutes,
+  });
+  const isSequential = resolvedPeriod.bookingMode === 'sequential';
+
+  // 5.5 Acquire lock on new date & time/period
+  if (isSequential) {
+    const acquiredPeriodLock = await acquireSequentialPeriodLock(
+      practitionerId,
+      input.newDate,
+      resolvedPeriod.periodIndex
+    );
+    if (!acquiredPeriodLock) {
+      throw new SlotUnavailableError(newSlotStartTime);
+    }
+  } else {
+    const acquired = await acquireSlotHold(
+      practitionerId,
+      input.newDate,
+      newSlotStartTime,
+      QUEUE_CONFIG.redisTtl.slotHoldSeconds,
+      patientEmail,
+      durationMinutes
+    );
+    if (!acquired) {
+      throw new SlotUnavailableError(newSlotStartTime);
+    }
   }
 
-  try {
-    // 6. Server-side overlap check on new date
-    const booked = await getBookedIntervals(practitionerId, input.newDate);
-    const [slotH, slotM] = newSlotStartTime.split(':').map(Number);
-    const candidateStart = (slotH || 0) * 60 + (slotM || 0);
-    const candidateEnd = candidateStart + durationMinutes;
+  let effectiveSlotStartTime = newSlotStartTime;
+  let sequentialTurnNumber: number | undefined;
 
-    const hasConflict = booked.some((b) =>
-      intervalsOverlap(candidateStart, candidateEnd, b)
-    );
-    if (hasConflict) {
-      throw new SlotUnavailableError(newSlotStartTime);
+  try {
+    // 6. Server-side overlap / sequential capacity check on new date
+    const booked = await getBookedIntervals(practitionerId, input.newDate);
+    if (isSequential) {
+      const { rosterCacheRepo } = await import('@/modules/roster/infrastructure/roster-cache.repo');
+      const rawBreaks = await rosterCacheRepo.getDoctorBreaks(practitionerId).catch(() => []);
+      const dayOfWeekIndex = new Date(`${input.newDate}T00:00:00Z`).getUTCDay();
+      const applicableBreaks = rawBreaks.filter(
+        (b) => (b.date && b.date === input.newDate) || b.everyDay || Boolean(b.weeklyDays?.includes(dayOfWeekIndex))
+      );
+
+      const allocation = validateAndPrepareSequentialAllocation({
+        window: resolvedPeriod.effectiveWindow,
+        periodIndex: resolvedPeriod.periodIndex,
+        booked,
+        bookingChannel: input.bookingChannel,
+        durationMinutes,
+        isToday,
+        nowMinutes,
+        leadTimeMinutes,
+        breaks: applicableBreaks,
+      });
+      effectiveSlotStartTime = allocation.estimatedSlotStartTime;
+      sequentialTurnNumber = await nextSequentialPeriodTurn(
+        practitionerId,
+        input.newDate,
+        resolvedPeriod.periodIndex,
+        allocation.maxExistingTurn
+      );
+    } else {
+      const [slotH, slotM] = newSlotStartTime.split(':').map(Number);
+      const candidateStart = (slotH || 0) * 60 + (slotM || 0);
+      const candidateEnd = candidateStart + durationMinutes;
+
+      const hasConflict = booked.some((b) => {
+        if (
+          b.bookingMode === 'sequential' &&
+          b.periodIndex !== undefined &&
+          b.periodIndex !== resolvedPeriod.periodIndex
+        ) {
+          return false;
+        }
+        return intervalsOverlap(candidateStart, candidateEnd, b);
+      });
+      if (hasConflict) {
+        throw new SlotUnavailableError(newSlotStartTime);
+      }
     }
 
     // 7. Create new appointment linked to previous one (verify BEFORE side effects & source cancel)
-    const appointmentTime = `${newSlotStartTime}:00`;
+    const appointmentTime = `${effectiveSlotStartTime}:00`;
     const expectSnapshot = Boolean(oldAppointment.custom_price_snapshot?.trim());
+    let nextSnapshotJson = oldAppointment.custom_price_snapshot || undefined;
+    if (isSequential && resolvedDuration.parsedSnapshot) {
+      const updatedSnapshot = MultiServicePriceSnapshotSchema.parse({
+        ...resolvedDuration.parsedSnapshot,
+        appointment_date: input.newDate,
+        slot_start_time: effectiveSlotStartTime,
+        booking_mode: resolvedPeriod.bookingMode,
+        period_index: resolvedPeriod.periodIndex,
+        period_name: resolvedPeriod.effectiveWindow.periodName,
+        sequential_turn_number: sequentialTurnNumber,
+        booking_channel: input.bookingChannel,
+      });
+      nextSnapshotJson = JSON.stringify(updatedSnapshot);
+    }
 
     let createdNew;
     try {
@@ -198,10 +294,11 @@ export async function rescheduleAppointment(
           duration: durationMinutes,
           custom_duration_minutes: durationMinutes,
           status: 'Open',
+          position_in_queue: sequentialTurnNumber,
           appointment_type: resolvedAppointmentType.appointmentTypeName,
           custom_catalog_item_id: primaryCatalogItemId,
           billing_item: oldAppointment.billing_item || primaryCatalogItemId,
-          custom_price_snapshot: oldAppointment.custom_price_snapshot || undefined,
+          custom_price_snapshot: nextSnapshotJson,
           service_unit: oldAppointment.service_unit || resolveServiceUnit(practitioner) || undefined,
           notes: input.reason
             ? `إعادة جدولة: ${input.reason}`
@@ -236,8 +333,16 @@ export async function rescheduleAppointment(
       }
     );
 
-    // 11. Release Hold on new slot
-    await releaseSlotHold(practitionerId, input.newDate, newSlotStartTime, patientEmail);
+    // 11. Release lock/hold on new slot
+    if (isSequential) {
+      await releaseSequentialPeriodLock(
+        practitionerId,
+        input.newDate,
+        resolvedPeriod.periodIndex
+      );
+    } else {
+      await releaseSlotHold(practitionerId, input.newDate, newSlotStartTime, patientEmail);
+    }
 
     // 12. Recalculate queues (for both old and new dates)
     try {
@@ -270,9 +375,9 @@ export async function rescheduleAppointment(
           patientName: oldAppointment.patient_name || 'عزيزي العميل',
           serviceName,
           date: input.newDate,
-          startTime: formatTime12h(newSlotStartTime, { locale: 'ar' }),
+          startTime: formatTime12h(effectiveSlotStartTime, { locale: 'ar' }),
           durationMinutes: durationMinutes.toString(),
-          bookingSequenceNumber: bookingSequenceNumber.toString(),
+          bookingSequenceNumber: (sequentialTurnNumber ?? bookingSequenceNumber).toString(),
           price: '—',
           assessmentUrl: '',
         },
@@ -295,9 +400,11 @@ export async function rescheduleAppointment(
         oldDate: oldAppointment.appointment_date,
         oldTime: oldAppointment.appointment_time,
         newDate: input.newDate,
-        newTime: newSlotStartTime,
+        newTime: effectiveSlotStartTime,
         durationMinutes,
         serviceName,
+        bookingMode: resolvedPeriod.bookingMode,
+        sequentialTurnNumber,
         reason: input.reason,
       },
     });
@@ -309,15 +416,25 @@ export async function rescheduleAppointment(
     return {
       success: true,
       newAppointmentId: createdNew.name,
-      bookingSequenceNumber,
+      bookingSequenceNumber: sequentialTurnNumber ?? bookingSequenceNumber,
       newDate: input.newDate,
-      newSlotStartTime,
+      newSlotStartTime: effectiveSlotStartTime,
       durationMinutes,
       serviceName,
+      bookingMode: resolvedPeriod.bookingMode,
+      sequentialTurnNumber,
     };
   } catch (err) {
-    // Always release slot hold on error
-    await releaseSlotHold(practitionerId, input.newDate, newSlotStartTime, patientEmail);
+    // Always release lock/hold on error
+    if (isSequential) {
+      await releaseSequentialPeriodLock(
+        practitionerId,
+        input.newDate,
+        resolvedPeriod.periodIndex
+      );
+    } else {
+      await releaseSlotHold(practitionerId, input.newDate, newSlotStartTime, patientEmail);
+    }
     throw err;
   }
 }

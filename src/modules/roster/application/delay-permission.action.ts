@@ -21,7 +21,7 @@ export async function requestDelayPermissionAction(input: {
   error?: string;
 }> {
   try {
-    await requireStaff('admin', 'dietitian', 'receptionist');
+    await requireStaff('admin', 'clinic_manager', 'dietitian', 'nurse', 'receptionist');
 
     const validated = RequestDelayPermissionInputSchema.parse(input);
     const permissionId = `perm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -76,7 +76,7 @@ export async function reviewDelayPermissionAction(params: {
   error?: string;
 }> {
   try {
-    await requireStaff('admin');
+    await requireStaff('admin', 'clinic_manager');
 
     const existing = await rosterCacheRepo.getDelayPermission(params.staffId, params.date);
     if (!existing) {

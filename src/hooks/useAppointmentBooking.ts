@@ -16,6 +16,7 @@ import type { BookingSuccessData } from '@/components/admin/BookingSuccessView';
 import type { AppointmentFinancialSnapshot } from '@/modules/billing/types';
 import type { SelectedPatient } from '@/components/admin/PatientSearchCombobox';
 import type { BookingServiceLine } from '@/modules/appointments/domain/appointment.types';
+import type { Slot } from '@/modules/appointments/types';
 
 export interface UseAppointmentBookingOptions {
   defaults: ClinicDefaults;
@@ -66,6 +67,7 @@ export function useAppointmentBooking({
   // Date & Slot Selection
   const [selectedDate, setSelectedDate] = useState(() => initialDate || getClinicToday());
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
+  const [selectedSlotMeta, setSelectedSlotMeta] = useState<Slot | null>(null);
 
   // Modality (In-Clinic vs Telehealth)
   const [modality, setModality] = useState<'In-Clinic' | 'Telehealth'>('In-Clinic');
@@ -186,6 +188,7 @@ export function useAppointmentBooking({
             packageSubscriptionId: params.packageSubscriptionId,
             appointmentDate: selectedDate,
             slotStartTime: selectedSlot,
+            periodIndex: selectedSlotMeta?.periodIndex,
             currency: 'EGP',
             notes: notes?.trim() ? notes.trim() : undefined,
             financialSnapshot: financialSnapshot || undefined,
@@ -199,6 +202,8 @@ export function useAppointmentBooking({
             const successData: BookingSuccessData = {
               appointmentId: res.appointmentId,
               queueToken: res.queueToken,
+              bookingMode: res.bookingMode,
+              sequentialTurnNumber: res.sequentialTurnNumber,
               patientId: targetPatient.patientId,
               patientName: targetPatient.patientName,
               patientPhone: targetPatient.phone,
@@ -254,6 +259,7 @@ export function useAppointmentBooking({
     setError(null);
     setSelectedPatient(null);
     setSelectedSlot(null);
+    setSelectedSlotMeta(null);
     setSelectedCatalogItemId(null);
     setIsConfirmed(true);
     setFinancialSnapshot(null);
@@ -292,6 +298,8 @@ export function useAppointmentBooking({
     setSelectedDate,
     selectedSlot,
     setSelectedSlot,
+    selectedSlotMeta,
+    setSelectedSlotMeta,
 
     // Modality
     modality,

@@ -2,6 +2,7 @@ import { Metadata } from 'next';
 import { auth } from '@/auth';
 import { getClinicDefaults } from '@/modules/admin/clinic-settings';
 import { getPatientProfile } from '@/lib/erpnext/services';
+import { getPortalProfileSnapshot } from '@/modules/patients/application/portal-profile.service';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
 import { PortalBookingView } from '@/views/portal/PortalBookingView';
@@ -32,7 +33,25 @@ export default async function PublicBookingPage({ searchParams }: BookPageProps)
   const isCustomer = Boolean(session?.user && (!patientId || rawUser?.kind === 'customer'));
 
   let patientProfile = null;
-  if (patientId) {
+  if (session?.user?.email) {
+    try {
+      const snapshot = await getPortalProfileSnapshot({
+        email: session.user.email,
+        name: session.user.name,
+        customerId: customerId || null,
+        patientId: patientId || null,
+      });
+      patientProfile = {
+        patientId: snapshot.patientId || patientId,
+        patientName: snapshot.fullName || session.user.name || '',
+        phone: snapshot.mobile || '',
+        email: snapshot.email || session.user.email || '',
+        sex: (snapshot.sex === 'Male' ? 'Male' : 'Female') as 'Female' | 'Male',
+      };
+    } catch (err) {
+      console.warn('[PublicBookingPage] Could not pre-fetch portal profile snapshot:', err);
+    }
+  } else if (patientId) {
     try {
       const profile = await getPatientProfile(patientId);
       if (profile) {
@@ -56,7 +75,7 @@ export default async function PublicBookingPage({ searchParams }: BookPageProps)
         activeTab="book"
         clinicWhatsapp={defaults.clinicProfile?.whatsapp}
       />
-      <main className="gh-main grow py-6 sm:py-10">
+      <main className="gh-main grow pt-6 pb-24 sm:pt-10 lg:pb-10">
         <div className="gh-portal-container">
           <PortalBookingView
             defaults={defaults}

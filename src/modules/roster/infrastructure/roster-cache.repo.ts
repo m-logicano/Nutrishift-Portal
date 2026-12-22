@@ -9,7 +9,13 @@
  */
 
 import { redis } from '@/lib/redis/client';
-import type { DoctorBreak, DelayPermission, StaffWeeklySchedule } from '../domain/roster.types';
+import {
+  StaffWeeklyScheduleSchema,
+  type DoctorBreak,
+  type DelayPermission,
+  type StaffWeeklySchedule,
+} from '../domain/roster.types';
+import { erpNextRoster } from './erpnext-roster.adapter';
 import {
   normalizePractitionerSlug,
   resolveStaffFromPractitioner,
@@ -67,15 +73,31 @@ export class RosterCacheRepo {
   // Weekly Working Schedule Persistence
   // ----------------------------------------------------
 
+  private parseSchedulePayload(raw: string): StaffWeeklySchedule | null {
+    const parsed = StaffWeeklyScheduleSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : null;
+  }
+
   async getStaffSchedule(userId: string): Promise<StaffWeeklySchedule | null> {
     try {
       const raw = await redis.get(`${SCHEDULE_KEY_PREFIX}${userId}`);
-      if (!raw) return null;
-      return JSON.parse(raw) as StaffWeeklySchedule;
+      if (raw) {
+        const parsed = this.parseSchedulePayload(raw);
+        if (parsed) return parsed;
+      }
     } catch (err) {
       console.warn(`[RosterCacheRepo] Error reading schedule for ${userId}:`, err);
-      return null;
     }
+
+    // Durable fallback to ERPNext Note if Redis missed or was flushed
+    const fromErp = await erpNextRoster.getSchedulePolicyNoteByUserId(userId);
+    if (fromErp) {
+      await this.saveStaffSchedule(fromErp).catch((cacheErr) => {
+        console.warn(`[RosterCacheRepo] Failed warming Redis schedule cache for ${userId}:`, cacheErr);
+      });
+      return fromErp;
+    }
+    return null;
   }
 
   async getStaffScheduleByPractitioner(practitionerId: string): Promise<StaffWeeklySchedule | null> {
@@ -84,21 +106,44 @@ export class RosterCacheRepo {
       if (slug) {
         const raw = await redis.get(`${PRACTITIONER_SCHEDULE_PREFIX}${slug}`);
         if (raw) {
-          return JSON.parse(raw) as StaffWeeklySchedule;
+          const parsed = this.parseSchedulePayload(raw);
+          if (parsed) return parsed;
         }
       }
 
-      // Fallback: check if mapped to a known staff user account
+      // Fallback: check static map first, then resolve live via ERPNext Healthcare Practitioners
       const staffEmail = resolveStaffFromPractitioner(practitionerId);
       if (staffEmail) {
-        return await this.getStaffSchedule(staffEmail);
+        const byEmail = await this.getStaffSchedule(staffEmail);
+        if (byEmail) return byEmail;
       }
 
-      return null;
+      const { erpnextUserAdminGateway } = await import(
+        '@/modules/auth/infrastructure/erpnext-user-admin.gateway'
+      );
+      const livePractitioners = await erpnextUserAdminGateway.listHealthcarePractitioners();
+      const liveStaff = livePractitioners
+        .filter((p): p is typeof p & { userId: string } => Boolean(p.userId))
+        .map((p) => ({ userId: p.userId, practitionerId: p.name }));
+      const resolvedEmail = resolveStaffFromPractitioner(practitionerId, liveStaff);
+      if (resolvedEmail) {
+        const byResolved = await this.getStaffSchedule(resolvedEmail);
+        if (byResolved) return byResolved;
+      }
     } catch (err) {
       console.warn(`[RosterCacheRepo] Error reading schedule for practitioner ${practitionerId}:`, err);
-      return null;
     }
+
+    // Durable fallback by practitionerId Note if Redis and static/live email keys missed
+    const fromErpPrac = await erpNextRoster.getSchedulePolicyNoteByPractitionerId(practitionerId);
+    if (fromErpPrac) {
+      await this.saveStaffSchedule(fromErpPrac).catch((cacheErr) => {
+        console.warn(`[RosterCacheRepo] Failed warming Redis practitioner schedule cache:`, cacheErr);
+      });
+      return fromErpPrac;
+    }
+
+    return null;
   }
 
   async getAllStaffSchedules(userIds: string[]): Promise<Record<string, StaffWeeklySchedule>> {
@@ -112,7 +157,10 @@ export class RosterCacheRepo {
         const userId = userIds[idx];
         if (raw && userId) {
           try {
-            map[userId] = JSON.parse(raw) as StaffWeeklySchedule;
+            const parsed = this.parseSchedulePayload(raw);
+            if (parsed) {
+              map[userId] = parsed;
+            }
           } catch {
             // Ignore malformed individual JSON
           }

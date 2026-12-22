@@ -1,6 +1,7 @@
 'use server';
 
 import { requireAuth } from '@/lib/auth/guards';
+import { isStaffRoleId } from '@/config/permissions';
 import { getAvailableSlots } from '@/modules/appointments/application/get-available-slots.action';
 import { acquireSlotHold, releaseSlotHold } from '@/modules/appointments/infrastructure/queue.cache';
 import { bookAppointment } from '@/modules/appointments/application/book-appointment.action';
@@ -13,7 +14,7 @@ import { BookingInputSchema, type Slot, type Appointment } from '@/modules/appoi
 import type { WorkingWindow } from '@/modules/appointments/infrastructure/schedule.repo';
 import { getCatalogItems } from '@/modules/catalog/service';
 import type { CatalogItem } from '@/modules/catalog/types';
-import type { BookingChannel } from '@/config/appointments';
+import type { BookingChannel, BookingMode } from '@/config/appointments';
 
 export async function getAvailableSlotsAction(
   practitionerId: string,
@@ -63,6 +64,15 @@ export async function getAvailableSlotsAction(
       hasConfirmedConflict: s.hasConfirmedConflict,
       periodIndex: s.periodIndex,
       periodName: s.periodName,
+      bookingMode: s.bookingMode,
+      sequentialTurnNumber: s.sequentialTurnNumber,
+      bookedCount: s.bookedCount,
+      maxCapacity: s.maxCapacity,
+      remainingCapacity: s.remainingCapacity,
+      periodFromTime: s.periodFromTime,
+      periodToTime: s.periodToTime,
+      onlineQuotaRemaining: s.onlineQuotaRemaining,
+      onlineMaxCapacity: s.onlineMaxCapacity,
     }));
 
     return {
@@ -88,10 +98,14 @@ export async function acquireSlotLeaseAction(
   practitionerId: string,
   date: string,
   startTime: string,
-  durationMinutes: number = 30
+  durationMinutes: number = 30,
+  bookingMode: BookingMode = 'time_slotted'
 ): Promise<{ success: boolean; leased: boolean }> {
   try {
     const session = await requireAuth();
+    if (bookingMode === 'sequential') {
+      return { success: true, leased: true };
+    }
     const timeHHmm = startTime.slice(0, 5);
     const leased = await acquireSlotHold(
       practitionerId,
@@ -129,6 +143,8 @@ export async function bookAppointmentAction(data: unknown): Promise<
       success: true;
       appointmentId: string;
       queueToken: number;
+      bookingMode?: BookingMode;
+      sequentialTurnNumber?: number;
       durationMinutes: number;
       serviceName: string;
       assessmentUrl?: string;
@@ -139,6 +155,8 @@ export async function bookAppointmentAction(data: unknown): Promise<
 > {
   try {
     const session = await requireAuth();
+    const bookingChannel: BookingChannel =
+      session.kind === 'staff' ? 'staff' : 'patient_portal';
 
     const parsed = BookingInputSchema.safeParse(data);
     if (!parsed.success) {
@@ -155,6 +173,8 @@ export async function bookAppointmentAction(data: unknown): Promise<
         catalogItemId: parsed.data.itemId,
         appointmentDate: parsed.data.date,
         slotStartTime: parsed.data.startTime,
+        periodIndex: parsed.data.periodIndex,
+        bookingChannel,
         currency: parsed.data.currency,
         packageSubscriptionId: parsed.data.packageSubscriptionId,
         notes: parsed.data.notes,
@@ -179,6 +199,8 @@ export async function bookAppointmentAction(data: unknown): Promise<
       durationMinutes: confirmation.durationMinutes,
       status: 'Scheduled',
       queueToken: confirmation.bookingSequenceNumber,
+      bookingMode: confirmation.bookingMode,
+      sequentialTurnNumber: confirmation.sequentialTurnNumber,
       notes: confirmation.notes,
       assessmentUrl: confirmation.assessmentUrl,
       assessmentDispatchStatus: confirmation.assessmentDispatchStatus,
@@ -188,6 +210,8 @@ export async function bookAppointmentAction(data: unknown): Promise<
       success: true,
       appointmentId: confirmation.appointmentId,
       queueToken: confirmation.bookingSequenceNumber,
+      bookingMode: confirmation.bookingMode,
+      sequentialTurnNumber: confirmation.sequentialTurnNumber,
       durationMinutes: confirmation.durationMinutes,
       serviceName: appointment.serviceName,
       assessmentUrl: confirmation.assessmentUrl,
@@ -245,6 +269,7 @@ export async function rescheduleAppointmentAction(data: {
   appointmentId: string;
   newDate: string;
   newSlotStartTime: string;
+  periodIndex?: number;
   reason?: string;
 }): Promise<
   | {
@@ -255,14 +280,19 @@ export async function rescheduleAppointmentAction(data: {
       newSlotStartTime: string;
       durationMinutes: number;
       serviceName: string;
+      bookingMode?: BookingMode;
+      sequentialTurnNumber?: number;
     }
   | { success: false; error: string }
 > {
   try {
     const session = await requireAuth();
+    const bookingChannel: BookingChannel =
+      session.kind === 'staff' || isStaffRoleId(session.role) ? 'staff' : 'patient_portal';
     const result = await rescheduleAppointment(
       {
         ...data,
+        bookingChannel,
         patientId: session.patientId,
         actorEmail: session.email,
         actorRole: session.role || 'patient',
@@ -277,6 +307,8 @@ export async function rescheduleAppointmentAction(data: {
       newSlotStartTime: result.newSlotStartTime,
       durationMinutes: result.durationMinutes,
       serviceName: result.serviceName,
+      bookingMode: result.bookingMode,
+      sequentialTurnNumber: result.sequentialTurnNumber,
     };
   } catch (err) {
     console.error('[Action rescheduleAppointmentAction] Error:', err);
@@ -296,7 +328,7 @@ export async function triggerEndOfDayNoShowsAction(
   try {
     const session = await requireAuth();
     const isStaff =
-      session.kind === 'staff' || ['admin', 'receptionist', 'dietitian'].includes(session.role);
+      session.kind === 'staff' || isStaffRoleId(session.role);
     if (!isStaff) {
       return { success: false, error: 'غير مصرح: هذا الإجراء مخصص لموظفي العيادة فقط' };
     }

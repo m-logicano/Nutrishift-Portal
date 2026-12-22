@@ -172,6 +172,8 @@ export const QUEUE_CONFIG = {
   keyPrefixes: {
     slotHold: 'slot-hold',
     bookingSeq: 'booking-seq',
+    seqPeriodLock: 'seq-period-lock',
+    seqPeriodTurn: 'seq-period-turn',
     queueState: 'queue-state',
     doctorDelay: 'doctor-delay',
     doctorPacing: 'doctor-pacing',

@@ -19,6 +19,11 @@ import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { ROSTER_COPY_AR } from '@/copy/roster.ar';
 import {
+  APPOINTMENTS_CONFIG,
+  type BookingMode,
+  type PeriodOnlineAccess,
+} from '@/config/appointments';
+import {
   getStaffScheduleAction,
   saveStaffScheduleAction,
 } from '@/modules/roster/application/staff-schedule.action';
@@ -51,7 +56,14 @@ function generateId(): string {
 
 function normalizeDayPeriods(day: DayWorkingConfig): DayWorkingConfig {
   if (day.periods && day.periods.length > 0) {
-    return day;
+    return {
+      ...day,
+      periods: day.periods.map((p) => ({
+        ...p,
+        bookingMode: p.bookingMode ?? 'time_slotted',
+        onlineAccess: p.onlineAccess ?? 'all_hours',
+      })),
+    };
   }
   if (!day.isWorkingDay) {
     return { ...day, periods: [] };
@@ -66,129 +78,46 @@ function normalizeDayPeriods(day: DayWorkingConfig): DayWorkingConfig {
         toTime: day.toTime || '17:00',
         slotDurationMinutes: day.slotDurationMinutes || 30,
         breaks: [],
+        bookingMode: 'time_slotted',
+        onlineAccess: 'all_hours',
       },
     ],
   };
 }
 
+function buildDefaultDay(dayOfWeek: string, dayNumber: number, id: string, isWorkingDay: boolean): DayWorkingConfig {
+  return {
+    dayOfWeek,
+    dayNumber,
+    isWorkingDay,
+    fromTime: isWorkingDay ? '09:00' : '00:00',
+    toTime: isWorkingDay ? '17:00' : '00:00',
+    slotDurationMinutes: 30,
+    periods: isWorkingDay
+      ? [
+          {
+            id,
+            periodName: 'فترة رئيسية',
+            fromTime: '09:00',
+            toTime: '17:00',
+            slotDurationMinutes: 30,
+            breaks: [],
+            bookingMode: 'time_slotted',
+            onlineAccess: 'all_hours',
+          },
+        ]
+      : [],
+  };
+}
+
 const DEFAULT_DAYS_TEMPLATE: DayWorkingConfig[] = [
-  {
-    dayOfWeek: 'Saturday',
-    dayNumber: 6,
-    isWorkingDay: true,
-    fromTime: '09:00',
-    toTime: '17:00',
-    slotDurationMinutes: 30,
-    periods: [
-      {
-        id: 'p-sat-1',
-        periodName: 'فترة رئيسية',
-        fromTime: '09:00',
-        toTime: '17:00',
-        slotDurationMinutes: 30,
-        breaks: [],
-      },
-    ],
-  },
-  {
-    dayOfWeek: 'Sunday',
-    dayNumber: 0,
-    isWorkingDay: true,
-    fromTime: '09:00',
-    toTime: '17:00',
-    slotDurationMinutes: 30,
-    periods: [
-      {
-        id: 'p-sun-1',
-        periodName: 'فترة رئيسية',
-        fromTime: '09:00',
-        toTime: '17:00',
-        slotDurationMinutes: 30,
-        breaks: [],
-      },
-    ],
-  },
-  {
-    dayOfWeek: 'Monday',
-    dayNumber: 1,
-    isWorkingDay: true,
-    fromTime: '09:00',
-    toTime: '17:00',
-    slotDurationMinutes: 30,
-    periods: [
-      {
-        id: 'p-mon-1',
-        periodName: 'فترة رئيسية',
-        fromTime: '09:00',
-        toTime: '17:00',
-        slotDurationMinutes: 30,
-        breaks: [],
-      },
-    ],
-  },
-  {
-    dayOfWeek: 'Tuesday',
-    dayNumber: 2,
-    isWorkingDay: true,
-    fromTime: '09:00',
-    toTime: '17:00',
-    slotDurationMinutes: 30,
-    periods: [
-      {
-        id: 'p-tue-1',
-        periodName: 'فترة رئيسية',
-        fromTime: '09:00',
-        toTime: '17:00',
-        slotDurationMinutes: 30,
-        breaks: [],
-      },
-    ],
-  },
-  {
-    dayOfWeek: 'Wednesday',
-    dayNumber: 3,
-    isWorkingDay: true,
-    fromTime: '09:00',
-    toTime: '17:00',
-    slotDurationMinutes: 30,
-    periods: [
-      {
-        id: 'p-wed-1',
-        periodName: 'فترة رئيسية',
-        fromTime: '09:00',
-        toTime: '17:00',
-        slotDurationMinutes: 30,
-        breaks: [],
-      },
-    ],
-  },
-  {
-    dayOfWeek: 'Thursday',
-    dayNumber: 4,
-    isWorkingDay: true,
-    fromTime: '09:00',
-    toTime: '17:00',
-    slotDurationMinutes: 30,
-    periods: [
-      {
-        id: 'p-thu-1',
-        periodName: 'فترة رئيسية',
-        fromTime: '09:00',
-        toTime: '17:00',
-        slotDurationMinutes: 30,
-        breaks: [],
-      },
-    ],
-  },
-  {
-    dayOfWeek: 'Friday',
-    dayNumber: 5,
-    isWorkingDay: false,
-    fromTime: '00:00',
-    toTime: '00:00',
-    slotDurationMinutes: 30,
-    periods: [],
-  },
+  buildDefaultDay('Saturday', 6, 'p-sat-1', true),
+  buildDefaultDay('Sunday', 0, 'p-sun-1', true),
+  buildDefaultDay('Monday', 1, 'p-mon-1', true),
+  buildDefaultDay('Tuesday', 2, 'p-tue-1', true),
+  buildDefaultDay('Wednesday', 3, 'p-wed-1', true),
+  buildDefaultDay('Thursday', 4, 'p-thu-1', true),
+  buildDefaultDay('Friday', 5, 'p-fri-1', false),
 ];
 
 export function DefineScheduleModal({
@@ -257,6 +186,8 @@ export function DefineScheduleModal({
                   toTime: '17:00',
                   slotDurationMinutes: 30,
                   breaks: [],
+                  bookingMode: 'time_slotted',
+                  onlineAccess: 'all_hours',
                 },
               ]
             : [],
@@ -279,6 +210,8 @@ export function DefineScheduleModal({
           toTime: '21:00',
           slotDurationMinutes: target.slotDurationMinutes || 30,
           breaks: [],
+          bookingMode: 'time_slotted',
+          onlineAccess: 'all_hours',
         };
         copy[dayIndex] = {
           ...target,
@@ -318,6 +251,26 @@ export function DefineScheduleModal({
           ...target,
           periods: (target.periods || []).map((p) =>
             p.id === periodId ? { ...p, [field]: value } : p
+          ),
+        };
+      }
+      return copy;
+    });
+  };
+
+  const handlePeriodPolicyUpdate = (
+    dayIndex: number,
+    periodId: string,
+    patch: Partial<WorkingPeriod>
+  ) => {
+    setDays((prev) => {
+      const copy = [...prev];
+      const target = copy[dayIndex];
+      if (target) {
+        copy[dayIndex] = {
+          ...target,
+          periods: (target.periods || []).map((p) =>
+            p.id === periodId ? { ...p, ...patch } : p
           ),
         };
       }
@@ -452,11 +405,25 @@ export function DefineScheduleModal({
       const normalizedPeriods = periods.map((p) => {
         // Normalize 00:00 end time to 23:59 if it starts earlier in the day
         const toTime = p.toTime === '00:00' && p.fromTime > '00:00' ? '23:59' : p.toTime;
+        const bookingMode = p.bookingMode ?? 'time_slotted';
+        const onlineAccess = p.onlineAccess ?? 'all_hours';
         return {
           ...p,
           toTime,
           slotDurationMinutes: p.slotDurationMinutes || 30,
           breaks: p.breaks || [],
+          bookingMode,
+          maxSequentialCapacity:
+            bookingMode === 'sequential'
+              ? p.maxSequentialCapacity ?? APPOINTMENTS_CONFIG.sequential.defaultMaxCapacity
+              : undefined,
+          onlineAccess,
+          onlineFromTime: onlineAccess === 'custom_window' ? p.onlineFromTime : undefined,
+          onlineToTime: onlineAccess === 'custom_window' ? p.onlineToTime : undefined,
+          onlineMaxCapacity:
+            bookingMode === 'sequential' && onlineAccess !== 'staff_only'
+              ? p.onlineMaxCapacity
+              : undefined,
         };
       });
       const sortedPeriods = [...normalizedPeriods].sort((a, b) => a.fromTime.localeCompare(b.fromTime));
@@ -751,6 +718,157 @@ export function DefineScheduleModal({
                                   )}
                                 </div>
                               </div>
+
+                                {/* Booking Mode & Online/Portal Visibility Controls */}
+                                <div className="pt-2 border-t border-slate-200/70 flex flex-wrap items-center gap-2 text-[11px]">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="text-slate-500 font-medium">
+                                      {ROSTER_COPY_AR.schedule.bookingMode.modeLabel}:
+                                    </span>
+                                    <select
+                                      value={period.bookingMode ?? 'time_slotted'}
+                                      onChange={(e) => {
+                                        const nextMode = e.target.value as BookingMode;
+                                        handlePeriodPolicyUpdate(idx, period.id, {
+                                          bookingMode: nextMode,
+                                          maxSequentialCapacity:
+                                            nextMode === 'sequential'
+                                              ? period.maxSequentialCapacity ??
+                                                APPOINTMENTS_CONFIG.sequential.defaultMaxCapacity
+                                              : undefined,
+                                          onlineMaxCapacity:
+                                            nextMode === 'sequential' ? period.onlineMaxCapacity : undefined,
+                                        });
+                                      }}
+                                      className="h-7 px-2 rounded-lg border border-slate-200 bg-white text-slate-800 text-[11px] font-semibold focus:outline-none focus:ring-1 focus:ring-purple-500"
+                                    >
+                                      <option value="time_slotted">
+                                        {ROSTER_COPY_AR.schedule.bookingMode.timeSlotted}
+                                      </option>
+                                      <option value="sequential">
+                                        {ROSTER_COPY_AR.schedule.bookingMode.sequential}
+                                      </option>
+                                    </select>
+                                  </div>
+
+                                  {(period.bookingMode ?? 'time_slotted') === 'sequential' && (
+                                    <div className="flex items-center gap-1">
+                                      <span className="text-purple-800 font-semibold">
+                                        {ROSTER_COPY_AR.schedule.bookingMode.maxCapacityLabel}:
+                                      </span>
+                                      <input
+                                        type="number"
+                                        min={APPOINTMENTS_CONFIG.sequential.minCapacity}
+                                        max={APPOINTMENTS_CONFIG.sequential.maxCapacity}
+                                        value={period.maxSequentialCapacity ?? ''}
+                                        onChange={(e) =>
+                                          handlePeriodPolicyUpdate(idx, period.id, {
+                                            maxSequentialCapacity: e.target.value
+                                              ? Number(e.target.value)
+                                              : undefined,
+                                          })
+                                        }
+                                        className="h-7 w-16 px-2 rounded-lg border border-purple-200 bg-white text-xs font-mono text-center focus:outline-none focus:ring-1 focus:ring-purple-500"
+                                      />
+                                    </div>
+                                  )}
+
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="text-slate-500 font-medium">
+                                      {ROSTER_COPY_AR.schedule.bookingMode.onlineAccessLabel}:
+                                    </span>
+                                    <select
+                                      value={period.onlineAccess ?? 'all_hours'}
+                                      onChange={(e) => {
+                                        const nextAccess = e.target.value as PeriodOnlineAccess;
+                                        handlePeriodPolicyUpdate(idx, period.id, {
+                                          onlineAccess: nextAccess,
+                                          onlineFromTime:
+                                            nextAccess === 'custom_window'
+                                              ? period.onlineFromTime || period.fromTime
+                                              : undefined,
+                                          onlineToTime:
+                                            nextAccess === 'custom_window'
+                                              ? period.onlineToTime || period.toTime
+                                              : undefined,
+                                          onlineMaxCapacity:
+                                            nextAccess === 'staff_only'
+                                              ? undefined
+                                              : period.onlineMaxCapacity,
+                                        });
+                                      }}
+                                      className="h-7 px-2 rounded-lg border border-slate-200 bg-white text-slate-800 text-[11px] font-semibold focus:outline-none focus:ring-1 focus:ring-purple-500"
+                                    >
+                                      <option value="all_hours">
+                                        {ROSTER_COPY_AR.schedule.bookingMode.allHours}
+                                      </option>
+                                      <option value="staff_only">
+                                        {ROSTER_COPY_AR.schedule.bookingMode.staffOnly}
+                                      </option>
+                                      <option value="custom_window">
+                                        {ROSTER_COPY_AR.schedule.bookingMode.customWindow}
+                                      </option>
+                                    </select>
+                                  </div>
+
+                                  {(period.onlineAccess ?? 'all_hours') === 'custom_window' && (
+                                    <div className="flex flex-wrap items-center gap-1.5 bg-emerald-50/70 px-2 py-1 rounded-lg border border-emerald-200/80">
+                                      <span className="text-emerald-800 font-semibold">
+                                        {ROSTER_COPY_AR.schedule.bookingMode.onlineFrom}
+                                      </span>
+                                      <input
+                                        type="time"
+                                        value={period.onlineFromTime || period.fromTime}
+                                        onChange={(e) =>
+                                          handlePeriodPolicyUpdate(idx, period.id, {
+                                            onlineFromTime: e.target.value,
+                                          })
+                                        }
+                                        className="h-6 px-1.5 rounded border border-emerald-200 bg-white text-[11px] font-mono"
+                                      />
+                                      <span className="text-emerald-800 font-semibold">
+                                        {ROSTER_COPY_AR.schedule.bookingMode.onlineTo}
+                                      </span>
+                                      <input
+                                        type="time"
+                                        value={period.onlineToTime || period.toTime}
+                                        onChange={(e) =>
+                                          handlePeriodPolicyUpdate(idx, period.id, {
+                                            onlineToTime: e.target.value,
+                                          })
+                                        }
+                                        className="h-6 px-1.5 rounded border border-emerald-200 bg-white text-[11px] font-mono"
+                                      />
+                                    </div>
+                                  )}
+
+                                  {(period.bookingMode ?? 'time_slotted') === 'sequential' &&
+                                    (period.onlineAccess ?? 'all_hours') !== 'staff_only' && (
+                                      <div className="flex items-center gap-1">
+                                        <span className="text-teal-800 font-medium">
+                                          {ROSTER_COPY_AR.schedule.bookingMode.onlineMaxCapacity}
+                                        </span>
+                                        <input
+                                          type="number"
+                                          min={APPOINTMENTS_CONFIG.sequential.minCapacity}
+                                          max={
+                                            period.maxSequentialCapacity ??
+                                            APPOINTMENTS_CONFIG.sequential.maxCapacity
+                                          }
+                                          placeholder="-"
+                                          value={period.onlineMaxCapacity ?? ''}
+                                          onChange={(e) =>
+                                            handlePeriodPolicyUpdate(idx, period.id, {
+                                              onlineMaxCapacity: e.target.value
+                                                ? Number(e.target.value)
+                                                : undefined,
+                                            })
+                                          }
+                                          className="h-7 w-16 px-2 rounded-lg border border-teal-200 bg-white text-xs font-mono text-center focus:outline-none focus:ring-1 focus:ring-teal-500"
+                                        />
+                                      </div>
+                                    )}
+                                </div>
 
                               {/* Inline period error alert */}
                               {periodError && (

@@ -3,6 +3,8 @@
 import { acquireSlotHold, releaseSlotHold } from '@/modules/appointments/infrastructure/queue.cache';
 import { getAvailableSlots } from '@/modules/appointments/application/get-available-slots.action';
 import { bookAppointment } from '@/modules/appointments/application/book-appointment.action';
+import { auth } from '@/auth';
+import type { BookingChannel, BookingMode } from '@/config/appointments';
 import { getCatalogItems } from '@/modules/catalog/service';
 import { resolvePatientIdentity } from '@/modules/patients/application/resolve-patient-identity';
 import { syncMemberWithERPNext, getPatientProfile } from '@/lib/erpnext/services';
@@ -142,12 +144,14 @@ export async function getPublicAvailableSlotsAction(
   | { success: false; error: string }
 > {
   try {
+    const session = await auth().catch(() => null);
+    const bookingChannel: BookingChannel = session?.user ? 'patient_portal' : 'public';
     const result = await getAvailableSlots({
       practitionerId,
       date,
       durationMinutes,
       locale,
-      bookingChannel: 'public',
+      bookingChannel,
     });
 
     const slots: Slot[] = result.slots.map((s) => ({
@@ -164,6 +168,17 @@ export async function getPublicAvailableSlotsAction(
       isHeld: s.isHeld,
       holdExpiresAt: s.holdExpiresAt,
       hasConfirmedConflict: s.hasConfirmedConflict,
+      periodIndex: s.periodIndex,
+      periodName: s.periodName,
+      bookingMode: s.bookingMode,
+      sequentialTurnNumber: s.sequentialTurnNumber,
+      bookedCount: s.bookedCount,
+      maxCapacity: s.maxCapacity,
+      remainingCapacity: s.remainingCapacity,
+      periodFromTime: s.periodFromTime,
+      periodToTime: s.periodToTime,
+      onlineQuotaRemaining: s.onlineQuotaRemaining,
+      onlineMaxCapacity: s.onlineMaxCapacity,
     }));
 
     return {
@@ -192,9 +207,13 @@ export async function acquirePublicSlotLeaseAction(
   date: string,
   startTime: string,
   phone: string,
-  durationMinutes: number = 30
+  durationMinutes: number = 30,
+  bookingMode: BookingMode = 'time_slotted'
 ): Promise<{ success: boolean; leased: boolean }> {
   try {
+    if (bookingMode === 'sequential') {
+      return { success: true, leased: true };
+    }
     const normalizedPhone = normalizeEgyptianPhone(phone);
     const leased = await acquireSlotHold(
       practitionerId,
@@ -306,6 +325,8 @@ export async function publicBookAppointmentAction(
     }
 
     // 3. Book appointment in ERPNext with Unconfirmed confirmation status
+    const session = await auth().catch(() => null);
+    const bookingChannel: BookingChannel = session?.user ? 'patient_portal' : 'public';
     const cleanNotes = validated.notes && validated.notes.trim() ? validated.notes.trim() : undefined;
 
     const confirmation = await bookAppointment(
@@ -314,6 +335,8 @@ export async function publicBookAppointmentAction(
         catalogItemId: validated.catalogItemId,
         appointmentDate: validated.appointmentDate,
         slotStartTime: validated.slotStartTime,
+        periodIndex: validated.periodIndex,
+        bookingChannel,
         currency: 'EGP',
         patientId,
         custom_confirmation_status: 'Unconfirmed',
@@ -329,13 +352,15 @@ export async function publicBookAppointmentAction(
       serviceName = service?.item_name || 'استشارة طبية';
     }
     const durationMinutes = confirmation.durationMinutes;
-
-    const formattedTime = formatTime12h(validated.slotStartTime, { locale: 'ar' });
+    const confirmedStartTime = confirmation.scheduledStartTime || validated.slotStartTime;
+    const formattedTime = formatTime12h(confirmedStartTime, { locale: 'ar' });
 
     return {
       success: true,
       appointmentId: confirmation.appointmentId,
       queueToken: confirmation.bookingSequenceNumber,
+      bookingMode: confirmation.bookingMode,
+      sequentialTurnNumber: confirmation.sequentialTurnNumber,
       patientId,
       patientName,
       patientPhone: normalizedPhone,
@@ -345,7 +370,7 @@ export async function publicBookAppointmentAction(
       serviceName,
       durationMinutes,
       appointmentDate: validated.appointmentDate,
-      slotStartTime: validated.slotStartTime,
+      slotStartTime: confirmedStartTime,
       formattedTime12h: formattedTime,
       confirmationStatus: 'Unconfirmed',
       notes: cleanNotes,

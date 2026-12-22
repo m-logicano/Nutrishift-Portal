@@ -4,6 +4,7 @@
  */
 
 import { z } from 'zod';
+import { BOOKING_MODES, PERIOD_ONLINE_ACCESS_MODES } from '@/config/appointments';
 
 // ==========================================
 // 1. Unified Staff & Roster Profile
@@ -11,6 +12,7 @@ import { z } from 'zod';
 
 export const RosterStaffRoleSchema = z.enum([
   'admin',
+  'clinic_manager',
   'dietitian',
   'receptionist',
   'nurse',
@@ -247,6 +249,12 @@ export const WorkingPeriodSchema = z.object({
   toTime: z.string().regex(/^\d{2}:\d{2}$/, 'Must be format HH:mm'),
   slotDurationMinutes: z.number().int().optional().default(30),
   breaks: z.array(InPeriodBreakSchema).optional().default([]),
+  bookingMode: z.enum(BOOKING_MODES).optional(),
+  maxSequentialCapacity: z.number().int().min(1).max(200).optional(),
+  onlineAccess: z.enum(PERIOD_ONLINE_ACCESS_MODES).optional(),
+  onlineFromTime: z.string().regex(/^\d{2}:\d{2}$/, 'Must be format HH:mm').optional(),
+  onlineToTime: z.string().regex(/^\d{2}:\d{2}$/, 'Must be format HH:mm').optional(),
+  onlineMaxCapacity: z.number().int().min(1).max(200).optional(),
 });
 
 export type WorkingPeriod = z.infer<typeof WorkingPeriodSchema>;

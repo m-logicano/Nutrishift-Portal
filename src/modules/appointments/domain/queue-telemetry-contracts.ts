@@ -4,6 +4,7 @@
  */
 
 import { z } from 'zod';
+import { BOOKING_MODES, PERIOD_ONLINE_ACCESS_MODES } from '@/config/appointments';
 
 // ============================================================================
 // 1. Doctor Operational Telemetry & Cockpit Contracts
@@ -150,6 +151,15 @@ export const WorkingWindowSchema = z.object({
   toTime: z.string().regex(/^\d{2}:\d{2}$/),
   periodIndex: z.number().int().nonnegative().optional(),
   periodName: z.string().optional(),
+  bookingMode: z.enum(BOOKING_MODES).optional(),
+  maxSequentialCapacity: z.number().int().positive().optional(),
+  onlineAccess: z.enum(PERIOD_ONLINE_ACCESS_MODES).optional(),
+  onlineFromTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+  onlineToTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+  onlineMaxCapacity: z.number().int().positive().optional(),
+  /** Preserved parent shift bounds when clipped to an online sub-window */
+  parentFromTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+  parentToTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
 });
 export type WorkingWindow = z.infer<typeof WorkingWindowSchema>;
 

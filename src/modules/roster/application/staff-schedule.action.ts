@@ -12,7 +12,8 @@ import { rosterCacheRepo } from '../infrastructure/roster-cache.repo';
 import { erpNextRoster } from '../infrastructure/erpnext-roster.adapter';
 import { validateDayPeriods } from '../domain/schedule-validator';
 import { resolvePractitionerFromStaff } from '../domain/practitioner-staff-mapper';
-import { getStaffMembersAction } from '@/modules/auth/application/staff-roles.action';
+import { listLiveStaffMembers } from '@/modules/auth/application/staff-directory.service';
+import { erpnextUserAdminGateway } from '@/modules/auth/infrastructure/erpnext-user-admin.gateway';
 
 const DEFAULT_DAYS_ORDER = [
   { dayOfWeek: 'Saturday', dayNumber: 6, defaultWorking: true },
@@ -58,6 +59,8 @@ export async function getStaffScheduleAction(params: {
               toTime: '17:00',
               slotDurationMinutes: 30,
               breaks: [],
+              bookingMode: 'time_slotted',
+              onlineAccess: 'all_hours',
             },
           ]
         : [],
@@ -88,8 +91,8 @@ export async function getAllStaffSchedulesAction(
   try {
     let ids = userIds;
     if (!ids || ids.length === 0) {
-      const staffRes = await getStaffMembersAction();
-      ids = (staffRes.data || []).map((s) => s.userId);
+      const staffList = await listLiveStaffMembers();
+      ids = staffList.map((s) => s.userId);
     }
     const schedulesMap = await rosterCacheRepo.getAllStaffSchedules(ids);
     return { success: true, schedulesMap };
@@ -107,7 +110,7 @@ export async function saveStaffScheduleAction(
   error?: string;
 }> {
   try {
-    await requireStaff('admin', 'dietitian', 'receptionist');
+    await requireStaff('admin', 'clinic_manager', 'dietitian', 'nurse', 'receptionist');
 
     const input = SaveStaffScheduleInputSchema.parse(rawInput);
 
@@ -127,9 +130,19 @@ export async function saveStaffScheduleAction(
       }
     }
 
-    // Canonical practitioner resolution: if not explicitly passed, check practitioner mapper
-    const resolvedPractitionerId =
+    // Canonical practitioner resolution: input -> static map -> live ERPNext Healthcare Practitioners
+    let resolvedPractitionerId =
       input.practitionerId || resolvePractitionerFromStaff(input.userId);
+    if (!resolvedPractitionerId) {
+      const practitioners = await erpnextUserAdminGateway.listHealthcarePractitioners();
+      const targetLower = input.userId.trim().toLowerCase();
+      const livePrac = practitioners.find(
+        (p) => (p.userId || '').trim().toLowerCase() === targetLower
+      );
+      if (livePrac) {
+        resolvedPractitionerId = livePrac.name;
+      }
+    }
 
     const fullSchedule: StaffWeeklySchedule = {
       userId: input.userId,
@@ -145,6 +158,14 @@ export async function saveStaffScheduleAction(
 
     let syncWarning: string | undefined;
 
+    // Persist durable period policies (bookingMode, onlineAccess, capacities) to ERPNext Note
+    try {
+      await erpNextRoster.saveSchedulePolicyNote(fullSchedule);
+    } catch (noteErr) {
+      syncWarning = noteErr instanceof Error ? noteErr.message : String(noteErr);
+      console.warn('[saveStaffScheduleAction] Schedule policy Note sync warning:', noteErr);
+    }
+
     // If practitioner, sync time_slots child table to ERPNext Practitioner Schedule
     if (fullSchedule.practitionerId) {
       const syncResult = await erpNextRoster.syncPractitionerSchedule(
@@ -152,7 +173,7 @@ export async function saveStaffScheduleAction(
         fullSchedule.days
       );
       if (syncResult.syncWarning) {
-        syncWarning = syncResult.syncWarning;
+        syncWarning = syncWarning ? `${syncWarning} | ${syncResult.syncWarning}` : syncResult.syncWarning;
       }
       revalidateTag(`practitioner-${fullSchedule.practitionerId}`, { expire: 0 });
     }

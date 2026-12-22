@@ -1,4 +1,5 @@
 import { CatalogError } from '@/lib/errors';
+import type { BookingChannel, BookingMode } from '@/config/appointments';
 import type {
   AppointmentServiceLine,
   CatalogService,
@@ -57,6 +58,11 @@ export function generateMultiServicePriceSnapshot(params: {
   hasOverrides?: boolean;
   packageSubscriptionId?: string;
   fxRateEgpToUsd?: number;
+  bookingMode?: BookingMode;
+  periodIndex?: number;
+  periodName?: string;
+  sequentialTurnNumber?: number;
+  bookingChannel?: BookingChannel;
 }): MultiServicePriceSnapshot {
   const currency = params.currency || 'EGP';
   const fxRate = params.fxRateEgpToUsd && params.fxRateEgpToUsd > 0 ? params.fxRateEgpToUsd : 50;
@@ -86,6 +92,11 @@ export function generateMultiServicePriceSnapshot(params: {
     total_amount_usd: totalAmountUsd,
     has_practitioner_overrides: Boolean(params.hasOverrides),
     package_subscription_id: params.packageSubscriptionId,
+    booking_mode: params.bookingMode,
+    period_index: params.periodIndex,
+    period_name: params.periodName,
+    sequential_turn_number: params.sequentialTurnNumber,
+    booking_channel: params.bookingChannel,
     snapshot_at: new Date().toISOString(),
   });
 }

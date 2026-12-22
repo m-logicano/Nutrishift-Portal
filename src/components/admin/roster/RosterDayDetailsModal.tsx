@@ -109,6 +109,8 @@ export function RosterDayDetailsModal({
             toTime: dayConfig?.toTime || '17:00',
             slotDurationMinutes: dayConfig?.slotDurationMinutes || 30,
             breaks: [],
+            bookingMode: 'time_slotted',
+            onlineAccess: 'all_hours',
           },
         ];
       }

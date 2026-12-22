@@ -31,7 +31,7 @@ import { formatStaffDisplayName } from '@/modules/roster/domain/schedule-formatt
 import { formatTimeRange12h } from '@/lib/formatters/time';
 import { resolvePractitionerFromStaff } from '@/modules/roster/domain/practitioner-staff-mapper';
 import { getAllStaffSchedulesAction } from '@/modules/roster/application/staff-schedule.action';
-import type { StaffUserItem } from '@/modules/auth/application/staff-roles.action';
+import type { StaffUserItem } from '@/modules/auth/domain/staff-directory.types';
 import type {
   HolidayListDoc,
   LeaveApplication,
@@ -129,8 +129,8 @@ export function RosterCalendarView({
       email: s.email,
       fullName: s.fullName,
       role: (s.roleId as RosterStaff['role']) || 'staff',
-      practitionerId: s.practitionerId || resolvePractitionerFromStaff(s.userId) || null,
-      active: true,
+      practitionerId: s.practitionerId || resolvePractitionerFromStaff(s.userId, staffList) || null,
+      active: s.active,
     }));
   }, [staffList]);
 
@@ -1143,7 +1143,7 @@ export function RosterCalendarView({
           role={scheduleModalTarget.roleId}
           practitionerId={
             scheduleModalTarget.practitionerId ||
-            resolvePractitionerFromStaff(scheduleModalTarget.userId) ||
+            resolvePractitionerFromStaff(scheduleModalTarget.userId, staffList) ||
             null
           }
           open={Boolean(scheduleModalTarget)}
@@ -1164,7 +1164,7 @@ export function RosterCalendarView({
           role={viewScheduleTarget.roleId}
           practitionerId={
             viewScheduleTarget.practitionerId ||
-            resolvePractitionerFromStaff(viewScheduleTarget.userId) ||
+            resolvePractitionerFromStaff(viewScheduleTarget.userId, staffList) ||
             null
           }
           open={Boolean(viewScheduleTarget)}

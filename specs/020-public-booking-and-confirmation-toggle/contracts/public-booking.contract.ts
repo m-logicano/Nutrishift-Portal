@@ -6,6 +6,7 @@
 import type { CatalogItem } from '@/modules/catalog/types';
 import type { Slot } from '@/modules/appointments/types';
 import type { WorkingWindow } from '@/modules/appointments/infrastructure/schedule.repo';
+import type { BookingMode } from '@/config/appointments';
 
 export interface PublicBookingInput {
   patientName: string;
@@ -16,6 +17,7 @@ export interface PublicBookingInput {
   catalogItemId: string;
   appointmentDate: string;
   slotStartTime: string;
+  periodIndex?: number;
   notes?: string;
 }
 
@@ -23,6 +25,8 @@ export interface PublicBookingSuccess {
   success: true;
   appointmentId: string;
   queueToken: number;
+  bookingMode?: BookingMode;
+  sequentialTurnNumber?: number;
   patientId: string;
   patientName: string;
   patientPhone: string;
@@ -84,7 +88,8 @@ export interface PublicBookingContract {
     date: string,
     startTime: string,
     phone: string,
-    durationMinutes?: number
+    durationMinutes?: number,
+    bookingMode?: BookingMode
   ): Promise<{
     success: boolean;
     leased: boolean;

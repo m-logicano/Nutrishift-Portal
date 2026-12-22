@@ -1,7 +1,7 @@
 import React from 'react';
 import { auth } from '@/auth';
 import { requirePermission } from '@/modules/auth/application/permission-engine';
-import { getStaffMembersAction } from '@/modules/auth/application/staff-roles.action';
+import { listLiveStaffMembers } from '@/modules/auth/application/staff-directory.service';
 import { getHolidayListsAction } from '@/modules/roster/application/holiday.action';
 import { listLeaveApplicationsAction, getLeaveTypesAction } from '@/modules/roster/application/leave.action';
 import { getAllStaffSchedulesAction } from '@/modules/roster/application/staff-schedule.action';
@@ -26,15 +26,22 @@ export default async function StaffRosterPage() {
   const currentUserName = session?.user?.name || 'مدير النظام';
 
   // Fetch initial data
-  const [staffRes, holidayRes, leaveAppsRes, leaveTypesRes, schedulesRes] = await Promise.all([
-    getStaffMembersAction(),
+  const [staffResult, holidayRes, leaveAppsRes, leaveTypesRes, schedulesRes] = await Promise.all([
+    listLiveStaffMembers().then(
+      (staffList) => ({ staffList, error: null as string | null }),
+      (err: unknown) => ({
+        staffList: [] as Awaited<ReturnType<typeof listLiveStaffMembers>>,
+        error: err instanceof Error ? err.message : 'تعذر تحميل قائمة الطاقم من ERPNext',
+      })
+    ),
     getHolidayListsAction(),
     listLeaveApplicationsAction(),
     getLeaveTypesAction(),
     getAllStaffSchedulesAction(),
   ]);
 
-  const staff = staffRes.success && staffRes.data ? staffRes.data : [];
+  const staff = staffResult.staffList;
+  const staffLoadError = staffResult.error;
   const holidayLists = holidayRes.success && holidayRes.lists ? holidayRes.lists : [];
   const leaveApps = leaveAppsRes.success && leaveAppsRes.applications ? leaveAppsRes.applications : [];
   const leaveTypes = leaveTypesRes.success && leaveTypesRes.types ? leaveTypesRes.types : [];
@@ -57,6 +64,15 @@ export default async function StaffRosterPage() {
           Roster & Attendance Center
         </Badge>
       </div>
+
+      {staffLoadError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-bold text-red-700"
+        >
+          {staffLoadError}
+        </div>
+      )}
 
       {/* Tabs */}
       <Tabs defaultValue="calendar" className="space-y-4" dir="rtl">

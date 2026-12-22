@@ -32,6 +32,7 @@ export const PublicBookingInputSchema = z.object({
   catalogItemId: z.string().min(1, 'يرجى اختيار نوع الاستشارة'),
   appointmentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'تاريخ غير صحيح'),
   slotStartTime: z.string().regex(/^\d{2}:\d{2}$/, 'وقت غير صحيح'),
+  periodIndex: z.number().int().nonnegative().optional(),
   notes: z.string().max(500, 'الملاحظات يجب ألا تتجاوز 500 حرف').optional(),
 });
 
