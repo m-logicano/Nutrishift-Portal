@@ -149,4 +149,86 @@ describe('PatientDocumentUploadDialog & Batch Upload Schema', () => {
     expect(enHtml).toContain('Upload &amp; Categorize Patient Documents');
     expect(enHtml).toContain('Nada Patient');
   });
+
+  it('rejects PDF items when category is Follow-up Personal Photos and accepts image files', () => {
+    const schema = buildPatientDocumentBatchUploadSchema('en');
+
+    expect(() =>
+      schema.parse({
+        defaultCategory: 'Follow-up Personal Photos',
+        status: 'approved',
+        items: [
+          {
+            id: 'item-pdf',
+            fileName: 'lab.pdf',
+            fileSizeBytes: 1024,
+            displayTitle: 'Lab Report',
+            extension: '.pdf',
+            category: 'Follow-up Personal Photos',
+          },
+        ],
+      })
+    ).toThrow();
+
+    const validPhoto = schema.parse({
+      defaultCategory: 'Follow-up Personal Photos',
+      status: 'approved',
+      items: [
+        {
+          id: 'item-img',
+          fileName: 'progress.webp',
+          fileSizeBytes: 2048,
+          displayTitle: 'Week 4 Progress',
+          extension: '.webp',
+          category: 'Follow-up Personal Photos',
+        },
+      ],
+    });
+    expect(validPhoto.items[0]?.category).toBe('Follow-up Personal Photos');
+  });
+
+  it('pre-selects initialCategory and restricts dropzone accept to images when Follow-up Personal Photos is passed', () => {
+    const html = renderToStaticMarkup(
+      <PatientDocumentUploadDialog
+        patientId="PAT-2026-000009"
+        isOpen={true}
+        onClose={vi.fn()}
+        locale="ar"
+        initialCategory="Follow-up Personal Photos"
+      />
+    );
+
+    expect(html).toContain('صور شخصية للمتابعة');
+    expect(html).toContain('accept=".jpg,.jpeg,.png,.webp"');
+    expect(html).toContain('JPEG/PNG/WebP فقط');
+  });
+
+  it('infers image extension from MIME type for extensionless uploads instead of defaulting to .pdf', () => {
+    expect(splitFileTitleAndExtension('camera-capture', 'image/jpeg' as never)).toEqual({
+      displayTitle: 'camera-capture',
+      extension: '.jpg',
+    });
+  });
+
+  it('renders categoryError alert in QueuedUploadRow when present', async () => {
+    const { QueuedUploadRow } = await import('../documents/QueuedUploadRow');
+    const html = renderToStaticMarkup(
+      <QueuedUploadRow
+        index={0}
+        fileSizeLabel="500 KB"
+        extension=".pdf"
+        displayTitle="Report"
+        category="Follow-up Personal Photos"
+        categoryError="Follow-up Personal Photos only accepts image files"
+        disabled={false}
+        locale="en"
+        onTitleChange={vi.fn()}
+        onCategoryChange={vi.fn()}
+        onRemove={vi.fn()}
+      />
+    );
+
+    expect(html).toContain('role="alert"');
+    expect(html).toContain('Follow-up Personal Photos only accepts image files');
+  });
 });

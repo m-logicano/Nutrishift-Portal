@@ -141,4 +141,143 @@ describe('uploadDocumentService', () => {
     expect(mockErpProvider.delete).toHaveBeenCalledWith('FILE-ORPHAN-1');
     expect(logAudit).not.toHaveBeenCalled();
   });
+
+  it('passes an AbortSignal timeout to ERPNext metadata PUT and surfaces 504 on timeout', async () => {
+    const mockErpProvider = {
+      upload: vi.fn().mockResolvedValue({
+        fileId: 'FILE-TIMEOUT-1',
+        fileName: 'plan.pdf',
+        fileUrl: '/private/files/plan.pdf',
+        fileSize: VALID_PDF_BUFFER.length,
+        mimeType: 'application/pdf',
+        isPrivate: true,
+        provider: 'erpnext' as const,
+        storageKey: 'FILE-TIMEOUT-1',
+        createdAt: '2026-11-26T00:00:00Z',
+      }),
+      getStream: vi.fn(),
+      delete: vi.fn().mockResolvedValue(true),
+    };
+
+    const timeoutErr = new DOMException('Timed out', 'TimeoutError');
+    vi.mocked(erpnext.put).mockRejectedValueOnce(timeoutErr);
+
+    await expect(
+      uploadDocumentService({
+        fileBuffer: VALID_PDF_BUFFER,
+        fileName: 'plan.pdf',
+        patientId: 'PAT-001',
+        category: 'Diet Plan',
+        status: 'approved',
+        actor: { email: 'dietitian@nutrishift.com', role: 'dietitian' },
+        storageProvider: mockErpProvider,
+      })
+    ).rejects.toMatchObject({
+      name: 'StorageUpstreamError',
+      upstreamStatus: 504,
+    });
+
+    expect(erpnext.put).toHaveBeenCalledWith(
+      '/api/resource/File/FILE-TIMEOUT-1',
+      expect.anything(),
+      expect.objectContaining({
+        file_category: 'Diet Plan',
+        custom_document_status: 'approved',
+      }),
+      expect.objectContaining({
+        signal: expect.any(AbortSignal),
+      })
+    );
+    expect(mockErpProvider.delete).toHaveBeenCalledWith('FILE-TIMEOUT-1');
+  });
+
+  it('rejects PDF uploads when category is Follow-up Personal Photos (image-only)', async () => {
+    await expect(
+      uploadDocumentService({
+        fileBuffer: VALID_PDF_BUFFER,
+        fileName: 'follow-up.pdf',
+        patientId: 'PAT-001',
+        category: 'Follow-up Personal Photos' as never,
+        actor: { email: 'patient@nutrishift.com', role: 'patient' },
+        storageProvider: new LocalStorageProvider(),
+      })
+    ).rejects.toMatchObject({
+      name: 'UploadValidationError',
+      code: 'IMAGE_ONLY_CATEGORY',
+      statusCode: 400,
+    });
+  });
+
+  it('accepts image uploads when category is Follow-up Personal Photos', async () => {
+    const validPng = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.from('png-body'),
+    ]);
+
+    const doc = await uploadDocumentService({
+      fileBuffer: validPng,
+      fileName: 'progress-front.png',
+      patientId: 'PAT-001',
+      category: 'Follow-up Personal Photos' as never,
+      status: 'pending_review',
+      actor: { email: 'patient@nutrishift.com', role: 'patient' },
+      storageProvider: new LocalStorageProvider(),
+    });
+
+    expect(doc.fileCategory).toBe('Follow-up Personal Photos');
+    expect(doc.mimeType).toBe('image/png');
+  });
+
+  it('rejects files whose extension conflicts with detected magic bytes (spoofed .jpg PDF)', async () => {
+    await expect(
+      uploadDocumentService({
+        fileBuffer: VALID_PDF_BUFFER,
+        fileName: 'spoofed.jpg',
+        patientId: 'PAT-001',
+        category: 'General Document',
+        locale: 'en' as never,
+        actor: { email: 'staff@nutrishift.com', role: 'admin' },
+        storageProvider: new LocalStorageProvider(),
+      })
+    ).rejects.toMatchObject({
+      name: 'UploadValidationError',
+      code: 'EXTENSION_MISMATCH',
+      statusCode: 400,
+    });
+  });
+
+  it('derives the correct image extension for extensionless image uploads instead of falling back to .pdf', async () => {
+    const validPng = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.from('png-body'),
+    ]);
+
+    const doc = await uploadDocumentService({
+      fileBuffer: validPng,
+      fileName: 'camera-capture',
+      patientId: 'PAT-001',
+      category: 'Follow-up Personal Photos',
+      actor: { email: 'patient@nutrishift.com', role: 'patient' },
+      storageProvider: new LocalStorageProvider(),
+    });
+
+    expect(doc.fileName).toBe('camera-capture.png');
+    expect(doc.fileUrl).toMatch(/\.png$/);
+  });
+
+  it('localizes UploadValidationError to English when locale="en"', async () => {
+    await expect(
+      uploadDocumentService({
+        fileBuffer: VALID_PDF_BUFFER,
+        fileName: 'follow-up.pdf',
+        patientId: 'PAT-001',
+        category: 'Follow-up Personal Photos',
+        locale: 'en' as never,
+        actor: { email: 'patient@nutrishift.com', role: 'patient' },
+        storageProvider: new LocalStorageProvider(),
+      })
+    ).rejects.toMatchObject({
+      message: expect.stringContaining('only accepts image files'),
+    });
+  });
 });

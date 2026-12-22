@@ -1,6 +1,7 @@
 import path from 'node:path';
+import type { AdminUiLocale } from '@/config/locale';
 import { STORAGE_CONFIG } from '@/config/storage';
-import { STORAGE_COPY } from '@/copy/storage';
+import { getStorageCopy } from '@/copy/storage';
 import { formatZodError } from '@/lib/validation/zod-error';
 import { UploadValidationError } from '../domain/storage.errors';
 import {
@@ -25,6 +26,8 @@ export interface ParseUploadFormOptions {
   readonly defaultCategory?: DocumentCategory;
   readonly forcedStatus?: DocumentLifecycleStatus;
   readonly defaultStatus?: DocumentLifecycleStatus;
+  readonly allowedCategories?: readonly DocumentCategory[];
+  readonly locale?: AdminUiLocale;
 }
 
 function resolveDisplayFileName(originalName: string, rawDisplayName: string | null): string {
@@ -50,15 +53,16 @@ export async function parseUploadFormData(
   formData: FormData,
   options: ParseUploadFormOptions = {}
 ): Promise<ParsedUploadFormInput> {
+  const copy = getStorageCopy(options.locale ?? 'ar');
   const file = formData.get('file');
   if (!(file instanceof File) || file.size === 0) {
-    throw new UploadValidationError(STORAGE_COPY.ar.errors.noFileSelected, 'NO_FILE_SELECTED', 400);
+    throw new UploadValidationError(copy.errors.noFileSelected, 'NO_FILE_SELECTED', 400);
   }
 
   const rawPatientId =
     options.overridePatientId ?? ((formData.get('patientId') as string | null)?.trim() || '');
   if (!rawPatientId) {
-    throw new UploadValidationError(STORAGE_COPY.ar.errors.patientRequired, 'PATIENT_REQUIRED', 400);
+    throw new UploadValidationError(copy.errors.patientRequired, 'PATIENT_REQUIRED', 400);
   }
 
   const rawCategory = (formData.get('category') as string | null)?.trim();
@@ -76,10 +80,14 @@ export async function parseUploadFormData(
 
   if (!parsed.success) {
     throw new UploadValidationError(
-      formatZodError(parsed.error, STORAGE_COPY.ar.errors.uploadFailed),
+      formatZodError(parsed.error, copy.errors.uploadFailed),
       'INVALID_UPLOAD_METADATA',
       400
     );
+  }
+
+  if (options.allowedCategories && !options.allowedCategories.includes(parsed.data.category)) {
+    throw new UploadValidationError(copy.errors.forbidden, 'FORBIDDEN_CATEGORY', 403);
   }
 
   const fileBuffer = Buffer.from(await file.arrayBuffer());

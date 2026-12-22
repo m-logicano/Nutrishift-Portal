@@ -1,5 +1,7 @@
 import React from 'react';
 import { requireStaff } from '@/lib/auth/guards';
+import { STAFF_ROLE_GROUPS } from '@/config/permissions';
+import { mergeCanonicalDocumentCategories } from '@/config/storage';
 import { getClinicDefaults } from '@/modules/admin/clinic-settings';
 import { listVaultDocuments } from '@/modules/admin/document-vault';
 import { UploadDocumentForm } from '@/components/admin/UploadDocumentForm';
@@ -9,8 +11,11 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { STORAGE_COPY } from '@/copy/storage';
 
+// Matches STORAGE_CONFIG.ERPNEXT.ROUTE_MAX_DURATION_SECONDS (Next.js requires a static literal)
+export const maxDuration = 240;
+
 export default async function DocumentVaultPage() {
-  await requireStaff('admin', 'receptionist', 'dietitian');
+  await requireStaff(...STAFF_ROLE_GROUPS.clinicalTeam);
 
   const [defaults, documents] = await Promise.all([
     getClinicDefaults(),
@@ -40,7 +45,9 @@ export default async function DocumentVaultPage() {
       </div>
 
       {/* 2. Binary Drag & Drop Upload Card */}
-      <UploadDocumentForm categories={defaults.documentCategories} />
+      <UploadDocumentForm
+        categories={mergeCanonicalDocumentCategories(defaults.documentCategories)}
+      />
 
       {/* 3. Documents Vault Table Card */}
       <Card className="bg-white border-slate-200/90 shadow-xs">

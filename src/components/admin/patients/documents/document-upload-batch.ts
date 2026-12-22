@@ -27,7 +27,7 @@ export function buildQueuedUploadItems(
 ): Array<{ readonly file: File; readonly meta: UploadQueueItemMeta }> {
   return files.map((file, idx) => {
     const id = `${Date.now()}-${startIndex + idx}-${Math.random().toString(36).slice(2, 7)}`;
-    const { displayTitle, extension } = splitFileTitleAndExtension(file.name);
+    const { displayTitle, extension } = splitFileTitleAndExtension(file.name, file.type);
     return {
       file,
       meta: {

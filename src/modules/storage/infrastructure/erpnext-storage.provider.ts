@@ -1,6 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
-import { STORAGE_CONFIG } from '@/config/storage';
+import { computeUploadTimeoutMs, STORAGE_CONFIG } from '@/config/storage';
 import { ConfigurationError } from '@/lib/errors';
 import {
   IStorageProvider,
@@ -43,6 +43,10 @@ function requireEnvValue(key: string): string {
   return value;
 }
 
+function isTimeoutAbortError(err: unknown): boolean {
+  return err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
+}
+
 function buildUploadFormData(input: StorageUploadInput): FormData {
   const formData = new FormData();
   const blob = new Blob([new Uint8Array(input.fileBuffer)], { type: input.mimeType });
@@ -78,12 +82,17 @@ export class ERPNextStorageProvider implements IStorageProvider {
    * Uploads binary file to ERPNext private storage via Frappe upload_file API.
    */
   async upload(input: StorageUploadInput): Promise<StoredFileDescriptor> {
-    const response = await fetch(`${this.baseUrl}/api/method/upload_file`, {
-      method: 'POST',
-      headers: { Authorization: this.authHeader },
-      body: buildUploadFormData(input),
-      signal: AbortSignal.timeout(STORAGE_CONFIG.ERPNEXT.REQUEST_TIMEOUT_MS),
-    });
+    const timeoutMs = computeUploadTimeoutMs(input.fileBuffer.length);
+    const response = await this.fetchWithTimeout(
+      `${this.baseUrl}/api/method/upload_file`,
+      {
+        method: 'POST',
+        headers: { Authorization: this.authHeader },
+        body: buildUploadFormData(input),
+      },
+      timeoutMs,
+      'upload'
+    );
 
     if (!response.ok) {
       const errorText = await response.text();
@@ -122,11 +131,15 @@ export class ERPNextStorageProvider implements IStorageProvider {
    */
   async getStream(storageKeyOrUrl: string): Promise<StorageStreamResult> {
     const downloadUrl = this.resolveDownloadUrl(storageKeyOrUrl);
-    const response = await fetch(downloadUrl, {
-      method: 'GET',
-      headers: { Authorization: this.authHeader },
-      signal: AbortSignal.timeout(STORAGE_CONFIG.ERPNEXT.REQUEST_TIMEOUT_MS),
-    });
+    const response = await this.fetchWithTimeout(
+      downloadUrl,
+      {
+        method: 'GET',
+        headers: { Authorization: this.authHeader },
+      },
+      STORAGE_CONFIG.ERPNEXT.STREAM_TIMEOUT_MS,
+      'stream'
+    );
 
     if (!response.ok || !response.body) {
       throw new ERPNextStorageError(
@@ -154,11 +167,15 @@ export class ERPNextStorageProvider implements IStorageProvider {
     const fileId = storageKeyOrUrl.replace(/^.*\/File\//, '').split('?')[0];
     const url = `${this.baseUrl}/api/resource/File/${encodeURIComponent(fileId)}`;
 
-    const response = await fetch(url, {
-      method: 'DELETE',
-      headers: { Authorization: this.authHeader },
-      signal: AbortSignal.timeout(STORAGE_CONFIG.ERPNEXT.REQUEST_TIMEOUT_MS),
-    });
+    const response = await this.fetchWithTimeout(
+      url,
+      {
+        method: 'DELETE',
+        headers: { Authorization: this.authHeader },
+      },
+      STORAGE_CONFIG.ERPNEXT.REQUEST_TIMEOUT_MS,
+      'delete'
+    );
 
     if (response.status === 404) {
       return false;
@@ -173,6 +190,29 @@ export class ERPNextStorageProvider implements IStorageProvider {
     }
 
     return true;
+  }
+
+  private async fetchWithTimeout(
+    url: string,
+    init: Omit<RequestInit, 'signal'>,
+    timeoutMs: number,
+    operation: 'upload' | 'stream' | 'delete'
+  ): Promise<Response> {
+    try {
+      return await fetch(url, {
+        ...init,
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (err: unknown) {
+      if (isTimeoutAbortError(err)) {
+        throw new ERPNextStorageError(
+          `ERPNext ${operation} timed out after ${timeoutMs}ms`,
+          504,
+          err
+        );
+      }
+      throw err;
+    }
   }
 
   private resolveDownloadUrl(storageKeyOrUrl: string): string {

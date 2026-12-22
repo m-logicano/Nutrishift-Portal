@@ -15,6 +15,9 @@ export interface FileDropzoneProps {
   isUploading?: boolean;
   disabled?: boolean;
   maxSizeBytes?: number;
+  allowedMimeTypes?: readonly string[];
+  allowedExtensions?: readonly string[];
+  subtitleOverride?: string;
   locale?: AdminUiLocale;
 }
 
@@ -26,6 +29,8 @@ function isImageFile(file: File): boolean {
 function validateCandidateFile(
   file: File,
   maxSizeBytes: number,
+  allowedMimeTypes: readonly string[],
+  allowedExtensions: readonly string[],
   copy: StorageCopyLocale
 ): string | null {
   const effectiveMax = isImageFile(file)
@@ -37,11 +42,16 @@ function validateCandidateFile(
     return copy.errors.fileTooLargeWithLimit(Math.round(effectiveMax / (1024 * 1024)));
   }
 
-  const ext = `.${file.name.split('.').pop()?.toLowerCase()}`;
-  const isAllowedExt = (STORAGE_CONFIG.ALLOWED_EXTENSIONS as readonly string[]).includes(ext);
-  const isAllowedMime = (STORAGE_CONFIG.ALLOWED_MIME_TYPES as readonly string[]).includes(file.type);
-  if (!isAllowedExt && !isAllowedMime) {
-    return copy.errors.invalidMimeType;
+  const dotIdx = file.name.lastIndexOf('.');
+  const ext = dotIdx > 0 && dotIdx < file.name.length - 1 ? file.name.slice(dotIdx).toLowerCase() : '';
+  const hasKnownExt = ext.length > 0;
+  const hasKnownMime = file.type.trim().length > 0;
+  const isAllowedExt = hasKnownExt && allowedExtensions.includes(ext);
+  const isAllowedMime = hasKnownMime && allowedMimeTypes.includes(file.type);
+  const isImagesOnly = !allowedExtensions.includes('.pdf');
+
+  if ((hasKnownExt && !isAllowedExt) || (hasKnownMime && !isAllowedMime) || (!hasKnownExt && !hasKnownMime)) {
+    return isImagesOnly ? copy.errors.imageOnlyCategory : copy.errors.invalidMimeType;
   }
   return null;
 }
@@ -57,6 +67,9 @@ export function FileDropzone({
   isUploading = false,
   disabled = false,
   maxSizeBytes = STORAGE_CONFIG.MAX_CLINICAL_FILE_SIZE_BYTES,
+  allowedMimeTypes = STORAGE_CONFIG.ALLOWED_MIME_TYPES,
+  allowedExtensions = STORAGE_CONFIG.ALLOWED_EXTENSIONS,
+  subtitleOverride,
   locale = 'ar',
 }: FileDropzoneProps): React.ReactElement {
   const [isDragOver, setIsDragOver] = useState(false);
@@ -71,7 +84,13 @@ export function FileDropzone({
       let firstError: string | null = null;
 
       for (const file of Array.from(incoming)) {
-        const err = validateCandidateFile(file, maxSizeBytes, copy);
+        const err = validateCandidateFile(
+          file,
+          maxSizeBytes,
+          allowedMimeTypes,
+          allowedExtensions,
+          copy
+        );
         if (err) {
           firstError ??= `${file.name}: ${err}`;
         } else {
@@ -92,7 +111,7 @@ export function FileDropzone({
         onFileSelect?.(null);
       }
     },
-    [copy, maxSizeBytes, multiple, onFileSelect, onFilesSelect]
+    [allowedExtensions, allowedMimeTypes, copy, maxSizeBytes, multiple, onFileSelect, onFilesSelect]
   );
 
   const handleDragOver = (e: React.DragEvent): void => {
@@ -119,7 +138,7 @@ export function FileDropzone({
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
     if (e.target.files?.length) {
       processSelection(e.target.files);
-      if (multiple && fileInputRef.current) fileInputRef.current.value = '';
+      if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
@@ -152,7 +171,7 @@ export function FileDropzone({
           ref={fileInputRef}
           type="file"
           multiple={multiple}
-          accept={STORAGE_CONFIG.ALLOWED_EXTENSIONS.join(',')}
+          accept={allowedExtensions.join(',')}
           onChange={handleFileChange}
           disabled={disabled || isUploading}
           className="hidden"
@@ -191,7 +210,7 @@ export function FileDropzone({
               <p className="text-sm font-semibold text-slate-800">
                 {isDragOver ? copy.dropzoneActive : promptTitle}
               </p>
-              <p className="text-xs text-slate-500">{copy.dropzoneSubtitle}</p>
+              <p className="text-xs text-slate-500">{subtitleOverride || copy.dropzoneSubtitle}</p>
             </div>
           </>
         )}

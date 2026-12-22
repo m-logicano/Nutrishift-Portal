@@ -2,7 +2,12 @@
 
 import React from 'react';
 import { ChevronDown, FileText, Trash2 } from 'lucide-react';
-import { STORAGE_CONFIG, type DocumentCategory } from '@/config/storage';
+import {
+  isImageFileName,
+  isImageOnlyDocumentCategory,
+  STORAGE_CONFIG,
+  type DocumentCategory,
+} from '@/config/storage';
 import type { AdminUiLocale } from '@/config/locale';
 import { getPatientProfileCopy } from '@/copy/patient-profile';
 import { Input } from '@/components/ui/input';
@@ -15,6 +20,7 @@ export interface QueuedUploadRowProps {
   readonly displayTitle: string;
   readonly category: DocumentCategory;
   readonly titleError?: string;
+  readonly categoryError?: string;
   readonly uploadError?: string;
   readonly disabled: boolean;
   readonly locale: AdminUiLocale;
@@ -32,6 +38,7 @@ export function QueuedUploadRow({
   displayTitle,
   category,
   titleError,
+  categoryError,
   uploadError,
   disabled,
   locale,
@@ -81,11 +88,14 @@ export function QueuedUploadRow({
                 disabled={disabled}
                 className="w-full h-9 ps-3 pe-8 rounded-lg bg-white border border-slate-200 text-slate-900 text-xs font-semibold focus:outline-none focus:border-[#1C3B2B] appearance-none cursor-pointer"
               >
-                {STORAGE_CONFIG.CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {copy.categories[cat]}
-                  </option>
-                ))}
+                {STORAGE_CONFIG.CATEGORIES.map((cat) => {
+                  const disallowed = isImageOnlyDocumentCategory(cat) && !isImageFileName(extension);
+                  return (
+                    <option key={cat} value={cat} disabled={disallowed}>
+                      {copy.categories[cat]}
+                    </option>
+                  );
+                })}
               </select>
               <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute end-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
@@ -101,6 +111,11 @@ export function QueuedUploadRow({
               <Trash2 className="w-4 h-4" />
             </Button>
           </div>
+          {categoryError && (
+            <p role="alert" className="text-[11px] font-semibold text-rose-600">
+              {categoryError}
+            </p>
+          )}
         </div>
       </div>
 

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { STORAGE_CONFIG } from '@/config/storage';
 import { parseUploadFormData } from '../parse-upload-form';
 import { UploadValidationError } from '../../domain/storage.errors';
 
@@ -89,5 +90,23 @@ describe('parseUploadFormData', () => {
     const parsed = await parseUploadFormData(formData);
 
     expect(parsed.fileName).toBe('original_plan.pdf');
+  });
+
+  it('rejects disallowed categories when allowedCategories restricts patient self-service uploads', async () => {
+    const formData = new FormData();
+    formData.append('file', new File(['%PDF-1.4'], 'diet.pdf', { type: 'application/pdf' }));
+    formData.append('patientId', 'PAT-001');
+    formData.append('category', 'Diet Plan');
+
+    await expect(
+      parseUploadFormData(formData, {
+        overridePatientId: 'PAT-001',
+        allowedCategories: STORAGE_CONFIG.PATIENT_SELF_SERVICE_CATEGORIES,
+      })
+    ).rejects.toMatchObject({
+      name: 'UploadValidationError',
+      code: 'FORBIDDEN_CATEGORY',
+      statusCode: 403,
+    });
   });
 });

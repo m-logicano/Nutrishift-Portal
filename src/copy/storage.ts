@@ -18,6 +18,7 @@ const STORAGE_COPY_AR = {
   dropzoneTitle: 'اسحب وأفلت الملف هنا، أو انقر للاختيار',
   dropzoneTitleMultiple: 'اسحب وأفلت ملفاً أو أكثر هنا، أو انقر للاختيار',
   dropzoneSubtitle: 'الصيغ المسموحة: PDF (25 ميجا)، صور JPEG/PNG/WebP (15 ميجا)',
+  dropzoneImagesSubtitle: 'الصيغ المسموحة: صور JPEG/PNG/WebP فقط (بحد أقصى 15 ميجا)',
   dropzoneActive: 'أفلت الملف للبدء في الرفع الآمن...',
   selectedFile: 'الملف المختار',
   clearSelection: 'إلغاء الاختيار',
@@ -68,6 +69,7 @@ const STORAGE_COPY_AR = {
     'Radiology & Scans': 'أشعات وفحوصات',
     Prescription: 'روشتة / تقرير طبي',
     'General Document': 'مستند عام',
+    'Follow-up Personal Photos': 'صور شخصية للمتابعة',
   },
 
   // Statuses
@@ -81,7 +83,13 @@ const STORAGE_COPY_AR = {
   // Patient Portal Self-Service
   patientUploadTitle: 'رفع فحص مخبري أو تقرير طبي',
   patientUploadSubtitle: 'يمكنك إرفاق نتائج تحاليلك أو قياسات إنبودي ليطلع عليها طبيبك وأخصائي التغذية.',
-  patientUploadButton: 'إرسال الفحص للتدقيق الطبي',
+  patientUploadPhotoTitle: 'رفع صورة شخصية للمتابعة',
+  patientUploadPhotoSubtitle: 'يمكنك إرفاق صور المتابعة الدورية ليراجعها فريق التغذية الإكلينيكية بسرية تامة.',
+  patientUploadFileLabel: 'الملف المختار *',
+  patientUploadImageLabel: 'ملف الصورة (JPEG / PNG / WebP) *',
+  patientUploadSuccess: 'تم إرسال الملف بنجاح وسيتم تدقيقه من قبل الفريق الطبي.',
+  patientCancelButton: 'إلغاء',
+  patientUploadButton: 'إرسال للتدقيق الطبي',
 
   // Notifications
   notifications: {
@@ -96,6 +104,7 @@ const STORAGE_COPY_AR = {
     fileTooLargeWithLimit: (limitMb: number) =>
       `حجم الملف يتجاوز الحد المسموح به (${limitMb} ميجابايت).`,
     invalidMimeType: 'نوع الملف غير مدعوم. الصيغ المسموحة هي: PDF, JPEG, PNG, WebP.',
+    imageOnlyCategory: 'تصنيف صور المتابعة الشخصية يقبل ملفات الصور فقط (JPEG, PNG, WebP).',
     corruptedFile: 'الملف تالف أو لا يتطابق محتواه مع امتداده المختار.',
     unauthorized: 'غير مصرح لك بتنفيذ هذه العملية. يرجى تسجيل الدخول أولاً.',
     forbidden: 'ليس لديك الصلاحية للوصول إلى هذا المستند أو تعديله.',
@@ -108,6 +117,8 @@ const STORAGE_COPY_AR = {
     statusUpdateFailed: 'فشل تحديث حالة المستند.',
     categoryUpdateFailed: 'فشل تحديث تصنيف المستند.',
     upstreamStorageError: 'تعذر الاتصال بخدمة تخزين الملفات. يرجى إعادة المحاولة.',
+    uploadTimeout:
+      'انتهت مهلة رفع المستند إلى خادم التخزين. قد يكون الملف قد تم حفظه بالفعل — يرجى تحديث الصفحة قبل إعادة المحاولة.',
     invalidRemoteUrl: 'رابط الملف غير صالح أو غير مسموح به.',
   },
   accessReasons: {
@@ -133,6 +144,7 @@ const STORAGE_COPY_EN: StorageCopyLocale = {
   dropzoneTitle: 'Drag & drop a file here, or click to select',
   dropzoneTitleMultiple: 'Drag & drop one or more files here, or click to select',
   dropzoneSubtitle: 'Allowed formats: PDF (25 MB max), JPEG/PNG/WebP images (15 MB max)',
+  dropzoneImagesSubtitle: 'Allowed formats: JPEG/PNG/WebP images only (15 MB max)',
   dropzoneActive: 'Drop the file to start secure upload...',
   selectedFile: 'Selected file',
   clearSelection: 'Clear selection',
@@ -183,6 +195,7 @@ const STORAGE_COPY_EN: StorageCopyLocale = {
     'Radiology & Scans': 'Radiology & Scans',
     Prescription: 'Prescription / Medical Report',
     'General Document': 'General Document',
+    'Follow-up Personal Photos': 'Follow-up Personal Photos',
   },
 
   // Statuses
@@ -196,6 +209,12 @@ const STORAGE_COPY_EN: StorageCopyLocale = {
   // Patient Portal Self-Service
   patientUploadTitle: 'Upload Lab Result or Medical Report',
   patientUploadSubtitle: 'Attach your lab test results or InBody scans for your doctor and dietitian to review.',
+  patientUploadPhotoTitle: 'Upload Follow-up Personal Photo',
+  patientUploadPhotoSubtitle: 'Attach your confidential progress photos for your clinical nutrition team to review.',
+  patientUploadFileLabel: 'File (PDF or Image) *',
+  patientUploadImageLabel: 'Image File (JPEG / PNG / WebP) *',
+  patientUploadSuccess: 'Uploaded successfully and queued for clinical review.',
+  patientCancelButton: 'Cancel',
   patientUploadButton: 'Submit for Clinical Review',
 
   // Notifications
@@ -211,6 +230,7 @@ const STORAGE_COPY_EN: StorageCopyLocale = {
     fileTooLargeWithLimit: (limitMb: number) =>
       `File size exceeds the maximum allowed limit (${limitMb} MB).`,
     invalidMimeType: 'Unsupported file format. Allowed formats: PDF, JPEG, PNG, WebP.',
+    imageOnlyCategory: 'Follow-up Personal Photos only accepts image files (JPEG, PNG, WebP).',
     corruptedFile: 'The file is corrupted or does not match its declared extension.',
     unauthorized: 'You are not authorized to perform this action. Please sign in first.',
     forbidden: 'You do not have permission to access or modify this document.',
@@ -223,6 +243,8 @@ const STORAGE_COPY_EN: StorageCopyLocale = {
     statusUpdateFailed: 'Failed to update document status.',
     categoryUpdateFailed: 'Failed to update document category.',
     upstreamStorageError: 'Unable to reach storage service. Please try again.',
+    uploadTimeout:
+      'Document upload timed out while reaching storage. The file may already have been saved — please refresh before retrying.',
     invalidRemoteUrl: 'Invalid or disallowed remote file URL.',
   },
   accessReasons: {

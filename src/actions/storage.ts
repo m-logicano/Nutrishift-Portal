@@ -7,6 +7,8 @@ import { STORAGE_COPY } from '@/copy/storage';
 import { requireStaff } from '@/lib/auth/guards';
 import { updateDocumentCategoryService } from '@/modules/storage/application/document-category.service';
 import { updateDocumentStatusService } from '@/modules/storage/application/document-status.service';
+import { StorageUpstreamError } from '@/modules/storage/domain/storage.errors';
+import { mapUploadError } from '@/modules/storage/application/map-upload-error';
 import { parseUploadFormData } from '@/modules/storage/application/parse-upload-form';
 import { uploadDocumentService } from '@/modules/storage/application/upload-document.service';
 import type { DocumentCategory } from '@/modules/storage/domain/storage.types';
@@ -47,8 +49,7 @@ export async function uploadDocumentAction(formData: FormData): Promise<ActionRe
     return { success: true, data: doc };
   } catch (err: unknown) {
     console.error('[Upload Document Action Error]:', err);
-    const errorMessage = err instanceof Error ? err.message : STORAGE_COPY.ar.errors.uploadFailed;
-    return { success: false, error: errorMessage };
+    return { success: false, error: mapUploadError(err).message };
   }
 }
 
@@ -69,6 +70,7 @@ export async function uploadPatientSelfServiceAction(formData: FormData): Promis
       overridePatientId: patientId,
       defaultCategory: STORAGE_CONFIG.DEFAULTS.PATIENT_SELF_SERVICE_CATEGORY,
       forcedStatus: STORAGE_CONFIG.DEFAULTS.PATIENT_SELF_SERVICE_STATUS,
+      allowedCategories: STORAGE_CONFIG.PATIENT_SELF_SERVICE_CATEGORIES,
     });
 
     const doc = await uploadDocumentService({
@@ -84,8 +86,7 @@ export async function uploadPatientSelfServiceAction(formData: FormData): Promis
     return { success: true, data: doc };
   } catch (err: unknown) {
     console.error('[Patient Upload Action Error]:', err);
-    const errorMessage = err instanceof Error ? err.message : STORAGE_COPY.ar.errors.uploadFailed;
-    return { success: false, error: errorMessage };
+    return { success: false, error: mapUploadError(err).message };
   }
 }
 
@@ -149,6 +150,9 @@ export async function updateDocumentCategoryAction(
     return { success: true };
   } catch (err: unknown) {
     console.error('[Update Document Category Action Error]:', err);
+    if (err instanceof StorageUpstreamError) {
+      return { success: false, error: mapUploadError(err).message };
+    }
     const message =
       err instanceof Error ? err.message : STORAGE_COPY.ar.errors.categoryUpdateFailed;
     return { success: false, error: message };

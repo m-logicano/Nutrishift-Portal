@@ -16,6 +16,9 @@ import {
 } from '@/lib/patients/patient-profile-metrics';
 import { PatientProfileWorkspace } from '@/views/admin/patients/PatientProfileWorkspace';
 
+// Matches STORAGE_CONFIG.ERPNEXT.ROUTE_MAX_DURATION_SECONDS (Next.js requires a static literal)
+export const maxDuration = 240;
+
 interface PageProps {
   readonly params: Promise<{ id: string }>;
   readonly searchParams?: Promise<{ section?: string }>;

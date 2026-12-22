@@ -1,4 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { computeUploadTimeoutMs, STORAGE_CONFIG } from '@/config/storage';
 import { ConfigurationError } from '@/lib/errors';
 import { ERPNextStorageError, ERPNextStorageProvider } from '../erpnext-storage.provider';
 import { getStorageProvider } from '../storage-provider.factory';
@@ -91,5 +94,87 @@ describe('ERPNextStorageProvider & Storage Provider Factory', () => {
 
     globalThis.fetch = vi.fn().mockResolvedValueOnce(new Response('Server error', { status: 500 })) as typeof fetch;
     await expect(provider.delete('FILE-ERR')).rejects.toThrow(ERPNextStorageError);
+  });
+
+  it('scales upload timeout by file size and keeps cap below route maxDuration', () => {
+    expect(computeUploadTimeoutMs(0)).toBe(STORAGE_CONFIG.ERPNEXT.UPLOAD_TIMEOUT_BASE_MS);
+    expect(computeUploadTimeoutMs(8 * 1024 * 1024)).toBe(
+      STORAGE_CONFIG.ERPNEXT.UPLOAD_TIMEOUT_BASE_MS +
+        8 * STORAGE_CONFIG.ERPNEXT.UPLOAD_TIMEOUT_PER_MB_MS
+    );
+    expect(computeUploadTimeoutMs(25 * 1024 * 1024)).toBe(
+      STORAGE_CONFIG.ERPNEXT.UPLOAD_TIMEOUT_BASE_MS +
+        25 * STORAGE_CONFIG.ERPNEXT.UPLOAD_TIMEOUT_PER_MB_MS
+    );
+    expect(computeUploadTimeoutMs(100 * 1024 * 1024)).toBe(
+      STORAGE_CONFIG.ERPNEXT.UPLOAD_TIMEOUT_MAX_MS
+    );
+    expect(STORAGE_CONFIG.ERPNEXT.UPLOAD_TIMEOUT_MAX_MS).toBeLessThan(
+      STORAGE_CONFIG.ERPNEXT.ROUTE_MAX_DURATION_SECONDS * 1000
+    );
+  });
+
+  it('uses size-scaled AbortSignal timeout on upload and maps TimeoutError to 504 ERPNextStorageError', async () => {
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
+    const timeoutErr = new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+    globalThis.fetch = vi.fn().mockRejectedValueOnce(timeoutErr) as typeof fetch;
+
+    const provider = new ERPNextStorageProvider();
+    const eightMb = Buffer.alloc(8 * 1024 * 1024);
+
+    await expect(
+      provider.upload({
+        fileBuffer: eightMb,
+        fileName: 'large-plan.pdf',
+        mimeType: 'application/pdf',
+        isPrivate: true,
+        attachedToDocType: 'Patient',
+        attachedToName: 'PAT-001',
+      })
+    ).rejects.toMatchObject({
+      name: 'ERPNextStorageError',
+      upstreamStatus: 504,
+      status: 504,
+    });
+
+    expect(timeoutSpy).toHaveBeenCalledWith(computeUploadTimeoutMs(eightMb.length));
+  });
+
+  it('uses STREAM_TIMEOUT_MS on getStream and maps TimeoutError to 504 ERPNextStorageError', async () => {
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
+    const timeoutErr = new DOMException('Timed out', 'TimeoutError');
+    globalThis.fetch = vi.fn().mockRejectedValueOnce(timeoutErr) as typeof fetch;
+
+    const provider = new ERPNextStorageProvider();
+    await expect(provider.getStream('/private/files/plan.pdf')).rejects.toMatchObject({
+      name: 'ERPNextStorageError',
+      upstreamStatus: 504,
+      status: 504,
+    });
+
+    expect(timeoutSpy).toHaveBeenCalledWith(STORAGE_CONFIG.ERPNEXT.STREAM_TIMEOUT_MS);
+  });
+
+  it('keeps static maxDuration exports on upload pages and API route aligned with upload timeout ceiling', () => {
+    const uploadEntryFiles = [
+      'src/app/api/storage/upload/route.ts',
+      'src/app/admin/patients/[id]/page.tsx',
+      'src/app/admin/documents/page.tsx',
+      'src/app/admin/clinic-care/plans/page.tsx',
+      'src/app/admin/online-care/plans/page.tsx',
+    ];
+
+    for (const relPath of uploadEntryFiles) {
+      const source = fs.readFileSync(path.resolve(process.cwd(), relPath), 'utf8');
+      const match = source.match(/export\s+const\s+maxDuration\s*=\s*(\d+)\s*;/);
+      expect(match, `Missing static maxDuration export in ${relPath}`).not.toBeNull();
+      const declaredSeconds = Number(match![1]);
+      expect(declaredSeconds).toBeGreaterThanOrEqual(
+        STORAGE_CONFIG.ERPNEXT.ROUTE_MAX_DURATION_SECONDS
+      );
+      expect(declaredSeconds * 1000).toBeGreaterThan(
+        STORAGE_CONFIG.ERPNEXT.UPLOAD_TIMEOUT_MAX_MS
+      );
+    }
   });
 });

@@ -3,7 +3,7 @@
 import React from 'react';
 import { ArrowUpDown, RotateCcw, Search, X } from 'lucide-react';
 import type { AdminUiLocale } from '@/config/locale';
-import { STORAGE_CONFIG } from '@/config/storage';
+import { isImageOnlyDocumentCategory, STORAGE_CONFIG } from '@/config/storage';
 import { getPatientProfileCopy } from '@/copy/patient-profile';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
@@ -49,7 +49,7 @@ export function PatientDocumentsToolbar({
 
   const pills: Array<{ readonly key: DocumentCategoryFilter; readonly label: string; readonly count: number }> = [
     { key: 'all', label: copy.allCategories, count: categoryCounts.all },
-    ...STORAGE_CONFIG.CATEGORIES.map((cat) => ({
+    ...STORAGE_CONFIG.CATEGORIES.filter((cat) => !isImageOnlyDocumentCategory(cat)).map((cat) => ({
       key: cat as DocumentCategoryFilter,
       label: copy.categories[cat],
       count: categoryCounts[cat],

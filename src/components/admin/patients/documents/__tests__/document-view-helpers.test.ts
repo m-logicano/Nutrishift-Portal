@@ -5,6 +5,7 @@ import {
   filterAndSortPatientDocuments,
   formatFileSizeLabel,
   INITIAL_DOCUMENTS_FILTERS,
+  partitionPatientDocuments,
   resolveDocumentCategoryBucket,
   resolveDocumentLifecycleStatus,
 } from '../document-view-helpers';
@@ -127,5 +128,31 @@ describe('document-view-helpers', () => {
     expect(formatFileSizeLabel(0)).toBeNull();
     expect(formatFileSizeLabel(512_000)).toBe('500 KB');
     expect(formatFileSizeLabel(2_097_152)).toBe('2.00 MB');
+  });
+
+  it('partitions Follow-up Personal Photos separately from clinical documents', () => {
+    const photoFile: ClinicalFile = {
+      name: 'FILE-PHOTO-1',
+      file_name: 'front-progress.jpg',
+      file_url: '/private/files/front-progress.jpg',
+      file_category: 'Follow-up Personal Photos',
+      custom_document_status: 'pending_review',
+      file_size: 450_000,
+      owner: 'patient@example.com',
+      creation: '2026-12-03 11:00:00',
+    };
+
+    const all = [...SAMPLE_FILES, photoFile];
+    const counts = computeCategoryCounts(all);
+    expect(counts['Follow-up Personal Photos']).toBe(1);
+
+    const partitioned = partitionPatientDocuments(all);
+    expect(partitioned.followUpPhotos.map((f) => f.name)).toEqual(['FILE-PHOTO-1']);
+    expect(partitioned.clinicalDocuments.map((f) => f.name)).toEqual([
+      'FILE-1',
+      'FILE-2',
+      'FILE-3',
+      'FILE-4',
+    ]);
   });
 });

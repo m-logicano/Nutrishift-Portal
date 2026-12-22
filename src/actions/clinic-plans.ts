@@ -3,9 +3,11 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { requireStaff } from '@/lib/auth/guards';
+import { STAFF_ROLE_GROUPS } from '@/config/permissions';
 import { erpnext } from '@/lib/erpnext/client';
 import { getPatientProfile } from '@/lib/erpnext/services';
 import { logAudit } from '@/lib/audit/logger';
+import { mapUploadError } from '@/modules/storage/application/map-upload-error';
 import { uploadDocumentService } from '@/modules/storage/application/upload-document.service';
 import {
   ClinicNutritionPlan,
@@ -41,7 +43,7 @@ export async function uploadClinicPlanAction(
   formData: FormData
 ): Promise<ActionResponse<ClinicNutritionPlan>> {
   try {
-    const staff = await requireStaff('admin', 'dietitian');
+    const staff = await requireStaff(...STAFF_ROLE_GROUPS.clinicalPractitioners);
 
     const file = formData.get('file') as File | null;
     const patientId = (formData.get('patientId') as string | null)?.trim();
@@ -83,7 +85,7 @@ export async function uploadClinicPlanAction(
       actor: {
         userId: staff.email,
         email: staff.email,
-        role: staff.role as 'admin' | 'dietitian',
+        role: staff.staffRole,
       },
     });
 
@@ -127,9 +129,14 @@ export async function uploadClinicPlanAction(
     };
   } catch (error: unknown) {
     console.error('[uploadClinicPlanAction] Error:', error);
+    const mapped = mapUploadError(
+      error,
+      'ar',
+      CARE_COPY.ar.clinic.plans.uploadModal.errors.uploadFailed
+    );
     return {
       success: false,
-      error: error instanceof Error ? error.message : CARE_COPY.ar.clinic.plans.uploadModal.errors.uploadFailed,
+      error: mapped.message,
     };
   }
 }
@@ -142,7 +149,7 @@ export async function listClinicPlansAction(filters?: {
   patientId?: string;
 }): Promise<ActionResponse<ClinicNutritionPlan[]>> {
   try {
-    await requireStaff('admin', 'dietitian');
+    await requireStaff(...STAFF_ROLE_GROUPS.clinicalPractitioners);
 
     const queryFilters: (string | number)[][] = [
       ['attached_to_doctype', '=', 'Patient'],
@@ -235,7 +242,7 @@ export async function deleteClinicPlanAction(input: {
   reason?: string;
 }): Promise<ActionResponse<void>> {
   try {
-    const staff = await requireStaff('admin', 'dietitian');
+    const staff = await requireStaff(...STAFF_ROLE_GROUPS.clinicalPractitioners);
 
     const parsed = DeleteClinicPlanSchema.safeParse(input);
     if (!parsed.success) {
@@ -285,7 +292,7 @@ export async function updateClinicPlanNotesAction(input: {
   patientId: string;
 }): Promise<ActionResponse<void>> {
   try {
-    const staff = await requireStaff('admin', 'dietitian');
+    const staff = await requireStaff(...STAFF_ROLE_GROUPS.clinicalPractitioners);
 
     if (!input.planId || !input.patientId) {
       return { success: false, error: 'Plan ID and Patient ID are required' };

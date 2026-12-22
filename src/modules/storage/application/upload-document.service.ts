@@ -1,7 +1,15 @@
 import 'server-only';
 import { z } from 'zod';
-import { STORAGE_CONFIG, type AllowedMimeType, type AttachedDocType } from '@/config/storage';
-import { STORAGE_COPY } from '@/copy/storage';
+import type { AdminUiLocale } from '@/config/locale';
+import {
+  ensureFileNameExtensionFromMime,
+  isExtensionMatchingMime,
+  isImageOnlyDocumentCategory,
+  STORAGE_CONFIG,
+  type AllowedMimeType,
+  type AttachedDocType,
+} from '@/config/storage';
+import { getStorageCopy } from '@/copy/storage';
 import { logAudit } from '@/lib/audit/logger';
 import { erpnext } from '@/lib/erpnext/client';
 import { detectMimeTypeFromBuffer } from '@/lib/storage/magic-bytes';
@@ -29,6 +37,7 @@ export interface UploadDocumentServiceInput {
   category?: DocumentCategory;
   status?: DocumentLifecycleStatus;
   notes?: string;
+  locale?: AdminUiLocale;
   actor: {
     userId?: string;
     email: string;
@@ -37,23 +46,36 @@ export interface UploadDocumentServiceInput {
   storageProvider?: IStorageProvider;
 }
 
-function validateUploadBuffer(fileBuffer: Buffer): AllowedMimeType {
+function validateUploadBuffer(
+  fileBuffer: Buffer,
+  fileName: string,
+  category: DocumentCategory,
+  locale: AdminUiLocale
+): AllowedMimeType {
+  const copy = getStorageCopy(locale);
   if (!fileBuffer || fileBuffer.length === 0) {
-    throw new UploadValidationError(STORAGE_COPY.ar.errors.emptyFile, 'EMPTY_FILE', 400);
+    throw new UploadValidationError(copy.errors.emptyFile, 'EMPTY_FILE', 400);
   }
 
   const mimeType = detectMimeTypeFromBuffer(fileBuffer);
+  if (!isExtensionMatchingMime(fileName, mimeType)) {
+    throw new UploadValidationError(copy.errors.corruptedFile, 'EXTENSION_MISMATCH', 400);
+  }
+
+  if (
+    isImageOnlyDocumentCategory(category) &&
+    !(STORAGE_CONFIG.IMAGE_MIME_TYPES as readonly string[]).includes(mimeType)
+  ) {
+    throw new UploadValidationError(copy.errors.imageOnlyCategory, 'IMAGE_ONLY_CATEGORY', 400);
+  }
+
   const maxAllowedBytes = mimeType.startsWith('image/')
     ? STORAGE_CONFIG.MAX_IMAGE_FILE_SIZE_BYTES
     : STORAGE_CONFIG.MAX_CLINICAL_FILE_SIZE_BYTES;
 
   if (fileBuffer.length > maxAllowedBytes) {
     const limitMb = Math.round(maxAllowedBytes / (1024 * 1024));
-    throw new UploadValidationError(
-      STORAGE_COPY.ar.errors.fileTooLargeWithLimit(limitMb),
-      'FILE_TOO_LARGE',
-      413
-    );
+    throw new UploadValidationError(copy.errors.fileTooLargeWithLimit(limitMb), 'FILE_TOO_LARGE', 413);
   }
 
   return mimeType;
@@ -67,21 +89,28 @@ async function persistFileMetadataWithRollback(
   status: DocumentLifecycleStatus
 ): Promise<void> {
   try {
-    await erpnext.put(`/api/resource/File/${encodeURIComponent(fileId)}`, z.any(), {
-      file_name: displayFileName,
-      file_category: category,
-      custom_document_status: status,
-    });
+    await erpnext.put(
+      `/api/resource/File/${encodeURIComponent(fileId)}`,
+      z.any(),
+      {
+        file_name: displayFileName,
+        file_category: category,
+        custom_document_status: status,
+      },
+      { signal: AbortSignal.timeout(STORAGE_CONFIG.ERPNEXT.REQUEST_TIMEOUT_MS) }
+    );
   } catch (metaErr) {
     const rollbackOk = await provider.delete(fileId).catch((delErr) => {
       console.error(`[UploadDocument] Rollback delete failed for fileId="${fileId}":`, delErr);
       return false;
     });
+    const isTimeout =
+      metaErr instanceof Error && (metaErr.name === 'TimeoutError' || metaErr.name === 'AbortError');
     const reason = metaErr instanceof Error ? metaErr.message : String(metaErr);
     throw new StorageUpstreamError(
       'ERPNextFileMetadata',
       `Failed to persist File metadata for "${fileId}" (rollback=${rollbackOk ? 'ok' : 'failed'}): ${reason}`,
-      undefined,
+      isTimeout ? 504 : undefined,
       metaErr
     );
   }
@@ -159,9 +188,11 @@ export async function uploadDocumentService(
   const category = input.category ?? STORAGE_CONFIG.DEFAULTS.CATEGORY;
   const status = input.status ?? STORAGE_CONFIG.DEFAULTS.STATUS;
   const attachedToDocType = input.attachedToDocType ?? STORAGE_CONFIG.DEFAULTS.ATTACHED_TO_DOCTYPE;
+  const locale = input.locale ?? 'ar';
 
-  const mimeType = validateUploadBuffer(input.fileBuffer);
-  const { storageFileName, displayFileName } = sanitizeFileName(input.fileName);
+  const mimeType = validateUploadBuffer(input.fileBuffer, input.fileName, category, locale);
+  const normalizedInputName = ensureFileNameExtensionFromMime(input.fileName, mimeType);
+  const { storageFileName, displayFileName } = sanitizeFileName(normalizedInputName);
   const provider = input.storageProvider ?? getStorageProvider();
 
   const stored = await provider.upload({

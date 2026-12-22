@@ -1,4 +1,5 @@
 import {
+  isImageOnlyDocumentCategory,
   STORAGE_CONFIG,
   type DocumentCategory,
   type DocumentLifecycleStatus,
@@ -51,27 +52,55 @@ export function resolveDocumentLifecycleStatus(
   return STORAGE_CONFIG.DEFAULTS.STATUS;
 }
 
+export const DOCUMENT_STATUS_BADGE_STYLES: Readonly<Record<DocumentLifecycleStatus, string>> = {
+  approved: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  pending_review: 'bg-amber-50 text-amber-800 border-amber-200',
+  rejected: 'bg-rose-50 text-rose-700 border-rose-200',
+  archived: 'bg-slate-100 text-slate-600 border-slate-200',
+};
+
 /**
- * Computes per-category document counts for filter pills.
+ * Computes per-category document counts for filter pills dynamically from STORAGE_CONFIG.CATEGORIES.
  */
 export function computeCategoryCounts(
   files: readonly ClinicalFile[]
 ): Readonly<Record<DocumentCategoryFilter, number>> {
-  const counts: Record<DocumentCategoryFilter, number> = {
+  const counts = {
     all: files.length,
-    'Diet Plan': 0,
-    'Lab Test / InBody': 0,
-    'Radiology & Scans': 0,
-    Prescription: 0,
-    'General Document': 0,
     uncategorized: 0,
-  };
+  } as Record<DocumentCategoryFilter, number>;
+
+  for (const category of STORAGE_CONFIG.CATEGORIES) {
+    counts[category] = 0;
+  }
 
   for (const file of files) {
     const bucket = resolveDocumentCategoryBucket(file.file_category);
     counts[bucket] += 1;
   }
   return counts;
+}
+
+/**
+ * Splits patient files into clinical documents and image-only follow-up personal photos.
+ */
+export function partitionPatientDocuments(files: readonly ClinicalFile[]): {
+  readonly clinicalDocuments: ClinicalFile[];
+  readonly followUpPhotos: ClinicalFile[];
+} {
+  const clinicalDocuments: ClinicalFile[] = [];
+  const followUpPhotos: ClinicalFile[] = [];
+
+  for (const file of files) {
+    const bucket = resolveDocumentCategoryBucket(file.file_category);
+    if (isImageOnlyDocumentCategory(bucket)) {
+      followUpPhotos.push(file);
+    } else {
+      clinicalDocuments.push(file);
+    }
+  }
+
+  return { clinicalDocuments, followUpPhotos };
 }
 
 function buildSearchHaystack(file: ClinicalFile): string {
@@ -94,7 +123,7 @@ function buildSearchHaystack(file: ClinicalFile): string {
     .toLowerCase();
 }
 
-function compareCreationDates(
+export function compareCreationDates(
   aCreation: string | undefined,
   bCreation: string | undefined,
   sortOrder: DocumentSortOrder

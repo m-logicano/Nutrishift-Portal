@@ -46,7 +46,14 @@ describe('Storage Server Actions', () => {
     );
 
     expect(res).toEqual({ success: true });
-    expect(mocks.requireStaff).toHaveBeenCalledWith('admin', 'receptionist', 'dietitian');
+    expect(mocks.requireStaff).toHaveBeenCalledWith(
+      'admin',
+      'clinic_manager',
+      'receptionist',
+      'dietitian',
+      'nurse',
+      'accountant'
+    );
     expect(mocks.updateDocumentCategoryService).toHaveBeenCalledWith({
       documentId: 'FILE-10',
       patientId: 'PAT-2026-000009',

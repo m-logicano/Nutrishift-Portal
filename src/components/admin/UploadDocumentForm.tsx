@@ -9,6 +9,11 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { PatientSearchCombobox, type SelectedPatient } from '@/components/admin/PatientSearchCombobox';
 import { FileDropzone } from '@/components/storage/FileDropzone';
+import {
+  isImageFileName,
+  isImageOnlyDocumentCategory,
+  STORAGE_CONFIG,
+} from '@/config/storage';
 import { STORAGE_COPY } from '@/copy/storage';
 import { DocumentCategory, DocumentLifecycleStatus } from '@/modules/storage/domain/storage.types';
 
@@ -28,6 +33,20 @@ export function UploadDocumentForm({ categories }: Props) {
   );
   const [status, setStatus] = useState<DocumentLifecycleStatus>('approved');
 
+  const isImageOnly = isImageOnlyDocumentCategory(category);
+
+  const handleCategoryChange = (nextCategory: DocumentCategory): void => {
+    setCategory(nextCategory);
+    if (
+      isImageOnlyDocumentCategory(nextCategory) &&
+      selectedFile &&
+      !isImageFileName(selectedFile.name)
+    ) {
+      setSelectedFile(null);
+      setFeedback({ type: 'error', message: STORAGE_COPY.ar.errors.imageOnlyCategory });
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
@@ -40,6 +59,11 @@ export function UploadDocumentForm({ categories }: Props) {
 
     if (!selectedFile) {
       setFeedback({ type: 'error', message: STORAGE_COPY.ar.errors.noFileSelected });
+      return;
+    }
+
+    if (isImageOnly && !isImageFileName(selectedFile.name)) {
+      setFeedback({ type: 'error', message: STORAGE_COPY.ar.errors.imageOnlyCategory });
       return;
     }
 
@@ -130,12 +154,12 @@ export function UploadDocumentForm({ categories }: Props) {
               <div className="relative">
                 <select
                   value={category}
-                  onChange={(e) => setCategory(e.target.value as DocumentCategory)}
+                  onChange={(e) => handleCategoryChange(e.target.value as DocumentCategory)}
                   className="w-full h-11 pr-3.5 pl-10 rounded-xl bg-white border border-slate-300 text-slate-900 text-sm focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-all cursor-pointer shadow-xs appearance-none font-sans"
                 >
                   {categories.map((c) => (
                     <option key={c} value={c}>
-                      {c}
+                      {STORAGE_COPY.ar.categories[c as DocumentCategory] || c}
                     </option>
                   ))}
                 </select>
@@ -150,10 +174,18 @@ export function UploadDocumentForm({ categories }: Props) {
               ملف المستند (PDF أو صورة الفحص) *
             </label>
             <FileDropzone
+              key={category}
               selectedFile={selectedFile}
               onFileSelect={setSelectedFile}
               isUploading={isPending}
               disabled={isPending}
+              allowedMimeTypes={
+                isImageOnly ? STORAGE_CONFIG.IMAGE_MIME_TYPES : STORAGE_CONFIG.ALLOWED_MIME_TYPES
+              }
+              allowedExtensions={
+                isImageOnly ? STORAGE_CONFIG.IMAGE_EXTENSIONS : STORAGE_CONFIG.ALLOWED_EXTENSIONS
+              }
+              subtitleOverride={isImageOnly ? STORAGE_COPY.ar.dropzoneImagesSubtitle : undefined}
             />
           </div>
 

@@ -129,4 +129,38 @@ describe('PatientDocumentsGrid', () => {
 
     expect(html).toContain(`Showing the latest ${STORAGE_CONFIG.DEFAULTS.PATIENT_FILES_LIMIT} files`);
   });
+
+  it('renders dedicated Follow-up Personal Photos gallery section in AR and EN with thumbnails and empty state', () => {
+    const emptyHtml = renderToStaticMarkup(
+      <PatientDocumentsGrid files={SAMPLE_FILES} locale="ar" patientId="PAT-2026-000009" />
+    );
+    expect(emptyHtml).toContain('صور شخصية للمتابعة');
+    expect(emptyHtml).toContain('رفع أول صورة متابعة');
+    expect(emptyHtml).toContain('2 مستند');
+    expect(emptyHtml).toContain('0 صورة');
+
+    const withPhotos: ClinicalFile[] = [
+      ...SAMPLE_FILES,
+      {
+        name: 'FILE-PHOTO-1',
+        file_name: 'week4-progress.jpg',
+        file_url: '/private/files/week4-progress.jpg',
+        file_category: 'Follow-up Personal Photos',
+        custom_document_status: 'pending_review',
+        file_size: 350_000,
+        owner: 'patient@example.com',
+        creation: '2026-12-03 10:00:00',
+      },
+    ];
+
+    const enHtml = renderToStaticMarkup(
+      <PatientDocumentsGrid files={withPhotos} locale="en" patientId="PAT-2026-000009" />
+    );
+    expect(enHtml).toContain('Follow-up Personal Photos');
+    expect(enHtml).toContain('Upload Follow-up Photo');
+    expect(enHtml).toContain('2 files');
+    expect(enHtml).toContain('1 photo');
+    expect(enHtml).toContain('/api/storage/files/FILE-PHOTO-1?action=view');
+    expect(enHtml).toContain('week4-progress.jpg');
+  });
 });

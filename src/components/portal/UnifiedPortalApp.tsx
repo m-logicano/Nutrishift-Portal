@@ -35,6 +35,15 @@ import { getPortalProfileCopy } from '@/copy/portal-profile';
 import { PORTAL_CUSTOMER_COPY_AR } from '@/copy/portal-customer.ar';
 import { PORTAL_CUSTOMER_COPY_EN } from '@/copy/portal-customer.en';
 import { buildGhostCmsUrl } from '@/config/ghost';
+import { STORAGE_CONFIG, type DocumentCategory } from '@/config/storage';
+import { PortalFollowUpPhotosGallery } from '@/components/portal/PortalFollowUpPhotosGallery';
+import {
+  mapClinicalDocumentToPortalItem,
+  type PatientFileData,
+  type PortalFileCategory,
+} from '@/modules/storage/domain/portal-file.mapper';
+
+export type { PatientFileData, PortalFileCategory };
 
 export interface PatientProfileData {
   patientId: string;
@@ -61,15 +70,6 @@ export interface VitalSignRecord {
   bmi?: number | null;
   adherence?: string;
   notes?: string;
-}
-
-export interface PatientFileData {
-  name: string;
-  file_name: string;
-  file_url: string;
-  category: 'diet_plan' | 'other';
-  attached_to_name?: string;
-  creation?: string;
 }
 
 export interface InvoiceRecord {
@@ -141,7 +141,11 @@ export function UnifiedPortalApp({
   // Navigation & Workspace State
   const [activeTab, setActiveTab] = useState<string>('hub');
   const [isDemoMode, setIsDemoMode] = useState<boolean>(false);
-  const [filesFilter, setFilesFilter] = useState<'diet_plan' | 'other'>('diet_plan');
+  const [filesFilter, setFilesFilter] = useState<PortalFileCategory>('diet_plan');
+  const [uploadedPortalFiles, setUploadedPortalFiles] = useState<PatientFileData[]>([]);
+  const [uploadDocInitialCategory, setUploadDocInitialCategory] = useState<DocumentCategory>(
+    STORAGE_CONFIG.DEFAULTS.PATIENT_SELF_SERVICE_CATEGORY
+  );
 
   // Modals State
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -332,8 +336,19 @@ export function UnifiedPortalApp({
     });
   }, [userTier, userExpiresAt, profile?.planDate]);
 
+  const portalFiles = useMemo(() => {
+    const serverIds = new Set(patientFiles.map((f) => f.name));
+    const pendingOptimistic = uploadedPortalFiles.filter((f) => !serverIds.has(f.name));
+    return [...pendingOptimistic, ...patientFiles];
+  }, [patientFiles, uploadedPortalFiles]);
+
   // Filtered files
-  const filteredFiles = patientFiles.filter((f) => f.category === filesFilter);
+  const filteredFiles = portalFiles.filter((f) => f.category === filesFilter);
+
+  const openPortalUploadModal = (initialCategory: DocumentCategory): void => {
+    setUploadDocInitialCategory(initialCategory);
+    setUploadDocModalOpen(true);
+  };
 
   const storeProducts = initialStoreProducts || [];
   const featuredStoreProduct = storeProducts[0] || null;
@@ -985,7 +1000,13 @@ export function UnifiedPortalApp({
                         <span style={{ fontSize: '12.5px', color: '#64748b', fontWeight: 600 }}>{t.profileTab.filesUpdatedBadge}</span>
                         <button
                           type="button"
-                          onClick={() => setUploadDocModalOpen(true)}
+                          onClick={() =>
+                            openPortalUploadModal(
+                              filesFilter === 'follow_up_photos'
+                                ? 'Follow-up Personal Photos'
+                                : STORAGE_CONFIG.DEFAULTS.PATIENT_SELF_SERVICE_CATEGORY
+                            )
+                          }
                           style={{
                             padding: '6px 14px',
                             borderRadius: '8px',
@@ -1000,12 +1021,16 @@ export function UnifiedPortalApp({
                             gap: '4px',
                           }}
                         >
-                          <span>+ رفع فحص أو تحليل</span>
+                          <span>
+                            {filesFilter === 'follow_up_photos'
+                              ? t.profileTab.followUpPhotosUploadButton
+                              : t.profileTab.btnUploadDocument}
+                          </span>
                         </button>
                       </div>
                     </div>
                     
-                    <div className="ns-files-tabs" style={{ display: 'inline-flex', background: '#F1F5F9', padding: '4px', borderRadius: '12px', gap: '6px', width: 'fit-content', border: '1.5px solid #E2E8F0' }}>
+                    <div className="ns-files-tabs" style={{ display: 'inline-flex', flexWrap: 'wrap', background: '#F1F5F9', padding: '4px', borderRadius: '12px', gap: '6px', width: 'fit-content', border: '1.5px solid #E2E8F0' }}>
                       <button
                         type="button"
                         className={`ns-files-tab-btn ${filesFilter === 'diet_plan' ? 'active' : ''}`}
@@ -1024,6 +1049,26 @@ export function UnifiedPortalApp({
                         }}
                       >
                         {t.profileTab.tabDietPlans}
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="tab-files-follow-up-photos"
+                        className={`ns-files-tab-btn ${filesFilter === 'follow_up_photos' ? 'active' : ''}`}
+                        onClick={() => setFilesFilter('follow_up_photos')}
+                        style={{
+                          padding: '8px 18px',
+                          borderRadius: '9px',
+                          fontSize: '13.5px',
+                          fontWeight: 800,
+                          border: 'none',
+                          cursor: 'pointer',
+                          transition: 'all 0.2s',
+                          background: filesFilter === 'follow_up_photos' ? 'var(--ns-forest)' : 'transparent',
+                          color: filesFilter === 'follow_up_photos' ? '#FFFFFF' : '#64748B',
+                          fontFamily: 'inherit',
+                        }}
+                      >
+                        {t.profileTab.tabFollowUpPhotos}
                       </button>
                       <button
                         type="button"
@@ -1048,43 +1093,55 @@ export function UnifiedPortalApp({
                   </div>
 
                   <div className="files-list" id="erp-clinical-files-container">
-                    {filteredFiles.length > 0 ? (
+                    {filesFilter === 'follow_up_photos' ? (
+                      <PortalFollowUpPhotosGallery
+                        files={filteredFiles}
+                        t={t}
+                        onPreview={setPreviewDoc}
+                        onUploadPhoto={() => openPortalUploadModal('Follow-up Personal Photos')}
+                      />
+                    ) : filteredFiles.length > 0 ? (
                       filteredFiles.map((file, idx) => (
-                        <div key={idx} className="file-item-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 18px', background: '#F8FAF8', borderRadius: '12px', border: '1px solid #E6EAE7', marginBottom: '10px' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                            <span style={{ fontSize: '20px' }}>📄</span>
-                            <div>
-                              <h4 style={{ margin: 0, fontSize: '14.5px', fontWeight: 800, color: 'var(--ns-forest)' }}>{file.file_name}</h4>
-                              <span style={{ fontSize: '12px', color: '#64748B' }}>معتمد • {file.creation || 'حديث'}</span>
+                        <div key={file.name || idx} className="file-item-row" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '14px 18px', background: '#F8FAF8', borderRadius: '12px', border: '1px solid #E6EAE7', marginBottom: '10px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, flex: '1 1 200px' }}>
+                            <span style={{ fontSize: '20px', flexShrink: 0 }}>📄</span>
+                            <div style={{ minWidth: 0 }}>
+                              <h4 style={{ margin: 0, fontSize: '14.5px', fontWeight: 800, color: 'var(--ns-forest)', wordBreak: 'break-word' }}>{file.file_name}</h4>
+                              <span style={{ fontSize: '12px', color: '#64748B' }}>
+                                {file.status === 'pending_review'
+                                  ? t.profileTab.fileStatusPending
+                                  : t.profileTab.fileStatusApproved}{' '}
+                                • {file.creation || t.profileTab.recentDateFallback}
+                              </span>
                             </div>
                           </div>
-                          <a
-                            href={`/api/storage/files/${encodeURIComponent(file.name)}?action=download`}
-                            download={file.file_name}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="gh-btn-accent-sm"
-                            style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-                          >
-                            <span>{t.profileTab.btnDownloadPlan}</span>
-                          </a>
-                          <button
-                            type="button"
-                            onClick={() => setPreviewDoc({ id: file.name, fileName: file.file_name })}
-                            style={{
-                              padding: '6px 14px',
-                              fontSize: '12.5px',
-                              fontWeight: 700,
-                              borderRadius: '8px',
-                              border: '1.5px solid #CBD5E1',
-                              background: '#FFFFFF',
-                              color: '#334155',
-                              cursor: 'pointer',
-                              marginRight: '8px'
-                            }}
-                          >
-                            معاينة
-                          </button>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+                            <a
+                              href={file.file_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="gh-btn-accent-sm"
+                              style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                            >
+                              <span>{t.profileTab.btnDownloadPlan}</span>
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => setPreviewDoc({ id: file.name, fileName: file.file_name })}
+                              style={{
+                                padding: '6px 14px',
+                                fontSize: '12.5px',
+                                fontWeight: 700,
+                                borderRadius: '8px',
+                                border: '1.5px solid #CBD5E1',
+                                background: '#FFFFFF',
+                                color: '#334155',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {t.profileTab.followUpPhotosPreviewBtn}
+                            </button>
+                          </div>
                         </div>
                       ))
                     ) : (
@@ -1761,13 +1818,22 @@ export function UnifiedPortalApp({
         isOpen={Boolean(previewDoc)}
         onClose={() => setPreviewDoc(null)}
         document={previewDoc}
+        allowDownload={false}
+        locale={portalProfileLocale}
       />
 
       <PatientUploadDocumentModal
         isOpen={uploadDocModalOpen}
         onClose={() => setUploadDocModalOpen(false)}
+        initialCategory={uploadDocInitialCategory}
+        onUploaded={(doc) => {
+          const item = mapClinicalDocumentToPortalItem(doc);
+          setUploadedPortalFiles((prev) => [item, ...prev.filter((f) => f.name !== item.name)]);
+          setFilesFilter(item.category);
+          router.refresh();
+        }}
         onSuccess={() => {
-          window.location.reload();
+          router.refresh();
         }}
       />
 

@@ -7,7 +7,7 @@ export class UploadValidationError extends AppError {
   constructor(
     message: string,
     code: string,
-    statusCode: 400 | 413 = 400
+    statusCode: 400 | 403 | 413 = 400
   ) {
     super(message, code, statusCode);
     this.name = 'UploadValidationError';

@@ -1,6 +1,11 @@
 import path from 'node:path';
 import { z } from 'zod';
-import { STORAGE_CONFIG, type DocumentCategory } from '@/config/storage';
+import {
+  isImageFileName,
+  isImageOnlyDocumentCategory,
+  STORAGE_CONFIG,
+  type DocumentCategory,
+} from '@/config/storage';
 import { getPatientProfileCopy } from '@/copy/patient-profile';
 import type { AdminUiLocale } from '@/config/locale';
 import { DocumentCategorySchema } from '@/modules/storage/domain/storage.types';
@@ -50,35 +55,56 @@ export function buildPatientDocumentBatchUploadSchema(locale: AdminUiLocale) {
     category: DocumentCategorySchema,
   });
 
-  return z.object({
-    defaultCategory: DocumentCategorySchema,
-    status: BatchUploadStatusSchema,
-    items: z
-      .array(itemSchema)
-      .min(1, v.filesRequired)
-      .max(
-        STORAGE_CONFIG.DEFAULTS.MAX_BATCH_UPLOAD_FILES,
-        v.maxFilesExceeded(STORAGE_CONFIG.DEFAULTS.MAX_BATCH_UPLOAD_FILES)
-      ),
-  });
+  return z
+    .object({
+      defaultCategory: DocumentCategorySchema,
+      status: BatchUploadStatusSchema,
+      items: z
+        .array(itemSchema)
+        .min(1, v.filesRequired)
+        .max(
+          STORAGE_CONFIG.DEFAULTS.MAX_BATCH_UPLOAD_FILES,
+          v.maxFilesExceeded(STORAGE_CONFIG.DEFAULTS.MAX_BATCH_UPLOAD_FILES)
+        ),
+    })
+    .superRefine((data, ctx) => {
+      data.items.forEach((item, index) => {
+        if (isImageOnlyDocumentCategory(item.category) && !isImageFileName(item.extension)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['items', index, 'category'],
+            message: v.imageOnlyCategory,
+          });
+        }
+      });
+    });
 }
 
 /**
  * Splits a raw filename into a clean editable base title and lowercase extension.
  */
-export function splitFileTitleAndExtension(rawFileName: string): {
+export function splitFileTitleAndExtension(
+  rawFileName: string,
+  mimeType?: string
+): {
   readonly displayTitle: string;
   readonly extension: string;
 } {
   const cleanName = path.basename((rawFileName || STORAGE_CONFIG.FILENAME.DEFAULT_NAME).trim());
   const rawExt = path.extname(cleanName).toLowerCase();
   const stem = path.basename(cleanName, path.extname(cleanName)).trim();
+  const mimeFallbackExt =
+    mimeType && mimeType in STORAGE_CONFIG.MIME_TO_EXTENSION
+      ? STORAGE_CONFIG.MIME_TO_EXTENSION[
+          mimeType as keyof typeof STORAGE_CONFIG.MIME_TO_EXTENSION
+        ]
+      : undefined;
   return {
     displayTitle: (stem || STORAGE_CONFIG.FILENAME.FALLBACK_BASE_NAME).slice(
       0,
       UPLOAD_TITLE_MAX_LENGTH
     ),
-    extension: rawExt || STORAGE_CONFIG.FILENAME.DEFAULT_EXTENSION,
+    extension: rawExt || mimeFallbackExt || STORAGE_CONFIG.FILENAME.DEFAULT_EXTENSION,
   };
 }
 

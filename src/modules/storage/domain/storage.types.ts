@@ -12,6 +12,9 @@ import {
 
 export const StorageProviderKeySchema = z.enum(STORAGE_CONFIG.PROVIDERS);
 export const DocumentCategorySchema = z.enum(STORAGE_CONFIG.CATEGORIES);
+export const PatientSelfServiceCategorySchema = z.enum(
+  STORAGE_CONFIG.PATIENT_SELF_SERVICE_CATEGORIES
+);
 export const DocumentLifecycleStatusSchema = z.enum(STORAGE_CONFIG.LIFECYCLE_STATUSES);
 export const AllowedMimeTypeSchema = z.enum(STORAGE_CONFIG.ALLOWED_MIME_TYPES);
 export const AttachedDocTypeSchema = z.enum(STORAGE_CONFIG.ALLOWED_ATTACHED_DOCTYPES);

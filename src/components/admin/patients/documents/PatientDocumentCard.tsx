@@ -5,9 +5,10 @@ import { ChevronDown, Download, Eye, FileImage, FileText, Loader2, Tag } from 'l
 import { DIAGNOSTICS_CONFIG } from '@/config/diagnostics';
 import type { AdminUiLocale } from '@/config/locale';
 import {
+  isImageFileName,
+  isImageOnlyDocumentCategory,
   STORAGE_CONFIG,
   type DocumentCategory,
-  type DocumentLifecycleStatus,
 } from '@/config/storage';
 import { getPatientProfileCopy } from '@/copy/patient-profile';
 import type { ClinicalFile } from '@/lib/erpnext/types';
@@ -18,6 +19,7 @@ import type { PreviewableDocument } from '@/components/admin/DocumentPreviewDial
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
+  DOCUMENT_STATUS_BADGE_STYLES,
   formatFileSizeLabel,
   resolveDocumentCategoryBucket,
   resolveDocumentLifecycleStatus,
@@ -31,17 +33,6 @@ export interface PatientDocumentCardProps {
   readonly onCategoryChange: (file: ClinicalFile, nextCategory: DocumentCategory) => void;
   readonly onPreview: (doc: PreviewableDocument) => void;
   readonly onApprovedOrRejected?: () => void;
-}
-
-const STATUS_BADGE_STYLES: Record<DocumentLifecycleStatus, string> = {
-  approved: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  pending_review: 'bg-amber-50 text-amber-800 border-amber-200',
-  rejected: 'bg-rose-50 text-rose-700 border-rose-200',
-  archived: 'bg-slate-100 text-slate-600 border-slate-200',
-};
-
-function isImageFileName(fileName: string): boolean {
-  return /\.(jpg|jpeg|png|webp)$/i.test(fileName);
 }
 
 /**
@@ -80,7 +71,10 @@ export function PatientDocumentCard({
               {file.file_name}
             </div>
             <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-1.5">
-              <Badge variant="outline" className={cn('text-[10px] font-bold', STATUS_BADGE_STYLES[status])}>
+              <Badge
+                variant="outline"
+                className={cn('text-[10px] font-bold', DOCUMENT_STATUS_BADGE_STYLES[status])}
+              >
                 {copy.statuses[status]}
               </Badge>
               {file.creation && (
@@ -154,11 +148,14 @@ export function PatientDocumentCard({
                     {categoryDisplay}
                   </option>
                 )}
-                {STORAGE_CONFIG.CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {copy.categories[cat]}
-                  </option>
-                ))}
+                {STORAGE_CONFIG.CATEGORIES.map((cat) => {
+                  const disallowed = isImageOnlyDocumentCategory(cat) && !isImg;
+                  return (
+                    <option key={cat} value={cat} disabled={disallowed}>
+                      {copy.categories[cat]}
+                    </option>
+                  );
+                })}
               </select>
               {isUpdatingCategory ? (
                 <Loader2 className="w-3 h-3 animate-spin text-[#1C3B2B] absolute end-2 top-1/2 -translate-y-1/2 pointer-events-none" />

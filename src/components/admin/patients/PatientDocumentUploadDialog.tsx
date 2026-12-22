@@ -6,7 +6,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { AlertCircle, CheckCircle2, ChevronDown, FileUp, Loader2, ShieldCheck } from 'lucide-react';
 import type { AdminUiLocale } from '@/config/locale';
 import { PATIENT_PROFILE_CONFIG } from '@/config/patient-profile';
-import { STORAGE_CONFIG, type DocumentCategory } from '@/config/storage';
+import {
+  isImageOnlyDocumentCategory,
+  STORAGE_CONFIG,
+  type DocumentCategory,
+} from '@/config/storage';
 import { getPatientProfileCopy } from '@/copy/patient-profile';
 import { getStorageCopy } from '@/copy/storage';
 import { cn } from '@/lib/utils';
@@ -37,6 +41,7 @@ export interface PatientDocumentUploadDialogProps {
   readonly isOpen: boolean;
   readonly onClose: () => void;
   readonly onSuccess?: () => void;
+  readonly initialCategory?: DocumentCategory;
   readonly locale?: AdminUiLocale;
 }
 
@@ -104,8 +109,37 @@ export function PatientDocumentUploadDialog({
   isOpen,
   onClose,
   onSuccess,
+  initialCategory = STORAGE_CONFIG.DEFAULTS.CATEGORY,
   locale = 'ar',
 }: PatientDocumentUploadDialogProps): React.ReactElement {
+  return (
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      {isOpen && (
+        <PatientDocumentUploadDialogBody
+          key={initialCategory}
+          patientId={patientId}
+          patientName={patientName}
+          onClose={onClose}
+          onSuccess={onSuccess}
+          initialCategory={initialCategory}
+          locale={locale}
+        />
+      )}
+    </Dialog>
+  );
+}
+
+function PatientDocumentUploadDialogBody({
+  patientId,
+  patientName,
+  onClose,
+  onSuccess,
+  initialCategory,
+  locale,
+}: Omit<PatientDocumentUploadDialogProps, 'isOpen'> & {
+  readonly initialCategory: DocumentCategory;
+  readonly locale: AdminUiLocale;
+}): React.ReactElement {
   const copy = getPatientProfileCopy(locale).subRoutes.documents;
   const dialogCopy = copy.uploadDialog;
   const storageCopy = getStorageCopy(locale);
@@ -121,7 +155,7 @@ export function PatientDocumentUploadDialog({
       schema as unknown as Parameters<typeof zodResolver>[0]
     ) as unknown as Resolver<PatientDocumentBatchUploadFormValues>,
     defaultValues: {
-      defaultCategory: STORAGE_CONFIG.DEFAULTS.CATEGORY,
+      defaultCategory: initialCategory,
       status: STORAGE_CONFIG.DEFAULTS.STATUS,
       items: [],
     },
@@ -136,8 +170,8 @@ export function PatientDocumentUploadDialog({
   const watchedStatus =
     useWatch({ control: form.control, name: 'status' }) ?? STORAGE_CONFIG.DEFAULTS.STATUS;
   const watchedDefaultCategory =
-    useWatch({ control: form.control, name: 'defaultCategory' }) ??
-    STORAGE_CONFIG.DEFAULTS.CATEGORY;
+    useWatch({ control: form.control, name: 'defaultCategory' }) ?? initialCategory;
+  const isImageOnlyDefault = isImageOnlyDocumentCategory(watchedDefaultCategory);
   const isSubmitting = form.formState.isSubmitting;
 
   const handleClose = (): void => {
@@ -234,8 +268,7 @@ export function PatientDocumentUploadDialog({
   const itemsListError = form.formState.errors.items?.message;
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
-      <DialogContent
+    <DialogContent
         dir={dir}
         className="max-w-2xl max-h-[92vh] flex flex-col bg-white rounded-[24px] border border-slate-200 ring-1 ring-[#C59B48]/25 p-0 overflow-hidden shadow-xl"
       >
@@ -306,10 +339,18 @@ export function PatientDocumentUploadDialog({
             </div>
 
             <FileDropzone
+              key={watchedDefaultCategory}
               multiple={true}
               onFilesSelect={handleFilesSelected}
               isUploading={isSubmitting}
               disabled={isSubmitting}
+              allowedMimeTypes={
+                isImageOnlyDefault ? STORAGE_CONFIG.IMAGE_MIME_TYPES : STORAGE_CONFIG.ALLOWED_MIME_TYPES
+              }
+              allowedExtensions={
+                isImageOnlyDefault ? STORAGE_CONFIG.IMAGE_EXTENSIONS : STORAGE_CONFIG.ALLOWED_EXTENSIONS
+              }
+              subtitleOverride={isImageOnlyDefault ? storageCopy.dropzoneImagesSubtitle : undefined}
               locale={locale}
             />
             {itemsListError && (
@@ -329,6 +370,7 @@ export function PatientDocumentUploadDialog({
                 {fields.map((field, index) => {
                   const currentItem = watchedItems[index] ?? field;
                   const titleErr = form.formState.errors.items?.[index]?.displayTitle?.message;
+                  const categoryErr = form.formState.errors.items?.[index]?.category?.message;
                   return (
                     <QueuedUploadRow
                       key={field.id}
@@ -338,6 +380,7 @@ export function PatientDocumentUploadDialog({
                       displayTitle={currentItem.displayTitle}
                       category={currentItem.category}
                       titleError={titleErr}
+                      categoryError={categoryErr}
                       uploadError={itemErrors[field.id]}
                       disabled={isSubmitting}
                       locale={locale}
@@ -412,6 +455,5 @@ export function PatientDocumentUploadDialog({
           </DialogFooter>
         </form>
       </DialogContent>
-    </Dialog>
   );
 }

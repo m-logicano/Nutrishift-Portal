@@ -295,6 +295,18 @@ export const patientProfileCopyEn = {
         'Radiology & Scans': 'Radiology & Scans',
         Prescription: 'Prescription / Medical Report',
         'General Document': 'General Document',
+        'Follow-up Personal Photos': 'Follow-up Personal Photos',
+      },
+      followUpPhotos: {
+        title: 'Follow-up Personal Photos',
+        subtitle: 'Confidential patient progress and follow-up photos (JPEG, PNG, WebP images only).',
+        countBadge: (count: number): string => `${count} ${count === 1 ? 'photo' : 'photos'}`,
+        uploadButton: 'Upload Follow-up Photo',
+        emptyTitle: 'No follow-up personal photos yet',
+        emptyDescription: 'Progress and follow-up photos uploaded by clinical staff or the patient portal will appear here.',
+        emptyCta: 'Upload First Follow-up Photo',
+        imageOnlyHint: 'Images only (JPEG / PNG / WebP)',
+        thumbnailError: 'Thumbnail preview unavailable',
       },
       statuses: {
         approved: 'Approved',
@@ -329,6 +341,7 @@ export const patientProfileCopyEn = {
           maxFilesExceeded: (max: number): string => `You can upload up to ${max} files per batch.`,
           titleRequired: 'Document title cannot be empty.',
           titleTooLong: (max: number): string => `Document title must be ${max} characters or fewer.`,
+          imageOnlyCategory: 'Follow-up Personal Photos only accepts image files (JPEG, PNG, WebP).',
         },
       },
     },
@@ -687,6 +700,18 @@ export type PatientProfileCopy = {
         readonly 'Radiology & Scans': string;
         readonly Prescription: string;
         readonly 'General Document': string;
+        readonly 'Follow-up Personal Photos': string;
+      };
+      readonly followUpPhotos: {
+        readonly title: string;
+        readonly subtitle: string;
+        readonly countBadge: (count: number) => string;
+        readonly uploadButton: string;
+        readonly emptyTitle: string;
+        readonly emptyDescription: string;
+        readonly emptyCta: string;
+        readonly imageOnlyHint: string;
+        readonly thumbnailError: string;
       };
       readonly statuses: {
         readonly approved: string;
@@ -719,6 +744,7 @@ export type PatientProfileCopy = {
           readonly maxFilesExceeded: (max: number) => string;
           readonly titleRequired: string;
           readonly titleTooLong: (max: number) => string;
+          readonly imageOnlyCategory: string;
         };
       };
     };

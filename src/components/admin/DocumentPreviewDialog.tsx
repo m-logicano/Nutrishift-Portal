@@ -19,6 +19,7 @@ interface DocumentPreviewDialogProps {
   isOpen: boolean;
   onClose: () => void;
   document: PreviewableDocument | null;
+  allowDownload?: boolean;
   locale?: AdminUiLocale;
 }
 
@@ -26,6 +27,7 @@ export function DocumentPreviewDialog({
   isOpen,
   onClose,
   document,
+  allowDownload = true,
   locale = 'ar',
 }: DocumentPreviewDialogProps) {
   const [zoomLevel, setZoomLevel] = useState(1);
@@ -107,12 +109,14 @@ export function DocumentPreviewDialog({
               </div>
             )}
 
-            <Button variant="default" size="sm" asChild className="gap-1.5 text-xs h-8 font-bold">
-              <a href={downloadUrl} download={document.fileName}>
-                <Download className="w-3.5 h-3.5" />
-                <span>{copy.actionDownload}</span>
-              </a>
-            </Button>
+            {allowDownload && (
+              <Button variant="default" size="sm" asChild className="gap-1.5 text-xs h-8 font-bold">
+                <a href={downloadUrl} download={document.fileName}>
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{copy.actionDownload}</span>
+                </a>
+              </Button>
+            )}
           </div>
         </DialogHeader>
 

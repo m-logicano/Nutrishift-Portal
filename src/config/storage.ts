@@ -23,6 +23,10 @@ export const STORAGE_CONFIG = {
     'image/webp',
   ] as const,
 
+  // Image-only MIME types and extensions (used by photo categories)
+  IMAGE_MIME_TYPES: ['image/jpeg', 'image/png', 'image/webp'] as const,
+  IMAGE_EXTENSIONS: ['.jpg', '.jpeg', '.png', '.webp'] as const,
+
   // Allowed file extensions
   ALLOWED_EXTENSIONS: ['.pdf', '.jpg', '.jpeg', '.png', '.webp'] as const,
 
@@ -33,7 +37,33 @@ export const STORAGE_CONFIG = {
     'Radiology & Scans',
     'Prescription',
     'General Document',
+    'Follow-up Personal Photos',
   ] as const,
+
+  // Categories available to patients for self-service portal uploads
+  PATIENT_SELF_SERVICE_CATEGORIES: [
+    'Lab Test / InBody',
+    'Follow-up Personal Photos',
+    'Prescription',
+    'General Document',
+  ] as const,
+
+  // Categories restricted strictly to image files
+  IMAGE_ONLY_CATEGORIES: ['Follow-up Personal Photos'] as const,
+
+  MIME_TO_EXTENSION: {
+    'application/pdf': '.pdf',
+    'image/jpeg': '.jpg',
+    'image/png': '.png',
+    'image/webp': '.webp',
+  } as const,
+
+  MIME_ALLOWED_EXTENSIONS: {
+    'application/pdf': ['.pdf'],
+    'image/jpeg': ['.jpg', '.jpeg'],
+    'image/png': ['.png'],
+    'image/webp': ['.webp'],
+  } as const,
 
   // Document lifecycle states
   LIFECYCLE_STATUSES: [
@@ -48,9 +78,9 @@ export const STORAGE_CONFIG = {
 
   // Role and actor configuration
   ACCESS: {
-    STAFF_ROLES: ['admin', 'receptionist', 'doctor', 'dietitian'] as const,
-    AUTH_STAFF_ROLES: ['admin', 'receptionist', 'dietitian'] as const,
-    ALL_ACTOR_ROLES: ['patient', 'doctor', 'dietitian', 'receptionist', 'admin', 'system'] as const,
+    STAFF_ROLES: ['admin', 'clinic_manager', 'receptionist', 'doctor', 'dietitian', 'nurse', 'accountant'] as const,
+    AUTH_STAFF_ROLES: ['admin', 'clinic_manager', 'receptionist', 'dietitian', 'nurse', 'accountant'] as const,
+    ALL_ACTOR_ROLES: ['patient', 'doctor', 'dietitian', 'receptionist', 'nurse', 'accountant', 'clinic_manager', 'admin', 'system'] as const,
   },
 
   // Domain defaults
@@ -81,7 +111,12 @@ export const STORAGE_CONFIG = {
     DEFAULT_FOLDER: 'Home/Attachments',
     ATTACHED_TO_DOCTYPE: 'Patient' as const,
     IS_PRIVATE: 1 as const, // Strict HIPAA/GDPR isolation
-    REQUEST_TIMEOUT_MS: 30_000, // 30s timeout for binary upload/stream I/O
+    REQUEST_TIMEOUT_MS: 30_000, // 30s timeout for quick metadata/delete API calls
+    UPLOAD_TIMEOUT_BASE_MS: 60_000, // 60s base timeout for binary uploads
+    UPLOAD_TIMEOUT_PER_MB_MS: 6_000, // +6s per MB (8 MB => 108s, 25 MB => 210s)
+    UPLOAD_TIMEOUT_MAX_MS: 225_000, // 225s cap (15s headroom under 240s route maxDuration)
+    STREAM_TIMEOUT_MS: 120_000, // 120s timeout for binary download/view streams
+    ROUTE_MAX_DURATION_SECONDS: 240, // Must match static `export const maxDuration = 240` on upload routes/pages
     FALLBACK_MIME_TYPE: 'application/octet-stream',
   },
 
@@ -104,3 +139,76 @@ export type DocumentLifecycleStatus = (typeof STORAGE_CONFIG.LIFECYCLE_STATUSES)
 export type AttachedDocType = (typeof STORAGE_CONFIG.ALLOWED_ATTACHED_DOCTYPES)[number];
 export type StorageStaffRole = (typeof STORAGE_CONFIG.ACCESS.STAFF_ROLES)[number];
 export type StorageActorRole = (typeof STORAGE_CONFIG.ACCESS.ALL_ACTOR_ROLES)[number];
+
+const BYTES_PER_MB = 1024 * 1024;
+
+/**
+ * Computes a size-scaled timeout (ms) for binary file uploads to ERPNext,
+ * bounded between UPLOAD_TIMEOUT_BASE_MS and UPLOAD_TIMEOUT_MAX_MS.
+ */
+export function computeUploadTimeoutMs(fileSizeBytes: number): number {
+  const safeBytes = Number.isFinite(fileSizeBytes) && fileSizeBytes > 0 ? fileSizeBytes : 0;
+  const sizeMb = Math.ceil(safeBytes / BYTES_PER_MB);
+  const scaled =
+    STORAGE_CONFIG.ERPNEXT.UPLOAD_TIMEOUT_BASE_MS +
+    sizeMb * STORAGE_CONFIG.ERPNEXT.UPLOAD_TIMEOUT_PER_MB_MS;
+  return Math.min(scaled, STORAGE_CONFIG.ERPNEXT.UPLOAD_TIMEOUT_MAX_MS);
+}
+
+/**
+ * Returns true if the given document category only allows image files (JPEG, PNG, WebP).
+ */
+export function isImageOnlyDocumentCategory(category: string | null | undefined): boolean {
+  if (!category) return false;
+  return (STORAGE_CONFIG.IMAGE_ONLY_CATEGORIES as readonly string[]).includes(category.trim());
+}
+
+/**
+ * Returns true if the filename or extension represents an allowed image format.
+ */
+export function isImageFileName(fileNameOrExt: string | null | undefined): boolean {
+  if (!fileNameOrExt) return false;
+  const normalized = fileNameOrExt.trim().toLowerCase();
+  return STORAGE_CONFIG.IMAGE_EXTENSIONS.some((ext) => normalized.endsWith(ext));
+}
+
+/**
+ * Returns true if the given filename's extension matches the detected MIME type.
+ * If the filename has no extension, returns true (caller should derive extension from MIME).
+ */
+export function isExtensionMatchingMime(
+  fileName: string,
+  mimeType: AllowedMimeType
+): boolean {
+  const dotIdx = fileName.trim().lastIndexOf('.');
+  if (dotIdx <= 0) return true;
+  const ext = fileName.trim().slice(dotIdx).toLowerCase();
+  const validExts: readonly string[] = STORAGE_CONFIG.MIME_ALLOWED_EXTENSIONS[mimeType];
+  return validExts.includes(ext);
+}
+
+/**
+ * Appends the canonical extension for the detected MIME type when the filename has none.
+ */
+export function ensureFileNameExtensionFromMime(
+  fileName: string,
+  mimeType: AllowedMimeType
+): string {
+  const trimmed = fileName.trim();
+  const dotIdx = trimmed.lastIndexOf('.');
+  if (dotIdx > 0 && dotIdx < trimmed.length - 1) {
+    return trimmed;
+  }
+  return `${trimmed}${STORAGE_CONFIG.MIME_TO_EXTENSION[mimeType]}`;
+}
+
+/**
+ * Ensures all canonical STORAGE_CONFIG.CATEGORIES are included alongside any clinic defaults.
+ */
+export function mergeCanonicalDocumentCategories(
+  configured: readonly string[]
+): DocumentCategory[] {
+  const canonicalSet = new Set<string>(STORAGE_CONFIG.CATEGORIES);
+  const validConfigured = configured.filter((cat): cat is DocumentCategory => canonicalSet.has(cat));
+  return Array.from(new Set<DocumentCategory>([...validConfigured, ...STORAGE_CONFIG.CATEGORIES]));
+}

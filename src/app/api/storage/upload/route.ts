@@ -2,27 +2,21 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import { STORAGE_CONFIG } from '@/config/storage';
 import { STORAGE_COPY } from '@/copy/storage';
-import { InvalidFileSignatureError } from '@/lib/storage/magic-bytes';
 import { isStorageStaffRole } from '@/modules/storage/application/file-access-policy';
+import { mapUploadError } from '@/modules/storage/application/map-upload-error';
 import { parseUploadFormData } from '@/modules/storage/application/parse-upload-form';
 import { uploadDocumentService } from '@/modules/storage/application/upload-document.service';
-import { StorageUpstreamError, UploadValidationError } from '@/modules/storage/domain/storage.errors';
 import type { StorageActorRole } from '@/modules/storage/domain/storage.types';
 
 export const runtime = 'nodejs';
+export const maxDuration = 240;
 
 function mapUploadErrorResponse(err: unknown): NextResponse {
-  if (err instanceof UploadValidationError) {
-    return NextResponse.json({ error: err.message, code: err.code }, { status: err.statusCode });
-  }
-  if (err instanceof InvalidFileSignatureError) {
-    return NextResponse.json({ error: err.message, code: 'INVALID_FILE_SIGNATURE' }, { status: 400 });
-  }
-  if (err instanceof StorageUpstreamError) {
-    return NextResponse.json({ error: STORAGE_COPY.ar.errors.upstreamStorageError }, { status: 502 });
-  }
-  const message = err instanceof Error ? err.message : STORAGE_COPY.ar.errors.uploadFailed;
-  return NextResponse.json({ error: message }, { status: 500 });
+  const mapped = mapUploadError(err);
+  return NextResponse.json(
+    { error: mapped.message, code: mapped.code },
+    { status: mapped.statusCode }
+  );
 }
 
 /**
@@ -49,6 +43,7 @@ export async function POST(req: NextRequest) {
     const parsed = await parseUploadFormData(formData, {
       overridePatientId: isStaff ? undefined : sessionPatientId,
       forcedStatus: isStaff ? undefined : STORAGE_CONFIG.DEFAULTS.PATIENT_SELF_SERVICE_STATUS,
+      allowedCategories: isStaff ? undefined : STORAGE_CONFIG.PATIENT_SELF_SERVICE_CATEGORIES,
       defaultCategory: isStaff
         ? STORAGE_CONFIG.DEFAULTS.CATEGORY
         : STORAGE_CONFIG.DEFAULTS.PATIENT_SELF_SERVICE_CATEGORY,

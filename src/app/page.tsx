@@ -28,16 +28,18 @@ import {
 import { assessmentDispatchRepository } from '@/modules/assessments/infrastructure/repositories/assessment-dispatch.repo';
 import type { AppointmentAssessmentDispatch } from '@/modules/assessments/domain/assessment.types';
 import { mapPortalAppointmentDoc } from '@/modules/appointments/domain/appointment-duration-snapshot';
+import { mapClinicalFilesToPortalItems } from '@/modules/storage/domain/portal-file.mapper';
 import { loadCatalogNameMap } from '@/modules/catalog/infrastructure/catalog-name-map';
 import { getClinicDefaults, type ClinicDefaults } from '@/modules/admin/clinic-settings';
 import { getPortalProfileSnapshot } from '@/modules/patients/application/portal-profile.service';
 import type { PortalProfileSnapshot } from '@/modules/patients/domain/portal-profile.types';
+import { isStaffRoleId } from '@/config/permissions';
 
 export default async function HomePage() {
   const session = await auth();
   const rawUser = session?.user as Record<string, unknown> | undefined;
   const patientId = (rawUser?.patient_id as string) || (rawUser?.patientId as string) || '';
-  const isStaff = rawUser?.kind === 'staff' || ['admin', 'receptionist', 'dietitian'].includes(rawUser?.role as string);
+  const isStaff = rawUser?.kind === 'staff' || isStaffRoleId(rawUser?.role as string);
 
   if (isStaff) {
     redirect('/admin/dashboard');
@@ -183,16 +185,7 @@ export default async function HomePage() {
         notes: v.vital_signs_note || v.nutrition_note || '-',
       }));
 
-      filesData = (allFiles || []).map((f) => ({
-        name: f.name,
-        file_name: f.file_name,
-        file_url: `/api/storage/files/${encodeURIComponent(f.name)}?action=view`,
-        category: f.file_category === 'Diet Plan' || f.file_name.toLowerCase().includes('diet') || f.file_name.toLowerCase().includes('nutrition')
-          ? 'diet_plan'
-          : 'other',
-        attached_to_name: f.attached_to_name || undefined,
-        creation: f.creation ? f.creation.split(' ')[0] : undefined,
-      }));
+      filesData = mapClinicalFilesToPortalItems(allFiles || []);
     } catch (err) {
       console.error('[HomePage] ERPNext fetch error:', err);
     }
