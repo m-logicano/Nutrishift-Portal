@@ -1,4 +1,5 @@
 import 'server-only';
+import { isRedisAvailable, tripRedisCircuitOnError } from '@/lib/redis/circuit';
 import { redis } from '@/lib/redis/client';
 
 export interface AuditEntry {
@@ -19,6 +20,9 @@ const MAX_PATIENT_LOGS = 200;
  * Appends an audit event to Redis with automatic trimming and per-patient indexing.
  */
 export async function logAudit(entry: AuditEntry): Promise<void> {
+  if (!isRedisAvailable()) {
+    return;
+  }
   try {
     const record: AuditEntry = {
       ...entry,
@@ -39,6 +43,7 @@ export async function logAudit(entry: AuditEntry): Promise<void> {
       await redis.expire(patientKey, 60 * 60 * 24 * 90); // 90 days retention
     }
   } catch (err) {
+    tripRedisCircuitOnError(err);
     // Audit logging should never crash the main operation, but log to stderr
     console.error('[Audit Logger Error]:', err);
   }
@@ -48,10 +53,14 @@ export async function logAudit(entry: AuditEntry): Promise<void> {
  * Retrieves the most recent audit events.
  */
 export async function getRecentAuditLogs(limit: number = 50): Promise<AuditEntry[]> {
+  if (!isRedisAvailable()) {
+    return [];
+  }
   try {
     const raw = await redis.lrange(AUDIT_LOG_KEY, 0, Math.min(limit, 200) - 1);
     return raw.map((item) => JSON.parse(item) as AuditEntry);
   } catch (err) {
+    tripRedisCircuitOnError(err);
     console.error('[Audit Logger Fetch Error]:', err);
     return [];
   }
@@ -61,11 +70,15 @@ export async function getRecentAuditLogs(limit: number = 50): Promise<AuditEntry
  * Retrieves audit history for a specific patient.
  */
 export async function getPatientAuditLogs(patientId: string, limit: number = 20): Promise<AuditEntry[]> {
+  if (!isRedisAvailable()) {
+    return [];
+  }
   try {
     const key = `audit:patient:${patientId}`;
     const raw = await redis.lrange(key, 0, Math.min(limit, 50) - 1);
     return raw.map((item) => JSON.parse(item) as AuditEntry);
   } catch (err) {
+    tripRedisCircuitOnError(err);
     console.error('[Patient Audit Fetch Error]:', err);
     return [];
   }

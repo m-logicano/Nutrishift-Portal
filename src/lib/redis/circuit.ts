@@ -31,6 +31,21 @@ export function resetRedisCircuit(): void {
 }
 
 /**
+ * Trips the Redis fast-fail circuit breaker when a command fails due to a
+ * Redis connectivity or timeout error rather than a domain/data error.
+ */
+export function tripRedisCircuitOnError(err: unknown): void {
+  const name = err instanceof Error ? err.name : '';
+  const message = err instanceof Error ? err.message : String(err);
+  const isTransient = REDIS_CONFIG.transientFailurePatterns.some(
+    (pattern) => name.includes(pattern) || message.includes(pattern)
+  );
+  if (isTransient) {
+    openRedisCircuit();
+  }
+}
+
+/**
  * Fast-fail guard for optional cache and Pub/Sub paths.
  * Returns false immediately in production/serverless when unconfigured, or while circuit is open.
  */

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { REDIS_CONFIG } from '@/config/redis';
+import { tripRedisCircuitOnError } from './circuit';
 import {
   createRedisClient,
   isRedisAvailable,
@@ -79,5 +80,21 @@ describe('Redis Client Configuration & Fast-Fail Circuit Breaker', () => {
 
   it('allows explicit Redis mocks in Vitest test mode unless circuit is tripped', () => {
     expect(isRedisAvailable()).toBe(true);
+  });
+
+  it('trips circuit on transient Redis connection/timeout errors and ignores non-connection errors', () => {
+    tripRedisCircuitOnError(new Error('WRONGTYPE Operation against a key holding the wrong kind of value'));
+    expect(isRedisCircuitOpen()).toBe(false);
+    expect(isRedisAvailable()).toBe(true);
+
+    const maxRetriesErr = new Error('Reached the max retries per request limit (which is 1).');
+    maxRetriesErr.name = 'MaxRetriesPerRequestError';
+    tripRedisCircuitOnError(maxRetriesErr);
+    expect(isRedisCircuitOpen()).toBe(true);
+    expect(isRedisAvailable()).toBe(false);
+
+    resetRedisCircuitForTests();
+    tripRedisCircuitOnError(new Error('Command timed out'));
+    expect(isRedisCircuitOpen()).toBe(true);
   });
 });

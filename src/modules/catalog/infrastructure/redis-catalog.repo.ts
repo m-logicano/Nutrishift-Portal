@@ -1,4 +1,5 @@
 import 'server-only';
+import { isRedisAvailable, tripRedisCircuitOnError } from '@/lib/redis/circuit';
 import { redis } from '@/lib/redis/client';
 import { getClinicDefaults } from '@/modules/admin/clinic-settings';
 import { getCatalogItems } from '@/modules/catalog/service';
@@ -30,13 +31,16 @@ const TTL_OVERRIDES_SECONDS = 60;
  * Retrieves catalog services from Redis with automatic fallback to ERPNext catalog query.
  */
 export async function getCatalogServicesFromCache(): Promise<CatalogService[]> {
-  try {
-    const cached = await redis.get(REDIS_KEY_SERVICES);
-    if (cached) {
-      return z.array(CatalogServiceSchema).parse(JSON.parse(cached));
+  if (isRedisAvailable()) {
+    try {
+      const cached = await redis.get(REDIS_KEY_SERVICES);
+      if (cached) {
+        return z.array(CatalogServiceSchema).parse(JSON.parse(cached));
+      }
+    } catch (err) {
+      tripRedisCircuitOnError(err);
+      console.warn('[Catalog Repo] Redis read notice (services):', err);
     }
-  } catch (err) {
-    console.warn('[Catalog Repo] Redis read notice (services):', err);
   }
 
   // Fallback: fetch from ERPNext via catalog service
@@ -65,10 +69,13 @@ export async function getCatalogServicesFromCache(): Promise<CatalogService[]> {
     }
   }
 
-  try {
-    await redis.set(REDIS_KEY_SERVICES, JSON.stringify(services), 'EX', TTL_SERVICES_SECONDS);
-  } catch (err) {
-    console.warn('[Catalog Repo] Redis write notice (services):', err);
+  if (isRedisAvailable()) {
+    try {
+      await redis.set(REDIS_KEY_SERVICES, JSON.stringify(services), 'EX', TTL_SERVICES_SECONDS);
+    } catch (err) {
+      tripRedisCircuitOnError(err);
+      console.warn('[Catalog Repo] Redis write notice (services):', err);
+    }
   }
 
   return services;
@@ -78,13 +85,16 @@ export async function getCatalogServicesFromCache(): Promise<CatalogService[]> {
  * Retrieves composite packages from Redis with automatic fallback to ClinicDefaults.
  */
 export async function getCompositePackagesFromCache(): Promise<Record<string, CompositePackage>> {
-  try {
-    const cached = await redis.get(REDIS_KEY_PACKAGES);
-    if (cached) {
-      return z.record(z.string(), CompositePackageSchema).parse(JSON.parse(cached));
+  if (isRedisAvailable()) {
+    try {
+      const cached = await redis.get(REDIS_KEY_PACKAGES);
+      if (cached) {
+        return z.record(z.string(), CompositePackageSchema).parse(JSON.parse(cached));
+      }
+    } catch (err) {
+      tripRedisCircuitOnError(err);
+      console.warn('[Catalog Repo] Redis read notice (packages):', err);
     }
-  } catch (err) {
-    console.warn('[Catalog Repo] Redis read notice (packages):', err);
   }
 
   const defaults = await getClinicDefaults();
@@ -97,10 +107,13 @@ export async function getCompositePackagesFromCache(): Promise<Record<string, Co
     }
   }
 
-  try {
-    await redis.set(REDIS_KEY_PACKAGES, JSON.stringify(packages), 'EX', TTL_PACKAGES_SECONDS);
-  } catch (err) {
-    console.warn('[Catalog Repo] Redis write notice (packages):', err);
+  if (isRedisAvailable()) {
+    try {
+      await redis.set(REDIS_KEY_PACKAGES, JSON.stringify(packages), 'EX', TTL_PACKAGES_SECONDS);
+    } catch (err) {
+      tripRedisCircuitOnError(err);
+      console.warn('[Catalog Repo] Redis write notice (packages):', err);
+    }
   }
 
   return packages;
@@ -110,22 +123,28 @@ export async function getCompositePackagesFromCache(): Promise<Record<string, Co
  * Retrieves practitioner customizations from Redis with automatic fallback to ClinicDefaults.
  */
 export async function getDoctorCustomizationsFromCache(): Promise<Record<string, DoctorCustomization>> {
-  try {
-    const cached = await redis.get(REDIS_KEY_OVERRIDES);
-    if (cached) {
-      return z.record(z.string(), DoctorCustomizationSchema).parse(JSON.parse(cached));
+  if (isRedisAvailable()) {
+    try {
+      const cached = await redis.get(REDIS_KEY_OVERRIDES);
+      if (cached) {
+        return z.record(z.string(), DoctorCustomizationSchema).parse(JSON.parse(cached));
+      }
+    } catch (err) {
+      tripRedisCircuitOnError(err);
+      console.warn('[Catalog Repo] Redis read notice (overrides):', err);
     }
-  } catch (err) {
-    console.warn('[Catalog Repo] Redis read notice (overrides):', err);
   }
 
   const defaults = await getClinicDefaults();
   const customizations = defaults.practitionerCustomizations || {};
 
-  try {
-    await redis.set(REDIS_KEY_OVERRIDES, JSON.stringify(customizations), 'EX', TTL_OVERRIDES_SECONDS);
-  } catch (err) {
-    console.warn('[Catalog Repo] Redis write notice (overrides):', err);
+  if (isRedisAvailable()) {
+    try {
+      await redis.set(REDIS_KEY_OVERRIDES, JSON.stringify(customizations), 'EX', TTL_OVERRIDES_SECONDS);
+    } catch (err) {
+      tripRedisCircuitOnError(err);
+      console.warn('[Catalog Repo] Redis write notice (overrides):', err);
+    }
   }
 
   return customizations;

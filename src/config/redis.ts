@@ -14,4 +14,14 @@ export const REDIS_CONFIG = {
   maxRetryDelayMs: 500,
   unhealthyCooldownMs: 30_000,
   errorLogThrottleMs: 10_000,
+  transientFailurePatterns: [
+    'MaxRetriesPerRequestError',
+    'Command timed out',
+    'ECONNREFUSED',
+    'ETIMEDOUT',
+    'ENOTFOUND',
+    'EAI_AGAIN',
+    'EHOSTUNREACH',
+    'Connection is closed',
+  ],
 } as const;
