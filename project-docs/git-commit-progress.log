@@ -2673,3 +2673,414 @@ fcc82c0 feat(integrations): implement dynamic patient account linking and outbou
 63c8c5a feat(booking): add clinic-configurable per-channel booking lead times (feature 097)
 231e11a chore(env): align .env.example with active auth, clinic timezone, storage, and AI variables
 [2026-12-03 11:58:30] [SUCCESS] Completed Execution successfully.
+
+============================================================
+NutriShift Portal - Automated Feature Commit Run
+Started At: 2026-12-22 16:15:09 | Mode: DRY-RUN
+Manifest: scratch/commits_manifest_batch8.json | Commits: 9
+============================================================
+[2026-12-22 16:15:10] [INFO] Verified manifest safety: 381 files queued, 2 excluded.
+[2026-12-22 16:15:10] [INFO] Excluded [?]: .mcp.json (Local MCP server configuration (vercel, zite, fillout); excluded to match Batch 7 convention.)
+[2026-12-22 16:15:10] [INFO] Excluded [?]: .vscode/mcp.json (VS Code MCP server configuration (vercel, zite, fillout); excluded to match Batch 7 convention.)
+[2026-12-22 16:15:10] [INFO] ------------------------------------------------------------
+[2026-12-22 16:15:10] [INFO] Step [01/09] Commit 01: fix(infra): add Redis circuit-breaker fast-fail handling across catalog and audit logs (5 files)
+[2026-12-22 16:15:10] [INFO] [DRY-RUN] Verified 5 files; message has 10 lines.
+[2026-12-22 16:15:10] [INFO] ------------------------------------------------------------
+[2026-12-22 16:15:10] [INFO] Step [02/09] Commit 02: feat(comms): add branch-level WhatsApp number config and fallback resolution (6 files)
+[2026-12-22 16:15:10] [INFO] [DRY-RUN] Verified 6 files; message has 11 lines.
+[2026-12-22 16:15:10] [INFO] ------------------------------------------------------------
+[2026-12-22 16:15:10] [INFO] Step [03/09] Commit 03: fix(ui): normalize modal viewport sizing, mobile dock z-index layering, and Arabic financial labels (8 files)
+[2026-12-22 16:15:10] [INFO] [DRY-RUN] Verified 8 files; message has 13 lines.
+[2026-12-22 16:15:10] [INFO] ------------------------------------------------------------
+[2026-12-22 16:15:10] [INFO] Step [04/09] Commit 04: feat(auth): implement unified RBAC staff directory, portal user provisioning, login view, and security audit (115 files)
+[2026-12-22 16:15:10] [INFO] [DRY-RUN] Verified 115 files; message has 120 lines.
+[2026-12-22 16:15:10] [INFO] ------------------------------------------------------------
+[2026-12-22 16:15:10] [INFO] Step [05/09] Commit 05: feat(booking): implement sequential turn booking, channel policy guards, and roster schedule enhancements (56 files)
+[2026-12-22 16:15:10] [INFO] [DRY-RUN] Verified 56 files; message has 61 lines.
+[2026-12-22 16:15:10] [INFO] ------------------------------------------------------------
+[2026-12-22 16:15:10] [INFO] Step [06/09] Commit 06: feat(service-reports): add Omron BF511 device spec/template and InBody interconnected metrics (31 files)
+[2026-12-22 16:15:10] [INFO] [DRY-RUN] Verified 31 files; message has 36 lines.
+[2026-12-22 16:15:10] [INFO] ------------------------------------------------------------
+[2026-12-22 16:15:10] [INFO] Step [07/09] Commit 07: feat(documents): add follow-up personal photos gallery, image-only validation, and upload error mapping (45 files)
+[2026-12-22 16:15:10] [INFO] [DRY-RUN] Verified 45 files; message has 50 lines.
+[2026-12-22 16:15:10] [INFO] ------------------------------------------------------------
+[2026-12-22 16:15:10] [INFO] Step [08/09] Commit 08: feat(ai): implement Dynamic AI Platform with multi-protocol gateway, vault, and routing (feature 100) (98 files)
+[2026-12-22 16:15:10] [INFO] [DRY-RUN] Verified 98 files; message has 103 lines.
+[2026-12-22 16:15:10] [INFO] ------------------------------------------------------------
+[2026-12-22 16:15:10] [INFO] Step [09/09] Commit 09: feat(workflows): add dynamic action catalog, AI AST generator endpoint, and canvas action inspector (17 files)
+[2026-12-22 16:15:10] [INFO] [DRY-RUN] Verified 17 files; message has 22 lines.
+[2026-12-22 16:15:10] [INFO] ============================================================
+[2026-12-22 16:15:10] [INFO] Remaining git status entries:
+M .env.example
+ M .mcp.json
+ M .vscode/mcp.json
+ M package.json
+ M scripts/fixtures/assessment-variants.ts
+ M scripts/test-fill-appointment-forms.ts
+ M specs/020-public-booking-and-confirmation-toggle/contracts/public-booking.contract.ts
+ M src/actions/__tests__/care-manual-dispatch.test.ts
+ M src/actions/__tests__/storage.test.ts
+ M src/actions/admin.ts
+ M src/actions/appointments.ts
+ M src/actions/branches.ts
+ M src/actions/care.ts
+ M src/actions/catalog.ts
+ M src/actions/clinic-plans.ts
+ M src/actions/financial-accruals.ts
+ M src/actions/financial.ts
+ M src/actions/online-care.ts
+ M src/actions/public-booking.ts
+ M src/actions/queue-display.ts
+ M src/actions/service-reports.ts
+ M src/actions/storage.ts
+ M src/actions/subscriptions.ts
+ M src/app/(auth)/login/page.tsx
+ M src/app/admin/appointments/page.tsx
+ M src/app/admin/catalog/layout.tsx
+ M src/app/admin/catalog/packages/page.tsx
+ M src/app/admin/catalog/practitioners/page.tsx
+ M src/app/admin/catalog/services/page.tsx
+ M src/app/admin/clinic-care/assessments/page.tsx
+ M src/app/admin/clinic-care/layout.tsx
+ M src/app/admin/clinic-care/plans/page.tsx
+ M src/app/admin/clinic-care/sessions/page.tsx
+ M src/app/admin/documents/page.tsx
+ M src/app/admin/financial/accruals/page.tsx
+ M src/app/admin/financial/closeout/page.tsx
+ M src/app/admin/financial/insurance/page.tsx
+ M src/app/admin/financial/invoices/page.tsx
+ M src/app/admin/financial/layout.tsx
+ M src/app/admin/financial/payments/page.tsx
+ M src/app/admin/financial/refunds/page.tsx
+ M src/app/admin/layout.tsx
+ M src/app/admin/online-care/assessments/[id]/page.tsx
+ M src/app/admin/online-care/assessments/page.tsx
+ M src/app/admin/online-care/layout.tsx
+ M src/app/admin/online-care/plans/page.tsx
+ M src/app/admin/online-care/sessions/page.tsx
+ M src/app/admin/ops/page.tsx
+ M src/app/admin/patients/[id]/layout.tsx
+ M src/app/admin/patients/[id]/page.tsx
+ M src/app/admin/queue/page.tsx
+ M src/app/admin/settings/audit/page.tsx
+ M src/app/admin/settings/branches/views/BranchFormDialog.tsx
+ M src/app/admin/settings/branches/views/BranchesManagementView.tsx
+ M src/app/admin/settings/staff/page.tsx
+ M src/app/admin/staff/roster/page.tsx
+ M src/app/admin/staff/roster/views/RosterCalendarView.tsx
+ M src/app/admin/subscriptions/active/page.tsx
+ M src/app/admin/subscriptions/layout.tsx
+ M src/app/admin/subscriptions/pending/page.tsx
+ M src/app/admin/vitals/page.tsx
+ M src/app/admin/workflows/[workflowId]/page.tsx
+ M src/app/admin/workflows/executions/[instanceId]/page.tsx
+ M src/app/admin/workflows/page.tsx
+ M src/app/api/ai/consult/route.ts
+ M src/app/api/storage/upload/route.ts
+ M src/app/api/workflows/[workflowId]/route.ts
+ M src/app/api/workflows/executions/[instanceId]/route.ts
+ M src/app/api/workflows/route.ts
+ M src/app/book/page.tsx
+ M src/app/ghost-portal.css
+ M src/app/page.tsx
+ M src/auth.config.ts
+ M src/components/admin/AdminSidebar.tsx
+ M src/components/admin/BookingSuccessView.tsx
+ M src/components/admin/DocumentPreviewDialog.tsx
+ M src/components/admin/MobileNavDrawer.tsx
+ M src/components/admin/PatientSearchCombobox.tsx
+ M src/components/admin/QuickAppointmentDialog.tsx
+ M src/components/admin/QuickBookingForm.tsx
+ M src/components/admin/ReceptionSlotGrid.tsx
+ M src/components/admin/UploadDocumentForm.tsx
+ M src/components/admin/financial/FinancialSubNav.tsx
+ M src/components/admin/financial/views/PaymentsLedgerView.tsx
+ M src/components/admin/patients/PatientDocumentUploadDialog.tsx
+ M src/components/admin/patients/PatientDocumentsGrid.tsx
+ M src/components/admin/patients/PatientProfileHeaderActions.tsx
+ M src/components/admin/patients/__tests__/PatientDocumentUploadDialog.test.tsx
+ M src/components/admin/patients/__tests__/PatientDocumentsGrid.test.tsx
+ M src/components/admin/patients/documents/PatientDocumentCard.tsx
+ M src/components/admin/patients/documents/PatientDocumentsToolbar.tsx
+ M src/components/admin/patients/documents/QueuedUploadRow.tsx
+ M src/components/admin/patients/documents/__tests__/document-view-helpers.test.ts
+ M src/components/admin/patients/documents/document-upload-batch.ts
+ M src/components/admin/patients/documents/document-upload.schema.ts
+ M src/components/admin/patients/documents/document-view-helpers.ts
+ M src/components/admin/patients/inbody/PatientInBodyCaptureModal.tsx
+ M src/components/admin/patients/inbody/PatientInBodyReviewSlider.tsx
+ M src/components/admin/patients/inbody/__tests__/PatientInBodyCaptureModal.test.tsx
+ M src/components/admin/patients/inbody/__tests__/inbody-report-display.test.ts
+ M src/components/admin/patients/inbody/inbody-report-display.ts
+ M src/components/admin/roster/DefineScheduleModal.tsx
+ M src/components/admin/roster/RosterDayDetailsModal.tsx
+ M src/components/admin/roster/ViewScheduleModal.tsx
+ M src/components/admin/settings/IntegrationsHealthCard.tsx
+ M src/components/admin/settings/ManualPaymentSettingsCard.tsx
+ M src/components/admin/settings/SecurityAuditViewer.tsx
+ M src/components/admin/settings/SettingsNavTabs.tsx
+ M src/components/admin/settings/StaffRoleManager.tsx
+ M src/components/auth/PermissionGate.tsx
+ M src/components/diagnostics/print/InBodyPrintableDocument.tsx
+ M src/components/layout/Header.tsx
+ M src/components/portal/AdvancePaymentModal.tsx
+ M src/components/portal/AppointmentBookingModal.tsx
+ M src/components/portal/AppointmentsWidget.tsx
+ M src/components/portal/ManualPaymentModal.tsx
+ M src/components/portal/PatientUploadDocumentModal.tsx
+ M src/components/portal/PlanUpgradeDrawer.tsx
+ M src/components/portal/UnifiedPortalApp.tsx
+ M src/components/storage/FileDropzone.tsx
+ M src/components/ui/dialog.tsx
+ M src/components/workflows/JsonAstModal.tsx
+ M src/config/appointments.ts
+ M src/config/care-pricing.ts
+ M src/config/communications.ts
+ M src/config/diagnostics.ts
+ M src/config/env.ts
+ M src/config/investigations.ts
+ M src/config/permissions.ts
+ M src/config/queue.ts
+ M src/config/redis.ts
+ M src/config/storage.ts
+ M src/copy/appointments.ts
+ M src/copy/diagnostics.ar.ts
+ M src/copy/diagnostics.en.ts
+ M src/copy/index.ts
+ M src/copy/patient-profile.ar.ts
+ M src/copy/patient-profile.en.ts
+ M src/copy/roster.ar.ts
+ M src/copy/services.ts
+ M src/copy/settings.ts
+ M src/copy/storage.ts
+ M src/hooks/useAppointmentBooking.ts
+ M src/lib/audit/logger.ts
+ M src/lib/auth/__tests__/google-sync-decoupled.test.ts
+ M src/lib/auth/erpnext-login.ts
+ M src/lib/auth/google-sync.ts
+ M src/lib/auth/guards.ts
+ M src/lib/auth/types.ts
+ M src/lib/bootstrap/register-workflow-actions.ts
+ M src/lib/erpnext/services.auth.test.ts
+ M src/lib/erpnext/services.ts
+ M src/lib/i18n/dictionaries.ts
+ M src/lib/queue/workers.ts
+ M src/lib/redis/circuit.ts
+ M src/lib/redis/client.test.ts
+ M src/lib/whatsapp/url-builder.test.ts
+ M src/lib/whatsapp/url-builder.ts
+ M src/modules/admin/clinic-settings.types.ts
+ M src/modules/admin/patient-directory.ts
+ D src/modules/ai/extraction-profile.repo.ts
+ D src/modules/ai/gemini.ts
+ M src/modules/ai/structured-extractor.test.ts
+ M src/modules/ai/structured-extractor.ts
+ M src/modules/ai/structured-extractor.types.ts
+ M src/modules/appointments/application/book-appointment.action.ts
+ M src/modules/appointments/application/get-available-slots.action.ts
+ M src/modules/appointments/application/recalculate-queue.job.ts
+ M src/modules/appointments/application/reschedule-appointment.action.ts
+ M src/modules/appointments/domain/appointment.types.ts
+ M src/modules/appointments/domain/day-status-calculator.ts
+ M src/modules/appointments/domain/public-booking.validator.ts
+ M src/modules/appointments/domain/queue-telemetry-contracts.ts
+ M src/modules/appointments/domain/slot-generator.ts
+ M src/modules/appointments/infrastructure/appointment-type.repo.ts
+ M src/modules/appointments/infrastructure/appointment.repo.ts
+ M src/modules/appointments/infrastructure/queue.cache.ts
+ M src/modules/appointments/infrastructure/schedule.repo.ts
+ M src/modules/appointments/types.ts
+ M src/modules/assessments/application/resolve-conflict.action.ts
+ M src/modules/auth/application/__tests__/permission-engine.test.ts
+ M src/modules/auth/application/impersonation.service.ts
+ M src/modules/auth/application/permission-engine.ts
+ M src/modules/auth/application/staff-roles.action.ts
+ M src/modules/auth/domain/impersonation.types.ts
+ M src/modules/auth/infrastructure/__tests__/role-policy.repo.test.ts
+ M src/modules/auth/infrastructure/role-policy.repo.ts
+ M src/modules/catalog/domain/catalog.types.ts
+ M src/modules/catalog/domain/multi-service-calculator.ts
+ M src/modules/catalog/domain/service-presentation.ts
+ M src/modules/catalog/infrastructure/redis-catalog.repo.ts
+ M src/modules/catalog/service.ts
+ M src/modules/integrations/application/__tests__/retry-patient-sync.action.test.ts
+ M src/modules/integrations/application/retry-patient-sync.action.ts
+ M src/modules/investigations/application/__tests__/ingest-and-extract.test.ts
+ M src/modules/investigations/application/extract-investigation.use-case.ts
+ M src/modules/investigations/application/workflow-actions.ts
+ M src/modules/investigations/infrastructure/seeders/seed-investigations-from-hms.ts
+ M src/modules/patients/application/__tests__/erpnext-patient.gateway.test.ts
+ M src/modules/patients/infrastructure/erpnext-customer.gateway.ts
+ M src/modules/patients/infrastructure/erpnext-patient.gateway.ts
+ M src/modules/roster/application/bulk-holiday.action.ts
+ M src/modules/roster/application/delay-permission.action.ts
+ M src/modules/roster/application/doctor-break.action.ts
+ M src/modules/roster/application/holiday.action.ts
+ M src/modules/roster/application/leave.action.ts
+ M src/modules/roster/application/staff-schedule.action.ts
+ M src/modules/roster/application/staff-shift.action.ts
+ M src/modules/roster/domain/practitioner-staff-mapper.ts
+ M src/modules/roster/domain/roster.types.ts
+ M src/modules/roster/domain/schedule-validator.ts
+ M src/modules/roster/infrastructure/erpnext-roster.adapter.ts
+ M src/modules/roster/infrastructure/roster-cache.repo.ts
+ M src/modules/service-reports/application/__tests__/capture-service-report.test.ts
+ M src/modules/service-reports/application/extract-service-report.service.ts
+ M src/modules/service-reports/domain/body-composition-device.types.ts
+ M src/modules/service-reports/domain/formulas/body-composition.calc.ts
+ M src/modules/service-reports/domain/service-report-template.types.ts
+ M src/modules/service-reports/infrastructure/device-registry/__tests__/body-composition-device.registry.test.ts
+ M src/modules/service-reports/infrastructure/device-registry/body-composition-device.registry.ts
+ M src/modules/service-reports/infrastructure/parsers/inbody-collective-csv.parser.ts
+ M src/modules/service-reports/templates/__tests__/extensibility.test.ts
+ M src/modules/service-reports/templates/inbody-catalog.seed.ts
+ M src/modules/service-reports/templates/register-templates.ts
+ M src/modules/storage/application/__tests__/document-category.service.test.ts
+ M src/modules/storage/application/__tests__/parse-upload-form.test.ts
+ M src/modules/storage/application/__tests__/upload-document.service.test.ts
+ M src/modules/storage/application/document-category.service.ts
+ M src/modules/storage/application/parse-upload-form.ts
+ M src/modules/storage/application/upload-document.service.ts
+ M src/modules/storage/domain/storage.errors.ts
+ M src/modules/storage/domain/storage.types.ts
+ M src/modules/storage/infrastructure/__tests__/erpnext-storage.provider.test.ts
+ M src/modules/storage/infrastructure/erpnext-storage.provider.ts
+ M src/modules/workflows/application/workflow-engine.service.ts
+ M src/modules/workflows/domain/contracts/workflow-registry.contract.ts
+ M src/modules/workflows/infrastructure/worker.ts
+ M src/server/db/schema.ts
+ M src/server/db/seed-platform-defaults.ts
+ M src/views/portal/PortalBookingView.tsx
+ M src/views/workflows/WorkflowCanvasEditorView.tsx
+ M test/modules/auth/impersonation.test.ts
+?? scripts/audit-portal-users.ts
+?? scripts/seed-nutrishift-clinic.ts
+?? specs/100-dynamic-ai-platform/
+?? src/actions/ai.ts
+?? src/app/admin/ai/
+?? src/app/admin/settings/portal-users/
+?? src/app/api/admin/ai/
+?? src/app/api/admin/security-audit/
+?? src/app/api/ai/consult/__tests__/
+?? src/app/api/workflows/catalog/
+?? src/app/api/workflows/generate-ast/
+?? src/components/admin/__tests__/UploadDocumentForm.test.tsx
+?? src/components/admin/patients/documents/FollowUpPhotosSection.tsx
+?? src/components/admin/patients/inbody/__tests__/inbody-interconnected-metrics.test.ts
+?? src/components/admin/patients/inbody/inbody-interconnected-metrics.ts
+?? src/components/admin/settings/CreateStaffUserDialog.tsx
+?? src/components/admin/settings/CredentialsReceiptCard.tsx
+?? src/components/admin/settings/EditStaffAccessDialog.tsx
+?? src/components/admin/settings/ProvisionPortalAccountDialog.tsx
+?? src/components/admin/settings/ResetStaffPasswordDialog.tsx
+?? src/components/admin/settings/__tests__/
+?? src/components/ai/
+?? src/components/appointments/
+?? src/components/auth/__tests__/
+?? src/components/portal/PortalFollowUpPhotosGallery.tsx
+?? src/components/portal/__tests__/UnifiedPortalApp-files.test.tsx
+?? src/components/portal/__tests__/mobile-dock-layering.test.ts
+?? src/components/workflows/ActionInspectorPanel.tsx
+?? src/config/ai.ts
+?? src/config/staff-management.ts
+?? src/copy/ai.ar.ts
+?? src/copy/ai.en.ts
+?? src/copy/ai.ts
+?? src/copy/staff-management.ts
+?? src/lib/auth/__tests__/erpnext-login.test.ts
+?? src/lib/auth/__tests__/guards.test.ts
+?? src/lib/auth/__tests__/password-generator.test.ts
+?? src/lib/auth/__tests__/role-label.test.ts
+?? src/lib/auth/password-generator.ts
+?? src/lib/auth/role-label.ts
+?? src/lib/workflows/
+?? src/modules/ai/application/
+?? src/modules/ai/domain/
+?? src/modules/ai/infrastructure/
+?? src/modules/appointments/application/__tests__/sequential-booking-and-channel-guard.test.ts
+?? src/modules/appointments/domain/__tests__/slot-generator-sequential-and-channels.test.ts
+?? src/modules/appointments/domain/channel-policy-guard.ts
+?? src/modules/auth/application/__tests__/impersonation.service.test.ts
+?? src/modules/auth/application/__tests__/portal-directory.service.test.ts
+?? src/modules/auth/application/__tests__/portal-users-audit.service.test.ts
+?? src/modules/auth/application/__tests__/portal-users.action.test.ts
+?? src/modules/auth/application/__tests__/staff-directory.service.test.ts
+?? src/modules/auth/application/__tests__/staff-roles.action.test.ts
+?? src/modules/auth/application/portal-directory.service.ts
+?? src/modules/auth/application/portal-users-audit.service.ts
+?? src/modules/auth/application/portal-users.action.ts
+?? src/modules/auth/application/security-audit.service.ts
+?? src/modules/auth/application/staff-directory.service.ts
+?? src/modules/auth/domain/portal-directory.types.ts
+?? src/modules/auth/domain/staff-directory.types.ts
+?? src/modules/auth/domain/staff-user-schemas.ts
+?? src/modules/auth/infrastructure/__tests__/erpnext-user-admin.gateway.test.ts
+?? src/modules/auth/infrastructure/erpnext-user-admin.gateway.ts
+?? src/modules/roster/domain/__tests__/schedule-validator.test.ts
+?? src/modules/service-reports/domain/specs/omron-bf511.device-spec.ts
+?? src/modules/service-reports/templates/__tests__/omron-bf511.template.test.ts
+?? src/modules/service-reports/templates/omron-bf511.template.ts
+?? src/modules/storage/application/__tests__/map-upload-error.test.ts
+?? src/modules/storage/application/map-upload-error.ts
+?? src/modules/storage/domain/__tests__/
+?? src/modules/storage/domain/portal-file.mapper.ts
+?? src/modules/tenants/application/resolve-authorized-tenant.ts
+?? src/server/db/migrations/054-create-dynamic-ai-platform.sql
+?? src/server/db/seed-ai-defaults.ts
+?? src/views/admin/ai/
+?? src/views/admin/settings/
+?? src/views/auth/
+?? test/modules/workflows/ai-workflow-actions.test.ts
+[2026-12-22 16:15:10] [SUCCESS] Completed Dry Run successfully.
+
+============================================================
+NutriShift Portal - Automated Feature Commit Run
+Started At: 2026-12-22 16:15:16 | Mode: EXECUTE
+Manifest: scratch/commits_manifest_batch8.json | Commits: 9
+============================================================
+[2026-12-22 16:15:16] [INFO] Verified manifest safety: 381 files queued, 2 excluded.
+[2026-12-22 16:15:16] [INFO] Excluded [?]: .mcp.json (Local MCP server configuration (vercel, zite, fillout); excluded to match Batch 7 convention.)
+[2026-12-22 16:15:16] [INFO] Excluded [?]: .vscode/mcp.json (VS Code MCP server configuration (vercel, zite, fillout); excluded to match Batch 7 convention.)
+[2026-12-22 16:15:16] [INFO] ------------------------------------------------------------
+[2026-12-22 16:15:16] [INFO] Step [01/09] Commit 01: fix(infra): add Redis circuit-breaker fast-fail handling across catalog and audit logs (5 files)
+[2026-12-22 16:15:17] [SUCCESS] Committed b623722: fix(infra): add Redis circuit-breaker fast-fail handling across catalog and audit logs
+[2026-12-22 16:15:17] [INFO] ------------------------------------------------------------
+[2026-12-22 16:15:17] [INFO] Step [02/09] Commit 02: feat(comms): add branch-level WhatsApp number config and fallback resolution (6 files)
+[2026-12-22 16:15:19] [SUCCESS] Committed 618054d: feat(comms): add branch-level WhatsApp number config and fallback resolution
+[2026-12-22 16:15:19] [INFO] ------------------------------------------------------------
+[2026-12-22 16:15:19] [INFO] Step [03/09] Commit 03: fix(ui): normalize modal viewport sizing, mobile dock z-index layering, and Arabic financial labels (8 files)
+[2026-12-22 16:15:20] [SUCCESS] Committed 343443d: fix(ui): normalize modal viewport sizing, mobile dock z-index layering, and Arabic financial labels
+[2026-12-22 16:15:20] [INFO] ------------------------------------------------------------
+[2026-12-22 16:15:20] [INFO] Step [04/09] Commit 04: feat(auth): implement unified RBAC staff directory, portal user provisioning, login view, and security audit (115 files)
+[2026-12-22 16:15:24] [SUCCESS] Committed 8c155c1: feat(auth): implement unified RBAC staff directory, portal user provisioning, login view, and security audit
+[2026-12-22 16:15:24] [INFO] ------------------------------------------------------------
+[2026-12-22 16:15:24] [INFO] Step [05/09] Commit 05: feat(booking): implement sequential turn booking, channel policy guards, and roster schedule enhancements (56 files)
+[2026-12-22 16:15:26] [SUCCESS] Committed 1d6260d: feat(booking): implement sequential turn booking, channel policy guards, and roster schedule enhancements
+[2026-12-22 16:15:26] [INFO] ------------------------------------------------------------
+[2026-12-22 16:15:26] [INFO] Step [06/09] Commit 06: feat(service-reports): add Omron BF511 device spec/template and InBody interconnected metrics (31 files)
+[2026-12-22 16:15:28] [SUCCESS] Committed eadf181: feat(service-reports): add Omron BF511 device spec/template and InBody interconnected metrics
+[2026-12-22 16:15:28] [INFO] ------------------------------------------------------------
+[2026-12-22 16:15:28] [INFO] Step [07/09] Commit 07: feat(documents): add follow-up personal photos gallery, image-only validation, and upload error mapping (45 files)
+[2026-12-22 16:15:29] [SUCCESS] Committed f26af48: feat(documents): add follow-up personal photos gallery, image-only validation, and upload error mapping
+[2026-12-22 16:15:29] [INFO] ------------------------------------------------------------
+[2026-12-22 16:15:29] [INFO] Step [08/09] Commit 08: feat(ai): implement Dynamic AI Platform with multi-protocol gateway, vault, and routing (feature 100) (98 files)
+[2026-12-22 16:15:32] [SUCCESS] Committed 93caf02: feat(ai): implement Dynamic AI Platform with multi-protocol gateway, vault, and routing (feature 100)
+[2026-12-22 16:15:32] [INFO] ------------------------------------------------------------
+[2026-12-22 16:15:32] [INFO] Step [09/09] Commit 09: feat(workflows): add dynamic action catalog, AI AST generator endpoint, and canvas action inspector (17 files)
+[2026-12-22 16:15:34] [SUCCESS] Committed 35c54e9: feat(workflows): add dynamic action catalog, AI AST generator endpoint, and canvas action inspector
+[2026-12-22 16:15:34] [INFO] ============================================================
+[2026-12-22 16:15:34] [INFO] Remaining git status entries:
+M .mcp.json
+ M .vscode/mcp.json
+ M project-docs/git-commit-progress.log
+[2026-12-22 16:15:34] [INFO] Committed history:
+35c54e9 feat(workflows): add dynamic action catalog, AI AST generator endpoint, and canvas action inspector
+93caf02 feat(ai): implement Dynamic AI Platform with multi-protocol gateway, vault, and routing (feature 100)
+f26af48 feat(documents): add follow-up personal photos gallery, image-only validation, and upload error mapping
+eadf181 feat(service-reports): add Omron BF511 device spec/template and InBody interconnected metrics
+1d6260d feat(booking): implement sequential turn booking, channel policy guards, and roster schedule enhancements
+8c155c1 feat(auth): implement unified RBAC staff directory, portal user provisioning, login view, and security audit
+343443d fix(ui): normalize modal viewport sizing, mobile dock z-index layering, and Arabic financial labels
+618054d feat(comms): add branch-level WhatsApp number config and fallback resolution
+b623722 fix(infra): add Redis circuit-breaker fast-fail handling across catalog and audit logs
+[2026-12-22 16:15:34] [SUCCESS] Completed Execution successfully.
