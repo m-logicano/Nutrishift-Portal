@@ -104,15 +104,18 @@ export function resolveServiceCategory(rawCodeOrName?: string | null): {
   if (
     normalized === 'inbody_scan' ||
     normalized.includes('inbody') ||
+    normalized.includes('omron') ||
+    normalized.includes('bf511') ||
     normalized === 'srv-inbody-770' ||
     normalized === 'ecg' ||
     normalized.includes('تخطيط قلب')
   ) {
-    const key = normalized.includes('770')
-      ? 'SRV-INBODY-770'
-      : normalized === 'ecg'
-        ? 'ecg'
-        : 'inbody_scan';
+    let key = 'inbody_scan';
+    if (normalized === 'ecg') key = 'ecg';
+    else if (normalized.includes('770')) key = 'SRV-INBODY-770';
+    else if (normalized.includes('omron') || normalized.includes('bf511')) key = 'SRV-INBODY-OMRON-BF511';
+    else if (normalized.includes('h40')) key = 'SRV-INBODY-H40';
+    else if (normalized === 'srv-inbody-basic') key = 'SRV-INBODY-BASIC';
     return { canonicalKey: key, category: 'inbody_scan' };
   }
 

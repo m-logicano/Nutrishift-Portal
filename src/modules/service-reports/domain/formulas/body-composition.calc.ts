@@ -56,6 +56,17 @@ export function calculateFfmFromWeightBfm(inputs: Readonly<Record<string, number
   return roundTo(weightKg - bfmKg, digits);
 }
 
+/** Calculates Skeletal Muscle Mass (kg) = Weight (kg) * (Skeletal Muscle % / 100). */
+export function calculateSmmKgFromPercent(inputs: Readonly<Record<string, number>>): number {
+  const weightKg = requirePositiveNumber(FORMULA_ID.SMM_KG_FROM_PERCENT, inputs, 'weightKg');
+  const smmPercent = requirePositiveNumber(FORMULA_ID.SMM_KG_FROM_PERCENT, inputs, 'smmPercent');
+  if (smmPercent >= 100) {
+    throw new MissingFormulaInputError(FORMULA_ID.SMM_KG_FROM_PERCENT, 'smmPercent');
+  }
+  const digits = DIAGNOSTICS_CONFIG.inbody.formulas.compositionPrecisionDigits;
+  return roundTo(weightKg * (smmPercent / 100), digits);
+}
+
 /** Calculates Katch-McArdle resting BMR (kcal) from Fat-Free Mass (kg). */
 export function calculateKatchMcArdleBmr(inputs: Readonly<Record<string, number>>): number {
   const ffmKg = requirePositiveNumber(FORMULA_ID.KATCH_MCARDLE_BMR, inputs, 'ffmKg');
@@ -63,12 +74,13 @@ export function calculateKatchMcArdleBmr(inputs: Readonly<Record<string, number>
   return Math.round(katchMcArdleBaseKcal + katchMcArdleLbmMultiplier * ffmKg);
 }
 
-/** Registers all built-in InBody Dial H30 body-composition formulas once. */
+/** Registers all built-in body-composition formulas once. */
 export function registerBodyCompositionFormulas(): void {
   formulaRegistry.register(FORMULA_ID.WHO_BMI, calculateWhoBmi);
   formulaRegistry.register(FORMULA_ID.BFM_FROM_PBF, calculateBfmFromPbf);
   formulaRegistry.register(FORMULA_ID.FFM_FROM_WEIGHT_BFM, calculateFfmFromWeightBfm);
   formulaRegistry.register(FORMULA_ID.KATCH_MCARDLE_BMR, calculateKatchMcArdleBmr);
+  formulaRegistry.register(FORMULA_ID.SMM_KG_FROM_PERCENT, calculateSmmKgFromPercent);
 }
 
 registerBodyCompositionFormulas();

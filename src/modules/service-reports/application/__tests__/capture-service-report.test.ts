@@ -299,12 +299,20 @@ describe('CreateServiceReportService & ExtractServiceReportService (US1)', () =>
         expectedVersion: base.version,
         fileBuffer: PNG_MAGIC_BYTES,
         fileName: 'inbody.png',
+        tenantId: 'nutrishift',
+        profileKey: 'service_reports_inbody_ocr',
       },
       actor,
       { repo, extractor, uploadDocument, writeAudit }
     );
     expect(ocrOk.report.status).toBe('preliminary');
     expect(ocrOk.report.verifiedData?.weightKg).toBe(72.5);
+    expect(extractor.extract).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId: 'nutrishift',
+        profileKey: 'service_reports_inbody_ocr',
+      })
+    );
 
     const ocrFail = await uploadReportDocumentAndExtract(
       {
@@ -312,6 +320,8 @@ describe('CreateServiceReportService & ExtractServiceReportService (US1)', () =>
         expectedVersion: ocrOk.report.version,
         fileBuffer: PNG_MAGIC_BYTES,
         fileName: 'inbody-blurry.png',
+        tenantId: 'nutrishift',
+        profileKey: 'service_reports_inbody_ocr',
       },
       actor,
       { repo, extractor, uploadDocument, writeAudit }

@@ -257,7 +257,7 @@ describe('Open/Closed Extensibility Proof: Second Template + Formula + Adapter (
     );
   });
 
-  it('validates INBODY_H40_BASIC_TEMPLATE against registered sync adapters and formula invariants', () => {
+  it('validates INBODY_H40_BASIC_TEMPLATE and OMRON_BF511_TEMPLATE against registered sync adapters and formula invariants', () => {
     ensureServiceReportTemplatesRegistered();
     const h40Template = serviceReportTemplateRegistry.getByTemplateId(
       DIAGNOSTICS_CONFIG.inbody.h40.templateId
@@ -265,5 +265,12 @@ describe('Open/Closed Extensibility Proof: Second Template + Formula + Adapter (
     expect(h40Template).toBeDefined();
     expect(h40Template.serviceCode).toBe('SRV-INBODY-H40');
     expect(() => validateTemplateInvariants(h40Template, syncAdapterRegistry)).not.toThrow();
+
+    const omronTemplate = serviceReportTemplateRegistry.getByTemplateId(
+      DIAGNOSTICS_CONFIG.inbody.omronBf511.templateId
+    );
+    expect(omronTemplate).toBeDefined();
+    expect(omronTemplate.serviceCode).toBe('SRV-INBODY-OMRON-BF511');
+    expect(() => validateTemplateInvariants(omronTemplate, syncAdapterRegistry)).not.toThrow();
   });
 });

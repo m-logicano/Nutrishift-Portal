@@ -10,6 +10,7 @@ export const FORMULA_ID = {
   BFM_FROM_PBF: 'bfm_from_pbf',
   FFM_FROM_WEIGHT_BFM: 'ffm_from_weight_bfm',
   KATCH_MCARDLE_BMR: 'katch_mcardle_bmr',
+  SMM_KG_FROM_PERCENT: 'smm_kg_from_percent',
   WHO_BMI: 'who_bmi',
 } as const;
 

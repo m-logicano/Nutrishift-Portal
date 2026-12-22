@@ -161,6 +161,37 @@ describe('PatientInBodyCaptureModal & Child Components', () => {
       expect(html).toContain('border-amber-300');
       expect(html).toContain('border-purple-300');
       expect(html).toContain('border-teal-300');
+
+      // Verify Computed badge renders for auto-derived smmPercent (42.6) and bfmKg (21)
+      expect(html).toContain('42.6');
+      expect(html).toContain('21');
+      expect(html).toContain('Computed');
+    });
+
+    it('renders Computed badge on derived PBF when BFM is provided without PBF', () => {
+      const fatMassOnlyScan: BatchImportScanItem = {
+        externalScanId: 'H40-20261210110000',
+        assessedAt: '2026-12-10 11:00:00',
+        deviceModel: 'H40',
+        metrics: {
+          weightKg: 80,
+          bfmKg: 20,
+        },
+        extendedMetrics: null,
+        notes: null,
+      };
+      const html = renderToStaticMarkup(
+        <PatientInBodyReviewSlider
+          scans={[fatMassOnlyScan]}
+          activeIndex={0}
+          onSelectIndex={vi.fn()}
+          onUpdateScan={vi.fn()}
+          onRemoveScan={vi.fn()}
+          locale="ar"
+        />
+      );
+      expect(html).toContain('25');
+      expect(html).toContain('محسوب');
     });
   });
 
@@ -179,6 +210,41 @@ describe('PatientInBodyCaptureModal & Child Components', () => {
       expect(html).toContain('Collective CSV Import');
       expect(html).toContain('Manual Entry');
       expect(html).toContain('Upload InBody Daily Collective CSV');
+    });
+
+    it('supports Omron BF511 review scans without H40-only segmental sections', () => {
+      const omronScan: BatchImportScanItem = {
+        externalScanId: 'OMRON_BF511-20261210100000',
+        assessedAt: '2026-12-10 10:00:00',
+        deviceModel: 'OMRON_BF511',
+        metrics: {
+          weightKg: 80,
+          heightCm: 175,
+          smmKg: 28,
+          bmi: 26.1,
+          pbf: 25,
+          visceralFatLevel: 8,
+          bmrKcal: 1650,
+        },
+        extendedMetrics: {
+          smmPercent: 35,
+        },
+        notes: null,
+      };
+      const html = renderToStaticMarkup(
+        <PatientInBodyReviewSlider
+          scans={[omronScan]}
+          activeIndex={0}
+          onSelectIndex={vi.fn()}
+          onUpdateScan={vi.fn()}
+          onRemoveScan={vi.fn()}
+          locale="en"
+        />
+      );
+      expect(html).toContain('OMRON_BF511');
+      expect(html).toContain('35');
+      expect(html).not.toContain('Segmental Analysis');
+      expect(html).not.toContain('درجة InBody');
     });
   });
 });

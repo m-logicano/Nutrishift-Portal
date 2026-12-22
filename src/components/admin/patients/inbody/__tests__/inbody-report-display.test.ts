@@ -47,7 +47,10 @@ function makeAssessment(
 }
 
 describe('inbody-report-display helpers', () => {
-  it('selects H40 template for H40 deviceModel or extended H40 metrics, otherwise H30', () => {
+  it('selects OMRON_BF511 template for OMRON_BF511, H40 template for H40 or extended H40 metrics, otherwise H30', () => {
+    const omron = resolveAssessmentTemplate(makeAssessment({ deviceModel: 'OMRON_BF511' }));
+    expect(omron.templateId).toBe(DIAGNOSTICS_CONFIG.inbody.omronBf511.templateId);
+
     const h30 = resolveAssessmentTemplate(makeAssessment({ deviceModel: 'H30' }));
     expect(h30.templateId).toBe(DIAGNOSTICS_CONFIG.inbody.defaultTemplateId);
 

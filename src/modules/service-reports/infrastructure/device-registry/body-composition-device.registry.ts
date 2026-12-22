@@ -5,6 +5,7 @@ import type {
 } from '../../domain/body-composition-device.types';
 import { INBODY_H30_SPEC } from '../../domain/specs/inbody-h30.device-spec';
 import { INBODY_H40_SPEC } from '../../domain/specs/inbody-h40.device-spec';
+import { OMRON_BF511_SPEC } from '../../domain/specs/omron-bf511.device-spec';
 
 export class BodyCompositionDeviceRegistry implements IBodyCompositionDeviceRegistry {
   private readonly specs = new Map<string, BodyCompositionDeviceSpec>();
@@ -12,6 +13,7 @@ export class BodyCompositionDeviceRegistry implements IBodyCompositionDeviceRegi
   constructor() {
     this.register(INBODY_H30_SPEC);
     this.register(INBODY_H40_SPEC);
+    this.register(OMRON_BF511_SPEC);
   }
 
   register(spec: BodyCompositionDeviceSpec): void {
@@ -51,12 +53,23 @@ export class BodyCompositionDeviceRegistry implements IBodyCompositionDeviceRegi
             if (trimmedVal.includes('H30')) {
               return this.specs.get('H30') ?? null;
             }
+            if (trimmedVal.includes('OMRON') || trimmedVal.includes('BF511')) {
+              return this.specs.get('OMRON_BF511') ?? null;
+            }
           }
         }
       }
     }
 
-    // 2. Check H40 signature headers (e.g., soft lean mass or leg muscle level)
+    // 2. Check Omron BF511 signature headers (Skeletal Muscle % + Body Fat %)
+    const isOmronBf511 = OMRON_BF511_SPEC.csvHeaderSignature.every((sig) =>
+      normalizedHeaders.includes(sig.toLowerCase())
+    );
+    if (isOmronBf511) {
+      return this.specs.get('OMRON_BF511') ?? null;
+    }
+
+    // 3. Check H40 signature headers (e.g., soft lean mass or leg muscle level)
     const isH40 = INBODY_H40_SPEC.csvHeaderSignature.some((sig) =>
       normalizedHeaders.includes(sig.toLowerCase())
     );

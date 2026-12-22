@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Trash2, Scale, Dumbbell, Flame, Zap, GitCompare } from 'lucide-react';
 import type { AdminUiLocale } from '@/config/locale';
 import { getDiagnosticsCopy } from '@/copy/diagnostics';
@@ -9,6 +9,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { BilingualFieldLabel } from './BilingualFieldLabel';
+import {
+  computeMassFromPercent,
+  computePercentFromMass,
+  resolveInitialPairSource,
+  type PairInputSource,
+} from './inbody-interconnected-metrics';
 
 export interface PatientInBodyReviewSliderProps {
   readonly scans: readonly BatchImportScanItem[];
@@ -17,6 +23,25 @@ export interface PatientInBodyReviewSliderProps {
   readonly onUpdateScan: (index: number, updated: BatchImportScanItem) => void;
   readonly onRemoveScan: (index: number) => void;
   readonly locale?: AdminUiLocale;
+}
+
+function parseOptionalNumber(raw: string): number | null {
+  if (raw.trim() === '') return null;
+  const parsed = parseFloat(raw);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function deriveCounterpartValue(
+  editedValue: number | null,
+  weight: number,
+  currentCounterpart: number | null | undefined,
+  wasSource: boolean,
+  compute: (w: number, v: number) => number
+): number | null | undefined {
+  if (editedValue !== null && editedValue > 0 && weight > 0) {
+    return compute(weight, editedValue);
+  }
+  return editedValue === null && wasSource ? null : currentCounterpart;
 }
 
 export function PatientInBodyReviewSlider({
@@ -35,6 +60,9 @@ export function PatientInBodyReviewSlider({
   const symCopy = copy.patientInBody.symmetryOptions;
   const infoCopy = copy.patientInBody.metricInterpretations;
 
+  const [muscleSources, setMuscleSources] = useState<Record<string, PairInputSource>>({});
+  const [fatSources, setFatSources] = useState<Record<string, PairInputSource>>({});
+
   if (scans.length === 0) {
     return (
       <div className="rounded-lg border border-dashed border-stone-300 p-8 text-center text-sm text-stone-500">
@@ -45,38 +73,109 @@ export function PatientInBodyReviewSlider({
 
   const currentScan = scans[activeIndex] ?? scans[0];
   const safeIndex = scans[activeIndex] ? activeIndex : 0;
+  const normalizedModel = currentScan.deviceModel.trim().toUpperCase();
+  const isH40 = normalizedModel === 'H40';
+  const isOmron = normalizedModel === 'OMRON_BF511';
 
-  // Auto-calculated helpers for live display
   const weight = currentScan.metrics.weightKg ?? 0;
   const smm = currentScan.metrics.smmKg ?? null;
   const pbf = currentScan.metrics.pbf ?? null;
+  const existingSmmPct = (currentScan.extendedMetrics?.smmPercent as number | null | undefined) ?? null;
 
-  // Auto-derive smmPercent if not explicitly present in extendedMetrics
-  const existingSmmPct = currentScan.extendedMetrics?.smmPercent as number | undefined;
-  const computedSmmPct =
-    existingSmmPct !== undefined
+  const activeMuscleSource: PairInputSource =
+    currentScan.externalScanId in muscleSources
+      ? muscleSources[currentScan.externalScanId]
+      : resolveInitialPairSource(smm, existingSmmPct, isOmron ? 'percent' : 'mass');
+  const activeFatSource: PairInputSource =
+    currentScan.externalScanId in fatSources
+      ? fatSources[currentScan.externalScanId]
+      : resolveInitialPairSource(currentScan.metrics.bfmKg, pbf, null);
+
+  const displaySmmKg =
+    smm !== null
+      ? smm
+      : activeMuscleSource === 'percent' && weight > 0 && existingSmmPct !== null && existingSmmPct > 0
+        ? computeMassFromPercent(weight, existingSmmPct)
+        : null;
+  const displaySmmPct =
+    existingSmmPct !== null
       ? existingSmmPct
-      : weight > 0 && smm !== null
-        ? Math.round((smm / weight) * 1000) / 10
+      : activeMuscleSource === 'mass' && weight > 0 && smm !== null && smm > 0
+        ? computePercentFromMass(weight, smm)
+        : null;
+  const displayBfmKg =
+    currentScan.metrics.bfmKg !== null && currentScan.metrics.bfmKg !== undefined
+      ? currentScan.metrics.bfmKg
+      : activeFatSource === 'percent' && weight > 0 && pbf !== null && pbf > 0
+        ? computeMassFromPercent(weight, pbf)
+        : null;
+  const displayPbf =
+    pbf !== null
+      ? pbf
+      : activeFatSource === 'mass' && weight > 0 && currentScan.metrics.bfmKg != null && currentScan.metrics.bfmKg > 0
+        ? computePercentFromMass(weight, currentScan.metrics.bfmKg)
         : null;
 
-  // Auto-derive bfmKg if missing
-  const bfmKg = currentScan.metrics.bfmKg ?? (weight > 0 && pbf !== null ? Math.round(weight * (pbf / 100) * 10) / 10 : null);
-  const isBfmComputed = currentScan.metrics.bfmKg === null && bfmKg !== null;
+  const isSmmKgComputed = activeMuscleSource === 'percent' && displaySmmKg !== null && displaySmmPct !== null && weight > 0;
+  const isSmmPercentComputed = activeMuscleSource === 'mass' && displaySmmPct !== null && displaySmmKg !== null && weight > 0;
+  const isBfmComputed = activeFatSource === 'percent' && displayBfmKg !== null && displayPbf !== null && weight > 0;
+  const isPbfComputed = activeFatSource === 'mass' && displayPbf !== null && displayBfmKg !== null && weight > 0;
+
+  function setPairSource(
+    setter: React.Dispatch<React.SetStateAction<Record<string, PairInputSource>>>,
+    source: PairInputSource
+  ): void {
+    setter((prev) => ({ ...prev, [currentScan.externalScanId]: source }));
+  }
+
+  function applyWeightRecomputation(
+    nextWeight: number | null,
+    updatedMetrics: BatchImportScanItem['metrics'],
+    updatedExtended: Record<string, unknown>
+  ): void {
+    const validWeight = nextWeight !== null && nextWeight > 0 ? nextWeight : null;
+    if (activeMuscleSource === 'mass') {
+      const m = updatedMetrics.smmKg;
+      updatedExtended.smmPercent = validWeight && m && m > 0 ? computePercentFromMass(validWeight, m) : null;
+    } else if (activeMuscleSource === 'percent') {
+      const pct = updatedExtended.smmPercent as number | null | undefined;
+      updatedMetrics.smmKg = validWeight && pct && pct > 0 ? computeMassFromPercent(validWeight, pct) : null;
+    }
+    if (activeFatSource === 'mass') {
+      const m = updatedMetrics.bfmKg;
+      updatedMetrics.pbf = validWeight && m && m > 0 ? computePercentFromMass(validWeight, m) : null;
+    } else if (activeFatSource === 'percent') {
+      const pct = updatedMetrics.pbf;
+      updatedMetrics.bfmKg = validWeight && pct && pct > 0 ? computeMassFromPercent(validWeight, pct) : null;
+    }
+  }
 
   function updateMetricField(field: keyof BatchImportScanItem['metrics'], val: string): void {
-    const num = val.trim() === '' ? null : parseFloat(val);
-    const updatedMetrics = {
+    const parsedNum = parseOptionalNumber(val);
+    const updatedMetrics: BatchImportScanItem['metrics'] = {
       ...currentScan.metrics,
-      [field]: num,
+      [field]: parsedNum,
     };
+    const updatedExtended: Record<string, unknown> = { ...(currentScan.extendedMetrics || {}) };
 
-    // Auto-update smmPercent if weight or smm changed
-    const updatedExtended = { ...(currentScan.extendedMetrics || {}) };
-    const newWeight = field === 'weightKg' ? num : currentScan.metrics.weightKg;
-    const newSmm = field === 'smmKg' ? num : currentScan.metrics.smmKg;
-    if (newWeight && newWeight > 0 && newSmm && newSmm > 0) {
-      updatedExtended.smmPercent = Math.round((newSmm / newWeight) * 1000) / 10;
+    if (field === 'weightKg') {
+      applyWeightRecomputation(parsedNum, updatedMetrics, updatedExtended);
+    } else if (field === 'smmKg') {
+      setPairSource(setMuscleSources, parsedNum === null ? null : 'mass');
+      updatedExtended.smmPercent = deriveCounterpartValue(
+        parsedNum, weight, updatedExtended.smmPercent as number | null | undefined,
+        activeMuscleSource === 'mass', computePercentFromMass
+      );
+    } else if (field === 'bfmKg') {
+      setPairSource(setFatSources, parsedNum === null ? null : 'mass');
+      updatedMetrics.pbf = deriveCounterpartValue(
+        parsedNum, weight, updatedMetrics.pbf, activeFatSource === 'mass', computePercentFromMass
+      );
+    } else if (field === 'pbf') {
+      setPairSource(setFatSources, parsedNum === null ? null : 'percent');
+      updatedMetrics.bfmKg = deriveCounterpartValue(
+        parsedNum, weight, updatedMetrics.bfmKg, activeFatSource === 'percent', computeMassFromPercent
+      );
     }
 
     onUpdateScan(safeIndex, {
@@ -87,13 +186,21 @@ export function PatientInBodyReviewSlider({
   }
 
   function updateExtendedField(field: string, val: string): void {
-    const num = val.trim() === '' ? null : parseFloat(val);
-    const updatedExtended = {
+    const parsedNum = parseOptionalNumber(val);
+    const updatedExtended: Record<string, unknown> = {
       ...(currentScan.extendedMetrics || {}),
-      [field]: num,
+      [field]: parsedNum,
     };
+    const updatedMetrics: BatchImportScanItem['metrics'] = { ...currentScan.metrics };
+    if (field === 'smmPercent') {
+      setPairSource(setMuscleSources, parsedNum === null ? null : 'percent');
+      updatedMetrics.smmKg = deriveCounterpartValue(
+        parsedNum, weight, updatedMetrics.smmKg, activeMuscleSource === 'percent', computeMassFromPercent
+      );
+    }
     onUpdateScan(safeIndex, {
       ...currentScan,
+      metrics: updatedMetrics,
       extendedMetrics: updatedExtended,
     });
   }
@@ -235,64 +342,83 @@ export function PatientInBodyReviewSlider({
             </div>
             <span className="text-[10px] text-emerald-600/80 font-medium">{gCopy.musclesDataSub}</span>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <div className={`grid gap-3 text-xs ${isH40 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-1 sm:grid-cols-2'}`}>
             <div>
               <BilingualFieldLabel
                 primary={bCopy.smmKg.primary}
                 secondary={bCopy.smmKg.secondary}
+                badge={isSmmKgComputed ? badgeCopy.computed : undefined}
                 info={infoCopy.smmKg}
               />
               <Input
                 type="number"
                 step="0.1"
-                value={currentScan.metrics.smmKg ?? ''}
+                value={displaySmmKg ?? ''}
                 onChange={(e) => updateMetricField('smmKg', e.target.value)}
-                className="h-8 text-xs bg-white border-emerald-300 focus:border-emerald-500 focus:ring-emerald-500/20 hover:border-emerald-400"
+                className={`h-8 text-xs border-emerald-300 focus:border-emerald-500 focus:ring-emerald-500/20 hover:border-emerald-400 ${
+                  isSmmKgComputed
+                    ? 'bg-emerald-50/50 font-semibold text-emerald-900'
+                    : 'bg-white'
+                }`}
               />
             </div>
             <div>
               <BilingualFieldLabel
                 primary={bCopy.smmPercent.primary}
                 secondary={bCopy.smmPercent.secondary}
-                badge={badgeCopy.computed}
+                badge={
+                  isSmmPercentComputed
+                    ? badgeCopy.computed
+                    : isOmron
+                      ? badgeCopy.measured
+                      : undefined
+                }
                 info={infoCopy.smmPercent}
               />
               <Input
                 type="number"
                 step="0.1"
-                value={computedSmmPct ?? ''}
+                value={displaySmmPct ?? ''}
                 onChange={(e) => updateExtendedField('smmPercent', e.target.value)}
-                className="h-8 text-xs bg-emerald-50/50 border-emerald-300 font-semibold text-emerald-900 focus:border-emerald-500 focus:ring-emerald-500/20 hover:border-emerald-400"
+                className={`h-8 text-xs border-emerald-300 focus:border-emerald-500 focus:ring-emerald-500/20 hover:border-emerald-400 ${
+                  isSmmPercentComputed
+                    ? 'bg-emerald-50/50 font-semibold text-emerald-900'
+                    : 'bg-white'
+                }`}
               />
             </div>
-            <div>
-              <BilingualFieldLabel
-                primary={bCopy.softLeanMassKg.primary}
-                secondary={bCopy.softLeanMassKg.secondary}
-                info={infoCopy.softLeanMassKg}
-              />
-              <Input
-                type="number"
-                step="0.1"
-                value={(currentScan.extendedMetrics?.softLeanMassKg as number) ?? ''}
-                onChange={(e) => updateExtendedField('softLeanMassKg', e.target.value)}
-                className="h-8 text-xs bg-white border-emerald-300 focus:border-emerald-500 focus:ring-emerald-500/20 hover:border-emerald-400"
-              />
-            </div>
-            <div>
-              <BilingualFieldLabel
-                primary={bCopy.legMuscleLevel.primary}
-                secondary={bCopy.legMuscleLevel.secondary}
-                info={infoCopy.legMuscleLevel}
-              />
-              <Input
-                type="number"
-                step="0.5"
-                value={(currentScan.extendedMetrics?.legMuscleLevel as number) ?? ''}
-                onChange={(e) => updateExtendedField('legMuscleLevel', e.target.value)}
-                className="h-8 text-xs bg-white border-emerald-300 focus:border-emerald-500 focus:ring-emerald-500/20 hover:border-emerald-400"
-              />
-            </div>
+            {isH40 && (
+              <>
+                <div>
+                  <BilingualFieldLabel
+                    primary={bCopy.softLeanMassKg.primary}
+                    secondary={bCopy.softLeanMassKg.secondary}
+                    info={infoCopy.softLeanMassKg}
+                  />
+                  <Input
+                    type="number"
+                    step="0.1"
+                    value={(currentScan.extendedMetrics?.softLeanMassKg as number) ?? ''}
+                    onChange={(e) => updateExtendedField('softLeanMassKg', e.target.value)}
+                    className="h-8 text-xs bg-white border-emerald-300 focus:border-emerald-500 focus:ring-emerald-500/20 hover:border-emerald-400"
+                  />
+                </div>
+                <div>
+                  <BilingualFieldLabel
+                    primary={bCopy.legMuscleLevel.primary}
+                    secondary={bCopy.legMuscleLevel.secondary}
+                    info={infoCopy.legMuscleLevel}
+                  />
+                  <Input
+                    type="number"
+                    step="0.5"
+                    value={(currentScan.extendedMetrics?.legMuscleLevel as number) ?? ''}
+                    onChange={(e) => updateExtendedField('legMuscleLevel', e.target.value)}
+                    className="h-8 text-xs bg-white border-emerald-300 focus:border-emerald-500 focus:ring-emerald-500/20 hover:border-emerald-400"
+                  />
+                </div>
+              </>
+            )}
           </div>
         </div>
 
@@ -318,23 +444,32 @@ export function PatientInBodyReviewSlider({
               <Input
                 type="number"
                 step="0.1"
-                value={bfmKg ?? ''}
+                value={displayBfmKg ?? ''}
                 onChange={(e) => updateMetricField('bfmKg', e.target.value)}
-                className="h-8 text-xs bg-white border-amber-300 focus:border-amber-500 focus:ring-amber-500/20 hover:border-amber-400"
+                className={`h-8 text-xs border-amber-300 focus:border-amber-500 focus:ring-amber-500/20 hover:border-amber-400 ${
+                  isBfmComputed
+                    ? 'bg-amber-50/50 font-semibold text-amber-900'
+                    : 'bg-white'
+                }`}
               />
             </div>
             <div>
               <BilingualFieldLabel
                 primary={bCopy.pbf.primary}
                 secondary={bCopy.pbf.secondary}
+                badge={isPbfComputed ? badgeCopy.computed : undefined}
                 info={infoCopy.pbf}
               />
               <Input
                 type="number"
                 step="0.1"
-                value={currentScan.metrics.pbf ?? ''}
+                value={displayPbf ?? ''}
                 onChange={(e) => updateMetricField('pbf', e.target.value)}
-                className="h-8 text-xs bg-white border-amber-300 focus:border-amber-500 focus:ring-amber-500/20 hover:border-amber-400"
+                className={`h-8 text-xs border-amber-300 focus:border-amber-500 focus:ring-amber-500/20 hover:border-amber-400 ${
+                  isPbfComputed
+                    ? 'bg-amber-50/50 font-semibold text-amber-900'
+                    : 'bg-white'
+                }`}
               />
             </div>
             <div>
@@ -365,7 +500,7 @@ export function PatientInBodyReviewSlider({
             </div>
             <span className="text-[10px] text-purple-700/80 font-medium">{gCopy.metabolismAndScoreSub}</span>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div className={`grid gap-3 text-xs ${isOmron ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'}`}>
             <div>
               <BilingualFieldLabel
                 primary={bCopy.bmrKcal.primary}
@@ -380,25 +515,28 @@ export function PatientInBodyReviewSlider({
                 className="h-8 text-xs bg-white border-purple-300 focus:border-purple-500 focus:ring-purple-500/20 hover:border-purple-400"
               />
             </div>
-            <div>
-              <BilingualFieldLabel
-                primary={bCopy.inbodyScore.primary}
-                secondary={bCopy.inbodyScore.secondary}
-                info={infoCopy.inbodyScore}
-              />
-              <Input
-                type="number"
-                step="1"
-                value={currentScan.metrics.inbodyScore ?? ''}
-                onChange={(e) => updateMetricField('inbodyScore', e.target.value)}
-                className="h-8 text-xs bg-white font-bold text-purple-950 border-purple-300 focus:border-purple-500 focus:ring-purple-500/20 hover:border-purple-400"
-              />
-            </div>
+            {!isOmron && (
+              <div>
+                <BilingualFieldLabel
+                  primary={bCopy.inbodyScore.primary}
+                  secondary={bCopy.inbodyScore.secondary}
+                  info={infoCopy.inbodyScore}
+                />
+                <Input
+                  type="number"
+                  step="1"
+                  value={currentScan.metrics.inbodyScore ?? ''}
+                  onChange={(e) => updateMetricField('inbodyScore', e.target.value)}
+                  className="h-8 text-xs bg-white font-bold text-purple-950 border-purple-300 focus:border-purple-500 focus:ring-purple-500/20 hover:border-purple-400"
+                />
+              </div>
+            )}
           </div>
         </div>
 
-        {/* 5. Symmetry Analysis Group (Segmental BIA) */}
-        <div className="rounded-xl border border-teal-200/90 bg-teal-50/30 p-3.5 space-y-2.5 shadow-2xs">
+        {/* 5. Symmetry Analysis Group (Segmental BIA - H40) */}
+        {isH40 && (
+          <div className="rounded-xl border border-teal-200/90 bg-teal-50/30 p-3.5 space-y-2.5 shadow-2xs">
           <div className="flex items-center justify-between border-b border-teal-100 pb-2">
             <div className="flex items-center gap-2">
               <div className="flex items-center justify-center w-6 h-6 rounded-md bg-teal-100 text-teal-800 shrink-0">
@@ -466,6 +604,7 @@ export function PatientInBodyReviewSlider({
             </div>
           </div>
         </div>
+        )}
 
         {/* Clinical Notes */}
         <div>

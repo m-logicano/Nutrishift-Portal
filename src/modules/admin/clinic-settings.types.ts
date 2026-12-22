@@ -13,6 +13,9 @@ export const CLINICAL_SERVICE_DEFAULT_DURATIONS: Record<string, number> = {
   '2nd_revisit': 20,
   free_visit: 30,
   'SRV-COUNSELING': 45,
+  'SRV-INBODY-BASIC': 15,
+  'SRV-INBODY-H40': 15,
+  'SRV-INBODY-OMRON-BF511': 15,
 };
 
 export const PractitionerConfigSchema = z.object({
@@ -288,6 +291,7 @@ export const ClinicBranchSchema = z.object({
   isPrimary: z.boolean().default(false),
   isActive: z.boolean().default(true),
   phone: z.string().default(''),
+  whatsapp: z.string().optional(),
   addressStreet: z.string().default(''),
   city: z.string().default('القاهرة'),
   state: z.string().default('القاهرة'),
@@ -519,7 +523,7 @@ export const ClinicDefaultsSchema = z.object({
           type: 'vodafone_cash',
           nameAr: 'فودافون كاش / محفظة ذكية',
           nameEn: 'Vodafone Cash / Smart Wallet',
-          accountIdentifier: '01062088820',
+          accountIdentifier: '01024146412',
           accountHolderName: 'عيادات نوتري شفت',
           instructionsAr:
             'قم بتحويل المبلغ إلى رقم فودافون كاش أعلاه، ثم أدخل رقم هاتفك المحول منه ورقم العملية.',

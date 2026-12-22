@@ -13,6 +13,7 @@ import type {
 } from '@/modules/service-reports/domain/service-report-template.types';
 import { INBODY_H30_BASIC_TEMPLATE } from '@/modules/service-reports/templates/inbody-h30-basic.template';
 import { INBODY_H40_BASIC_TEMPLATE } from '@/modules/service-reports/templates/inbody-h40-basic.template';
+import { OMRON_BF511_TEMPLATE } from '@/modules/service-reports/templates/omron-bf511.template';
 
 export {
   formatInBodyDisplayValue,
@@ -70,13 +71,16 @@ export function resolveViewModalVisibility(state: {
 }
 
 /**
- * Selects the matching clinical template (H40 vs H30) from the assessment's device model
- * or presence of H40 extended segmental metrics.
+ * Selects the matching clinical template (Omron BF511 vs H40 vs H30) from the assessment's
+ * device model or presence of H40 extended segmental metrics.
  */
 export function resolveAssessmentTemplate(
   assessment: PatientInBodyAssessmentRecord
 ): ServiceReportTemplate {
   const model = assessment.deviceModel.trim().toUpperCase();
+  if (model === 'OMRON_BF511') {
+    return OMRON_BF511_TEMPLATE;
+  }
   if (model === 'H40') {
     return INBODY_H40_BASIC_TEMPLATE;
   }

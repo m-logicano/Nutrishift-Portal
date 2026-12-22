@@ -1,12 +1,17 @@
 /**
- * 4 Clinical Profile Variants for Fast Assessment Form Testing
+ * 5 Clinical Profile Variants for Fast Assessment Form Testing
  * Covers:
  *   1. evu5SnvQzaus (Fillout: Primary Nutritional Assessment)
  *   2. nutrishift-food-recall-72h (Google Forms: 72-Hour Food Recall)
  *   3. aevNFNY2Gcus (Fillout: Primary Symptoms & Complaints)
  */
 
-export type VariantKey = 'weight-loss' | 'insulin-resistance' | 'gut-ibs' | 'athlete';
+export type VariantKey =
+  | 'weight-loss'
+  | 'insulin-resistance'
+  | 'gut-ibs'
+  | 'athlete'
+  | 'pcos-hormonal';
 
 export interface PatientContext {
   appointmentId: string;
@@ -184,4 +189,45 @@ export const ASSESSMENT_VARIANTS: Record<VariantKey, VariantProfile> = {
       { id: 'giSymptoms', name: 'أعراض الجهاز الهضمي', type: 'Checkboxes', value: [] },
     ],
   },
+
+  'pcos-hormonal': {
+    key: 'pcos-hormonal',
+    label: 'PCOS & Hormonal Balance (تكيس المبايض واضطراب الهرمونات)',
+    age: 27,
+    gender: 'أنثى',
+    weightKg: 81,
+    heightCm: 162,
+    primaryFormQuestions: (ctx) => [
+      { id: 'fullName', name: 'الاسم', type: 'ShortAnswer', value: ctx.patientName },
+      { id: 'phone', name: 'رقم الهاتف', type: 'PhoneNumber', value: ctx.patientPhone },
+      { id: 'age', name: 'السن', type: 'NumberInput', value: 27 },
+      { id: 'gender', name: 'الجنس', type: 'MultipleChoice', value: 'أنثى' },
+      { id: 'currentWeightKg', name: 'وزنك الحالي (كجم)', type: 'NumberInput', value: 81 },
+      { id: 'currentHeightCm', name: 'طولك كام سنتي متر ؟', type: 'NumberInput', value: 162 },
+      { id: 'goal', name: 'الهدف الرئيسي', type: 'MultipleChoice', value: 'تنظيم الهرمونات وإنقاص الوزن' },
+      { id: 'activityLevel', name: 'مستوى النشاط البدني', type: 'MultipleChoice', value: 'خفيف (مشي 3 مرات أسبوعياً)' },
+      { id: 'waterIntake', name: 'كمية شرب المياه يومياً', type: 'ShortAnswer', value: '1.5 لتر' },
+      { id: 'medicalHistory', name: 'التاريخ المرضي', type: 'LongAnswer', value: 'تكيس مبايض، عدم انتظام الدورة الشهرية، مقاومة أنسولين خفيفة' },
+    ],
+    foodRecallAnswers: () => ({
+      'وجبة الإفطار - اليوم الأول': '2 توست أبيض + جبنة كريمي + شاي بحليب وسكر',
+      'وجبة الغداء - اليوم الأول': 'مكرونة بالصلصة + فراخ بانيه + بطاطس محمرة',
+      'وجبة العشاء - اليوم الأول': 'زبادي بالفواكه + بسكويت شوفان',
+      'وجبة الإفطار - اليوم الثاني': 'فول بالطحينة + رغيف بلدي + خيار',
+      'وجبة الغداء - اليوم الثاني': 'أرز بالشعرية + بسلة باللحمة + سلطة',
+      'وجبة العشاء - اليوم الثاني': '2 بيضة مسلوقة + طماطم + ربع رغيف',
+      'وجبة الإفطار - اليوم الثالث': 'بان كيك بالعسل + قهوة لاتيه بسكر',
+      'وجبة الغداء - اليوم الثالث': 'سمك فيليه مشوي + أرز أبيض + سلطة خضراء',
+      'وجبة العشاء - اليوم الثالث': 'جبنة قريش + زيت زيتون + خيار',
+      'كمية المياه والسناكس': '1.5 لتر ماء، شغف للحلويات قبل الدورة الشهرية',
+    }),
+    symptomsFormQuestions: (ctx) => [
+      { id: 'fullName', name: 'الاسم', type: 'ShortAnswer', value: ctx.patientName },
+      { id: 'mainComplaint', name: 'الشكوى الرئيسية', type: 'LongAnswer', value: 'عدم انتظام الدورة، ثبات الوزن، تساقط شعر وحبوب بالوجه' },
+      { id: 'anemiaSymptoms', name: 'أعراض الأنيميا', type: 'Checkboxes', value: ['تساقط الشعر', 'إرهاق وتعب مستمر'] },
+      { id: 'giSymptoms', name: 'أعراض الجهاز الهضمي', type: 'Checkboxes', value: ['انتفاخ بعد الأكل'] },
+    ],
+  },
 };
+
+export const VARIANT_KEYS = Object.keys(ASSESSMENT_VARIANTS) as VariantKey[];

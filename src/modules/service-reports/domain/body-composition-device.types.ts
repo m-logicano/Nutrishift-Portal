@@ -1,6 +1,7 @@
 export type BodyCompositionDeviceModel =
   | 'H30'
   | 'H40'
+  | 'OMRON_BF511'
   | 'INBODY_270'
   | 'INBODY_770'
   | 'GENERIC_BIA';
@@ -20,6 +21,7 @@ export interface ParsedScanMetrics {
   readonly heightCm?: number | null;
   readonly bmi?: number | null;
   readonly smmKg?: number | null;
+  readonly smmPercent?: number | null;
   readonly bfmKg?: number | null;
   readonly ffmKg?: number | null;
   readonly pbf?: number | null;

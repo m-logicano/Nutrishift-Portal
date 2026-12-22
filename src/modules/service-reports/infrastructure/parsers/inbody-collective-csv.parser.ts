@@ -121,7 +121,7 @@ export class InBodyCollectiveCsvParser {
     const deviceSpec = this.registry.detectDeviceFromHeaders(rawHeaders, sampleRows);
     if (!deviceSpec) {
       throw new Error(
-        'InBodyCollectiveCsvParser: Unsupported or unknown device format. Supported devices: InBody Dial H30, H40.'
+        'InBodyCollectiveCsvParser: Unsupported or unknown device format. Supported devices: InBody Dial H30, H40, Omron BF511.'
       );
     }
 

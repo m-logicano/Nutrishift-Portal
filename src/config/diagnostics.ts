@@ -1,3 +1,4 @@
+import { AI_CONFIG } from './ai';
 import { STORAGE_CONFIG } from './storage';
 
 /**
@@ -7,10 +8,10 @@ import { STORAGE_CONFIG } from './storage';
  */
 export const DIAGNOSTICS_CONFIG = {
   ai: {
-    extractionModel: 'gemini-3.8-flash',
+    defaultProfileKey: AI_CONFIG.profileKeys.serviceReportsInbodyOcr,
     timeoutMs: 25_000,
-    maxTransientRetries: 2,
-    retryBackoffMs: [1_000, 4_000] as const,
+    maxTransientRetries: AI_CONFIG.execution.defaultMaxTransientRetries,
+    retryBackoffMs: AI_CONFIG.execution.retryBackoffMs,
     failFastHttpStatusCodes: [429, 400, 401, 403] as const,
   },
   upload: {
@@ -50,6 +51,8 @@ export const DIAGNOSTICS_CONFIG = {
       heightMetersThreshold: 3.0,
       bmiPrecisionDigits: 2,
       compositionPrecisionDigits: 2,
+      displayPrecisionDigits: 1,
+      percentScale: 100,
     },
     bounds: {
       weightKg: { min: 15, max: 400 },
@@ -60,7 +63,7 @@ export const DIAGNOSTICS_CONFIG = {
       ffmKg: { min: 10, max: 200 },
       pbf: { min: 2, max: 75 },
       visceralFatLevel: { min: 1, max: 59 },
-      bmrKcal: { min: 400, max: 6_000 },
+      bmrKcal: { min: 350, max: 6_000 },
       whr: { min: 0.4, max: 2.0 },
       inbodyScore: { min: 10, max: 130 },
       tbwLiters: { min: 5, max: 120 },
@@ -68,12 +71,22 @@ export const DIAGNOSTICS_CONFIG = {
       mineralsKg: { min: 0.5, max: 15 },
       softLeanMassKg: { min: 5, max: 200 },
       legMuscleLevel: { min: 1, max: 20 },
+      smmPercent: { min: 5, max: 70 },
     },
     h40: {
       serviceCode: 'SRV-INBODY-H40',
       templateId: 'tpl-inbody-h40-basic',
       nameEn: 'InBody H40 Comprehensive Assessment',
       nameAr: 'تقييم مكونات الجسم الشامل (InBody H40)',
+      defaultStandalonePriceEgp: 250,
+    },
+    omronBf511: {
+      model: 'OMRON_BF511' as const,
+      serviceCode: 'SRV-INBODY-OMRON-BF511',
+      templateId: 'tpl-omron-bf511',
+      nameEn: 'Omron BF511 Body Composition Assessment',
+      nameAr: 'تقييم مكونات الجسم (Omron BF511)',
+      defaultStandalonePriceEgp: 250,
     },
   },
   pagination: {

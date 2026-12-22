@@ -18,6 +18,9 @@ export const SERVICES_COPY = {
 
       // Diagnostic & Scans
       inbody_scan: 'فحص تكوين الجسم (InBody)',
+      'SRV-INBODY-BASIC': 'تقييم مكونات الجسم (InBody الأساسي)',
+      'SRV-INBODY-H40': 'تقييم مكونات الجسم الشامل (InBody H40)',
+      'SRV-INBODY-OMRON-BF511': 'تقييم مكونات الجسم (Omron BF511)',
       'SRV-INBODY-770': 'فحص تكوين الجسم InBody 770',
       ecg: 'تخطيط قلب (ECG)',
 
@@ -71,6 +74,9 @@ export const SERVICES_COPY = {
 
       // Diagnostic & Scans
       inbody_scan: 'InBody Body Composition Scan',
+      'SRV-INBODY-BASIC': 'InBody Basic Assessment',
+      'SRV-INBODY-H40': 'InBody H40 Comprehensive Assessment',
+      'SRV-INBODY-OMRON-BF511': 'Omron BF511 Body Composition Assessment',
       'SRV-INBODY-770': 'InBody 770 Scan',
       ecg: 'Electrocardiogram (ECG)',
 

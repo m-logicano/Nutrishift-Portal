@@ -3,10 +3,10 @@ import { BodyCompositionDeviceRegistry } from '../body-composition-device.regist
 import type { BodyCompositionDeviceSpec } from '../../../domain/body-composition-device.types';
 
 describe('BodyCompositionDeviceRegistry', () => {
-  it('pre-registers H30 and H40 specifications', () => {
+  it('pre-registers H30, H40, and OMRON_BF511 specifications', () => {
     const registry = new BodyCompositionDeviceRegistry();
     const all = registry.listAll();
-    expect(all.length).toBeGreaterThanOrEqual(2);
+    expect(all.length).toBeGreaterThanOrEqual(3);
 
     const h30 = registry.getDeviceSpec('H30');
     expect(h30.model).toBe('H30');
@@ -15,6 +15,10 @@ describe('BodyCompositionDeviceRegistry', () => {
     const h40 = registry.getDeviceSpec('H40');
     expect(h40.model).toBe('H40');
     expect(h40.serviceCode).toBe('SRV-INBODY-H40');
+
+    const omron = registry.getDeviceSpec('OMRON_BF511');
+    expect(omron.model).toBe('OMRON_BF511');
+    expect(omron.serviceCode).toBe('SRV-INBODY-OMRON-BF511');
   });
 
   it('retrieves device spec case-insensitively', () => {
@@ -65,6 +69,37 @@ describe('BodyCompositionDeviceRegistry', () => {
     const detected = registry.detectDeviceFromHeaders(headers);
     expect(detected).not.toBeNull();
     expect(detected?.model).toBe('H30');
+  });
+
+  it('detects OMRON_BF511 from skeletal muscle percentage header signature and parses derived kg masses', () => {
+    const registry = new BodyCompositionDeviceRegistry();
+    const headers = [
+      'Date',
+      'Weight(kg)',
+      'Height(cm)',
+      'Skeletal Muscle(%)',
+      'Body Fat(%)',
+      'Visceral Fat Level',
+      'Resting Metabolism(kcal)',
+    ];
+    const detected = registry.detectDeviceFromHeaders(headers);
+    expect(detected).not.toBeNull();
+    expect(detected?.model).toBe('OMRON_BF511');
+
+    const parsed = detected!.parseRow({
+      'Weight(kg)': '80',
+      'Height(cm)': '175',
+      'Skeletal Muscle(%)': '35',
+      'Body Fat(%)': '25',
+      'Visceral Fat Level': '9',
+      'Resting Metabolism(kcal)': '1680',
+    });
+    expect(parsed.smmKg).toBe(28);
+    expect(parsed.bfmKg).toBe(20);
+    expect(parsed.ffmKg).toBe(60);
+    expect(parsed.bmi).toBe(26.1);
+    expect(parsed.bmrKcal).toBe(1680);
+    expect(parsed.extendedMetrics?.smmPercent).toBe(35);
   });
 
   it('returns null when headers do not match any known body composition device', () => {

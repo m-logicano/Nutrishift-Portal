@@ -5,6 +5,7 @@ import { ensureSyncAdaptersRegistered } from '../infrastructure/sync-adapters/re
 import { syncAdapterRegistry } from '../infrastructure/sync-adapter-registry';
 import { INBODY_H30_BASIC_TEMPLATE } from './inbody-h30-basic.template';
 import { INBODY_H40_BASIC_TEMPLATE } from './inbody-h40-basic.template';
+import { OMRON_BF511_TEMPLATE } from './omron-bf511.template';
 import { serviceReportTemplateRegistry } from './template-registry';
 
 function validateTemplateFormulas(template: ServiceReportTemplate): void {
@@ -73,8 +74,10 @@ export function ensureServiceReportTemplatesRegistered(): void {
   ensureSyncAdaptersRegistered();
   validateTemplateInvariants(INBODY_H30_BASIC_TEMPLATE, syncAdapterRegistry);
   validateTemplateInvariants(INBODY_H40_BASIC_TEMPLATE, syncAdapterRegistry);
+  validateTemplateInvariants(OMRON_BF511_TEMPLATE, syncAdapterRegistry);
   serviceReportTemplateRegistry.register(INBODY_H30_BASIC_TEMPLATE);
   serviceReportTemplateRegistry.register(INBODY_H40_BASIC_TEMPLATE);
+  serviceReportTemplateRegistry.register(OMRON_BF511_TEMPLATE);
   validateRegisteredTemplatesAgainstAdapters(
     serviceReportTemplateRegistry.listAll(),
     syncAdapterRegistry

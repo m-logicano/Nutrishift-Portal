@@ -88,7 +88,14 @@ export function resolveServiceType(
   if (code === '1st_revisit' || code === '2nd_revisit') {
     return 'follow_up';
   }
-  if (code === 'inbody_scan' || code === 'inbody_770' || code === 'srv-inbody-770') {
+  if (
+    code === 'inbody_scan' ||
+    code === 'inbody_770' ||
+    code === 'srv-inbody-770' ||
+    code === 'srv-inbody-basic' ||
+    code === 'srv-inbody-h40' ||
+    code === 'srv-inbody-omron-bf511'
+  ) {
     return 'inbody_scan';
   }
   if (code === 'online_nutrition_program') {

@@ -219,6 +219,9 @@ function StandardSheetDocument({
   const infoCopy = copy.patientInBody.metricInterpretations;
   const groupsCopy = copy.patientInBody.groups;
   const genderLabel = formatGenderLabel(patientGender, pCopy);
+  const hasInBodyScore = categorizedGroups.some((g) =>
+    g.fields.some((f) => f.key === 'inbodyScore')
+  );
 
   return (
     <div
@@ -316,10 +319,14 @@ function StandardSheetDocument({
         </div>
 
         <div className="rounded-lg border border-purple-200 bg-purple-50/40 p-2.5 text-center">
-          <div className="text-[10px] text-purple-800 font-medium">{bCopy.inbodyScore.primary}</div>
+          <div className="text-[10px] text-purple-800 font-medium">
+            {hasInBodyScore ? bCopy.inbodyScore.primary : bCopy.visceralFatLevel.primary}
+          </div>
           <div className="text-base font-extrabold text-purple-950 font-mono mt-0.5">
-            {formatMetricValue('inbodyScore', values, copy)}{' '}
-            <span className="text-[10px] font-normal">/100</span>
+            {formatMetricValue(hasInBodyScore ? 'inbodyScore' : 'visceralFatLevel', values, copy)}{' '}
+            <span className="text-[10px] font-normal">
+              {hasInBodyScore ? '/100' : ''}
+            </span>
           </div>
         </div>
       </div>

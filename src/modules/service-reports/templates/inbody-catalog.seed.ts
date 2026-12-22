@@ -25,24 +25,60 @@ export interface SeedInBodyCatalogResult {
   readonly accountVerified: boolean;
 }
 
-/**
- * Returns the canonical CatalogService definition for SRV-INBODY-BASIC.
- */
-export function buildInBodyCatalogServiceDefinition(): CatalogService {
+function buildCatalogServiceEntry(params: {
+  readonly code: string;
+  readonly nameEn: string;
+  readonly nameAr: string;
+  readonly priceEgp: number;
+}): CatalogService {
   return CatalogServiceSchema.parse({
-    id: DIAGNOSTICS_CONFIG.inbody.defaultServiceCode,
-    item_code: DIAGNOSTICS_CONFIG.inbody.defaultServiceCode,
-    item_name: DIAGNOSTICS_CONFIG.inbody.defaultServiceNameEn,
+    id: params.code,
+    item_code: params.code,
+    item_name: params.nameEn,
     item_group: 'Services',
-    description: DIAGNOSTICS_CONFIG.inbody.defaultServiceNameAr,
+    description: params.nameAr,
     service_type: 'inbody_scan',
-    standard_rate_egp: DIAGNOSTICS_CONFIG.inbody.defaultStandalonePriceEgp,
+    standard_rate_egp: params.priceEgp,
     standard_rate_usd: 0,
     duration_minutes: 15,
     is_active: true,
     requires_practitioner: false,
     is_billable: true,
   });
+}
+
+/**
+ * Returns the canonical CatalogService definition for SRV-INBODY-BASIC.
+ */
+export function buildInBodyCatalogServiceDefinition(): CatalogService {
+  return buildCatalogServiceEntry({
+    code: DIAGNOSTICS_CONFIG.inbody.defaultServiceCode,
+    nameEn: DIAGNOSTICS_CONFIG.inbody.defaultServiceNameEn,
+    nameAr: DIAGNOSTICS_CONFIG.inbody.defaultServiceNameAr,
+    priceEgp: DIAGNOSTICS_CONFIG.inbody.defaultStandalonePriceEgp,
+  });
+}
+
+/**
+ * Returns canonical CatalogService definitions for all built-in body composition analyzers
+ * (InBody H30, InBody H40, and Omron BF511).
+ */
+export function buildAllBodyCompositionCatalogServiceDefinitions(): readonly CatalogService[] {
+  return [
+    buildInBodyCatalogServiceDefinition(),
+    buildCatalogServiceEntry({
+      code: DIAGNOSTICS_CONFIG.inbody.h40.serviceCode,
+      nameEn: DIAGNOSTICS_CONFIG.inbody.h40.nameEn,
+      nameAr: DIAGNOSTICS_CONFIG.inbody.h40.nameAr,
+      priceEgp: DIAGNOSTICS_CONFIG.inbody.h40.defaultStandalonePriceEgp,
+    }),
+    buildCatalogServiceEntry({
+      code: DIAGNOSTICS_CONFIG.inbody.omronBf511.serviceCode,
+      nameEn: DIAGNOSTICS_CONFIG.inbody.omronBf511.nameEn,
+      nameAr: DIAGNOSTICS_CONFIG.inbody.omronBf511.nameAr,
+      priceEgp: DIAGNOSTICS_CONFIG.inbody.omronBf511.defaultStandalonePriceEgp,
+    }),
+  ];
 }
 
 function hasExpectedIncomeAccount(
@@ -60,14 +96,10 @@ function hasExpectedIncomeAccount(
   });
 }
 
-/**
- * Ensures SRV-INBODY-BASIC exists in ERPNext Item and is mapped to account
- * 4130 - InBody Body Composition Analysis Fees for the active clinic company.
- */
-export async function verifyAndSeedInBodyCatalogService(
+async function seedSingleInBodyCatalogService(
+  service: CatalogService,
   deps: InBodyCatalogSeedDeps = {}
 ): Promise<SeedInBodyCatalogResult> {
-  const service = buildInBodyCatalogServiceDefinition();
   const syncService = deps.syncService ?? syncServiceToERPNextItem;
   const getCompanyProfile =
     deps.getCompanyProfile ?? (() => companyAccountingGateway.getActiveCompanyProfile());
@@ -111,4 +143,57 @@ export async function verifyAndSeedInBodyCatalogService(
     incomeAccount: resolvedAccount,
     accountVerified: true,
   };
+}
+
+/**
+ * Ensures SRV-INBODY-BASIC exists in ERPNext Item and is mapped to account
+ * 4130 - InBody Body Composition Analysis Fees for the active clinic company.
+ */
+export async function verifyAndSeedInBodyCatalogService(
+  deps: InBodyCatalogSeedDeps = {}
+): Promise<SeedInBodyCatalogResult> {
+  return seedSingleInBodyCatalogService(buildInBodyCatalogServiceDefinition(), deps);
+}
+
+/**
+ * Seeds all body composition analyzer services (H30, H40, Omron BF511) in ERPNext Item
+ * and verifies each maps to 4130 - InBody Body Composition Analysis Fees.
+ */
+export async function verifyAndSeedAllBodyCompositionCatalogServices(
+  deps: InBodyCatalogSeedDeps = {}
+): Promise<SeedInBodyCatalogResult[]> {
+  const definitions = buildAllBodyCompositionCatalogServiceDefinitions();
+  const results: SeedInBodyCatalogResult[] = [];
+  for (const service of definitions) {
+    results.push(await seedSingleInBodyCatalogService(service, deps));
+  }
+  return results;
+}
+
+if (
+  typeof process !== 'undefined' &&
+  process.argv[1] &&
+  process.argv[1].includes('inbody-catalog.seed')
+) {
+  verifyAndSeedAllBodyCompositionCatalogServices()
+    .then((results) => {
+      console.log('Body composition catalog services seeded successfully:');
+      console.log(
+        JSON.stringify(
+          results.map((r) => ({
+            itemCode: r.service.item_code,
+            company: r.companyName,
+            incomeAccount: r.incomeAccount,
+            accountVerified: r.accountVerified,
+          })),
+          null,
+          2
+        )
+      );
+      process.exit(0);
+    })
+    .catch((err) => {
+      console.error('Failed to seed body composition catalog services:', err);
+      process.exit(1);
+    });
 }

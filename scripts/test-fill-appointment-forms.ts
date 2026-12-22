@@ -3,36 +3,57 @@
  *
  * Usage:
  *   npx tsx --env-file=.env.local scripts/test-fill-appointment-forms.ts \
- *     --appointment HLC-APP-2026-00084 \
- *     --patient PAT-2026-00009 \
+ *     --appointment HLC-APP-2026-00086 \
  *     --variant weight-loss
  *
+ *   (Or provide --patient PAT-2026-00009 to auto-resolve the latest appointment)
+ *
  * Variants:
- *   weight-loss | insulin-resistance | gut-ibs | athlete | all
+ *   weight-loss | insulin-resistance | gut-ibs | athlete | pcos-hormonal | all
  */
 
+import { z } from 'zod';
+import { erpnext } from '@/lib/erpnext/client';
 import {
   ASSESSMENT_VARIANTS,
+  VARIANT_KEYS,
   type PatientContext,
   type VariantKey,
 } from './fixtures/assessment-variants';
 
+const ErpAppointmentSchema = z.object({
+  name: z.string(),
+  patient: z.string(),
+  patient_name: z.string().optional().nullable(),
+});
+
+const ErpAppointmentListSchema = z.array(ErpAppointmentSchema);
+
+const ErpPatientSchema = z.object({
+  name: z.string(),
+  patient_name: z.string().optional().nullable(),
+  mobile: z.string().optional().nullable(),
+  phone: z.string().optional().nullable(),
+  email: z.string().optional().nullable(),
+});
+
 interface CliOptions {
-  appointmentId: string;
-  patientCode: string;
-  patientName: string;
-  patientPhone: string;
+  appointmentId?: string;
+  patientCode?: string;
+  patientName?: string;
+  patientPhone?: string;
   variant: VariantKey | 'all';
   baseUrl: string;
   dryRun: boolean;
 }
 
+const USAGE_MESSAGE =
+  'Usage: npx tsx --env-file=.env.local scripts/test-fill-appointment-forms.ts (--appointment <ID> | --patient <CODE>) [--variant weight-loss|insulin-resistance|gut-ibs|athlete|pcos-hormonal|all] [--name "..."] [--phone "..."] [--base-url "..."] [--dry-run]';
+
 function parseArgs(argv: string[]): CliOptions {
-  const opts: Partial<CliOptions> = {
-    patientName: 'مريض تجريبي',
-    patientPhone: '+201000000000',
+  const opts: CliOptions = {
     variant: 'weight-loss',
-    baseUrl: 'http://localhost:3001',
+    baseUrl: process.env.NEXT_PUBLIC_APP_URL?.trim() || 'http://localhost:3001',
     dryRun: false,
   };
 
@@ -47,13 +68,60 @@ function parseArgs(argv: string[]): CliOptions {
     else if (arg === '--dry-run') opts.dryRun = true;
   }
 
-  if (!opts.appointmentId || !opts.patientCode) {
-    throw new Error(
-      'Usage: npx tsx --env-file=.env.local scripts/test-fill-appointment-forms.ts --appointment <ID> --patient <CODE> [--variant weight-loss|insulin-resistance|gut-ibs|athlete|all] [--name "..."] [--phone "..."] [--dry-run]'
-    );
+  if (!opts.appointmentId && !opts.patientCode) {
+    throw new Error(USAGE_MESSAGE);
   }
 
-  return opts as CliOptions;
+  return opts;
+}
+
+async function fetchLatestAppointmentForPatient(patientCode: string) {
+  const filters = JSON.stringify([['patient', '=', patientCode]]);
+  const fields = JSON.stringify(['name', 'patient', 'patient_name']);
+  const endpoint = `/api/resource/Patient Appointment?filters=${encodeURIComponent(filters)}&fields=${encodeURIComponent(fields)}&order_by=creation%20desc&limit_page_length=1`;
+  const list = await erpnext.get(endpoint, ErpAppointmentListSchema, { revalidate: false });
+  if (list.length === 0) {
+    throw new Error(`No Patient Appointment found in ERPNext for patient "${patientCode}"`);
+  }
+  return list[0];
+}
+
+async function resolvePatientContext(opts: CliOptions): Promise<PatientContext> {
+  let appointmentId = opts.appointmentId;
+  let patientCode = opts.patientCode;
+  let resolvedName = opts.patientName;
+
+  if (appointmentId && !patientCode) {
+    const appt = await erpnext.get(
+      `/api/resource/Patient Appointment/${encodeURIComponent(appointmentId)}`,
+      ErpAppointmentSchema,
+      { revalidate: false }
+    );
+    patientCode = appt.patient;
+    resolvedName = resolvedName || appt.patient_name || undefined;
+  } else if (!appointmentId && patientCode) {
+    const latest = await fetchLatestAppointmentForPatient(patientCode);
+    appointmentId = latest.name;
+    resolvedName = resolvedName || latest.patient_name || undefined;
+  }
+
+  if (!appointmentId || !patientCode) {
+    throw new Error('Failed to resolve both appointmentId and patientCode.');
+  }
+
+  const patient = await erpnext.get(
+    `/api/resource/Patient/${encodeURIComponent(patientCode)}`,
+    ErpPatientSchema,
+    { revalidate: false }
+  );
+
+  return {
+    appointmentId,
+    patientCode,
+    patientName: resolvedName || patient.patient_name || 'مريض تجريبي',
+    patientPhone: opts.patientPhone || patient.mobile || patient.phone || '+201000000000',
+    patientEmail: patient.email || undefined,
+  };
 }
 
 async function postJson(url: string, body: unknown, dryRun: boolean): Promise<{ ok: boolean; status: number; data: unknown }> {
@@ -145,17 +213,12 @@ async function submitVariantForAppointment(
 
 async function main(): Promise<void> {
   const opts = parseArgs(process.argv.slice(2));
-  const ctx: PatientContext = {
-    appointmentId: opts.appointmentId,
-    patientCode: opts.patientCode,
-    patientName: opts.patientName,
-    patientPhone: opts.patientPhone,
-  };
+  const ctx = await resolvePatientContext(opts);
+  console.log(
+    `Resolved Context -> Appointment: ${ctx.appointmentId}, Patient: ${ctx.patientCode} (${ctx.patientName}, ${ctx.patientPhone})`
+  );
 
-  const keys: VariantKey[] =
-    opts.variant === 'all'
-      ? ['weight-loss', 'insulin-resistance', 'gut-ibs', 'athlete']
-      : [opts.variant];
+  const keys: VariantKey[] = opts.variant === 'all' ? VARIANT_KEYS : [opts.variant];
 
   for (const key of keys) {
     await submitVariantForAppointment(ctx, key, opts.baseUrl, opts.dryRun);

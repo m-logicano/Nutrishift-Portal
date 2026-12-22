@@ -34,6 +34,13 @@ import { Input } from '@/components/ui/input';
 import { PatientInBodyCandidateGrid } from './PatientInBodyCandidateGrid';
 import { PatientInBodyReviewSlider } from './PatientInBodyReviewSlider';
 import { BilingualFieldLabel } from './BilingualFieldLabel';
+import {
+  applyMassInput,
+  applyPercentInput,
+  getComputedPairFlags,
+  recomputePairForWeight,
+  type MassPercentPairState,
+} from './inbody-interconnected-metrics';
 
 export interface PatientInBodyCaptureModalProps {
   readonly patientId: string;
@@ -48,6 +55,7 @@ export interface PatientInBodyCaptureModalProps {
 
 type ModalTab = 'csv' | 'manual';
 type CsvStep = 'upload' | 'select' | 'review';
+type ManualDeviceModel = 'H40' | 'H30' | 'OMRON_BF511';
 
 export function PatientInBodyCaptureModal({
   patientId,
@@ -74,7 +82,7 @@ export function PatientInBodyCaptureModal({
   const [activeReviewIndex, setActiveReviewIndex] = useState(0);
 
   // Manual Entry State
-  const [manualModel, setManualModel] = useState<'H30' | 'H40'>('H40');
+  const [manualModel, setManualModel] = useState<ManualDeviceModel>('H40');
   const [manualAssessedAt, setManualAssessedAt] = useState<string>(
     new Date().toISOString().slice(0, 16)
   );
@@ -82,9 +90,16 @@ export function PatientInBodyCaptureModal({
   const [manualHeightCm, setManualHeightCm] = useState<string>(
     patientHeightCm ? String(patientHeightCm) : ''
   );
-  const [manualSmmKg, setManualSmmKg] = useState<string>('');
-  const [manualBfmKg, setManualBfmKg] = useState<string>('');
-  const [manualPbf, setManualPbf] = useState<string>('');
+  const [musclePair, setMusclePair] = useState<MassPercentPairState>({
+    mass: '',
+    percent: '',
+    source: null,
+  });
+  const [fatPair, setFatPair] = useState<MassPercentPairState>({
+    mass: '',
+    percent: '',
+    source: null,
+  });
   const [manualBmi, setManualBmi] = useState<string>('');
   const [manualVisceralFat, setManualVisceralFat] = useState<string>('');
   const [manualBmrKcal, setManualBmrKcal] = useState<string>('');
@@ -93,7 +108,6 @@ export function PatientInBodyCaptureModal({
   const [manualLegMuscleLevel, setManualLegMuscleLevel] = useState<string>('');
   const [manualNotes, setManualNotes] = useState<string>('');
 
-  const [manualSmmPercent, setManualSmmPercent] = useState<string>('');
   const [manualUpperLower, setManualUpperLower] = useState<number>(0);
   const [manualUpper, setManualUpper] = useState<number>(0);
   const [manualLower, setManualLower] = useState<number>(0);
@@ -263,14 +277,8 @@ export function PatientInBodyCaptureModal({
     if (!Number.isNaN(w) && w > 0 && !Number.isNaN(h) && h > 0) {
       setManualBmi((w / Math.pow(h / 100, 2)).toFixed(1));
     }
-    const smm = parseFloat(manualSmmKg);
-    if (!Number.isNaN(w) && w > 0 && !Number.isNaN(smm) && smm > 0) {
-      setManualSmmPercent(((smm / w) * 100).toFixed(1));
-    }
-    const fatPct = parseFloat(manualPbf);
-    if (!Number.isNaN(w) && w > 0 && !Number.isNaN(fatPct) && fatPct > 0 && !manualBfmKg) {
-      setManualBfmKg((w * (fatPct / 100)).toFixed(1));
-    }
+    setMusclePair((prev) => recomputePairForWeight(prev, val));
+    setFatPair((prev) => recomputePairForWeight(prev, val));
   }
 
   function handleHeightChange(val: string): void {
@@ -283,22 +291,23 @@ export function PatientInBodyCaptureModal({
   }
 
   function handleSmmChange(val: string): void {
-    setManualSmmKg(val);
-    const w = parseFloat(manualWeightKg);
-    const smm = parseFloat(val);
-    if (!Number.isNaN(w) && w > 0 && !Number.isNaN(smm) && smm > 0) {
-      setManualSmmPercent(((smm / w) * 100).toFixed(1));
-    }
+    setMusclePair((prev) => applyMassInput(prev, val, manualWeightKg));
+  }
+
+  function handleSmmPercentChange(val: string): void {
+    setMusclePair((prev) => applyPercentInput(prev, val, manualWeightKg));
+  }
+
+  function handleBfmChange(val: string): void {
+    setFatPair((prev) => applyMassInput(prev, val, manualWeightKg));
   }
 
   function handlePbfChange(val: string): void {
-    setManualPbf(val);
-    const w = parseFloat(manualWeightKg);
-    const fatPct = parseFloat(val);
-    if (!Number.isNaN(w) && w > 0 && !Number.isNaN(fatPct) && fatPct > 0 && !manualBfmKg) {
-      setManualBfmKg((w * (fatPct / 100)).toFixed(1));
-    }
+    setFatPair((prev) => applyPercentInput(prev, val, manualWeightKg));
   }
+
+  const muscleFlags = getComputedPairFlags(musclePair, manualWeightKg);
+  const fatFlags = getComputedPairFlags(fatPair, manualWeightKg);
 
   // --- MANUAL ENTRY SUBMIT ---
   function handleManualSubmit(e: React.FormEvent): void {
@@ -310,8 +319,8 @@ export function PatientInBodyCaptureModal({
     }
 
     const extendedMetrics: Record<string, unknown> = {};
-    if (manualSmmPercent.trim()) {
-      extendedMetrics.smmPercent = parseFloat(manualSmmPercent);
+    if (musclePair.percent.trim()) {
+      extendedMetrics.smmPercent = parseFloat(musclePair.percent);
     }
     if (manualModel === 'H40') {
       if (manualSoftLeanMassKg.trim()) {
@@ -334,13 +343,16 @@ export function PatientInBodyCaptureModal({
       metrics: {
         weightKg: weight,
         heightCm: manualHeightCm ? parseFloat(manualHeightCm) : null,
-        smmKg: manualSmmKg ? parseFloat(manualSmmKg) : null,
-        bfmKg: manualBfmKg ? parseFloat(manualBfmKg) : null,
-        pbf: manualPbf ? parseFloat(manualPbf) : null,
+        smmKg: musclePair.mass.trim() ? parseFloat(musclePair.mass) : null,
+        bfmKg: fatPair.mass.trim() ? parseFloat(fatPair.mass) : null,
+        pbf: fatPair.percent.trim() ? parseFloat(fatPair.percent) : null,
         bmi: manualBmi ? parseFloat(manualBmi) : null,
         visceralFatLevel: manualVisceralFat ? parseInt(manualVisceralFat, 10) : null,
         bmrKcal: manualBmrKcal ? parseInt(manualBmrKcal, 10) : null,
-        inbodyScore: manualInBodyScore ? parseInt(manualInBodyScore, 10) : null,
+        inbodyScore:
+          manualModel !== 'OMRON_BF511' && manualInBodyScore
+            ? parseInt(manualInBodyScore, 10)
+            : null,
       },
       extendedMetrics: Object.keys(extendedMetrics).length > 0 ? extendedMetrics : null,
       notes: manualNotes.trim() || null,
@@ -611,32 +623,31 @@ export function PatientInBodyCaptureModal({
         {/* TAB 2: MANUAL ENTRY */}
         {activeTab === 'manual' && (
           <form onSubmit={handleManualSubmit} className="py-2 space-y-4">
-            <div className="flex items-center gap-4 border-b border-stone-200 pb-3">
-              <label className="text-xs font-semibold text-stone-700">{cCopy.deviceSelectorLabel}:</label>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setManualModel('H40')}
-                  className={`px-3 py-1 text-xs rounded font-medium border ${
-                    manualModel === 'H40'
-                      ? 'bg-emerald-50 border-emerald-600 text-emerald-900 font-bold'
-                      : 'border-stone-300 text-stone-600'
-                  }`}
-                >
-                  InBody Dial H40
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setManualModel('H30')}
-                  className={`px-3 py-1 text-xs rounded font-medium border ${
-                    manualModel === 'H30'
-                      ? 'bg-emerald-50 border-emerald-600 text-emerald-900 font-bold'
-                      : 'border-stone-300 text-stone-600'
-                  }`}
-                >
-                  InBody Dial H30
-                </button>
+            <div className="space-y-2 border-b border-stone-200 pb-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="text-xs font-semibold text-stone-700">{cCopy.deviceSelectorLabel}:</label>
+                <div className="flex flex-wrap gap-2">
+                  {(['H40', 'H30', 'OMRON_BF511'] as const).map((model) => (
+                    <button
+                      key={model}
+                      type="button"
+                      onClick={() => setManualModel(model)}
+                      className={`px-3 py-1 text-xs rounded font-medium border cursor-pointer transition-colors ${
+                        manualModel === model
+                          ? 'bg-emerald-50 border-emerald-600 text-emerald-900 font-bold'
+                          : 'border-stone-300 text-stone-600 hover:bg-stone-50'
+                      }`}
+                    >
+                      {cCopy.devices[model]}
+                    </button>
+                  ))}
+                </div>
               </div>
+              {manualModel === 'OMRON_BF511' && (
+                <p className="text-[11px] text-emerald-800 bg-emerald-50/70 border border-emerald-200 rounded-md px-2.5 py-1.5">
+                  {cCopy.omronReadoutHint}
+                </p>
+              )}
             </div>
 
             {/* Date & Time Header Row */}
@@ -727,68 +738,128 @@ export function PatientInBodyCaptureModal({
                 </div>
                 <span className="text-[10px] text-emerald-600/80 font-medium">{gCopy.musclesDataSub}</span>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                <div>
-                  <BilingualFieldLabel
-                    primary={bCopy.smmKg.primary}
-                    secondary={bCopy.smmKg.secondary}
-                    info={infoCopy.smmKg}
-                  />
-                  <Input
-                    type="number"
-                    step="0.1"
-                    value={manualSmmKg}
-                    onChange={(e) => handleSmmChange(e.target.value)}
-                    className="h-8 text-xs bg-white border-emerald-300 focus:border-emerald-500 focus:ring-emerald-500/20 hover:border-emerald-400"
-                  />
-                </div>
-                <div>
-                  <BilingualFieldLabel
-                    primary={bCopy.smmPercent.primary}
-                    secondary={bCopy.smmPercent.secondary}
-                    badge={badgeCopy.computed}
-                    info={infoCopy.smmPercent}
-                  />
-                  <Input
-                    type="number"
-                    step="0.1"
-                    value={manualSmmPercent}
-                    onChange={(e) => setManualSmmPercent(e.target.value)}
-                    className="h-8 text-xs bg-emerald-50/50 border-emerald-300 font-semibold text-emerald-900 focus:border-emerald-500 focus:ring-emerald-500/20 hover:border-emerald-400"
-                  />
-                </div>
-                <div>
-                  <BilingualFieldLabel
-                    primary={bCopy.softLeanMassKg.primary}
-                    secondary={bCopy.softLeanMassKg.secondary}
-                    info={infoCopy.softLeanMassKg}
-                  />
-                  <Input
-                    type="number"
-                    step="0.1"
-                    value={manualSoftLeanMassKg}
-                    onChange={(e) => setManualSoftLeanMassKg(e.target.value)}
-                    className="h-8 text-xs bg-white border-emerald-300 focus:border-emerald-500 focus:ring-emerald-500/20 hover:border-emerald-400"
-                    disabled={manualModel !== 'H40'}
-                    placeholder={manualModel !== 'H40' ? 'H40 only' : ''}
-                  />
-                </div>
-                <div>
-                  <BilingualFieldLabel
-                    primary={bCopy.legMuscleLevel.primary}
-                    secondary={bCopy.legMuscleLevel.secondary}
-                    info={infoCopy.legMuscleLevel}
-                  />
-                  <Input
-                    type="number"
-                    step="0.5"
-                    value={manualLegMuscleLevel}
-                    onChange={(e) => setManualLegMuscleLevel(e.target.value)}
-                    className="h-8 text-xs bg-white border-emerald-300 focus:border-emerald-500 focus:ring-emerald-500/20 hover:border-emerald-400"
-                    disabled={manualModel !== 'H40'}
-                    placeholder={manualModel !== 'H40' ? 'H40 only' : ''}
-                  />
-                </div>
+              <div
+                className={`grid gap-3 text-xs ${
+                  manualModel === 'OMRON_BF511'
+                    ? 'grid-cols-1 sm:grid-cols-2'
+                    : 'grid-cols-2 sm:grid-cols-4'
+                }`}
+              >
+                {manualModel === 'OMRON_BF511' ? (
+                  <>
+                    <div>
+                      <BilingualFieldLabel
+                        primary={bCopy.smmPercent.primary}
+                        secondary={bCopy.smmPercent.secondary}
+                        badge={muscleFlags.isPercentComputed ? badgeCopy.computed : badgeCopy.measured}
+                        info={infoCopy.smmPercent}
+                      />
+                      <Input
+                        type="number"
+                        step="0.1"
+                        value={musclePair.percent}
+                        onChange={(e) => handleSmmPercentChange(e.target.value)}
+                        className={`h-8 text-xs border-emerald-300 focus:border-emerald-500 focus:ring-emerald-500/20 hover:border-emerald-400 ${
+                          muscleFlags.isPercentComputed
+                            ? 'bg-emerald-50/50 font-semibold text-emerald-900'
+                            : 'bg-white'
+                        }`}
+                      />
+                    </div>
+                    <div>
+                      <BilingualFieldLabel
+                        primary={bCopy.smmKg.primary}
+                        secondary={bCopy.smmKg.secondary}
+                        badge={muscleFlags.isMassComputed ? badgeCopy.computed : undefined}
+                        info={infoCopy.smmKg}
+                      />
+                      <Input
+                        type="number"
+                        step="0.1"
+                        value={musclePair.mass}
+                        onChange={(e) => handleSmmChange(e.target.value)}
+                        className={`h-8 text-xs border-emerald-300 focus:border-emerald-500 focus:ring-emerald-500/20 hover:border-emerald-400 ${
+                          muscleFlags.isMassComputed
+                            ? 'bg-emerald-50/50 font-semibold text-emerald-900'
+                            : 'bg-white'
+                        }`}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div>
+                      <BilingualFieldLabel
+                        primary={bCopy.smmKg.primary}
+                        secondary={bCopy.smmKg.secondary}
+                        badge={muscleFlags.isMassComputed ? badgeCopy.computed : undefined}
+                        info={infoCopy.smmKg}
+                      />
+                      <Input
+                        type="number"
+                        step="0.1"
+                        value={musclePair.mass}
+                        onChange={(e) => handleSmmChange(e.target.value)}
+                        className={`h-8 text-xs border-emerald-300 focus:border-emerald-500 focus:ring-emerald-500/20 hover:border-emerald-400 ${
+                          muscleFlags.isMassComputed
+                            ? 'bg-emerald-50/50 font-semibold text-emerald-900'
+                            : 'bg-white'
+                        }`}
+                      />
+                    </div>
+                    <div>
+                      <BilingualFieldLabel
+                        primary={bCopy.smmPercent.primary}
+                        secondary={bCopy.smmPercent.secondary}
+                        badge={muscleFlags.isPercentComputed ? badgeCopy.computed : undefined}
+                        info={infoCopy.smmPercent}
+                      />
+                      <Input
+                        type="number"
+                        step="0.1"
+                        value={musclePair.percent}
+                        onChange={(e) => handleSmmPercentChange(e.target.value)}
+                        className={`h-8 text-xs border-emerald-300 focus:border-emerald-500 focus:ring-emerald-500/20 hover:border-emerald-400 ${
+                          muscleFlags.isPercentComputed
+                            ? 'bg-emerald-50/50 font-semibold text-emerald-900'
+                            : 'bg-white'
+                        }`}
+                      />
+                    </div>
+                    <div>
+                      <BilingualFieldLabel
+                        primary={bCopy.softLeanMassKg.primary}
+                        secondary={bCopy.softLeanMassKg.secondary}
+                        info={infoCopy.softLeanMassKg}
+                      />
+                      <Input
+                        type="number"
+                        step="0.1"
+                        value={manualSoftLeanMassKg}
+                        onChange={(e) => setManualSoftLeanMassKg(e.target.value)}
+                        className="h-8 text-xs bg-white border-emerald-300 focus:border-emerald-500 focus:ring-emerald-500/20 hover:border-emerald-400"
+                        disabled={manualModel !== 'H40'}
+                        placeholder={manualModel !== 'H40' ? 'H40 only' : ''}
+                      />
+                    </div>
+                    <div>
+                      <BilingualFieldLabel
+                        primary={bCopy.legMuscleLevel.primary}
+                        secondary={bCopy.legMuscleLevel.secondary}
+                        info={infoCopy.legMuscleLevel}
+                      />
+                      <Input
+                        type="number"
+                        step="0.5"
+                        value={manualLegMuscleLevel}
+                        onChange={(e) => setManualLegMuscleLevel(e.target.value)}
+                        className="h-8 text-xs bg-white border-emerald-300 focus:border-emerald-500 focus:ring-emerald-500/20 hover:border-emerald-400"
+                        disabled={manualModel !== 'H40'}
+                        placeholder={manualModel !== 'H40' ? 'H40 only' : ''}
+                      />
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 
@@ -808,28 +879,38 @@ export function PatientInBodyCaptureModal({
                   <BilingualFieldLabel
                     primary={bCopy.bfmKg.primary}
                     secondary={bCopy.bfmKg.secondary}
+                    badge={fatFlags.isMassComputed ? badgeCopy.computed : undefined}
                     info={infoCopy.bfmKg}
                   />
                   <Input
                     type="number"
                     step="0.1"
-                    value={manualBfmKg}
-                    onChange={(e) => setManualBfmKg(e.target.value)}
-                    className="h-8 text-xs bg-white border-amber-300 focus:border-amber-500 focus:ring-amber-500/20 hover:border-amber-400"
+                    value={fatPair.mass}
+                    onChange={(e) => handleBfmChange(e.target.value)}
+                    className={`h-8 text-xs border-amber-300 focus:border-amber-500 focus:ring-amber-500/20 hover:border-amber-400 ${
+                      fatFlags.isMassComputed
+                        ? 'bg-amber-50/50 font-semibold text-amber-900'
+                        : 'bg-white'
+                    }`}
                   />
                 </div>
                 <div>
                   <BilingualFieldLabel
                     primary={bCopy.pbf.primary}
                     secondary={bCopy.pbf.secondary}
+                    badge={fatFlags.isPercentComputed ? badgeCopy.computed : undefined}
                     info={infoCopy.pbf}
                   />
                   <Input
                     type="number"
                     step="0.1"
-                    value={manualPbf}
+                    value={fatPair.percent}
                     onChange={(e) => handlePbfChange(e.target.value)}
-                    className="h-8 text-xs bg-white border-amber-300 focus:border-amber-500 focus:ring-amber-500/20 hover:border-amber-400"
+                    className={`h-8 text-xs border-amber-300 focus:border-amber-500 focus:ring-amber-500/20 hover:border-amber-400 ${
+                      fatFlags.isPercentComputed
+                        ? 'bg-amber-50/50 font-semibold text-amber-900'
+                        : 'bg-white'
+                    }`}
                   />
                 </div>
                 <div>
@@ -860,7 +941,11 @@ export function PatientInBodyCaptureModal({
                 </div>
                 <span className="text-[10px] text-purple-700/80 font-medium">{gCopy.metabolismAndScoreSub}</span>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div
+                className={`grid gap-3 text-xs ${
+                  manualModel === 'OMRON_BF511' ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2'
+                }`}
+              >
                 <div>
                   <BilingualFieldLabel
                     primary={bCopy.bmrKcal.primary}
@@ -875,20 +960,22 @@ export function PatientInBodyCaptureModal({
                     className="h-8 text-xs bg-white border-purple-300 focus:border-purple-500 focus:ring-purple-500/20 hover:border-purple-400"
                   />
                 </div>
-                <div>
-                  <BilingualFieldLabel
-                    primary={bCopy.inbodyScore.primary}
-                    secondary={bCopy.inbodyScore.secondary}
-                    info={infoCopy.inbodyScore}
-                  />
-                  <Input
-                    type="number"
-                    step="1"
-                    value={manualInBodyScore}
-                    onChange={(e) => setManualInBodyScore(e.target.value)}
-                    className="h-8 text-xs bg-white font-bold text-purple-950 border-purple-300 focus:border-purple-500 focus:ring-purple-500/20 hover:border-purple-400"
-                  />
-                </div>
+                {manualModel !== 'OMRON_BF511' && (
+                  <div>
+                    <BilingualFieldLabel
+                      primary={bCopy.inbodyScore.primary}
+                      secondary={bCopy.inbodyScore.secondary}
+                      info={infoCopy.inbodyScore}
+                    />
+                    <Input
+                      type="number"
+                      step="1"
+                      value={manualInBodyScore}
+                      onChange={(e) => setManualInBodyScore(e.target.value)}
+                      className="h-8 text-xs bg-white font-bold text-purple-950 border-purple-300 focus:border-purple-500 focus:ring-purple-500/20 hover:border-purple-400"
+                    />
+                  </div>
+                )}
               </div>
             </div>
 
