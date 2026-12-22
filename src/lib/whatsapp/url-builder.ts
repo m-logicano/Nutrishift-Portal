@@ -43,3 +43,18 @@ export function resolveClinicWhatsapp(rawWhatsapp?: string | null): string {
   }
   return rawWhatsapp;
 }
+
+/**
+ * Resolves the effective WhatsApp number for a branch, preferring the branch-specific
+ * WhatsApp if configured (and not a placeholder), otherwise falling back to the clinic-wide WhatsApp.
+ */
+export function resolveBranchWhatsapp(
+  branch?: { whatsapp?: string | null } | null,
+  clinicWhatsapp?: string | null
+): string {
+  const branchWa = branch?.whatsapp?.trim();
+  if (branchWa && !branchWa.includes('000 0000') && !branchWa.includes('0000000')) {
+    return branchWa;
+  }
+  return resolveClinicWhatsapp(clinicWhatsapp);
+}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildWhatsAppUrl, resolveClinicWhatsapp } from './url-builder';
+import { buildWhatsAppUrl, resolveBranchWhatsapp, resolveClinicWhatsapp } from './url-builder';
 import { WHATSAPP_CONFIG } from '@/config/communications';
 
 describe('buildWhatsAppUrl', () => {
@@ -42,5 +42,21 @@ describe('resolveClinicWhatsapp', () => {
     expect(resolveClinicWhatsapp(undefined)).toBe(WHATSAPP_CONFIG.defaultClinicWhatsapp);
     expect(resolveClinicWhatsapp('')).toBe(WHATSAPP_CONFIG.defaultClinicWhatsapp);
     expect(resolveClinicWhatsapp('+20 100 000 0000')).toBe(WHATSAPP_CONFIG.defaultClinicWhatsapp);
+  });
+});
+
+describe('resolveBranchWhatsapp', () => {
+  it('prefers branch-specific whatsapp when valid and non-empty', () => {
+    expect(resolveBranchWhatsapp({ whatsapp: '+201019915051' }, '+201024146412')).toBe('+201019915051');
+  });
+
+  it('falls back to clinic whatsapp when branch whatsapp is omitted, empty, or placeholder', () => {
+    expect(resolveBranchWhatsapp({ whatsapp: '' }, '+201024146412')).toBe('+201024146412');
+    expect(resolveBranchWhatsapp(undefined, '+201024146412')).toBe('+201024146412');
+    expect(resolveBranchWhatsapp({ whatsapp: '+20 100 000 0000' }, '+201024146412')).toBe('+201024146412');
+  });
+
+  it('falls back to defaultClinicWhatsapp when both branch and clinic whatsapp are missing', () => {
+    expect(resolveBranchWhatsapp({ whatsapp: '' }, '')).toBe(WHATSAPP_CONFIG.defaultClinicWhatsapp);
   });
 });

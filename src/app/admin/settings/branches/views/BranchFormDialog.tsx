@@ -39,6 +39,7 @@ export function BranchFormDialog({
   const [isPrimary, setIsPrimary] = useState(Boolean(branchToEdit?.isPrimary));
   const [isActive, setIsActive] = useState(branchToEdit?.isActive ?? true);
   const [phone, setPhone] = useState(branchToEdit?.phone || '');
+  const [whatsapp, setWhatsapp] = useState(branchToEdit?.whatsapp || '');
   const [addressStreet, setAddressStreet] = useState(branchToEdit?.addressStreet || '');
   const [city, setCity] = useState(branchToEdit?.city || 'القاهرة');
   const [googleMapsUrl, setGoogleMapsUrl] = useState(branchToEdit?.googleMapsUrl || '');
@@ -74,6 +75,7 @@ export function BranchFormDialog({
       setIsPrimary(Boolean(branchToEdit.isPrimary));
       setIsActive(branchToEdit.isActive ?? true);
       setPhone(branchToEdit.phone || '');
+      setWhatsapp(branchToEdit.whatsapp || '');
       setAddressStreet(branchToEdit.addressStreet || '');
       setCity(branchToEdit.city || 'القاهرة');
       setGoogleMapsUrl(branchToEdit.googleMapsUrl || '');
@@ -88,6 +90,7 @@ export function BranchFormDialog({
       setIsPrimary(false);
       setIsActive(true);
       setPhone('');
+      setWhatsapp('');
       setAddressStreet('');
       setCity('القاهرة');
       setGoogleMapsUrl('');
@@ -153,6 +156,7 @@ export function BranchFormDialog({
       isPrimary,
       isActive,
       phone: phone.trim(),
+      whatsapp: whatsapp.trim(),
       addressStreet: addressStreet.trim(),
       city: city.trim(),
       state: branchToEdit?.state || city.trim() || 'القاهرة',
@@ -261,6 +265,17 @@ export function BranchFormDialog({
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                 />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-700">{copy.whatsapp}</label>
+                <Input
+                  type="tel"
+                  dir="ltr"
+                  placeholder="+20 100 000 0000"
+                  value={whatsapp}
+                  onChange={(e) => setWhatsapp(e.target.value)}
+                />
+                <p className="text-[11px] text-slate-500">{copy.whatsappHint}</p>
               </div>
             </div>
 

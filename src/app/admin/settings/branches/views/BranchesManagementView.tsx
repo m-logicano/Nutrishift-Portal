@@ -269,6 +269,14 @@ export function BranchesManagementView({ initialBranches }: Props) {
                     </span>
                   </div>
                 )}
+                {branch.whatsapp && (
+                  <div className="flex items-center gap-2 text-xs text-slate-700">
+                    <span className="text-emerald-600 text-xs font-bold shrink-0">WA</span>
+                    <span dir="ltr" className="font-mono text-xs">
+                      {branch.whatsapp}
+                    </span>
+                  </div>
+                )}
 
                 {/* Cost Center */}
                 {branch.costCenter && (

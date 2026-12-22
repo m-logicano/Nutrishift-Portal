@@ -3,6 +3,7 @@
 import React, { useState, useTransition } from 'react';
 import { updateManualPaymentSettingsAction } from '@/actions/admin';
 import type { ManualPaymentSettings, ManualPaymentChannel } from '@/modules/appointments/domain/payment-proof.types';
+import { DEFAULT_CLINIC_DEFAULTS } from '@/modules/admin/clinic-settings.types';
 import { SETTINGS_COPY } from '@/copy/settings';
 import {
   CreditCard,
@@ -28,39 +29,7 @@ export function ManualPaymentSettingsCard({ initialSettings }: Props) {
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const [settings, setSettings] = useState<ManualPaymentSettings>(
-    initialSettings || {
-      enabled: true,
-      channels: [
-        {
-          id: 'instapay_primary',
-          type: 'instapay',
-          nameAr: 'إنستاباي (InstaPay)',
-          nameEn: 'InstaPay',
-          accountIdentifier: 'nutrishift@instapay',
-          accountHolderName: 'عيادات نوتري شفت التخصصية',
-          instructionsAr:
-            'قم بفتح تطبيق إنستاباي وتحويل الرسوم إلى عنوان الدفع أعلاه، ثم أدخل رقم المعاملة المرجعي لتأكيد حجزك فورياً.',
-          instructionsEn:
-            'Open InstaPay app and transfer to the payment address above, then enter your transaction reference number to confirm your booking immediately.',
-          active: true,
-          displayOrder: 1,
-        },
-        {
-          id: 'vodafone_cash_primary',
-          type: 'vodafone_cash',
-          nameAr: 'فودافون كاش / محفظة ذكية',
-          nameEn: 'Vodafone Cash / Smart Wallet',
-          accountIdentifier: '01062088820',
-          accountHolderName: 'عيادات نوتري شفت',
-          instructionsAr:
-            'قم بتحويل المبلغ إلى رقم فودافون كاش أعلاه، ثم أدخل رقم هاتفك المحول منه ورقم العملية.',
-          instructionsEn:
-            'Transfer to the Vodafone Cash number above, then enter your sender number and transaction ID.',
-          active: true,
-          displayOrder: 2,
-        },
-      ],
-    }
+    initialSettings ?? DEFAULT_CLINIC_DEFAULTS.manualPaymentSettings
   );
 
   const handleToggleChannel = (index: number) => {

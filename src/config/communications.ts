@@ -75,7 +75,7 @@ export const COMMUNICATION_CONFIG = {
 export const WHATSAPP_CONFIG = {
   waBaseUrl: 'https://wa.me',
   defaultCountryCode: '20', // Egypt
-  defaultClinicWhatsapp: '201017409259',
+  defaultClinicWhatsapp: '201000000000',
 } as const;
 
 export const EVOLUTION_API_CONFIG = {
