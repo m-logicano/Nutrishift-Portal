@@ -123,7 +123,7 @@ export function PaymentsLedgerView({
       {/* ── KPI Metric Cards Strip for Payments Ledger ── */}
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 sm:gap-4">
         <div className="p-4 rounded-2xl border border-emerald-200/90 bg-white shadow-2xs space-y-1">
-          <div className="text-[11px] font-bold text-emerald-700 uppercase">إجمالي المقبوضات المعروضة</div>
+          <div className="text-[11px] font-bold text-emerald-700 uppercase">إجمالي المبالغ التي تم تحصيلها</div>
           <div className="text-xl sm:text-2xl font-black text-emerald-600 font-mono">
             {totalAmount.toLocaleString()} <span className="text-xs font-sans text-slate-500">EGP</span>
           </div>
@@ -162,7 +162,7 @@ export function PaymentsLedgerView({
             <div>
               <CardTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <Wallet className="w-4 h-4 text-emerald-600" />
-                <span>سجل المقبوضات وسندات القبض (Payment Entries)</span>
+                <span>سجل التحصيلات وسندات التحصيل (Payment Entries)</span>
               </CardTitle>
               <CardDescription className="text-xs text-slate-500 mt-0.5">
                 حركات التحصيل الفعلية المسجلة على الخزينة وحسابات البنك {branchName ? `لفرع ${branchName}` : ''}

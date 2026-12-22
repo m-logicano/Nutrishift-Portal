@@ -32,7 +32,7 @@ export function FinancialSubNav({
   const links = [
     {
       href: '/admin/financial/invoices',
-      label: 'سجل الفواتير والمقبوضات',
+      label: 'سجل الفواتير',
       icon: Receipt,
       activeColor: 'text-purple-600 border-purple-600 bg-purple-50/40',
       badge: invoicesCount > 0 ? (
@@ -43,7 +43,7 @@ export function FinancialSubNav({
     },
     {
       href: '/admin/financial/payments',
-      label: 'سجل المقبوضات والمدفوعات',
+      label: 'التحصيلات والمدفوعات',
       icon: Wallet,
       activeColor: 'text-emerald-600 border-emerald-600 bg-emerald-50/40',
       badge: paymentsCount !== undefined && paymentsCount > 0 ? (
@@ -54,7 +54,7 @@ export function FinancialSubNav({
     },
     {
       href: '/admin/financial/refunds',
-      label: 'المرتجعات والإشعارات',
+      label: 'المرتجعات',
       icon: RotateCcw,
       activeColor: 'text-rose-600 border-rose-600 bg-rose-50/40',
       badge: refundsCount !== undefined && refundsCount > 0 ? (

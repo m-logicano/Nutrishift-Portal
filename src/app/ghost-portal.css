@@ -484,7 +484,7 @@
     border-bottom: 1px solid rgba(28, 59, 43, 0.08) !important;
     position: sticky !important;
     top: 0 !important;
-    z-index: 99999 !important;
+    z-index: 40 !important;
     box-shadow: 0 4px 20px -3px rgba(28, 59, 43, 0.06) !important;
     transition: all 0.3s ease !important;
   }
@@ -656,7 +656,7 @@
     display: none !important;
     flex-direction: column !important;
     gap: 3px !important;
-    z-index: 100000 !important;
+    z-index: 45 !important;
   }
   [dir="rtl"] .lang-dropdown-menu { right: 0 !important; left: auto !important; }
   [dir="ltr"] .lang-dropdown-menu { left: 0 !important; right: auto !important; }
@@ -940,12 +940,12 @@
   .ns-mobile-dock {
     display: none;
     position: fixed !important;
-    bottom: 12px !important;
+    bottom: max(12px, env(safe-area-inset-bottom)) !important;
     left: 12px !important;
     right: 12px !important;
     margin: 0 auto !important;
     max-width: 460px !important;
-    z-index: 99998 !important;
+    z-index: 40 !important;
     background: rgba(255, 255, 255, 0.94) !important;
     backdrop-filter: blur(20px) !important;
     -webkit-backdrop-filter: blur(20px) !important;
@@ -955,6 +955,13 @@
     padding: 5px 6px !important;
     box-sizing: border-box !important;
     animation: slideUpDock 0.4s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  }
+  body[data-scroll-locked] .ns-mobile-dock,
+  body:has(.gh-portal-modal-overlay) .ns-mobile-dock,
+  body:has(.ns-auth-root) .ns-mobile-dock {
+    pointer-events: none !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
   }
   @keyframes slideUpDock {
     from { transform: translateY(100px); opacity: 0; }
@@ -1029,7 +1036,7 @@
     background: rgba(11, 25, 17, 0.65) !important;
     backdrop-filter: blur(8px) !important;
     -webkit-backdrop-filter: blur(8px) !important;
-    z-index: 99999 !important;
+    z-index: 45 !important;
     opacity: 0 !important;
     pointer-events: none !important;
     transition: opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
@@ -1047,7 +1054,7 @@
     max-height: 88vh !important;
     background: #FFFFFF !important;
     border-radius: 28px 28px 0 0 !important;
-    z-index: 100000 !important;
+    z-index: 46 !important;
     box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.28) !important;
     transform: translateY(105%) !important;
     transition: transform 0.34s cubic-bezier(0.16, 1, 0.3, 1) !important;
@@ -1455,11 +1462,14 @@
       padding: 3.5px 7.5px !important;
       font-size: 11.5px !important;
     }
+    html:not(.is-admin) {
+      scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom));
+    }
     .gh-ns-footer {
-      padding-bottom: 90px !important;
+      padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important;
     }
     .gh-portal-main {
-      padding-bottom: 95px !important;
+      padding-bottom: calc(104px + env(safe-area-inset-bottom)) !important;
     }
   }
 

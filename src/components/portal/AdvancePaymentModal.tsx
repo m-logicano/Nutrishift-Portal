@@ -149,7 +149,7 @@ export function AdvancePaymentModal({
         <Dialog.Overlay className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 animate-in fade-in" />
         <Dialog.Content
           dir={locale === 'ar' ? 'rtl' : 'ltr'}
-          className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg bg-white rounded-3xl shadow-2xl p-6 sm:p-8 z-50 max-h-[90vh] overflow-y-auto focus:outline-none border border-slate-100 animate-in zoom-in-95"
+          className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100%-1.5rem)] sm:w-full max-w-lg bg-white rounded-3xl shadow-2xl p-6 sm:p-8 z-50 max-h-[90dvh] overflow-y-auto focus:outline-none border border-slate-100 animate-in zoom-in-95"
         >
           {/* Header */}
           <div className="flex items-start justify-between border-b border-slate-100 pb-4 mb-6">
