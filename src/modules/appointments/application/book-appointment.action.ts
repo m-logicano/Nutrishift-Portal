@@ -21,9 +21,15 @@ import {
   validateAndPrepareSequentialAllocation,
 } from '../domain/channel-policy-guard';
 import { APPOINTMENTS_CONFIG, BOOKING_CHANNELS } from '@/config/appointments';
+import { PatientPrimaryGoalSchema } from '@/config/clinical-profile';
 import { getClinicToday, getClinicNowMinutes } from '@/lib/timezone';
 import { resolveMultiServiceDuration } from '../domain/duration-resolver';
-import { getCatalogServicesFromCache, getDoctorCustomizationsFromCache } from '@/modules/catalog/infrastructure/redis-catalog.repo';
+import {
+  getCatalogServicesFromCache,
+  getDoctorCustomizationsFromCache,
+  getServiceDiscountRulesFromCache,
+} from '@/modules/catalog/infrastructure/redis-catalog.repo';
+import { resolveServiceDiscount } from '@/modules/catalog/domain/discount-resolver';
 import { resolveDoctorCustomization } from '@/modules/catalog/domain/practitioner-customization-resolver';
 import { getCatalogItems, getPractitionerOverrides, getLocalPractitionerOverride } from '@/modules/catalog/service';
 import { captureSnapshot } from '@/modules/catalog/pricing';
@@ -83,6 +89,7 @@ export const BookAppointmentInputSchema = z
     currency: z.enum(['EGP', 'USD']).default('EGP'),
     packageSubscriptionId: z.string().optional(),
     notes: z.string().max(500).optional(),
+    primaryGoal: PatientPrimaryGoalSchema.optional(),
     custom_confirmation_status: z
       .enum(['Confirmed', 'Unconfirmed', 'Declined'])
       .optional()
@@ -127,10 +134,17 @@ export async function bookAppointment(
     patient = resolved.patient;
   }
 
-  // 2. Resolve Catalog Services, Doctor Customizations & Clinic Defaults
-  const [catalogServices, customizations, defaults] = await Promise.all([
+  if ((patient.status || '').trim().toLowerCase() === 'disabled') {
+    throw new Error(
+      `[bookAppointment] Patient account ${patient.name} is disabled and cannot book appointments.`
+    );
+  }
+
+  // 2. Resolve Catalog Services, Doctor Customizations, Active Discount Rules & Clinic Defaults
+  const [catalogServices, customizations, discountRules, defaults] = await Promise.all([
     getCatalogServicesFromCache(),
     getDoctorCustomizationsFromCache(),
+    getServiceDiscountRulesFromCache(),
     getClinicDefaults(),
   ]);
   const doctorCustomization = resolveDoctorCustomization(
@@ -139,7 +153,7 @@ export async function bookAppointment(
     defaults.activePractitioners
   );
 
-  // Map requested service lines to AppointmentServiceLine structures
+  // Map requested service lines to AppointmentServiceLine structures (doctor override -> time-bound promo)
   const appointmentLines: AppointmentServiceLine[] = normalizedServices.map((line) => {
     const service = catalogServices.find(
       (s) => s.id === line.service_id || s.item_code === line.service_id
@@ -157,16 +171,30 @@ export async function bookAppointment(
       override?.custom_duration_minutes !== undefined
         ? override.custom_duration_minutes
         : service.duration_minutes;
-    const unitRate =
+    const baseUnitRate =
       override?.custom_rate_egp !== undefined
         ? override.custom_rate_egp
         : service.standard_rate_egp;
+
+    const discountResolution = resolveServiceDiscount({
+      serviceId: service.id,
+      itemCode: service.item_code,
+      baseRate: baseUnitRate,
+      currency: input.currency,
+      targetDate: appointmentDate,
+      rules: discountRules,
+    });
 
     return {
       service_id: service.id,
       service_name: service.item_name,
       quantity: line.quantity,
-      unit_rate_egp: unitRate,
+      unit_rate_egp: discountResolution.finalUnitRate,
+      base_unit_rate_egp: baseUnitRate,
+      promo_discount_amount_egp: discountResolution.discountAmount,
+      applied_discount_rule_id: discountResolution.appliedDiscount?.rule_id,
+      applied_discount_label: discountResolution.appliedDiscount?.title,
+      applied_discount_valid_upto: discountResolution.appliedDiscount?.valid_upto,
       unit_duration_minutes: unitDuration,
       total_duration_minutes: unitDuration * line.quantity,
       is_primary: Boolean(line.is_primary),
@@ -192,10 +220,14 @@ export async function bookAppointment(
       appointmentDate
     );
 
-    // Apply 0 EGP copay to all lines covered by this entitlement
+    // Apply 0 EGP copay and clear promo discounts for lines covered by this entitlement
     for (const line of appointmentLines) {
       if ((target.remaining_quotas[line.service_id] || 0) >= line.quantity) {
         line.unit_rate_egp = 0;
+        line.promo_discount_amount_egp = 0;
+        line.applied_discount_rule_id = undefined;
+        line.applied_discount_label = undefined;
+        line.applied_discount_valid_upto = undefined;
       }
     }
 
@@ -400,12 +432,13 @@ export async function bookAppointment(
           billing_item: primaryLine.service_id,
           service_unit: resolveServiceUnit(practitioner) || undefined,
           paid_amount: 0,
-          custom_fee_gross: multiServiceSnapshot.total_amount_egp,
-          custom_discount_amount: 0,
+          custom_fee_gross: multiServiceSnapshot.gross_amount_egp ?? multiServiceSnapshot.total_amount_egp,
+          custom_discount_amount: multiServiceSnapshot.promo_discount_total_egp ?? 0,
           custom_net_amount: multiServiceSnapshot.total_amount_egp,
           custom_payment_status: 'Unpaid',
           custom_price_snapshot: serializedSnapshot,
           notes: cleanNotes,
+          ...(input.primaryGoal ? { custom_primary_goal: input.primaryGoal } : {}),
           position_in_queue: sequentialTurnNumber,
           custom_confirmation_status: input.custom_confirmation_status || 'Unconfirmed',
           custom_modality: input.custom_modality || 'In-Clinic',
@@ -419,6 +452,23 @@ export async function bookAppointment(
 
     // 11. Fail-Loud Post-Create Verification & Rollback BEFORE Side Effects
     await verifyPersistedDurationOrRollback(created, durationMinutes, true);
+
+    // 11b. Keep Patient.custom_primary_goal synchronized with the latest booked goal
+    if (input.primaryGoal) {
+      try {
+        await erpnext.put(
+          `/api/resource/Patient/${encodeURIComponent(patient.name)}`,
+          z.unknown(),
+          { custom_primary_goal: input.primaryGoal }
+        );
+        revalidateTag(`patient-${patient.name}`, { expire: 0 });
+      } catch (goalSyncErr) {
+        console.error(
+          `[bookAppointment] Failed to sync custom_primary_goal="${input.primaryGoal}" onto Patient ${patient.name}:`,
+          goalSyncErr
+        );
+      }
+    }
 
     // 12. Commit Redis Side Effects (Package Quotas + Sequence) & Release Hold
     if (pendingEntitlementRedisUpdate) {

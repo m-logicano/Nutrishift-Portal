@@ -18,14 +18,19 @@ import {
   OFFICIAL_ONLINE_PACKAGES,
 } from '../domain/online-packages.data';
 import { z } from 'zod';
+import { CATALOG_CONFIG } from '@/config/catalog';
+import { ServiceDiscountRuleSchema, type ServiceDiscountRule } from '../domain/discount.types';
+import { erpnextPricingRuleGateway } from './erpnext-pricing-rule.gateway';
 
-const REDIS_KEY_SERVICES = 'clinic:catalog:services';
-const REDIS_KEY_PACKAGES = 'clinic:catalog:packages';
-const REDIS_KEY_OVERRIDES = 'clinic:catalog:overrides';
+const REDIS_KEY_SERVICES = CATALOG_CONFIG.redisKeys.services;
+const REDIS_KEY_PACKAGES = CATALOG_CONFIG.redisKeys.packages;
+const REDIS_KEY_OVERRIDES = CATALOG_CONFIG.redisKeys.overrides;
+const REDIS_KEY_DISCOUNTS = CATALOG_CONFIG.redisKeys.discounts;
 
-const TTL_SERVICES_SECONDS = 300;
-const TTL_PACKAGES_SECONDS = 300;
-const TTL_OVERRIDES_SECONDS = 60;
+const TTL_SERVICES_SECONDS = CATALOG_CONFIG.cacheTtlSeconds.services;
+const TTL_PACKAGES_SECONDS = CATALOG_CONFIG.cacheTtlSeconds.packages;
+const TTL_OVERRIDES_SECONDS = CATALOG_CONFIG.cacheTtlSeconds.overrides;
+const TTL_DISCOUNTS_SECONDS = CATALOG_CONFIG.cacheTtlSeconds.discounts;
 
 /**
  * Retrieves catalog services from Redis with automatic fallback to ERPNext catalog query.
@@ -148,4 +153,36 @@ export async function getDoctorCustomizationsFromCache(): Promise<Record<string,
   }
 
   return customizations;
+}
+
+/**
+ * Retrieves raw temporary service discount rules from Redis with fallback to ERPNext Pricing Rule.
+ * Caches raw rules (not date-filtered) so Africa/Cairo midnight rollovers require zero invalidation.
+ * Fails loudly if ERPNext lookup fails.
+ */
+export async function getServiceDiscountRulesFromCache(): Promise<ServiceDiscountRule[]> {
+  if (isRedisAvailable()) {
+    try {
+      const cached = await redis.get(REDIS_KEY_DISCOUNTS);
+      if (cached) {
+        return z.array(ServiceDiscountRuleSchema).parse(JSON.parse(cached));
+      }
+    } catch (err) {
+      tripRedisCircuitOnError(err);
+      console.warn('[Catalog Repo] Redis read notice (discounts):', err);
+    }
+  }
+
+  const rules = await erpnextPricingRuleGateway.listRules();
+
+  if (isRedisAvailable()) {
+    try {
+      await redis.set(REDIS_KEY_DISCOUNTS, JSON.stringify(rules), 'EX', TTL_DISCOUNTS_SECONDS);
+    } catch (err) {
+      tripRedisCircuitOnError(err);
+      console.warn('[Catalog Repo] Redis write notice (discounts):', err);
+    }
+  }
+
+  return rules;
 }

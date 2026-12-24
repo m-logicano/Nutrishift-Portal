@@ -3,6 +3,7 @@ import {
   DoctorCustomizationSchema,
   DoctorServiceOverrideSchema,
 } from '../catalog.types';
+import { AppliedDiscountSummarySchema } from '../discount.types';
 
 export {
   DoctorCustomizationSchema,
@@ -25,6 +26,9 @@ export const EffectiveCatalogItemSchema = z.object({
   is_available_for_doctor: z.boolean(),
   has_rate_override: z.boolean(),
   has_duration_override: z.boolean(),
+  original_rate_egp: z.number().nonnegative().optional(),
+  promo_discount_amount_egp: z.number().nonnegative().optional(),
+  applied_discount: AppliedDiscountSummarySchema.optional(),
 });
 
 export type EffectiveCatalogItem = z.infer<typeof EffectiveCatalogItemSchema>;

@@ -15,12 +15,19 @@ export const SERVICES_COPY = {
       vip_visit: 'كشف استشاري مميز (VIP)',
       free_visit: 'كشف مجاني (استثنائي)',
       'SRV-COUNSELING': 'جلسة استشارة تغذية سريرية',
+      'SRV-NUTRI-ASSESS-COMP': 'تقييم تغذية شامل',
+      'SRV-NUTRI-ASSESS-STD': 'تقييم عادي',
+      'SRV-NUTRI-FOLLOWUP-1': 'متابعة تغذية أولى',
+      'SRV-NUTRI-FOLLOWUP-2': 'متابعة تغذية ثانية',
 
       // Diagnostic & Scans
       inbody_scan: 'فحص تكوين الجسم (InBody)',
       'SRV-INBODY-BASIC': 'تقييم مكونات الجسم (InBody الأساسي)',
       'SRV-INBODY-H40': 'تقييم مكونات الجسم الشامل (InBody H40)',
       'SRV-INBODY-OMRON-BF511': 'تقييم مكونات الجسم (Omron BF511)',
+      'SRV-INBODY-USA-H40': 'تحليل مكونات الجسم بجهاز InBody الأمريكي',
+      'SRV-INBODY-OMRON-JP-BF511': 'تحليل مكونات الجسم بجهاز Omron الياباني',
+      'SRV-INBODY-OMRON-DUAL-H40-BF511': 'تحليل مكونات الجسم بجهازين InBody - Omron',
       'SRV-INBODY-770': 'فحص تكوين الجسم InBody 770',
       ecg: 'تخطيط قلب (ECG)',
 
@@ -71,12 +78,19 @@ export const SERVICES_COPY = {
       vip_visit: 'VIP Consultation',
       free_visit: 'Free Consultation',
       'SRV-COUNSELING': 'Clinical Nutrition Counseling',
+      'SRV-NUTRI-ASSESS-COMP': 'Comprehensive Nutrition Assessment',
+      'SRV-NUTRI-ASSESS-STD': 'Standard Nutrition Assessment',
+      'SRV-NUTRI-FOLLOWUP-1': 'Nutrition Follow-up 1',
+      'SRV-NUTRI-FOLLOWUP-2': 'Nutrition Follow-up 2',
 
       // Diagnostic & Scans
       inbody_scan: 'InBody Body Composition Scan',
       'SRV-INBODY-BASIC': 'InBody Basic Assessment',
       'SRV-INBODY-H40': 'InBody H40 Comprehensive Assessment',
       'SRV-INBODY-OMRON-BF511': 'Omron BF511 Body Composition Assessment',
+      'SRV-INBODY-USA-H40': 'Body Composition Analysis (InBody USA)',
+      'SRV-INBODY-OMRON-JP-BF511': 'Body Composition Analysis (Omron Japan)',
+      'SRV-INBODY-OMRON-DUAL-H40-BF511': 'Dual Body Composition Analysis (InBody & Omron)',
       'SRV-INBODY-770': 'InBody 770 Scan',
       ecg: 'Electrocardiogram (ECG)',
 

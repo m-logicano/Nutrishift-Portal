@@ -16,6 +16,9 @@ export const CLINICAL_SERVICE_DEFAULT_DURATIONS: Record<string, number> = {
   'SRV-INBODY-BASIC': 15,
   'SRV-INBODY-H40': 15,
   'SRV-INBODY-OMRON-BF511': 15,
+  'SRV-INBODY-USA-H40': 10,
+  'SRV-INBODY-OMRON-JP-BF511': 10,
+  'SRV-INBODY-OMRON-DUAL-H40-BF511': 15,
 };
 
 export const PractitionerConfigSchema = z.object({

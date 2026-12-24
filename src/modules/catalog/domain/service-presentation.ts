@@ -36,6 +36,9 @@ export function resolveServiceCategory(rawCodeOrName?: string | null): {
   }
 
   // 1. Follow-up 1
+  if (normalized === 'srv-nutri-followup-1') {
+    return { canonicalKey: 'SRV-NUTRI-FOLLOWUP-1', category: 'follow_up_1' };
+  }
   if (
     normalized === '1st_revisit' ||
     normalized.includes('1st_revisit') ||
@@ -51,6 +54,9 @@ export function resolveServiceCategory(rawCodeOrName?: string | null): {
   }
 
   // 2. Follow-up 2
+  if (normalized === 'srv-nutri-followup-2') {
+    return { canonicalKey: 'SRV-NUTRI-FOLLOWUP-2', category: 'follow_up_2' };
+  }
   if (
     normalized === '2nd_revisit' ||
     normalized.includes('2nd_revisit') ||
@@ -112,6 +118,16 @@ export function resolveServiceCategory(rawCodeOrName?: string | null): {
   ) {
     let key = 'inbody_scan';
     if (normalized === 'ecg') key = 'ecg';
+    else if (normalized === 'srv-inbody-omron-dual-h40-bf511' || normalized.includes('جهازين'))
+      key = 'SRV-INBODY-OMRON-DUAL-H40-BF511';
+    else if (normalized === 'srv-inbody-omron-jp-bf511' || normalized.includes('الياباني'))
+      key = 'SRV-INBODY-OMRON-JP-BF511';
+    else if (
+      normalized === 'srv-inbody-usa-h40' ||
+      normalized.includes('الامريكي') ||
+      normalized.includes('الأمريكي')
+    )
+      key = 'SRV-INBODY-USA-H40';
     else if (normalized.includes('770')) key = 'SRV-INBODY-770';
     else if (normalized.includes('omron') || normalized.includes('bf511')) key = 'SRV-INBODY-OMRON-BF511';
     else if (normalized.includes('h40')) key = 'SRV-INBODY-H40';
@@ -131,6 +147,12 @@ export function resolveServiceCategory(rawCodeOrName?: string | null): {
   }
 
   // 8. General Consultation / Initial Nutrition Exam
+  if (normalized === 'srv-nutri-assess-comp') {
+    return { canonicalKey: 'SRV-NUTRI-ASSESS-COMP', category: 'consultation' };
+  }
+  if (normalized === 'srv-nutri-assess-std') {
+    return { canonicalKey: 'SRV-NUTRI-ASSESS-STD', category: 'consultation' };
+  }
   if (
     normalized === 'new_visit' ||
     normalized === 'consultation' ||

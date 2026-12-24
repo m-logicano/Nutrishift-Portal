@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { ServiceBadge } from '@/components/ui/service-badge';
+import { SearchableCombobox } from '@/components/ui/searchable-combobox';
 import { cn } from '@/lib/utils';
 import type {
   AppointmentFinancialSnapshot,
@@ -32,7 +33,13 @@ import type {
 } from '@/modules/billing/types';
 import { collectAppointmentPaymentAction } from '@/actions/admin';
 import { APPOINTMENTS_COPY } from '@/copy/appointments';
-import { SYSTEM_INSURANCE_PAYORS } from '@/lib/insurance/system-insurances';
+import { getFormFieldsCopy } from '@/copy/forms';
+import { getCatalogDiscountsCopy } from '@/copy/catalog-discounts';
+import type { AppliedDiscountSummary } from '@/modules/catalog/domain/discount.types';
+import {
+  getInsurancePayorOptions,
+  getInsurancePlanOptions,
+} from '@/lib/insurance/system-insurances';
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import { isArabicLocale } from '@/lib/formatters/time';
 
@@ -51,6 +58,8 @@ export interface FinancialPaymentControlProps {
   onPaymentSuccess?: (receipt: AppointmentFinancialSnapshot) => void;
   onCancel?: () => void;
   compact?: boolean;
+  /** Optional server-resolved automatic promo already subtracted from serviceFeeGross */
+  appliedPromoDiscount?: AppliedDiscountSummary | null;
 }
 
 export interface PaymentPresetOption {
@@ -182,12 +191,15 @@ export function FinancialPaymentControl({
   onPaymentSuccess,
   onCancel,
   compact = false,
+  appliedPromoDiscount,
 }: FinancialPaymentControlProps) {
   const { locale } = useSafeLocale();
   const isAr = isArabicLocale(locale);
   const appCopy = isAr ? APPOINTMENTS_COPY.ar : APPOINTMENTS_COPY.en;
+  const formInsuranceCopy = getFormFieldsCopy(isAr ? 'ar' : 'en').insurance;
   const copy = appCopy.feeCollectionModal;
   const pcCopy = appCopy.paymentControl;
+  const discountCopy = getCatalogDiscountsCopy(locale);
   const [isPending, startTransition] = useTransition();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -220,12 +232,36 @@ export function FinancialPaymentControl({
   const [insuranceCompany, setInsuranceCompany] = useState<string>(
     initialSnapshot?.insuranceCompany || ''
   );
+  const [insurancePlan, setInsurancePlan] = useState<string>(
+    initialSnapshot?.insurancePlan || ''
+  );
   const [insurancePolicyNo, setInsurancePolicyNo] = useState<string>(
     initialSnapshot?.insurancePolicyNo || ''
   );
   const [copayAmount, setCopayAmount] = useState<number>(
     initialSnapshot?.copayAmount || 0
   );
+
+  const insurancePayorOptions = useMemo(
+    () =>
+      getInsurancePayorOptions(
+        formInsuranceCopy.typeBadges,
+        formInsuranceCopy.plansCount
+      ),
+    [formInsuranceCopy.typeBadges, formInsuranceCopy.plansCount]
+  );
+
+  const insurancePlanOptions = useMemo(
+    () => (insuranceCompany ? getInsurancePlanOptions(insuranceCompany) : []),
+    [insuranceCompany]
+  );
+
+  const handleInsuranceCompanyChange = (nextCompany: string) => {
+    setInsuranceCompany(nextCompany);
+    if (nextCompany !== insuranceCompany) {
+      setInsurancePlan('');
+    }
+  };
 
   // Collection-specific paid amount state
   const gross = Math.max(0, serviceFeeGross || 0);
@@ -325,6 +361,7 @@ export function FinancialPaymentControl({
         paymentMode: paymentOption === 'free' ? undefined : paymentMode,
         referenceNo: referenceNo.trim() || undefined,
         insuranceCompany: paymentMode === 'Insurance' ? insuranceCompany.trim() || undefined : undefined,
+        insurancePlan: paymentMode === 'Insurance' ? insurancePlan.trim() || undefined : undefined,
         insurancePolicyNo: paymentMode === 'Insurance' ? insurancePolicyNo.trim() || undefined : undefined,
         copayAmount: paymentMode === 'Insurance' ? copayAmount : undefined,
       };
@@ -344,6 +381,7 @@ export function FinancialPaymentControl({
     paymentOption,
     referenceNo,
     insuranceCompany,
+    insurancePlan,
     insurancePolicyNo,
     copayAmount,
     onChange,
@@ -400,6 +438,7 @@ export function FinancialPaymentControl({
           paymentMode,
           referenceNumber: referenceNo.trim() || undefined,
           insuranceCompany: paymentMode === 'Insurance' ? insuranceCompany.trim() : undefined,
+          insurancePlan: paymentMode === 'Insurance' ? insurancePlan.trim() || undefined : undefined,
           insurancePolicyNo: paymentMode === 'Insurance' ? insurancePolicyNo.trim() : undefined,
           copayAmount: paymentMode === 'Insurance' ? copayAmount : undefined,
         });
@@ -603,23 +642,43 @@ export function FinancialPaymentControl({
                 <ShieldCheck className="h-4 w-4 text-indigo-700" />
                 {pcCopy.insuranceSection.title}
               </span>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
                   <label className="text-[11px] font-semibold text-slate-600 block mb-1">
                     {pcCopy.insuranceSection.companyLabel}
                   </label>
-                  <Input
-                    list="system-insurance-payors-list"
+                  <SearchableCombobox
+                    options={insurancePayorOptions}
                     value={insuranceCompany}
-                    onChange={(e) => setInsuranceCompany(e.target.value)}
+                    onValueChange={handleInsuranceCompanyChange}
                     placeholder={pcCopy.insuranceSection.companyPlaceholder}
-                    className="h-9 text-xs bg-white rounded-xl border-slate-200"
+                    searchPlaceholder={pcCopy.insuranceSection.companySearchPlaceholder}
+                    emptyMessage={formInsuranceCopy.companyEmptyMessage}
+                    clearLabel={formInsuranceCopy.clearLabel}
+                    size="sm"
+                    dir={isAr ? 'rtl' : 'ltr'}
                   />
-                  <datalist id="system-insurance-payors-list">
-                    {SYSTEM_INSURANCE_PAYORS.map((p) => (
-                      <option key={p.id} value={p.name} />
-                    ))}
-                  </datalist>
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-600 block mb-1">
+                    {pcCopy.insuranceSection.planLabel}
+                  </label>
+                  <SearchableCombobox
+                    options={insurancePlanOptions}
+                    value={insurancePlan}
+                    onValueChange={setInsurancePlan}
+                    disabled={!insuranceCompany || insurancePlanOptions.length === 0}
+                    placeholder={
+                      insuranceCompany
+                        ? pcCopy.insuranceSection.planPlaceholder
+                        : pcCopy.insuranceSection.planDisabledPlaceholder
+                    }
+                    searchPlaceholder={formInsuranceCopy.planSearchPlaceholder}
+                    emptyMessage={formInsuranceCopy.planEmptyMessage}
+                    clearLabel={formInsuranceCopy.clearLabel}
+                    size="sm"
+                    dir={isAr ? 'rtl' : 'ltr'}
+                  />
                 </div>
                 <div>
                   <label className="text-[11px] font-semibold text-slate-600 block mb-1">
@@ -629,7 +688,7 @@ export function FinancialPaymentControl({
                     value={insurancePolicyNo}
                     onChange={(e) => setInsurancePolicyNo(e.target.value)}
                     placeholder={pcCopy.insuranceSection.policyPlaceholder}
-                    className="h-9 text-xs bg-white rounded-xl border-slate-200"
+                    className="h-9 text-xs bg-white rounded-lg border-slate-300"
                   />
                 </div>
                 <div>
@@ -642,7 +701,7 @@ export function FinancialPaymentControl({
                     value={copayAmount || ''}
                     onChange={(e) => setCopayAmount(Number(e.target.value) || 0)}
                     placeholder={pcCopy.insuranceSection.copayPlaceholder}
-                    className="h-9 text-xs bg-white rounded-xl border-slate-200 font-mono"
+                    className="h-9 text-xs bg-white rounded-lg border-slate-300 font-mono"
                   />
                 </div>
               </div>
@@ -945,7 +1004,25 @@ export function FinancialPaymentControl({
 
       {/* Discount Configuration (Modern Segmented Design) */}
       {mode === 'creation' && (
-        <div className="border-t border-slate-200/80 pt-4 pb-1">
+        <div className="border-t border-slate-200/80 pt-4 pb-1 space-y-3">
+          {appliedPromoDiscount && appliedPromoDiscount.discount_amount > 0 && (
+            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs">
+              <div className="min-w-0">
+                <div className="font-bold text-[#1C3B2B] flex items-center gap-1.5">
+                  <Percent className="w-3.5 h-3.5 text-[#C59B48] shrink-0" />
+                  <span className="truncate">
+                    {discountCopy.badges.autoPromoLabel}: {appliedPromoDiscount.title}
+                  </span>
+                </div>
+                <div className="text-[10px] text-emerald-700 mt-0.5">
+                  {discountCopy.badges.autoPromoReadOnlyHint}
+                </div>
+              </div>
+              <span className="font-mono font-bold text-emerald-800 shrink-0">
+                -{appliedPromoDiscount.discount_amount} {pcCopy.amountSection.currency}
+              </span>
+            </div>
+          )}
           <div className="p-3.5 sm:p-4 rounded-xl border border-slate-200/90 bg-gradient-to-b from-white to-slate-50/50 shadow-2xs space-y-3">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
@@ -1174,23 +1251,43 @@ export function FinancialPaymentControl({
                 <ShieldCheck className="h-4 w-4 text-indigo-700" />
                 {pcCopy.insuranceSection.title}
               </span>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
                   <label className="text-xs text-muted-foreground block mb-1">
                     {pcCopy.insuranceSection.companyLabel}
                   </label>
-                  <Input
-                    list="system-insurance-payors-list-compact"
+                  <SearchableCombobox
+                    options={insurancePayorOptions}
                     value={insuranceCompany}
-                    onChange={(e) => setInsuranceCompany(e.target.value)}
+                    onValueChange={handleInsuranceCompanyChange}
                     placeholder={pcCopy.insuranceSection.companyPlaceholder}
-                    className="h-8 text-xs bg-white"
+                    searchPlaceholder={pcCopy.insuranceSection.companySearchPlaceholder}
+                    emptyMessage={formInsuranceCopy.companyEmptyMessage}
+                    clearLabel={formInsuranceCopy.clearLabel}
+                    size="sm"
+                    dir={isAr ? 'rtl' : 'ltr'}
                   />
-                  <datalist id="system-insurance-payors-list-compact">
-                    {SYSTEM_INSURANCE_PAYORS.map((p) => (
-                      <option key={p.id} value={p.name} />
-                    ))}
-                  </datalist>
+                </div>
+                <div>
+                  <label className="text-xs text-muted-foreground block mb-1">
+                    {pcCopy.insuranceSection.planLabel}
+                  </label>
+                  <SearchableCombobox
+                    options={insurancePlanOptions}
+                    value={insurancePlan}
+                    onValueChange={setInsurancePlan}
+                    disabled={!insuranceCompany || insurancePlanOptions.length === 0}
+                    placeholder={
+                      insuranceCompany
+                        ? pcCopy.insuranceSection.planPlaceholder
+                        : pcCopy.insuranceSection.planDisabledPlaceholder
+                    }
+                    searchPlaceholder={formInsuranceCopy.planSearchPlaceholder}
+                    emptyMessage={formInsuranceCopy.planEmptyMessage}
+                    clearLabel={formInsuranceCopy.clearLabel}
+                    size="sm"
+                    dir={isAr ? 'rtl' : 'ltr'}
+                  />
                 </div>
                 <div>
                   <label className="text-xs text-muted-foreground block mb-1">
@@ -1200,7 +1297,7 @@ export function FinancialPaymentControl({
                     value={insurancePolicyNo}
                     onChange={(e) => setInsurancePolicyNo(e.target.value)}
                     placeholder={pcCopy.insuranceSection.policyPlaceholder}
-                    className="h-8 text-xs bg-white"
+                    className="h-9 text-xs bg-white rounded-lg border-slate-300"
                   />
                 </div>
                 <div>
@@ -1213,7 +1310,7 @@ export function FinancialPaymentControl({
                     value={copayAmount || ''}
                     onChange={(e) => setCopayAmount(Number(e.target.value) || 0)}
                     placeholder={pcCopy.insuranceSection.copayPlaceholder}
-                    className="h-8 text-xs bg-white font-mono"
+                    className="h-9 text-xs bg-white rounded-lg border-slate-300 font-mono"
                   />
                 </div>
               </div>

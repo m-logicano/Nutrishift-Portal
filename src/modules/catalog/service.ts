@@ -94,7 +94,10 @@ export function resolveServiceType(
     code === 'srv-inbody-770' ||
     code === 'srv-inbody-basic' ||
     code === 'srv-inbody-h40' ||
-    code === 'srv-inbody-omron-bf511'
+    code === 'srv-inbody-omron-bf511' ||
+    code === 'srv-inbody-usa-h40' ||
+    code === 'srv-inbody-omron-jp-bf511' ||
+    code === 'srv-inbody-omron-dual-h40-bf511'
   ) {
     return 'inbody_scan';
   }
@@ -141,6 +144,13 @@ export const getCatalogItems = unstable_cache(
     );
 
     const priorityItems = [
+      'SRV-NUTRI-ASSESS-COMP',
+      'SRV-NUTRI-ASSESS-STD',
+      'SRV-NUTRI-FOLLOWUP-1',
+      'SRV-NUTRI-FOLLOWUP-2',
+      'SRV-INBODY-OMRON-DUAL-H40-BF511',
+      'SRV-INBODY-OMRON-JP-BF511',
+      'SRV-INBODY-USA-H40',
       'new_visit',
       'vip_visit',
       '1st_revisit',

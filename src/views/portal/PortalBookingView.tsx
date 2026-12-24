@@ -47,18 +47,21 @@ import { ReceptionSlotGrid } from '@/components/admin/ReceptionSlotGrid';
 import { APPOINTMENTS_COPY } from '@/copy/appointments';
 import { buildWhatsAppUrl, resolveClinicWhatsapp } from '@/lib/whatsapp/url-builder';
 import {
-  getPublicServicesAction,
   getPublicAvailableSlotsAction,
   acquirePublicSlotLeaseAction,
   publicBookAppointmentAction,
   getAppointmentPaymentProofAction,
   type PublicCatalogServiceItem,
 } from '@/actions/public-booking';
+import { CATALOG_CONFIG } from '@/config/catalog';
+import { getCatalogDiscountsCopy } from '@/copy/catalog-discounts';
+import type { EffectiveCatalogItem } from '@/modules/catalog/domain/contracts/booking-customization.contract';
 import type { PublicBookingSuccess } from '../../../specs/020-public-booking-and-confirmation-toggle/contracts/public-booking.contract';
 import { AssessmentLinkActions } from '@/components/assessments/AssessmentLinkActions';
 import type { DispatchStatus } from '@/modules/assessments/domain/assessment.types';
 import { AdvancePaymentModal } from '@/components/portal/AdvancePaymentModal';
 import { ApplyAsPatientDialog } from '@/components/portal/ApplyAsPatientDialog';
+import { PrimaryGoalSelectorField } from '@/components/forms';
 
 export type PublicBookingSuccessState = PublicBookingSuccess & {
   patientId?: string;
@@ -76,6 +79,8 @@ export interface PortalBookingViewProps {
     image?: string | null;
     role?: string | null;
     patientId?: string;
+    patient_id?: string;
+    kind?: string | null;
   } | null;
   isCustomer?: boolean;
   customerId?: string;
@@ -124,8 +129,15 @@ export function PortalBookingView({
 
   const [isSubmitting, startSubmitTransition] = useTransition();
   const [isApplyDialogOpen, setIsApplyDialogOpen] = useState(false);
+  const [activatedPatientId, setActivatedPatientId] = useState<string | null>(null);
+  const resolvedPatientId =
+    activatedPatientId ||
+    patientProfile?.patientId ||
+    sessionUser?.patient_id ||
+    sessionUser?.patientId ||
+    '';
   const isCustomerUser = Boolean(
-    isCustomer || (sessionUser && !patientProfile?.patientId && !sessionUser?.patientId)
+    !resolvedPatientId && (sessionUser ? sessionUser.kind !== 'staff' : isCustomer)
   );
 
   // Selection states
@@ -192,6 +204,7 @@ export function PortalBookingView({
 
   const formPhone = useWatch({ control, name: 'phone' }) || '';
   const formSex = useWatch({ control, name: 'sex' }) || 'Female';
+  const formPrimaryGoal = useWatch({ control, name: 'primaryGoal' });
 
   // Network & Validation States
   const [error, setError] = useState<string | null>(null);
@@ -233,33 +246,70 @@ export function PortalBookingView({
   const selectedDoctor = activeDoctors.find((d) => d.id === practitionerId) || activeDoctors[0];
   const selectedService = services.find((s) => s.id === selectedServiceId);
 
-  // 1. Load services whenever practitioner changes to apply doctor-specific customizations
+  // 1. Load services via HTTP GET Route Handler whenever practitioner or date changes (Rule 15)
   useEffect(() => {
-    let isMounted = true;
+    const controller = new AbortController();
     async function loadDoctorServices() {
       setServicesLoading(true);
       setError(null);
-      const res = await getPublicServicesAction(practitionerId);
-      if (!isMounted) return;
-      if (res.success && res.services.length > 0) {
-        setServices(res.services);
-        // If current selectedServiceId is no longer offered by this doctor, reset it
-        const stillValid = res.services.some((s) => s.id === selectedServiceId);
-        if (!stillValid) {
-          const first = res.services.find((s) => s.service_type === 'consultation') || res.services[0];
-          setSelectedServiceId(first ? first.id : null);
-        }
-      } else {
+      try {
+        const url = CATALOG_CONFIG.api.effectivePrices({
+          date: selectedDate,
+          practitionerId: practitionerId || undefined,
+          channel: sessionUser ? 'patient_portal' : 'public',
+          currency: 'EGP',
+        });
+        const res = await fetch(url, { signal: controller.signal });
+        if (!res.ok) throw new Error('Failed to load effective prices');
+        const data = (await res.json()) as {
+          success?: boolean;
+          services?: EffectiveCatalogItem[];
+        };
+        if (controller.signal.aborted) return;
+        const mapped: PublicCatalogServiceItem[] = (data.services || []).map((i) => ({
+          id: i.id,
+          item_code: i.item_code,
+          item_name: i.item_name,
+          item_group: i.item_group,
+          description: i.description,
+          service_type: i.service_type,
+          duration_minutes: i.effective_duration_minutes,
+          standard_rate_egp: i.effective_rate_egp,
+          standard_rate_usd: i.effective_rate_usd,
+          is_active: i.is_active,
+          is_subscription_package:
+            i.service_type === 'package_session' ||
+            i.service_type === 'online_nutrition_program',
+          has_rate_override: i.has_rate_override,
+          has_duration_override: i.has_duration_override,
+          base_rate_egp: i.base_rate_egp,
+          base_duration_minutes: i.base_duration_minutes,
+          original_rate_egp: i.original_rate_egp,
+          promo_discount_amount_egp: i.promo_discount_amount_egp,
+          applied_discount: i.applied_discount,
+        }));
+        setServices(mapped);
+        setSelectedServiceId((prev) => {
+          if (prev && mapped.some((s) => s.id === prev)) return prev;
+          const first = mapped.find((s) => s.service_type === 'consultation') || mapped[0];
+          return first ? first.id : null;
+        });
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        console.error('[PortalBookingView] Error loading services:', err);
         setServices([]);
         setSelectedServiceId(null);
+      } finally {
+        if (!controller.signal.aborted) {
+          setServicesLoading(false);
+        }
       }
-      setServicesLoading(false);
     }
-    loadDoctorServices();
+    void loadDoctorServices();
     return () => {
-      isMounted = false;
+      controller.abort();
     };
-  }, [practitionerId, selectedServiceId]);
+  }, [practitionerId, selectedDate, sessionUser]);
 
   // Filtered services list based on category and search query
   const filteredServices = useMemo(() => {
@@ -387,6 +437,7 @@ export function PortalBookingView({
         phone: data.phone.trim(),
         email: data.email?.trim() || undefined,
         sex: data.sex,
+        primaryGoal: data.primaryGoal,
         practitionerId: data.practitionerId,
         catalogItemId: data.catalogItemId,
         appointmentDate: data.appointmentDate,
@@ -399,7 +450,7 @@ export function PortalBookingView({
         const chosenService = services.find((s) => s.id === data.catalogItemId);
         setSuccessData({
           ...res,
-          fee: chosenService?.standard_rate_egp ?? 0,
+          fee: res.netFeeEgp ?? chosenService?.standard_rate_egp ?? 0,
         });
       } else {
         setError(res.error || 'حدث خطأ أثناء حجز الموعد. يرجى المحاولة مرة أخرى.');
@@ -498,10 +549,8 @@ export function PortalBookingView({
             customerId={customerId || ''}
             defaultName={sessionUser?.name || ''}
             defaultEmail={sessionUser?.email || ''}
-            onSuccess={() => {
-              if (typeof window !== 'undefined') {
-                window.location.reload();
-              }
+            onSuccess={(patientId) => {
+              setActivatedPatientId(patientId);
             }}
           />
         </div>
@@ -1056,10 +1105,37 @@ Awaiting clinic confirmation for my visit.`;
                               <Clock className="w-3.5 h-3.5 text-slate-400" />
                               <span>{item.duration_minutes} دقيقة</span>
                             </span>
-                            <span className="font-mono font-black text-emerald-800 text-base">
-                              {item.standard_rate_egp} EGP
-                            </span>
+                            <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                              {item.original_rate_egp !== undefined &&
+                              item.original_rate_egp > item.standard_rate_egp && (
+                                <span className="font-mono text-xs line-through text-slate-400">
+                                  {item.original_rate_egp} EGP
+                                </span>
+                              )}
+                              <span className="font-mono font-black text-emerald-800 text-base">
+                                {item.standard_rate_egp} EGP
+                              </span>
+                            </div>
                           </div>
+                          {item.applied_discount && (
+                            <div className="mt-1.5 flex items-center justify-end gap-1.5">
+                              <span className="text-[10px] font-bold text-[#1C3B2B] bg-amber-100 border border-[#C59B48]/40 rounded-full px-2 py-0.5">
+                                {item.applied_discount.kind === 'percent'
+                                  ? getCatalogDiscountsCopy(currentLang).badges.percentOff(
+                                      item.applied_discount.value
+                                    )
+                                  : getCatalogDiscountsCopy(currentLang).badges.fixedOff(
+                                      item.applied_discount.value,
+                                      'EGP'
+                                    )}
+                              </span>
+                              <span className="text-[10px] text-slate-500">
+                                {getCatalogDiscountsCopy(currentLang).badges.untilDate(
+                                  formatDateDDMMYYYY(item.applied_discount.valid_upto)
+                                )}
+                              </span>
+                            </div>
+                          )}
                         </div>
                       </button>
                     );
@@ -1183,9 +1259,17 @@ Awaiting clinic confirmation for my visit.`;
                 </div>
                 <div>
                   <span className="text-slate-500 block text-[10px]">الرسوم المقررة:</span>
-                  <span className="font-black font-mono text-emerald-800 text-sm">
-                    {selectedService?.standard_rate_egp} EGP
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {selectedService?.original_rate_egp !== undefined &&
+                    selectedService.original_rate_egp > selectedService.standard_rate_egp && (
+                      <span className="font-mono text-xs line-through text-slate-400">
+                        {selectedService.original_rate_egp} EGP
+                      </span>
+                    )}
+                    <span className="font-black font-mono text-emerald-800 text-sm">
+                      {selectedService?.standard_rate_egp} EGP
+                    </span>
+                  </div>
                 </div>
               </div>
 
@@ -1397,6 +1481,18 @@ Awaiting clinic confirmation for my visit.`;
                       errors.notes ? 'border-red-400' : 'border-slate-200'
                     )}
                   />
+                </div>
+
+                <div className="pt-2">
+                  <PrimaryGoalSelectorField
+                    id="public-booking-primary-goal"
+                    value={formPrimaryGoal ?? null}
+                    onChange={(val) =>
+                      setValue('primaryGoal', val, { shouldValidate: true, shouldDirty: true })
+                    }
+                    error={errors.primaryGoal?.message}
+                    locale={isAr ? 'ar' : 'en'}
+                  />
                   {errors.notes && (
                     <p className="text-[11px] text-red-600 font-medium mt-1">
                       {errors.notes.message}
@@ -1523,9 +1619,17 @@ Awaiting clinic confirmation for my visit.`;
         <div className="pt-3 border-t border-slate-100 flex flex-col gap-1">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-600">إجمالي الرسوم المقررة:</span>
-            <span className="font-mono font-black text-lg text-emerald-800">
-              {selectedService ? `${selectedService.standard_rate_egp} EGP` : '--'}
-            </span>
+            <div className="flex items-center gap-1.5">
+              {selectedService?.original_rate_egp !== undefined &&
+              selectedService.original_rate_egp > selectedService.standard_rate_egp && (
+                <span className="font-mono text-xs line-through text-slate-400">
+                  {selectedService.original_rate_egp} EGP
+                </span>
+              )}
+              <span className="font-mono font-black text-lg text-emerald-800">
+                {selectedService ? `${selectedService.standard_rate_egp} EGP` : '--'}
+              </span>
+            </div>
           </div>
           <p className="text-[10px] text-slate-600 leading-tight">
             الدفع يتم عند الحضور بالعيادة أو تأكيد الاستشارة مع فريق الاستقبال.

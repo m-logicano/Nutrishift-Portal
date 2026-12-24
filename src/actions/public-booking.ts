@@ -23,11 +23,9 @@ import type {
   PublicBookingInput,
   PublicBookingActionResult,
 } from '../../specs/020-public-booking-and-confirmation-toggle/contracts/public-booking.contract';
-import { getDoctorCustomizationsFromCache } from '@/modules/catalog/infrastructure/redis-catalog.repo';
-import {
-  resolveDoctorCustomization,
-  resolveEffectiveCatalogItems,
-} from '@/modules/catalog/domain/practitioner-customization-resolver';
+import { resolveEffectiveCatalogPricing } from '@/lib/catalog/effective-pricing.service';
+import type { AppliedDiscountSummary } from '@/modules/catalog/domain/discount.types';
+import { getClinicToday } from '@/lib/timezone';
 import { getClinicDefaults } from '@/modules/admin/clinic-settings';
 import { erpnext } from '@/lib/erpnext/client';
 import { z } from 'zod';
@@ -47,71 +45,56 @@ export interface PublicCatalogServiceItem extends CatalogItem {
   has_duration_override?: boolean;
   base_rate_egp?: number;
   base_duration_minutes?: number;
+  original_rate_egp?: number;
+  promo_discount_amount_egp?: number;
+  applied_discount?: AppliedDiscountSummary;
 }
 
 /**
- * Public Server Action: Get public consultation services, with practitioner customizations applied if doctor is selected.
+ * Public Server Action: Get public consultation services, with practitioner customizations
+ * and active temporary discounts applied for the target clinic date.
  */
-export async function getPublicServicesAction(practitionerId?: string): Promise<{
+export async function getPublicServicesAction(
+  practitionerId?: string,
+  targetDate?: string
+): Promise<{
   success: boolean;
   services: PublicCatalogServiceItem[];
   error?: string;
 }> {
   try {
-    const [items, customizationsMap, defaults] = await Promise.all([
-      getCatalogItems(),
-      getDoctorCustomizationsFromCache().catch(() => ({})),
-      getClinicDefaults().catch(() => null),
-    ]);
+    const resolved = await resolveEffectiveCatalogPricing({
+      targetDate: targetDate || getClinicToday(),
+      practitionerId,
+      publicOnly: true,
+    });
 
-    const publicServices = items.filter(
-      (item) =>
-        item.is_active &&
-        (item.service_type === 'consultation' ||
-          item.service_type === 'follow_up' ||
-          item.service_type === 'package_session' ||
-          item.service_type === 'online_nutrition_program' ||
-          item.is_subscription_package === true)
-    );
-
-    if (practitionerId) {
-      const docCust = resolveDoctorCustomization(
-        customizationsMap,
-        practitionerId,
-        defaults?.activePractitioners
-      );
-      const effectiveItems = resolveEffectiveCatalogItems(publicServices, docCust);
-      const availableDoctorServices: PublicCatalogServiceItem[] = effectiveItems
-        .filter((i) => i.is_available_for_doctor)
-        .map((i) => ({
-          id: i.id,
-          item_code: i.item_code,
-          item_name: i.item_name,
-          item_group: i.item_group,
-          description: i.description,
-          service_type: i.service_type,
-          duration_minutes: i.effective_duration_minutes,
-          standard_rate_egp: i.effective_rate_egp,
-          standard_rate_usd: i.effective_rate_usd,
-          is_active: i.is_active,
-          is_subscription_package:
-            i.service_type === 'package_session' ||
-            i.service_type === 'online_nutrition_program',
-          has_rate_override: i.has_rate_override,
-          has_duration_override: i.has_duration_override,
-          base_rate_egp: i.base_rate_egp,
-          base_duration_minutes: i.base_duration_minutes,
-        }));
-
-      return {
-        success: true,
-        services: availableDoctorServices,
-      };
-    }
+    const mappedServices: PublicCatalogServiceItem[] = resolved.services.map((i) => ({
+      id: i.id,
+      item_code: i.item_code,
+      item_name: i.item_name,
+      item_group: i.item_group,
+      description: i.description,
+      service_type: i.service_type,
+      duration_minutes: i.effective_duration_minutes,
+      standard_rate_egp: i.effective_rate_egp,
+      standard_rate_usd: i.effective_rate_usd,
+      is_active: i.is_active,
+      is_subscription_package:
+        i.service_type === 'package_session' ||
+        i.service_type === 'online_nutrition_program',
+      has_rate_override: i.has_rate_override,
+      has_duration_override: i.has_duration_override,
+      base_rate_egp: i.base_rate_egp,
+      base_duration_minutes: i.base_duration_minutes,
+      original_rate_egp: i.original_rate_egp,
+      promo_discount_amount_egp: i.promo_discount_amount_egp,
+      applied_discount: i.applied_discount,
+    }));
 
     return {
       success: true,
-      services: publicServices,
+      services: mappedServices,
     };
   } catch (error) {
     console.error('[PublicBooking] Error fetching public services:', error);
@@ -341,6 +324,7 @@ export async function publicBookAppointmentAction(
         patientId,
         custom_confirmation_status: 'Unconfirmed',
         notes: cleanNotes,
+        primaryGoal: validated.primaryGoal,
       },
       patientEmail
     );
@@ -374,6 +358,14 @@ export async function publicBookAppointmentAction(
       formattedTime12h: formattedTime,
       confirmationStatus: 'Unconfirmed',
       notes: cleanNotes,
+      grossFeeEgp:
+        confirmation.multiServicePriceSnapshot?.gross_amount_egp ??
+        confirmation.multiServicePriceSnapshot?.total_amount_egp,
+      discountAmountEgp: confirmation.multiServicePriceSnapshot?.promo_discount_total_egp ?? 0,
+      netFeeEgp: confirmation.multiServicePriceSnapshot?.total_amount_egp,
+      appliedDiscountLabel:
+        confirmation.multiServicePriceSnapshot?.lines.find((l) => l.applied_discount_label)
+          ?.applied_discount_label,
       assessmentUrl: confirmation.assessmentUrl,
       assessmentDispatchStatus: confirmation.assessmentDispatchStatus,
     };

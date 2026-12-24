@@ -101,6 +101,7 @@ vi.mock('@/modules/roster/infrastructure/roster-cache.repo', () => ({
 }));
 
 vi.mock('@/modules/catalog/infrastructure/redis-catalog.repo', () => ({
+  getServiceDiscountRulesFromCache: vi.fn().mockResolvedValue([]),
   getCatalogServicesFromCache: vi.fn().mockResolvedValue([
     {
       id: 'new_visit',

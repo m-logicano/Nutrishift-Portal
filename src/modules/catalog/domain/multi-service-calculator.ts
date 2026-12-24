@@ -69,6 +69,16 @@ export function generateMultiServicePriceSnapshot(params: {
 
   const totalDurationMinutes = calculateMultiServiceDuration(params.lines);
 
+  const grossAmountEgp = params.lines.reduce(
+    (sum, line) => sum + (line.base_unit_rate_egp ?? line.unit_rate_egp) * line.quantity,
+    0
+  );
+
+  const promoDiscountTotalEgp = params.lines.reduce(
+    (sum, line) => sum + (line.promo_discount_amount_egp ?? 0) * line.quantity,
+    0
+  );
+
   const totalAmountEgp = params.lines.reduce(
     (sum, line) => sum + line.unit_rate_egp * line.quantity,
     0
@@ -88,6 +98,8 @@ export function generateMultiServicePriceSnapshot(params: {
     slot_start_time: params.slotStartTime,
     lines: params.lines,
     total_duration_minutes: totalDurationMinutes,
+    gross_amount_egp: grossAmountEgp,
+    promo_discount_total_egp: promoDiscountTotalEgp,
     total_amount_egp: totalAmountEgp,
     total_amount_usd: totalAmountUsd,
     has_practitioner_overrides: Boolean(params.hasOverrides),

@@ -38,6 +38,7 @@ vi.mock('@/lib/erpnext/services', () => ({
 vi.mock('@/modules/catalog/infrastructure/redis-catalog.repo', () => ({
   getCatalogServicesFromCache: mocks.getCatalogServicesFromCache,
   getDoctorCustomizationsFromCache: mocks.getDoctorCustomizationsFromCache,
+  getServiceDiscountRulesFromCache: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('@/modules/catalog/service', () => ({
   getCatalogItems: mocks.getCatalogItems,

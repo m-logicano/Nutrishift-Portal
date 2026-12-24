@@ -6,6 +6,7 @@ export const CATALOG_CACHE_TAGS = {
   services: 'catalog',
   packages: 'catalog-packages',
   overrides: 'catalog-overrides',
+  discounts: 'catalog-discounts',
   defaults: 'clinic-defaults',
 } as const;
 

@@ -3,6 +3,10 @@ import { revalidateTag } from 'next/cache';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { webhookDedupRepo } from '@/server/erpnext/webhook-dedup.repo';
 import { outboxRepo } from '@/lib/outbox/outbox.repo';
+import { redis } from '@/lib/redis/client';
+import { isRedisAvailable } from '@/lib/redis/circuit';
+import { CATALOG_CACHE_TAGS } from '@/config/cache-tags';
+import { CATALOG_CONFIG } from '@/config/catalog';
 import { publishDomainEvent } from '@/modules/workflows/infrastructure/event-bus.listener';
 import { triggerPatientExternalSyncSafe } from '@/modules/integrations/application/patient-external-sync.service';
 
@@ -101,6 +105,14 @@ export async function POST(req: NextRequest) {
       // Revalidate general doctype tag
       if (doctype) {
         revalidateTag(`doctype-${doctype.toLowerCase().replace(/\s+/g, '_')}`, { expire: 0 });
+      }
+
+      // Immediately purge cached Pricing Rule discounts when edited in ERPNext Desk
+      if (doctype === 'Pricing Rule') {
+        revalidateTag(CATALOG_CACHE_TAGS.discounts, { expire: 0 });
+        if (isRedisAvailable()) {
+          await redis.del(CATALOG_CONFIG.redisKeys.discounts);
+        }
       }
     } catch {
       // Revalidation is best-effort and requires active Next.js static generation context

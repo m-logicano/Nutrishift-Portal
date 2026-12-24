@@ -63,6 +63,7 @@ vi.mock('@/modules/admin/financial', () => ({
 vi.mock('@/modules/catalog/infrastructure/redis-catalog.repo', () => ({
   getCatalogServicesFromCache: vi.fn().mockResolvedValue([]),
   getDoctorCustomizationsFromCache: mocks.getDoctorCustomizationsFromCache,
+  getServiceDiscountRulesFromCache: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('@/modules/admin/clinic-settings', () => ({
   getClinicDefaults: mocks.getClinicDefaults,

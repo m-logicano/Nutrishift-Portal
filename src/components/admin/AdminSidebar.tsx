@@ -34,6 +34,7 @@ import {
   Video,
   FlaskConical,
   Sparkles,
+  Percent,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
@@ -350,6 +351,12 @@ export function AdminSidebar({
           label: t.adminShell.nav.catalogPractitioners,
           icon: Sliders,
           color: 'text-indigo-600',
+        },
+        {
+          href: '/admin/catalog/discounts',
+          label: t.adminShell.nav.catalogDiscounts,
+          icon: Percent,
+          color: 'text-[#C59B48]',
         },
       ],
     },

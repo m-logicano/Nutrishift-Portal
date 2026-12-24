@@ -31,13 +31,19 @@ import type { CatalogItem } from '@/modules/catalog/types';
 import type { PatientPackageEntitlement } from '@/modules/catalog/domain/catalog.types';
 import type { BookingServiceLine } from '@/modules/appointments/domain/appointment.types';
 import type { Slot } from '@/modules/appointments/types';
-import { getCatalogItemsAction, getPatientPackageEntitlementsAction } from '@/actions/catalog';
+import { getPatientPackageEntitlementsAction } from '@/actions/catalog';
+import { CATALOG_CONFIG } from '@/config/catalog';
+import { SERVICES_COPY } from '@/copy/services';
+import { getCatalogDiscountsCopy } from '@/copy/catalog-discounts';
+import { formatDateDDMMYYYY } from '@/lib/formatters/date';
 import { receptionBookAppointmentAction } from '@/actions/admin';
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import { PatientSearchCombobox, type SelectedPatient } from './PatientSearchCombobox';
 import { QuickPatientCreateDialog } from './QuickPatientCreateDialog';
 import { ReceptionSlotGrid } from './ReceptionSlotGrid';
 import { AppointmentModalitySelector } from './AppointmentModalitySelector';
+import { PrimaryGoalSelectorField } from '@/components/forms';
+import type { PatientPrimaryGoal } from '@/config/clinical-profile';
 import { formatTime12h, isArabicLocale } from '@/lib/formatters/time';
 import { BookingSuccessView, type BookingSuccessData } from './BookingSuccessView';
 import { FinancialPaymentControl } from './FinancialPaymentControl';
@@ -154,6 +160,7 @@ export function QuickBookingForm({
     return defaults.activePractitioners[0]?.id || 'dr-mahmoud-mostafa';
   });
   const [catalogItems, setCatalogItems] = useState<CatalogItem[]>([]);
+  const [serverEffectiveItems, setServerEffectiveItems] = useState<EffectiveCatalogItem[] | null>(null);
   const [selectedCatalogItemId, setSelectedCatalogItemId] = useState<string | null>(null);
   const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([]);
   const [isAddonAccordionOpen, setIsAddonAccordionOpen] = useState(false);
@@ -170,7 +177,8 @@ export function QuickBookingForm({
     setSelectedSlotMeta(slot);
   }, []);
   const [notes, setNotes] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState<'all' | 'consultation' | 'follow_up' | 'package_session'>('all');
+  const [primaryGoal, setPrimaryGoal] = useState<PatientPrimaryGoal | undefined>(undefined);
+  const [categoryFilter, setCategoryFilter] = useState<'all' | 'consultation' | 'follow_up' | 'inbody_scan' | 'package_session'>('all');
   const [servicePage, setServicePage] = useState(1);
   const [isServicesExpanded, setIsServicesExpanded] = useState(false);
 
@@ -200,10 +208,11 @@ export function QuickBookingForm({
     );
   }, [defaults.practitionerCustomizations, defaults.activePractitioners, practitionerId]);
 
-  // Project catalog items into effective items with doctor overrides
+  // Project catalog items into effective items with doctor overrides & active date-bound discounts
   const effectiveCatalogItems = useMemo<EffectiveCatalogItem[]>(() => {
+    if (serverEffectiveItems) return serverEffectiveItems;
     return resolveEffectiveCatalogItems(catalogItems, doctorCustomization);
-  }, [catalogItems, doctorCustomization]);
+  }, [serverEffectiveItems, catalogItems, doctorCustomization]);
 
   // Selected Service Item
   const selectedEffectiveItem = effectiveCatalogItems.find((i) => i.id === selectedCatalogItemId);
@@ -279,20 +288,49 @@ export function QuickBookingForm({
   const canProceedFromService = !!selectedPatient && !!practitionerId && !!selectedCatalogItemId;
   const canSubmit = canProceedFromService && !!selectedSlot;
 
-  // Fetch approved clinical items
+  // Fetch effective clinical items via HTTP GET Route Handler (Rule 15 — no Server Actions in useEffect)
   useEffect(() => {
-    let isMounted = true;
-    startTransition(async () => {
-      const res = await getCatalogItemsAction();
-      if (!isMounted) return;
-      if (res.success) {
-        setCatalogItems(res.items);
+    const controller = new AbortController();
+    async function loadEffectivePrices() {
+      try {
+        const url = CATALOG_CONFIG.api.effectivePrices({
+          date: selectedDate,
+          practitionerId: practitionerId || undefined,
+          channel: 'staff',
+          currency: 'EGP',
+        });
+        const res = await fetch(url, { signal: controller.signal });
+        if (!res.ok) return;
+        const data = (await res.json()) as { success?: boolean; services?: EffectiveCatalogItem[] };
+        if (controller.signal.aborted || !data.services) return;
+        setServerEffectiveItems(data.services);
+        setCatalogItems(
+          data.services.map((s) => ({
+            id: s.id,
+            item_code: s.item_code,
+            item_name: s.item_name,
+            item_group: s.item_group,
+            description: s.description,
+            service_type: s.service_type,
+            duration_minutes: s.base_duration_minutes,
+            standard_rate_egp: s.base_rate_egp,
+            standard_rate_usd: s.effective_rate_usd,
+            is_active: s.is_active,
+            is_subscription_package:
+              s.service_type === 'package_session' ||
+              s.service_type === 'online_nutrition_program',
+          }))
+        );
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        console.error('[QuickBookingForm] Failed to fetch effective prices:', err);
       }
-    });
+    }
+    void loadEffectivePrices();
     return () => {
-      isMounted = false;
+      controller.abort();
     };
-  }, []);
+  }, [selectedDate, practitionerId]);
 
   // Load patient package entitlements when patient changes
   useEffect(() => {
@@ -311,6 +349,7 @@ export function QuickBookingForm({
 
   const handlePatientSelect = (p: SelectedPatient | null) => {
     setSelectedPatient(p);
+    setPrimaryGoal(p?.primaryGoal ?? undefined);
     if (!p) {
       setPatientEntitlements([]);
       setUsePackage(false);
@@ -324,6 +363,7 @@ export function QuickBookingForm({
 
   const handlePatientCreated = (p: SelectedPatient) => {
     setSelectedPatient(p);
+    setPrimaryGoal(p.primaryGoal ?? undefined);
     setCreateDialogOpen(false);
   };
 
@@ -346,6 +386,7 @@ export function QuickBookingForm({
         periodIndex: selectedSlotMeta?.periodIndex,
         currency: 'EGP',
         notes: notes?.trim() ? notes.trim() : undefined,
+        primaryGoal,
         financialSnapshot: financialSnapshot || undefined,
         isConfirmed,
         custom_modality: modality,
@@ -382,6 +423,7 @@ export function QuickBookingForm({
         setSelectedCatalogItemId(null);
         setSelectedAddonIds([]);
         setNotes('');
+        setPrimaryGoal(undefined);
         setModality('In-Clinic');
         setMeetingLink('');
         setSelectedDate(getClinicToday());
@@ -408,7 +450,7 @@ export function QuickBookingForm({
     setIsServicesExpanded(false);
   };
 
-  const handleCategoryFilterChange = (filter: 'all' | 'consultation' | 'follow_up' | 'package_session') => {
+  const handleCategoryFilterChange = (filter: 'all' | 'consultation' | 'follow_up' | 'inbody_scan' | 'package_session') => {
     setCategoryFilter(filter);
     setServicePage(1);
     setIsServicesExpanded(false);
@@ -661,7 +703,7 @@ export function QuickBookingForm({
                           : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                       )}
                     >
-                      {t.reception.categoryAll} ({catalogItems.length})
+                      {t.reception.categoryAll} ({practitionerFilteredItems.length})
                     </button>
                     <button
                       type="button"
@@ -673,7 +715,7 @@ export function QuickBookingForm({
                           : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                       )}
                     >
-                      {t.reception.categoryConsultation} ({catalogItems.filter((i) => i.service_type === 'consultation').length})
+                      {t.reception.categoryConsultation} ({practitionerFilteredItems.filter((i) => i.service_type === 'consultation').length})
                     </button>
                     <button
                       type="button"
@@ -685,8 +727,22 @@ export function QuickBookingForm({
                           : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                       )}
                     >
-                      {t.reception.categoryFollowUp} ({catalogItems.filter((i) => i.service_type === 'follow_up').length})
+                      {t.reception.categoryFollowUp} ({practitionerFilteredItems.filter((i) => i.service_type === 'follow_up').length})
                     </button>
+                    {practitionerFilteredItems.some((i) => i.service_type === 'inbody_scan') && (
+                      <button
+                        type="button"
+                        onClick={() => handleCategoryFilterChange('inbody_scan')}
+                        className={cn(
+                          'px-2.5 py-1 text-[11px] rounded-lg font-semibold transition-all leading-normal cursor-pointer',
+                          categoryFilter === 'inbody_scan'
+                            ? 'bg-slate-900 text-white shadow-2xs'
+                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        )}
+                      >
+                        {isAr ? SERVICES_COPY.ar.categories.inbody_scan : SERVICES_COPY.en.categories.inbody_scan} ({practitionerFilteredItems.filter((i) => i.service_type === 'inbody_scan').length})
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => handleCategoryFilterChange('package_session')}
@@ -697,7 +753,7 @@ export function QuickBookingForm({
                           : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                       )}
                     >
-                      {t.reception.categoryPackage} ({catalogItems.filter((i) => i.service_type === 'package_session').length})
+                      {t.reception.categoryPackage} ({practitionerFilteredItems.filter((i) => i.service_type === 'package_session').length})
                     </button>
                   </div>
                 </div>
@@ -707,7 +763,7 @@ export function QuickBookingForm({
                     <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
                     <span>{t.reception.loadingServices}</span>
                   </div>
-                ) : catalogItems.length === 0 ? (
+                ) : practitionerFilteredItems.length === 0 ? (
                   <div className="h-24 rounded-xl border border-dashed border-amber-300 bg-amber-50/60 flex items-center justify-center text-xs text-amber-800 mt-2 font-medium">
                     {t.reception.noServicesFound}
                   </div>
@@ -719,6 +775,7 @@ export function QuickBookingForm({
                         const isSelected = item.id === selectedCatalogItemId;
                         const isConsultation = item.service_type === 'consultation';
                         const isFollowUp = item.service_type === 'follow_up';
+                        const isInBodyScan = item.service_type === 'inbody_scan';
                         const isPackage = item.service_type === 'package_session';
 
                         return (
@@ -740,9 +797,16 @@ export function QuickBookingForm({
                                   'inline-block text-[10px] font-bold px-2 py-0.5 rounded-md mb-1',
                                   isConsultation && 'bg-emerald-100 text-emerald-900',
                                   isFollowUp && 'bg-teal-100 text-teal-900',
+                                  isInBodyScan && 'bg-cyan-100 text-cyan-900',
                                   isPackage && 'bg-amber-100 text-amber-900'
                                 )}>
-                                  {isConsultation ? t.reception.badgeConsultation : isFollowUp ? t.reception.badgeFollowUp : t.reception.badgePackage}
+                                  {isConsultation
+                                    ? t.reception.badgeConsultation
+                                    : isFollowUp
+                                      ? t.reception.badgeFollowUp
+                                      : isInBodyScan
+                                        ? (isAr ? SERVICES_COPY.ar.categories.inbody_scan : SERVICES_COPY.en.categories.inbody_scan)
+                                        : t.reception.badgePackage}
                                 </span>
                                 <div className="font-bold text-slate-900 text-sm leading-snug">
                                   {item.item_name}
@@ -760,9 +824,32 @@ export function QuickBookingForm({
 
                             <div className="flex items-center justify-between pt-2 border-t border-slate-100 w-full text-xs">
                               <div className="flex items-center gap-1.5 flex-wrap">
+                                {item.original_rate_egp !== undefined &&
+                                item.original_rate_egp > item.effective_rate_egp && (
+                                  <span className="font-mono text-xs line-through text-slate-400">
+                                    {item.original_rate_egp} EGP
+                                  </span>
+                                )}
                                 <span className="font-mono font-bold text-emerald-800 text-sm">
                                   {item.effective_rate_egp} EGP
                                 </span>
+                                {item.applied_discount && (
+                                  <span
+                                    title={getCatalogDiscountsCopy(locale).badges.untilDate(
+                                      formatDateDDMMYYYY(item.applied_discount.valid_upto)
+                                    )}
+                                    className="text-[10px] font-bold text-[#1C3B2B] bg-amber-100 border border-[#C59B48]/40 rounded px-1.5 py-0.5"
+                                  >
+                                    {item.applied_discount.kind === 'percent'
+                                      ? getCatalogDiscountsCopy(locale).badges.percentOff(
+                                          item.applied_discount.value
+                                        )
+                                      : getCatalogDiscountsCopy(locale).badges.fixedOff(
+                                          item.applied_discount.value,
+                                          'EGP'
+                                        )}
+                                  </span>
+                                )}
                                 {item.has_rate_override && (
                                   <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/60 rounded px-1.5 py-0.5">
                                     {copy.customization.customRateBadge}
@@ -1237,26 +1324,35 @@ export function QuickBookingForm({
                 <FinancialPaymentControl
                   mode="creation"
                   serviceFeeGross={effectiveFee}
+                  appliedPromoDiscount={selectedEffectiveItem?.applied_discount ?? null}
                   onChange={setFinancialSnapshot}
                 />
               </div>
             )}
 
             {/* ── STEP 5: Optional Notes ── */}
-            <div className="p-5 sm:p-6 rounded-2xl border border-slate-200/90 bg-slate-50/40 space-y-3">
-              <label className="text-xs font-bold text-slate-800 flex items-center gap-2 mb-2 leading-normal">
-                <FileText className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>{t.reception.stepNotesTitle}</span>
-              </label>
-              <textarea
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder={t.reception.notesPlaceholder}
-                rows={2}
-                dir={isAr ? 'rtl' : 'ltr'}
-                maxLength={500}
-                className="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 resize-none focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-all font-sans leading-relaxed"
+            <div className="p-5 sm:p-6 rounded-2xl border border-slate-200/90 bg-slate-50/40 space-y-4">
+              <PrimaryGoalSelectorField
+                id="quick-booking-primary-goal"
+                value={primaryGoal ?? null}
+                onChange={setPrimaryGoal}
+                locale={isAr ? 'ar' : 'en'}
               />
+              <div>
+                <label className="text-xs font-bold text-slate-800 flex items-center gap-2 mb-2 leading-normal">
+                  <FileText className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>{t.reception.stepNotesTitle}</span>
+                </label>
+                <textarea
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder={t.reception.notesPlaceholder}
+                  rows={2}
+                  dir={isAr ? 'rtl' : 'ltr'}
+                  maxLength={500}
+                  className="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 resize-none focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-all font-sans leading-relaxed"
+                />
+              </div>
             </div>
 
             {/* ── STEP 6: DELIBERATE CONFIRMATION STATUS SELECTOR ── */}

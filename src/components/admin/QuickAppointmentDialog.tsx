@@ -18,7 +18,9 @@ import { cn } from '@/lib/utils';
 import { getClinicToday } from '@/lib/timezone';
 import { type ClinicDefaults, getPrimaryBranch } from '@/modules/admin/clinic-settings.types';
 import type { CatalogItem } from '@/modules/catalog/types';
-import { getCatalogItemsAction } from '@/actions/catalog';
+import { CATALOG_CONFIG } from '@/config/catalog';
+import { getCatalogDiscountsCopy } from '@/copy/catalog-discounts';
+import { formatDateDDMMYYYY } from '@/lib/formatters/date';
 import {
   receptionBookAppointmentAction,
   createWalkInPatientAction,
@@ -34,6 +36,8 @@ import { FinancialPaymentControl } from './FinancialPaymentControl';
 import type { AppointmentFinancialSnapshot } from '@/modules/billing/types';
 import { APPOINTMENTS_COPY } from '@/copy/appointments';
 import { AssessmentLinkActions } from '@/components/assessments/AssessmentLinkActions';
+import { PrimaryGoalSelectorField } from '@/components/forms';
+import type { PatientPrimaryGoal } from '@/config/clinical-profile';
 import {
   resolveDoctorCustomization,
   resolveEffectiveCatalogItems,
@@ -269,7 +273,7 @@ export function QuickAppointmentDialog({
     return initialPractitionerId || defaults.activePractitioners[0]?.id || 'dr-mahmoud-mostafa';
   });
   const [catalogItems, setCatalogItems] = useState<CatalogItem[]>([]);
-  const [catalogLoading, startCatalogTransition] = useTransition();
+  const [catalogLoading, setCatalogLoading] = useState(false);
   const [selectedCatalogItemId, setSelectedCatalogItemId] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'consultation' | 'follow_up' | 'package_session'>('all');
 
@@ -279,6 +283,9 @@ export function QuickAppointmentDialog({
   const [selectedSlotMeta, setSelectedSlotMeta] = useState<Slot | null>(null);
   const [isConfirmed, setIsConfirmed] = useState(true);
   const [notes, setNotes] = useState('');
+  const [primaryGoal, setPrimaryGoal] = useState<PatientPrimaryGoal | undefined>(
+    initialPatient?.primaryGoal ?? undefined
+  );
   const [financialSnapshot, setFinancialSnapshot] = useState<AppointmentFinancialSnapshot | null>(null);
 
   // Modality (In-Clinic vs Telehealth)
@@ -305,10 +312,13 @@ export function QuickAppointmentDialog({
     );
   }, [defaults.practitionerCustomizations, defaults.activePractitioners, practitionerId]);
 
-  // Project catalog items into effective items with doctor overrides
+  const [serverEffectiveItems, setServerEffectiveItems] = useState<EffectiveCatalogItem[] | null>(null);
+
+  // Project catalog items into effective items with doctor overrides & active date-bound discounts
   const effectiveCatalogItems = useMemo<EffectiveCatalogItem[]>(() => {
+    if (serverEffectiveItems) return serverEffectiveItems;
     return resolveEffectiveCatalogItems(catalogItems, doctorCustomization);
-  }, [catalogItems, doctorCustomization]);
+  }, [serverEffectiveItems, catalogItems, doctorCustomization]);
 
   // Selected Entities
   const selectedEffectiveItem = effectiveCatalogItems.find((i) => i.id === selectedCatalogItemId);
@@ -339,6 +349,7 @@ export function QuickAppointmentDialog({
       setNewPatientSex('Female');
       setSelectedSlot(null);
       setNotes('');
+      setPrimaryGoal(initialPatient?.primaryGoal ?? undefined);
       setSelectedDate(initialDate || getClinicToday());
       if (initialPractitionerId) {
         setPractitionerId(initialPractitionerId);
@@ -355,20 +366,53 @@ export function QuickAppointmentDialog({
     }
   }, [open, initialDate, initialPractitionerId]);
 
-  // Fetch approved catalog items
+  // Fetch effective catalog items via HTTP GET Route Handler (Rule 15 — no Server Actions in useEffect)
   useEffect(() => {
-    let isMounted = true;
-    startCatalogTransition(async () => {
-      const res = await getCatalogItemsAction();
-      if (!isMounted) return;
-      if (res.success) {
-        setCatalogItems(res.items);
+    if (!open) return;
+    const controller = new AbortController();
+    async function loadEffectivePrices() {
+      setCatalogLoading(true);
+      try {
+        const url = CATALOG_CONFIG.api.effectivePrices({
+          date: selectedDate,
+          practitionerId: practitionerId || undefined,
+          channel: 'staff',
+          currency: 'EGP',
+        });
+        const res = await fetch(url, { signal: controller.signal });
+        if (!res.ok) return;
+        const data = (await res.json()) as { success?: boolean; services?: EffectiveCatalogItem[] };
+        if (controller.signal.aborted || !data.services) return;
+        setServerEffectiveItems(data.services);
+        setCatalogItems(
+          data.services.map((s) => ({
+            id: s.id,
+            item_code: s.item_code,
+            item_name: s.item_name,
+            item_group: s.item_group,
+            description: s.description,
+            service_type: s.service_type,
+            duration_minutes: s.base_duration_minutes,
+            standard_rate_egp: s.base_rate_egp,
+            standard_rate_usd: s.effective_rate_usd,
+            is_active: s.is_active,
+            is_subscription_package:
+              s.service_type === 'package_session' ||
+              s.service_type === 'online_nutrition_program',
+          }))
+        );
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        console.error('[QuickAppointmentDialog] Failed to fetch effective prices:', err);
+      } finally {
+        if (!controller.signal.aborted) setCatalogLoading(false);
       }
-    });
+    }
+    void loadEffectivePrices();
     return () => {
-      isMounted = false;
+      controller.abort();
     };
-  }, []);
+  }, [open, selectedDate, practitionerId]);
 
   // Filter catalog items based on practitioner customizations
   const practitionerFilteredItems = useMemo(() => {
@@ -474,6 +518,7 @@ export function QuickAppointmentDialog({
         periodIndex: selectedSlotMeta?.periodIndex,
         currency: 'EGP',
         notes: notes?.trim() ? notes.trim() : undefined,
+        primaryGoal,
         financialSnapshot: financialSnapshot || undefined,
         isConfirmed,
         custom_modality: modality,
@@ -528,6 +573,7 @@ export function QuickAppointmentDialog({
     setIsConfirmed(true);
     setFinancialSnapshot(null);
     setNotes('');
+    setPrimaryGoal(undefined);
     setModality('In-Clinic');
     setMeetingLink('');
     setPatientMode('existing');
@@ -653,7 +699,10 @@ export function QuickAppointmentDialog({
                   ) : patientMode === 'existing' ? (
                     <PatientSearchCombobox
                       selectedPatient={selectedPatient}
-                      onSelect={(p) => setSelectedPatient(p)}
+                      onSelect={(p) => {
+                        setSelectedPatient(p);
+                        setPrimaryGoal(p?.primaryGoal ?? undefined);
+                      }}
                       onCreateNew={() => {
                         setPatientMode('new');
                         setIsFamilyMember(false);
@@ -877,10 +926,33 @@ export function QuickAppointmentDialog({
                                 )}
                               </div>
                             </div>
-                            <div className="flex items-center gap-1.5 shrink-0">
+                            <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                              {item.original_rate_egp !== undefined &&
+                              item.original_rate_egp > item.effective_rate_egp && (
+                                <span className="font-mono text-[10px] line-through text-slate-400">
+                                  {item.original_rate_egp} EGP
+                                </span>
+                              )}
                               <span className="font-mono font-bold text-emerald-800 text-xs">
                                 {item.effective_rate_egp} EGP
                               </span>
+                              {item.applied_discount && (
+                                <span
+                                  title={getCatalogDiscountsCopy(locale).badges.untilDate(
+                                    formatDateDDMMYYYY(item.applied_discount.valid_upto)
+                                  )}
+                                  className="text-[9px] font-bold text-[#1C3B2B] bg-amber-100 border border-[#C59B48]/40 rounded px-1 py-0"
+                                >
+                                  {item.applied_discount.kind === 'percent'
+                                    ? getCatalogDiscountsCopy(locale).badges.percentOff(
+                                        item.applied_discount.value
+                                      )
+                                    : getCatalogDiscountsCopy(locale).badges.fixedOff(
+                                        item.applied_discount.value,
+                                        'EGP'
+                                      )}
+                                </span>
+                              )}
                               {item.has_rate_override && (
                                 <span className="text-[9px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/60 rounded px-1 py-0">
                                   {copy.customization?.customRateBadge ?? 'مخصص'}
@@ -936,13 +1008,22 @@ export function QuickAppointmentDialog({
                     <FinancialPaymentControl
                       mode="creation"
                       serviceFeeGross={selectedEffectiveItem?.effective_rate_egp ?? selectedItem.standard_rate_egp ?? defaults.consultationFees.initialEGP}
+                      appliedPromoDiscount={selectedEffectiveItem?.applied_discount ?? null}
                       onChange={setFinancialSnapshot}
                       compact={true}
                     />
                   </div>
                 )}
 
-                {/* ── STEP 5: OPTIONAL NOTES ── */}
+                {/* ── STEP 5: PRIMARY GOAL & OPTIONAL NOTES ── */}
+                <PrimaryGoalSelectorField
+                  id="quick-dialog-primary-goal"
+                  value={primaryGoal ?? null}
+                  onChange={setPrimaryGoal}
+                  locale={locale === 'en' ? 'en' : 'ar'}
+                  variant="select"
+                />
+
                 <div className="space-y-1">
                   <label className="text-[11px] font-semibold text-slate-600">ملاحظات الزيارة (اختياري)</label>
                   <Input

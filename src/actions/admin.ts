@@ -2,6 +2,8 @@
 
 import { requireStaff } from '@/lib/auth/guards';
 import { STAFF_ROLE_GROUPS } from '@/config/permissions';
+import { resolveAuthorizedTenantId } from '@/modules/tenants/application/resolve-authorized-tenant';
+import type { PatientPrimaryGoal } from '@/config/clinical-profile';
 import {
   DeskAppointmentDocSchema,
   updateAppointmentStatus,
@@ -86,6 +88,7 @@ import {
   resolveAppointmentServiceLabel,
   resolvePersistedAppointmentDuration,
 } from '@/modules/appointments/domain/appointment-duration-snapshot';
+import { MultiServicePriceSnapshotSchema } from '@/modules/catalog/domain/catalog.types';
 import { loadCatalogNameMap } from '@/modules/catalog/infrastructure/catalog-name-map';
 
 /**
@@ -109,6 +112,7 @@ export interface ReceptionBookingInput {
   currency?: 'EGP' | 'USD';
   packageSubscriptionId?: string;
   notes?: string;
+  primaryGoal?: PatientPrimaryGoal;
   financialSnapshot?: AppointmentFinancialSnapshot;
   /** Receptionist confirmation status toggle: defaults to true (Confirmed) */
   isConfirmed?: boolean;
@@ -129,6 +133,7 @@ function reconcileUncollectedSnapshot(
     paymentMode: snap.paymentMode,
     referenceNo: snap.referenceNo,
     insuranceCompany: snap.insuranceCompany,
+    insurancePlan: snap.insurancePlan,
     insurancePolicyNo: snap.insurancePolicyNo,
     copayAmount: snap.copayAmount,
   });
@@ -172,6 +177,7 @@ export async function receptionBookAppointmentAction(data: ReceptionBookingInput
         currency: data.currency ?? 'EGP',
         packageSubscriptionId: data.packageSubscriptionId,
         notes: cleanNotes,
+        primaryGoal: data.primaryGoal,
         // Pass resolved patientId so bookAppointment skips email lookup
         patientId: data.patientId,
         custom_confirmation_status: data.isConfirmed !== false ? 'Confirmed' : 'Unconfirmed',
@@ -181,51 +187,98 @@ export async function receptionBookAppointmentAction(data: ReceptionBookingInput
       resolvedEmail
     );
 
-    // If financial snapshot provided from front-desk wizard, persist to ERPNext
+    // Anchor pricing strictly to server-computed snapshot (never trust client gross/promo values).
+    // Client financialSnapshot may only contribute an optional additive manual waiver.
     let persistedSnapshot: AppointmentFinancialSnapshot | undefined = data.financialSnapshot;
     let paymentWarning: string | undefined = undefined;
-    if (data.financialSnapshot) {
+    const serverPriceSnapshot = confirmation.multiServicePriceSnapshot;
+    if (data.financialSnapshot || serverPriceSnapshot) {
       const snap = data.financialSnapshot;
+      const authoritativeGross =
+        serverPriceSnapshot?.gross_amount_egp ??
+        serverPriceSnapshot?.total_amount_egp ??
+        snap?.serviceFeeGross ??
+        0;
+      const serverPromoDiscount = serverPriceSnapshot?.promo_discount_total_egp ?? 0;
+
+      // Recompute any additional manual waiver safely on top of the server-computed subtotal
+      const afterPromo = Math.max(0, authoritativeGross - serverPromoDiscount);
+      let manualDiscount = 0;
+      if (snap && snap.discountType === 'percent' && snap.discountValue > 0) {
+        const pct = Math.min(100, Math.max(0, snap.discountValue));
+        manualDiscount = Math.min(afterPromo, Math.round((afterPromo * pct) / 100));
+      } else if (snap && snap.discountType === 'fixed' && snap.discountValue > 0) {
+        manualDiscount = Math.min(afterPromo, Math.max(0, snap.discountValue));
+      }
+
+      const totalDiscount = Math.min(authoritativeGross, serverPromoDiscount + manualDiscount);
+      const authoritativeNet = Math.max(0, authoritativeGross - totalDiscount);
+      const effectivePaidInput = snap ? Math.min(authoritativeNet, Math.max(0, snap.paidAmount)) : 0;
+
+      const reconciled = calculateAppointmentFinancials({
+        serviceFeeGross: authoritativeGross,
+        discountType: totalDiscount > 0 ? 'fixed' : 'none',
+        discountValue: totalDiscount,
+        paidAmount: effectivePaidInput,
+        currency: snap?.currency ?? data.currency ?? 'EGP',
+        paymentMode: snap?.paymentMode,
+        referenceNo: snap?.referenceNo,
+        insuranceCompany: snap?.insuranceCompany,
+        insurancePlan: snap?.insurancePlan,
+        insurancePolicyNo: snap?.insurancePolicyNo,
+        copayAmount: snap?.copayAmount,
+      });
+      persistedSnapshot = reconciled;
+
       try {
-        const paymentMode = snap.paymentMode;
-        const willCollect = snap.paidAmount > 0 && paymentMode !== undefined;
+        const paymentMode = reconciled.paymentMode;
+        const willCollect = reconciled.paidAmount > 0 && paymentMode !== undefined;
+        const updatePayload: Record<string, unknown> = {
+          custom_fee_gross: reconciled.serviceFeeGross,
+          custom_discount_amount: reconciled.discountAmount,
+          custom_net_amount: reconciled.netAmount,
+          custom_payment_status: willCollect ? 'Unpaid' : reconciled.paymentStatus,
+          custom_payment_mode: paymentMode,
+          paid_amount: willCollect ? 0 : reconciled.paidAmount,
+        };
+        if (serverPriceSnapshot && manualDiscount > 0) {
+          updatePayload.custom_price_snapshot = JSON.stringify({
+            ...serverPriceSnapshot,
+            manual_discount_amount_egp: manualDiscount,
+          });
+        }
+
         await erpnext.put(
           `/api/resource/Patient Appointment/${encodeURIComponent(confirmation.appointmentId)}`,
           z.any(),
-          {
-            custom_fee_gross: snap.serviceFeeGross,
-            custom_discount_amount: snap.discountAmount,
-            custom_net_amount: snap.netAmount,
-            custom_payment_status: willCollect ? 'Unpaid' : snap.paymentStatus,
-            custom_payment_mode: paymentMode,
-            paid_amount: willCollect ? 0 : snap.paidAmount,
-          }
+          updatePayload
         );
 
         if (willCollect && paymentMode) {
           const payRes = await collectAppointmentPaymentAction({
             appointmentId: confirmation.appointmentId,
             patientId: data.patientId,
-            amount: snap.paidAmount,
+            amount: reconciled.paidAmount,
             paymentMode: paymentMode,
-            referenceNumber: snap.referenceNo,
-            insuranceCompany: snap.insuranceCompany,
-            insurancePolicyNo: snap.insurancePolicyNo,
-            copayAmount: snap.copayAmount,
+            referenceNumber: reconciled.referenceNo,
+            insuranceCompany: reconciled.insuranceCompany,
+            insurancePlan: reconciled.insurancePlan,
+            insurancePolicyNo: reconciled.insurancePolicyNo,
+            copayAmount: reconciled.copayAmount,
           });
           if (!payRes.success) {
             console.error('[receptionBookAppointmentAction] Payment collection error:', payRes.error);
             paymentWarning = payRes.error;
-            persistedSnapshot = reconcileUncollectedSnapshot(snap);
+            persistedSnapshot = reconcileUncollectedSnapshot(reconciled);
           } else if (payRes.receipt) {
-            persistedSnapshot = { ...snap, ...payRes.receipt };
+            persistedSnapshot = { ...reconciled, ...payRes.receipt };
           }
         }
       } catch (finErr: unknown) {
         const errorMsg = finErr instanceof Error ? finErr.message : 'فشل تسجيل المعاملة المالية في ERPNext';
         console.error('[receptionBookAppointmentAction] Failed to persist initial financial snapshot:', finErr);
         paymentWarning = errorMsg;
-        persistedSnapshot = reconcileUncollectedSnapshot(snap);
+        persistedSnapshot = reconcileUncollectedSnapshot(reconciled);
       }
     }
 
@@ -470,10 +523,11 @@ export async function updateAppointmentStatusAction(
       };
     }
 
+    const { tenantId } = await resolveAuthorizedTenantId();
     const { updatedFields } = await updateAppointmentStatus(appointmentId, newStatus, {
       email: staff.email,
       role: staff.staffRole,
-    }, positionInQueue, clinicalStatus);
+    }, positionInQueue, clinicalStatus, { tenantId, fromStatus });
 
     revalidatePath('/admin/appointments');
     revalidatePath('/admin/queue');
@@ -1382,6 +1436,7 @@ const PaymentAppointmentDocSchema = z
     custom_fee_gross: z.number().optional().nullable(),
     custom_discount_amount: z.number().optional().nullable(),
     custom_net_amount: z.number().optional().nullable(),
+    custom_price_snapshot: z.string().optional().nullable(),
     ref_sales_invoice: z.string().optional().nullable(),
     billing_item: z.string().optional().nullable(),
     paid_amount: z.number().optional().nullable(),
@@ -1472,31 +1527,79 @@ export async function collectAppointmentPaymentAction(
         billingItem,
         companyProfile
       );
+      const parsedSnapshot = (() => {
+        if (!apptDoc?.custom_price_snapshot) return null;
+        try {
+          return MultiServicePriceSnapshotSchema.parse(JSON.parse(apptDoc.custom_price_snapshot));
+        } catch {
+          return null;
+        }
+      })();
+
+      const invoiceItems =
+        parsedSnapshot && parsedSnapshot.lines.length > 0
+          ? parsedSnapshot.lines.map((line) => {
+              const lineIncomeAccount = companyAccountingGateway.resolveIncomeAccount(
+                line.service_id,
+                companyProfile
+              );
+              const lineGross = line.base_unit_rate_egp ?? line.unit_rate_egp;
+              const linePromoDiscount = line.promo_discount_amount_egp ?? 0;
+              return {
+                item_code: line.service_id,
+                item_name: line.service_name || line.service_id,
+                income_account: lineIncomeAccount,
+                cost_center: companyProfile.defaultCostCenter,
+                qty: line.quantity,
+                price_list_rate: lineGross,
+                discount_amount: linePromoDiscount,
+                rate: line.unit_rate_egp,
+                amount: line.unit_rate_egp * line.quantity,
+              };
+            })
+          : [
+              {
+                item_code: billingItem,
+                item_name: billingItem,
+                income_account: incomeAccount,
+                cost_center: companyProfile.defaultCostCenter,
+                qty: 1,
+                price_list_rate: grossFee,
+                discount_amount: discountAmount,
+                rate: netFee,
+                amount: netFee,
+              },
+            ];
+
+      const manualInvoiceDiscount =
+        parsedSnapshot && parsedSnapshot.lines.length > 0
+          ? Math.max(0, parsedSnapshot.manual_discount_amount_egp ?? 0)
+          : 0;
+
+      const invoicePayload: Record<string, unknown> = {
+        company: companyProfile.companyName,
+        cost_center: companyProfile.defaultCostCenter,
+        customer: customerId,
+        patient: input.patientId,
+        set_posting_time: 1,
+        posting_date: today,
+        due_date: today,
+        currency: companyProfile.defaultCurrency,
+        // Prevent ERPNext from re-applying Pricing Rules on top of the locked booking snapshot
+        ignore_pricing_rule: 1,
+        items: invoiceItems,
+        docstatus: 1,
+      };
+
+      if (manualInvoiceDiscount > 0) {
+        invoicePayload.apply_discount_on = 'Grand Total';
+        invoicePayload.discount_amount = manualInvoiceDiscount;
+      }
+
       const invRes = await erpnext.post<{ name: string }>(
         '/api/resource/Sales Invoice',
         z.object({ name: z.string() }),
-        {
-          company: companyProfile.companyName,
-          cost_center: companyProfile.defaultCostCenter,
-          customer: customerId,
-          patient: input.patientId,
-          set_posting_time: 1,
-          posting_date: today,
-          due_date: today,
-          currency: companyProfile.defaultCurrency,
-          items: [
-            {
-              item_code: billingItem,
-              item_name: billingItem,
-              income_account: incomeAccount,
-              cost_center: companyProfile.defaultCostCenter,
-              qty: 1,
-              rate: netFee,
-              amount: netFee,
-            },
-          ],
-          docstatus: 1,
-        }
+        invoicePayload
       );
       salesInvoiceName = invRes.name;
     }
@@ -1593,6 +1696,14 @@ export async function collectAppointmentPaymentAction(
         salesInvoiceName,
         newPaid,
         newStatus,
+        ...(input.paymentMode === 'Insurance'
+          ? {
+              insuranceCompany: input.insuranceCompany,
+              insurancePlan: input.insurancePlan,
+              insurancePolicyNo: input.insurancePolicyNo,
+              copayAmount: input.copayAmount,
+            }
+          : {}),
       },
     });
 
@@ -1617,6 +1728,7 @@ export async function collectAppointmentPaymentAction(
       paymentEntryId: paymentRes.name,
       referenceNo: input.referenceNumber,
       insuranceCompany: input.insuranceCompany,
+      insurancePlan: input.insurancePlan,
       insurancePolicyNo: input.insurancePolicyNo,
       copayAmount: input.copayAmount,
       collectedAt: new Date().toISOString(),
@@ -1650,7 +1762,7 @@ function buildQuickCardFinancials(
   appointmentDoc: QuickCardAppointmentDoc,
   overrideRateEgp: number | null | undefined,
   defaultFeeEgp: number | null | undefined,
-  insurance: { company?: string; policyNo?: string }
+  insurance: { company?: string; plan?: string; policyNo?: string }
 ): AppointmentFinancialSnapshot {
   const gross =
     appointmentDoc.custom_fee_gross ?? overrideRateEgp ?? appointmentDoc.paid_amount ?? defaultFeeEgp ?? 0;
@@ -1663,6 +1775,7 @@ function buildQuickCardFinancials(
     paymentMode: appointmentDoc.custom_payment_mode as PaymentMode | undefined,
     salesInvoiceId: appointmentDoc.ref_sales_invoice || undefined,
     insuranceCompany: insurance.company,
+    insurancePlan: insurance.plan,
     insurancePolicyNo: insurance.policyNo,
   });
 }
@@ -1694,7 +1807,7 @@ async function loadQuickCardAppointmentContext(
 
 async function buildQuickCardCurrentAppointment(
   appointmentDoc: QuickCardAppointmentDoc,
-  insurance: { company?: string; policyNo?: string }
+  insurance: { company?: string; plan?: string; policyNo?: string }
 ): Promise<NonNullable<PatientQuickCardData['currentAppointment']>> {
   const { defaults, serviceOverride, catalogNameByCode } = await loadQuickCardAppointmentContext(
     appointmentDoc.practitioner,
@@ -1769,6 +1882,7 @@ export async function getPatientQuickCardDataAction(input: {
     const currentAppointment = appointmentDoc
       ? await buildQuickCardCurrentAppointment(appointmentDoc, {
           company: patientProfile.custom_insurance_company || undefined,
+          plan: patientProfile.custom_insurance_plan || undefined,
           policyNo: patientProfile.custom_insurance_policy_no || undefined,
         })
       : undefined;

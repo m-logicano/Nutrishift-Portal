@@ -1,5 +1,7 @@
 import type { CatalogItem } from '@/modules/catalog/types';
 import type { DoctorCustomization } from './catalog.types';
+import type { DiscountResolutionContext } from './discount.types';
+import { resolveServiceDiscount } from './discount-resolver';
 import type { EffectiveCatalogItem } from './contracts/booking-customization.contract';
 
 export interface PractitionerIdentity {
@@ -78,27 +80,49 @@ export function resolveDoctorCustomization(
  */
 export function resolveEffectiveCatalogItems(
   items: CatalogItem[],
-  customization?: DoctorCustomization
+  customization?: DoctorCustomization,
+  discountContext?: DiscountResolutionContext
 ): EffectiveCatalogItem[] {
   const allowedIds = customization?.allowed_service_ids ?? [];
   const hasAllowedFilter = allowedIds.length > 0;
   const overrides = customization?.service_overrides ?? {};
 
-  return items.map((item) => {
+  const projected = items.map((item) => {
     // Override can be keyed by item.id or item.item_code
     const override = overrides[item.id] || (item.item_code ? overrides[item.item_code] : undefined);
 
     const hasRateOverride = override?.custom_rate_egp !== undefined;
     const hasDurationOverride = override?.custom_duration_minutes !== undefined;
 
-    const effectiveRateEgp = hasRateOverride
+    const preDiscountRateEgp = hasRateOverride
       ? (override!.custom_rate_egp as number)
       : item.standard_rate_egp;
 
-    const effectiveRateUsd =
+    const preDiscountRateUsd =
       override?.custom_rate_usd !== undefined
         ? override.custom_rate_usd
         : item.standard_rate_usd ?? 0;
+
+    const discountResolution = discountContext
+      ? resolveServiceDiscount({
+          serviceId: item.id,
+          itemCode: item.item_code,
+          baseRate: discountContext.currency === 'USD' ? preDiscountRateUsd : preDiscountRateEgp,
+          currency: discountContext.currency ?? 'EGP',
+          targetDate: discountContext.targetDate,
+          rules: discountContext.rules,
+        })
+      : undefined;
+
+    const effectiveRateEgp =
+      discountResolution && (discountContext?.currency ?? 'EGP') === 'EGP'
+        ? discountResolution.finalUnitRate
+        : preDiscountRateEgp;
+
+    const effectiveRateUsd =
+      discountResolution && discountContext?.currency === 'USD'
+        ? discountResolution.finalUnitRate
+        : preDiscountRateUsd;
 
     const effectiveDurationMinutes = hasDurationOverride
       ? (override!.custom_duration_minutes as number)
@@ -134,6 +158,28 @@ export function resolveEffectiveCatalogItems(
       is_available_for_doctor: isAvailable,
       has_rate_override: hasRateOverride,
       has_duration_override: hasDurationOverride,
+      original_rate_egp:
+        discountResolution && discountResolution.discountAmount > 0
+          ? preDiscountRateEgp
+          : undefined,
+      promo_discount_amount_egp:
+        discountResolution && discountResolution.discountAmount > 0
+          ? discountResolution.discountAmount
+          : undefined,
+      applied_discount: discountResolution?.appliedDiscount,
     };
+  });
+
+  if (!hasAllowedFilter) {
+    return projected;
+  }
+
+  return projected.sort((a, b) => {
+    const aIdx = allowedIds.findIndex((id) => id === a.id || (a.item_code && id === a.item_code));
+    const bIdx = allowedIds.findIndex((id) => id === b.id || (b.item_code && id === b.item_code));
+    if (aIdx !== -1 && bIdx !== -1) return aIdx - bIdx;
+    if (aIdx !== -1) return -1;
+    if (bIdx !== -1) return 1;
+    return 0;
   });
 }

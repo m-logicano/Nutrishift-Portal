@@ -71,6 +71,11 @@ const ExistingAppointmentDetailSchema = z.object({
   billing_item: z.string().optional().nullable(),
   custom_catalog_item_id: z.string().optional().nullable(),
   custom_price_snapshot: z.string().optional().nullable(),
+  custom_fee_gross: z.number().optional().nullable(),
+  custom_discount_amount: z.number().optional().nullable(),
+  custom_net_amount: z.number().optional().nullable(),
+  custom_payment_status: z.string().optional().nullable(),
+  paid_amount: z.number().optional().nullable(),
   notes: z.string().optional().nullable(),
   service_unit: z.string().optional().nullable(),
   appointment_type: z.string().optional().nullable(),
@@ -299,6 +304,11 @@ export async function rescheduleAppointment(
           custom_catalog_item_id: primaryCatalogItemId,
           billing_item: oldAppointment.billing_item || primaryCatalogItemId,
           custom_price_snapshot: nextSnapshotJson,
+          custom_fee_gross: oldAppointment.custom_fee_gross ?? undefined,
+          custom_discount_amount: oldAppointment.custom_discount_amount ?? undefined,
+          custom_net_amount: oldAppointment.custom_net_amount ?? undefined,
+          custom_payment_status: oldAppointment.custom_payment_status ?? 'Unpaid',
+          paid_amount: oldAppointment.paid_amount ?? 0,
           service_unit: oldAppointment.service_unit || resolveServiceUnit(practitioner) || undefined,
           notes: input.reason
             ? `إعادة جدولة: ${input.reason}`

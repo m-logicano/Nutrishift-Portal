@@ -2,7 +2,7 @@ import React from 'react';
 import { requireStaff } from '@/lib/auth/guards';
 import { STAFF_ROLE_GROUPS } from '@/config/permissions';
 import { NavLink } from '@/components/admin/NavLink';
-import { Package2, Stethoscope, Layers, UserCog } from 'lucide-react';
+import { Package2, Stethoscope, Layers, UserCog, Percent } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 
 export interface CatalogLayoutProps {
@@ -62,6 +62,14 @@ export default async function CatalogLayout({ children }: CatalogLayoutProps) {
         >
           <UserCog className="w-4 h-4 text-purple-600" />
           <span>تفضيلات وتخصيصات الأطباء</span>
+        </NavLink>
+
+        <NavLink
+          href="/admin/catalog/discounts"
+          activeClassName="bg-emerald-50 text-[#1C3B2B] border-[#1C3B2B]/30 font-bold shadow-sm"
+        >
+          <Percent className="w-4 h-4 text-[#C59B48]" />
+          <span>الخصومات والعروض المؤقتة</span>
         </NavLink>
       </div>
 
