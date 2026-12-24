@@ -3,8 +3,20 @@ import { LoginView } from '@/views/auth/LoginView';
 
 export const dynamic = 'force-dynamic';
 
-export default async function LoginPage() {
-  const defaults = await getClinicDefaults();
+interface LoginPageProps {
+  readonly searchParams?: Promise<{ reason?: string }>;
+}
 
-  return <LoginView clinicWhatsapp={defaults.clinicProfile?.whatsapp} />;
+export default async function LoginPage({ searchParams }: LoginPageProps) {
+  const [defaults, resolvedSearch] = await Promise.all([
+    getClinicDefaults(),
+    searchParams ? searchParams : Promise.resolve<{ reason?: string }>({}),
+  ]);
+
+  return (
+    <LoginView
+      clinicWhatsapp={defaults.clinicProfile?.whatsapp}
+      reason={resolvedSearch.reason}
+    />
+  );
 }

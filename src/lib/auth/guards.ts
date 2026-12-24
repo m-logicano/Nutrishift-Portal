@@ -7,6 +7,7 @@ import {
   isStaffUserRevoked,
 } from '@/modules/auth/infrastructure/role-policy.repo';
 import { getActiveImpersonationSession } from '@/modules/auth/application/impersonation.service';
+import { isPortalAccountRevoked } from '@/modules/auth/infrastructure/portal-revocation.repo';
 import type {
   UserRole,
   UserKind,
@@ -61,15 +62,24 @@ export async function requirePatient(): Promise<PatientSession> {
     redirect('/login?reason=no_patient');
   }
 
+  const userId = (user.id as string) || '';
+  const email = (user.email as string) || '';
+  const emailLower = email.trim().toLowerCase();
+  const customerId = (user.customer_id as string) || '';
+
+  if (await isPortalAccountRevoked([userId, emailLower, customerId], { patientId, customerId })) {
+    redirect('/login?reason=account_disabled');
+  }
+
   const tier = (user.tier as PatientTier) || (role === 'paid' ? 'vip' : (role as PatientTier)) || 'free';
 
   return {
-    userId: (user.id as string) || '',
-    email: (user.email as string) || '',
+    userId,
+    email,
     name: (user.name as string) || '',
     kind: 'patient',
     patientId,
-    customerId: (user.customer_id as string) || '',
+    customerId,
     role,
     tier,
     ghostMemberId: (user.ghost_member_id as string) || '',
@@ -154,6 +164,7 @@ export async function requireAuth(): Promise<AuthenticatedSession> {
   const emailLower = email.trim().toLowerCase();
 
   let staffRole: StaffRole | undefined;
+  const customerId = (user.customer_id as string) || '';
   if (kind === 'staff') {
     if (await isStaffUserRevoked([userId, emailLower])) {
       redirect('/login?reason=account_disabled');
@@ -176,6 +187,13 @@ export async function requireAuth(): Promise<AuthenticatedSession> {
         }
       }
     }
+  } else if (
+    await isPortalAccountRevoked([userId, emailLower, customerId], {
+      patientId: patientId || undefined,
+      customerId: customerId || undefined,
+    })
+  ) {
+    redirect('/login?reason=account_disabled');
   }
 
   const tier = (user.tier as PatientTier) || (role === 'paid' ? 'vip' : (role as PatientTier)) || 'free';

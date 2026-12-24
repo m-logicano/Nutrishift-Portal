@@ -113,6 +113,19 @@ export async function loginWithERPNext(identifier: string, password: string): Pr
       return null;
     }
 
+    // Block disabled non-staff patient/customer accounts from creating a new session
+    if (!isStaff) {
+      const patientDisabled = (patient?.status || '').trim().toLowerCase() === 'disabled';
+      const customerDisabled = !patient && (customer?.disabled === 1 || customer?.disabled === true);
+      if (patientDisabled || customerDisabled) {
+        console.warn('[ERPNext Login] Blocked login for deactivated portal account:', {
+          patientDisabled,
+          customerDisabled,
+        });
+        return null;
+      }
+    }
+
     // 4. Resolve User Kind, Tier, and Role
     const kind: UserKind = isStaff ? 'staff' : patient ? 'patient' : 'customer';
     let tier: PatientTier = 'free';

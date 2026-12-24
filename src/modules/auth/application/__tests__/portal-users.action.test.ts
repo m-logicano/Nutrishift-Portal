@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   createERPNextUserWithPassword: vi.fn(),
   findOrCreateGhostMember: vi.fn(),
   recordSecurityAuditEvent: vi.fn(),
+  setPortalAccountRevocationState: vi.fn(),
   revalidatePath: vi.fn(),
   revalidateTag: vi.fn(),
 }));
@@ -35,6 +36,9 @@ vi.mock('../impersonation.service', () => ({
 }));
 vi.mock('../security-audit.service', () => ({
   recordSecurityAuditEvent: mocks.recordSecurityAuditEvent,
+}));
+vi.mock('../../infrastructure/portal-revocation.repo', () => ({
+  setPortalAccountRevocationState: mocks.setPortalAccountRevocationState,
 }));
 vi.mock('../../infrastructure/erpnext-user-admin.gateway', () => ({
   erpnextUserAdminGateway: {
@@ -88,6 +92,7 @@ describe('portal-users.action', () => {
     mocks.deleteFrappeUser.mockResolvedValue(undefined);
     mocks.findOrCreateGhostMember.mockResolvedValue({ id: 'ghost-1' });
     mocks.recordSecurityAuditEvent.mockResolvedValue(undefined);
+    mocks.setPortalAccountRevocationState.mockResolvedValue(undefined);
   });
 
   it('provisions a Frappe Website User for an existing walk-in patient and replaces synthetic Customer email', async () => {
@@ -457,6 +462,10 @@ describe('portal-users.action', () => {
       enabled: false,
       userType: 'Website User',
     });
+    expect(mocks.setPortalAccountRevocationState).toHaveBeenCalledWith(
+      ['lead.omar@gmail.com'],
+      true
+    );
 
     mocks.getUserWithRoles.mockResolvedValueOnce({
       name: 'mona@gmail.com',

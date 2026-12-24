@@ -4,6 +4,18 @@ import { resolvePatientByIdentifier } from '@/lib/erpnext/services';
 import { ERPNextCustomerGateway } from '@/modules/patients/infrastructure/erpnext-customer.gateway';
 import { findOrCreateGhostMember } from '@/lib/ghost/admin';
 import { checkERPNextStaffRole } from './erpnext-login';
+import { erpnextUserAdminGateway } from '@/modules/auth/infrastructure/erpnext-user-admin.gateway';
+
+/**
+ * Raised when a deactivated portal account attempts to authenticate via Google OAuth.
+ */
+export class PortalAccountDisabledError extends Error {
+  readonly code = 'ACCOUNT_DISABLED' as const;
+  constructor() {
+    super('ACCOUNT_DISABLED');
+    this.name = 'PortalAccountDisabledError';
+  }
+}
 
 export interface GoogleProfile {
   email: string;
@@ -119,6 +131,24 @@ export async function syncGoogleUserToERPAndGhost(profile: {
     staffRole = staffFromERP;
   }
 
+  // Block disabled non-staff patient/customer/user accounts from signing in via Google OAuth
+  if (!isStaff) {
+    const patientDisabled = (patient?.status || '').trim().toLowerCase() === 'disabled';
+    const customerDisabled = !patient && (customer?.disabled === 1 || customer?.disabled === true);
+    let userDisabled = false;
+    try {
+      const frappeUser = await erpnextUserAdminGateway.getUserWithRoles(cleanEmail);
+      if (frappeUser && !frappeUser.enabled) {
+        userDisabled = true;
+      }
+    } catch (err) {
+      console.warn('[Google Sync] Frappe user status check notice:', err);
+    }
+    if (patientDisabled || customerDisabled || userDisabled) {
+      throw new PortalAccountDisabledError();
+    }
+  }
+
   const kind: UserKind = isStaff ? 'staff' : patient ? 'patient' : 'customer';
 
   // Resolve tier and role
@@ -151,5 +181,12 @@ export async function verifyGoogleTokenAndSync(token: string): Promise<NutriUser
   const profile = await verifyGoogleToken(token);
   if (!profile) return null;
 
-  return await syncGoogleUserToERPAndGhost(profile);
+  try {
+    return await syncGoogleUserToERPAndGhost(profile);
+  } catch (err) {
+    if (err instanceof PortalAccountDisabledError) {
+      return null;
+    }
+    throw err;
+  }
 }

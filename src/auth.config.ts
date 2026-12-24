@@ -14,6 +14,23 @@ export const authConfig: NextAuthConfig = {
   session: { strategy: 'jwt' },
 
   callbacks: {
+    async signIn({ account, user }) {
+      if (account?.provider === 'google' && user?.email) {
+        try {
+          const { isPortalAccountRevoked } = await import('@/modules/auth/infrastructure/portal-revocation.repo');
+          const { checkERPNextStaffRole } = await import('@/lib/auth/erpnext-login');
+          const emailLower = user.email.trim().toLowerCase();
+          const staffRole = await checkERPNextStaffRole(emailLower);
+          if (!staffRole && (await isPortalAccountRevoked([emailLower]))) {
+            return '/login?reason=account_disabled';
+          }
+        } catch (err) {
+          console.warn('[NextAuth signIn] Google revocation check notice:', err);
+        }
+      }
+      return true;
+    },
+
     authorized({ auth, request: { nextUrl } }) {
       const isLoggedIn = !!auth?.user;
       const pathname = nextUrl.pathname;
@@ -62,6 +79,10 @@ export const authConfig: NextAuthConfig = {
       }
 
       if (isLoggedIn && isAuthRoute) {
+        const disabledReason = nextUrl.searchParams.get('reason') === 'account_disabled';
+        if (disabledReason) {
+          return true;
+        }
         const rawRole = (auth?.user as { role?: string })?.role;
         const rawKind = (auth?.user as { kind?: string })?.kind;
         const isStaff = rawKind === 'staff' || isStaffRoleId(rawRole);
@@ -136,12 +157,18 @@ export const authConfig: NextAuthConfig = {
         }
       }
 
-      // Automatically upgrade customer session if they applied as patient in ERPNext
-      if (!user && token.email && !token.patient_id && token.kind !== 'staff') {
+      // Automatically upgrade customer session if they applied as patient in ERPNext,
+      // or force server-verified re-sync when triggered via POST /api/auth/session update.
+      const shouldSyncPatientIdentity =
+        Boolean(token.email) &&
+        token.kind !== 'staff' &&
+        ((!user && !token.patient_id) || trigger === 'update');
+
+      if (shouldSyncPatientIdentity) {
         try {
           const { resolvePatientByIdentifier } = await import('@/lib/erpnext/services');
           const { patient, customer } = await resolvePatientByIdentifier(token.email as string, { skipCache: true });
-          if (patient) {
+          if (patient && (patient.status || '').trim().toLowerCase() !== 'disabled') {
             const rawTier = patient.custom_subscription_tier?.toLowerCase().trim();
             const tier = (rawTier && ['vip', 'starter', 'intensive', 'elite'].includes(rawTier))
               ? rawTier

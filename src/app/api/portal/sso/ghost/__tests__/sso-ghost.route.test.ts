@@ -10,6 +10,10 @@ vi.mock('@/lib/ghost/sso', () => ({
   buildGhostSSOUrl: vi.fn().mockResolvedValue('https://nutri-shift.com/ghost/signin?token=mock_token&r=/free-books/'),
 }));
 
+vi.mock('@/modules/auth/infrastructure/portal-revocation.repo', () => ({
+  isPortalAccountRevoked: vi.fn().mockResolvedValue(false),
+}));
+
 import { GET } from '../route';
 import { auth } from '@/auth';
 import { buildGhostSSOUrl } from '@/lib/ghost/sso';

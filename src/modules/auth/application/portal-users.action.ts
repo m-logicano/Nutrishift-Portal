@@ -6,11 +6,11 @@ import { formatZodError } from '@/lib/validation/zod-error';
 import { validatePhoneNumber } from '@/lib/phoneUtils';
 import { AUTH_CONFIG, resolveCustomerTerritory } from '@/config/auth';
 import {
-  inferPortalRoleFromFrappeRoles,
-  isCustomerOnlyFrappeUser,
-  STAFF_DIRECTORY_CONFIG,
   USER_PROVISIONING_CONFIG,
+  STAFF_DIRECTORY_CONFIG,
 } from '@/config/staff-management';
+import { isStaffPortalConflict } from '../domain/portal-user-safety';
+import { setPortalAccountRevocationState } from '../infrastructure/portal-revocation.repo';
 import { createERPNextUserWithPassword } from '@/lib/erpnext/services';
 import { findOrCreateGhostMember } from '@/lib/ghost/admin';
 import { erpnextPatientGateway } from '@/modules/patients/infrastructure/erpnext-patient.gateway';
@@ -37,23 +37,6 @@ export interface ProvisionPortalAccountResult {
   readonly patientId?: string;
   readonly customerId?: string;
   readonly preservedPrimaryCustomerEmail?: boolean;
-}
-
-function isStaffPortalConflict(user: ERPNextUserWithRoles): boolean {
-  if (inferPortalRoleFromFrappeRoles(user.roles, user.name) !== null) {
-    return true;
-  }
-  if (isCustomerOnlyFrappeUser(user.roles)) {
-    return false;
-  }
-  if (user.userType === STAFF_DIRECTORY_CONFIG.systemUserType) {
-    return true;
-  }
-  const nonCustomerRoles = user.roles.filter((r) => {
-    const lower = r.trim().toLowerCase();
-    return lower !== 'customer' && lower !== 'all' && lower !== 'website user';
-  });
-  return nonCustomerRoles.length > 0;
 }
 
 function shouldUpdateCustomerEmail(
@@ -380,6 +363,8 @@ export async function togglePortalUserActiveAction(
         ? { userType: STAFF_DIRECTORY_CONFIG.websiteUserType }
         : {}),
     });
+
+    await setPortalAccountRevocationState([targetKey], !parsed.active);
 
     await recordSecurityAuditEvent(
       'portal_user_status_updated',

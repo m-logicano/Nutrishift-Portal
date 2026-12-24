@@ -1,6 +1,9 @@
 'use client';
 
+import { useEffect } from 'react';
 import Link from 'next/link';
+import { signOut } from 'next-auth/react';
+import { ShieldAlert } from 'lucide-react';
 import { Header } from '@/components/layout/Header';
 import { PublicHomeAuthBox } from '@/components/portal/PublicHomeAuthBox';
 import { useLocale } from '@/lib/i18n/LocaleContext';
@@ -8,12 +11,20 @@ import { buildWhatsAppUrl, resolveClinicWhatsapp } from '@/lib/whatsapp/url-buil
 
 export interface LoginViewProps {
   clinicWhatsapp?: string;
+  reason?: string;
 }
 
-export function LoginView({ clinicWhatsapp }: LoginViewProps) {
+export function LoginView({ clinicWhatsapp, reason }: LoginViewProps) {
   const { locale, config, t } = useLocale();
   const isEn = locale === 'en';
   const activeWhatsapp = resolveClinicWhatsapp(clinicWhatsapp);
+  const isAccountDisabled = reason === 'account_disabled';
+
+  useEffect(() => {
+    if (isAccountDisabled) {
+      void signOut({ redirect: false });
+    }
+  }, [isAccountDisabled]);
 
   return (
     <div className="min-h-screen" style={{ backgroundColor: 'var(--ns-sand-bg)' }}>
@@ -30,6 +41,25 @@ export function LoginView({ clinicWhatsapp }: LoginViewProps) {
               <p className="gh-portal-gate-desc">
                 {t.authGate.desc}
               </p>
+
+              {isAccountDisabled && (
+                <div
+                  role="alert"
+                  className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 flex items-start gap-2.5 text-xs text-rose-900"
+                >
+                  <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <div className="font-bold">
+                      {isEn ? 'Your account has been deactivated' : 'تم تعطيل حسابك'}
+                    </div>
+                    <p className="text-rose-800 leading-relaxed">
+                      {isEn
+                        ? 'Your portal session has been ended. Please contact the clinic team if you believe this is a mistake or wish to reactivate your account.'
+                        : 'تم إنهاء جلستك الحالية في البوابة. يرجى التواصل مع فريق العيادة لإعادة تفعيل حسابك أو للمساعدة.'}
+                    </p>
+                  </div>
+                </div>
+              )}
 
               <div style={{ marginBottom: '1.5rem' }}>
                 <PublicHomeAuthBox />
