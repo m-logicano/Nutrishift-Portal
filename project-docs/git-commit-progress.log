@@ -3084,3 +3084,293 @@ eadf181 feat(service-reports): add Omron BF511 device spec/template and InBody i
 618054d feat(comms): add branch-level WhatsApp number config and fallback resolution
 b623722 fix(infra): add Redis circuit-breaker fast-fail handling across catalog and audit logs
 [2026-12-22 16:15:34] [SUCCESS] Completed Execution successfully.
+
+============================================================
+NutriShift Portal - Automated Feature Commit Run
+Started At: 2026-12-24 17:28:52 | Mode: DRY-RUN
+Manifest: scratch/commits_manifest_batch9.json | Commits: 7
+============================================================
+[2026-12-24 17:28:52] [INFO] Verified manifest safety: 223 files queued, 2 excluded.
+[2026-12-24 17:28:52] [INFO] Excluded [M]: .mcp.json (Local MCP server configuration preserved uncommitted per repository convention)
+[2026-12-24 17:28:52] [INFO] Excluded [M]: .vscode/mcp.json (Local VS Code MCP server configuration preserved uncommitted per repository convention)
+[2026-12-24 17:28:52] [INFO] ------------------------------------------------------------
+[2026-12-24 17:28:52] [INFO] Step [01/07] Commit 01: feat(patients): add canonical primary nutrition goal across booking, intake, and schema (12 files)
+[2026-12-24 17:28:52] [INFO] [DRY-RUN] Verified 12 files; message has 17 lines.
+[2026-12-24 17:28:52] [INFO] ------------------------------------------------------------
+[2026-12-24 17:28:52] [INFO] Step [02/07] Commit 02: feat(catalog): implement temporary service discounts via ERPNext Pricing Rules (45 files)
+[2026-12-24 17:28:52] [INFO] [DRY-RUN] Verified 45 files; message has 50 lines.
+[2026-12-24 17:28:52] [INFO] ------------------------------------------------------------
+[2026-12-24 17:28:52] [INFO] Step [03/07] Commit 03: feat(auth): enforce portal account revocation across login, SSO, Google OAuth, and library access (14 files)
+[2026-12-24 17:28:52] [INFO] [DRY-RUN] Verified 14 files; message has 19 lines.
+[2026-12-24 17:28:52] [INFO] ------------------------------------------------------------
+[2026-12-24 17:28:52] [INFO] Step [04/07] Commit 04: feat(patients): implement admin dossier editing, safe deactivation/deletion, and lifecycle preflight (50 files)
+[2026-12-24 17:28:52] [INFO] [DRY-RUN] Verified 50 files; message has 55 lines.
+[2026-12-24 17:28:52] [INFO] ------------------------------------------------------------
+[2026-12-24 17:28:52] [INFO] Step [05/07] Commit 05: feat(portal): add appointment pathway card, subscription section, and booking UX upgrades (34 files)
+[2026-12-24 17:28:52] [INFO] [DRY-RUN] Verified 34 files; message has 39 lines.
+[2026-12-24 17:28:52] [INFO] ------------------------------------------------------------
+[2026-12-24 17:28:52] [INFO] Step [06/07] Commit 06: feat(admin): add dedicated new-booking route, searchable combobox, and vitals/phone fixes (22 files)
+[2026-12-24 17:28:52] [INFO] [DRY-RUN] Verified 22 files; message has 27 lines.
+[2026-12-24 17:28:52] [INFO] ------------------------------------------------------------
+[2026-12-24 17:28:52] [INFO] Step [07/07] Commit 07: feat(workflows): add patient workflow tracking, examination-completed trigger, and canvas inspectors (46 files)
+[2026-12-24 17:28:52] [INFO] [DRY-RUN] Verified 46 files; message has 51 lines.
+[2026-12-24 17:28:52] [INFO] ============================================================
+[2026-12-24 17:28:52] [INFO] Remaining git status entries:
+M .mcp.json
+ M .vscode/mcp.json
+ M package.json
+ M specs/020-public-booking-and-confirmation-toggle/contracts/public-booking.contract.ts
+ M src/actions/__tests__/appointment-payment-timezone.test.ts
+ M src/actions/admin.ts
+ M src/actions/appointments.ts
+ M src/actions/care.ts
+ M src/actions/catalog.ts
+ M src/actions/public-booking.ts
+ M src/app/(auth)/login/page.tsx
+ M src/app/admin/catalog/layout.tsx
+ M src/app/admin/patients/[id]/__tests__/patient-routes.test.ts
+ M src/app/admin/patients/[id]/layout.tsx
+ M src/app/admin/patients/[id]/page.tsx
+ M src/app/admin/patients/page.tsx
+ M src/app/api/portal/library/[itemCode]/access/route.ts
+ M src/app/api/portal/sso/ghost/__tests__/sso-ghost.route.test.ts
+ M src/app/api/portal/sso/ghost/route.ts
+ M src/app/api/webhooks/erpnext/route.ts
+ M src/app/book/page.tsx
+ M src/app/ghost-portal.css
+ M src/app/page.tsx
+ M src/auth.config.ts
+ M src/components/admin/AdminSidebar.tsx
+ M src/components/admin/AppointmentsDeskManager.tsx
+ M src/components/admin/AppointmentsDirectory.tsx
+ M src/components/admin/FinancialPaymentControl.tsx
+ M src/components/admin/PatientDirectoryTable.tsx
+ M src/components/admin/PatientSearchCombobox.tsx
+ M src/components/admin/QuickAppointmentDialog.tsx
+ M src/components/admin/QuickBookingForm.tsx
+ M src/components/admin/QuickPatientCreateDialog.tsx
+ M src/components/admin/__tests__/AppointmentsDirectory-status-and-actions.test.tsx
+ M src/components/admin/__tests__/PatientSearchCombobox.test.tsx
+ M src/components/admin/appointments/AppointmentDataDropdown.tsx
+ M src/components/admin/appointments/__tests__/AppointmentDataDropdown.test.tsx
+ M src/components/admin/care/PatientVitalSignsDialog.tsx
+ M src/components/admin/patients/PatientAppointmentsList.tsx
+ M src/components/admin/patients/PatientDossierSectionCard.tsx
+ M src/components/admin/patients/PatientFullDossierCards.tsx
+ M src/components/admin/patients/PatientProfileHeaderActions.tsx
+ M src/components/admin/patients/__tests__/PatientFullDossierCards.test.tsx
+ M src/components/forms/index.ts
+ M src/components/layout/Header.tsx
+ M src/components/portal/ApplyAsPatientDialog.tsx
+ M src/components/portal/AppointmentBookingModal.tsx
+ M src/components/portal/AppointmentsWidget.tsx
+ M src/components/portal/UnifiedPortalApp.tsx
+ M src/components/portal/__tests__/ApplyAsPatientDialog.test.tsx
+ M src/components/portal/__tests__/UnifiedPortalApp-customer.test.tsx
+ M src/components/portal/__tests__/UnifiedPortalApp-financial-tabs.test.tsx
+ M src/components/vitals/AppointmentVitalsModal.tsx
+ M src/components/vitals/__tests__/AppointmentVitalsModal.test.tsx
+ M src/components/workflows/ActionInspectorPanel.tsx
+ M src/config/appointments.ts
+ M src/config/cache-tags.ts
+ M src/config/clinical-profile.ts
+ M src/config/patient-profile.ts
+ M src/config/patient-search.ts
+ M src/config/permissions.ts
+ M src/config/workflows.ts
+ M src/copy/appointments.ts
+ M src/copy/forms.ts
+ M src/copy/patient-profile.ar.ts
+ M src/copy/patient-profile.en.ts
+ M src/copy/services.ts
+ M src/copy/settings.ts
+ M src/copy/workflows.ar.ts
+ M src/copy/workflows.en.ts
+ M src/lib/auth/erpnext-login.ts
+ M src/lib/auth/google-sync.ts
+ M src/lib/auth/guards.ts
+ M src/lib/bootstrap/register-workflow-actions.ts
+ M src/lib/erpnext/__tests__/resolve-patient-sync.test.ts
+ M src/lib/erpnext/appointment-schema-guard.ts
+ M src/lib/erpnext/services.ts
+ M src/lib/erpnext/types.ts
+ M src/lib/errors.ts
+ M src/lib/i18n/dictionaries.ts
+ M src/lib/insurance/system-insurances.ts
+ M src/lib/phoneUtils.ts
+ M src/modules/admin/appointment-desk.ts
+ M src/modules/admin/clinic-settings.types.ts
+ M src/modules/admin/patient-directory.ts
+ M src/modules/appointments/application/__tests__/book-appointment-dispatch.test.ts
+ M src/modules/appointments/application/__tests__/sequential-booking-and-channel-guard.test.ts
+ M src/modules/appointments/application/book-appointment.action.ts
+ M src/modules/appointments/application/reschedule-appointment.action.ts
+ M src/modules/appointments/domain/public-booking.validator.ts
+ M src/modules/appointments/infrastructure/practitioner.repo.ts
+ M src/modules/appointments/types.ts
+ M src/modules/assessments/application/resolve-conflict.action.ts
+ M src/modules/auth/application/__tests__/portal-users.action.test.ts
+ M src/modules/auth/application/portal-users.action.ts
+ M src/modules/billing/financial-calculator.ts
+ M src/modules/billing/types.ts
+ M src/modules/care/domain/care-gateway.interface.ts
+ M src/modules/care/infrastructure/erpnext-care.gateway.ts
+ M src/modules/catalog/domain/catalog.types.ts
+ M src/modules/catalog/domain/contracts/booking-customization.contract.ts
+ M src/modules/catalog/domain/multi-service-calculator.ts
+ M src/modules/catalog/domain/practitioner-customization-resolver.ts
+ M src/modules/catalog/domain/service-presentation.ts
+ M src/modules/catalog/infrastructure/redis-catalog.repo.ts
+ M src/modules/catalog/service.ts
+ M src/modules/communications/application/workflow-actions.ts
+ M src/modules/communications/infrastructure/communication-message.repo.ts
+ M src/modules/patients/application/__tests__/apply-as-patient.action.test.ts
+ M src/modules/patients/application/__tests__/erpnext-patient.gateway.test.ts
+ M src/modules/patients/application/apply-as-patient.action.ts
+ M src/modules/patients/application/get-patient-clinical-profile.service.ts
+ M src/modules/patients/application/register-patient-profile.action.ts
+ M src/modules/patients/domain/patient.types.ts
+ M src/modules/patients/infrastructure/erpnext-address.gateway.ts
+ M src/modules/patients/infrastructure/erpnext-customer.gateway.ts
+ M src/modules/patients/infrastructure/erpnext-patient.gateway.ts
+ M src/modules/subscriptions/domain/__tests__/subscription-telemetry.test.ts
+ M src/modules/subscriptions/domain/subscription-telemetry.ts
+ M src/modules/workflows/application/workflow-engine.service.ts
+ M src/modules/workflows/domain/condition-evaluator.ts
+ M src/modules/workflows/domain/types.ts
+ M src/modules/workflows/infrastructure/event-bus.listener.ts
+ M src/modules/workflows/infrastructure/repos/workflow-instance.repo.ts
+ M src/server/db/setup-marley-clinical-fields.ts
+ M src/views/admin/patients/PatientProfileWorkspace.tsx
+ M src/views/auth/LoginView.tsx
+ M src/views/portal/PortalBookingView.tsx
+ M src/views/portal/__tests__/PortalBookingView.test.tsx
+ M src/views/workflows/WorkflowCanvasEditorView.tsx
+ M src/views/workflows/WorkflowsLedgerView.tsx
+ M test/admin-appointment-form-flow.test.ts
+ M test/localization-i18n.test.ts
+ M test/modules/appointments/appointment-duration-persistence.test.ts
+ M test/quick-appointment-dialog.test.ts
+ M test/quick-patient-intake-fresh.test.ts
+?? src/actions/__tests__/discount-booking-invoicing.test.ts
+?? src/actions/workflows.ts
+?? src/app/admin/appointments/new/
+?? src/app/admin/catalog/discounts/
+?? src/app/api/admin/patients/[id]/lifecycle-preflight/
+?? src/app/api/catalog/
+?? src/app/api/workflows/instances/
+?? src/components/admin/__tests__/AppointmentsDeskManager-header-actions.test.tsx
+?? src/components/admin/__tests__/QuickPatientCreateDialog.test.tsx
+?? src/components/admin/appointments/NewAppointmentBookingView.tsx
+?? src/components/admin/catalog/DiscountRuleModal.tsx
+?? src/components/admin/patients/DeactivatePatientDialog.tsx
+?? src/components/admin/patients/DeletePatientDialog.tsx
+?? src/components/admin/patients/edit/
+?? src/components/forms/PrimaryGoalSelectorField.tsx
+?? src/components/forms/__tests__/PrimaryGoalSelectorField.test.tsx
+?? src/components/portal/PortalPathwayCard.tsx
+?? src/components/portal/PortalSubscriptionSection.tsx
+?? src/components/portal/__tests__/AppointmentBookingModal.test.tsx
+?? src/components/portal/__tests__/AppointmentsWidget.test.tsx
+?? src/components/ui/__tests__/
+?? src/components/ui/searchable-combobox.tsx
+?? src/components/workflows/ConditionInspectorPanel.tsx
+?? src/components/workflows/PatientWorkflowsModal.tsx
+?? src/components/workflows/TriggerInspectorPanel.tsx
+?? src/config/catalog.ts
+?? src/config/portal-pathway.ts
+?? src/copy/catalog-discounts.ar.ts
+?? src/copy/catalog-discounts.en.ts
+?? src/copy/catalog-discounts.ts
+?? src/copy/patient-goals.ts
+?? src/copy/portal-pathway.ar.ts
+?? src/copy/portal-pathway.en.ts
+?? src/lib/auth/__tests__/portal-revocation.test.ts
+?? src/lib/auth/refresh-session.ts
+?? src/lib/catalog/
+?? src/lib/media/direct-download-url.test.ts
+?? src/lib/media/direct-download-url.ts
+?? src/lib/patients/format-patient-name.test.ts
+?? src/lib/patients/format-patient-name.ts
+?? src/lib/templates/
+?? src/lib/workflows/__tests__/
+?? src/lib/workflows/patient-workflows.service.ts
+?? src/modules/appointments/application/__tests__/emit-examination-completed.service.test.ts
+?? src/modules/appointments/application/emit-examination-completed.service.ts
+?? src/modules/appointments/application/workflow-actions.ts
+?? src/modules/appointments/domain/__tests__/portal-appointment-pathway.test.ts
+?? src/modules/appointments/domain/portal-appointment-pathway.ts
+?? src/modules/appointments/infrastructure/__tests__/practitioner.repo.test.ts
+?? src/modules/auth/domain/portal-user-safety.ts
+?? src/modules/auth/infrastructure/portal-revocation.repo.ts
+?? src/modules/catalog/domain/__tests__/
+?? src/modules/catalog/domain/discount-resolver.test.ts
+?? src/modules/catalog/domain/discount-resolver.ts
+?? src/modules/catalog/domain/discount.types.ts
+?? src/modules/catalog/domain/service-discount.port.ts
+?? src/modules/catalog/infrastructure/erpnext-pricing-rule.gateway.test.ts
+?? src/modules/catalog/infrastructure/erpnext-pricing-rule.gateway.ts
+?? src/modules/communications/application/__tests__/
+?? src/modules/patients/application/__tests__/admin-edit-patient.actions.test.ts
+?? src/modules/patients/application/__tests__/admin-edit-patient.service.test.ts
+?? src/modules/patients/application/__tests__/patient-lifecycle.actions.test.ts
+?? src/modules/patients/application/__tests__/patient-lifecycle.service.test.ts
+?? src/modules/patients/application/admin-edit-patient.actions.ts
+?? src/modules/patients/application/admin-edit-patient.service.ts
+?? src/modules/patients/application/patient-lifecycle.actions.ts
+?? src/modules/patients/application/patient-lifecycle.service.ts
+?? src/modules/patients/domain/__tests__/admin-patient-edit.types.test.ts
+?? src/modules/patients/domain/account-lifecycle.types.ts
+?? src/modules/patients/domain/admin-patient-edit.types.ts
+?? src/modules/patients/infrastructure/patient-local-links.repo.ts
+?? src/modules/workflows/application/__tests__/
+?? src/modules/workflows/application/register-utility-actions.ts
+?? src/modules/workflows/domain/condition-evaluator.test.ts
+?? src/server/db/migrations/055-add-workflow-instance-subject-columns.sql
+?? src/server/db/seed-workflows.ts
+?? src/views/admin/catalog/
+[2026-12-24 17:28:52] [SUCCESS] Completed Dry Run successfully.
+
+============================================================
+NutriShift Portal - Automated Feature Commit Run
+Started At: 2026-12-24 17:28:58 | Mode: EXECUTE
+Manifest: scratch/commits_manifest_batch9.json | Commits: 7
+============================================================
+[2026-12-24 17:28:59] [INFO] Verified manifest safety: 223 files queued, 2 excluded.
+[2026-12-24 17:28:59] [INFO] Excluded [M]: .mcp.json (Local MCP server configuration preserved uncommitted per repository convention)
+[2026-12-24 17:28:59] [INFO] Excluded [M]: .vscode/mcp.json (Local VS Code MCP server configuration preserved uncommitted per repository convention)
+[2026-12-24 17:28:59] [INFO] ------------------------------------------------------------
+[2026-12-24 17:28:59] [INFO] Step [01/07] Commit 01: feat(patients): add canonical primary nutrition goal across booking, intake, and schema (12 files)
+[2026-12-24 17:29:00] [SUCCESS] Committed 5459d6c: feat(patients): add canonical primary nutrition goal across booking, intake, and schema
+[2026-12-24 17:29:00] [INFO] ------------------------------------------------------------
+[2026-12-24 17:29:00] [INFO] Step [02/07] Commit 02: feat(catalog): implement temporary service discounts via ERPNext Pricing Rules (45 files)
+[2026-12-24 17:29:02] [SUCCESS] Committed 0ee69e2: feat(catalog): implement temporary service discounts via ERPNext Pricing Rules
+[2026-12-24 17:29:02] [INFO] ------------------------------------------------------------
+[2026-12-24 17:29:02] [INFO] Step [03/07] Commit 03: feat(auth): enforce portal account revocation across login, SSO, Google OAuth, and library access (14 files)
+[2026-12-24 17:29:03] [SUCCESS] Committed 89713f8: feat(auth): enforce portal account revocation across login, SSO, Google OAuth, and library access
+[2026-12-24 17:29:03] [INFO] ------------------------------------------------------------
+[2026-12-24 17:29:03] [INFO] Step [04/07] Commit 04: feat(patients): implement admin dossier editing, safe deactivation/deletion, and lifecycle preflight (50 files)
+[2026-12-24 17:29:06] [SUCCESS] Committed 628d378: feat(patients): implement admin dossier editing, safe deactivation/deletion, and lifecycle preflight
+[2026-12-24 17:29:06] [INFO] ------------------------------------------------------------
+[2026-12-24 17:29:06] [INFO] Step [05/07] Commit 05: feat(portal): add appointment pathway card, subscription section, and booking UX upgrades (34 files)
+[2026-12-24 17:29:08] [SUCCESS] Committed c98c1a1: feat(portal): add appointment pathway card, subscription section, and booking UX upgrades
+[2026-12-24 17:29:08] [INFO] ------------------------------------------------------------
+[2026-12-24 17:29:08] [INFO] Step [06/07] Commit 06: feat(admin): add dedicated new-booking route, searchable combobox, and vitals/phone fixes (22 files)
+[2026-12-24 17:29:09] [SUCCESS] Committed b0e8bca: feat(admin): add dedicated new-booking route, searchable combobox, and vitals/phone fixes
+[2026-12-24 17:29:09] [INFO] ------------------------------------------------------------
+[2026-12-24 17:29:09] [INFO] Step [07/07] Commit 07: feat(workflows): add patient workflow tracking, examination-completed trigger, and canvas inspectors (46 files)
+[2026-12-24 17:29:11] [SUCCESS] Committed b643e25: feat(workflows): add patient workflow tracking, examination-completed trigger, and canvas inspectors
+[2026-12-24 17:29:11] [INFO] ============================================================
+[2026-12-24 17:29:11] [INFO] Remaining git status entries:
+M .mcp.json
+ M .vscode/mcp.json
+ M project-docs/git-commit-progress.log
+[2026-12-24 17:29:12] [INFO] Committed history:
+b643e25 feat(workflows): add patient workflow tracking, examination-completed trigger, and canvas inspectors
+b0e8bca feat(admin): add dedicated new-booking route, searchable combobox, and vitals/phone fixes
+c98c1a1 feat(portal): add appointment pathway card, subscription section, and booking UX upgrades
+628d378 feat(patients): implement admin dossier editing, safe deactivation/deletion, and lifecycle preflight
+89713f8 feat(auth): enforce portal account revocation across login, SSO, Google OAuth, and library access
+0ee69e2 feat(catalog): implement temporary service discounts via ERPNext Pricing Rules
+5459d6c feat(patients): add canonical primary nutrition goal across booking, intake, and schema
+[2026-12-24 17:29:12] [SUCCESS] Completed Execution successfully.
