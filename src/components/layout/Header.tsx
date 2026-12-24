@@ -635,7 +635,7 @@ export function Header({
               <div className="ns-card-text">
                 <div className="ns-card-title" data-ns-i18n="nav_packages">{t.sidebar.packages}</div>
                 <div className="ns-card-desc" data-ns-i18n="drawer_packages_sub">
-                  {locale === 'en' ? 'Plans & Renewals' : 'تجديد الخطة وترقيتها'}
+                  {locale === 'en' ? 'Appointments & Subscriptions' : 'إدارة المواعيد والاشتراكات'}
                 </div>
               </div>
               <span className="ns-card-indicator">✓</span>

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { applyAsPatientAction } from '../apply-as-patient.action';
 import { auth } from '@/auth';
 import { ERPNextPatientGateway } from '../../infrastructure/erpnext-patient.gateway';
@@ -28,6 +29,7 @@ vi.mock('../../infrastructure/erpnext-address.gateway', () => {
 
 vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
 }));
 
 describe('applyAsPatientAction (US2)', () => {
@@ -153,5 +155,74 @@ describe('applyAsPatientAction (US2)', () => {
         ],
       })
     );
+    expect(revalidatePath).toHaveBeenCalledWith('/');
+    expect(revalidatePath).toHaveBeenCalledWith('/dashboard');
+    expect(revalidatePath).toHaveBeenCalledWith('/book');
+    expect(revalidateTag).toHaveBeenCalledWith('customer-sara@example.com', { expire: 0 });
+    expect(revalidateTag).toHaveBeenCalledWith('patient-email-sara@example.com', { expire: 0 });
+    expect(revalidateTag).toHaveBeenCalledWith('patient-cust-CUST-001', { expire: 0 });
+  });
+
+  it('ignores PENDING_CUSTOMER sentinel and empty customerId by resolving existingCustomer from ERPNext', async () => {
+    vi.mocked(auth).mockResolvedValueOnce({
+      user: { email: 'sara@example.com', name: 'Sara' },
+    } as never);
+
+    vi.mocked(resolvePatientByIdentifier).mockResolvedValueOnce({
+      customer: { name: 'CUST-REAL-77' } as never,
+      patient: null,
+    });
+
+    const createPatientMock = vi.fn().mockResolvedValueOnce({
+      name: 'PAT-2026-00100',
+      patient_name: 'سارة أحمد',
+      customer: 'CUST-REAL-77',
+      custom_subscription_tier: 'free',
+      status: 'Active',
+    });
+    ERPNextPatientGateway.prototype.createPatient = createPatientMock;
+
+    const result = await applyAsPatientAction({
+      customerId: 'PENDING_CUSTOMER',
+      patientName: 'سارة أحمد',
+      sex: 'Female',
+      dob: '1995-04-12',
+      mobile: '01012345678',
+      country: 'Egypt',
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.patientId).toBe('PAT-2026-00100');
+    expect(createPatientMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        customer: 'CUST-REAL-77',
+      })
+    );
+  });
+
+  it('revalidates portal paths and lookup tags even when Patient already exists (self-healing)', async () => {
+    vi.mocked(auth).mockResolvedValueOnce({
+      user: { email: 'existing@example.com', name: 'Existing User' },
+    } as never);
+
+    vi.mocked(resolvePatientByIdentifier).mockResolvedValueOnce({
+      customer: { name: 'CUST-555' } as never,
+      patient: { name: 'PAT-2026-00555', customer: 'CUST-555' } as never,
+    });
+
+    const result = await applyAsPatientAction({
+      customerId: '',
+      patientName: 'سارة أحمد',
+      sex: 'Female',
+      dob: '1995-04-12',
+      mobile: '01012345678',
+      country: 'Egypt',
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.patientId).toBe('PAT-2026-00555');
+    expect(revalidatePath).toHaveBeenCalledWith('/');
+    expect(revalidatePath).toHaveBeenCalledWith('/book');
+    expect(revalidateTag).toHaveBeenCalledWith('patient-cust-CUST-555', { expire: 0 });
   });
 });

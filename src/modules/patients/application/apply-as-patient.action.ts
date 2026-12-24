@@ -1,7 +1,7 @@
 'use server';
 
 import { auth } from '@/auth';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { ApplyAsPatientInputSchema, type ApplyAsPatientInput } from '../domain/patient.types';
 import { ERPNextPatientGateway } from '../infrastructure/erpnext-patient.gateway';
 import { ERPNextCustomerGateway } from '../infrastructure/erpnext-customer.gateway';
@@ -17,6 +17,19 @@ export interface ApplyAsPatientResult {
   patientId?: string;
   error?: string;
   fieldErrors?: Record<string, string>;
+}
+
+const PENDING_CUSTOMER_SENTINEL = 'PENDING_CUSTOMER';
+
+function revalidatePatientActivationCaches(userEmail: string, customerId?: string | null): void {
+  revalidatePath('/');
+  revalidatePath('/dashboard');
+  revalidatePath('/book');
+  revalidateTag(`customer-${userEmail}`, { expire: 0 });
+  revalidateTag(`patient-email-${userEmail}`, { expire: 0 });
+  if (customerId) {
+    revalidateTag(`patient-cust-${customerId}`, { expire: 0 });
+  }
 }
 
 /**
@@ -58,13 +71,25 @@ export async function applyAsPatientAction(
       await resolvePatientByIdentifier(userEmail, { skipCache: true });
 
     if (existingPatient) {
+      if ((existingPatient.status || '').trim().toLowerCase() === 'disabled') {
+        return {
+          success: false,
+          error: 'تم تعطيل ملفك الطبي. يرجى التواصل مع العيادة لإعادة التفعيل.',
+        };
+      }
+      revalidatePatientActivationCaches(
+        userEmail,
+        existingPatient.customer || existingCustomer?.name
+      );
       return {
         success: true,
         patientId: existingPatient.name,
       };
     }
 
-    let resolvedCustomerId = input.customerId?.trim();
+    const rawCustomerId = input.customerId?.trim();
+    let resolvedCustomerId =
+      rawCustomerId && rawCustomerId !== PENDING_CUSTOMER_SENTINEL ? rawCustomerId : '';
     if (!resolvedCustomerId && existingCustomer) {
       resolvedCustomerId = existingCustomer.name;
     }
@@ -84,11 +109,13 @@ export async function applyAsPatientAction(
     }
 
     const patientGateway = new ERPNextPatientGateway();
-    const firstName = input.patientName.trim().split(/\s+/)[0] || input.patientName;
+    const fullPatientName = input.patientName.trim();
 
     const patientDoc = await patientGateway.createPatient({
-      first_name: firstName,
-      patient_name: input.patientName.trim(),
+      first_name: fullPatientName,
+      middle_name: '',
+      last_name: '',
+      patient_name: fullPatientName,
       customer: resolvedCustomerId,
       sex: input.sex,
       dob: input.dob,
@@ -133,8 +160,7 @@ export async function applyAsPatientAction(
       eventType: 'patient.created',
     });
 
-    revalidatePath('/');
-    revalidatePath('/dashboard');
+    revalidatePatientActivationCaches(userEmail, resolvedCustomerId);
 
     return {
       success: true,

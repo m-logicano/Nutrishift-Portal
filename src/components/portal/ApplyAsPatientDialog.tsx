@@ -26,6 +26,7 @@ import {
   type ApplyAsPatientInput,
 } from '@/modules/patients/domain/patient.types';
 import { applyAsPatientAction } from '@/modules/patients/application/apply-as-patient.action';
+import { refreshPortalSession } from '@/lib/auth/refresh-session';
 import { PORTAL_CUSTOMER_COPY_AR, type PortalCustomerCopy } from '@/copy/portal-customer.ar';
 import { PORTAL_CUSTOMER_COPY_EN } from '@/copy/portal-customer.en';
 import { getFormFieldsCopy } from '@/copy/forms';
@@ -173,6 +174,11 @@ export function ApplyAsPatientDialog({
 
   const handleClose = () => {
     setServerError(null);
+    if (createdPatientId) {
+      handleFinishAndReload();
+      return;
+    }
+    setCreatedPatientId(null);
     onClose();
   };
 
@@ -191,6 +197,7 @@ export function ApplyAsPatientDialog({
     try {
       const res = await applyAsPatientAction(data);
       if (res.success && res.patientId) {
+        await refreshPortalSession();
         setCreatedPatientId(res.patientId);
         onSuccess?.(res.patientId);
         return;
@@ -208,6 +215,8 @@ export function ApplyAsPatientDialog({
   };
 
   const handleFinishAndReload = () => {
+    setCreatedPatientId(null);
+    setServerError(null);
     onClose();
     if (typeof window !== 'undefined') {
       window.location.reload();

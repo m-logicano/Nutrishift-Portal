@@ -90,4 +90,18 @@ describe('calculateSubscriptionTelemetry', () => {
     expect(res.monthlyConsultationsTotal).toBe(4);
     expect(res.whatsappSlaHours).toBe(1);
   });
+
+  it('evaluates active paid ERPNext Subscription without explicit expiry date as active', () => {
+    const res = calculateSubscriptionTelemetry({
+      tier: 'vip',
+      startDate: '2026-11-01',
+      expiresAt: null,
+      erpnextStatus: 'Active',
+      referenceDate,
+    });
+
+    expect(res.tier).toBe('vip');
+    expect(res.status).toBe('active');
+    expect(res.dailyAiTokensTotal).toBe(200);
+  });
 });

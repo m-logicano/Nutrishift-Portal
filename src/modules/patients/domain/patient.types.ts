@@ -151,7 +151,7 @@ export function createApplyAsPatientSchema(locale: 'ar' | 'en' = 'ar') {
 
   return z
     .object({
-      customerId: z.string().min(1, dialogCopy.missingCustomerIdError),
+      customerId: z.string().trim().optional().default(''),
       patientName: z.string().trim().min(2, dialogCopy.nameMinError).max(120),
       sex: z.enum(['Male', 'Female', 'Other']),
       dob: z

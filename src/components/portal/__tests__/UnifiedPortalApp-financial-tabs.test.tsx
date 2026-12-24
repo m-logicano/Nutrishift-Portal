@@ -120,4 +120,131 @@ describe('UnifiedPortalApp — Financial Tabs & Decoupled Plan Banner (US3 & US4
     expect(html).toContain('الباقة المجانية ✓');
     expect(html).toContain('PAT-2026-00008');
   });
+
+  it('renders only the 2 hero action buttons (profile + bookings & subscriptions) and places pathway & vitals check inside Bookings & Subscriptions', () => {
+    const html = renderToStaticMarkup(
+      <UnifiedPortalApp
+        sessionUser={sessionUser}
+        profile={freeProfile}
+        vitalSigns={[]}
+        appointments={[
+          {
+            id: 'APT-LIVE',
+            patientId: 'PAT-2026-00008',
+            patientName: 'مريض تجريبي',
+            practitionerId: 'PRAC-1',
+            practitionerName: 'د. محمود مصطفى',
+            itemId: 'SVC-1',
+            serviceName: 'متابعة تغذية علاجية',
+            appointmentDate: '2026-12-24',
+            appointmentTime: '14:00',
+            durationMinutes: 30,
+            status: 'Checked In',
+            googleMeetLink: 'https://meet.google.com/live-room',
+          },
+        ]}
+        encounters={[]}
+        patientFiles={[]}
+        invoices={[]}
+        purchasedProducts={[]}
+        storeProducts={[]}
+      />
+    );
+
+    expect(html).toContain('data-testid="hero-view-profile-btn"');
+    expect(html).toContain('data-testid="hero-manage-bookings-btn"');
+    expect(html).not.toContain('data-ns-i18n="btn_update_vitals"');
+    expect(html).toContain('data-testid="portal-appointment-pathway-card"');
+    expect(html).toContain('data-pathway-stage="in_session"');
+    expect(html).toContain('data-testid="pathway-log-vitals-btn"');
+    expect(html).toContain('data-testid="pathway-join-session-link"');
+  });
+
+  it('renames the packages view to الحجز والاشتراك and places Appointment CRUD inside #tab-packages instead of #tab-profile', () => {
+    const html = renderToStaticMarkup(
+      <UnifiedPortalApp
+        sessionUser={sessionUser}
+        profile={freeProfile}
+        vitalSigns={[]}
+        appointments={[
+          {
+            id: 'APT-500',
+            patientId: 'PAT-2026-00008',
+            patientName: 'مريض تجريبي',
+            practitionerId: 'dr-mahmoud',
+            practitionerName: 'د. محمود مصطفى',
+            itemId: 'SRV-1',
+            serviceName: 'استشارة تغذية علاجية',
+            appointmentDate: '2026-12-28',
+            appointmentTime: '18:00:00',
+            durationMinutes: 30,
+            status: 'Scheduled',
+            queueToken: 3,
+          },
+        ]}
+        encounters={[]}
+        patientFiles={[]}
+        invoices={[]}
+        purchasedProducts={[]}
+        storeProducts={[]}
+      />
+    );
+
+    expect(html).toContain('الحجز والاشتراك');
+    expect(html).toContain('data-testid="sidebar-subscription-status-card"');
+    expect(html).toContain('حساب مجاني');
+    expect(html).toContain('data-testid="section-appointments-management"');
+    expect(html).toContain('data-testid="section-subscription-packages"');
+    expect(html).toContain('المواعيد والاستشارات الطبية');
+    expect(html).toContain('استشارة تغذية علاجية');
+
+    const profileStart = html.indexOf('id="tab-profile"');
+    const packagesStart = html.indexOf('id="tab-packages"');
+    expect(profileStart).toBeGreaterThan(-1);
+    expect(packagesStart).toBeGreaterThan(profileStart);
+
+    const profileSectionHtml = html.slice(profileStart, packagesStart);
+    const packagesSectionHtml = html.slice(packagesStart);
+
+    expect(profileSectionHtml).not.toContain('المواعيد والاستشارات الطبية');
+    expect(packagesSectionHtml).toContain('section-appointments-management');
+    expect(packagesSectionHtml).toContain('section-subscription-packages');
+  });
+
+  it('displays real active paid subscription telemetry and syncs sidebar status when subscriptionTelemetry is provided', () => {
+    const html = renderToStaticMarkup(
+      <UnifiedPortalApp
+        sessionUser={sessionUser}
+        profile={freeProfile}
+        subscriptionTelemetry={{
+          tier: 'vip',
+          tierNameAr: 'باقة المتابعة الخاصة VIP',
+          tierNameEn: 'VIP Private Medical Care',
+          status: 'active',
+          statusLabelAr: 'اشتراك نشط',
+          startDate: '2026-12-01',
+          expiresAt: '2026-12-31',
+          daysRemaining: 15,
+          isExpiringSoon: false,
+          dailyAiTokensTotal: 200,
+          dailyAiTokensUsed: 10,
+          monthlyConsultationsTotal: 2,
+          monthlyConsultationsUsed: 1,
+          whatsappSlaHours: 2,
+        }}
+        vitalSigns={[]}
+        appointments={[]}
+        encounters={[]}
+        patientFiles={[]}
+        invoices={[]}
+        purchasedProducts={[]}
+        storeProducts={[]}
+      />
+    );
+
+    expect(html).toContain('اشتراك نشط');
+    expect(html).toContain('باقة المتابعة الخاصة VIP');
+    expect(html).toContain('باقي 15 يوم');
+    expect(html).not.toContain('data-testid="free-tier-subscription-card"');
+  });
 });

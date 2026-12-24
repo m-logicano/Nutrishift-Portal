@@ -67,6 +67,7 @@ export interface AdminShellTranslations {
     catalogServices: string;
     catalogPackages: string;
     catalogPractitioners: string;
+    catalogDiscounts: string;
     clinicalDocuments: string;
     settingsFacility: string;
     settingsGeneral: string;
@@ -229,6 +230,8 @@ export interface PortalTranslations {
     discountOff: string;
     subscriptionsTabTitle: string;
     receiptsTabTitle: string;
+    subscriptionSectionTitle: string;
+    subscriptionSectionDesc: string;
     freeTierTitle: string;
     freeTierDesc: string;
     freeTierBadge: string;
@@ -316,7 +319,7 @@ export interface PortalTranslations {
     welcomePrefix: string;
     welcomeSubtitle: string;
     heroPlanNotice: string;
-    btnUpdateVitals: string;
+    btnManageBookings: string;
     btnViewProfile: string;
     statLastWeight: string;
     statKg: string;
@@ -663,7 +666,7 @@ const saTranslations: PortalTranslations = {
   sidebar: {
     hub: 'لوحة التحكم',
     profile: 'الملف الطبي',
-    packages: 'الاشتراكات',
+    packages: 'الحجز والاشتراك',
     products: 'الكتب و المنتجات',
     topics: 'الموسوعة الطبية',
     contact: 'تواصل معنا',
@@ -680,9 +683,9 @@ const saTranslations: PortalTranslations = {
     manageAccountTitle: 'إدارة حسابي',
   },
   packagesTab: {
-    badge: 'خطط ورعاية إكلينيكية مخصصة',
-    title: 'اختر باقة العلاج الأنسب لأهدافك الصحية',
-    desc: 'جميع باقاتنا تشمل إشرافاً طبياً مباشراً وتفصيلاً دقيقاً لنمط حياتك والأطعمة المتوفرة بالماركت والتموينات.',
+    badge: 'إدارة المواعيد والاشتراكات',
+    title: 'الحجز والاشتراك',
+    desc: 'إدارة مواعيدك واستشاراتك الطبية، ومتابعة حالة اشتراكك الحالي وباقات الرعاية والفواتير المعتمدة.',
     activePlanPill: '✓ خطتك الحالية النشطة',
     activePlanDefaultName: 'عضوية المتابعة الأساسية',
     activePlanDefaultDesc: 'حسابك معتمد في قاعدة بيانات عيادات نيوتري شيفت.',
@@ -750,6 +753,8 @@ const saTranslations: PortalTranslations = {
     discountOff: 'خصم',
     subscriptionsTabTitle: 'الاشتراكات وخطط الرعاية',
     receiptsTabTitle: 'الفواتير والإيصالات المعتمدة',
+    subscriptionSectionTitle: 'الاشتراك والباقات والفواتير',
+    subscriptionSectionDesc: 'حالة اشتراكك الحالي في العيادة، استكشاف باقات الرعاية المتكاملة، ومراجعة الفواتير المعتمدة.',
     freeTierTitle: 'باقة المتابعة الأساسية والملف الطبي المجاني',
     freeTierDesc: 'ملفك الطبي مفعل على الباقة الأساسية المجانية. يمكنك تسجيل مقاساتك ومتابعة مؤشراتك الحيوية مع أطباء العيادة مجاناً، أو الترقية للحصول على أنظمة غذائية مخصصة ومتابعة يومية.',
     freeTierBadge: 'الباقة المجانية ✓',
@@ -862,9 +867,9 @@ const saTranslations: PortalTranslations = {
     heroBadgeOngoing: 'المتابعة الطبية مستمرة',
     welcomePrefix: 'حيّاك الله،',
     welcomeSubtitle: 'ملخص مؤشراتك الحيوية وخطتك العلاجية النشطة اليوم',
-    heroPlanNotice: 'تحديث خطتك العلاجية القادم خلال 3 أيام. نرجو تحديث قياساتك الأسبوعية لضبط بروتوكولك الغذائي مع وجبات المائدة والماركت.',
-    btnUpdateVitals: '⚖️ تحديث القياسات والفحوصات',
-    btnViewProfile: '📁 استعراض الملف الطبي',
+    heroPlanNotice: 'حيّاك الله في بوابتك العلاجية — من هنا تتابع قياساتك الأسبوعية، تستعرض ملفك وخطتك الغذائية بوجبات المائدة، وتدير مواعيدك واشتراكاتك بكل سهولة.',
+    btnManageBookings: '📅 إدارة الحجز والاشتراكات',
+    btnViewProfile: '📁 عرض ملفك الطبي',
     statLastWeight: 'الوزن الأخير',
     statKg: 'كجم',
     statBmi: 'مؤشر الكتلة (BMI)',
@@ -1043,7 +1048,7 @@ const saTranslations: PortalTranslations = {
     tabDirectory: 'جدول وقائمة المواعيد',
     tabCalendar: 'التقويم وسعة الأطباء',
     tabBooking: 'حجز موعد جديد',
-    quickAppointmentBtn: 'حجز موعد سريع',
+    quickAppointmentBtn: 'حجز سريع',
     noPatientsYet: 'لا يوجد مرضى مسجلين حتى الآن',
     appointmentDateLabel: 'تاريخ الموعد *',
     doctorScheduleToday: 'جدول دوام الطبيب اليوم',
@@ -1268,6 +1273,7 @@ const saTranslations: PortalTranslations = {
       catalogServices: 'الخدمات الإكلينيكية',
       catalogPackages: 'الباقات العلاجية',
       catalogPractitioners: 'تخصيصات الأطباء',
+      catalogDiscounts: 'الخصومات والعروض المؤقتة',
       clinicalDocuments: 'خزينة الخطط والمستندات',
       settingsFacility: 'إعدادات المنشأة والتشغيل',
       settingsGeneral: 'الملف التعريفي والمنشأة',
@@ -1342,7 +1348,7 @@ const egTranslations: PortalTranslations = {
   sidebar: {
     hub: 'لوحة التحكم',
     profile: 'الملف الطبي',
-    packages: 'الاشتراكات',
+    packages: 'الحجز والاشتراك',
     products: 'الكتب و المنتجات',
     topics: 'المواضيع الطبية',
     contact: 'تواصل معانا',
@@ -1359,9 +1365,9 @@ const egTranslations: PortalTranslations = {
     manageAccountTitle: 'تعديل بياناتي',
   },
   packagesTab: {
-    badge: 'خطط ورعاية إكلينيكية متخصصة بأكلات البيت',
-    title: 'اختر الباقة الأنسب لهدفك وصحتك',
-    desc: 'كل باقاتنا معاها إشراف طبي مباشر من دكاترتنا، وتفصيل دقيق ليومك بأكلات البيت اللي بتحبها وبدون حرمان.',
+    badge: 'إدارة المواعيد والاشتراكات',
+    title: 'الحجز والاشتراك',
+    desc: 'إدارة مواعيدك واستشاراتك الطبية، ومتابعة حالة اشتراكك الحالي وباقات الرعاية والفواتير المعتمدة.',
     activePlanPill: '✓ خطتك النشطة حالياً',
     activePlanDefaultName: 'عضوية المتابعة وتظبيط المقاسات',
     activePlanDefaultDesc: 'حسابك معتمد ومسجل في قاعدة بيانات عيادات نيوتري شيفت.',
@@ -1429,6 +1435,8 @@ const egTranslations: PortalTranslations = {
     discountOff: 'خصم',
     subscriptionsTabTitle: 'الاشتراكات وخطط الرعاية',
     receiptsTabTitle: 'الفواتير والإيصالات المعتمدة',
+    subscriptionSectionTitle: 'الاشتراك والباقات والفواتير',
+    subscriptionSectionDesc: 'حالة اشتراكك الحالي بالعيادة، استكشاف باقات الرعاية المتكاملة، ومراجعة الفواتير المعتمدة.',
     freeTierTitle: 'باقة المتابعة الأساسية والملف الطبي المجاني',
     freeTierDesc: 'ملفك الطبي مفعل على الباقة الأساسية المجانية. يمكنك تسجيل مقاساتك ومتابعة مؤشراتك الحيوية مع أطباء العيادة مجاناً، أو الترقية للحصول على أنظمة غذائية مخصصة ومتابعة يومية.',
     freeTierBadge: 'الباقة المجانية ✓',
@@ -1541,9 +1549,9 @@ const egTranslations: PortalTranslations = {
     heroBadgeOngoing: 'دكاترتك متابعينك خطوة بخطوة',
     welcomePrefix: 'منوّر يا،',
     welcomeSubtitle: 'ملخص مؤشراتك الحيوية وخطتك العلاجية النشطة اليوم',
-    heroPlanNotice: 'ميعاد مراجعة خطتك مع الدكتور بعد 3 أيام. سجّل ميزانك ومقاس بطنك ووسطك عشان نظبّطلك الأكل بأكلات البيت بدون حرمان.',
-    btnUpdateVitals: '⚖️ سجّل وزنك ومقاساتك',
-    btnViewProfile: '📁 افتح ملفك الطبي',
+    heroPlanNotice: 'أهلاً بيك في بوابتك العلاجية — من هنا تقدر تتابع مقاساتك، تطّلع على ملفك الطبي وخطتك بأكلات البيت بدون حرمان، وتدير مواعيدك واشتراكاتك بسهولة.',
+    btnManageBookings: '📅 إدارة الحجز والاشتراكات',
+    btnViewProfile: '📁 عرض ملفك الطبي',
     statLastWeight: 'آخر ميزان',
     statKg: 'كجم',
     statBmi: 'مؤشر الكتلة (BMI)',
@@ -1722,7 +1730,7 @@ const egTranslations: PortalTranslations = {
     tabDirectory: 'جدول ومواعيد النهاردة',
     tabCalendar: 'التقويم وسعة الأطباء',
     tabBooking: 'حجز ميعاد جديد',
-    quickAppointmentBtn: 'حجز موعد سريع',
+    quickAppointmentBtn: 'حجز سريع',
     noPatientsYet: 'مفيش مرضى مسجلين لحد دلوقتي',
     appointmentDateLabel: 'تاريخ الميعاد *',
     doctorScheduleToday: 'جدول مواعيد الدكتور النهاردة',
@@ -1947,6 +1955,7 @@ const egTranslations: PortalTranslations = {
       catalogServices: 'الخدمات الإكلينيكية',
       catalogPackages: 'الباقات العلاجية',
       catalogPractitioners: 'تخصيصات الأطباء',
+      catalogDiscounts: 'الخصومات والعروض المؤقتة',
       clinicalDocuments: 'خزينة الخطط والمستندات',
       settingsFacility: 'إعدادات المنشأة والتشغيل',
       settingsGeneral: 'الملف التعريفي والمنشأة',
@@ -2023,7 +2032,7 @@ const aeTranslations: PortalTranslations = {
     ...saTranslations.sidebar,
     hub: 'لوحة التحكم',
     profile: 'الملف الطبي',
-    packages: 'الاشتراكات',
+    packages: 'الحجز والاشتراك',
     products: 'الكتب و المنتجات',
     topics: 'المقالات الطبية',
     activeMember: 'عضوية نشطة (الإمارات)',
@@ -2072,7 +2081,7 @@ const aeTranslations: PortalTranslations = {
     ...saTranslations.hubTab,
     heroBadgeOngoing: 'المتابعة الطبية مستمرة',
     welcomeSubtitle: 'ملخص مؤشراتك الحيوية وخطتك العلاجية النشطة اليوم',
-    heroPlanNotice: 'تحديث خطتك العلاجية القادم خلال 3 أيام. نرجو تحديث قياساتك الأسبوعية لتنسيق وجباتك حسب خيارات الماركت.',
+    heroPlanNotice: 'حيّاك الله في بوابتك العلاجية — من هنا تتابع قياساتك الأسبوعية، تستعرض ملفك وخطتك الغذائية، وتدير مواعيدك واشتراكاتك بكل سهولة.',
     statusActive: 'عضوية نشطة (الإمارات)',
     appointmentDateVal: 'الخميس القادم • الساعة 9:00 مساءً',
     guidesBoxSubtitle: 'كتيبات وقوائم طعام علاجية مخصصة لحالتك',
@@ -2182,7 +2191,7 @@ const arTranslations: PortalTranslations = {
     heroBadgeOngoing: 'المتابعة الطبية الإكلينيكية مستمرة',
     welcomePrefix: 'أهلاً بك،',
     welcomeSubtitle: 'ملخص مؤشراتك الحيوية وخطتك العلاجية النشطة اليوم',
-    heroPlanNotice: 'تحديث خطتك العلاجية القادم خلال 3 أيام. نرجو تحديث قياساتك الأسبوعية لضمان دقة التعديلات الطبية وتنسيق الجرعات الغذائية.',
+    heroPlanNotice: 'أهلاً بك في بوابتك العلاجية — من هنا تتابع قياساتك الأسبوعية، تستعرض ملفك الطبي وخطتك الغذائية، وتدير مواعيدك واشتراكاتك أينما كنت.',
     statusActive: 'عضوية نشطة (دولياً)',
     appointmentDateVal: 'الخميس القادم • الساعة 8:00 مساءً (بتوقيت مكة والقاهرة)',
     guidesBoxSubtitle: 'كتيبات وقوائم طعام علاجية مخصصة لحالتك',
@@ -2216,7 +2225,7 @@ const enTranslations: PortalTranslations = {
   sidebar: {
     hub: 'Dashboard (Summary)',
     profile: 'My File & Measurements',
-    packages: 'Care Plans & Pricing',
+    packages: 'Booking & Subscription',
     products: 'Clinical Store',
     topics: 'Medical Topics',
     contact: 'Contact Clinic',
@@ -2233,9 +2242,9 @@ const enTranslations: PortalTranslations = {
     manageAccountTitle: 'Manage My Account',
   },
   packagesTab: {
-    badge: 'Personalized Clinical Care Plans',
-    title: 'Choose the Clinical Plan Best Suited for Your Health Goals',
-    desc: 'All packages include direct medical supervision and precise metabolic personalization, not generic diet sheets (Billed in USD).',
+    badge: 'Appointments & Care Subscriptions',
+    title: 'Booking & Subscription',
+    desc: 'Manage your clinical appointments, view your active subscription status, explore care packages, and access certified invoices.',
     activePlanPill: '✓ Your Current Active Plan',
     activePlanDefaultName: 'Essential Care Membership',
     activePlanDefaultDesc: 'Active verified account in NutriShift Clinic international database.',
@@ -2303,6 +2312,8 @@ const enTranslations: PortalTranslations = {
     discountOff: 'OFF',
     subscriptionsTabTitle: 'Subscriptions & Care Plans',
     receiptsTabTitle: 'Invoices & Certified Receipts',
+    subscriptionSectionTitle: 'Subscription, Packages & Invoices',
+    subscriptionSectionDesc: 'Your current clinic subscription status, comprehensive care packages, and certified tax invoices.',
     freeTierTitle: 'Basic Follow-up & Free Medical File',
     freeTierDesc: 'Your medical file is active on the free basic care tier. You can log measurements and track your vitals for free, or upgrade to a comprehensive plan for personalized nutrition protocols and daily medical oversight.',
     freeTierBadge: 'Free Tier ✓',
@@ -2415,8 +2426,8 @@ const enTranslations: PortalTranslations = {
     heroBadgeOngoing: 'Continuous Clinical Supervision',
     welcomePrefix: 'Welcome,',
     welcomeSubtitle: 'Summary of your clinical biometric markers and active therapy plan',
-    heroPlanNotice: 'Your next clinical plan review is in 3 days. Please log your weekly biometrics to fine-tune your nutritional adjustments.',
-    btnUpdateVitals: '⚖️ Update Measurements & Labs',
+    heroPlanNotice: 'Welcome to your clinical portal — track your measurements, review your medical file and nutrition plan, and manage your bookings and subscriptions in one place.',
+    btnManageBookings: '📅 Manage Bookings & Subscriptions',
     btnViewProfile: '📁 View Medical File',
     statLastWeight: 'Last Weight',
     statKg: 'kg',
@@ -2821,6 +2832,7 @@ const enTranslations: PortalTranslations = {
       catalogServices: 'Clinical Services',
       catalogPackages: 'Treatment Packages',
       catalogPractitioners: 'Practitioner Settings',
+      catalogDiscounts: 'Temporary Discounts',
       clinicalDocuments: 'Documents & Plans Vault',
       settingsFacility: 'Facility & Operations',
       settingsGeneral: 'Clinic Profile & Info',

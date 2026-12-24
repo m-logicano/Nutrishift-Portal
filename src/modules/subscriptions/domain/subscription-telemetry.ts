@@ -12,6 +12,7 @@ export interface CalculateTelemetryParams {
   tier: PlanTier;
   startDate?: string | null;
   expiresAt?: string | null;
+  erpnextStatus?: string | null;
   dailyAiTokensUsed?: number;
   monthlyConsultationsUsed?: number;
   isPendingReview?: boolean;
@@ -29,6 +30,7 @@ export function calculateSubscriptionTelemetry(
     tier = 'free',
     startDate = null,
     expiresAt = null,
+    erpnextStatus = null,
     dailyAiTokensUsed = 0,
     monthlyConsultationsUsed = 0,
     isPendingReview = false,
@@ -37,9 +39,19 @@ export function calculateSubscriptionTelemetry(
 
   const effectiveTier: PlanTier = tier || 'free';
 
-  // Free accounts or accounts without an expiry date
+  // Free accounts or paid accounts without an explicit expiry date
   if (effectiveTier === 'free' || !expiresAt) {
-    const status: SubscriptionStatus = isPendingReview ? 'pending_review' : 'free';
+    const isActivePaidWithoutExpiry =
+      effectiveTier !== 'free' &&
+      Boolean(
+        erpnextStatus &&
+          SUBSCRIPTION_CONFIG.erpnext.activeStatuses.includes(erpnextStatus)
+      );
+    const status: SubscriptionStatus = isPendingReview
+      ? 'pending_review'
+      : isActivePaidWithoutExpiry
+        ? 'active'
+        : 'free';
     return {
       tier: effectiveTier,
       tierNameAr: SUBSCRIPTIONS_COPY_AR.tiers[effectiveTier]?.name || effectiveTier,

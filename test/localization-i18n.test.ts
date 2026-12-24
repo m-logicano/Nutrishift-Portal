@@ -116,7 +116,7 @@ describe('Localization & i18n Suite', () => {
     expect(eg.hubTab.cardSuggestedGuides).toBe('أدلة ووصفات مقترحة ليك');
     expect(eg.productsTab.upcomingTitle).toBe('كتب وأدوات رقمية هتنزل قريب');
     expect(eg.contactTab.title).toBe('تواصل معانا');
-    expect(eg.packagesTab.badge).toBe('خطط ورعاية إكلينيكية متخصصة بأكلات البيت');
+    expect(eg.packagesTab.badge).toBe('إدارة المواعيد والاشتراكات');
 
     expect(sa.hubTab.cardEncyclopediaTitle).toBe('الموسوعة الطبية الإكلينيكية');
     expect(sa.hubTab.cardSuggestedGuides).toBe('أدلة وقوائم مختارة لك');
@@ -190,10 +190,15 @@ describe('Localization & i18n Suite', () => {
     expect(eg.hubTab.welcomePrefix).not.toBe(sa.hubTab.welcomePrefix);
     expect(eg.hubTab.welcomePrefix).not.toBe(en.hubTab.welcomePrefix);
 
-    // Hero notices differ by tone & dialect
+    // Hero notices differ by tone & dialect and do not contain hardcoded 3-day review claims
     expect(eg.hubTab.heroPlanNotice).toContain('أكلات البيت');
     expect(sa.hubTab.heroPlanNotice).toContain('وجبات المائدة');
-    expect(en.hubTab.heroPlanNotice).toContain('Your next clinical plan review');
+    expect(en.hubTab.heroPlanNotice).toContain('Welcome to your clinical portal');
+    expect(eg.hubTab.heroPlanNotice).not.toContain('3 أيام');
+    expect(sa.hubTab.heroPlanNotice).not.toContain('3 أيام');
+    expect(en.hubTab.heroPlanNotice).not.toContain('3 days');
+    expect(eg.hubTab.btnManageBookings).toBe('📅 إدارة الحجز والاشتراكات');
+    expect(en.hubTab.btnManageBookings).toBe('📅 Manage Bookings & Subscriptions');
 
     // Last weight labels differ
     expect(eg.hubTab.statLastWeight).toBe('آخر ميزان');

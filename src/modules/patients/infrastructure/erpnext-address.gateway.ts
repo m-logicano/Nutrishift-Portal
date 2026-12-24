@@ -96,6 +96,8 @@ export class ERPNextAddressGateway {
    * Creates or syncs an Address record linked to Patient and/or Customer in ERPNext
    */
   async syncAddressForEntity(data: SyncAddressData): Promise<void> {
+    const resolvedCountry = data.country?.trim() || 'Egypt';
+    const resolvedCity = data.city?.trim() || data.state?.trim() || resolvedCountry;
     try {
       await erpnext.post(
         '/api/resource/Address',
@@ -103,10 +105,10 @@ export class ERPNextAddressGateway {
         {
           address_title: data.title,
           address_type: 'Personal',
-          address_line1: data.line1 || 'Home Address',
-          city: data.city || undefined,
+          address_line1: data.line1 || data.city || data.state || 'Home Address',
+          city: resolvedCity,
           state: data.state || undefined,
-          country: data.country || 'Egypt',
+          country: resolvedCountry,
           phone: data.phone || undefined,
           is_primary_address: data.is_primary_address ?? 1,
           links: data.links,
@@ -121,13 +123,15 @@ export class ERPNextAddressGateway {
    * Idempotently updates an existing primary Address (or creates one if absent) — fails loud on ERPNext errors.
    */
   async upsertPrimaryAddress(data: UpsertPrimaryAddressData): Promise<string> {
+    const resolvedCountry = data.country?.trim() || 'Egypt';
+    const resolvedCity = data.city?.trim() || data.state?.trim() || resolvedCountry;
     const payload = {
       address_title: data.title,
       address_type: 'Personal',
       address_line1: data.line1.trim() || data.city?.trim() || data.state?.trim() || 'Home Address',
-      city: data.city?.trim() || '',
+      city: resolvedCity,
       state: data.state?.trim() || '',
-      country: data.country?.trim() || 'Egypt',
+      country: resolvedCountry,
       phone: data.phone?.trim() || '',
       is_primary_address: data.is_primary_address ?? 1,
       links: data.links,

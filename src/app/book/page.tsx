@@ -1,8 +1,9 @@
 import { Metadata } from 'next';
 import { auth } from '@/auth';
 import { getClinicDefaults } from '@/modules/admin/clinic-settings';
-import { getPatientProfile } from '@/lib/erpnext/services';
+import { getPatientProfile, resolvePatientByIdentifier } from '@/lib/erpnext/services';
 import { getPortalProfileSnapshot } from '@/modules/patients/application/portal-profile.service';
+import { isStaffRoleId } from '@/config/permissions';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
 import { PortalBookingView } from '@/views/portal/PortalBookingView';
@@ -28,9 +29,25 @@ export default async function PublicBookingPage({ searchParams }: BookPageProps)
   ]);
 
   const rawUser = session?.user as Record<string, unknown> | undefined;
-  const patientId = (rawUser?.patient_id as string) || (rawUser?.patientId as string) || '';
-  const customerId = (rawUser?.customer_id as string) || (rawUser?.customerId as string) || undefined;
-  const isCustomer = Boolean(session?.user && (!patientId || rawUser?.kind === 'customer'));
+  let patientId = (rawUser?.patient_id as string) || (rawUser?.patientId as string) || '';
+  let customerId = (rawUser?.customer_id as string) || (rawUser?.customerId as string) || undefined;
+  const isStaff = rawUser?.kind === 'staff' || isStaffRoleId(rawUser?.role as string);
+
+  if (session?.user?.email && !patientId && !isStaff) {
+    try {
+      const resolved = await resolvePatientByIdentifier(session.user.email, { skipCache: true });
+      if (resolved.patient?.name) {
+        patientId = resolved.patient.name;
+      }
+      if (!customerId && (resolved.patient?.customer || resolved.customer?.name)) {
+        customerId = resolved.patient?.customer || resolved.customer?.name || undefined;
+      }
+    } catch (err) {
+      console.error('[PublicBookingPage] Fallback patient identity resolution failed:', err);
+    }
+  }
+
+  const isCustomer = Boolean(session?.user && !patientId && !isStaff);
 
   let patientProfile = null;
   if (session?.user?.email) {

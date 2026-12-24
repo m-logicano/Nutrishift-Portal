@@ -48,6 +48,10 @@ vi.mock('@/modules/patients/application/apply-as-patient.action', () => ({
   applyAsPatientAction: vi.fn(),
 }));
 
+vi.mock('@/lib/auth/refresh-session', () => ({
+  refreshPortalSession: vi.fn().mockResolvedValue(true),
+}));
+
 describe('ApplyAsPatientDialog Component', () => {
   beforeEach(() => {
     vi.clearAllMocks();

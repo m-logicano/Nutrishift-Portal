@@ -101,7 +101,11 @@ function pickPrimaryPatient(patients: PatientDoc[], emailLower?: string): Patien
     const emailMatch = patients.find((p) => (p.email || '').trim().toLowerCase() === emailLower);
     if (emailMatch) return emailMatch;
   }
-  return patients.find((p) => p.custom_family_role === PRIMARY_FAMILY_ROLE) ?? patients[0];
+  const activePatients = patients.filter(
+    (p) => (p.status || 'Active').trim().toLowerCase() !== 'disabled'
+  );
+  const pool = activePatients.length > 0 ? activePatients : patients;
+  return pool.find((p) => p.custom_family_role === PRIMARY_FAMILY_ROLE) ?? pool[0];
 }
 
 async function fetchLinkedCustomerById(
@@ -227,6 +231,15 @@ export async function resolvePatientByIdentifier(
         buildLookupCacheOpt(`patient-cust-${customer.name}`, options.skipCache)
       );
       patient = pickPrimaryPatient(patRes || [], emailLower);
+
+      if (!patient && emailLower) {
+        const patByEmail = await erpnext.get<PatientDoc[]>(
+          buildErpNextQueryUrl('Patient', [['email', '=', emailLower]], PATIENT_LOOKUP_FIELDS, true),
+          PATIENT_LIST_SCHEMA,
+          buildLookupCacheOpt(`patient-email-${emailLower}`, options.skipCache)
+        );
+        patient = pickPrimaryPatient(patByEmail || [], emailLower);
+      }
     }
 
     return { customer, patient };
@@ -908,7 +921,9 @@ export async function syncMemberWithERPNext(data: {
       );
       const patientGateway = new ERPNextPatientGateway();
       patient = await patientGateway.createPatient({
-        first_name: cleanName.split(/\s+/)[0] || cleanName,
+        first_name: cleanName,
+        middle_name: '',
+        last_name: '',
         patient_name: cleanName,
         customer: customer.name,
         sex: resolvedSex,
@@ -934,9 +949,13 @@ export async function syncMemberWithERPNext(data: {
     }
   }
 
-  // 4. Resolve User Role
-  // 4. Sync Address in ERPNext if provided
-  if (patient && (data.address || data.city || data.governorate)) {
+  // 4. Sync Address in ERPNext if provided (Address.city is mandatory in ERPNext)
+  const trimmedAddress = data.address?.trim() || '';
+  const trimmedCity = data.city?.trim() || '';
+  const trimmedGovernorate = data.governorate?.trim() || '';
+  if (patient && (trimmedAddress || trimmedCity || trimmedGovernorate)) {
+    const resolvedCity = trimmedCity || trimmedGovernorate || normalizedCountryName;
+    const resolvedLine1 = trimmedAddress || trimmedCity || trimmedGovernorate || 'Home Address';
     try {
       await erpnext.post(
         '/api/resource/Address',
@@ -944,9 +963,9 @@ export async function syncMemberWithERPNext(data: {
         {
           address_title: `${cleanName} - Home`,
           address_type: 'Personal',
-          address_line1: data.address || data.city || data.governorate || 'Home Address',
-          city: data.city || undefined,
-          state: data.governorate || undefined,
+          address_line1: resolvedLine1,
+          city: resolvedCity,
+          state: trimmedGovernorate || undefined,
           country: normalizedCountryName,
           phone: cleanPhone || undefined,
           is_primary_address: 1,

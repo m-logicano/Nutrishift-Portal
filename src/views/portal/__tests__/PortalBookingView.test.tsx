@@ -197,4 +197,25 @@ describe('PortalBookingView', () => {
     expect(html).toContain('href="https://wa.me/201098765432');
     expect(html).toContain('السبت - الخميس: 10:00 - 22:00');
   });
+
+  it('opens booking flow instead of customer activation gate when sessionUser has snake_case patient_id despite stale isCustomer flag', () => {
+    const html = renderToStaticMarkup(
+      <PortalBookingView
+        defaults={mockDefaults}
+        sessionUser={{
+          name: 'سارة أحمد',
+          email: 'sara@example.com',
+          role: 'customer',
+          kind: 'customer',
+          patient_id: 'PAT-2026-00077',
+        }}
+        isCustomer={true}
+        customerId="CUST-12345"
+        locale="ar"
+      />
+    );
+
+    expect(html).not.toContain('customer-activate-patient-btn');
+    expect(html).toContain('حجز استشارة طبية متخصصة');
+  });
 });

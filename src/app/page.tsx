@@ -9,6 +9,7 @@ import {
   getStoreProducts,
   getCustomerPurchasedItems,
   getPortalCarePackages,
+  resolvePatientByIdentifier,
 } from '@/lib/erpnext/services';
 import type {
   AppointmentDoc,
@@ -34,15 +35,47 @@ import { getClinicDefaults, type ClinicDefaults } from '@/modules/admin/clinic-s
 import { getPortalProfileSnapshot } from '@/modules/patients/application/portal-profile.service';
 import type { PortalProfileSnapshot } from '@/modules/patients/domain/portal-profile.types';
 import { isStaffRoleId } from '@/config/permissions';
+import { isPortalAccountRevoked } from '@/modules/auth/infrastructure/portal-revocation.repo';
+import { erpnextSubscriptionGateway } from '@/modules/subscriptions/infrastructure/erpnext-subscription.gateway';
+import { getPatientPendingRequestId } from '@/modules/subscriptions/infrastructure/redis-subscription.repo';
+import { calculateSubscriptionTelemetry } from '@/modules/subscriptions/domain/subscription-telemetry';
+import type { PlanTier, SubscriptionTelemetry } from '@/modules/subscriptions/domain/subscription.types';
 
 export default async function HomePage() {
   const session = await auth();
   const rawUser = session?.user as Record<string, unknown> | undefined;
-  const patientId = (rawUser?.patient_id as string) || (rawUser?.patientId as string) || '';
+  let patientId = (rawUser?.patient_id as string) || (rawUser?.patientId as string) || '';
+  let customerId = (rawUser?.customer_id as string) || (rawUser?.customerId as string) || undefined;
   const isStaff = rawUser?.kind === 'staff' || isStaffRoleId(rawUser?.role as string);
 
   if (isStaff) {
     redirect('/admin/dashboard');
+  }
+
+  if (session?.user) {
+    const userId = (rawUser?.id as string) || '';
+    const emailLower = (session.user.email || '').trim().toLowerCase();
+    const isRevoked = await isPortalAccountRevoked(
+      [userId, emailLower, customerId || ''],
+      { patientId: patientId || undefined, customerId }
+    );
+    if (isRevoked) {
+      redirect('/login?reason=account_disabled');
+    }
+  }
+
+  if (session?.user?.email && !patientId) {
+    try {
+      const resolved = await resolvePatientByIdentifier(session.user.email, { skipCache: true });
+      if (resolved.patient?.name) {
+        patientId = resolved.patient.name;
+      }
+      if (!customerId && (resolved.patient?.customer || resolved.customer?.name)) {
+        customerId = resolved.patient?.customer || resolved.customer?.name || undefined;
+      }
+    } catch (err) {
+      console.error('[HomePage] Fallback patient identity resolution failed:', err);
+    }
   }
 
   let allStoreProducts: PublicStoreProduct[] = [];
@@ -76,6 +109,8 @@ export default async function HomePage() {
   const encountersData: Encounter[] = [];
   let purchasedProductsData: PurchasedDigitalProduct[] = [];
   let pendingAssessmentData: PendingPortalAssessment | null = null;
+  let resolvedPatientCustomerId: string | null = null;
+  let patientTierProjection: string | null = null;
 
   if (patientId) {
     try {
@@ -143,6 +178,8 @@ export default async function HomePage() {
       }
 
       if (patientProfile) {
+        resolvedPatientCustomerId = patientProfile.customer || null;
+        patientTierProjection = patientProfile.custom_subscription_tier || null;
         profileData = {
           patientId: patientProfile.name || patientId,
           patientName: patientProfile.patient_name || session?.user?.name || 'المشترك',
@@ -191,8 +228,7 @@ export default async function HomePage() {
     }
   }
 
-  const isCustomer = Boolean(session?.user && (!patientId || rawUser?.kind === 'customer'));
-  const customerId = (rawUser?.customer_id as string) || (rawUser?.customerId as string) || undefined;
+  const isCustomer = Boolean(session?.user && !patientId);
 
   if (!patientId && customerId) {
     try {
@@ -232,6 +268,39 @@ export default async function HomePage() {
     }
   }
 
+  const effectiveCustomerId =
+    resolvedPatientCustomerId || customerId || portalProfileData?.customerId || null;
+  let subscriptionTelemetryData: SubscriptionTelemetry | null = null;
+  if (effectiveCustomerId || patientId) {
+    try {
+      const [customerSub, pendingRequestId] = await Promise.all([
+        effectiveCustomerId
+          ? erpnextSubscriptionGateway.getActiveSubscriptionForCustomer(effectiveCustomerId)
+          : Promise.resolve(null),
+        patientId ? getPatientPendingRequestId(patientId) : Promise.resolve(null),
+      ]);
+
+      const resolvedTier = (
+        customerSub && customerSub.tier !== 'free'
+          ? customerSub.tier
+          : patientTierProjection || 'free'
+      ) as PlanTier;
+
+      subscriptionTelemetryData = calculateSubscriptionTelemetry({
+        tier: resolvedTier,
+        startDate: customerSub?.startDate ?? null,
+        expiresAt: customerSub?.expiresAt ?? null,
+        erpnextStatus: customerSub?.erpnextStatus ?? null,
+        isPendingReview: Boolean(pendingRequestId),
+      });
+    } catch (err) {
+      console.warn(
+        `[HomePage] Subscription telemetry fetch warning (customerId=${effectiveCustomerId ?? 'none'}, patientId=${patientId || 'none'}):`,
+        err
+      );
+    }
+  }
+
   return (
     <UnifiedPortalApp
       sessionUser={session?.user || null}
@@ -239,6 +308,7 @@ export default async function HomePage() {
       customerId={customerId}
       profile={profileData}
       portalProfile={portalProfileData}
+      subscriptionTelemetry={subscriptionTelemetryData}
       vitalSigns={vitalSignsData}
       patientFiles={filesData}
       invoices={invoicesData}
@@ -250,6 +320,7 @@ export default async function HomePage() {
       pendingAssessment={pendingAssessmentData}
       clinicWhatsapp={clinicDefaults?.clinicProfile?.whatsapp}
       clinicEmail={clinicDefaults?.clinicProfile?.supportEmail || clinicDefaults?.clinicProfile?.email}
+      practitioners={clinicDefaults?.activePractitioners.filter((p) => p.active) ?? []}
     />
   );
 }

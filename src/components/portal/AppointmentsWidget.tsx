@@ -2,7 +2,7 @@
 
 import { AssessmentLinkActions } from '@/components/assessments/AssessmentLinkActions';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import type { Appointment, Encounter, Slot } from '@/modules/appointments/types';
 import {
   cancelAppointmentAction,
@@ -27,11 +27,25 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { formatTime12h } from '@/lib/formatters/time';
 import { DateInput } from '@/components/ui/date-input';
 import { SequentialTurnCard } from '@/components/appointments/SequentialTurnCard';
+import { APPOINTMENTS_COPY } from '@/copy/appointments';
+import { PortalPathwayCard } from '@/components/portal/PortalPathwayCard';
+import {
+  detectPortalAppointmentPathway,
+  type PathwayPendingAssessmentInput,
+  type PathwayVitalInput,
+} from '@/modules/appointments/domain/portal-appointment-pathway';
 
 interface AppointmentsWidgetProps {
   appointments: Appointment[];
   encounters: Encounter[];
+  vitalSigns?: PathwayVitalInput[];
+  pendingAssessment?: PathwayPendingAssessmentInput | null;
+  showPathway?: boolean;
+  locale?: 'ar' | 'en';
+  onOpenMeasurementModal?: () => void;
   onBookNew?: () => void;
+  onAppointmentCancelled?: (appointmentId: string) => void;
+  onAppointmentRescheduled?: (oldAppointmentId: string, newAppointment: Appointment) => void;
 }
 
 function getTomorrowIsoDate(): string {
@@ -39,14 +53,51 @@ function getTomorrowIsoDate(): string {
 }
 
 export function AppointmentsWidget({
-  appointments: initialAppointments,
+  appointments: incomingAppointments,
   encounters,
+  vitalSigns = [],
+  pendingAssessment = null,
+  showPathway = false,
+  locale = 'ar',
+  onOpenMeasurementModal,
   onBookNew,
+  onAppointmentCancelled,
+  onAppointmentRescheduled,
 }: AppointmentsWidgetProps) {
-  const [appointments, setAppointments] = useState<Appointment[]>(initialAppointments);
+  const isAr = locale !== 'en';
+  const copy = APPOINTMENTS_COPY[isAr ? 'ar' : 'en'].portalWidget;
+
+  const [statusOverrides, setStatusOverrides] = useState<Record<string, Appointment['status']>>({});
+  const [localRescheduled, setLocalRescheduled] = useState<Appointment[]>([]);
+  const [confirmCancelApt, setConfirmCancelApt] = useState<Appointment | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+
+  // Merge incoming appointments with local cancel/reschedule overrides so newly booked items appear immediately
+  const appointments = useMemo(() => {
+    const seen = new Set<string>();
+    const merged: Appointment[] = [];
+    for (const apt of [...localRescheduled, ...incomingAppointments]) {
+      if (seen.has(apt.id)) continue;
+      seen.add(apt.id);
+      const override = statusOverrides[apt.id];
+      merged.push(override ? { ...apt, status: override } : apt);
+    }
+    return merged;
+  }, [incomingAppointments, localRescheduled, statusOverrides]);
+
+  const pathwayState = useMemo(
+    () =>
+      showPathway
+        ? detectPortalAppointmentPathway({
+            appointments,
+            vitalSigns,
+            pendingAssessment,
+          })
+        : null,
+    [showPathway, appointments, vitalSigns, pendingAssessment]
+  );
 
   // Reschedule Dialog State
   const [reschedulingApt, setReschedulingApt] = useState<Appointment | null>(null);
@@ -61,16 +112,17 @@ export function AppointmentsWidget({
 
   // Active / Upcoming appointments
   const upcoming = appointments.filter(
-    (a) => a.status === 'Scheduled' || a.status === 'Checked In'
+    (a) => a.status === 'Scheduled' || a.status === 'Checked In' || a.status === 'Open'
   );
 
   // Past, Cancelled, No-Show, or Rescheduled appointments
   const pastOrCancelled = appointments.filter(
-    (a) => a.status !== 'Scheduled' && a.status !== 'Checked In'
+    (a) => a.status !== 'Scheduled' && a.status !== 'Checked In' && a.status !== 'Open'
   );
 
-  const handleCancel = async (id: string) => {
-    if (!confirm('هل أنت متأكد من رغبتك في إلغاء هذا الموعد؟')) return;
+  const handleConfirmCancel = async () => {
+    if (!confirmCancelApt) return;
+    const id = confirmCancelApt.id;
 
     setCancellingId(id);
     setActionError(null);
@@ -78,14 +130,14 @@ export function AppointmentsWidget({
 
     const res = await cancelAppointmentAction(id);
     setCancellingId(null);
+    setConfirmCancelApt(null);
 
     if (res.success) {
-      setAppointments((prev) =>
-        prev.map((a) => (a.id === id ? { ...a, status: 'Cancelled' as const } : a))
-      );
-      setActionSuccess('تم إلغاء الموعد بنجاح.');
+      setStatusOverrides((prev) => ({ ...prev, [id]: 'Cancelled' }));
+      setActionSuccess(copy.cancelSuccess);
+      onAppointmentCancelled?.(id);
     } else {
-      setActionError(res.error || 'تعذر إلغاء الموعد');
+      setActionError(res.error || copy.cancelFailed);
     }
   };
 
@@ -96,7 +148,6 @@ export function AppointmentsWidget({
     setLeasedSlotTime(null);
     setDialogError(null);
     setSlotsLoading(true);
-    // Default to tomorrow or current date + 1 day
     setRescheduleDate(getTomorrowIsoDate());
   };
 
@@ -129,7 +180,8 @@ export function AppointmentsWidget({
     getAvailableSlotsAction(
       reschedulingApt.practitionerId,
       rescheduleDate,
-      reschedulingApt.durationMinutes || 30
+      reschedulingApt.durationMinutes || 30,
+      isAr ? 'ar' : 'en'
     )
       .then((res) => {
         if (cancelled) return;
@@ -146,7 +198,7 @@ export function AppointmentsWidget({
     return () => {
       cancelled = true;
     };
-  }, [reschedulingApt, rescheduleDate]);
+  }, [reschedulingApt, rescheduleDate, isAr]);
 
   const handleSelectSlot = async (slot: Slot) => {
     if (!slot.isAvailable || !reschedulingApt) return;
@@ -173,7 +225,7 @@ export function AppointmentsWidget({
       setLeasedSlotTime(timeStr);
       setDialogError(null);
     } else {
-      setDialogError('هذا الموعد تم حجزه أو حجزه مؤقتاً بواسطة مراجع آخر.');
+      setDialogError(copy.slotAlreadyHeld);
     }
   };
 
@@ -196,86 +248,100 @@ export function AppointmentsWidget({
     setSubmittingReschedule(false);
 
     if (res.success) {
-      // Add newly scheduled appointment to upcoming, mark previous as Rescheduled
-      setAppointments((prev) => [
-        {
-          ...reschedulingApt,
-          id: res.newAppointmentId,
-          appointmentDate: res.newDate,
-          appointmentTime: res.newSlotStartTime,
-          queueToken: res.bookingSequenceNumber,
-          status: 'Scheduled' as const,
-        },
-        ...prev.map((a) =>
-          a.id === reschedulingApt.id
-            ? { ...a, status: 'Rescheduled' as const }
-            : a
-        ),
+      const nextAppointment: Appointment = {
+        ...reschedulingApt,
+        id: res.newAppointmentId,
+        appointmentDate: res.newDate,
+        appointmentTime: res.newSlotStartTime,
+        queueToken: res.bookingSequenceNumber,
+        status: 'Scheduled' as const,
+      };
+      setLocalRescheduled((prev) => [
+        nextAppointment,
+        ...prev.filter((a) => a.id !== res.newAppointmentId),
       ]);
+      setStatusOverrides((prev) => ({ ...prev, [reschedulingApt.id]: 'Rescheduled' }));
       setActionSuccess(
-        `تمت إعادة جدولة الموعد بنجاح إلى تاريخ ${res.newDate} في تمام ${formatTime12h(res.newSlotStartTime, { locale: 'ar' })}`
+        copy.rescheduleSuccess(
+          res.newDate,
+          formatTime12h(res.newSlotStartTime, { locale: isAr ? 'ar' : 'en' })
+        )
       );
+      onAppointmentRescheduled?.(reschedulingApt.id, nextAppointment);
       setReschedulingApt(null);
     } else {
-      setDialogError(res.error || 'فشل إعادة جدولة الموعد');
+      setDialogError(res.error || copy.rescheduleFailed);
     }
   };
 
   return (
-    <div className="space-y-6 text-right" dir="rtl">
+    <div className={`space-y-6 ${isAr ? 'text-right' : 'text-left'}`} dir={isAr ? 'rtl' : 'ltr'}>
       {/* Action feedback banners */}
       {actionError && (
-        <div className="p-3 bg-red-500/10 border border-red-500/20 text-red-400 rounded-xl text-sm flex items-center gap-2">
+        <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-sm flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{actionError}</span>
         </div>
       )}
 
       {actionSuccess && (
-        <div className="p-3 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-xl text-sm flex items-center gap-2">
+        <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-sm flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{actionSuccess}</span>
         </div>
       )}
 
+      {pathwayState && (
+        <PortalPathwayCard
+          pathway={pathwayState}
+          locale={isAr ? 'ar' : 'en'}
+          onOpenMeasurementModal={onOpenMeasurementModal}
+          onBookNew={onBookNew}
+          onReschedule={handleOpenReschedule}
+        />
+      )}
+
       {/* Header with CTA */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E6EAE7]">
         <div>
-          <h3 className="text-lg font-bold text-slate-100 flex items-center gap-2">
-            <Calendar className="w-5 h-5 text-[#C59B48]" />
-            المواعيد والاستشارات الطبية
+          <h3 className="text-lg font-extrabold text-[#1C3B2B] flex items-center gap-2 m-0">
+            <Calendar className="w-5 h-5 text-[#C59B48] shrink-0" />
+            {copy.title}
           </h3>
-          <p className="text-xs text-slate-400 mt-1">
-            إدارة جلسات المتابعة التغذوية والاستشارات الإكلينيكية المباشرة
+          <p className="text-sm text-[#56685E] mt-1 m-0">
+            {copy.subtitle}
           </p>
         </div>
 
         {onBookNew && (
           <button
+            type="button"
+            data-testid="appointments-book-new-btn"
             onClick={onBookNew}
-            className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#14532d] to-[#166534] hover:from-[#166534] hover:to-[#15803d] text-emerald-100 text-xs font-semibold rounded-xl border border-emerald-500/30 shadow-lg shadow-emerald-950/40 transition-all hover:scale-[1.02]"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#1C3B2B] hover:bg-[#12251B] text-white text-sm font-bold rounded-xl shadow-sm transition-all cursor-pointer"
           >
-            <Plus className="w-4 h-4" />
-            حجز موعد جديد
+            <Plus className="w-4 h-4 shrink-0" />
+            {copy.bookNewBtn}
           </button>
         )}
       </div>
 
       {/* Upcoming Section */}
       <div className="space-y-3">
-        <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-          المواعيد القادمة
+        <h4 className="text-sm font-bold text-[#1C3B2B] m-0">
+          {copy.upcomingTitle}
         </h4>
 
         {upcoming.length === 0 ? (
-          <div className="p-6 rounded-2xl bg-slate-900/40 border border-slate-800/80 text-center">
-            <p className="text-sm text-slate-400">لا توجد مواعيد قادمة مجدولة حالياً.</p>
+          <div className="p-6 rounded-2xl bg-[#F9F8F6] border border-dashed border-[#D3DBD5] text-center">
+            <p className="text-sm font-medium text-[#56685E] m-0">{copy.emptyUpcoming}</p>
             {onBookNew && (
               <button
+                type="button"
                 onClick={onBookNew}
-                className="mt-3 text-xs text-[#C59B48] hover:underline font-medium inline-block"
+                className="mt-3 text-sm text-[#9A7B38] hover:text-[#1C3B2B] hover:underline font-bold inline-block cursor-pointer"
               >
-                احجز استشارتك القادمة الآن ←
+                {copy.bookNowLink}
               </button>
             )}
           </div>
@@ -284,36 +350,36 @@ export function AppointmentsWidget({
             {upcoming.map((apt) => (
               <div
                 key={apt.id}
-                className="p-5 rounded-2xl bg-gradient-to-b from-slate-800/60 to-slate-900/80 border border-slate-700/60 shadow-lg flex flex-col justify-between"
+                className="p-5 rounded-2xl bg-white border border-[#E6EAE7] shadow-sm hover:border-[#C59B48]/50 transition-colors flex flex-col justify-between"
               >
                 <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <span className={`px-2.5 py-1 text-[11px] font-bold rounded-full ${apt.status === 'Checked In' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'}`}>
-                      {apt.status === 'Checked In' ? 'تم تسجيل الحضور' : 'في الانتظار'}
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <span className={`px-2.5 py-1 text-[11px] font-bold rounded-full border ${apt.status === 'Checked In' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>
+                      {apt.status === 'Checked In' ? copy.statusCheckedIn : copy.statusWaiting}
                     </span>
                     {apt.queueToken && (
-                      <span className="px-2 py-0.5 text-[10px] font-mono rounded bg-[#C59B48]/10 text-[#C59B48] border border-[#C59B48]/20">
-                        رقم الانتظار: #{apt.queueToken}
+                      <span className="px-2 py-0.5 text-[11px] font-mono font-bold rounded-md bg-[#C59B48]/10 text-[#9A7B38] border border-[#C59B48]/30">
+                        {copy.queueTokenPrefix} #{apt.queueToken}
                       </span>
                     )}
                   </div>
 
-                  <h5 className="font-bold text-slate-100 text-base mb-1">
-                    {apt.serviceName || 'جلسة استشارة تغذية'}
+                  <h5 className="font-bold text-[#1C3B2B] text-base mb-1">
+                    {apt.serviceName || copy.defaultService}
                   </h5>
-                  <p className="text-xs text-slate-400 mb-3">
-                    الاستشاري: {apt.practitionerName || 'فريق التغذية العلاجية'}
+                  <p className="text-xs text-[#56685E] mb-3">
+                    {copy.practitionerPrefix} {apt.practitionerName || copy.defaultPractitioner}
                   </p>
 
-                  <div className="space-y-1.5 text-xs text-slate-300">
+                  <div className="space-y-1.5 text-xs text-slate-700 font-medium">
                     <div className="flex items-center gap-2">
-                      <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                      <Calendar className="w-3.5 h-3.5 text-[#56685E]" />
                       <span>{apt.appointmentDate}</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Clock className="w-3.5 h-3.5 text-slate-400" />
+                      <Clock className="w-3.5 h-3.5 text-[#56685E]" />
                       <span>
-                        {formatTime12h(apt.appointmentTime, { locale: 'ar' })} ({apt.durationMinutes} دقيقة)
+                        {formatTime12h(apt.appointmentTime, { locale: isAr ? 'ar' : 'en' })} ({apt.durationMinutes} {copy.minutesUnit})
                       </span>
                     </div>
                   </div>
@@ -323,8 +389,9 @@ export function AppointmentsWidget({
                   <div className="mt-3">
                     <AssessmentLinkActions
                       variant="patient-cta"
-                      theme="dark"
+                      theme="light"
                       allowWhatsAppDispatch={false}
+                      locale={isAr ? 'ar' : 'en'}
                       appointmentId={apt.id}
                       patientId={apt.patientId}
                       patientName={apt.patientName}
@@ -334,39 +401,41 @@ export function AppointmentsWidget({
                   </div>
                 )}
 
-                <div className="mt-4 pt-3 border-t border-slate-700/50 flex flex-wrap items-center justify-between gap-2">
+                <div className="mt-4 pt-3 border-t border-[#E6EAE7] flex flex-wrap items-center justify-between gap-2">
                   {apt.googleMeetLink ? (
                     <a
                       href={apt.googleMeetLink}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 rounded-lg text-xs font-medium border border-blue-500/30 transition-colors"
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-[#1C3B2B]/5 text-[#1C3B2B] hover:bg-[#1C3B2B]/10 rounded-lg text-xs font-bold border border-[#1C3B2B]/20 transition-colors"
                     >
                       <Video className="w-3.5 h-3.5" />
-                      رابط الجلسة
+                      {copy.sessionLinkBtn}
                     </a>
                   ) : (
-                    <span className="text-[11px] text-slate-500">
-                      سيظهر رابط الجلسة قبل الموعد
+                    <span className="text-[11px] text-[#56685E]">
+                      {copy.sessionLinkPending}
                     </span>
                   )}
 
                   <div className="flex items-center gap-3">
-                    {apt.status === 'Scheduled' && (
+                    {(apt.status === 'Scheduled' || apt.status === 'Open') && (
                       <button
+                        type="button"
                         onClick={() => handleOpenReschedule(apt)}
-                        className="text-xs text-[#C59B48] hover:text-[#dfb25d] transition-colors flex items-center gap-1 font-medium"
+                        className="text-xs text-[#9A7B38] hover:text-[#1C3B2B] transition-colors flex items-center gap-1 font-bold cursor-pointer"
                       >
                         <RotateCcw className="w-3 h-3" />
-                        إعادة جدولة
+                        {copy.rescheduleBtn}
                       </button>
                     )}
                     <button
-                      onClick={() => handleCancel(apt.id)}
+                      type="button"
+                      onClick={() => setConfirmCancelApt(apt)}
                       disabled={cancellingId === apt.id}
-                      className="text-xs text-red-400 hover:text-red-300 transition-colors disabled:opacity-50"
+                      className="text-xs text-rose-600 hover:text-rose-700 font-semibold transition-colors disabled:opacity-50 cursor-pointer"
                     >
-                      {cancellingId === apt.id ? 'جاري الإلغاء...' : 'إلغاء الموعد'}
+                      {cancellingId === apt.id ? copy.cancellingBtn : copy.cancelBtn}
                     </button>
                   </div>
                 </div>
@@ -379,31 +448,31 @@ export function AppointmentsWidget({
       {/* Past & Archived Appointments Section */}
       {pastOrCancelled.length > 0 && (
         <div className="space-y-3 pt-2">
-          <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-            المواعيد السابقة والملغاة
+          <h4 className="text-sm font-bold text-[#1C3B2B] m-0">
+            {copy.pastTitle}
           </h4>
           <div className="space-y-2">
             {pastOrCancelled.map((apt) => (
               <div
                 key={apt.id}
-                className="p-4 rounded-xl bg-slate-900/40 border border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-slate-700 transition-colors"
+                className="p-4 rounded-xl bg-[#F9F8F6] border border-[#E6EAE7] flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-[#C59B48]/40 transition-colors"
               >
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-sm text-slate-200">
-                      {apt.serviceName || 'جلسة استشارة تغذية'}
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-bold text-sm text-[#1C3B2B]">
+                      {apt.serviceName || copy.defaultService}
                     </span>
-                    <span className="text-xs text-slate-500">• {apt.practitionerName}</span>
+                    <span className="text-xs text-[#56685E]">• {apt.practitionerName}</span>
                   </div>
-                  <div className="flex items-center gap-3 text-xs text-slate-400">
+                  <div className="flex items-center gap-3 text-xs text-[#56685E]">
                     <span className="flex items-center gap-1">
-                      <Calendar className="w-3.5 h-3.5 text-slate-500" />
+                      <Calendar className="w-3.5 h-3.5 text-[#56685E]" />
                       {apt.appointmentDate}
                     </span>
                     <span>•</span>
                     <span className="flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-slate-500" />
-                      {formatTime12h(apt.appointmentTime, { locale: 'ar' })}
+                      <Clock className="w-3.5 h-3.5 text-[#56685E]" />
+                      {formatTime12h(apt.appointmentTime, { locale: isAr ? 'ar' : 'en' })}
                     </span>
                   </div>
                 </div>
@@ -411,31 +480,32 @@ export function AppointmentsWidget({
                 <div className="flex items-center gap-3">
                   {apt.status === 'No-Show' && (
                     <>
-                      <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-rose-500/10 text-rose-400 border border-rose-500/20">
-                        فاتك الموعد
+                      <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                        {copy.statusNoShow}
                       </span>
                       <button
+                        type="button"
                         onClick={() => handleOpenReschedule(apt)}
-                        className="px-3 py-1 bg-[#C59B48]/10 hover:bg-[#C59B48]/20 text-[#C59B48] border border-[#C59B48]/30 rounded-lg text-xs font-medium transition-colors flex items-center gap-1"
+                        className="px-3 py-1 bg-[#C59B48]/15 hover:bg-[#C59B48]/25 text-[#8A6D2F] border border-[#C59B48]/40 rounded-lg text-xs font-bold transition-colors flex items-center gap-1 cursor-pointer"
                       >
                         <RotateCcw className="w-3 h-3" />
-                        إعادة جدولة الآن
+                        {copy.rescheduleNowBtn}
                       </button>
                     </>
                   )}
                   {apt.status === 'Cancelled' && (
-                    <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-red-500/10 text-red-400 border border-red-500/20">
-                      ملغي
+                    <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-red-50 text-red-700 border border-red-200">
+                      {copy.statusCancelled}
                     </span>
                   )}
                   {apt.status === 'Rescheduled' && (
-                    <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
-                      تمت إعادة الجدولة
+                    <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                      {copy.statusRescheduled}
                     </span>
                   )}
                   {apt.status === 'Closed' && (
-                    <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-slate-500/10 text-slate-400 border border-slate-500/20">
-                      مكتمل
+                    <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                      {copy.statusClosed}
                     </span>
                   )}
                 </div>
@@ -447,40 +517,42 @@ export function AppointmentsWidget({
 
       {/* Encounters History */}
       <div className="space-y-3 pt-2">
-        <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-          سجل الاستشارات السابقة (الزيارات الإكلينيكية)
+        <h4 className="text-sm font-bold text-[#1C3B2B] m-0">
+          {copy.encountersTitle}
         </h4>
 
         {encounters.length === 0 ? (
-          <p className="text-xs text-slate-500">لا توجد استشارات سابقة مسجلة في ملفك الطبي بعد.</p>
+          <div className="p-4 rounded-xl bg-[#F9F8F6] border border-[#E6EAE7] text-center">
+            <p className="text-sm text-[#56685E] m-0">{copy.emptyEncounters}</p>
+          </div>
         ) : (
           <div className="space-y-2">
             {encounters.map((enc) => (
               <div
                 key={enc.id}
-                className="p-4 rounded-xl bg-slate-900/40 border border-slate-800/80 flex items-center justify-between hover:border-slate-700 transition-colors"
+                className="p-4 rounded-xl bg-[#F9F8F6] border border-[#E6EAE7] flex items-center justify-between gap-3 hover:border-[#C59B48]/40 transition-colors"
               >
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <UserCheck className="w-4 h-4 text-emerald-400" />
-                    <span className="font-semibold text-sm text-slate-200">
-                      استشارة مع {enc.practitionerName}
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <UserCheck className="w-4 h-4 text-emerald-700 shrink-0" />
+                    <span className="font-bold text-sm text-[#1C3B2B]">
+                      {copy.encounterWithPrefix} {enc.practitionerName}
                     </span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">
+                    <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-white border border-[#E6EAE7] text-[#56685E]">
                       {enc.encounterDate}
                     </span>
                   </div>
                   {enc.clinicalNotes && (
-                    <p className="text-xs text-slate-400 line-clamp-1 pr-6">
+                    <p className="text-xs text-slate-600 line-clamp-1 ps-6 m-0">
                       {enc.clinicalNotes}
                     </p>
                   )}
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-400 flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                    مكتملة
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-xs font-semibold text-emerald-700 flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
+                    {copy.encounterCompleted}
                   </span>
                 </div>
               </div>
@@ -489,20 +561,91 @@ export function AppointmentsWidget({
         )}
       </div>
 
-      {/* Reschedule Modal Dialog */}
-      <Dialog.Root open={!!reschedulingApt} onOpenChange={(open) => !open && handleCloseReschedule()}>
+      {/* Cancel Confirmation Dialog */}
+      <Dialog.Root
+        open={Boolean(confirmCancelApt)}
+        onOpenChange={(open) => !open && !cancellingId && setConfirmCancelApt(null)}
+      >
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 animate-fade-in" />
-          <Dialog.Content className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100%-1.5rem)] sm:w-full max-w-lg max-h-[90dvh] overflow-y-auto bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl z-50 text-right animate-scale-up" dir="rtl">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-4 mb-4">
-              <Dialog.Title className="text-base font-bold text-slate-100 flex items-center gap-2">
-                <RotateCcw className="w-4 h-4 text-[#C59B48]" />
-                إعادة جدولة الموعد
+          <Dialog.Overlay className="fixed inset-0 bg-[#12251B]/50 backdrop-blur-sm z-50 animate-fade-in" />
+          <Dialog.Content
+            className={`fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100%-1.5rem)] sm:w-full max-w-md max-h-[90dvh] overflow-y-auto bg-white border border-[#E6EAE7] ring-1 ring-[#C59B48]/25 rounded-[24px] p-6 shadow-2xl z-50 ${isAr ? 'text-right' : 'text-left'} animate-scale-up`}
+            dir={isAr ? 'rtl' : 'ltr'}
+          >
+            <div className="flex items-center justify-between border-b border-[#E6EAE7] pb-3 mb-4">
+              <Dialog.Title className="text-base font-extrabold text-[#1C3B2B] flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-600" />
+                {copy.cancelDialogTitle}
               </Dialog.Title>
               <Dialog.Close asChild>
                 <button
+                  type="button"
+                  disabled={Boolean(cancellingId)}
+                  onClick={() => setConfirmCancelApt(null)}
+                  className="p-1.5 rounded-lg text-[#56685E] hover:text-[#1C3B2B] hover:bg-[#F9F8F6] transition-colors cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </Dialog.Close>
+            </div>
+
+            <p className="text-sm text-slate-600 leading-relaxed mb-4">
+              {copy.cancelDialogDesc}
+            </p>
+
+            {confirmCancelApt && (
+              <div className="p-3 bg-[#F9F8F6] rounded-xl border border-[#E6EAE7] text-xs text-slate-700 mb-5 space-y-1">
+                <div className="font-bold text-[#1C3B2B]">
+                  {confirmCancelApt.serviceName || copy.defaultService}
+                </div>
+                <div className="text-[#56685E]">
+                  {confirmCancelApt.appointmentDate} •{' '}
+                  {formatTime12h(confirmCancelApt.appointmentTime, { locale: isAr ? 'ar' : 'en' })}
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E6EAE7]">
+              <button
+                type="button"
+                disabled={Boolean(cancellingId)}
+                onClick={() => setConfirmCancelApt(null)}
+                className="px-4 py-2 bg-[#F9F8F6] hover:bg-[#E6EAE7] text-[#334155] border border-[#D3DBD5] text-xs font-bold rounded-xl transition-colors cursor-pointer"
+              >
+                {copy.cancelDialogKeepBtn}
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(cancellingId)}
+                onClick={handleConfirmCancel}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow-sm transition-colors disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
+              >
+                {cancellingId && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>{copy.cancelDialogConfirmBtn}</span>
+              </button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      {/* Reschedule Modal Dialog */}
+      <Dialog.Root open={!!reschedulingApt} onOpenChange={(open) => !open && handleCloseReschedule()}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 bg-[#12251B]/50 backdrop-blur-sm z-50 animate-fade-in" />
+          <Dialog.Content
+            className={`fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100%-1.5rem)] sm:w-full max-w-lg max-h-[90dvh] overflow-y-auto bg-white border border-[#E6EAE7] ring-1 ring-[#C59B48]/25 rounded-[24px] p-6 shadow-2xl z-50 ${isAr ? 'text-right' : 'text-left'} animate-scale-up`}
+            dir={isAr ? 'rtl' : 'ltr'}
+          >
+            <div className="flex items-center justify-between border-b border-[#E6EAE7] pb-4 mb-4">
+              <Dialog.Title className="text-base font-extrabold text-[#1C3B2B] flex items-center gap-2">
+                <RotateCcw className="w-4 h-4 text-[#C59B48]" />
+                {copy.rescheduleDialogTitle}
+              </Dialog.Title>
+              <Dialog.Close asChild>
+                <button
+                  type="button"
                   onClick={handleCloseReschedule}
-                  className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+                  className="p-1.5 rounded-lg text-[#56685E] hover:text-[#1C3B2B] hover:bg-[#F9F8F6] transition-colors cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -511,16 +654,19 @@ export function AppointmentsWidget({
 
             {reschedulingApt && (
               <div className="space-y-4">
-                <div className="p-3 bg-slate-800/60 rounded-xl border border-slate-700/50 text-xs text-slate-300">
-                  <span className="text-slate-400">الموعد الحالي: </span>
-                  <span className="font-semibold text-[#C59B48]">
-                    {reschedulingApt.appointmentDate} في تمام {formatTime12h(reschedulingApt.appointmentTime, { locale: 'ar' })}
+                <div className="p-3 bg-[#F9F8F6] rounded-xl border border-[#E6EAE7] text-xs text-slate-700">
+                  <span className="text-[#56685E]">{copy.currentAppointmentLabel} </span>
+                  <span className="font-bold text-[#9A7B38]">
+                    {reschedulingApt.appointmentDate} {copy.atTimeConnector}{' '}
+                    {formatTime12h(reschedulingApt.appointmentTime, { locale: isAr ? 'ar' : 'en' })}
                   </span>
-                  <div className="text-slate-400 mt-1">الخدمة: {reschedulingApt.serviceName}</div>
+                  <div className="text-[#56685E] mt-1">
+                    {copy.serviceSummaryLabel} {reschedulingApt.serviceName}
+                  </div>
                 </div>
 
                 {dialogError && (
-                  <div className="p-3 bg-red-500/10 border border-red-500/20 text-red-400 rounded-xl text-xs flex items-center gap-2">
+                  <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs flex items-center gap-2">
                     <AlertCircle className="w-4 h-4 shrink-0" />
                     <span>{dialogError}</span>
                   </div>
@@ -528,8 +674,8 @@ export function AppointmentsWidget({
 
                 {/* Date selection */}
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                    اختر التاريخ الجديد:
+                  <label className="block text-xs font-bold text-[#1C3B2B] mb-1.5">
+                    {copy.chooseNewDateLabel}
                   </label>
                   <DateInput
                     min={new Date().toISOString().split('T')[0]}
@@ -538,24 +684,24 @@ export function AppointmentsWidget({
                       setRescheduleDate(e.target.value);
                       setSelectedSlot(null);
                     }}
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-sm text-slate-100 focus:outline-none focus:border-[#C59B48]"
+                    className="w-full px-3 py-2 bg-[#F9F8F6] focus:bg-white border border-[#D3DBD5] rounded-xl text-sm text-[#1C3B2B] focus:outline-none focus:border-[#1C3B2B] focus:ring-2 focus:ring-[#1C3B2B]/15"
                   />
                 </div>
 
                 {/* Slot selection */}
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                    اختر الوقت المناسب:
+                  <label className="block text-xs font-bold text-[#1C3B2B] mb-1.5">
+                    {copy.chooseNewTimeLabel}
                   </label>
 
                   {slotsLoading ? (
-                    <div className="py-8 flex flex-col items-center justify-center gap-2 text-slate-400 text-xs">
+                    <div className="py-8 flex flex-col items-center justify-center gap-2 text-[#56685E] text-xs">
                       <Loader2 className="w-5 h-5 animate-spin text-[#C59B48]" />
-                      <span>جاري فحص المواعيد المتاحة...</span>
+                      <span>{copy.checkingSlots}</span>
                     </div>
                   ) : availableSlots.length === 0 ? (
-                    <p className="text-xs text-slate-500 py-4 text-center">
-                      لا توجد أوقات متاحة في هذا اليوم. يرجى اختيار تاريخ آخر.
+                    <p className="text-xs text-[#56685E] py-4 text-center bg-[#F9F8F6] rounded-xl border border-[#E6EAE7]">
+                      {copy.noSlotsAvailable}
                     </p>
                   ) : (
                     <div className="space-y-3 max-h-56 overflow-y-auto p-1">
@@ -572,8 +718,8 @@ export function AppointmentsWidget({
                                   selectedSlot?.periodIndex === slot.periodIndex
                                 }
                                 onSelect={handleSelectSlot}
-                                locale="ar"
-                                variant="dark"
+                                locale={isAr ? 'ar' : 'en'}
+                                variant="light"
                                 isPublic={true}
                               />
                             ))}
@@ -591,15 +737,15 @@ export function AppointmentsWidget({
                                   type="button"
                                   disabled={!slot.isAvailable}
                                   onClick={() => handleSelectSlot(slot)}
-                                  className={`py-2 px-1 text-center text-xs rounded-xl font-medium transition-all ${
+                                  className={`py-2 px-1 text-center text-xs rounded-xl font-semibold transition-all ${
                                     isSelected
-                                      ? 'bg-[#C59B48] text-slate-950 font-bold shadow-md shadow-[#C59B48]/20'
+                                      ? 'bg-[#1C3B2B] text-white font-bold shadow-sm'
                                       : slot.isAvailable
-                                      ? 'bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700'
-                                      : 'bg-slate-900/40 text-slate-600 border border-slate-800/40 cursor-not-allowed'
+                                      ? 'bg-[#F9F8F6] hover:bg-[#C59B48]/15 text-[#1C3B2B] border border-[#D3DBD5] hover:border-[#C59B48] cursor-pointer'
+                                      : 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
                                   }`}
                                 >
-                                  {formatTime12h(slot.startTime, { locale: 'ar' })}
+                                  {formatTime12h(slot.startTime, { locale: isAr ? 'ar' : 'en' })}
                                 </button>
                               );
                             })}
@@ -611,36 +757,36 @@ export function AppointmentsWidget({
 
                 {/* Reason */}
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                    سبب إعادة الجدولة (اختياري):
+                  <label className="block text-xs font-bold text-[#1C3B2B] mb-1.5">
+                    {copy.rescheduleReasonLabel}
                   </label>
                   <input
                     type="text"
                     value={rescheduleReason}
                     onChange={(e) => setRescheduleReason(e.target.value)}
-                    placeholder="مثال: تغيير في مواعيد العمل أو ظرف طارئ"
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[#C59B48]"
+                    placeholder={copy.rescheduleReasonPlaceholder}
+                    className="w-full px-3 py-2 bg-[#F9F8F6] focus:bg-white border border-[#D3DBD5] rounded-xl text-xs text-[#1C3B2B] placeholder:text-[#78887F] focus:outline-none focus:border-[#1C3B2B] focus:ring-2 focus:ring-[#1C3B2B]/15"
                   />
                 </div>
 
                 {/* Submit action */}
-                <div className="pt-2 flex items-center justify-end gap-2">
+                <div className="pt-2 flex items-center justify-end gap-2 border-t border-[#E6EAE7]">
                   <button
                     type="button"
                     onClick={handleCloseReschedule}
                     disabled={submittingReschedule}
-                    className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl transition-colors"
+                    className="px-4 py-2 bg-[#F9F8F6] hover:bg-[#E6EAE7] text-[#334155] border border-[#D3DBD5] text-xs font-bold rounded-xl transition-colors cursor-pointer"
                   >
-                    إلغاء
+                    {copy.rescheduleCancelBtn}
                   </button>
                   <button
                     type="button"
                     onClick={handleConfirmReschedule}
                     disabled={!selectedSlot || submittingReschedule}
-                    className="px-5 py-2 bg-gradient-to-r from-[#C59B48] to-[#9A7B38] hover:brightness-110 text-slate-950 text-xs font-bold rounded-xl shadow-lg transition-all disabled:opacity-50 flex items-center gap-1.5"
+                    className="px-5 py-2 bg-[#1C3B2B] hover:bg-[#12251B] text-white text-xs font-bold rounded-xl shadow-sm transition-all disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
                   >
                     {submittingReschedule && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                    <span>تأكيد الموعد الجديد</span>
+                    <span>{copy.rescheduleConfirmBtn}</span>
                   </button>
                 </div>
               </div>

@@ -165,4 +165,62 @@ describe('UnifiedPortalApp — Customer Experience in Main Portal Shell', () => 
     expect(html).toContain('https://blog.nutri-shift.com/#clinical-topics');
     expect(html).toContain('https://blog.nutri-shift.com/#latest-articles');
   });
+
+  it('renders patient workspace (not customer activation buttons) when sessionUser carries snake_case patient_id despite stale isCustomer flag', () => {
+    const html = renderToStaticMarkup(
+      <UnifiedPortalApp
+        sessionUser={{
+          name: 'سارة أحمد',
+          email: 'sara@example.com',
+          role: 'customer',
+          kind: 'customer',
+          patient_id: 'PAT-2026-00077',
+          customer_id: 'CUST-12345',
+        }}
+        isCustomer={true}
+        customerId="CUST-12345"
+        storeProducts={[]}
+      />
+    );
+
+    expect(html).not.toContain('customer-hero-apply-btn');
+    expect(html).not.toContain('customer-card-activate');
+    expect(html).not.toContain('customer-profile-apply-btn');
+    expect(html).toContain('PAT-2026-00077');
+  });
+
+  it('shows customer-safe subscription summary without clinical/AI quota telemetry when customer holds an active subscription', () => {
+    const html = renderToStaticMarkup(
+      <UnifiedPortalApp
+        sessionUser={customerUser}
+        isCustomer={true}
+        customerId="CUST-12345"
+        subscriptionTelemetry={{
+          tier: 'vip',
+          tierNameAr: 'باقة المتابعة الخاصة VIP',
+          tierNameEn: 'VIP Private Medical Care',
+          status: 'active',
+          statusLabelAr: 'اشتراك نشط',
+          startDate: '2026-12-01',
+          expiresAt: '2026-12-31',
+          daysRemaining: 12,
+          isExpiringSoon: false,
+          dailyAiTokensTotal: 200,
+          dailyAiTokensUsed: 0,
+          monthlyConsultationsTotal: 2,
+          monthlyConsultationsUsed: 0,
+          whatsappSlaHours: 2,
+        }}
+        storeProducts={[]}
+      />
+    );
+
+    expect(html).toContain('الحجز والاشتراك');
+    expect(html).toContain('data-testid="customer-subscription-summary-card"');
+    expect(html).toContain('باقة المتابعة الخاصة VIP');
+    expect(html).toContain('اشتراك نشط');
+    expect(html).not.toContain('رصيد الذكاء الاصطناعي اليومي');
+    expect(html).not.toContain('جلسات المتابعة الطبية');
+    expect(html).not.toContain('سرعة استجابة الفريق الطبي');
+  });
 });

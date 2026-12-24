@@ -32,9 +32,12 @@ export async function registerPatientProfileAction(
   const { customerId, patientName, dob, sex, mobile, email, country, familyRole, primaryPatientId } = parsed.data;
 
   try {
+    const trimmedName = patientName.trim();
     const patientDoc = await gateway.createPatient({
-      first_name: patientName.split(' ')[0] || patientName,
-      patient_name: patientName,
+      first_name: trimmedName,
+      middle_name: '',
+      last_name: '',
+      patient_name: trimmedName,
       customer: customerId,
       dob,
       sex,

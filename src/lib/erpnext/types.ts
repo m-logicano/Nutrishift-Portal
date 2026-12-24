@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { NullablePatientPrimaryGoalSchema } from '@/config/clinical-profile';
 
 // Base API Envelope
 export const ERPNextEnvelopeSchema = <T extends z.ZodTypeAny>(dataSchema: T) =>
@@ -15,6 +16,7 @@ export const CustomerDocSchema = z.object({
   mobile_no: z.string().optional().nullable(),
   territory: z.string().optional().nullable(),
   customer_group: z.string().optional().nullable(),
+  disabled: z.union([z.number(), z.boolean()]).optional().nullable(),
   creation: z.string().optional(),
 });
 
@@ -23,7 +25,10 @@ export type CustomerDoc = z.infer<typeof CustomerDocSchema>;
 // Patient DocType Schema
 export const PatientDocSchema = z.object({
   name: z.string(), // Patient ID (e.g. PAT-0001 or Patient Name)
-  patient_name: z.string().default(''),
+  patient_name: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? ''),
   email: z.string().optional().nullable(),
   mobile: z.string().optional().nullable(),
   customer: z.string().optional().nullable(),
@@ -31,12 +36,23 @@ export const PatientDocSchema = z.object({
   dob: z.string().optional().nullable(),
   blood_group: z.string().optional().nullable(),
   country: z.string().optional().nullable(),
-  status: z.string().default('Active'),
+  status: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? 'Active'),
   primary_healthcare_practitioner: z.string().optional().nullable(),
-  custom_subscription_tier: z.string().default('free'),
+  custom_subscription_tier: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? 'free'),
   custom_family_role: z.string().optional().nullable(),
   custom_primary_patient: z.string().optional().nullable(),
-  creation: z.string().optional(),
+  creation: z
+    .string()
+    .nullable()
+    .transform((v) => v ?? undefined)
+    .optional(),
+  modified: z.string().optional().nullable(),
   // Custom Insurance & Clinical Classification
   custom_insurance_company: z.string().optional().nullable(),
   custom_insurance_policy_no: z.string().optional().nullable(),
@@ -61,6 +77,7 @@ export const PatientDocSchema = z.object({
   custom_clinical_condition_tags: z.string().optional().nullable(),
   custom_early_hunger_flag: z.union([z.number(), z.boolean()]).optional().nullable(),
   custom_target_weight_kg: z.number().optional().nullable(),
+  custom_primary_goal: NullablePatientPrimaryGoalSchema.optional(),
   custom_eating_behavior_json: z.string().optional().nullable(),
   custom_dietary_preferences_json: z.string().optional().nullable(),
   custom_weight_history_json: z.string().optional().nullable(),
@@ -138,6 +155,7 @@ export const AppointmentDocSchema = z.object({
   google_meet_link: z.string().optional().nullable(),
   clinical_notes: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),
+  custom_primary_goal: NullablePatientPrimaryGoalSchema.optional(),
 });
 
 export type AppointmentDoc = z.infer<typeof AppointmentDocSchema>;

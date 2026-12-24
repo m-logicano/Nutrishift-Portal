@@ -20,11 +20,13 @@ import { assessmentsCopyAr } from '@/copy/assessments.ar';
 import { assessmentsCopyEn } from '@/copy/assessments.en';
 import type { DispatchStatus } from '@/modules/assessments/domain/assessment.types';
 import type { Appointment, Encounter } from '@/modules/appointments/types';
+import type { PractitionerConfig } from '@/modules/admin/clinic-settings.types';
 import type { PublicStoreProduct, PurchasedDigitalProduct } from '@/lib/erpnext/types';
-import { MarketingRedirectBanner } from '@/components/subscriptions/MarketingRedirectBanner';
-import { PatientSubscriptionCard } from '@/components/portal/PatientSubscriptionCard';
+import { PortalSubscriptionSection } from '@/components/portal/PortalSubscriptionSection';
+import { SUBSCRIPTIONS_COPY_AR } from '@/copy/subscriptions.ar';
+import { SUBSCRIPTIONS_COPY_EN } from '@/copy/subscriptions.en';
 import { calculateSubscriptionTelemetry } from '@/modules/subscriptions/domain/subscription-telemetry';
-import type { PlanTier } from '@/modules/subscriptions/domain/subscription.types';
+import type { PlanTier, SubscriptionTelemetry } from '@/modules/subscriptions/domain/subscription.types';
 import { CustomerHubSection } from '@/components/portal/CustomerHubSection';
 import { ApplyAsPatientDialog } from '@/components/portal/ApplyAsPatientDialog';
 import { PortalAccountCard } from '@/components/portal/PortalAccountCard';
@@ -96,7 +98,9 @@ interface UnifiedPortalAppProps {
     image?: string | null;
     role?: string | null;
     patientId?: string;
+    patient_id?: string;
     customerId?: string;
+    customer_id?: string;
     kind?: 'customer' | 'patient' | 'staff';
   } | null;
   isCustomer?: boolean;
@@ -111,9 +115,11 @@ interface UnifiedPortalAppProps {
   purchasedProducts?: PurchasedDigitalProduct[];
   storeProducts?: PublicStoreProduct[];
   carePackages?: unknown;
+  subscriptionTelemetry?: SubscriptionTelemetry | null;
   pendingAssessment?: PendingPortalAssessment | null;
   clinicWhatsapp?: string;
   clinicEmail?: string;
+  practitioners?: PractitionerConfig[];
 }
 
 export function UnifiedPortalApp({
@@ -129,7 +135,9 @@ export function UnifiedPortalApp({
   encounters = [],
   purchasedProducts = [],
   storeProducts: initialStoreProducts,
+  subscriptionTelemetry: initialSubscriptionTelemetry = null,
   pendingAssessment = null,
+  practitioners = [],
 }: UnifiedPortalAppProps) {
   const router = useRouter();
   // Internationalization & Context
@@ -159,9 +167,22 @@ export function UnifiedPortalApp({
   const [changePasswordModalOpen, setChangePasswordModalOpen] = useState(false);
   const [profileSavedNotice, setProfileSavedNotice] = useState<string | null>(null);
   const [previewDoc, setPreviewDoc] = useState<PreviewableDocument | null>(null);
-  const [portalAppointments, setPortalAppointments] = useState<Appointment[]>(appointments);
+  const [createdAppointments, setCreatedAppointments] = useState<Appointment[]>([]);
+  const [appointmentStatusOverrides, setAppointmentStatusOverrides] = useState<
+    Record<string, Appointment['status']>
+  >({});
+  const portalAppointments = useMemo(() => {
+    const seen = new Set<string>();
+    const merged: Appointment[] = [];
+    for (const apt of [...createdAppointments, ...appointments]) {
+      if (seen.has(apt.id)) continue;
+      seen.add(apt.id);
+      const override = appointmentStatusOverrides[apt.id];
+      merged.push(override ? { ...apt, status: override } : apt);
+    }
+    return merged;
+  }, [createdAppointments, appointments, appointmentStatusOverrides]);
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceRecord | null>(null);
-  const [financialSubTab, setFinancialSubTab] = useState<'subscriptions' | 'receipts'>('subscriptions');
 
   // Sync hash routing on mount
   useEffect(() => {
@@ -215,22 +236,26 @@ export function UnifiedPortalApp({
   const isWorkspaceVisible = Boolean(sessionUser || isDemoMode);
   const isEn = locale === 'en';
   const assessmentsCopy = isEn ? assessmentsCopyEn : assessmentsCopyAr;
+  const [activatedPatientId, setActivatedPatientId] = useState<string | null>(null);
   const rawUserRecord = sessionUser as Record<string, unknown> | undefined;
   const resolvedCustomerId = customerId || (rawUserRecord?.customerId as string) || (rawUserRecord?.customer_id as string);
-  const hasPatientId = Boolean(profile?.patientId || sessionUser?.patientId);
+  const resolvedPatientId =
+    activatedPatientId ||
+    profile?.patientId ||
+    portalProfile?.patientId ||
+    sessionUser?.patient_id ||
+    sessionUser?.patientId ||
+    '';
+  const hasPatientId = Boolean(resolvedPatientId);
   const isCustomerUser = Boolean(
-    sessionUser &&
-      (isCustomer ||
-        rawUserRecord?.kind === 'customer' ||
-        sessionUser?.role === 'customer' ||
-        !hasPatientId)
+    !hasPatientId && (sessionUser ? rawUserRecord?.kind !== 'staff' : isCustomer)
   );
   const fallbackPortalSnapshot: PortalProfileSnapshot = useMemo(
     () => ({
       kind: hasPatientId ? 'patient' : 'customer',
       email: profile?.email || sessionUser?.email || 'demo@nutri-shift.com',
       customerId: resolvedCustomerId || null,
-      patientId: profile?.patientId || sessionUser?.patientId || null,
+      patientId: resolvedPatientId || null,
       fullName: profile?.patientName || sessionUser?.name || (isEn ? 'Valued Patient' : 'عزيزنا المشترك'),
       mobile: '',
       country: profile?.country || 'Egypt',
@@ -246,7 +271,7 @@ export function UnifiedPortalApp({
       occupation: '',
       status: profile?.status || null,
     }),
-    [hasPatientId, profile, sessionUser, resolvedCustomerId, isEn]
+    [hasPatientId, resolvedPatientId, profile, sessionUser, resolvedCustomerId, isEn]
   );
   const [savedPortalSnapshot, setSavedPortalSnapshot] = useState<PortalProfileSnapshot | null>(null);
   const activePortalSnapshot = savedPortalSnapshot || portalProfile || fallbackPortalSnapshot;
@@ -267,9 +292,8 @@ export function UnifiedPortalApp({
     sessionUser?.name ||
     (isEn ? 'Valued Patient' : 'عزيزنا المشترك');
   const erpCode =
+    resolvedPatientId ||
     activePortalSnapshot.patientId ||
-    profile?.patientId ||
-    sessionUser?.patientId ||
     activePortalSnapshot.customerId ||
     resolvedCustomerId ||
     '--';
@@ -321,20 +345,44 @@ export function UnifiedPortalApp({
         }
       : null);
 
-  const userTier = (sessionUser?.role === 'patient' && profile?.planName
-    ? profile.planName.toLowerCase().includes('vip') ? 'vip'
-    : profile.planName.toLowerCase().includes('intensive') ? 'intensive'
-    : profile.planName.toLowerCase().includes('elite') ? 'elite'
-    : 'starter'
-    : 'free') as PlanTier;
-  const userExpiresAt = profile?.planDate || null;
   const subscriptionTelemetry = useMemo(() => {
+    if (initialSubscriptionTelemetry) {
+      return initialSubscriptionTelemetry;
+    }
+    const fallbackTier = (
+      profile?.planName
+        ? profile.planName.toLowerCase().includes('vip')
+          ? 'vip'
+          : profile.planName.toLowerCase().includes('intensive')
+            ? 'intensive'
+            : profile.planName.toLowerCase().includes('elite')
+              ? 'elite'
+              : 'starter'
+        : 'free'
+    ) as PlanTier;
     return calculateSubscriptionTelemetry({
-      tier: userTier,
-      expiresAt: userExpiresAt,
+      tier: fallbackTier,
+      expiresAt: profile?.planDate || null,
       startDate: profile?.planDate || null,
     });
-  }, [userTier, userExpiresAt, profile?.planDate]);
+  }, [initialSubscriptionTelemetry, profile?.planName, profile?.planDate]);
+
+  const sidebarStatusCopy = isEn ? SUBSCRIPTIONS_COPY_EN : SUBSCRIPTIONS_COPY_AR;
+  const sidebarStatusIndicatorClass =
+    subscriptionTelemetry.status === 'active' || subscriptionTelemetry.status === 'trialing'
+      ? 'active'
+      : subscriptionTelemetry.status === 'expiring_soon' || subscriptionTelemetry.status === 'pending_review'
+        ? 'warning'
+        : subscriptionTelemetry.status === 'expired' || subscriptionTelemetry.status === 'past_due'
+          ? 'expired'
+          : 'free';
+  const sidebarStatusLabel = sidebarStatusCopy.statuses[subscriptionTelemetry.status];
+  const sidebarTierLabel =
+    subscriptionTelemetry.tier !== 'free'
+      ? isEn
+        ? subscriptionTelemetry.tierNameEn
+        : subscriptionTelemetry.tierNameAr
+      : null;
 
   const portalFiles = useMemo(() => {
     const serverIds = new Set(patientFiles.map((f) => f.name));
@@ -550,19 +598,24 @@ export function UnifiedPortalApp({
                 </button>
               </nav>
 
-              <div className="gh-portal-status-card">
-                <div className="status-indicator active" />
+              <div className="gh-portal-status-card" data-testid="sidebar-subscription-status-card">
+                <div className={`status-indicator ${sidebarStatusIndicatorClass}`} />
                 <div className="status-details">
                   <div className="status-label" data-ns-i18n="sub_status_label">
                     {t.sidebar.subStatusLabel}
                   </div>
                   <div className="status-value">
-                    <span data-ns-i18n="sub_status_active">{t.sidebar.activeMember}</span>
+                    <span data-ns-i18n="sub_status_active">{sidebarStatusLabel}</span>
+                    {sidebarTierLabel && (
+                      <span className="block text-[11px] font-bold text-[#56685E] mt-0.5 truncate">
+                        {sidebarTierLabel}
+                      </span>
+                    )}
                   </div>
                 </div>
                 <button
                   type="button"
-                  onClick={() => handleTabChange('profile')}
+                  onClick={() => handleTabChange('packages')}
                   className="status-action-link"
                   title={t.sidebar.manageAccountTitle}
                   data-ns-i18n-title="auth_manage"
@@ -617,19 +670,21 @@ export function UnifiedPortalApp({
                     <div className="hero-action-buttons">
                       <button
                         type="button"
-                        onClick={() => setMeasurementModalOpen(true)}
+                        onClick={() => handleTabChange('profile')}
                         className="gh-btn-accent"
-                        data-ns-i18n="btn_update_vitals"
+                        data-ns-i18n="btn_view_profile"
+                        data-testid="hero-view-profile-btn"
                       >
-                        {t.hubTab.btnUpdateVitals}
+                        {t.hubTab.btnViewProfile}
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleTabChange('profile')}
+                        onClick={() => handleTabChange('packages')}
                         className="gh-btn-light"
-                        data-ns-i18n="btn_view_profile"
+                        data-ns-i18n="btn_manage_bookings"
+                        data-testid="hero-manage-bookings-btn"
                       >
-                        {t.hubTab.btnViewProfile}
+                        {t.hubTab.btnManageBookings}
                       </button>
                     </div>
                   </div>
@@ -682,10 +737,10 @@ export function UnifiedPortalApp({
                       </>
                     ) : (
                       <div className="stat-mini-card" style={{ width: '100%' }}>
-                        <div className="stat-header" style={{ fontWeight: 700, color: '#0f172a' }}>
+                        <div className="stat-header" style={{ fontWeight: 700, color: '#FFFFFF' }}>
                           {assessmentsCopy.portalEmpty.title}
                         </div>
-                        <p style={{ fontSize: '13px', color: '#475569', lineHeight: 1.6, marginTop: '6px' }}>
+                        <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.82)', lineHeight: 1.6, marginTop: '6px' }}>
                           {assessmentsCopy.portalEmpty.subtitle}
                         </p>
                       </div>
@@ -1248,22 +1303,13 @@ export function UnifiedPortalApp({
                     </table>
                   </div>
                 </div>
-
-                {/* 4. Encounters & Appointments Card */}
-                <div className="gh-portal-table-card" style={{ marginTop: '25px', padding: '24px' }}>
-                  <AppointmentsWidget
-                    appointments={portalAppointments}
-                    encounters={encounters}
-                    onBookNew={() => setBookingModalOpen(true)}
-                  />
-                </div>
               </>
             )}
 
           </section>
 
               {/* -------------------------------------------------------------
-                   TAB 3: PACKAGES (Clinical Services & Subscriptions)
+                   TAB 3: BOOKING & SUBSCRIPTION (Appointments CRUD + Care Subscriptions)
                    ------------------------------------------------------------- */}
               <section id="tab-packages" className={`gh-portal-tab-content ${activeTab === 'packages' ? 'active' : ''}`}>
                 <div className="section-title-wrap">
@@ -1273,147 +1319,59 @@ export function UnifiedPortalApp({
                   </p>
                 </div>
 
-                {/* Sub-segmented Financial Tabs: Subscriptions vs Receipts */}
-                <div className="flex items-center gap-2 mb-6 border-b border-slate-200 pb-3">
-                  <button
-                    type="button"
-                    data-testid="tab-financial-subscriptions"
-                    onClick={() => setFinancialSubTab('subscriptions')}
-                    className={`px-4 py-2 rounded-xl text-sm font-bold transition-all ${
-                      financialSubTab === 'subscriptions'
-                        ? 'bg-teal-700 text-white shadow-xs'
-                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                    }`}
-                  >
-                    {t.packagesTab.subscriptionsTabTitle}
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="tab-financial-receipts"
-                    onClick={() => setFinancialSubTab('receipts')}
-                    className={`px-4 py-2 rounded-xl text-sm font-bold transition-all ${
-                      financialSubTab === 'receipts'
-                        ? 'bg-teal-700 text-white shadow-xs'
-                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                    }`}
-                  >
-                    {t.packagesTab.receiptsTabTitle}
-                  </button>
+                {/* Section 1: Appointment Management (View & CRUD) */}
+                <div
+                  className="gh-portal-table-card"
+                  data-testid="section-appointments-management"
+                  style={{ marginBottom: '26px', padding: '24px' }}
+                >
+                  <AppointmentsWidget
+                    appointments={portalAppointments}
+                    encounters={encounters}
+                    vitalSigns={vitalSigns}
+                    pendingAssessment={activePendingAssessment}
+                    showPathway={!isCustomerUser}
+                    locale={portalProfileLocale}
+                    onOpenMeasurementModal={!isCustomerUser ? () => setMeasurementModalOpen(true) : undefined}
+                    onBookNew={() => {
+                      if (isCustomerUser) {
+                        router.push('/book');
+                      } else {
+                        setBookingModalOpen(true);
+                      }
+                    }}
+                    onAppointmentCancelled={(cancelledId) => {
+                      setAppointmentStatusOverrides((prev) => ({
+                        ...prev,
+                        [cancelledId]: 'Cancelled',
+                      }));
+                    }}
+                    onAppointmentRescheduled={(oldId, nextApt) => {
+                      setAppointmentStatusOverrides((prev) => ({
+                        ...prev,
+                        [oldId]: 'Rescheduled',
+                      }));
+                      setCreatedAppointments((prev) => [
+                        nextApt,
+                        ...prev.filter((apt) => apt.id !== nextApt.id),
+                      ]);
+                    }}
+                  />
                 </div>
 
-                {financialSubTab === 'subscriptions' && (
-                  <div className="space-y-6">
-                    {/* Free Tier Info Banner if on free tier */}
-                    {subscriptionTelemetry.tier === 'free' && (
-                      <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                        <div className="flex items-center justify-between flex-wrap gap-2">
-                          <span className="px-3 py-1 rounded-full text-xs font-bold bg-slate-200 text-slate-700">
-                            {t.packagesTab.freeTierBadge}
-                          </span>
-                          <span className="text-xs text-slate-500 font-bold">
-                            {erpCode}
-                          </span>
-                        </div>
-                        <h3 className="text-base font-bold text-slate-900">{t.packagesTab.freeTierTitle}</h3>
-                        <p className="text-xs text-slate-600 leading-relaxed">{t.packagesTab.freeTierDesc}</p>
-                      </div>
-                    )}
-
-                    {/* Patient Subscription Telemetry Card — only for subscribed clinical patients (never free/customer accounts) */}
-                    {!isCustomerUser && subscriptionTelemetry.tier !== 'free' && (
-                      <PatientSubscriptionCard
-                        telemetry={subscriptionTelemetry}
-                        locale={currentLang === 'en' ? 'en' : 'ar'}
-                      />
-                    )}
-
-                    {/* Marketing Packages Decoupled Banner (SSOT: Nutrishift-Business-Website) */}
-                    <div id="packagesBannerContainer" className="mt-8 mb-4">
-                      <MarketingRedirectBanner locale={currentLang === 'en' ? 'en' : 'ar'} />
-                    </div>
-                  </div>
-                )}
-
-                {financialSubTab === 'receipts' && (
-                  <div className="gh-portal-table-card" style={{ marginBottom: '30px' }}>
-                    <div className="table-header-wrap" style={{ alignItems: 'flex-start' }}>
-                      <div>
-                        <h3 className="card-subtitle" data-ns-i18n="invoices_card_title" style={{ margin: '0 0 6px 0' }}>
-                          {t.packagesTab.invoicesTitle}
-                        </h3>
-                        <p style={{ color: 'var(--ns-text-muted)', fontSize: '13.5px', margin: 0 }} data-ns-i18n="invoices_card_desc">
-                          {t.packagesTab.invoicesDesc}
-                        </p>
-                      </div>
-                      <span className="enc-status-indicator" style={{ fontSize: '13px', fontWeight: 700, color: '#166534', background: '#DCFCE7', padding: '6px 14px', borderRadius: '999px', border: '1px solid #86EFAC', whiteSpace: 'nowrap' }}>
-                        {t.packagesTab.invoicesSyncBadge}
-                      </span>
-                    </div>
-
-                    <div id="erp-invoices-list" style={{ padding: '10px 0' }}>
-                      {invoices.length > 0 ? (
-                        <div className="table-scroll">
-                          <table className="gh-table">
-                            <thead>
-                              <tr>
-                                <th>رقم الفاتورة</th>
-                                <th>تاريخ الإصدار</th>
-                                <th>الخدمة / الباقة</th>
-                                <th>الإجمالي</th>
-                                <th>الحالة</th>
-                                <th>الإجراء</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {invoices.map((inv, idx) => (
-                                <tr key={idx}>
-                                  <td><strong>{inv.id}</strong></td>
-                                  <td>{formatDateDDMMYYYY(inv.date)}</td>
-                                  <td>{inv.planName}</td>
-                                  <td><strong>{inv.amount}</strong></td>
-                                  <td>
-                                    <span style={{ background: '#DCFCE7', color: '#166534', padding: '2px 8px', borderRadius: '6px', fontSize: '12px', fontWeight: 800 }}>
-                                      {inv.status}
-                                    </span>
-                                  </td>
-                                  <td>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setSelectedInvoice(inv);
-                                        setReceiptModalOpen(true);
-                                      }}
-                                      className="gh-btn-accent-sm"
-                                    >
-                                      معاينة 📄
-                                    </button>
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      ) : (
-                        <div className="ns-invoices-empty-card">
-                          <div className="ns-empty-icon">🧾</div>
-                          <h4 className="ns-empty-title">لا توجد فواتير أو اشتراكات مسجلة حالياً</h4>
-                          <p className="ns-empty-desc">
-                            عند اشتراكك في إحدى باقات الرعاية الإكلينيكية أو تجديد خطتك، ستظهر هنا جميع فواتيرك الضريبية وإيصالات السداد المعتمدة الصادرة باسمك فور اعتمادها من العيادة مع إمكانية طباعتها وحفظها.
-                          </p>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setFinancialSubTab('subscriptions');
-                            }}
-                            className="gh-btn-accent-sm"
-                          >
-                            استعراض باقات الرعاية المتاحة ↓
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
+                {/* Section 2: Subscription, Packages & Certified Invoices */}
+                <PortalSubscriptionSection
+                  telemetry={subscriptionTelemetry}
+                  isCustomerUser={isCustomerUser}
+                  erpCode={erpCode}
+                  invoices={invoices}
+                  locale={portalProfileLocale}
+                  t={t}
+                  onPreviewInvoice={(inv) => {
+                    setSelectedInvoice(inv);
+                    setReceiptModalOpen(true);
+                  }}
+                />
 
               </section>
 
@@ -1809,9 +1767,14 @@ export function UnifiedPortalApp({
 
       <AppointmentBookingModal
         isOpen={bookingModalOpen}
+        practitioners={practitioners}
         onClose={() => setBookingModalOpen(false)}
         onBooked={(newApt) => {
-          setPortalAppointments(prev => [newApt, ...prev]);
+          setCreatedAppointments((prev) => [
+            newApt,
+            ...prev.filter((apt) => apt.id !== newApt.id),
+          ]);
+          router.refresh();
         }}
       />
       <DocumentPreviewDialog
@@ -1840,12 +1803,11 @@ export function UnifiedPortalApp({
       <ApplyAsPatientDialog
         isOpen={isApplyPatientOpen}
         onClose={() => setIsApplyPatientOpen(false)}
-        customerId={resolvedCustomerId || 'PENDING_CUSTOMER'}
+        customerId={resolvedCustomerId || ''}
         defaultName={sessionUser?.name || ''}
         defaultEmail={sessionUser?.email || ''}
-        onSuccess={() => {
-          setIsApplyPatientOpen(false);
-          window.location.reload();
+        onSuccess={(patientId) => {
+          setActivatedPatientId(patientId);
         }}
       />
 
