@@ -86,6 +86,7 @@ export const patientProfileCopyEn = {
       sexLabel: 'Gender',
       bloodGroupLabel: 'Blood Group',
       countryLabel: 'Country',
+      maritalStatusLabel: 'Marital Status',
       occupationLabel: 'Occupation',
       employerLabel: 'Employer / Company',
       referralSourceLabel: 'Referral Source',
@@ -104,6 +105,7 @@ export const patientProfileCopyEn = {
       noMedicationsRecorded: 'No medications recorded.',
       surgicalHistoryLabel: 'Surgical History',
       smokingLabel: 'Smoking / Tobacco Use',
+      otherRiskFactorsLabel: 'Other Clinical Risk Factors',
     },
     insurance: {
       title: 'Insurance Coverage',
@@ -133,10 +135,12 @@ export const patientProfileCopyEn = {
         title: 'Eating Behavior & Meal Routines',
         subtitle: 'Hunger timing, emotional eating, and hydration habits',
         earlyHungerLabel: 'Early Hunger (< 2h after meals)',
+        earlyHungerNotesLabel: 'Early Hunger Notes',
         earlyHungerYes: 'Yes - Experiences early hunger',
         earlyHungerNo: 'No - Normal post-meal satiety',
         earlyHungerUnknown: 'Not specified',
         emotionalEatingLabel: 'Emotional Eating Pattern',
+        appetiteTypeLabel: 'Appetite Pattern',
         mealsPerDayLabel: 'Meals per Day',
         waterLitersLabel: 'Water Intake (L/day)',
         sodaFrequencyLabel: 'Soda / Soft Drinks',
@@ -154,7 +158,9 @@ export const patientProfileCopyEn = {
         favoriteVegetablesLabel: 'Favorite Vegetables',
         favoriteProteinsLabel: 'Favorite Proteins',
         favoriteDairyLabel: 'Preferred Dairy',
+        favoriteDrinksLabel: 'Preferred Drinks',
         dislikedFoodsLabel: 'Disliked / Excluded Foods',
+        sweetsCravingsLabel: 'Sweets & Dessert Cravings',
         breadlessFeasibleLabel: 'Feasible Breadless Meals',
         breadlessRoutineLabel: 'Breadless Routine Notes',
       },
@@ -165,7 +171,9 @@ export const patientProfileCopyEn = {
         lastYearWeightLabel: 'Weight Last Year (kg)',
         highestWeightLabel: 'Highest Adult Weight (kg)',
         lowestWeightLabel: 'Lowest Adult Weight (kg)',
+        weightGainOnsetLabel: 'Weight Gain Onset',
         previousAttemptsLabel: 'Previous Diet Attempts',
+        previousDietDurationLabel: 'Previous Diet Duration',
         weightLostLabel: 'Weight Lost in Past Diets (kg)',
         dietMethodLabel: 'Most Effective Past Method',
       },
@@ -185,6 +193,7 @@ export const patientProfileCopyEn = {
         hasChronicDiseasesLabel: 'Family Chronic Disease History',
         diseaseNatureLabel: 'Documented Familial Diseases',
         familyWeightTrendLabel: 'Family Weight Trend',
+        familyAverageWeightLabel: 'Family Average Weight (kg)',
       },
       tagsAndGoals: {
         targetWeightLabel: 'Target Weight (kg)',
@@ -237,6 +246,94 @@ export const patientProfileCopyEn = {
         advisory: 'Advisory',
         important: 'Important',
         critical: 'Critical',
+      },
+    },
+    edit: {
+      editButton: 'Edit',
+      editPatientQuickAction: 'Edit Data',
+      saveButton: 'Save Changes',
+      savingButton: 'Saving...',
+      cancelButton: 'Cancel',
+      refreshAndRetry: 'Reload Latest Data',
+      savedSuccess: 'Patient data updated successfully.',
+      noChangesNotice: 'No changes detected.',
+      identityDialog: {
+        title: 'Edit Patient Identity & Contact',
+        subtitle: 'Update personal identity, contact number, residence country, and profile metadata.',
+        fullNameLabel: 'Full Name',
+        fullNamePlaceholder: 'Enter full patient name...',
+        statusLabel: 'Patient Status',
+        statusActive: 'Active',
+        statusDisabled: 'Disabled',
+        countryPlaceholder: 'Select country...',
+        maritalStatusPlaceholder: 'Select marital status...',
+        referralSourcePlaceholder: 'Select referral source...',
+        occupationPlaceholder: 'e.g., Software Engineer, Teacher...',
+        otherSexNotice: 'This record currently uses "Other" for gender. Selecting Male or Female will update it.',
+        unrecordedSexOption: 'Not recorded',
+        emailReadOnlyHint: 'Portal email is managed via Provision Portal Account to keep login credentials synced.',
+      },
+      insuranceDialog: {
+        title: 'Edit Medical Insurance',
+        subtitle: 'Manage insurance payor, plan tier, policy details, or switch to self-pay.',
+        selfPayToggleLabel: 'Self-Pay Patient (No Insurance)',
+        selfPayToggleHint: 'Clears insurance company, plan, policy number, member code, and expiry date.',
+        companyPlaceholder: 'Select insurance company...',
+        planPlaceholder: 'Select insurance plan...',
+        planSelectCompanyFirst: 'Select an insurance company first',
+        policyNoPlaceholder: 'e.g., POL-998877',
+        codePlaceholder: 'e.g., MEM-5544',
+      },
+      clinicalDialog: {
+        title: 'Edit Clinical Background',
+        subtitle: 'Update medical safety alerts, practitioner assignment, allergies, and clinical history.',
+        practitionerPlaceholder: 'Select primary practitioner...',
+        bloodGroupPlaceholder: 'Select blood group...',
+        targetWeightPlaceholder: 'e.g., 68',
+        conditionTagsPlaceholder: 'Comma-separated tags (e.g., PCOS, IBS, Insulin Resistance)',
+        conditionTagsHint: 'Separate multiple clinical condition tags with commas.',
+        allergiesSafetyHint: 'Updating allergies immediately updates the persistent red safety banner at the top of the chart.',
+        allergiesPlaceholder: 'List drug, food, or environmental allergies...',
+        medicalHistoryPlaceholder: 'Chronic conditions, diagnoses, and medical notes...',
+        medicationsPlaceholder: 'Current prescriptions, OTC drugs, and supplements...',
+        surgicalHistoryPlaceholder: 'Prior surgeries and dates...',
+        smokingPlaceholder: 'e.g., Non-smoker, Former smoker, 10 cigarettes/day...',
+        otherRiskFactorsPlaceholder: 'Additional metabolic or lifestyle risk factors...',
+      },
+      nutritionDialog: {
+        subtitle: 'Update structured clinical nutrition profile fields; clinical guidance recalculates automatically on save.',
+        breadlessMealsPlaceholder: 'Comma-separated meals (e.g., Breakfast, Dinner)',
+        breadlessMealsHint: 'Separate meals with commas.',
+        selectPlaceholder: 'Not specified',
+      },
+      maritalStatuses: {
+        Single: 'Single',
+        Married: 'Married',
+        Divorced: 'Divorced',
+        Widowed: 'Widowed',
+      },
+      referralSources: {
+        'زيارة مباشرة (Walk-in)': 'Walk-in Visit',
+        'ترشيح من مريض سابق': 'Referred by Existing Patient',
+        'إعلان فيسبوك / انستجرام': 'Facebook / Instagram Ad',
+        'تحويل طبيب آخر': 'Doctor Referral',
+        'تأمين صحي / تعاقد شركة': 'Insurance / Corporate Contract',
+        'جوجل ماب / الموقع': 'Google Maps / Website',
+      },
+      errors: {
+        unauthorized: 'You do not have permission to edit this section of the patient record.',
+        statusForbidden: 'Only clinic managers or administrators can change patient account status.',
+        conflict: 'This patient record was modified by another user since you opened it. Reload the latest data before saving.',
+        notFound: 'Patient record was not found in ERPNext.',
+        genericSaveError: 'Unable to save patient changes. Please check the highlighted fields and try again.',
+        nameRequired: 'Patient name must be at least 2 characters.',
+        nameTooLong: 'Patient name cannot exceed 120 characters.',
+        invalidPhone: 'Please enter a valid phone number.',
+        invalidDob: 'Date of birth must be a valid past date.',
+        invalidExpiryDate: 'Insurance expiry must be a valid date (DD/MM/YYYY).',
+        insuranceCompanyRequired: 'Select an insurance company or enable Self-Pay.',
+        invalidNumber: 'Please enter a valid number within the allowed range.',
+        textTooLong: 'Text exceeds the maximum allowed length.',
       },
     },
   },
@@ -418,6 +515,90 @@ export const patientProfileCopyEn = {
       cancelAction: 'Cancel',
     },
   },
+  lifecycle: {
+    actions: {
+      deleteTooltip: 'Delete patient record',
+      deleteAria: (name: string): string => `Delete patient ${name}`,
+      deactivateTooltip: 'Deactivate account',
+      deactivateAria: (name: string): string => `Deactivate account for ${name}`,
+      reactivateTooltip: 'Reactivate account',
+      reactivateAria: (name: string): string => `Reactivate account for ${name}`,
+      bookDisabledTooltip: 'Cannot book for a disabled account',
+      headerDeactivate: 'Deactivate Account',
+      headerReactivate: 'Reactivate Account',
+    },
+    deleteDialog: {
+      title: 'Delete Patient Record',
+      subtitle: 'Permanent deletion is only allowed when zero clinical or financial records exist.',
+      loadingPreflight: 'Checking linked clinical, local, and billing records...',
+      preflightError: 'Failed to inspect linked records. Please try again.',
+      warningBanner: 'This action permanently deletes the ERPNext Patient record and cannot be undone.',
+      confirmLabel: 'Type the Patient ID to confirm deletion:',
+      confirmButton: 'Permanently Delete',
+      deletingButton: 'Deleting...',
+      cancelButton: 'Cancel',
+      linkedTitle: 'Cannot Delete — Linked Records Found',
+      linkedDescription: 'This patient has existing clinical or assessment history. Deactivating the account preserves all medical records while blocking logins and new bookings.',
+      deactivateInsteadButton: 'Deactivate Account Instead',
+      breakdown: {
+        assessments: (n: number): string => `Assessments / Dispatches: ${n}`,
+        inbodyAndReports: (n: number): string => `InBody / Service Reports: ${n}`,
+        investigations: (n: number): string => `Lab / Imaging Records: ${n}`,
+        externalLinks: (n: number): string => `External / Telegram Links: ${n}`,
+      },
+      successMessage: 'Patient record deleted permanently.',
+    },
+    deactivateDialog: {
+      deactivateTitle: 'Deactivate Patient Account',
+      deactivateSubtitle: 'Blocks portal login, revokes active sessions, and prevents new bookings while keeping clinical history intact.',
+      reactivateTitle: 'Reactivate Patient Account',
+      reactivateSubtitle: 'Restores clinic status, linked portal login, and active booking eligibility.',
+      loadingPreflight: 'Checking family links, portal login, and active subscriptions...',
+      preflightError: 'Failed to load account status details. Please try again.',
+      familyNotice: (activeCount: number): string =>
+        `Family Account Protection: ${activeCount} other active patient(s) share this Customer billing account. The shared Customer will remain active.`,
+      sharedEmailNotice: 'This portal login email is shared with another active family member and will NOT be disabled.',
+      staffConflictNotice: 'This email belongs to a clinic staff account and will NOT be modified.',
+      subscriptionWarning: (tier: string, expiresAt: string | null): string =>
+        `Active Subscription Warning: Customer has an active "${tier.toUpperCase()}" plan${expiresAt ? ` (expires ${expiresAt})` : ''}.`,
+      upcomingAppointmentsWarning: (count: number): string =>
+        `This patient has ${count} upcoming open appointment(s). They will NOT be auto-cancelled.`,
+      reasonLabel: 'Reason (optional, saved to audit log)',
+      reasonPlaceholder: 'e.g., Duplicate account, patient requested closure...',
+      disablePortalLoginLabel: 'Disable linked portal login (recommended)',
+      disableCustomerLabel: 'Disable ERPNext Customer if no active family members remain',
+      reactivatePortalLoginLabel: 'Re-enable linked portal login',
+      reactivateCustomerLabel: 'Re-enable linked ERPNext Customer account',
+      deactivateButton: 'Deactivate Account',
+      reactivateButton: 'Reactivate Account',
+      submittingButton: 'Updating...',
+      cancelButton: 'Cancel',
+      retryButton: 'Retry Failed Steps',
+      partialFailureBanner: 'Some targets failed to update. Review the status below and retry safely.',
+      targets: {
+        sessionRevocation: 'Active Sessions',
+        portalUser: 'Portal Login',
+        patient: 'Patient Record',
+        customer: 'Customer Account',
+      },
+      statuses: {
+        succeeded: 'Updated',
+        skipped: 'Skipped',
+        failed: 'Failed',
+      },
+      successDeactivated: 'Account deactivated successfully.',
+      successReactivated: 'Account reactivated successfully.',
+    },
+    errors: {
+      unauthorized: 'You do not have permission to perform this action.',
+      impersonating: 'This action is blocked while impersonating another staff member.',
+      validation: 'Invalid request data. Please check the form and try again.',
+      notFound: 'Patient record was not found in ERPNext.',
+      conflict: 'This patient record was modified by another user. Please refresh and try again.',
+      hasLinkedRecords: 'Cannot delete patient because linked clinical or financial records exist.',
+      unexpected: 'An unexpected error occurred. Please try again.',
+    },
+  },
 } as const;
 
 export type PatientProfileCopy = {
@@ -503,6 +684,7 @@ export type PatientProfileCopy = {
       readonly sexLabel: string;
       readonly bloodGroupLabel: string;
       readonly countryLabel: string;
+      readonly maritalStatusLabel: string;
       readonly occupationLabel: string;
       readonly employerLabel: string;
       readonly referralSourceLabel: string;
@@ -521,6 +703,7 @@ export type PatientProfileCopy = {
       readonly noMedicationsRecorded: string;
       readonly surgicalHistoryLabel: string;
       readonly smokingLabel: string;
+      readonly otherRiskFactorsLabel: string;
     };
     readonly insurance: {
       readonly title: string;
@@ -550,10 +733,12 @@ export type PatientProfileCopy = {
         readonly title: string;
         readonly subtitle: string;
         readonly earlyHungerLabel: string;
+        readonly earlyHungerNotesLabel: string;
         readonly earlyHungerYes: string;
         readonly earlyHungerNo: string;
         readonly earlyHungerUnknown: string;
         readonly emotionalEatingLabel: string;
+        readonly appetiteTypeLabel: string;
         readonly mealsPerDayLabel: string;
         readonly waterLitersLabel: string;
         readonly sodaFrequencyLabel: string;
@@ -571,7 +756,9 @@ export type PatientProfileCopy = {
         readonly favoriteVegetablesLabel: string;
         readonly favoriteProteinsLabel: string;
         readonly favoriteDairyLabel: string;
+        readonly favoriteDrinksLabel: string;
         readonly dislikedFoodsLabel: string;
+        readonly sweetsCravingsLabel: string;
         readonly breadlessFeasibleLabel: string;
         readonly breadlessRoutineLabel: string;
       };
@@ -582,7 +769,9 @@ export type PatientProfileCopy = {
         readonly lastYearWeightLabel: string;
         readonly highestWeightLabel: string;
         readonly lowestWeightLabel: string;
+        readonly weightGainOnsetLabel: string;
         readonly previousAttemptsLabel: string;
+        readonly previousDietDurationLabel: string;
         readonly weightLostLabel: string;
         readonly dietMethodLabel: string;
       };
@@ -602,6 +791,7 @@ export type PatientProfileCopy = {
         readonly hasChronicDiseasesLabel: string;
         readonly diseaseNatureLabel: string;
         readonly familyWeightTrendLabel: string;
+        readonly familyAverageWeightLabel: string;
       };
       readonly tagsAndGoals: {
         readonly targetWeightLabel: string;
@@ -654,6 +844,82 @@ export type PatientProfileCopy = {
         readonly advisory: string;
         readonly important: string;
         readonly critical: string;
+      };
+    };
+    readonly edit: {
+      readonly editButton: string;
+      readonly editPatientQuickAction: string;
+      readonly saveButton: string;
+      readonly savingButton: string;
+      readonly cancelButton: string;
+      readonly refreshAndRetry: string;
+      readonly savedSuccess: string;
+      readonly noChangesNotice: string;
+      readonly identityDialog: {
+        readonly title: string;
+        readonly subtitle: string;
+        readonly fullNameLabel: string;
+        readonly fullNamePlaceholder: string;
+        readonly statusLabel: string;
+        readonly statusActive: string;
+        readonly statusDisabled: string;
+        readonly countryPlaceholder: string;
+        readonly maritalStatusPlaceholder: string;
+        readonly referralSourcePlaceholder: string;
+        readonly occupationPlaceholder: string;
+        readonly otherSexNotice: string;
+        readonly unrecordedSexOption: string;
+        readonly emailReadOnlyHint: string;
+      };
+      readonly insuranceDialog: {
+        readonly title: string;
+        readonly subtitle: string;
+        readonly selfPayToggleLabel: string;
+        readonly selfPayToggleHint: string;
+        readonly companyPlaceholder: string;
+        readonly planPlaceholder: string;
+        readonly planSelectCompanyFirst: string;
+        readonly policyNoPlaceholder: string;
+        readonly codePlaceholder: string;
+      };
+      readonly clinicalDialog: {
+        readonly title: string;
+        readonly subtitle: string;
+        readonly practitionerPlaceholder: string;
+        readonly bloodGroupPlaceholder: string;
+        readonly targetWeightPlaceholder: string;
+        readonly conditionTagsPlaceholder: string;
+        readonly conditionTagsHint: string;
+        readonly allergiesSafetyHint: string;
+        readonly allergiesPlaceholder: string;
+        readonly medicalHistoryPlaceholder: string;
+        readonly medicationsPlaceholder: string;
+        readonly surgicalHistoryPlaceholder: string;
+        readonly smokingPlaceholder: string;
+        readonly otherRiskFactorsPlaceholder: string;
+      };
+      readonly nutritionDialog: {
+        readonly subtitle: string;
+        readonly breadlessMealsPlaceholder: string;
+        readonly breadlessMealsHint: string;
+        readonly selectPlaceholder: string;
+      };
+      readonly maritalStatuses: Readonly<Record<string, string>>;
+      readonly referralSources: Readonly<Record<string, string>>;
+      readonly errors: {
+        readonly unauthorized: string;
+        readonly statusForbidden: string;
+        readonly conflict: string;
+        readonly notFound: string;
+        readonly genericSaveError: string;
+        readonly nameRequired: string;
+        readonly nameTooLong: string;
+        readonly invalidPhone: string;
+        readonly invalidDob: string;
+        readonly invalidExpiryDate: string;
+        readonly insuranceCompanyRequired: string;
+        readonly invalidNumber: string;
+        readonly textTooLong: string;
       };
     };
   };
@@ -819,6 +1085,87 @@ export type PatientProfileCopy = {
       readonly archiving: string;
       readonly confirmAction: string;
       readonly cancelAction: string;
+    };
+  };
+  readonly lifecycle: {
+    readonly actions: {
+      readonly deleteTooltip: string;
+      readonly deleteAria: (name: string) => string;
+      readonly deactivateTooltip: string;
+      readonly deactivateAria: (name: string) => string;
+      readonly reactivateTooltip: string;
+      readonly reactivateAria: (name: string) => string;
+      readonly bookDisabledTooltip: string;
+      readonly headerDeactivate: string;
+      readonly headerReactivate: string;
+    };
+    readonly deleteDialog: {
+      readonly title: string;
+      readonly subtitle: string;
+      readonly loadingPreflight: string;
+      readonly preflightError: string;
+      readonly warningBanner: string;
+      readonly confirmLabel: string;
+      readonly confirmButton: string;
+      readonly deletingButton: string;
+      readonly cancelButton: string;
+      readonly linkedTitle: string;
+      readonly linkedDescription: string;
+      readonly deactivateInsteadButton: string;
+      readonly breakdown: {
+        readonly assessments: (n: number) => string;
+        readonly inbodyAndReports: (n: number) => string;
+        readonly investigations: (n: number) => string;
+        readonly externalLinks: (n: number) => string;
+      };
+      readonly successMessage: string;
+    };
+    readonly deactivateDialog: {
+      readonly deactivateTitle: string;
+      readonly deactivateSubtitle: string;
+      readonly reactivateTitle: string;
+      readonly reactivateSubtitle: string;
+      readonly loadingPreflight: string;
+      readonly preflightError: string;
+      readonly familyNotice: (activeCount: number) => string;
+      readonly sharedEmailNotice: string;
+      readonly staffConflictNotice: string;
+      readonly subscriptionWarning: (tier: string, expiresAt: string | null) => string;
+      readonly upcomingAppointmentsWarning: (count: number) => string;
+      readonly reasonLabel: string;
+      readonly reasonPlaceholder: string;
+      readonly disablePortalLoginLabel: string;
+      readonly disableCustomerLabel: string;
+      readonly reactivatePortalLoginLabel: string;
+      readonly reactivateCustomerLabel: string;
+      readonly deactivateButton: string;
+      readonly reactivateButton: string;
+      readonly submittingButton: string;
+      readonly cancelButton: string;
+      readonly retryButton: string;
+      readonly partialFailureBanner: string;
+      readonly targets: {
+        readonly sessionRevocation: string;
+        readonly portalUser: string;
+        readonly patient: string;
+        readonly customer: string;
+      };
+      readonly statuses: {
+        readonly succeeded: string;
+        readonly skipped: string;
+        readonly failed: string;
+      };
+      readonly successDeactivated: string;
+      readonly successReactivated: string;
+    };
+    readonly errors: {
+      readonly unauthorized: string;
+      readonly impersonating: string;
+      readonly validation: string;
+      readonly notFound: string;
+      readonly conflict: string;
+      readonly hasLinkedRecords: string;
+      readonly unexpected: string;
     };
   };
 };

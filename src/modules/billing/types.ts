@@ -51,6 +51,7 @@ export interface AppointmentFinancialSnapshot {
   paymentEntryId?: string;
   referenceNo?: string;
   insuranceCompany?: string;
+  insurancePlan?: string;
   insurancePolicyNo?: string;
   copayAmount?: number;
   collectedAt?: string;
@@ -74,6 +75,7 @@ export const CollectAppointmentPaymentSchema = z.object({
   referenceNumber: z.string().max(100).optional(),
   notes: z.string().max(250).optional(),
   insuranceCompany: z.string().optional(),
+  insurancePlan: z.string().optional(),
   insurancePolicyNo: z.string().optional(),
   copayAmount: z.number().optional(),
 });

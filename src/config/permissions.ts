@@ -57,6 +57,8 @@ export const PERMISSION_KEYS = [
   'clinical:medical_records:read',
   'clinical:medical_records:write',
   'clinical:medical_records:export',
+  'clinical:patients:deactivate',
+  'clinical:patients:delete',
   'clinical:service_reports:create',
   'clinical:service_reports:extract',
   'clinical:service_reports:verify',
@@ -86,6 +88,7 @@ export const PERMISSION_KEYS = [
   'catalog:services:manage',
   'catalog:packages:manage',
   'catalog:practitioners:customize',
+  'catalog:discounts:manage',
 
   // Administration Domain
   'admin:settings:general',
@@ -174,6 +177,20 @@ export const PERMISSION_DEFINITIONS: Record<PermissionKey, PermissionDefinition>
     domain: 'clinical',
     resource: 'medical_records',
     action: 'export',
+    risk: 'critical',
+  },
+  'clinical:patients:deactivate': {
+    key: 'clinical:patients:deactivate',
+    domain: 'clinical',
+    resource: 'patients',
+    action: 'deactivate',
+    risk: 'operational',
+  },
+  'clinical:patients:delete': {
+    key: 'clinical:patients:delete',
+    domain: 'clinical',
+    resource: 'patients',
+    action: 'delete',
     risk: 'critical',
   },
   'clinical:service_reports:create': {
@@ -355,6 +372,13 @@ export const PERMISSION_DEFINITIONS: Record<PermissionKey, PermissionDefinition>
     action: 'customize',
     risk: 'critical',
   },
+  'catalog:discounts:manage': {
+    key: 'catalog:discounts:manage',
+    domain: 'catalog',
+    resource: 'discounts',
+    action: 'manage',
+    risk: 'critical',
+  },
 
   // Administration
   'admin:settings:general': {
@@ -450,6 +474,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     'clinical:queue:manage',
     'clinical:medical_records:read',
     'clinical:medical_records:write',
+    'clinical:patients:deactivate',
     'clinical:service_reports:create',
     'clinical:service_reports:extract',
     'clinical:service_reports:verify',
@@ -475,6 +500,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     'catalog:services:manage',
     'catalog:packages:manage',
     'catalog:practitioners:customize',
+    'catalog:discounts:manage',
     'admin:settings:general',
     'admin:settings:staff_roles',
     'admin:settings:audit_logs',
@@ -489,6 +515,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     'clinical:queue:call',
     'clinical:medical_records:read',
     'clinical:medical_records:write',
+    'clinical:patients:deactivate',
     'clinical:service_reports:create',
     'clinical:service_reports:extract',
     'clinical:service_reports:verify',
@@ -528,6 +555,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     'clinical:queue:manage',
     'clinical:medical_records:read',
     'clinical:medical_records:write',
+    'clinical:patients:deactivate',
     'clinical:service_reports:create',
     'clinical:service_reports:extract',
     'clinical:service_reports:sync',
@@ -563,6 +591,7 @@ export const RBAC_STORAGE_CONFIG = {
   redisPoliciesKey: 'auth:role_policies',
   redisOverridesKey: 'auth:staff_overrides',
   redisRevokedUsersKey: 'auth:staff:revoked',
+  redisRevokedPortalUsersKey: 'auth:portal:revoked',
   redisVersionKey: 'auth:permissions:version',
   redisBootstrapLockKey: 'auth:role_policies:bootstrap_lock',
   redisTtlSeconds: 86_400, // 24 hours
@@ -579,4 +608,6 @@ export const RESTRICTED_IMPERSONATION_PERMISSIONS: PermissionKey[] = [
   'admin:settings:staff_roles',
   'admin:impersonation:assume',
   'financial:closeout:audit',
+  'clinical:patients:deactivate',
+  'clinical:patients:delete',
 ];

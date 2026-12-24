@@ -7,6 +7,7 @@ import {
   ExternalLink,
   HeartPulse,
   IdCard,
+  Pencil,
   ShieldCheck,
   Stethoscope,
   UserRound,
@@ -67,6 +68,15 @@ import {
   type PinnedInBodySnapshot,
 } from '@/modules/service-reports/domain/pinned-inbody.types';
 import type { PatientAssessmentLedgerEntry } from '@/modules/assessments/domain/assessment.types';
+import type {
+  ActivePractitionerOption,
+  NutritionEditableSectionKey,
+  PatientEditCapabilities,
+} from '@/modules/patients/domain/admin-patient-edit.types';
+import { EditPatientIdentityDialog } from '@/components/admin/patients/edit/EditPatientIdentityDialog';
+import { EditPatientInsuranceDialog } from '@/components/admin/patients/edit/EditPatientInsuranceDialog';
+import { EditPatientClinicalDialog } from '@/components/admin/patients/edit/EditPatientClinicalDialog';
+import { EditPatientNutritionSectionDialog } from '@/components/admin/patients/edit/EditPatientNutritionSectionDialog';
 import { Loader2 } from 'lucide-react';
 
 export interface PatientFullDossierCardsProps {
@@ -81,6 +91,8 @@ export interface PatientFullDossierCardsProps {
   readonly proposedActions?: ProposedClinicalAction[];
   readonly assessments?: readonly PatientAssessmentLedgerEntry[];
   readonly isAssessmentsLoading?: boolean;
+  readonly editCapabilities?: PatientEditCapabilities;
+  readonly practitioners?: readonly ActivePractitionerOption[];
 }
 
 interface FieldRowProps {
@@ -119,6 +131,37 @@ function resolveSexDisplay(sex: string | null | undefined, copy: PatientProfileC
   return null;
 }
 
+type ActiveEditModal =
+  | { readonly kind: 'identity' }
+  | { readonly kind: 'insurance' }
+  | { readonly kind: 'clinical' }
+  | { readonly kind: 'nutrition'; readonly section: NutritionEditableSectionKey };
+
+function CardEditButton({
+  label,
+  sectionTitle,
+  testId,
+  onClick,
+}: {
+  readonly label: string;
+  readonly sectionTitle: string;
+  readonly testId: string;
+  readonly onClick: () => void;
+}): React.ReactElement {
+  return (
+    <button
+      type="button"
+      data-testid={testId}
+      aria-label={`${label}: ${sectionTitle}`}
+      onClick={onClick}
+      className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg bg-white/90 hover:bg-[#1C3B2B] text-[#1C3B2B] hover:text-white border border-slate-200/90 hover:border-[#1C3B2B] text-[11px] font-bold transition-colors shadow-2xs cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1C3B2B]/30"
+    >
+      <Pencil className="w-3 h-3" />
+      <span>{label}</span>
+    </button>
+  );
+}
+
 /**
  * Full Patient Data dossier organized into 2 instant child tabs operating on the same PatientDoc:
  * - "البيانات التعريفية" (Personal Information, Medical Insurance, Subscription & Family Account)
@@ -137,10 +180,20 @@ export function PatientFullDossierCards({
   proposedActions,
   assessments = [],
   isAssessmentsLoading = false,
+  editCapabilities,
+  practitioners = [],
 }: PatientFullDossierCardsProps): React.ReactElement {
   const [activeSubTab, setActiveSubTab] = useState<PatientDataSubSectionKey>(defaultSubSection);
+  const [activeEditModal, setActiveEditModal] = useState<ActiveEditModal | null>(null);
   const resolvedCopy = copy ?? getPatientProfileCopy(locale);
   const { dossier } = resolvedCopy;
+  const editCopy = dossier.edit;
+  const maritalDisplay = profile.marital_status
+    ? editCopy.maritalStatuses[profile.marital_status] ?? profile.marital_status
+    : null;
+  const referralDisplay = profile.custom_referral_source
+    ? editCopy.referralSources[profile.custom_referral_source] ?? profile.custom_referral_source
+    : null;
   const sexDisplay = resolveSexDisplay(profile.sex, resolvedCopy);
   const ageDisplay = age !== null ? resolvedCopy.header.ageYears(age) : null;
   const dobDisplay = profile.dob ? formatDateDDMMYYYY(profile.dob) : null;
@@ -386,6 +439,16 @@ export function PatientFullDossierCards({
             tone="emerald"
             collapseLabel={dossier.accordion.collapseLabel}
             expandLabel={dossier.accordion.expandLabel}
+            headerActions={
+              editCapabilities?.canEditIdentity ? (
+                <CardEditButton
+                  label={editCopy.editButton}
+                  sectionTitle={dossier.personal.title}
+                  testId="edit-identity-btn"
+                  onClick={() => setActiveEditModal({ kind: 'identity' })}
+                />
+              ) : undefined
+            }
           >
             <div className="grid grid-cols-2 gap-2.5">
               <DossierFieldRow
@@ -410,6 +473,11 @@ export function PatientFullDossierCards({
                 fallback={dossier.notRecorded}
               />
               <DossierFieldRow
+                label={dossier.personal.maritalStatusLabel}
+                value={maritalDisplay}
+                fallback={dossier.notRecorded}
+              />
+              <DossierFieldRow
                 label={dossier.personal.occupationLabel}
                 value={profile.occupation}
                 fallback={dossier.notRecorded}
@@ -421,7 +489,7 @@ export function PatientFullDossierCards({
               />
               <DossierFieldRow
                 label={dossier.personal.referralSourceLabel}
-                value={profile.custom_referral_source}
+                value={referralDisplay}
                 fallback={dossier.notRecorded}
               />
               <DossierFieldRow
@@ -429,14 +497,12 @@ export function PatientFullDossierCards({
                 value={profile.workflow_state}
                 fallback={dossier.notRecorded}
               />
-              <div className="col-span-2">
-                <DossierFieldRow
-                  label={dossier.personal.registeredAtLabel}
-                  value={registrationDisplay}
-                  fallback={dossier.notRecorded}
-                  mono
-                />
-              </div>
+              <DossierFieldRow
+                label={dossier.personal.registeredAtLabel}
+                value={registrationDisplay}
+                fallback={dossier.notRecorded}
+                mono
+              />
             </div>
           </PatientDossierSectionCard>
 
@@ -449,6 +515,16 @@ export function PatientFullDossierCards({
               tone="teal"
               collapseLabel={dossier.accordion.collapseLabel}
               expandLabel={dossier.accordion.expandLabel}
+              headerActions={
+                editCapabilities?.canEditInsurance ? (
+                  <CardEditButton
+                    label={editCopy.editButton}
+                    sectionTitle={dossier.insurance.title}
+                    testId="edit-insurance-btn"
+                    onClick={() => setActiveEditModal({ kind: 'insurance' })}
+                  />
+                ) : undefined
+              }
               badge={
                 <Badge
                   variant="outline"
@@ -601,6 +677,16 @@ export function PatientFullDossierCards({
             tone="rose"
             collapseLabel={dossier.accordion.collapseLabel}
             expandLabel={dossier.accordion.expandLabel}
+            headerActions={
+              editCapabilities?.canEditClinical ? (
+                <CardEditButton
+                  label={editCopy.editButton}
+                  sectionTitle={dossier.clinical.title}
+                  testId="edit-clinical-btn"
+                  onClick={() => setActiveEditModal({ kind: 'clinical' })}
+                />
+              ) : undefined
+            }
             actionsColumn={
               <SectionProposedActionsColumn
                 actions={clinicalActions}
@@ -711,6 +797,17 @@ export function PatientFullDossierCards({
                       fallback={dossier.notRecorded}
                     />
                   )}
+
+                  {profile.other_risk_factors && (
+                    <div className="rounded-xl bg-[#F9F8F6] border border-slate-100 px-4 py-3.5 space-y-1">
+                      <div className="text-[11px] font-semibold text-slate-500">
+                        {dossier.clinical.otherRiskFactorsLabel}
+                      </div>
+                      <p className="text-xs leading-relaxed whitespace-pre-wrap font-medium text-slate-800">
+                        {profile.other_risk_factors}
+                      </p>
+                    </div>
+                  )}
                 </div>
               </PatientDossierSectionCard>
 
@@ -722,6 +819,18 @@ export function PatientFullDossierCards({
             tone="amber"
             collapseLabel={dossier.accordion.collapseLabel}
             expandLabel={dossier.accordion.expandLabel}
+            headerActions={
+              editCapabilities?.canEditClinical ? (
+                <CardEditButton
+                  label={editCopy.editButton}
+                  sectionTitle={nutritionCopy.eatingBehavior.title}
+                  testId="edit-nutrition-eatingBehavior-btn"
+                  onClick={() =>
+                    setActiveEditModal({ kind: 'nutrition', section: 'eatingBehavior' })
+                  }
+                />
+              ) : undefined
+            }
             actionsColumn={
               <SectionProposedActionsColumn
                 actions={eatingActions}
@@ -799,6 +908,22 @@ export function PatientFullDossierCards({
                       fallback={dossier.notRecorded}
                     />
                   </div>
+                  {Boolean(eating.appetiteType) && (
+                    <DossierFieldRow
+                      label={nutritionCopy.eatingBehavior.appetiteTypeLabel}
+                      value={String(eating.appetiteType)}
+                      fallback={dossier.notRecorded}
+                    />
+                  )}
+                  {Boolean(eating.earlyHungerNotes) && (
+                    <div className="sm:col-span-2">
+                      <DossierFieldRow
+                        label={nutritionCopy.eatingBehavior.earlyHungerNotesLabel}
+                        value={String(eating.earlyHungerNotes)}
+                        fallback={dossier.notRecorded}
+                      />
+                    </div>
+                  )}
                 </div>
               </PatientDossierSectionCard>
 
@@ -810,6 +935,18 @@ export function PatientFullDossierCards({
             tone="teal"
             collapseLabel={dossier.accordion.collapseLabel}
             expandLabel={dossier.accordion.expandLabel}
+            headerActions={
+              editCapabilities?.canEditClinical ? (
+                <CardEditButton
+                  label={editCopy.editButton}
+                  sectionTitle={nutritionCopy.dietaryPreferences.title}
+                  testId="edit-nutrition-dietaryPreferences-btn"
+                  onClick={() =>
+                    setActiveEditModal({ kind: 'nutrition', section: 'dietaryPreferences' })
+                  }
+                />
+              ) : undefined
+            }
             actionsColumn={
               <SectionProposedActionsColumn
                 actions={dietaryActions}
@@ -860,6 +997,20 @@ export function PatientFullDossierCards({
                   value={dietary.dislikedFoods ? String(dietary.dislikedFoods) : null}
                   fallback={dossier.notRecorded}
                 />
+                {Boolean(dietary.favoriteDrinks) && (
+                  <DossierFieldRow
+                    label={nutritionCopy.dietaryPreferences.favoriteDrinksLabel}
+                    value={String(dietary.favoriteDrinks)}
+                    fallback={dossier.notRecorded}
+                  />
+                )}
+                {Boolean(dietary.sweetsCravings) && (
+                  <DossierFieldRow
+                    label={nutritionCopy.dietaryPreferences.sweetsCravingsLabel}
+                    value={String(dietary.sweetsCravings)}
+                    fallback={dossier.notRecorded}
+                  />
+                )}
               </div>
             </div>
           </PatientDossierSectionCard>
@@ -884,6 +1035,18 @@ export function PatientFullDossierCards({
             tone="emerald"
             collapseLabel={dossier.accordion.collapseLabel}
             expandLabel={dossier.accordion.expandLabel}
+            headerActions={
+              editCapabilities?.canEditClinical ? (
+                <CardEditButton
+                  label={editCopy.editButton}
+                  sectionTitle={nutritionCopy.weightHistory.title}
+                  testId="edit-nutrition-weightHistory-btn"
+                  onClick={() =>
+                    setActiveEditModal({ kind: 'nutrition', section: 'weightHistory' })
+                  }
+                />
+              ) : undefined
+            }
             actionsColumn={
               <SectionProposedActionsColumn
                 actions={weightActions}
@@ -946,6 +1109,20 @@ export function PatientFullDossierCards({
                       fallback={dossier.notRecorded}
                     />
                   </div>
+                  {Boolean(weight.weightGainOnset) && (
+                    <DossierFieldRow
+                      label={nutritionCopy.weightHistory.weightGainOnsetLabel}
+                      value={String(weight.weightGainOnset)}
+                      fallback={dossier.notRecorded}
+                    />
+                  )}
+                  {Boolean(weight.previousDietDuration) && (
+                    <DossierFieldRow
+                      label={nutritionCopy.weightHistory.previousDietDurationLabel}
+                      value={String(weight.previousDietDuration)}
+                      fallback={dossier.notRecorded}
+                    />
+                  )}
                 </div>
               </PatientDossierSectionCard>
 
@@ -957,6 +1134,18 @@ export function PatientFullDossierCards({
             tone="teal"
             collapseLabel={dossier.accordion.collapseLabel}
             expandLabel={dossier.accordion.expandLabel}
+            headerActions={
+              editCapabilities?.canEditClinical ? (
+                <CardEditButton
+                  label={editCopy.editButton}
+                  sectionTitle={nutritionCopy.lifestyleActivity.title}
+                  testId="edit-nutrition-lifestyleActivity-btn"
+                  onClick={() =>
+                    setActiveEditModal({ kind: 'nutrition', section: 'lifestyleActivity' })
+                  }
+                />
+              ) : undefined
+            }
             actionsColumn={
               <SectionProposedActionsColumn
                 actions={lifestyleActions}
@@ -1028,6 +1217,18 @@ export function PatientFullDossierCards({
             tone="amber"
             collapseLabel={dossier.accordion.collapseLabel}
             expandLabel={dossier.accordion.expandLabel}
+            headerActions={
+              editCapabilities?.canEditClinical ? (
+                <CardEditButton
+                  label={editCopy.editButton}
+                  sectionTitle={nutritionCopy.familyHistory.title}
+                  testId="edit-nutrition-familyHistory-btn"
+                  onClick={() =>
+                    setActiveEditModal({ kind: 'nutrition', section: 'familyHistory' })
+                  }
+                />
+              ) : undefined
+            }
             actionsColumn={
               <SectionProposedActionsColumn
                 actions={familyActions}
@@ -1061,6 +1262,16 @@ export function PatientFullDossierCards({
                 value={family.familyDiseaseNature ? String(family.familyDiseaseNature) : null}
                 fallback={dossier.notRecorded}
               />
+              {family.familyAverageWeightKg !== undefined &&
+                family.familyAverageWeightKg !== null &&
+                family.familyAverageWeightKg !== '' && (
+                  <DossierFieldRow
+                    label={nutritionCopy.familyHistory.familyAverageWeightLabel}
+                    value={`${family.familyAverageWeightKg} kg`}
+                    fallback={dossier.notRecorded}
+                    mono
+                  />
+                )}
             </div>
           </PatientDossierSectionCard>
         </div>
@@ -1137,6 +1348,64 @@ export function PatientFullDossierCards({
             )}
           </div>
         </div>
+      )}
+
+      {activeEditModal?.kind === 'identity' && (
+        <EditPatientIdentityDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setActiveEditModal(null);
+          }}
+          profile={profile}
+          canManageStatus={Boolean(editCapabilities?.canManageStatus)}
+          locale={locale}
+        />
+      )}
+
+      {activeEditModal?.kind === 'insurance' && (
+        <EditPatientInsuranceDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setActiveEditModal(null);
+          }}
+          profile={profile}
+          locale={locale}
+        />
+      )}
+
+      {activeEditModal?.kind === 'clinical' && (
+        <EditPatientClinicalDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setActiveEditModal(null);
+          }}
+          profile={profile}
+          practitioners={practitioners}
+          locale={locale}
+        />
+      )}
+
+      {activeEditModal?.kind === 'nutrition' && (
+        <EditPatientNutritionSectionDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setActiveEditModal(null);
+          }}
+          section={activeEditModal.section}
+          profile={profile}
+          existingData={
+            activeEditModal.section === 'eatingBehavior'
+              ? eating
+              : activeEditModal.section === 'dietaryPreferences'
+              ? dietary
+              : activeEditModal.section === 'weightHistory'
+              ? weight
+              : activeEditModal.section === 'lifestyleActivity'
+              ? lifestyle
+              : family
+          }
+          locale={locale}
+        />
       )}
     </div>
   );

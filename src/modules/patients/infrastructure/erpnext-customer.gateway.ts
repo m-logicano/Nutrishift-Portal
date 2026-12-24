@@ -48,7 +48,7 @@ export class ERPNextCustomerGateway {
 
     if (isEmail) {
       const custRes = await erpnext.get<CustomerDoc[]>(
-        `/api/resource/Customer?filters=[["email_id","=","${encodeURIComponent(cleanId.toLowerCase())}"]]&fields=["name","customer_name","email_id","mobile_no","customer_group","creation"]`,
+        `/api/resource/Customer?filters=[["email_id","=","${encodeURIComponent(cleanId.toLowerCase())}"]]&fields=["name","customer_name","email_id","mobile_no","customer_group","disabled","creation"]`,
         CustomerListSchema,
         fetchOpts
       );
@@ -60,7 +60,7 @@ export class ERPNextCustomerGateway {
       ? { revalidate: 0 }
       : { tags: [`customer-phone-${searchDigits}`], revalidate: 60 };
     const custRes = await erpnext.get<CustomerDoc[]>(
-      `/api/resource/Customer?filters=[["mobile_no","like","%${encodeURIComponent(searchDigits)}%"]]&fields=["name","customer_name","email_id","mobile_no","customer_group","creation"]`,
+      `/api/resource/Customer?filters=[["mobile_no","like","%${encodeURIComponent(searchDigits)}%"]]&fields=["name","customer_name","email_id","mobile_no","customer_group","disabled","creation"]`,
       CustomerListSchema,
       phoneOpts
     );
@@ -140,6 +140,22 @@ export class ERPNextCustomerGateway {
         mobile_no: input.mobileNo.trim(),
         territory: input.territory.trim(),
       }
+    );
+  }
+
+  /**
+   * Enables or disables an ERPNext Customer billing record (`disabled = 1 | 0`).
+   */
+  async setCustomerDisabled(customerId: string, disabled: boolean): Promise<CustomerDoc> {
+    const cleanId = (customerId || '').trim();
+    if (!cleanId) {
+      throw new Error('[ERPNextCustomerGateway] customerId is required to update disabled state');
+    }
+
+    return erpnext.put<CustomerDoc>(
+      `/api/resource/Customer/${encodeURIComponent(cleanId)}`,
+      CustomerDocSchema,
+      { disabled: disabled ? 1 : 0 }
     );
   }
 }

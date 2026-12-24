@@ -13,6 +13,11 @@ import {
   User,
 } from 'lucide-react';
 import { requireStaff } from '@/lib/auth/guards';
+import { getActiveImpersonationSession } from '@/modules/auth/application/impersonation.service';
+import {
+  hasPermission,
+  resolveEffectivePermissions,
+} from '@/modules/auth/application/permission-engine';
 import { getPatientProfile } from '@/lib/erpnext/services';
 import { erpnextSubscriptionGateway } from '@/modules/subscriptions/infrastructure/erpnext-subscription.gateway';
 import { PATIENT_PROFILE_CONFIG } from '@/config/patient-profile';
@@ -62,13 +67,24 @@ export default async function AdminPatientDetailLayout({
   children,
   params,
 }: LayoutProps): Promise<React.ReactElement> {
-  const [staff, { locale, dir }, { id }] = await Promise.all([
+  const [staff, { locale, dir }, impersonation, { id }] = await Promise.all([
     requireStaff(),
     resolveAdminLocale(),
+    getActiveImpersonationSession(),
     params,
   ]);
   const patientId = decodeURIComponent(id);
-  const profile = await getPatientProfile(patientId);
+  const isImpersonating = Boolean(impersonation);
+  const [profile, permContext] = await Promise.all([
+    getPatientProfile(patientId),
+    resolveEffectivePermissions(
+      isImpersonating ? impersonation?.assumedUserId || '' : staff.userId || staff.email,
+      isImpersonating ? impersonation?.assumedRole || staff.staffRole : staff.staffRole,
+      isImpersonating,
+      isImpersonating ? undefined : staff.email
+    ),
+  ]);
+  const canDeactivatePatient = hasPermission(permContext, 'clinical:patients:deactivate');
 
   if (!profile) {
     notFound();
@@ -199,6 +215,8 @@ export default async function AdminPatientDetailLayout({
               mobile={profile.mobile}
               tier={tier}
               staffRole={staff.staffRole}
+              profile={profile}
+              canDeactivatePatient={canDeactivatePatient}
               locale={locale}
             />
           </div>

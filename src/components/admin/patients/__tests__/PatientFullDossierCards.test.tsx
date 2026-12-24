@@ -336,4 +336,79 @@ describe('PatientFullDossierCards', () => {
     expect(html).toContain('الاستمارات المسجلة لتقييم الأعراض');
     expect(html).toContain('سجل استمارات تقييم الأعراض المسجلة');
   });
+
+  it('renders Edit buttons strictly per editCapabilities without nested button tags', () => {
+    const identityHtml = renderToStaticMarkup(
+      React.createElement(PatientFullDossierCards, {
+        profile: { ...fullPatient, marital_status: 'Married', other_risk_factors: 'Sedentary' },
+        age: computePatientAge(fullPatient.dob, refDate),
+        subscriptionSnapshot: computeSubscriptionExpirySnapshot(
+          fullPatient.custom_subscription_tier,
+          '2026-12-30',
+          refDate
+        ),
+        clinicalFlags: computeClinicalFlags(fullPatient),
+        defaultSubSection: 'identity',
+        editCapabilities: {
+          canEditIdentity: true,
+          canEditInsurance: true,
+          canEditClinical: false,
+          canManageStatus: false,
+        },
+      })
+    );
+
+    expect(identityHtml).toContain('data-testid="edit-identity-btn"');
+    expect(identityHtml).toContain('data-testid="edit-insurance-btn"');
+    expect(identityHtml).toContain('متزوج / متزوجة');
+    expect(identityHtml).not.toMatch(/<button[^>]*>(?:(?!<\/button>)[\s\S])*<button/);
+
+    const medicalReadOnlyHtml = renderToStaticMarkup(
+      React.createElement(PatientFullDossierCards, {
+        profile: { ...fullPatient, other_risk_factors: 'Sedentary lifestyle' },
+        age: computePatientAge(fullPatient.dob, refDate),
+        subscriptionSnapshot: computeSubscriptionExpirySnapshot(
+          fullPatient.custom_subscription_tier,
+          '2026-12-30',
+          refDate
+        ),
+        clinicalFlags: computeClinicalFlags(fullPatient),
+        defaultSubSection: 'medical',
+        editCapabilities: {
+          canEditIdentity: true,
+          canEditInsurance: true,
+          canEditClinical: false,
+          canManageStatus: false,
+        },
+      })
+    );
+
+    expect(medicalReadOnlyHtml).not.toContain('data-testid="edit-clinical-btn"');
+    expect(medicalReadOnlyHtml).not.toContain('data-testid="edit-nutrition-eatingBehavior-btn"');
+    expect(medicalReadOnlyHtml).toContain('Sedentary lifestyle');
+
+    const medicalEditableHtml = renderToStaticMarkup(
+      React.createElement(PatientFullDossierCards, {
+        profile: fullPatient,
+        age: computePatientAge(fullPatient.dob, refDate),
+        subscriptionSnapshot: computeSubscriptionExpirySnapshot(
+          fullPatient.custom_subscription_tier,
+          '2026-12-30',
+          refDate
+        ),
+        clinicalFlags: computeClinicalFlags(fullPatient),
+        defaultSubSection: 'medical',
+        editCapabilities: {
+          canEditIdentity: false,
+          canEditInsurance: false,
+          canEditClinical: true,
+          canManageStatus: false,
+        },
+      })
+    );
+
+    expect(medicalEditableHtml).toContain('data-testid="edit-clinical-btn"');
+    expect(medicalEditableHtml).toContain('data-testid="edit-nutrition-eatingBehavior-btn"');
+    expect(medicalEditableHtml).toContain('data-testid="edit-nutrition-familyHistory-btn"');
+  });
 });

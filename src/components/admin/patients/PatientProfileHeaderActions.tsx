@@ -8,18 +8,26 @@ import {
   FileUp,
   KeyRound,
   MessageCircle,
+  Pencil,
   Phone,
   PlusCircle,
+  UserCheck,
+  UserX,
 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { PATIENT_PROFILE_CONFIG } from '@/config/patient-profile';
 import type { AdminUiLocale } from '@/config/locale';
+import { STAFF_ROLE_GROUPS } from '@/config/permissions';
 import { getPatientProfileCopy } from '@/copy/patient-profile';
 import { getStaffManagementCopy } from '@/copy/staff-management';
+import type { PatientDoc } from '@/lib/erpnext/types';
 import { buildWhatsAppUrl } from '@/lib/whatsapp/url-builder';
 import { TierOverrideDialog } from '@/components/admin/TierOverrideDialog';
 import { ProvisionPortalAccountDialog } from '@/components/admin/settings/ProvisionPortalAccountDialog';
 import { Button } from '@/components/ui/button';
 import { PatientDocumentUploadDialog } from './PatientDocumentUploadDialog';
+import { EditPatientIdentityDialog } from './edit/EditPatientIdentityDialog';
+import { DeactivatePatientDialog } from './DeactivatePatientDialog';
 
 export interface PatientIdCopyChipProps {
   readonly patientId: string;
@@ -73,6 +81,8 @@ export interface PatientProfileHeaderActionsProps {
   readonly mobile: string | null | undefined;
   readonly tier: string;
   readonly staffRole?: string;
+  readonly profile?: PatientDoc;
+  readonly canDeactivatePatient?: boolean;
   readonly locale: AdminUiLocale;
 }
 
@@ -92,13 +102,29 @@ export function PatientProfileHeaderActions({
   mobile,
   tier,
   staffRole,
+  profile,
+  canDeactivatePatient = false,
   locale,
 }: PatientProfileHeaderActionsProps): React.ReactElement {
+  const router = useRouter();
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [isPortalAccountOpen, setIsPortalAccountOpen] = useState(false);
-  const copy = getPatientProfileCopy(locale).header;
+  const [isEditIdentityOpen, setIsEditIdentityOpen] = useState(false);
+  const [isDeactivateOpen, setIsDeactivateOpen] = useState(false);
+  const profileCopy = getPatientProfileCopy(locale);
+  const copy = profileCopy.header;
+  const editCopy = profileCopy.dossier.edit;
+  const lifecycleCopy = profileCopy.lifecycle.actions;
+  const isPatientDisabled = (profile?.status || '').trim().toLowerCase() === 'disabled';
   const staffCopy = getStaffManagementCopy(locale === 'en' ? 'en' : 'ar');
   const canProvisionPortalAccount = staffRole === 'admin' || staffRole === 'clinic_manager';
+  const canEditIdentity =
+    Boolean(profile) &&
+    Boolean(staffRole) &&
+    (STAFF_ROLE_GROUPS.frontdeskOps as readonly string[]).includes(staffRole || '');
+  const canManageStatus =
+    Boolean(staffRole) &&
+    (STAFF_ROLE_GROUPS.clinicManagement as readonly string[]).includes(staffRole || '');
   const whatsappUrl = buildWhatsAppUrl(mobile);
   const telHref = sanitizeTelHref(mobile);
 
@@ -146,6 +172,20 @@ export function PatientProfileHeaderActions({
           </Link>
         </Button>
 
+        {canEditIdentity && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            data-testid="header-edit-patient-btn"
+            onClick={() => setIsEditIdentityOpen(true)}
+            className="h-8.5 px-3 gap-1.5 bg-white/12 hover:bg-white/20 text-white border border-white/20 font-semibold cursor-pointer"
+          >
+            <Pencil className="w-3.5 h-3.5 text-[#E7C67A]" />
+            <span>{editCopy.editPatientQuickAction}</span>
+          </Button>
+        )}
+
         <Button
           type="button"
           variant="secondary"
@@ -167,6 +207,29 @@ export function PatientProfileHeaderActions({
           >
             <KeyRound className="w-3.5 h-3.5 text-[#E7C67A]" />
             <span>{staffCopy.provisionPortalDialog.headerQuickButton}</span>
+          </Button>
+        )}
+
+        {canDeactivatePatient && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => setIsDeactivateOpen(true)}
+            className={
+              isPatientDisabled
+                ? 'h-8.5 px-3 gap-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-50 border border-emerald-300/40 font-semibold cursor-pointer'
+                : 'h-8.5 px-3 gap-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-50 border border-amber-300/40 font-semibold cursor-pointer'
+            }
+          >
+            {isPatientDisabled ? (
+              <UserCheck className="w-3.5 h-3.5 text-emerald-200" />
+            ) : (
+              <UserX className="w-3.5 h-3.5 text-amber-200" />
+            )}
+            <span>
+              {isPatientDisabled ? lifecycleCopy.headerReactivate : lifecycleCopy.headerDeactivate}
+            </span>
           </Button>
         )}
       </div>
@@ -191,6 +254,28 @@ export function PatientProfileHeaderActions({
             phone: mobile,
             customFamilyRole,
           }}
+        />
+      )}
+      {canEditIdentity && isEditIdentityOpen && profile && (
+        <EditPatientIdentityDialog
+          open={isEditIdentityOpen}
+          onOpenChange={setIsEditIdentityOpen}
+          profile={profile}
+          canManageStatus={canManageStatus}
+          locale={locale}
+        />
+      )}
+
+      {canDeactivatePatient && (
+        <DeactivatePatientDialog
+          open={isDeactivateOpen}
+          onOpenChange={setIsDeactivateOpen}
+          patientId={patientId}
+          patientName={patientName}
+          currentStatus={profile?.status || 'Active'}
+          expectedModified={profile?.modified}
+          locale={locale}
+          onCompleted={() => router.refresh()}
         />
       )}
     </>

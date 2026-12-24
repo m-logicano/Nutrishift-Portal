@@ -21,6 +21,62 @@ export const PATIENT_DATA_SUB_SECTIONS = [
 
 export type PatientDataSubSectionKey = (typeof PATIENT_DATA_SUB_SECTIONS)[number];
 
+export const PATIENT_EDITABLE_STATUSES = ['Active', 'Disabled'] as const;
+export type PatientEditableStatus = (typeof PATIENT_EDITABLE_STATUSES)[number];
+
+export const PATIENT_EDITABLE_SEX_VALUES = ['Female', 'Male', 'Other'] as const;
+export type PatientEditableSex = (typeof PATIENT_EDITABLE_SEX_VALUES)[number];
+
+export const NUTRITION_EDITABLE_SECTIONS = [
+  'eatingBehavior',
+  'dietaryPreferences',
+  'weightHistory',
+  'lifestyleActivity',
+  'familyHistory',
+] as const;
+export type NutritionEditableSectionKey = (typeof NUTRITION_EDITABLE_SECTIONS)[number];
+
+export const PATIENT_REFERRAL_SOURCE_VALUES = [
+  'زيارة مباشرة (Walk-in)',
+  'ترشيح من مريض سابق',
+  'إعلان فيسبوك / انستجرام',
+  'تحويل طبيب آخر',
+  'تأمين صحي / تعاقد شركة',
+  'جوجل ماب / الموقع',
+] as const;
+
+export const PATIENT_EDIT_CONFIG = {
+  validation: {
+    minNameLength: 2,
+    maxNameLength: 120,
+    maxShortTextLength: 120,
+    maxNotesLength: 2_000,
+    maxTagsLength: 500,
+    maxPolicyNoLength: 80,
+    maxCodeLength: 80,
+    maxBirthAgeYears: 130,
+    targetWeightKg: { min: 20, max: 400 },
+    historyWeightKg: { min: 1, max: 500 },
+    mealsPerDay: { min: 1, max: 12 },
+    waterLitersPerDay: { min: 0, max: 20 },
+    caffeineCupsPerDay: { min: 0, max: 30 },
+    exerciseFrequencyPerWeek: { min: 0, max: 14 },
+    previousDietAttemptsCount: { min: 0, max: 100 },
+  },
+  auditActions: {
+    identityUpdate: 'patient.identity.update',
+    insuranceUpdate: 'patient.insurance.update',
+    clinicalUpdate: 'patient.clinical.update',
+    nutritionSectionUpdate: 'patient.nutrition_section.update',
+    accountDeactivate: 'patient.account.deactivate',
+    accountReactivate: 'patient.account.reactivate',
+    accountDelete: 'patient.account.delete',
+  },
+  cacheTags: {
+    practitionersList: 'practitioners-list',
+  },
+} as const;
+
 /**
  * Centralized Configuration for the Admin Full Patient Profile (Spec 077/078).
  * Adheres strictly to Constitution Principle II (No Hardcoded Values).
@@ -91,6 +147,8 @@ export const PATIENT_PROFILE_CONFIG = {
   api: {
     sectionsBundle: (patientId: string): string =>
       `/api/admin/patients/${encodeURIComponent(patientId)}/sections`,
+    lifecyclePreflight: (patientId: string): string =>
+      `/api/admin/patients/${encodeURIComponent(patientId)}/lifecycle-preflight`,
   },
   appointmentStatusStyles: {
     Scheduled: 'bg-sky-50 text-sky-800 border-sky-200',

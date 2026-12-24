@@ -1,11 +1,13 @@
 import { erpnext, ERPNextApiError } from '@/lib/erpnext/client';
 import { PatientDoc, PatientDocSchema } from '@/lib/erpnext/types';
+import type { PatientPrimaryGoal } from '@/config/clinical-profile';
 import type { UpdatePatientMedicalDataInput } from '../domain/patient.types';
 import { z } from 'zod';
 
 const PatientListSchema = z.array(PatientDocSchema);
 
 const OPTIONAL_PINNED_PATIENT_FIELDS = [
+  'custom_primary_goal',
   'custom_pinned_food_recall_json',
   'custom_pinned_symptoms_json',
   'custom_pinned_inbody_json',
@@ -78,6 +80,38 @@ function getActiveGatewayPatientFieldsJson(): string {
 /** Clears cached optional-field exclusions (for unit tests). */
 export function resetOptionalPatientFieldExclusions(): void {
   unavailableOptionalPatientFields.clear();
+}
+
+/**
+ * Raised when ERPNext blocks deleting a Patient record due to linked DocTypes (HTTP 417 LinkExistsError).
+ */
+export class PatientHasLinkedRecordsError extends Error {
+  readonly code = 'HAS_LINKED_RECORDS' as const;
+  readonly patientId: string;
+  readonly detail: string;
+
+  constructor(patientId: string, detail: string) {
+    super(`[ERPNextPatientGateway] Cannot delete linked patient ${patientId}: ${detail}`);
+    this.name = 'PatientHasLinkedRecordsError';
+    this.patientId = patientId;
+    this.detail = detail;
+  }
+}
+
+function isLinkExistsError(err: unknown): string | null {
+  if (!(err instanceof ERPNextApiError) || err.status !== 417) {
+    return null;
+  }
+  const bodyText =
+    typeof err.responseBody === 'string'
+      ? err.responseBody
+      : JSON.stringify(err.responseBody ?? '');
+  const fullText = `${err.message} ${bodyText}`;
+  const isLinked =
+    fullText.includes('LinkExistsError') ||
+    fullText.includes('is linked with') ||
+    fullText.includes('Cannot delete or cancel');
+  return isLinked ? err.message : null;
 }
 
 export class ERPNextPatientGateway {
@@ -231,10 +265,15 @@ export class ERPNextPatientGateway {
   }
 
   /**
-   * Create an ERPNext Patient record
+   * Create an ERPNext Patient record.
+   * Preserves the full patient_name in first_name (with empty middle_name/last_name)
+   * when no explicit split parts are supplied so Frappe's set_full_name() hook
+   * never truncates multi-word names to only the first token.
    */
   async createPatient(data: {
     first_name: string;
+    middle_name?: string;
+    last_name?: string;
     patient_name: string;
     customer: string;
     sex?: 'Male' | 'Female' | 'Other';
@@ -258,12 +297,21 @@ export class ERPNextPatientGateway {
     custom_job_company?: string;
     custom_referral_source?: string;
   }): Promise<PatientDoc> {
+    const trimmedPatientName = (data.patient_name || data.first_name).trim();
+    const hasExplicitNameParts =
+      data.middle_name !== undefined || data.last_name !== undefined;
+    const resolvedFirstName = hasExplicitNameParts
+      ? data.first_name.trim()
+      : trimmedPatientName;
+
     return erpnext.post<PatientDoc>(
       '/api/resource/Patient',
       PatientDocSchema,
       {
-        first_name: data.first_name,
-        patient_name: data.patient_name,
+        first_name: resolvedFirstName,
+        middle_name: data.middle_name ?? '',
+        last_name: data.last_name ?? '',
+        patient_name: trimmedPatientName,
         customer: data.customer,
         sex: data.sex || 'Female',
         dob: data.dob || undefined,
@@ -317,6 +365,8 @@ export class ERPNextPatientGateway {
    */
   async updateClinicalProfile(input: {
     patientId: string;
+    primaryHealthcarePractitioner?: string | null;
+    bloodGroup?: string | null;
     medicalHistory?: string | null;
     medications?: string | null;
     allergies?: string | null;
@@ -328,6 +378,7 @@ export class ERPNextPatientGateway {
     clinicalConditionTags?: string[] | string | null;
     earlyHungerFlag?: boolean | number | null;
     targetWeightKg?: number | null;
+    primaryGoal?: PatientPrimaryGoal | null;
     eatingBehavior?: Record<string, unknown> | string | null;
     dietaryPreferences?: Record<string, unknown> | string | null;
     weightHistory?: Record<string, unknown> | string | null;
@@ -343,6 +394,10 @@ export class ERPNextPatientGateway {
     const payload: Record<string, unknown> = {};
 
     // Standard Native Fields
+    if (input.primaryHealthcarePractitioner !== undefined) {
+      payload.primary_healthcare_practitioner = input.primaryHealthcarePractitioner;
+    }
+    if (input.bloodGroup !== undefined) payload.blood_group = input.bloodGroup;
     if (input.medicalHistory !== undefined) payload.medical_history = input.medicalHistory;
     if (input.medications !== undefined) payload.medication = input.medications;
     if (input.allergies !== undefined) payload.allergies = input.allergies;
@@ -363,6 +418,9 @@ export class ERPNextPatientGateway {
     }
     if (input.targetWeightKg !== undefined) {
       payload.custom_target_weight_kg = input.targetWeightKg;
+    }
+    if (input.primaryGoal !== undefined) {
+      payload.custom_primary_goal = input.primaryGoal;
     }
 
     // Grouped Section JSONs
@@ -419,7 +477,9 @@ export class ERPNextPatientGateway {
     const trimmedName = input.patientName.trim();
     const payload: Record<string, unknown> = {
       patient_name: trimmedName,
-      first_name: trimmedName.split(/\s+/)[0] || trimmedName,
+      first_name: trimmedName,
+      middle_name: '',
+      last_name: '',
       mobile: input.mobile.trim(),
       country: input.country.trim(),
     };
@@ -429,6 +489,87 @@ export class ERPNextPatientGateway {
     if (input.bloodGroup !== undefined) payload.blood_group = input.bloodGroup || null;
     if (input.maritalStatus !== undefined) payload.marital_status = input.maritalStatus || null;
     if (input.occupation !== undefined) payload.occupation = input.occupation || null;
+
+    return erpnext.put<PatientDoc>(
+      `/api/resource/Patient/${encodeURIComponent(cleanId)}`,
+      PatientDocSchema,
+      payload
+    );
+  }
+
+  /**
+   * Admin staff update of Patient identity, contact, and non-clinical metadata.
+   * Explicitly resets middle_name/last_name when updating patient_name so Frappe's
+   * set_full_name() hook never concatenates stale name fragments.
+   */
+  async updatePatientIdentity(input: {
+    patientId: string;
+    patientName: string;
+    mobile?: string | null;
+    country?: string | null;
+    dob?: string | null;
+    sex?: 'Female' | 'Male' | 'Other' | null;
+    maritalStatus?: string | null;
+    occupation?: string | null;
+    jobCompany?: string | null;
+    referralSource?: string | null;
+    status?: 'Active' | 'Disabled';
+  }): Promise<PatientDoc> {
+    const cleanId = (input.patientId || '').trim();
+    if (!cleanId) {
+      throw new Error('[ERPNextPatientGateway] patientId is required to update patient identity');
+    }
+
+    const trimmedName = input.patientName.trim();
+    const payload: Record<string, unknown> = {
+      patient_name: trimmedName,
+      first_name: trimmedName,
+      middle_name: '',
+      last_name: '',
+    };
+
+    if (input.mobile !== undefined) payload.mobile = input.mobile || null;
+    if (input.country !== undefined) payload.country = input.country || null;
+    if (input.dob !== undefined) payload.dob = input.dob || null;
+    if (input.sex !== undefined) payload.sex = input.sex || null;
+    if (input.maritalStatus !== undefined) payload.marital_status = input.maritalStatus || null;
+    if (input.occupation !== undefined) payload.occupation = input.occupation || null;
+    if (input.jobCompany !== undefined) payload.custom_job_company = input.jobCompany || null;
+    if (input.referralSource !== undefined) {
+      payload.custom_referral_source = input.referralSource || null;
+    }
+    if (input.status !== undefined) payload.status = input.status;
+
+    return erpnext.put<PatientDoc>(
+      `/api/resource/Patient/${encodeURIComponent(cleanId)}`,
+      PatientDocSchema,
+      payload
+    );
+  }
+
+  /**
+   * Admin staff update of Patient insurance coverage fields (supports clearing to Self-Pay).
+   */
+  async updatePatientInsurance(input: {
+    patientId: string;
+    insuranceCompany: string | null;
+    insurancePlan: string | null;
+    insurancePolicyNo: string | null;
+    insuranceCode: string | null;
+    insuranceExpiry: string | null;
+  }): Promise<PatientDoc> {
+    const cleanId = (input.patientId || '').trim();
+    if (!cleanId) {
+      throw new Error('[ERPNextPatientGateway] patientId is required to update insurance');
+    }
+
+    const payload: Record<string, unknown> = {
+      custom_insurance_company: input.insuranceCompany || null,
+      custom_insurance_plan: input.insurancePlan || null,
+      custom_insurance_policy_no: input.insurancePolicyNo || null,
+      custom_insurance_code: input.insuranceCode || null,
+      custom_insurance_expiry: input.insuranceExpiry || null,
+    };
 
     return erpnext.put<PatientDoc>(
       `/api/resource/Patient/${encodeURIComponent(cleanId)}`,
@@ -476,6 +617,50 @@ export class ERPNextPatientGateway {
       PatientDocSchema,
       payload
     );
+  }
+
+  /**
+   * Updates only Patient.status ('Active' | 'Disabled') without overwriting demographic fields.
+   */
+  async updatePatientStatus(
+    patientId: string,
+    status: 'Active' | 'Disabled'
+  ): Promise<PatientDoc> {
+    const cleanId = (patientId || '').trim();
+    if (!cleanId) {
+      throw new Error('[ERPNextPatientGateway] patientId is required to update status');
+    }
+
+    return erpnext.put<PatientDoc>(
+      `/api/resource/Patient/${encodeURIComponent(cleanId)}`,
+      PatientDocSchema,
+      { status }
+    );
+  }
+
+  /**
+   * Permanently deletes an unlinked Patient record in ERPNext.
+   * Classifies HTTP 417 LinkExistsError as PatientHasLinkedRecordsError.
+   */
+  async deletePatient(patientId: string): Promise<void> {
+    const cleanId = (patientId || '').trim();
+    if (!cleanId) {
+      throw new Error('[ERPNextPatientGateway] patientId is required to delete patient');
+    }
+
+    try {
+      await erpnext.delete(
+        `/api/resource/Patient/${encodeURIComponent(cleanId)}`,
+        z.unknown(),
+        { revalidate: 0 }
+      );
+    } catch (err) {
+      const linkDetail = isLinkExistsError(err);
+      if (linkDetail) {
+        throw new PatientHasLinkedRecordsError(cleanId, linkDetail);
+      }
+      throw err;
+    }
   }
 }
 

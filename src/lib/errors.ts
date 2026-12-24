@@ -75,6 +75,13 @@ export class CatalogError extends Error {
   }
 }
 
+export class ConflictError extends AppError {
+  constructor(message = 'Resource was modified concurrently by another actor') {
+    super(message, 'CONFLICT', 409);
+    this.name = 'ConflictError';
+  }
+}
+
 export class PackageEntitlementError extends Error {
   constructor(
     public readonly entitlementId: string,

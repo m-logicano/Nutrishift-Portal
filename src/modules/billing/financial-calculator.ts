@@ -18,6 +18,7 @@ export function calculateAppointmentFinancials(params: {
   paymentEntryId?: string;
   referenceNo?: string;
   insuranceCompany?: string;
+  insurancePlan?: string;
   insurancePolicyNo?: string;
   copayAmount?: number;
 }): AppointmentFinancialSnapshot {
@@ -65,6 +66,7 @@ export function calculateAppointmentFinancials(params: {
     paymentEntryId: params.paymentEntryId,
     referenceNo: params.referenceNo,
     insuranceCompany: params.insuranceCompany,
+    insurancePlan: params.insurancePlan,
     insurancePolicyNo: params.insurancePolicyNo,
     copayAmount: params.copayAmount,
   };

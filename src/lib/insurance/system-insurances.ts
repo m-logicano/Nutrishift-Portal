@@ -375,3 +375,77 @@ export function getPlansForPayor(payorName: string): InsurancePlanDefinition[] {
   );
   return found ? found.plans : [];
 }
+
+/**
+ * Resolves a canonical insurance payor definition by exact name or ID.
+ */
+export function findInsurancePayor(payorNameOrId: string): InsurancePayorDefinition | undefined {
+  if (!payorNameOrId) return undefined;
+  const normalized = payorNameOrId.trim().toLowerCase();
+  return SYSTEM_INSURANCE_PAYORS.find(
+    (p) => p.name.trim().toLowerCase() === normalized || p.id.toLowerCase() === normalized
+  );
+}
+
+const PAYOR_TYPE_BADGE_CLASSES: Record<InsurancePayorDefinition['type'], string> = {
+  Insurance: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  TPA: 'bg-purple-50 text-purple-700 border-purple-200',
+  Syndicate: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  Corporate: 'bg-amber-50 text-amber-800 border-amber-200',
+  Government: 'bg-sky-50 text-sky-700 border-sky-200',
+};
+
+export interface InsuranceComboboxOption {
+  value: string;
+  label: string;
+  subtitle?: string;
+  badge?: string;
+  badgeClassName?: string;
+  keywords?: readonly string[];
+}
+
+/**
+ * Maps canonical SYSTEM_INSURANCE_PAYORS to SearchableCombobox options.
+ */
+export function getInsurancePayorOptions(
+  typeLabels: Record<InsurancePayorDefinition['type'], string>,
+  formatPlansCount: (count: number) => string
+): InsuranceComboboxOption[] {
+  return SYSTEM_INSURANCE_PAYORS.map((payor) => {
+    const subtitleParts = [
+      payor.code,
+      payor.hotline ? `☎ ${payor.hotline}` : undefined,
+      formatPlansCount(payor.plans.length),
+    ].filter(Boolean);
+
+    return {
+      value: payor.name,
+      label: payor.name,
+      subtitle: subtitleParts.join(' · '),
+      badge: typeLabels[payor.type],
+      badgeClassName: PAYOR_TYPE_BADGE_CLASSES[payor.type],
+      keywords: [payor.id, payor.code ?? '', payor.type, typeLabels[payor.type], payor.hotline ?? ''],
+    };
+  });
+}
+
+const PLAN_CATEGORY_BADGE_CLASSES: Record<NonNullable<InsurancePlanDefinition['category']>, string> = {
+  VIP: 'bg-amber-50 text-amber-800 border-amber-200',
+  Gold: 'bg-yellow-50 text-yellow-800 border-yellow-200',
+  Silver: 'bg-slate-100 text-slate-700 border-slate-200',
+  Standard: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  Syndicate: 'bg-teal-50 text-teal-700 border-teal-200',
+};
+
+/**
+ * Maps plans for a canonical insurance payor to SearchableCombobox options.
+ */
+export function getInsurancePlanOptions(payorNameOrId: string): InsuranceComboboxOption[] {
+  return getPlansForPayor(payorNameOrId).map((plan) => ({
+    value: plan.name,
+    label: plan.name,
+    badge: plan.category,
+    badgeClassName: plan.category ? PLAN_CATEGORY_BADGE_CLASSES[plan.category] : undefined,
+    keywords: [plan.id, plan.category ?? ''],
+  }));
+}

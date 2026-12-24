@@ -47,6 +47,10 @@ import { PatientAuditLogTable } from '@/components/admin/patients/PatientAuditLo
 import { PatientInvestigationsSection } from '@/components/admin/investigations/PatientInvestigationsSection';
 import { getInvestigationsCopy } from '@/copy/investigations';
 import { INVESTIGATIONS_CONFIG } from '@/config/investigations';
+import type {
+  ActivePractitionerOption,
+  PatientEditCapabilities,
+} from '@/modules/patients/domain/admin-patient-edit.types';
 import Link from 'next/link';
 import { FlaskConical } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -58,6 +62,8 @@ export interface PatientProfileWorkspaceProps {
   readonly clinicalFlags: PatientClinicalFlags;
   readonly initialSection?: PatientProfileSectionKey;
   readonly locale?: AdminUiLocale;
+  readonly editCapabilities?: PatientEditCapabilities;
+  readonly practitioners?: readonly ActivePractitionerOption[];
 }
 
 interface WorkspaceTabMeta {
@@ -153,6 +159,8 @@ export function PatientProfileWorkspace({
   clinicalFlags,
   initialSection = PATIENT_PROFILE_CONFIG.defaultSection,
   locale = 'ar',
+  editCapabilities,
+  practitioners,
 }: PatientProfileWorkspaceProps): React.ReactElement {
   const safeInitial = PATIENT_PROFILE_SECTIONS.includes(initialSection)
     ? initialSection
@@ -371,6 +379,8 @@ export function PatientProfileWorkspace({
           locale={locale}
           assessments={bundle?.assessments.ok ? bundle.assessments.data.assessments : []}
           isAssessmentsLoading={!bundle}
+          editCapabilities={editCapabilities}
+          practitioners={practitioners}
         />
       )}
 

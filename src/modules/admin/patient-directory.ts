@@ -53,6 +53,7 @@ export async function listPatients(
     'status',
     'custom_subscription_tier',
     'creation',
+    'modified',
   ]);
 
   let endpoint = `/api/resource/Patient?fields=${encodeURIComponent(fields)}&order_by=creation%20desc&limit_page_length=${pageSize}&limit_start=${limitStart}`;

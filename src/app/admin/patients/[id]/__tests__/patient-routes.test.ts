@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   requireStaff: vi.fn().mockResolvedValue({
+    userId: 'doc-1',
     email: 'doc@nutrishift.clinic',
     name: 'Dr. Nutrition',
     staffRole: 'dietitian',
@@ -13,7 +14,18 @@ const mocks = vi.hoisted(() => ({
   requirePermission: vi.fn().mockResolvedValue({
     userId: 'doc@nutrishift.clinic',
     roleId: 'dietitian',
+    permissions: ['clinical:medical_records:write'],
   }),
+  resolveEffectivePermissions: vi.fn().mockResolvedValue({
+    userId: 'doc-1',
+    roleId: 'dietitian',
+    permissions: ['clinical:medical_records:write'],
+    isImpersonating: false,
+  }),
+  getActiveImpersonationSession: vi.fn().mockResolvedValue(null),
+  listActivePractitioners: vi.fn().mockResolvedValue([
+    { id: 'Dr. Nutrition', name: 'Dr. Nutrition' },
+  ]),
   resolveAdminLocale: vi.fn().mockResolvedValue({
     locale: 'ar',
     dir: 'rtl',
@@ -40,6 +52,17 @@ vi.mock('@/lib/auth/guards', () => ({
 
 vi.mock('@/modules/auth/application/permission-engine', () => ({
   requirePermission: mocks.requirePermission,
+  resolveEffectivePermissions: mocks.resolveEffectivePermissions,
+  hasPermission: (ctx: { permissions?: string[] } | null, key: string) =>
+    Boolean(ctx?.permissions?.includes(key)),
+}));
+
+vi.mock('@/modules/auth/application/impersonation.service', () => ({
+  getActiveImpersonationSession: mocks.getActiveImpersonationSession,
+}));
+
+vi.mock('@/modules/appointments/infrastructure/practitioner.repo', () => ({
+  listActivePractitioners: mocks.listActivePractitioners,
 }));
 
 vi.mock('@/lib/i18n/server-locale', () => ({

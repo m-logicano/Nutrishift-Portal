@@ -1,5 +1,11 @@
 import React from 'react';
 import { requireStaff } from '@/lib/auth/guards';
+import { resolveAdminLocale } from '@/lib/i18n/server-locale';
+import { getActiveImpersonationSession } from '@/modules/auth/application/impersonation.service';
+import {
+  hasPermission,
+  resolveEffectivePermissions,
+} from '@/modules/auth/application/permission-engine';
 import { listPatients } from '@/modules/admin/patient-directory';
 import { getClinicDefaults } from '@/modules/admin/clinic-settings';
 import { erpnextSubscriptionGateway } from '@/modules/subscriptions/infrastructure/erpnext-subscription.gateway';
@@ -21,9 +27,23 @@ interface PageProps {
 }
 
 export default async function AdminPatientsPage({ searchParams }: PageProps) {
-  await requireStaff();
+  const [staff, { locale }, impersonation, resolvedParams] = await Promise.all([
+    requireStaff(),
+    resolveAdminLocale(),
+    getActiveImpersonationSession(),
+    searchParams,
+  ]);
 
-  const resolvedParams = await searchParams;
+  const isImpersonating = Boolean(impersonation);
+  const permContext = await resolveEffectivePermissions(
+    isImpersonating ? impersonation?.assumedUserId || '' : staff.userId || staff.email,
+    isImpersonating ? impersonation?.assumedRole || staff.staffRole : staff.staffRole,
+    isImpersonating,
+    isImpersonating ? undefined : staff.email
+  );
+  const canDeletePatient = hasPermission(permContext, 'clinical:patients:delete');
+  const canDeactivatePatient = hasPermission(permContext, 'clinical:patients:deactivate');
+
   const page = parseInt(resolvedParams.page || '0', 10);
   const search = resolvedParams.search || '';
   const tier = resolvedParams.tier || 'all';
@@ -129,6 +149,9 @@ export default async function AdminPatientsPage({ searchParams }: PageProps) {
         page={result.page}
         pageSize={result.pageSize}
         defaults={defaults}
+        canDeletePatient={canDeletePatient}
+        canDeactivatePatient={canDeactivatePatient}
+        locale={locale}
       />
     </div>
   );

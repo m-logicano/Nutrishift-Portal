@@ -13,12 +13,19 @@ import {
   Calendar,
   CalendarPlus,
   Loader2,
+  Trash2,
+  UserCheck,
+  UserX,
 } from 'lucide-react';
+import type { AdminUiLocale } from '@/config/locale';
+import { getPatientProfileCopy } from '@/copy/patient-profile';
 import type { PatientDoc } from '@/lib/erpnext/types';
 import type { ClinicDefaults } from '@/modules/admin/clinic-settings.types';
 import type { CustomerSubscriptionRecord } from '@/modules/subscriptions/domain/customer-subscription.port';
 import type { SelectedPatient } from './PatientSearchCombobox';
 import { QuickAppointmentDialog } from './QuickAppointmentDialog';
+import { DeletePatientDialog } from './patients/DeletePatientDialog';
+import { DeactivatePatientDialog } from './patients/DeactivatePatientDialog';
 import { formatDateDDMMYYYY } from '@/lib/timezone';
 import { SubscriptionStatusBadge } from '@/components/subscriptions/SubscriptionStatusBadge';
 import { PatientProfileLink } from './PatientProfileLink';
@@ -40,6 +47,9 @@ interface PatientDirectoryTableProps {
   page: number;
   pageSize: number;
   defaults?: ClinicDefaults;
+  canDeletePatient?: boolean;
+  canDeactivatePatient?: boolean;
+  locale?: AdminUiLocale;
 }
 
 export function PatientDirectoryTable({
@@ -49,15 +59,23 @@ export function PatientDirectoryTable({
   page,
   pageSize,
   defaults,
+  canDeletePatient = false,
+  canDeactivatePatient = false,
+  locale = 'ar',
 }: PatientDirectoryTableProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
+  const lifecycleCopy = getPatientProfileCopy(locale).lifecycle.actions;
 
   // Quick appointment modal state
   const [appointmentDialogOpen, setAppointmentDialogOpen] = useState(false);
   const [patientForAppointment, setPatientForAppointment] = useState<SelectedPatient | null>(null);
+
+  // Lifecycle modals state
+  const [patientForDelete, setPatientForDelete] = useState<PatientDoc | null>(null);
+  const [patientForDeactivate, setPatientForDeactivate] = useState<PatientDoc | null>(null);
 
   const totalPages = Math.ceil(total / pageSize);
   const startCount = total === 0 ? 0 : page * pageSize + 1;
@@ -239,17 +257,32 @@ export function PatientDirectoryTable({
                           <div className="relative group/tip">
                             <button
                               type="button"
+                              disabled={!isActive}
                               onClick={() => handleOpenAppointment(patient)}
-                              className="w-10 h-10 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-300 hover:border-emerald-600 shadow-2xs transition-all flex items-center justify-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500/20 active:scale-95"
-                              aria-label={`حجز موعد للمريض ${patient.patient_name || patient.name}`}
-                              title="حجز موعد جديد للمريض"
+                              className={
+                                isActive
+                                  ? 'w-10 h-10 rounded-xl bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border border-emerald-300 hover:border-emerald-600 shadow-2xs transition-all flex items-center justify-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500/20 active:scale-95'
+                                  : 'w-10 h-10 rounded-xl bg-slate-100 text-slate-400 border border-slate-200 flex items-center justify-center cursor-not-allowed opacity-60'
+                              }
+                              aria-label={
+                                isActive
+                                  ? `حجز موعد للمريض ${patient.patient_name || patient.name}`
+                                  : lifecycleCopy.bookDisabledTooltip
+                              }
+                              title={isActive ? 'حجز موعد جديد للمريض' : lifecycleCopy.bookDisabledTooltip}
                             >
-                              <CalendarPlus className="w-5 h-5 text-emerald-800 group-hover/tip:text-white transition-colors" />
+                              <CalendarPlus
+                                className={
+                                  isActive
+                                    ? 'w-5 h-5 text-emerald-800 group-hover/tip:text-white transition-colors'
+                                    : 'w-5 h-5 text-slate-400'
+                                }
+                              />
                             </button>
                             {/* Sleek Tooltip on Hover */}
                             <div className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 hidden group-hover/tip:flex flex-col items-center z-30 transition-all duration-150">
                               <span className="whitespace-nowrap rounded-lg bg-slate-950 px-2.5 py-1 text-[11px] font-bold text-white shadow-lg">
-                                حجز موعد جديد
+                                {isActive ? 'حجز موعد جديد' : lifecycleCopy.bookDisabledTooltip}
                               </span>
                               <span className="w-2 h-2 -mt-1 rotate-45 bg-slate-950"></span>
                             </div>
@@ -273,6 +306,66 @@ export function PatientDirectoryTable({
                               <span className="w-2 h-2 -mt-1 rotate-45 bg-slate-950"></span>
                             </div>
                           </div>
+
+                          {/* 3. Deactivate / Reactivate Button */}
+                          {canDeactivatePatient && (
+                            <div className="relative group/tip">
+                              <button
+                                type="button"
+                                onClick={() => setPatientForDeactivate(patient)}
+                                className={
+                                  isActive
+                                    ? 'w-10 h-10 rounded-xl bg-amber-50 hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-300 hover:border-amber-600 shadow-2xs transition-all flex items-center justify-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-500/20 active:scale-95'
+                                    : 'w-10 h-10 rounded-xl bg-emerald-50 hover:bg-[#1C3B2B] text-[#1C3B2B] hover:text-white border border-emerald-300 hover:border-[#1C3B2B] shadow-2xs transition-all flex items-center justify-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500/20 active:scale-95'
+                                }
+                                aria-label={
+                                  isActive
+                                    ? lifecycleCopy.deactivateAria(patient.patient_name || patient.name)
+                                    : lifecycleCopy.reactivateAria(patient.patient_name || patient.name)
+                                }
+                                title={
+                                  isActive
+                                    ? lifecycleCopy.deactivateTooltip
+                                    : lifecycleCopy.reactivateTooltip
+                                }
+                              >
+                                {isActive ? (
+                                  <UserX className="w-5 h-5 text-amber-800 group-hover/tip:text-white transition-colors" />
+                                ) : (
+                                  <UserCheck className="w-5 h-5 text-[#1C3B2B] group-hover/tip:text-white transition-colors" />
+                                )}
+                              </button>
+                              <div className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 hidden group-hover/tip:flex flex-col items-center z-30 transition-all duration-150">
+                                <span className="whitespace-nowrap rounded-lg bg-slate-950 px-2.5 py-1 text-[11px] font-bold text-white shadow-lg">
+                                  {isActive
+                                    ? lifecycleCopy.deactivateTooltip
+                                    : lifecycleCopy.reactivateTooltip}
+                                </span>
+                                <span className="w-2 h-2 -mt-1 rotate-45 bg-slate-950"></span>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* 4. Delete Patient Button */}
+                          {canDeletePatient && (
+                            <div className="relative group/tip">
+                              <button
+                                type="button"
+                                onClick={() => setPatientForDelete(patient)}
+                                className="w-10 h-10 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 hover:border-rose-600 shadow-2xs transition-all flex items-center justify-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-rose-500/20 active:scale-95"
+                                aria-label={lifecycleCopy.deleteAria(patient.patient_name || patient.name)}
+                                title={lifecycleCopy.deleteTooltip}
+                              >
+                                <Trash2 className="w-5 h-5 text-rose-700 group-hover/tip:text-white transition-colors" />
+                              </button>
+                              <div className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 hidden group-hover/tip:flex flex-col items-center z-30 transition-all duration-150">
+                                <span className="whitespace-nowrap rounded-lg bg-slate-950 px-2.5 py-1 text-[11px] font-bold text-white shadow-lg">
+                                  {lifecycleCopy.deleteTooltip}
+                                </span>
+                                <span className="w-2 h-2 -mt-1 rotate-45 bg-slate-950"></span>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -331,6 +424,47 @@ export function PatientDirectoryTable({
           defaults={defaults}
           initialPatient={patientForAppointment}
           onAppointmentBooked={() => {
+            router.refresh();
+          }}
+        />
+      )}
+
+      {/* Delete Patient Dialog */}
+      {patientForDelete && (
+        <DeletePatientDialog
+          open={Boolean(patientForDelete)}
+          onOpenChange={(open) => {
+            if (!open) setPatientForDelete(null);
+          }}
+          patientId={patientForDelete.name}
+          patientName={patientForDelete.patient_name || patientForDelete.name}
+          expectedModified={patientForDelete.modified}
+          canDeactivate={canDeactivatePatient}
+          locale={locale}
+          onDeleted={() => {
+            router.refresh();
+          }}
+          onRequestDeactivate={() => {
+            const target = patientForDelete;
+            setPatientForDelete(null);
+            setPatientForDeactivate(target);
+          }}
+        />
+      )}
+
+      {/* Deactivate / Reactivate Account Dialog */}
+      {patientForDeactivate && (
+        <DeactivatePatientDialog
+          open={Boolean(patientForDeactivate)}
+          onOpenChange={(open) => {
+            if (!open) setPatientForDeactivate(null);
+          }}
+          patientId={patientForDeactivate.name}
+          patientName={patientForDeactivate.patient_name || patientForDeactivate.name}
+          currentStatus={patientForDeactivate.status || 'Active'}
+          expectedModified={patientForDeactivate.modified}
+          locale={locale}
+          onCompleted={() => {
             router.refresh();
           }}
         />

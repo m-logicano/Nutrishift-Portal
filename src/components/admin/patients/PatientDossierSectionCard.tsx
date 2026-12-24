@@ -14,6 +14,7 @@ export interface PatientDossierSectionCardProps {
   readonly icon: React.ReactElement;
   readonly tone: DossierHeaderTone;
   readonly badge?: React.ReactElement;
+  readonly headerActions?: React.ReactNode;
   readonly defaultOpen?: boolean;
   readonly collapseLabel?: string;
   readonly expandLabel?: string;
@@ -31,6 +32,7 @@ export function PatientDossierSectionCard({
   icon,
   tone,
   badge,
+  headerActions,
   defaultOpen = true,
   collapseLabel = patientProfileCopyAr.dossier.accordion.collapseLabel,
   expandLabel = patientProfileCopyAr.dossier.accordion.expandLabel,
@@ -39,19 +41,22 @@ export function PatientDossierSectionCard({
 }: PatientDossierSectionCardProps): React.ReactElement {
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const styles = PATIENT_PROFILE_CONFIG.dossierHeaderTones[tone];
+  const toggleAriaLabel = isOpen ? `${collapseLabel}: ${title}` : `${expandLabel}: ${title}`;
 
   return (
     <Card className="bg-white border-slate-200/90 rounded-2xl shadow-2xs overflow-hidden">
-      <button
-        type="button"
-        onClick={() => setIsOpen((prev) => !prev)}
-        aria-expanded={isOpen}
-        aria-label={isOpen ? `${collapseLabel}: ${title}` : `${expandLabel}: ${title}`}
-        className={`w-full text-start px-5 py-3.5 border-b transition-colors flex items-center justify-between gap-3 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1C3B2B]/30 ${
+      <div
+        className={`w-full px-5 py-3.5 border-b transition-colors flex items-center justify-between gap-3 ${
           styles.headerBg
         } ${isOpen ? '' : 'border-b-0'}`}
       >
-        <div className="flex items-center gap-3 min-w-0">
+        <button
+          type="button"
+          onClick={() => setIsOpen((prev) => !prev)}
+          aria-expanded={isOpen}
+          aria-label={toggleAriaLabel}
+          className="flex-1 min-w-0 text-start flex items-center gap-3 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1C3B2B]/30 rounded-lg"
+        >
           <div
             className={`w-9 h-9 rounded-xl border flex items-center justify-center shadow-2xs shrink-0 ${styles.iconWrap}`}
           >
@@ -61,19 +66,23 @@ export function PatientDossierSectionCard({
             <h3 className={`text-sm font-extrabold truncate ${styles.titleColor}`}>{title}</h3>
             <p className={`text-[11px] font-medium truncate ${styles.subtitleColor}`}>{subtitle}</p>
           </div>
-        </div>
+        </button>
 
         <div className="flex items-center gap-2 shrink-0">
           {badge}
-          <span
-            className={`w-7 h-7 rounded-lg bg-white/80 border border-white flex items-center justify-center transition-transform duration-200 ${
+          {headerActions}
+          <button
+            type="button"
+            onClick={() => setIsOpen((prev) => !prev)}
+            aria-label={toggleAriaLabel}
+            className={`w-7 h-7 rounded-lg bg-white/80 border border-white flex items-center justify-center transition-transform duration-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1C3B2B]/30 ${
               styles.chevronColor
             } ${isOpen ? 'rotate-180' : 'rotate-0'}`}
           >
             <ChevronDown className="w-4 h-4" />
-          </span>
+          </button>
         </div>
-      </button>
+      </div>
 
       {isOpen && (
         <CardContent className="p-5">

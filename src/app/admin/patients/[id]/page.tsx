@@ -3,6 +3,13 @@ import { notFound } from 'next/navigation';
 import { requireStaff } from '@/lib/auth/guards';
 import { resolveAdminLocale } from '@/lib/i18n/server-locale';
 import { getPatientProfile } from '@/lib/erpnext/services';
+import { STAFF_ROLE_GROUPS } from '@/config/permissions';
+import { getActiveImpersonationSession } from '@/modules/auth/application/impersonation.service';
+import {
+  hasPermission,
+  resolveEffectivePermissions,
+} from '@/modules/auth/application/permission-engine';
+import { listActivePractitioners } from '@/modules/appointments/infrastructure/practitioner.repo';
 import { erpnextSubscriptionGateway } from '@/modules/subscriptions/infrastructure/erpnext-subscription.gateway';
 import {
   PATIENT_PROFILE_CONFIG,
@@ -14,6 +21,7 @@ import {
   computePatientAge,
   computeSubscriptionExpirySnapshot,
 } from '@/lib/patients/patient-profile-metrics';
+import type { PatientEditCapabilities } from '@/modules/patients/domain/admin-patient-edit.types';
 import { PatientProfileWorkspace } from '@/views/admin/patients/PatientProfileWorkspace';
 
 // Matches STORAGE_CONFIG.ERPNEXT.ROUTE_MAX_DURATION_SECONDS (Next.js requires a static literal)
@@ -40,22 +48,49 @@ export default async function AdminPatientProfilePage({
   params,
   searchParams,
 }: PageProps): Promise<React.ReactElement> {
-  const [, { locale }, { id }, resolvedSearch] = await Promise.all([
+  const [staff, { locale }, { id }, resolvedSearch] = await Promise.all([
     requireStaff(),
     resolveAdminLocale(),
     params,
     searchParams ? searchParams : Promise.resolve<{ section?: string }>({}),
   ]);
   const patientId = decodeURIComponent(id);
-  const profile = await getPatientProfile(patientId);
+  const [profile, impersonation] = await Promise.all([
+    getPatientProfile(patientId),
+    getActiveImpersonationSession(),
+  ]);
 
   if (!profile) {
     notFound();
   }
 
-  const customerSubscription = profile.customer
-    ? await erpnextSubscriptionGateway.getActiveSubscriptionForCustomer(profile.customer)
-    : null;
+  const isImpersonating = Boolean(impersonation);
+  const permissionContext = await resolveEffectivePermissions(
+    isImpersonating ? impersonation?.assumedUserId || '' : staff.userId || staff.email,
+    staff.staffRole,
+    isImpersonating,
+    isImpersonating ? undefined : staff.email
+  );
+
+  const canEditFrontdesk = (STAFF_ROLE_GROUPS.frontdeskOps as readonly string[]).includes(
+    staff.staffRole
+  );
+  const canEditClinical = hasPermission(permissionContext, 'clinical:medical_records:write');
+  const editCapabilities: PatientEditCapabilities = {
+    canEditIdentity: canEditFrontdesk,
+    canEditInsurance: canEditFrontdesk,
+    canEditClinical,
+    canManageStatus: (STAFF_ROLE_GROUPS.clinicManagement as readonly string[]).includes(
+      staff.staffRole
+    ),
+  };
+
+  const [customerSubscription, practitioners] = await Promise.all([
+    profile.customer
+      ? erpnextSubscriptionGateway.getActiveSubscriptionForCustomer(profile.customer)
+      : Promise.resolve(null),
+    canEditClinical ? listActivePractitioners() : Promise.resolve([]),
+  ]);
   const tier =
     customerSubscription?.tier ?? PATIENT_PROFILE_CONFIG.subscription.freeTierKey;
 
@@ -75,6 +110,8 @@ export default async function AdminPatientProfilePage({
       clinicalFlags={clinicalFlags}
       initialSection={initialSection}
       locale={locale}
+      editCapabilities={editCapabilities}
+      practitioners={practitioners}
     />
   );
 }

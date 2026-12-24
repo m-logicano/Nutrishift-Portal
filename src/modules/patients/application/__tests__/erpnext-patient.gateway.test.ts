@@ -73,4 +73,152 @@ describe('ERPNextPatientGateway fail-loud behavior', () => {
     const secondCallUrl = getSpy.mock.calls[1][0] as string;
     expect(secondCallUrl).not.toContain('custom_pinned_symptoms_json');
   });
+
+  it('updatePatientIdentity resets middle_name/last_name and sends explicit nulls for cleared fields', async () => {
+    const putSpy = vi.spyOn(erpnext, 'put').mockResolvedValueOnce({
+      name: 'PAT-001',
+      patient_name: 'Mona Hassan',
+      status: 'Active',
+      custom_subscription_tier: 'free',
+    });
+
+    await gateway.updatePatientIdentity({
+      patientId: 'PAT-001',
+      patientName: '  Mona Hassan  ',
+      mobile: '+201012345678',
+      country: 'Egypt',
+      dob: null,
+      sex: 'Female',
+      maritalStatus: null,
+      occupation: 'Engineer',
+      jobCompany: null,
+      referralSource: null,
+      status: 'Active',
+    });
+
+    expect(putSpy).toHaveBeenCalledWith(
+      '/api/resource/Patient/PAT-001',
+      expect.anything(),
+      expect.objectContaining({
+        patient_name: 'Mona Hassan',
+        first_name: 'Mona Hassan',
+        middle_name: '',
+        last_name: '',
+        dob: null,
+        marital_status: null,
+        custom_job_company: null,
+        custom_referral_source: null,
+        status: 'Active',
+      })
+    );
+  });
+
+  it('updatePatientInsurance explicitly clears all 5 fields to null for Self-Pay', async () => {
+    const putSpy = vi.spyOn(erpnext, 'put').mockResolvedValueOnce({
+      name: 'PAT-001',
+      patient_name: 'Mona Hassan',
+      status: 'Active',
+      custom_subscription_tier: 'free',
+    });
+
+    await gateway.updatePatientInsurance({
+      patientId: 'PAT-001',
+      insuranceCompany: null,
+      insurancePlan: null,
+      insurancePolicyNo: null,
+      insuranceCode: null,
+      insuranceExpiry: null,
+    });
+
+    expect(putSpy).toHaveBeenCalledWith(
+      '/api/resource/Patient/PAT-001',
+      expect.anything(),
+      {
+        custom_insurance_company: null,
+        custom_insurance_plan: null,
+        custom_insurance_policy_no: null,
+        custom_insurance_code: null,
+        custom_insurance_expiry: null,
+      }
+    );
+  });
+
+  it('updateClinicalProfile forwards primary_healthcare_practitioner and blood_group', async () => {
+    const putSpy = vi.spyOn(erpnext, 'put').mockResolvedValueOnce({
+      name: 'PAT-001',
+      patient_name: 'Mona Hassan',
+      status: 'Active',
+      custom_subscription_tier: 'free',
+    });
+
+    await gateway.updateClinicalProfile({
+      patientId: 'PAT-001',
+      primaryHealthcarePractitioner: 'Dr. Amr',
+      bloodGroup: 'A+',
+      allergies: 'Peanuts',
+    });
+
+    expect(putSpy).toHaveBeenCalledWith(
+      '/api/resource/Patient/PAT-001',
+      expect.anything(),
+      expect.objectContaining({
+        primary_healthcare_practitioner: 'Dr. Amr',
+        blood_group: 'A+',
+        allergies: 'Peanuts',
+      })
+    );
+  });
+
+  it('createPatient preserves full patient_name in first_name and resets middle_name/last_name', async () => {
+    const postSpy = vi.spyOn(erpnext, 'post').mockResolvedValueOnce({
+      name: 'PAT-2026-00123',
+      patient_name: 'سالم جميل حسن',
+      status: 'Active',
+      custom_subscription_tier: 'free',
+    });
+
+    await gateway.createPatient({
+      first_name: 'سالم',
+      patient_name: 'سالم جميل حسن',
+      customer: 'CUST-123',
+    });
+
+    expect(postSpy).toHaveBeenCalledWith(
+      '/api/resource/Patient',
+      expect.anything(),
+      expect.objectContaining({
+        first_name: 'سالم جميل حسن',
+        middle_name: '',
+        last_name: '',
+        patient_name: 'سالم جميل حسن',
+      })
+    );
+  });
+
+  it('updatePatientDemographics preserves full patient_name in first_name and resets middle_name/last_name', async () => {
+    const putSpy = vi.spyOn(erpnext, 'put').mockResolvedValueOnce({
+      name: 'PAT-2026-00123',
+      patient_name: 'سالم جميل حسن',
+      status: 'Active',
+      custom_subscription_tier: 'free',
+    });
+
+    await gateway.updatePatientDemographics({
+      patientId: 'PAT-2026-00123',
+      patientName: 'سالم جميل حسن',
+      mobile: '+201012345678',
+      country: 'Egypt',
+    });
+
+    expect(putSpy).toHaveBeenCalledWith(
+      '/api/resource/Patient/PAT-2026-00123',
+      expect.anything(),
+      expect.objectContaining({
+        patient_name: 'سالم جميل حسن',
+        first_name: 'سالم جميل حسن',
+        middle_name: '',
+        last_name: '',
+      })
+    );
+  });
 });

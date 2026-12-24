@@ -108,6 +108,14 @@ export const PERMISSION_COPY: Record<PermissionKey, { title: string; description
     title: 'تصدير وتحميل الملفات الطبية',
     description: 'تنزيل التقارير الطبية الكاملة وقياسات المرضى كملفات PDF/Excel',
   },
+  'clinical:patients:deactivate': {
+    title: 'تعطيل وإعادة تفعيل حسابات المرضى',
+    description: 'تعطيل ملف المريض وإيقاف دخول البوابة وإبطال الجلسات النشطة مع حماية الحسابات العائلية',
+  },
+  'clinical:patients:delete': {
+    title: 'حذف ملفات المرضى غير المرتبطة',
+    description: 'الحذف النهائي لملفات المرضى التي لا تحتوي على سجلات طبية أو مالية مرتبطة (إجراء حرج)',
+  },
   'clinical:service_reports:create': {
     title: 'تسجيل تقارير الخدمات التشخيصية',
     description: 'إنشاء مسودات تقارير InBody والخدمات الطبية وربطها بالفواتير أو الباقات',
@@ -211,6 +219,10 @@ export const PERMISSION_COPY: Record<PermissionKey, { title: string; description
   'catalog:practitioners:customize': {
     title: 'تخصيص أسعار الأطباء وعقود العمولات',
     description: 'ربط الأطباء بخدمات محددة وتحديد نسب الاستحقاق المالي',
+  },
+  'catalog:discounts:manage': {
+    title: 'إدارة الخصومات والعروض المؤقتة',
+    description: 'إنشاء وتعديل وتفعيل قواعد الخصم المؤقت على الخدمات لفترة محددة',
   },
 
   // Admin

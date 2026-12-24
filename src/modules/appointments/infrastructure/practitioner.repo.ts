@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { cache } from 'react';
 import { erpnext } from '@/lib/erpnext/client';
 import { ConfigurationError } from '@/lib/errors';
+import { PATIENT_EDIT_CONFIG } from '@/config/patient-profile';
 
 const PractitionerScheduleLinkSchema = z.object({
   schedule: z.string(),
@@ -86,3 +87,44 @@ export const getPractitioner = cache(
 export function resolveServiceUnit(practitioner: PractitionerDoc): string | undefined {
   return practitioner.practitioner_schedules[0]?.service_unit ?? undefined;
 }
+
+const ActivePractitionerListItemSchema = z.object({
+  name: z.string(),
+  practitioner_name: z.string().optional().nullable(),
+});
+
+const ActivePractitionerListSchema = z.array(ActivePractitionerListItemSchema);
+
+export interface ActivePractitionerSummary {
+  readonly id: string;
+  readonly name: string;
+}
+
+/**
+ * Fetches active Healthcare Practitioners from ERPNext with a 1-hour tagged cache.
+ * Used to populate practitioner assignment selectors without delaying initial SSR paint.
+ */
+export const listActivePractitioners = cache(
+  async (): Promise<readonly ActivePractitionerSummary[]> => {
+    const params = new URLSearchParams({
+      fields: JSON.stringify(['name', 'practitioner_name']),
+      filters: JSON.stringify([['status', '=', 'Active']]),
+      limit_page_length: '100',
+      order_by: 'practitioner_name asc',
+    });
+
+    const rows = await erpnext.get<z.infer<typeof ActivePractitionerListSchema>>(
+      `/api/resource/Healthcare Practitioner?${params.toString()}`,
+      ActivePractitionerListSchema,
+      {
+        revalidate: 3600,
+        tags: [PATIENT_EDIT_CONFIG.cacheTags.practitionersList],
+      }
+    );
+
+    return (rows ?? []).map((row) => ({
+      id: row.name,
+      name: (row.practitioner_name || row.name).trim(),
+    }));
+  }
+);
