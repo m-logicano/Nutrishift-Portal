@@ -3,7 +3,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect, vi } from 'vitest';
 import { AppointmentVitalsTrigger } from '../AppointmentVitalsTrigger';
 import { AppointmentVitalsModal } from '../AppointmentVitalsModal';
-import { PatientVitalSignsDialog } from '@/components/admin/care/PatientVitalSignsDialog';
+import {
+  PatientVitalSignsDialog,
+  buildInitialVitalsFormState,
+} from '@/components/admin/care/PatientVitalSignsDialog';
+import type { VitalSignsRecord } from '@/modules/care/domain/vitals.types';
 import { PatientInBodyCaptureModal } from '@/components/admin/patients/inbody/PatientInBodyCaptureModal';
 
 vi.mock('@/actions/care', () => ({
@@ -161,6 +165,104 @@ describe('US4: AppointmentVitalsTrigger & AppointmentVitalsModal Components', ()
       );
 
       expect(html).toContain('رجوع لقياسات الموعد');
+    });
+
+    it('pre-populates PatientVitalSignsDialog fields when initialVitals is provided', () => {
+      const existingVitals: VitalSignsRecord = {
+        id: 'VS-2026-00042',
+        patientId: 'PAT-00001',
+        patientName: 'سارة أحمد',
+        appointmentId: 'APPT-2026-0001',
+        recordedDate: '2026-11-25',
+        source: 'physical-clinic',
+        weightKg: 78.5,
+        heightCm: 168,
+        bmi: 27.8,
+        upperWaistCm: 84,
+        lowerWaistCm: 94,
+        midWaistCm: 89,
+        bpSystolic: 125,
+        bpDiastolic: 82,
+        pulse: 74,
+        respiratoryRate: 16,
+        temperature: 36.7,
+        rbs: 108,
+        notes: 'ملاحظة سابقة محفوظة',
+        inbodyAttachmentUrl: 'https://example.com/inbody.pdf',
+      };
+
+      const html = renderToStaticMarkup(
+        <PatientVitalSignsDialog
+          isOpen={true}
+          onClose={() => {}}
+          patient={{ id: 'PAT-00001', name: 'سارة أحمد' }}
+          appointmentId="APPT-2026-0001"
+          initialVitals={existingVitals}
+          locale="ar"
+        />
+      );
+
+      expect(html).toContain('value="78.5"');
+      expect(html).toContain('value="168"');
+      expect(html).toContain('value="84"');
+      expect(html).toContain('value="94"');
+      expect(html).toContain('value="89"');
+      expect(html).toContain('value="125"');
+      expect(html).toContain('value="82"');
+      expect(html).toContain('value="74"');
+      expect(html).toContain('value="16"');
+      expect(html).toContain('value="36.7"');
+      expect(html).toContain('value="108"');
+      expect(html).toContain('ملاحظة سابقة محفوظة');
+      expect(html).toContain('value="https://example.com/inbody.pdf"');
+    });
+  });
+
+  describe('buildInitialVitalsFormState', () => {
+    it('leaves manualMidWaistCm empty when midWaistCm matches auto-calculated average', () => {
+      const state = buildInitialVitalsFormState({
+        id: 'VS-1',
+        patientId: 'PAT-1',
+        patientName: 'Test',
+        recordedDate: '2026-11-25',
+        source: 'physical-clinic',
+        upperWaistCm: 80,
+        lowerWaistCm: 90,
+        midWaistCm: 85,
+      });
+
+      expect(state.upperWaistCm).toBe('80');
+      expect(state.lowerWaistCm).toBe('90');
+      expect(state.manualMidWaistCm).toBe('');
+    });
+
+    it('preserves manualMidWaistCm when it differs from auto-calculated average or bounds are missing', () => {
+      const overridden = buildInitialVitalsFormState({
+        id: 'VS-2',
+        patientId: 'PAT-1',
+        patientName: 'Test',
+        recordedDate: '2026-11-25',
+        source: 'physical-clinic',
+        upperWaistCm: 80,
+        lowerWaistCm: 90,
+        midWaistCm: 88,
+      });
+      expect(overridden.manualMidWaistCm).toBe('88');
+
+      const midOnly = buildInitialVitalsFormState({
+        id: 'VS-3',
+        patientId: 'PAT-1',
+        patientName: 'Test',
+        recordedDate: '2026-11-25',
+        source: 'physical-clinic',
+        midWaistCm: 86,
+      });
+      expect(midOnly.manualMidWaistCm).toBe('86');
+    });
+
+    it('returns all empty strings when initialVitals is null or undefined', () => {
+      const empty = buildInitialVitalsFormState(null);
+      expect(Object.values(empty).every((v) => v === '')).toBe(true);
     });
   });
 });

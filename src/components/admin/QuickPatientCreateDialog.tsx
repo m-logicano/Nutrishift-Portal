@@ -16,7 +16,6 @@ import {
   ChevronDown,
   Calendar,
   Sparkles,
-  Globe,
   Layers,
   CreditCard,
 } from 'lucide-react';
@@ -24,7 +23,11 @@ import { createWalkInPatientAction } from '@/actions/admin';
 import type { SelectedPatient } from './PatientSearchCombobox';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { SearchableCombobox } from '@/components/ui/searchable-combobox';
 import { cn } from '@/lib/utils';
+import { useSafeLocale } from '@/lib/i18n/LocaleContext';
+import { isArabicLocale } from '@/lib/formatters/time';
+import { getFormFieldsCopy } from '@/copy/forms';
 import {
   PHONE_MASKS,
   cleanPhoneNumber,
@@ -33,14 +36,15 @@ import {
 } from '@/lib/phoneUtils';
 import {
   getCountries,
-  getStates,
-  getCities,
-  type LocationOption,
+  getCountryEnglishName,
 } from '@/lib/locations/location-helpers';
 import {
-  SYSTEM_INSURANCE_PAYORS,
-  getPlansForPayor,
-  type InsurancePlanDefinition,
+  LocationCascadeFields,
+  type LocationCascadeValue,
+} from '@/components/forms';
+import {
+  getInsurancePayorOptions,
+  getInsurancePlanOptions,
 } from '@/lib/insurance/system-insurances';
 import { JobCompanyCombobox } from './JobCompanyCombobox';
 import {
@@ -136,6 +140,12 @@ export function QuickPatientCreateDialog({
   prefillName = '',
   initialMode = 'quick',
 }: Props) {
+  const { locale } = useSafeLocale();
+  const isAr = isArabicLocale(locale);
+  const activeLang: 'ar' | 'en' = isAr ? 'ar' : 'en';
+  const formCopy = getFormFieldsCopy(activeLang);
+  const insuranceCopy = formCopy.insurance;
+  const locationCopy = formCopy.location;
   const [isPending, startTransition] = useTransition();
 
   // Mode and Accordion Visibility State
@@ -155,9 +165,8 @@ export function QuickPatientCreateDialog({
   const [email, setEmail] = useState('');
   const [autoEmail, setAutoEmail] = useState(true);
   const [countryCode, setCountryCode] = useState('EG');
-  const [countryName, setCountryName] = useState('مصر');
-  const [governorate, setGovernorate] = useState('القاهرة');
-  const [stateCode, setStateCode] = useState('C');
+  const [countryName, setCountryName] = useState(() => getCountryEnglishName('EG'));
+  const [governorate, setGovernorate] = useState('');
   const [city, setCity] = useState('');
   const [address, setAddress] = useState('');
 
@@ -177,42 +186,32 @@ export function QuickPatientCreateDialog({
 
   const [error, setError] = useState<string | null>(null);
 
-  // Dynamic Location Lists (derived directly without cascading effects)
-  const countriesList = useMemo<LocationOption[]>(() => getCountries(false), []);
-  const statesList = useMemo<LocationOption[]>(
-    () => (countryCode ? getStates(countryCode, false) : []),
-    [countryCode]
-  );
-  const citiesList = useMemo<LocationOption[]>(
-    () => (countryCode && stateCode ? getCities(countryCode, stateCode, false) : []),
-    [countryCode, stateCode]
+  const localizedCountries = useMemo(() => getCountries(!isAr), [isAr]);
+  const countryDisplayLabel = useMemo(() => {
+    const match = localizedCountries.find((c) => c.value === countryCode);
+    return match?.label || countryName;
+  }, [localizedCountries, countryCode, countryName]);
+
+  // Dynamic Insurance Combobox Options
+  const insurancePayorOptions = useMemo(
+    () =>
+      getInsurancePayorOptions(
+        insuranceCopy.typeBadges,
+        insuranceCopy.plansCount
+      ),
+    [insuranceCopy.typeBadges, insuranceCopy.plansCount]
   );
 
-  // Dynamic Insurance Plans
-  const availablePlans = useMemo<InsurancePlanDefinition[]>(
-    () => (insuranceCompany ? getPlansForPayor(insuranceCompany) : []),
+  const availablePlanOptions = useMemo(
+    () => (insuranceCompany ? getInsurancePlanOptions(insuranceCompany) : []),
     [insuranceCompany]
   );
 
-  // Sync default Cairo state when country switches to EG and governorate is empty
-  const [prevCountryForCairo, setPrevCountryForCairo] = useState(countryCode);
-  if (prevCountryForCairo !== countryCode) {
-    setPrevCountryForCairo(countryCode);
-    if (countryCode.toUpperCase() === 'EG' && !governorate) {
-      const cairoState =
-        statesList.find((s) => s.label.includes('القاهرة')) || statesList[0];
-      if (cairoState) {
-        setStateCode(cairoState.value);
-        setGovernorate(cairoState.label);
-      }
-    }
-  }
-
-  // Clear selected insurance plan when insurance company is cleared
+  // Clear selected insurance plan whenever insurance company changes or is cleared
   const [prevInsuranceCompany, setPrevInsuranceCompany] = useState(insuranceCompany);
   if (prevInsuranceCompany !== insuranceCompany) {
     setPrevInsuranceCompany(insuranceCompany);
-    if (!insuranceCompany && insurancePlan) {
+    if (insurancePlan) {
       setInsurancePlan('');
     }
   }
@@ -230,6 +229,11 @@ export function QuickPatientCreateDialog({
       setDob('');
       setEmail('');
       setAutoEmail(true);
+      setCountryCode('EG');
+      setCountryName(getCountryEnglishName('EG'));
+      setPhoneCountry('eg');
+      setGovernorate('');
+      setCity('');
       setAddress('');
       setInsuranceCompany('');
       setInsurancePlan('');
@@ -259,13 +263,14 @@ export function QuickPatientCreateDialog({
       .then((res) => res.json())
       .then((data) => {
         if (cancelled) return;
-        if (data && data.country) {
+        if (data && typeof data.country === 'string' && data.country.length === 2) {
           const detectedCode = data.country.toUpperCase();
           setCountryCode(detectedCode);
           setPhoneCountry(detectedCode.toLowerCase());
-          const countryObj = getCountries(false).find((c) => c.value === detectedCode);
-          if (countryObj) {
-            setCountryName(countryObj.label);
+          setCountryName(getCountryEnglishName(detectedCode));
+          if (detectedCode !== 'EG') {
+            setGovernorate('');
+            setCity('');
           }
         }
       })
@@ -273,7 +278,7 @@ export function QuickPatientCreateDialog({
         if (cancelled) return;
         setCountryCode('EG');
         setPhoneCountry('eg');
-        setCountryName('مصر');
+        setCountryName(getCountryEnglishName('EG'));
       });
 
     return () => {
@@ -303,17 +308,15 @@ export function QuickPatientCreateDialog({
     }
   };
 
-  // Synchronize Phone Country with Location Country
-  const handleCountrySelectChange = (newCountryCode: string) => {
-    setCountryCode(newCountryCode);
-    const found = countriesList.find((c) => c.value === newCountryCode);
-    if (found) {
-      setCountryName(found.label);
+  // Synchronize LocationCascadeFields and Phone country
+  const handleLocationChange = (next: LocationCascadeValue) => {
+    setCountryCode(next.countryCode);
+    setCountryName(next.countryName);
+    setGovernorate(next.governorate);
+    setCity(next.city);
+    if (next.countryCode.toLowerCase() !== phoneCountry) {
+      setPhoneCountry(next.countryCode.toLowerCase());
     }
-    setStateCode('');
-    setGovernorate('');
-    setCity('');
-    setPhoneCountry(newCountryCode.toLowerCase());
   };
 
   // Live Phone Validation State
@@ -530,8 +533,14 @@ export function QuickPatientCreateDialog({
                         const meta = countryData as { dialCode?: string; countryCode?: string } | null;
                         const dial = meta?.dialCode || '';
                         const iso2 = (meta?.countryCode || phoneCountry).toLowerCase();
-                        setPhoneCountry(iso2);
-                        setCountryCode(iso2.toUpperCase());
+                        if (iso2 !== phoneCountry) {
+                          const upper = iso2.toUpperCase();
+                          setPhoneCountry(iso2);
+                          setCountryCode(upper);
+                          setCountryName(getCountryEnglishName(upper));
+                          setGovernorate('');
+                          setCity('');
+                        }
                         const cleaned = cleanPhoneNumber(value, dial, iso2);
                         setPhone(cleaned);
                       }}
@@ -651,7 +660,7 @@ export function QuickPatientCreateDialog({
 
                 <div className="flex items-center gap-3">
                   <span className="text-xs font-bold text-amber-900 bg-amber-100/80 border border-amber-300 px-3 py-1 rounded-lg shadow-2xs">
-                    {countryName} {governorate ? `• ${governorate}` : ''}
+                    {countryDisplayLabel} {governorate ? `• ${governorate}` : ''}
                   </span>
                   <div className="w-7 h-7 rounded-full bg-white shadow-2xs border border-amber-200 flex items-center justify-center text-amber-700">
                     <ChevronDown className={cn('w-4 h-4 transition-transform duration-200', isLocationOpen && 'rotate-180')} />
@@ -661,103 +670,36 @@ export function QuickPatientCreateDialog({
 
               {isLocationOpen && (
                 <div className="bg-slate-50/70 p-5.5 border-t border-amber-200/80 space-y-5 animate-in slide-in-from-top-2 duration-150">
-                  {/* Row 1: Full-width Country Select */}
-                  <div className="space-y-2.5">
-                    <label className="block text-xs font-black text-slate-800 pt-1 flex items-center gap-1.5">
-                      <Globe className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>الدولة</span>
-                    </label>
-                    <select
-                      value={countryCode}
-                      onChange={(e) => handleCountrySelectChange(e.target.value)}
-                      className="w-full h-11 px-3.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none shadow-2xs"
+                  {/* Canonical Cascading Location Fields (Country -> Governorate -> Searchable City) */}
+                  <LocationCascadeFields
+                    idPrefix="quick-patient"
+                    countryCode={countryCode}
+                    governorate={governorate}
+                    city={city}
+                    onChange={handleLocationChange}
+                    locale={activeLang}
+                    disabled={isPending}
+                    countryRequired={false}
+                  />
+
+                  {/* Detailed Street Address */}
+                  <div className="space-y-2">
+                    <label
+                      htmlFor="quick-patient-address-line1"
+                      className="block text-[13px] font-bold text-[#1C3B2B] tracking-tight"
                     >
-                      {countriesList.map((c) => (
-                        <option key={c.value} value={c.value}>
-                          {c.label} ({c.value})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Row 2: 2-Column Governorate and City */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                    {/* Governorate / State */}
-                    <div className="space-y-2.5">
-                      <label className="block text-xs font-black text-slate-800 pt-1 flex items-center gap-1.5">
-                        <MapPin className="w-3.5 h-3.5 text-amber-600" />
-                        <span>المحافظة / الإمارة</span>
-                      </label>
-                      {statesList.length > 0 ? (
-                        <select
-                          value={stateCode}
-                          onChange={(e) => {
-                            const sc = e.target.value;
-                            setStateCode(sc);
-                            const found = statesList.find((s) => s.value === sc);
-                            setGovernorate(found?.label || '');
-                            setCity('');
-                          }}
-                          className="w-full h-11 px-3.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800 focus:border-amber-600 focus:ring-2 focus:ring-amber-500/20 focus:outline-none shadow-2xs"
-                        >
-                          <option value="">اختر المحافظة...</option>
-                          {statesList.map((s) => (
-                            <option key={s.value} value={s.value}>
-                              {s.label}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <Input
-                          placeholder="المحافظة"
-                          value={governorate}
-                          onChange={(e) => setGovernorate(e.target.value)}
-                          className="h-11 text-xs font-medium bg-white border-slate-300 rounded-xl shadow-2xs"
-                        />
-                      )}
-                    </div>
-
-                    {/* City / District */}
-                    <div className="space-y-2.5">
-                      <label className="block text-xs font-black text-slate-800 pt-1">
-                        المدينة / الحي
-                      </label>
-                      {citiesList.length > 0 ? (
-                        <div className="relative">
-                          <input
-                            list="patient-cities-datalist"
-                            value={city}
-                            onChange={(e) => setCity(e.target.value)}
-                            placeholder="اختر أو ابحث عن المدينة / الحي..."
-                            className="w-full h-11 px-3.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800 placeholder:text-slate-400 focus:border-amber-600 focus:ring-2 focus:ring-amber-500/20 focus:outline-none shadow-2xs"
-                          />
-                          <datalist id="patient-cities-datalist">
-                            {citiesList.map((c) => (
-                              <option key={c.value} value={c.label}>
-                                {c.label}
-                              </option>
-                            ))}
-                          </datalist>
-                        </div>
-                      ) : (
-                        <Input
-                          placeholder="اسم المدينة أو الحي"
-                          value={city}
-                          onChange={(e) => setCity(e.target.value)}
-                          className="h-11 text-xs font-medium bg-white border-slate-300 rounded-xl shadow-2xs"
-                        />
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Row 3: Detailed Street Address */}
-                  <div className="space-y-2.5">
-                    <label className="block text-xs font-black text-slate-800 pt-1">العنوان التفصيلي</label>
+                      {locationCopy.addressLine1Label}{' '}
+                      <span className="text-[11px] font-medium text-[#56685E]">
+                        {locationCopy.optionalTag}
+                      </span>
+                    </label>
                     <Input
-                      placeholder="اسم الشارع، رقم العمارة، الشقة، علامة مميزة"
+                      id="quick-patient-address-line1"
+                      placeholder={locationCopy.addressLine1Placeholder}
                       value={address}
                       onChange={(e) => setAddress(e.target.value)}
-                      className="h-11 text-xs font-medium bg-white border-slate-300 rounded-xl shadow-2xs"
+                      disabled={isPending}
+                      className="h-11 text-sm font-medium bg-[#F9F8F6] focus:bg-white border-slate-200/90 focus:border-[#1C3B2B] focus:ring-4 focus:ring-[#1C3B2B]/10 rounded-xl"
                     />
                   </div>
 
@@ -835,50 +777,46 @@ export function QuickPatientCreateDialog({
               {isInsuranceOpen && (
                 <div className="bg-slate-50/70 p-5.5 border-t border-indigo-200/80 space-y-5 animate-in slide-in-from-top-2 duration-150">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                    {/* Insurance Company Dropdown */}
+                    {/* Insurance Company Searchable Combobox */}
                     <div className="space-y-2.5">
                       <label className="block text-xs font-black text-slate-800 pt-1 flex items-center gap-1.5">
                         <Building className="w-3.5 h-3.5 text-indigo-600" />
-                        <span>جهة / شركة التأمين</span>
+                        <span>{insuranceCopy.companyLabel}</span>
                       </label>
-                      <select
+                      <SearchableCombobox
+                        options={insurancePayorOptions}
                         value={insuranceCompany}
-                        onChange={(e) => setInsuranceCompany(e.target.value)}
-                        className="w-full h-11 px-3.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none shadow-2xs"
-                      >
-                        <option value="">بدون تأمين (كشف نقدي)</option>
-                        {SYSTEM_INSURANCE_PAYORS.map((p) => (
-                          <option key={p.id} value={p.name}>
-                            {p.name}
-                          </option>
-                        ))}
-                      </select>
+                        onValueChange={setInsuranceCompany}
+                        placeholder={insuranceCopy.companyPlaceholder}
+                        searchPlaceholder={insuranceCopy.companySearchPlaceholder}
+                        noneOptionLabel={insuranceCopy.companyNoneOption}
+                        emptyMessage={insuranceCopy.companyEmptyMessage}
+                        clearLabel={insuranceCopy.clearLabel}
+                        dir={isAr ? 'rtl' : 'ltr'}
+                      />
                     </div>
 
-                    {/* Insurance Plan / Class Dropdown */}
+                    {/* Insurance Plan / Class Searchable Combobox */}
                     <div className="space-y-2.5">
                       <label className="block text-xs font-black text-slate-800 pt-1 flex items-center gap-1.5">
                         <Layers className="w-3.5 h-3.5 text-indigo-600" />
-                        <span>الفئة / الخطة التأمينية</span>
+                        <span>{insuranceCopy.planLabel}</span>
                       </label>
-                      <select
+                      <SearchableCombobox
+                        options={availablePlanOptions}
                         value={insurancePlan}
-                        disabled={!insuranceCompany || availablePlans.length === 0}
-                        onChange={(e) => setInsurancePlan(e.target.value)}
-                        className={cn(
-                          'w-full h-11 px-3.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none shadow-2xs',
-                          (!insuranceCompany || availablePlans.length === 0) && 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                        )}
-                      >
-                        <option value="">
-                          {insuranceCompany ? 'اختر الفئة أو الخطة المعتمدة...' : 'اختر جهة التأمين أولاً'}
-                        </option>
-                        {availablePlans.map((pl) => (
-                          <option key={pl.id} value={pl.name}>
-                            {pl.name}
-                          </option>
-                        ))}
-                      </select>
+                        onValueChange={setInsurancePlan}
+                        disabled={!insuranceCompany || availablePlanOptions.length === 0}
+                        placeholder={
+                          insuranceCompany
+                            ? insuranceCopy.planPlaceholder
+                            : insuranceCopy.planDisabledPlaceholder
+                        }
+                        searchPlaceholder={insuranceCopy.planSearchPlaceholder}
+                        emptyMessage={insuranceCopy.planEmptyMessage}
+                        clearLabel={insuranceCopy.clearLabel}
+                        dir={isAr ? 'rtl' : 'ltr'}
+                      />
                     </div>
 
                     {/* Card / Policy Number */}

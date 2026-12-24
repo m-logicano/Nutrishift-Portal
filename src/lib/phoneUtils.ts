@@ -97,14 +97,17 @@ export function getEgyptianCarrier(phone: string): string | null {
     national = digits.slice(2);
   }
 
-  // Handle leading zero
-  if (!national.startsWith('0') && national.length === 10) {
+  // Handle leading zero (both full 10-digit national input and partial +20 country-coded input)
+  if (
+    !national.startsWith('0') &&
+    (national.length === 10 || (digits.startsWith('20') && national.startsWith('1')))
+  ) {
     national = '0' + national;
   }
 
   if (national.startsWith('010')) return 'فودافون (Vodafone)';
-  if (national.startsWith('011')) return 'أورنج (Orange)';
-  if (national.startsWith('012')) return 'اتصالات (e&)';
+  if (national.startsWith('011')) return 'اتصالات (e&)';
+  if (national.startsWith('012')) return 'أورنج (Orange)';
   if (national.startsWith('015')) return 'وي (WE)';
   return null;
 }

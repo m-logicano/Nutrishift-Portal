@@ -18,4 +18,16 @@ export const PATIENT_SEARCH_CONFIG = {
 
   /** Debounce delay in milliseconds for typed search queries */
   debounceMs: 250,
+
+  /** Maximum characters rendered for a patient full name before appending ellipsis */
+  maxDisplayNameLength: 24,
+
+  /** Ellipsis glyph appended to truncated patient display names */
+  truncationEllipsis: '…',
+
+  /** Hover preview open delay in milliseconds for truncated patient names */
+  hoverPreviewOpenDelayMs: 120,
+
+  /** Hover preview close delay in milliseconds for truncated patient names */
+  hoverPreviewCloseDelayMs: 80,
 } as const;

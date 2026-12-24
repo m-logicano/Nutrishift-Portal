@@ -52,8 +52,85 @@ export interface PatientVitalSignsDialogProps {
   readonly backLabel?: string;
   readonly patient?: PatientVitalSignsDialogTargetPatient | null;
   readonly appointmentId?: string | null;
+  readonly initialVitals?: VitalSignsRecord | null;
   readonly onSaved?: (record: VitalSignsRecord) => void;
   readonly locale?: AdminUiLocale;
+}
+
+interface VitalsFormState {
+  weightKg: string;
+  heightCm: string;
+  upperWaistCm: string;
+  lowerWaistCm: string;
+  manualMidWaistCm: string;
+  bpSystolic: string;
+  bpDiastolic: string;
+  pulse: string;
+  respiratoryRate: string;
+  temperature: string;
+  rbs: string;
+  notes: string;
+  inbodyFileUrl: string;
+}
+
+function toInputValue(value: number | null | undefined): string {
+  return value != null && Number.isFinite(value) && value > 0 ? String(value) : '';
+}
+
+function resolveInitialManualMidWaist(vitals: VitalSignsRecord): string {
+  const mid = vitals.midWaistCm;
+  if (mid == null || !Number.isFinite(mid) || mid <= 0) return '';
+  const hasBothBounds =
+    vitals.upperWaistCm != null &&
+    vitals.upperWaistCm > 0 &&
+    vitals.lowerWaistCm != null &&
+    vitals.lowerWaistCm > 0;
+  if (hasBothBounds) {
+    const computedAvg =
+      Math.round(((vitals.upperWaistCm! + vitals.lowerWaistCm!) / 2) * 10) / 10;
+    if (Math.abs(mid - computedAvg) < 0.05) return '';
+  }
+  return String(mid);
+}
+
+/**
+ * Builds form string defaults from an existing vital signs record (or blanks for new entry).
+ */
+export function buildInitialVitalsFormState(
+  initialVitals?: VitalSignsRecord | null
+): VitalsFormState {
+  if (!initialVitals) {
+    return {
+      weightKg: '',
+      heightCm: '',
+      upperWaistCm: '',
+      lowerWaistCm: '',
+      manualMidWaistCm: '',
+      bpSystolic: '',
+      bpDiastolic: '',
+      pulse: '',
+      respiratoryRate: '',
+      temperature: '',
+      rbs: '',
+      notes: '',
+      inbodyFileUrl: '',
+    };
+  }
+  return {
+    weightKg: toInputValue(initialVitals.weightKg),
+    heightCm: toInputValue(initialVitals.heightCm),
+    upperWaistCm: toInputValue(initialVitals.upperWaistCm),
+    lowerWaistCm: toInputValue(initialVitals.lowerWaistCm),
+    manualMidWaistCm: resolveInitialManualMidWaist(initialVitals),
+    bpSystolic: toInputValue(initialVitals.bpSystolic),
+    bpDiastolic: toInputValue(initialVitals.bpDiastolic),
+    pulse: toInputValue(initialVitals.pulse),
+    respiratoryRate: toInputValue(initialVitals.respiratoryRate),
+    temperature: toInputValue(initialVitals.temperature),
+    rbs: toInputValue(initialVitals.rbs),
+    notes: initialVitals.notes ?? '',
+    inbodyFileUrl: initialVitals.inbodyAttachmentUrl ?? '',
+  };
 }
 
 function parseOptionalPositive(raw: string): number | undefined {
@@ -73,6 +150,7 @@ export function PatientVitalSignsDialog({
   backLabel,
   patient,
   appointmentId,
+  initialVitals,
   onSaved,
   locale: propLocale,
 }: PatientVitalSignsDialogProps) {
@@ -105,24 +183,28 @@ export function PatientVitalSignsDialog({
   const [selectedPatient, setSelectedPatient] = useState<SelectedPatient | null>(null);
 
   // Form Inputs
-  const [weightKg, setWeightKg] = useState('');
-  const [heightCm, setHeightCm] = useState('');
-  const [upperWaistCm, setUpperWaistCm] = useState('');
-  const [lowerWaistCm, setLowerWaistCm] = useState('');
-  const [manualMidWaistCm, setManualMidWaistCm] = useState('');
-  const [bpSystolic, setBpSystolic] = useState('');
-  const [bpDiastolic, setBpDiastolic] = useState('');
-  const [pulse, setPulse] = useState('');
-  const [respiratoryRate, setRespiratoryRate] = useState('');
-  const [temperature, setTemperature] = useState('');
-  const [rbs, setRbs] = useState('');
-  const [notes, setNotes] = useState('');
-  const [inbodyFileUrl, setInbodyFileUrl] = useState('');
+  const initialForm = useMemo(
+    () => buildInitialVitalsFormState(initialVitals),
+    [initialVitals]
+  );
+  const [weightKg, setWeightKg] = useState(initialForm.weightKg);
+  const [heightCm, setHeightCm] = useState(initialForm.heightCm);
+  const [upperWaistCm, setUpperWaistCm] = useState(initialForm.upperWaistCm);
+  const [lowerWaistCm, setLowerWaistCm] = useState(initialForm.lowerWaistCm);
+  const [manualMidWaistCm, setManualMidWaistCm] = useState(initialForm.manualMidWaistCm);
+  const [bpSystolic, setBpSystolic] = useState(initialForm.bpSystolic);
+  const [bpDiastolic, setBpDiastolic] = useState(initialForm.bpDiastolic);
+  const [pulse, setPulse] = useState(initialForm.pulse);
+  const [respiratoryRate, setRespiratoryRate] = useState(initialForm.respiratoryRate);
+  const [temperature, setTemperature] = useState(initialForm.temperature);
+  const [rbs, setRbs] = useState(initialForm.rbs);
+  const [notes, setNotes] = useState(initialForm.notes);
+  const [inbodyFileUrl, setInbodyFileUrl] = useState(initialForm.inbodyFileUrl);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  // Reset form when dialog opens/closes
+  // Populate or reset form when dialog opens or target/initial vitals change
   useEffect(() => {
     if (isOpen) {
       if (patient) {
@@ -136,22 +218,22 @@ export function PatientVitalSignsDialog({
       } else {
         setSelectedPatient(null);
       }
-      setWeightKg('');
-      setHeightCm('');
-      setUpperWaistCm('');
-      setLowerWaistCm('');
-      setManualMidWaistCm('');
-      setBpSystolic('');
-      setBpDiastolic('');
-      setPulse('');
-      setRespiratoryRate('');
-      setTemperature('');
-      setRbs('');
-      setNotes('');
-      setInbodyFileUrl('');
+      setWeightKg(initialForm.weightKg);
+      setHeightCm(initialForm.heightCm);
+      setUpperWaistCm(initialForm.upperWaistCm);
+      setLowerWaistCm(initialForm.lowerWaistCm);
+      setManualMidWaistCm(initialForm.manualMidWaistCm);
+      setBpSystolic(initialForm.bpSystolic);
+      setBpDiastolic(initialForm.bpDiastolic);
+      setPulse(initialForm.pulse);
+      setRespiratoryRate(initialForm.respiratoryRate);
+      setTemperature(initialForm.temperature);
+      setRbs(initialForm.rbs);
+      setNotes(initialForm.notes);
+      setInbodyFileUrl(initialForm.inbodyFileUrl);
       setErrorMsg(null);
     }
-  }, [isOpen, patient]);
+  }, [isOpen, patient, initialForm]);
 
   // Derived Mid Waist calculation: (Upper + Lower) / 2
   const computedMidWaist = useMemo(() => {

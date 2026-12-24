@@ -14,16 +14,16 @@ describe('Quick Appointment & Patient Intake Suite', () => {
       expect(res.carrier).toContain('Vodafone');
     });
 
-    it('detects Orange numbers correctly', () => {
+    it('detects Etisalat numbers correctly', () => {
       const res = validateEgyptianPhone('01198765432');
       expect(res.isValid).toBe(true);
-      expect(res.carrier).toContain('Orange');
+      expect(res.carrier).toContain('e&');
     });
 
-    it('detects Etisalat numbers correctly', () => {
+    it('detects Orange numbers correctly', () => {
       const res = validateEgyptianPhone('01234567890');
       expect(res.isValid).toBe(true);
-      expect(res.carrier).toContain('e&');
+      expect(res.carrier).toContain('Orange');
     });
 
     it('detects WE numbers correctly', () => {

@@ -407,6 +407,7 @@ export function AppointmentVitalsModal({
         backLabel={isAr ? 'رجوع لقياسات الموعد' : 'Back to Appointment Vitals'}
         patient={{ id: target.patientId, name: target.patientName }}
         appointmentId={target.appointmentId}
+        initialVitals={appointmentVitals}
         onSaved={async () => {
           setIsEntryDialogOpen(false);
           await loadVitals(target.appointmentId, target.patientId);

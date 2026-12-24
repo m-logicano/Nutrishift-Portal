@@ -87,9 +87,12 @@ export async function resolveAssessmentConflictAction(
     } | null = null;
 
     if (resolutionAction === 'create_new_patient' && newPatientName && targetCustomerName) {
+      const trimmedNewName = newPatientName.trim();
       const patient = await patientGateway.createPatient({
-        first_name: newPatientName.split(' ')[0] || newPatientName,
-        patient_name: newPatientName,
+        first_name: trimmedNewName,
+        middle_name: '',
+        last_name: '',
+        patient_name: trimmedNewName,
         customer: targetCustomerName,
         custom_family_role: 'Primary Account Holder',
       });
@@ -102,9 +105,12 @@ export async function resolveAssessmentConflictAction(
       };
     } else if (resolutionAction === 'create_family_member' && newPatientName && targetCustomerName) {
       const resolvedFamilyRole = familyRole || 'Spouse';
+      const trimmedNewName = newPatientName.trim();
       const patient = await patientGateway.createPatient({
-        first_name: newPatientName.split(' ')[0] || newPatientName,
-        patient_name: newPatientName,
+        first_name: trimmedNewName,
+        middle_name: '',
+        last_name: '',
+        patient_name: trimmedNewName,
         customer: targetCustomerName,
         custom_family_role: resolvedFamilyRole,
       });

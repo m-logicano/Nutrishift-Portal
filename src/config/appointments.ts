@@ -115,6 +115,10 @@ export const APPOINTMENTS_CONFIG = {
   routes: {
     /** Public self-service booking wizard route */
     publicBooking: '/book',
+    /** Reception appointments desk route */
+    adminDesk: '/admin/appointments',
+    /** Dedicated full (regular) appointment booking route */
+    adminNewBooking: '/admin/appointments/new',
   },
 } as const;
 

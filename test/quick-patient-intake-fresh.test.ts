@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   validatePhoneNumber,
   cleanPhoneNumber,
+  getEgyptianCarrier,
 } from '@/lib/phoneUtils';
 import {
   getCountries,
@@ -22,17 +23,23 @@ describe('Fresh Patient Intake & Modal System', () => {
       expect(vResult.isValid).toBe(true);
       expect(vResult.carrier).toBe('فودافون (Vodafone)');
 
-      const oResult = validatePhoneNumber('01123456789', '20', 'eg');
-      expect(oResult.isValid).toBe(true);
-      expect(oResult.carrier).toBe('أورنج (Orange)');
-
-      const eResult = validatePhoneNumber('01234567890', '20', 'eg');
+      const eResult = validatePhoneNumber('01123456789', '20', 'eg');
       expect(eResult.isValid).toBe(true);
       expect(eResult.carrier).toBe('اتصالات (e&)');
+
+      const oResult = validatePhoneNumber('01234567890', '20', 'eg');
+      expect(oResult.isValid).toBe(true);
+      expect(oResult.carrier).toBe('أورنج (Orange)');
 
       const wResult = validatePhoneNumber('01512345678', '20', 'eg');
       expect(wResult.isValid).toBe(true);
       expect(wResult.carrier).toBe('وي (WE)');
+
+      // Country-coded (+20) and partial live-typing prefixes
+      expect(getEgyptianCarrier('+201123456789')).toBe('اتصالات (e&)');
+      expect(getEgyptianCarrier('2011')).toBe('اتصالات (e&)');
+      expect(getEgyptianCarrier('+201234567890')).toBe('أورنج (Orange)');
+      expect(getEgyptianCarrier('2012')).toBe('أورنج (Orange)');
     });
 
     it('rejects invalid Egyptian phone numbers', () => {

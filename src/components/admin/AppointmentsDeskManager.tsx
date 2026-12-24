@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import {
   CalendarDays,
@@ -13,12 +14,12 @@ import {
 } from 'lucide-react';
 import { AppointmentsDirectory } from './AppointmentsDirectory';
 import { AppointmentsCalendarView } from './AppointmentsCalendarView';
-import { QuickBookingForm } from './QuickBookingForm';
 import { QuickAppointmentDialog } from './QuickAppointmentDialog';
 import { PublicBookingShareCard } from './PublicBookingShareCard';
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import { isArabicLocale } from '@/lib/formatters/time';
 import { APPOINTMENTS_COPY } from '@/copy/appointments';
+import { APPOINTMENTS_CONFIG } from '@/config/appointments';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { getAppointmentsListAction } from '@/actions/admin';
@@ -38,10 +39,10 @@ export function AppointmentsDeskManager({ defaults, initialAppointments }: Props
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  // Active view tab: 'directory' | 'calendar' | 'booking' (derived directly from URL)
+  // Active view tab: 'directory' | 'calendar' (derived directly from URL)
   const currentTabParam = searchParams.get('tab');
-  const activeTab: 'directory' | 'calendar' | 'booking' =
-    currentTabParam === 'booking' || currentTabParam === 'calendar' ? currentTabParam : 'directory';
+  const activeTab: 'directory' | 'calendar' =
+    currentTabParam === 'calendar' ? 'calendar' : 'directory';
 
   // Quick Appointment Modal state (accessible anywhere in the desk)
   const [quickDialogOpen, setQuickDialogOpen] = useState(false);
@@ -53,7 +54,7 @@ export function AppointmentsDeskManager({ defaults, initialAppointments }: Props
   const isAr = isArabicLocale(locale);
   const copy = isAr ? APPOINTMENTS_COPY.ar : APPOINTMENTS_COPY.en;
 
-  const switchTab = (tab: 'directory' | 'calendar' | 'booking') => {
+  const switchTab = (tab: 'directory' | 'calendar') => {
     const params = new URLSearchParams(searchParams.toString());
     params.set('tab', tab);
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
@@ -121,8 +122,23 @@ export function AppointmentsDeskManager({ defaults, initialAppointments }: Props
             </div>
           </div>
 
-          {/* View Switcher Tabs & Quick Book Action */}
+          {/* View Switcher Tabs & Booking Actions */}
           <div className="flex items-center gap-2.5 self-start md:self-auto flex-wrap">
+            <Button
+              asChild
+              variant="gold"
+              className="flex items-center gap-2 h-10 px-4 rounded-xl text-xs font-extrabold text-white shadow-md shadow-amber-500/30 ring-2 ring-amber-400/50 hover:shadow-lg hover:shadow-amber-500/40 hover:ring-amber-400/80 transition-all cursor-pointer"
+            >
+              <Link
+                href={APPOINTMENTS_CONFIG.routes.adminNewBooking}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <PlusCircle className="w-4 h-4 shrink-0" />
+                <span>{copy.desk.regularAppointmentBtn}</span>
+              </Link>
+            </Button>
+
             <Button
               type="button"
               onClick={() => setQuickDialogOpen(true)}
@@ -166,20 +182,6 @@ export function AppointmentsDeskManager({ defaults, initialAppointments }: Props
                 <CalendarRange className={cn('w-4 h-4', activeTab === 'calendar' ? 'text-emerald-600' : 'text-slate-400')} />
                 <span>{t.reception.tabCalendar}</span>
               </button>
-
-              <button
-                type="button"
-                onClick={() => switchTab('booking')}
-                className={cn(
-                  'flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer',
-                  activeTab === 'booking'
-                    ? 'bg-white text-emerald-950 shadow-xs ring-1 ring-slate-200/60'
-                    : 'text-slate-600 hover:text-slate-900'
-                )}
-              >
-                <PlusCircle className={cn('w-4 h-4', activeTab === 'booking' ? 'text-emerald-600' : 'text-slate-400')} />
-                <span>{t.reception.tabBooking}</span>
-              </button>
             </div>
           </div>
         </div>
@@ -200,7 +202,7 @@ export function AppointmentsDeskManager({ defaults, initialAppointments }: Props
           initialDate={directoryTargetDate}
           onBookNewClick={() => setQuickDialogOpen(true)}
         />
-      ) : activeTab === 'calendar' ? (
+      ) : (
         <AppointmentsCalendarView
           defaults={defaults}
           locale={isAr ? 'ar' : 'en'}
@@ -223,21 +225,6 @@ export function AppointmentsDeskManager({ defaults, initialAppointments }: Props
             }
           }}
         />
-      ) : (
-        <div className="max-w-4xl mx-auto">
-          <QuickBookingForm
-            defaults={defaults}
-            practitionerServices={defaults.practitionerServices}
-            onAppointmentBooked={handleAppointmentBooked}
-            onSwitchToDirectory={(date) => {
-              if (date) {
-                handleSwitchToDirectory(date);
-              } else {
-                switchTab('directory');
-              }
-            }}
-          />
-        </div>
       )}
 
       {/* Quick Appointment Modal */}

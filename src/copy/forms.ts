@@ -20,6 +20,8 @@ export interface FormFieldCopy {
     noMatchesHint: string;
     useCustomCityPrefix: string;
     optionalTag: string;
+    addressLine1Label: string;
+    addressLine1Placeholder: string;
   };
   gender: {
     label: string;
@@ -30,6 +32,27 @@ export interface FormFieldCopy {
     placeholder: string;
     invalidDobError: string;
     futureDobError: string;
+  };
+  insurance: {
+    companyLabel: string;
+    companyPlaceholder: string;
+    companySearchPlaceholder: string;
+    companyNoneOption: string;
+    companyEmptyMessage: string;
+    planLabel: string;
+    planPlaceholder: string;
+    planDisabledPlaceholder: string;
+    planSearchPlaceholder: string;
+    planEmptyMessage: string;
+    clearLabel: string;
+    typeBadges: {
+      Insurance: string;
+      TPA: string;
+      Syndicate: string;
+      Corporate: string;
+      Government: string;
+    };
+    plansCount: (count: number) => string;
   };
 }
 
@@ -56,6 +79,8 @@ export const FORM_FIELDS_COPY: Record<'ar' | 'en', FormFieldCopy> = {
       noMatchesHint: 'لا توجد نتائج مطابقة — يمكنك حفظ ما كتبته كاسم حي أو منطقة مخصصة',
       useCustomCityPrefix: 'استخدام:',
       optionalTag: '(اختياري)',
+      addressLine1Label: 'العنوان التفصيلي',
+      addressLine1Placeholder: 'اسم الشارع، رقم العمارة، الشقة، علامة مميزة',
     },
     gender: {
       label: 'النوع (الجنس)',
@@ -66,6 +91,27 @@ export const FORM_FIELDS_COPY: Record<'ar' | 'en', FormFieldCopy> = {
       placeholder: 'DD/MM/YYYY',
       invalidDobError: 'يرجى إدخال تاريخ ميلاد صحيح (DD/MM/YYYY).',
       futureDobError: 'تاريخ الميلاد لا يمكن أن يكون في المستقبل.',
+    },
+    insurance: {
+      companyLabel: 'جهة / شركة التأمين',
+      companyPlaceholder: 'اختر شركة التأمين من النظام...',
+      companySearchPlaceholder: 'ابحث باسم الشركة، الإنجليزية، أو الكود...',
+      companyNoneOption: 'بدون تأمين (كشف نقدي)',
+      companyEmptyMessage: 'لا توجد شركة تأمين مطابقة لـ',
+      planLabel: 'الفئة / الخطة التأمينية',
+      planPlaceholder: 'اختر الفئة أو الخطة المعتمدة...',
+      planDisabledPlaceholder: 'اختر جهة التأمين أولاً',
+      planSearchPlaceholder: 'ابحث باسم الفئة أو الخطة...',
+      planEmptyMessage: 'لا توجد خطط مطابقة لـ',
+      clearLabel: 'مسح الاختيار',
+      typeBadges: {
+        Insurance: 'شركة تأمين',
+        TPA: 'TPA إدارة مطالبات',
+        Syndicate: 'نقابة',
+        Corporate: 'تعاقد شركة',
+        Government: 'حكومي',
+      },
+      plansCount: (count: number) => `${count} خطة`,
     },
   },
   en: {
@@ -90,6 +136,8 @@ export const FORM_FIELDS_COPY: Record<'ar' | 'en', FormFieldCopy> = {
       noMatchesHint: 'No curated match — you can keep typing a custom city or compound name',
       useCustomCityPrefix: 'Use custom:',
       optionalTag: '(Optional)',
+      addressLine1Label: 'Street Address',
+      addressLine1Placeholder: 'Street name, building no., apartment, landmark',
     },
     gender: {
       label: 'Gender',
@@ -100,6 +148,27 @@ export const FORM_FIELDS_COPY: Record<'ar' | 'en', FormFieldCopy> = {
       placeholder: 'DD/MM/YYYY',
       invalidDobError: 'Please enter a valid date of birth (DD/MM/YYYY).',
       futureDobError: 'Date of birth cannot be in the future.',
+    },
+    insurance: {
+      companyLabel: 'Insurance Payor / Company',
+      companyPlaceholder: 'Select insurance payor from system...',
+      companySearchPlaceholder: 'Search by Arabic, English, or code...',
+      companyNoneOption: 'No Insurance (Cash)',
+      companyEmptyMessage: 'No matching insurance payor for',
+      planLabel: 'Insurance Plan / Tier',
+      planPlaceholder: 'Select approved plan or tier...',
+      planDisabledPlaceholder: 'Select insurance payor first',
+      planSearchPlaceholder: 'Search plan or tier...',
+      planEmptyMessage: 'No matching plan for',
+      clearLabel: 'Clear selection',
+      typeBadges: {
+        Insurance: 'Insurer',
+        TPA: 'TPA',
+        Syndicate: 'Syndicate',
+        Corporate: 'Corporate',
+        Government: 'Government',
+      },
+      plansCount: (count: number) => `${count} plans`,
     },
   },
 };

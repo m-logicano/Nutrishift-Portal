@@ -4,8 +4,11 @@ import React, { useState, useCallback, useRef, useEffect, useTransition } from '
 import { Search, User, Phone, Plus, Loader2, X, Clock, AlertCircle, ChevronDown } from 'lucide-react';
 import { searchPatientsAction, getRecentPatientsAction } from '@/actions/admin';
 import type { PatientDoc } from '@/lib/erpnext/types';
+import type { PatientPrimaryGoal } from '@/config/clinical-profile';
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import { PATIENT_SEARCH_CONFIG } from '@/config/patient-search';
+import { truncatePatientDisplayName } from '@/lib/patients/format-patient-name';
+import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 import { cn } from '@/lib/utils';
 import { QuickPatientCreateDialog } from './QuickPatientCreateDialog';
 
@@ -15,6 +18,7 @@ export interface SelectedPatient {
   email: string;
   phone: string;
   customFamilyRole?: string | null;
+  primaryGoal?: PatientPrimaryGoal | null;
 }
 
 export interface PatientSearchComboboxProps {
@@ -110,6 +114,127 @@ export interface PatientSearchComboboxProps {
 
   /** HTML input id. */
   id?: string;
+
+  /**
+   * Maximum characters shown for patient full names in options and selected input
+   * before truncating with ellipsis (full name appears on hover).
+   */
+  maxDisplayNameLength?: number;
+}
+
+interface PatientNameHoverPreviewProps {
+  readonly fullName: string;
+  readonly enabled: boolean;
+  readonly isRtl: boolean;
+  readonly children: React.ReactElement;
+}
+
+function PatientNameHoverPreview({
+  fullName,
+  enabled,
+  isRtl,
+  children,
+}: PatientNameHoverPreviewProps): React.ReactElement {
+  if (!enabled || !fullName) {
+    return children;
+  }
+
+  return (
+    <HoverCard
+      openDelay={PATIENT_SEARCH_CONFIG.hoverPreviewOpenDelayMs}
+      closeDelay={PATIENT_SEARCH_CONFIG.hoverPreviewCloseDelayMs}
+    >
+      <HoverCardTrigger asChild>{children}</HoverCardTrigger>
+      <HoverCardContent
+        side="top"
+        align={isRtl ? 'end' : 'start'}
+        dir={isRtl ? 'rtl' : 'ltr'}
+        className="z-[80] pointer-events-none w-auto max-w-xs px-3 py-1.5 text-xs font-semibold text-slate-900 bg-white border border-slate-200 rounded-lg shadow-lg break-words"
+      >
+        {fullName}
+      </HoverCardContent>
+    </HoverCard>
+  );
+}
+
+/** Props for a single selectable patient row inside the combobox dropdown. */
+export interface PatientOptionRowProps {
+  readonly patient: PatientDoc;
+  readonly isActive: boolean;
+  readonly isRtl: boolean;
+  readonly maxDisplayNameLength: number;
+  readonly itemPadding: string;
+  readonly avatarSize: string;
+  readonly nameText: string;
+  readonly subText: string;
+  readonly onSelect: (patient: PatientDoc) => void;
+}
+
+/**
+ * Renders a single patient option row with bounded display name and full-name hover preview.
+ */
+export function PatientOptionRow({
+  patient,
+  isActive,
+  isRtl,
+  maxDisplayNameLength,
+  itemPadding,
+  avatarSize,
+  nameText,
+  subText,
+  onSelect,
+}: PatientOptionRowProps): React.ReactElement {
+  const { fullName, displayName, isTruncated } = truncatePatientDisplayName(
+    patient.patient_name || patient.name,
+    maxDisplayNameLength
+  );
+
+  return (
+    <PatientNameHoverPreview fullName={fullName} enabled={isTruncated} isRtl={isRtl}>
+      <button
+        type="button"
+        onMouseDown={() => onSelect(patient)}
+        title={fullName}
+        className={cn(
+          'w-full text-start flex items-center gap-3 transition-colors cursor-pointer',
+          itemPadding,
+          isActive ? 'bg-emerald-50' : 'hover:bg-slate-50'
+        )}
+      >
+        <div
+          className={cn(
+            avatarSize,
+            'rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 font-bold'
+          )}
+        >
+          {fullName.charAt(0)}
+        </div>
+        <div className="flex-1 min-w-0">
+          <div
+            className={cn('font-semibold text-slate-900 truncate flex items-center gap-2', nameText)}
+            title={fullName}
+          >
+            <span className="truncate">{displayName}</span>
+            {(patient.status || '').trim().toLowerCase() === 'disabled' && (
+              <span className="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                {isRtl ? 'معطل' : 'Disabled'}
+              </span>
+            )}
+          </div>
+          <div className={cn('flex items-center gap-2 text-slate-500 font-mono', subText)}>
+            <span>{patient.name}</span>
+            {patient.mobile && (
+              <>
+                <span className="text-slate-300">|</span>
+                <Phone className="w-3 h-3" />
+                <span>{patient.mobile}</span>
+              </>
+            )}
+          </div>
+        </div>
+      </button>
+    </PatientNameHoverPreview>
+  );
 }
 
 export function PatientSearchCombobox({
@@ -137,11 +262,16 @@ export function PatientSearchCombobox({
   autoFocus = false,
   name,
   id,
+  maxDisplayNameLength = PATIENT_SEARCH_CONFIG.maxDisplayNameLength,
 }: PatientSearchComboboxProps) {
   const { t, locale } = useSafeLocale();
   const isRtl = locale !== 'en';
 
   const [query, setQuery] = useState(selectedPatient?.patientName || '');
+  const [internalSelectedName, setInternalSelectedName] = useState<string | null>(
+    selectedPatient?.patientName ?? null
+  );
+  const [isFocused, setIsFocused] = useState(false);
   const [hasUserTyped, setHasUserTyped] = useState(false);
   const [searchResults, setSearchResults] = useState<PatientDoc[]>([]);
   const [recentPatients, setRecentPatients] = useState<PatientDoc[]>([]);
@@ -293,9 +423,11 @@ export function PatientSearchCombobox({
   useEffect(() => {
     if (selectedPatient && selectedPatient.patientId !== prevSelectedPatientRef.current?.patientId) {
       setQuery(selectedPatient.patientName);
+      setInternalSelectedName(selectedPatient.patientName);
       setHasUserTyped(false);
     } else if (!selectedPatient && prevSelectedPatientRef.current !== null) {
       setQuery('');
+      setInternalSelectedName(null);
       setHasUserTyped(false);
     }
     prevSelectedPatientRef.current = selectedPatient;
@@ -329,6 +461,7 @@ export function PatientSearchCombobox({
     // If input is emptied, clear search and immediately revert to recent patients
     if (!v.trim()) {
       setHasUserTyped(false);
+      setInternalSelectedName(null);
       if (debounceRef.current) clearTimeout(debounceRef.current);
       setSearchResults([]);
       setCurrentSearchLimit(searchLimit);
@@ -343,11 +476,13 @@ export function PatientSearchCombobox({
 
     // User started typing: switch to search mode and query
     setHasUserTyped(true);
+    setInternalSelectedName(null);
     doSearch(v.trim());
   };
 
   const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
     if (disabled) return;
+    setIsFocused(true);
     setIsOpen(true);
     setActiveIndex(-1);
 
@@ -360,6 +495,10 @@ export function PatientSearchCombobox({
     if (query.trim()) {
       e.target.select();
     }
+  };
+
+  const handleBlur = () => {
+    setIsFocused(false);
   };
 
   const handleClick = () => {
@@ -379,10 +518,12 @@ export function PatientSearchCombobox({
       email: patient.email || `${(patient.mobile || '').replace(/[^0-9]/g, '')}@portal.nutri-shift.com`,
       phone: patient.mobile || '',
       customFamilyRole: patient.custom_family_role ?? null,
+      primaryGoal: patient.custom_primary_goal ?? null,
     };
     onSelect(selected);
     onQueryChange?.(selected.patientName);
     setQuery(selected.patientName);
+    setInternalSelectedName(selected.patientName);
     setHasUserTyped(false);
     setIsOpen(false);
   };
@@ -393,6 +534,7 @@ export function PatientSearchCombobox({
     onQueryChange?.('');
     onClear?.();
     setQuery('');
+    setInternalSelectedName(null);
     setHasUserTyped(false);
     setSearchResults([]);
     setCurrentSearchLimit(searchLimit);
@@ -419,6 +561,7 @@ export function PatientSearchCombobox({
     onSelect(p);
     onQueryChange?.(p.patientName);
     setQuery(p.patientName);
+    setInternalSelectedName(p.patientName);
     setHasUserTyped(false);
     // Prepend newly created patient to recent list
     setRecentPatients((prev) => [
@@ -471,6 +614,19 @@ export function PatientSearchCombobox({
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
+  const activeSelectedName = selectedPatient?.patientName ?? (!hasUserTyped ? internalSelectedName : null);
+  const selectedNameFormat = activeSelectedName
+    ? truncatePatientDisplayName(activeSelectedName, maxDisplayNameLength)
+    : null;
+  const isShowingBoundedSelectedName =
+    Boolean(selectedNameFormat) && !isFocused && !hasUserTyped;
+  const inputDisplayValue =
+    isShowingBoundedSelectedName && selectedNameFormat
+      ? selectedNameFormat.displayName
+      : query;
+  const showInputHoverPreview =
+    isShowingBoundedSelectedName && Boolean(selectedNameFormat?.isTruncated) && !isOpen;
+
   return (
     <div className={cn('space-y-2 pt-0.5', isOpen ? 'relative z-50' : 'relative z-10', className)}>
       {/* Label */}
@@ -503,38 +659,46 @@ export function PatientSearchCombobox({
               sizeStyles.iconPos
             )}
           />
-          <input
-            ref={inputRef}
-            id={id}
-            name={name}
-            type="text"
-            value={query}
-            disabled={disabled}
-            autoFocus={autoFocus}
-            onChange={handleChange}
-            onKeyDown={handleKeyDown}
-            onFocus={handleFocus}
-            onClick={handleClick}
-            placeholder={placeholder ?? t.reception.patientSearchPlaceholder}
-            dir={locale === 'en' ? 'ltr' : 'rtl'}
-            className={cn(
-              'w-full border transition-all font-sans',
-              sizeStyles.input,
-              sizeStyles.padding,
-              'bg-white text-slate-900',
-              error
-                ? 'border-red-400 focus:border-red-600 focus:ring-2 focus:ring-red-500/20'
-                : 'border-slate-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20',
-              selectedPatient && !error && 'border-emerald-400 bg-emerald-50/40',
-              disabled && 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed',
-              inputClassName
-            )}
-            role="combobox"
-            aria-autocomplete="list"
-            aria-expanded={isOpen}
-            aria-controls="patient-search-results-list"
-            aria-invalid={Boolean(error)}
-          />
+          <PatientNameHoverPreview
+            fullName={selectedNameFormat?.fullName ?? ''}
+            enabled={showInputHoverPreview}
+            isRtl={isRtl}
+          >
+            <input
+              ref={inputRef}
+              id={id}
+              name={name}
+              type="text"
+              value={inputDisplayValue}
+              title={selectedNameFormat?.fullName}
+              disabled={disabled}
+              autoFocus={autoFocus}
+              onChange={handleChange}
+              onKeyDown={handleKeyDown}
+              onFocus={handleFocus}
+              onBlur={handleBlur}
+              onClick={handleClick}
+              placeholder={placeholder ?? t.reception.patientSearchPlaceholder}
+              dir={locale === 'en' ? 'ltr' : 'rtl'}
+              className={cn(
+                'w-full border transition-all font-sans',
+                sizeStyles.input,
+                sizeStyles.padding,
+                'bg-white text-slate-900',
+                error
+                  ? 'border-red-400 focus:border-red-600 focus:ring-2 focus:ring-red-500/20'
+                  : 'border-slate-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20',
+                selectedPatient && !error && 'border-emerald-400 bg-emerald-50/40',
+                disabled && 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed',
+                inputClassName
+              )}
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={isOpen}
+              aria-controls="patient-search-results-list"
+              aria-invalid={Boolean(error)}
+            />
+          </PatientNameHoverPreview>
           {/* Trailing actions: Spinner, Clear, and Down Arrow */}
           <div
             className={cn(
@@ -630,45 +794,18 @@ export function PatientSearchCombobox({
               <>
                 <div className="divide-y divide-slate-100 max-h-64 overflow-y-auto">
                   {currentList.map((p, idx) => (
-                    <button
+                    <PatientOptionRow
                       key={p.name}
-                      type="button"
-                      onMouseDown={() => handleSelect(p)}
-                      className={cn(
-                        'w-full text-start flex items-center gap-3 transition-colors cursor-pointer',
-                        sizeStyles.itemPadding,
-                        idx === activeIndex ? 'bg-emerald-50' : 'hover:bg-slate-50'
-                      )}
-                    >
-                      <div
-                        className={cn(
-                          sizeStyles.avatarSize,
-                          'rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 font-bold'
-                        )}
-                      >
-                        {(p.patient_name || p.name).charAt(0)}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className={cn('font-semibold text-slate-900 truncate', sizeStyles.nameText)}>
-                          {p.patient_name || p.name}
-                        </div>
-                        <div
-                          className={cn(
-                            'flex items-center gap-2 text-slate-500 font-mono',
-                            sizeStyles.subText
-                          )}
-                        >
-                          <span>{p.name}</span>
-                          {p.mobile && (
-                            <>
-                              <span className="text-slate-300">|</span>
-                              <Phone className="w-3 h-3" />
-                              <span>{p.mobile}</span>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    </button>
+                      patient={p}
+                      isActive={idx === activeIndex}
+                      isRtl={isRtl}
+                      maxDisplayNameLength={maxDisplayNameLength}
+                      itemPadding={sizeStyles.itemPadding}
+                      avatarSize={sizeStyles.avatarSize}
+                      nameText={sizeStyles.nameText}
+                      subText={sizeStyles.subText}
+                      onSelect={handleSelect}
+                    />
                   ))}
                 </div>
 
