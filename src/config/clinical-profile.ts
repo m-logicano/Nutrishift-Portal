@@ -1,6 +1,29 @@
 import { z } from 'zod';
 
 /**
+ * Canonical Patient Primary Nutrition Goals (Single Source of Truth)
+ */
+export const PATIENT_PRIMARY_GOALS = [
+  'weight_loss',
+  'weight_gain',
+  'maintenance',
+  'chronic_disease_nutrition',
+  'healthy_lifestyle',
+] as const;
+
+export const PatientPrimaryGoalSchema = z.enum(PATIENT_PRIMARY_GOALS);
+export type PatientPrimaryGoal = (typeof PATIENT_PRIMARY_GOALS)[number];
+
+/**
+ * Normalizes ERPNext empty-string Select values ("") and nullish values to null
+ * before validating against PatientPrimaryGoalSchema.
+ */
+export const NullablePatientPrimaryGoalSchema = z.preprocess(
+  (val) => (val === '' || val === null || val === undefined ? null : val),
+  PatientPrimaryGoalSchema.nullable()
+);
+
+/**
  * 1. Eating Behavior Section (`custom_eating_behavior_json`)
  */
 export const PatientEatingBehaviorSchema = z.object({
@@ -97,6 +120,7 @@ export const PatientClinicalProfileSchema = z.object({
   clinicalConditionTags: z.array(z.string()).default([]),
   earlyHungerFlag: z.boolean().default(false),
   targetWeightKg: z.number().nullable().optional(),
+  primaryGoal: PatientPrimaryGoalSchema.nullable().optional(),
   // Grouped Section Profiles
   eatingBehavior: PatientEatingBehaviorSchema.default({ earlyHunger: 'unknown' }),
   dietaryPreferences: PatientDietaryPreferencesSchema.default({ breadlessMealsFeasible: [] }),

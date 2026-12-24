@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PatientPrimaryGoalSchema } from '@/config/clinical-profile';
 import { BOOKING_MODES } from '@/config/appointments';
 
 export const AppointmentStatusSchema = z.enum([
@@ -127,6 +128,7 @@ export const BookingInputSchema = z
     currency: z.enum(['EGP', 'USD']).default('EGP'),
     packageSubscriptionId: z.string().optional(),
     notes: z.string().max(500).optional(),
+    primaryGoal: PatientPrimaryGoalSchema.optional(),
   })
   .refine(
     (data) => (data.services && data.services.length > 0) || Boolean(data.itemId),

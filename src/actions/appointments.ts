@@ -178,6 +178,7 @@ export async function bookAppointmentAction(data: unknown): Promise<
         currency: parsed.data.currency,
         packageSubscriptionId: parsed.data.packageSubscriptionId,
         notes: parsed.data.notes,
+        primaryGoal: parsed.data.primaryGoal,
       },
       session.email
     );

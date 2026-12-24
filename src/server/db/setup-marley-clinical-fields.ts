@@ -14,6 +14,7 @@ import path from 'node:path';
 import { erpnext } from '@/lib/erpnext/client';
 import { getMariaDbPool } from '@/server/db/pool';
 import { BASELINE_CLINICAL_ACTION_RULES } from '@/config/clinical-actions';
+import { PATIENT_PRIMARY_GOALS } from '@/config/clinical-profile';
 import { z } from 'zod';
 
 function loadLocalEnv() {
@@ -75,6 +76,24 @@ const CLINICAL_CUSTOM_FIELDS: CustomFieldPayload[] = [
     fieldtype: 'Float',
     description: 'Target or goal weight agreed upon during consultation',
     insert_after: 'custom_early_hunger_flag',
+  },
+  {
+    dt: 'Patient',
+    fieldname: 'custom_primary_goal',
+    label: 'Primary Nutrition Goal',
+    fieldtype: 'Select',
+    options: `\n${PATIENT_PRIMARY_GOALS.join('\n')}`,
+    description: 'Canonical primary nutrition goal selected during booking or clinical consultation',
+    insert_after: 'custom_target_weight_kg',
+  },
+  {
+    dt: 'Patient Appointment',
+    fieldname: 'custom_primary_goal',
+    label: 'Primary Nutrition Goal',
+    fieldtype: 'Select',
+    options: `\n${PATIENT_PRIMARY_GOALS.join('\n')}`,
+    description: 'Visit-specific primary nutrition goal captured at appointment creation',
+    insert_after: 'notes',
   },
   {
     dt: 'Patient',

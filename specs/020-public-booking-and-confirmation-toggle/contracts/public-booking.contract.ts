@@ -7,12 +7,14 @@ import type { CatalogItem } from '@/modules/catalog/types';
 import type { Slot } from '@/modules/appointments/types';
 import type { WorkingWindow } from '@/modules/appointments/infrastructure/schedule.repo';
 import type { BookingMode } from '@/config/appointments';
+import type { PatientPrimaryGoal } from '@/config/clinical-profile';
 
 export interface PublicBookingInput {
   patientName: string;
   phone: string;
   email?: string;
   sex?: 'Female' | 'Male';
+  primaryGoal?: PatientPrimaryGoal;
   practitionerId: string;
   catalogItemId: string;
   appointmentDate: string;
@@ -40,6 +42,10 @@ export interface PublicBookingSuccess {
   formattedTime12h: string;
   confirmationStatus: 'Unconfirmed';
   notes?: string;
+  grossFeeEgp?: number;
+  discountAmountEgp?: number;
+  netFeeEgp?: number;
+  appliedDiscountLabel?: string;
 }
 
 export interface PublicBookingError {

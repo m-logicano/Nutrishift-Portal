@@ -10,3 +10,7 @@ export {
   type GenderSelectorFieldProps,
   type BinaryGender,
 } from './GenderSelectorField';
+export {
+  PrimaryGoalSelectorField,
+  type PrimaryGoalSelectorFieldProps,
+} from './PrimaryGoalSelectorField';

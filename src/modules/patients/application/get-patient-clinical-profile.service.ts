@@ -100,6 +100,7 @@ export async function getPatientClinicalProfile(
     clinicalConditionTags: conditionTags,
     earlyHungerFlag,
     targetWeightKg: patientDoc.custom_target_weight_kg ?? null,
+    primaryGoal: patientDoc.custom_primary_goal ?? null,
     eatingBehavior,
     dietaryPreferences,
     weightHistory,
