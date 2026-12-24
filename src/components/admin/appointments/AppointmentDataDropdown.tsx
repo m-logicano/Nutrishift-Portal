@@ -7,6 +7,7 @@ import {
   HeartPulse,
   Scale,
   ClipboardList,
+  GitBranch,
   Check,
 } from 'lucide-react';
 import {
@@ -22,6 +23,7 @@ import { cn } from '@/lib/utils';
 import { APPOINTMENTS_COPY } from '@/copy/appointments';
 import type { AdminUiLocale } from '@/config/locale';
 import type { AppointmentAssessmentSummary } from '@/modules/assessments/domain/assessment.types';
+import type { AppointmentWorkflowSummary } from '@/lib/workflows/patient-workflows.service';
 
 export interface AppointmentDataDropdownProps {
   readonly appointmentId: string;
@@ -31,9 +33,11 @@ export interface AppointmentDataDropdownProps {
   readonly doctorName?: string;
   readonly hasVitals?: boolean;
   readonly assessmentSummary?: AppointmentAssessmentSummary | null;
+  readonly workflowSummary?: AppointmentWorkflowSummary | null;
   readonly onOpenVitals: () => void;
   readonly onOpenInBody: () => void;
   readonly onOpenAssessments?: () => void;
+  readonly onOpenWorkflows?: () => void;
   readonly className?: string;
   readonly locale?: AdminUiLocale;
 }
@@ -44,9 +48,11 @@ export interface AppointmentDataDropdownProps {
 export function AppointmentDataDropdown({
   hasVitals = false,
   assessmentSummary,
+  workflowSummary,
   onOpenVitals,
   onOpenInBody,
   onOpenAssessments,
+  onOpenWorkflows,
   className,
   locale = 'ar',
 }: AppointmentDataDropdownProps): React.ReactElement {
@@ -199,6 +205,56 @@ export function AppointmentDataDropdown({
                 className="text-[10px] font-mono bg-slate-50 text-slate-500 border-slate-200 px-1.5 py-0.2 shrink-0"
               >
                 +
+              </Badge>
+            )}
+          </DropdownMenuItem>
+        )}
+
+        {/* 4. Patient Workflows Option (directly below Assessments) */}
+        {onOpenWorkflows && (
+          <DropdownMenuItem
+            onClick={onOpenWorkflows}
+            className="flex items-center justify-between gap-3 px-2.5 py-2 rounded-lg text-xs font-medium text-slate-800 hover:bg-[#1C3B2B]/5 hover:text-[#1C3B2B] cursor-pointer transition-colors focus:bg-[#1C3B2B]/5 focus:outline-none"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-7 h-7 rounded-lg bg-[#C59B48]/15 text-[#1C3B2B] flex items-center justify-center shrink-0">
+                <GitBranch className="w-3.5 h-3.5" />
+              </div>
+              <div className={cn('min-w-0', isAr ? 'text-right' : 'text-left')}>
+                <span className="font-semibold block truncate">{copy.workflowsItem}</span>
+                <span className="text-[10px] text-slate-400 block truncate">
+                  {workflowSummary && workflowSummary.totalRuns > 0
+                    ? workflowSummary.failedCount > 0
+                      ? copy.workflowsFailedBadge(workflowSummary.failedCount)
+                      : workflowSummary.runningCount > 0
+                      ? copy.workflowsRunningBadge(workflowSummary.runningCount)
+                      : copy.workflowsRunsBadge(workflowSummary.completedCount, workflowSummary.totalRuns)
+                    : copy.workflowsNone}
+                </span>
+              </div>
+            </div>
+            {workflowSummary && workflowSummary.totalRuns > 0 ? (
+              <Badge
+                variant="outline"
+                className={cn(
+                  'text-[10px] font-mono px-1.5 py-0.2 shrink-0',
+                  workflowSummary.failedCount > 0
+                    ? 'bg-rose-50 text-rose-800 border-rose-300'
+                    : workflowSummary.runningCount > 0
+                    ? 'bg-sky-50 text-sky-800 border-sky-300'
+                    : 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                )}
+              >
+                {workflowSummary.failedCount > 0
+                  ? `${workflowSummary.failedCount}!`
+                  : `${workflowSummary.completedCount}/${workflowSummary.totalRuns}`}
+              </Badge>
+            ) : (
+              <Badge
+                variant="outline"
+                className="text-[10px] font-mono bg-slate-50 text-slate-500 border-slate-200 px-1.5 py-0.2 shrink-0"
+              >
+                —
               </Badge>
             )}
           </DropdownMenuItem>

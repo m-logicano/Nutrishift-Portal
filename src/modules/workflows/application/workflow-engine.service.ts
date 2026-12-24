@@ -432,8 +432,7 @@ function lookupNestedContextValue(
 
 function resolveWorkflowActionValue(value: unknown, context: Record<string, unknown>): unknown {
   if (typeof value === 'string' && value.startsWith('$') && value.length > 1) {
-    const resolved = lookupNestedContextValue(context, value.slice(1));
-    return resolved !== undefined ? resolved : value;
+    return lookupNestedContextValue(context, value.slice(1));
   }
   if (Array.isArray(value)) {
     return value.map((item) => resolveWorkflowActionValue(item, context));
@@ -442,7 +441,10 @@ function resolveWorkflowActionValue(value: unknown, context: Record<string, unkn
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value)) {
       if (FORBIDDEN_PATH_SEGMENTS.has(k)) continue;
-      out[k] = resolveWorkflowActionValue(v, context);
+      const resolved = resolveWorkflowActionValue(v, context);
+      if (resolved !== undefined) {
+        out[k] = resolved;
+      }
     }
     return out;
   }

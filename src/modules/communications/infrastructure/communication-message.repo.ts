@@ -296,6 +296,45 @@ class CommunicationMessageRepository {
     return results;
   }
 
+  async findNonFailedByCorrelationAndDestination(
+    tenantId: string,
+    correlationId: string,
+    destination: string
+  ): Promise<CommunicationMessageEntity | null> {
+    requireTenantId(tenantId, 'CommunicationMessageRepository.findNonFailedByCorrelationAndDestination');
+    const cleanCorr = correlationId.trim();
+    const cleanDest = destination.trim();
+    if (!cleanCorr || !cleanDest) return null;
+
+    const pool = getMariaDbPool();
+    if (pool) {
+      const [rows] = await pool.query<RowDataPacket[]>(
+        `SELECT * FROM communication_messages
+         WHERE tenant_id = ? AND correlation_id = ? AND destination = ?
+           AND status IN ('queued', 'dispatched', 'delivered', 'read')
+         ORDER BY created_at DESC
+         LIMIT 1`,
+        [tenantId, cleanCorr, cleanDest]
+      );
+      if (!rows || rows.length === 0) return null;
+      return this.mapRowToEntity(rows[0] as Record<string, unknown>);
+    }
+
+    assertMariaDbOrTest(pool, 'CommunicationMessageRepository');
+    for (const msg of this.inMemoryStore.values()) {
+      if (
+        msg.tenant_id === tenantId &&
+        msg.correlation_id === cleanCorr &&
+        msg.destination === cleanDest &&
+        msg.status !== 'failed' &&
+        msg.status !== 'bounced'
+      ) {
+        return msg;
+      }
+    }
+    return null;
+  }
+
   async findByRecipient(recipientId: string): Promise<CommunicationMessageEntity[]> {
     const pool = getMariaDbPool();
     if (pool) {

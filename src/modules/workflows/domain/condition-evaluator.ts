@@ -81,6 +81,13 @@ export function evaluateConditionRule(rule: unknown, context: Record<string, unk
       if (typeof haystack === 'string') return haystack.includes(String(needle));
       return false;
     }
+    case 'is_non_empty': {
+      const target = evaluatedArgs[0];
+      if (target === null || target === undefined) return false;
+      if (typeof target === 'string') return target.trim().length > 0;
+      if (Array.isArray(target)) return target.length > 0;
+      return Boolean(target);
+    }
     default:
       console.warn(`[ConditionEvaluator] Unknown operator '${op}', returning false`);
       return false;

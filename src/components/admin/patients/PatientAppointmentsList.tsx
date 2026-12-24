@@ -12,6 +12,11 @@ import { Badge } from '@/components/ui/badge';
 import { formatTime12h } from '@/lib/formatters/time';
 import { formatDateDDMMYYYY } from '@/lib/timezone';
 import { AppointmentDataDropdown } from '@/components/admin/appointments/AppointmentDataDropdown';
+import {
+  PatientWorkflowsModal,
+  type PatientWorkflowsModalTarget,
+} from '@/components/workflows/PatientWorkflowsModal';
+import type { AppointmentWorkflowSummary } from '@/lib/workflows/patient-workflows.service';
 import { PatientInBodyCaptureModal } from '@/components/admin/patients/inbody/PatientInBodyCaptureModal';
 import { AppointmentAssessmentsModal } from '@/components/assessments/AppointmentAssessmentsModal';
 import { AppointmentVitalsModal } from '@/components/vitals/AppointmentVitalsModal';
@@ -29,6 +34,7 @@ export interface PatientAppointmentsListProps {
   readonly patientPhone?: string;
   readonly dispatchesByAppointment?: Readonly<Record<string, AppointmentAssessmentDispatch>>;
   readonly summariesByAppointment?: Readonly<Record<string, AppointmentAssessmentSummary>>;
+  readonly workflowSummariesByAppointment?: Readonly<Record<string, AppointmentWorkflowSummary>>;
 }
 
 function renderStatusBadge(
@@ -55,8 +61,11 @@ export function PatientAppointmentsList({
   patientId,
   patientName,
   summariesByAppointment,
+  workflowSummariesByAppointment,
 }: PatientAppointmentsListProps): React.ReactElement {
   const [selectedApptId, setSelectedApptId] = useState<string | null>(null);
+  const [selectedWorkflowsTarget, setSelectedWorkflowsTarget] =
+    useState<PatientWorkflowsModalTarget | null>(null);
   const [selectedVitalsTarget, setSelectedVitalsTarget] = useState<AppointmentVitalsModalTarget | null>(null);
   const [selectedInBodyPatientId, setSelectedInBodyPatientId] = useState<string | null>(null);
   const [vitalsReturnTarget, setVitalsReturnTarget] = useState<AppointmentVitalsModalTarget | null>(null);
@@ -138,6 +147,7 @@ export function PatientAppointmentsList({
                       appointmentDate={appt.appointment_date || ''}
                       doctorName={appt.practitioner_name || undefined}
                       assessmentSummary={summariesByAppointment?.[appt.name]}
+                      workflowSummary={workflowSummariesByAppointment?.[appt.name]}
                       onOpenVitals={() =>
                         setSelectedVitalsTarget({
                           appointmentId: appt.name,
@@ -149,6 +159,13 @@ export function PatientAppointmentsList({
                       }
                       onOpenInBody={() => setSelectedInBodyPatientId(patientId || appt.patient)}
                       onOpenAssessments={() => setSelectedApptId(appt.name)}
+                      onOpenWorkflows={() =>
+                        setSelectedWorkflowsTarget({
+                          appointmentId: appt.name,
+                          patientId: patientId || appt.patient,
+                          patientName: patientName || appt.patient_name || appt.patient,
+                        })
+                      }
                       locale={locale}
                     />
                     {renderStatusBadge(appt.status, copy.statuses)}
@@ -165,6 +182,15 @@ export function PatientAppointmentsList({
           appointmentId={selectedApptId}
           isOpen={Boolean(selectedApptId)}
           onClose={() => setSelectedApptId(null)}
+          locale={locale}
+        />
+      )}
+
+      {selectedWorkflowsTarget && (
+        <PatientWorkflowsModal
+          target={selectedWorkflowsTarget}
+          isOpen={Boolean(selectedWorkflowsTarget)}
+          onClose={() => setSelectedWorkflowsTarget(null)}
           locale={locale}
         />
       )}

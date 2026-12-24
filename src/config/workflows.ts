@@ -45,3 +45,19 @@ export const WEBHOOK_STATUSES = {
 } as const;
 
 export type WebhookStatus = (typeof WEBHOOK_STATUSES)[keyof typeof WEBHOOK_STATUSES];
+
+export const WORKFLOW_DOMAIN_EVENTS = {
+  APPOINTMENT_EXAMINATION_COMPLETED: 'appointment.examination_completed',
+} as const;
+
+export const WORKFLOW_API_ROUTES = {
+  instances: (params: { readonly patientId: string; readonly appointmentId?: string }) => {
+    const query = new URLSearchParams({ patientId: params.patientId });
+    if (params.appointmentId) {
+      query.set('appointmentId', params.appointmentId);
+    }
+    return `/api/workflows/instances?${query.toString()}`;
+  },
+  instanceSteps: (instanceId: string) =>
+    `/api/workflows/instances/${encodeURIComponent(instanceId)}/steps`,
+} as const;

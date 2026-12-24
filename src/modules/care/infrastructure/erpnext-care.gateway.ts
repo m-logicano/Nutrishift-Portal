@@ -256,7 +256,8 @@ export class ERPNextCareGateway implements ICareGateway {
   async updateSessionStatus(
     sessionId: string,
     newStatus: CareSessionStatus,
-    actor: StaffActor
+    actor: StaffActor,
+    tenantId?: string
   ): Promise<void> {
     const { erpStatus, clinicalStatus } = mapSessionStatusToErpNext(newStatus);
 
@@ -274,6 +275,17 @@ export class ERPNextCareGateway implements ICareGateway {
       targetType: 'Patient Appointment',
       metadata: { newStatus, erpStatus, clinicalStatus, updatedBy: actor.name },
     });
+
+    if (newStatus === 'completed') {
+      const { getRequiredDefaultTenantId } = await import('@/config/communications');
+      const { emitExaminationCompletedEvent } = await import(
+        '@/modules/appointments/application/emit-examination-completed.service'
+      );
+      await emitExaminationCompletedEvent({
+        tenantId: tenantId?.trim() || getRequiredDefaultTenantId(),
+        appointmentId: sessionId,
+      });
+    }
   }
 
   private async getModalityCohort() {

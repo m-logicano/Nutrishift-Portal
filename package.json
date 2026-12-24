@@ -14,7 +14,8 @@
         "type-check": "tsc --noEmit",
         "lint:boundaries": "depcruise --config .dependency-cruiser.cjs src/modules src/lib src/app",
         "seed:comms": "tsx --env-file=.env.local src/server/db/seed-platform-defaults.ts",
-        "seed:inbody": "tsx --conditions=react-server --env-file=.env.local src/modules/service-reports/templates/inbody-catalog.seed.ts"
+        "seed:inbody": "tsx --conditions=react-server --env-file=.env.local src/modules/service-reports/templates/inbody-catalog.seed.ts",
+        "seed:workflows": "tsx --env-file=.env.local src/server/db/seed-workflows.ts"
     },
     "dependencies": {
         "@google/genai": "^2.31.0",

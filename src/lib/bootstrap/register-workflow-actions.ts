@@ -4,6 +4,8 @@ import { registerAiWorkflowActions } from '@/modules/ai/application/workflow-act
 import { aiGatewayService } from '@/modules/ai/application/ai-gateway.service';
 import { getFileStreamService } from '@/modules/storage/application/get-file-stream.service';
 import { registerCommunicationsWorkflowActions } from '@/modules/communications/application/workflow-actions';
+import { registerAppointmentsWorkflowActions } from '@/modules/appointments/application/workflow-actions';
+import { registerWorkflowUtilityActions } from '@/modules/workflows/application/register-utility-actions';
 import { communicationService } from '@/modules/communications/application/communication.service';
 import { registerNotificationsWorkflowActions } from '@/modules/notifications/application/workflow-actions';
 import { registerRosterWorkflowActions } from '@/modules/roster/application/workflow-actions';
@@ -68,6 +70,8 @@ export function bootstrapAllWorkflowActions(registry: IWorkflowRegistry): void {
   });
 
   registerCommunicationsWorkflowActions(registry);
+  registerAppointmentsWorkflowActions(registry);
+  registerWorkflowUtilityActions(registry);
   const orchestrator = new NotificationOrchestrator(communicationService);
   registerNotificationsWorkflowActions(registry, orchestrator);
   registerRosterWorkflowActions(registry);

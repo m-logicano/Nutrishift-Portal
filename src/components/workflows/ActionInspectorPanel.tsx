@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import { Sparkles, X } from 'lucide-react';
+import { Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { getAiCopy } from '@/copy/ai';
+import { WORKFLOWS_COPY_AR } from '@/copy/workflows.ar';
+import { WORKFLOWS_COPY_EN } from '@/copy/workflows.en';
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import type { WorkflowCatalogDTO } from '@/lib/workflows/workflow-catalog';
 
@@ -41,6 +43,7 @@ export function ActionInspectorPanel({
 }: ActionInspectorPanelProps) {
   const { locale } = useSafeLocale();
   const copy = getAiCopy(locale === 'en' ? 'en' : 'ar');
+  const wfCopy = locale === 'en' ? WORKFLOWS_COPY_EN : WORKFLOWS_COPY_AR;
   const selectedAction = useMemo(
     () => catalog.actions.find((a) => a.id === actionId) ?? catalog.actions[0],
     [catalog.actions, actionId]
@@ -133,6 +136,7 @@ export function ActionInspectorPanel({
             const val = params[propKey];
             const typeStr = Array.isArray(propSchema.type) ? propSchema.type[0] : propSchema.type;
             const isProfileSelect = propKey === 'profileKey';
+            const isVariantsMap = propKey === 'variants' && typeStr === 'object';
             const isEnumSelect = Array.isArray(propSchema.enum) && propSchema.enum.length > 0;
             const isBoolean = typeStr === 'boolean';
             const isMultiline =
@@ -140,12 +144,84 @@ export function ActionInspectorPanel({
               typeStr === 'array' ||
               propKey.toLowerCase().includes('prompt') ||
               propKey.toLowerCase().includes('template') ||
+              propKey.toLowerCase().includes('body') ||
               propKey.toLowerCase().includes('text');
+
+            const variantsEntries = isVariantsMap
+              ? Object.entries(
+                  (val && typeof val === 'object' && !Array.isArray(val) ? val : {}) as Record<
+                    string,
+                    string
+                  >
+                )
+              : [];
+
+            const updateVariants = (nextEntries: Array<[string, string]>) => {
+              const nextMap: Record<string, string> = {};
+              for (const [k, v] of nextEntries) {
+                nextMap[k] = v;
+              }
+              onChange({ actionId, params: { ...params, [propKey]: nextMap } });
+            };
 
             return (
               <div key={propKey} className="space-y-1">
                 <label className="block text-xs font-medium text-slate-700">{propKey}</label>
-                {isProfileSelect ? (
+                {isVariantsMap ? (
+                  <div className="space-y-2 rounded-lg border border-[#E5E2DC] bg-[#F9F8F6]/60 p-2">
+                    {variantsEntries.length === 0 ? (
+                      <p className="text-[11px] text-slate-500">{wfCopy.inspectors.variantsEmpty}</p>
+                    ) : (
+                      variantsEntries.map(([variantKey, variantUrl], idx) => (
+                        <div key={`${idx}-${variantKey}`} className="space-y-1 rounded-md border border-[#E5E2DC] bg-white p-1.5">
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="text"
+                              value={variantKey}
+                              placeholder={wfCopy.inspectors.variantsKeyPlaceholder}
+                              onChange={(e) => {
+                                const next = variantsEntries.map((entry, i): [string, string] =>
+                                  i === idx ? [e.target.value, entry[1]] : [entry[0], entry[1]]
+                                );
+                                updateVariants(next);
+                              }}
+                              className="flex-1 rounded border border-[#D8D3C8] px-2 py-1 font-mono text-[11px]"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => updateVariants(variantsEntries.filter((_, i) => i !== idx))}
+                              className="rounded p-1 text-rose-500 hover:bg-rose-50"
+                              aria-label={wfCopy.inspectors.conditionRemoveRule}
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </div>
+                          <input
+                            type="url"
+                            dir="ltr"
+                            value={String(variantUrl ?? '')}
+                            placeholder={wfCopy.inspectors.variantsValuePlaceholder}
+                            onChange={(e) => {
+                              const next = variantsEntries.map((entry, i): [string, string] =>
+                                i === idx ? [entry[0], e.target.value] : [entry[0], entry[1]]
+                              );
+                              updateVariants(next);
+                            }}
+                            className="w-full rounded border border-[#D8D3C8] px-2 py-1 font-mono text-[10px]"
+                          />
+                        </div>
+                      ))
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => updateVariants([...variantsEntries, ['', '']])}
+                      className="flex w-full items-center justify-center gap-1 rounded-md border border-dashed border-[#C59B48] py-1 text-[11px] font-semibold text-[#1C3B2B] hover:bg-[#C59B48]/10 cursor-pointer"
+                    >
+                      <Plus className="h-3 w-3" />
+                      <span>{wfCopy.inspectors.variantsAddRow}</span>
+                    </button>
+                  </div>
+                ) : isProfileSelect ? (
                   <select
                     value={typeof val === 'string' ? val : ''}
                     onChange={(e) => handleParamChange(propKey, e.target.value, propSchema)}
@@ -202,6 +278,9 @@ export function ActionInspectorPanel({
                     placeholder={propSchema.default !== undefined ? String(propSchema.default) : '$var or value'}
                     className="w-full rounded-lg border border-[#D8D3C8] bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-[#1C3B2B] focus:outline-none"
                   />
+                )}
+                {propSchema.description && (
+                  <p className="text-[10px] leading-snug text-slate-500">{propSchema.description}</p>
                 )}
               </div>
             );

@@ -3,6 +3,10 @@
 import { AppointmentAssessmentsModal } from '@/components/assessments/AppointmentAssessmentsModal';
 import { AppointmentVitalsModal } from '@/components/vitals/AppointmentVitalsModal';
 import { AppointmentDataDropdown } from '@/components/admin/appointments/AppointmentDataDropdown';
+import {
+  PatientWorkflowsModal,
+  type PatientWorkflowsModalTarget,
+} from '@/components/workflows/PatientWorkflowsModal';
 import { PatientInBodyCaptureModal } from '@/components/admin/patients/inbody/PatientInBodyCaptureModal';
 import type { AppointmentVitalsModalTarget } from '../../../specs/092-patient-vitals-modal/contracts/appointment-vitals.contract';
 
@@ -172,6 +176,8 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
   const [statusErrorNotice, setStatusErrorNotice] = useState<string | null>(null);
   const [confirmationNotice, setConfirmationNotice] = useState<string | null>(null);
   const [activeAssessmentsApptId, setActiveAssessmentsApptId] = useState<string | null>(null);
+  const [activeWorkflowsTarget, setActiveWorkflowsTarget] =
+    useState<PatientWorkflowsModalTarget | null>(null);
   const [activeVitalsTarget, setActiveVitalsTarget] = useState<AppointmentVitalsModalTarget | null>(null);
   const [activeInBodyPatientId, setActiveInBodyPatientId] = useState<string | null>(null);
   const [vitalsReturnTarget, setVitalsReturnTarget] = useState<AppointmentVitalsModalTarget | null>(null);
@@ -736,19 +742,6 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                 <RefreshCw className={cn('w-4 h-4 text-emerald-600', isPending && 'animate-spin')} />
                 <span className="hidden xl:inline text-xs">تحديث</span>
               </Button>
-
-              {/* New Appointment CTA */}
-              {onBookNewClick && (
-                <Button
-                  variant="default"
-                  size="sm"
-                  onClick={onBookNewClick}
-                  className="h-10 px-3.5 rounded-xl text-xs font-bold gap-1.5 shadow-xs bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer shrink-0"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>حجز موعد</span>
-                </Button>
-              )}
             </div>
           </div>
 
@@ -1236,6 +1229,7 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                               doctorName={appt.practitionerName}
                               hasVitals={appt.hasVitals}
                               assessmentSummary={appt.assessmentSummary}
+                              workflowSummary={appt.workflowSummary}
                               onOpenVitals={() =>
                                 setActiveVitalsTarget({
                                   appointmentId: appt.id,
@@ -1247,6 +1241,13 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                               }
                               onOpenInBody={() => setActiveInBodyPatientId(appt.patientId)}
                               onOpenAssessments={() => setActiveAssessmentsApptId(appt.id)}
+                              onOpenWorkflows={() =>
+                                setActiveWorkflowsTarget({
+                                  appointmentId: appt.id,
+                                  patientId: appt.patientId,
+                                  patientName: appt.patientName,
+                                })
+                              }
                               locale="ar"
                             />
                             <AppointmentStatusBtn
@@ -1378,6 +1379,16 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
           onClose={() => setActiveAssessmentsApptId(null)}
           locale="ar"
           onSummaryUpdated={() => fetchFilteredAppointments(customDate, datePreset)}
+        />
+      )}
+
+      {activeWorkflowsTarget && (
+        <PatientWorkflowsModal
+          target={activeWorkflowsTarget}
+          isOpen={Boolean(activeWorkflowsTarget)}
+          onClose={() => setActiveWorkflowsTarget(null)}
+          locale="ar"
+          onRetried={() => fetchFilteredAppointments(customDate, datePreset)}
         />
       )}
 

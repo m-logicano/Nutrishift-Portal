@@ -92,5 +92,27 @@ describe('AppointmentDataDropdown', () => {
     expect(html).toContain(APPOINTMENTS_COPY.en.dataDropdown.triggerLabel);
     expect(html).toContain(APPOINTMENTS_COPY.en.dataDropdown.assessmentsItem);
   });
+
+  it('renders workflows option directly below assessments when onOpenWorkflows is provided', () => {
+    const html = renderToStaticMarkup(
+      <AppointmentDataDropdown
+        {...defaultProps}
+        onOpenWorkflows={vi.fn()}
+        workflowSummary={{
+          totalRuns: 2,
+          completedCount: 1,
+          failedCount: 1,
+          runningCount: 0,
+          latestStatus: 'FAILED',
+        }}
+      />
+    );
+
+    const assessmentsIdx = html.indexOf(APPOINTMENTS_COPY.ar.dataDropdown.assessmentsItem);
+    const workflowsIdx = html.indexOf(APPOINTMENTS_COPY.ar.dataDropdown.workflowsItem);
+    expect(assessmentsIdx).toBeGreaterThan(-1);
+    expect(workflowsIdx).toBeGreaterThan(assessmentsIdx);
+    expect(html).toContain('1!');
+  });
 });
 

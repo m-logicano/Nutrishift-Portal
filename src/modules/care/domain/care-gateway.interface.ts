@@ -55,7 +55,7 @@ export interface StaffActor {
 
 export interface ICareGateway {
   getSessions(filter: CareSessionFilter): Promise<CareSession[]>;
-  updateSessionStatus(sessionId: string, newStatus: CareSessionStatus, actor: StaffActor): Promise<void>;
+  updateSessionStatus(sessionId: string, newStatus: CareSessionStatus, actor: StaffActor, tenantId?: string): Promise<void>;
   getFilteredAssessments(modality: CareModality, status?: string): Promise<CareAssessmentListItem[]>;
   getCareTaskboard(modality: CareModality): Promise<CareTaskboardResponse>;
   getVitalsLedger(filter: CareVitalsFilter): Promise<VitalSignsRecord[]>;

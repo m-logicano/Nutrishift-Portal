@@ -24,10 +24,14 @@ import { DelayNode } from '@/components/workflows/nodes/DelayNode';
 import { WaitForWebhookNode } from '@/components/workflows/nodes/WaitForWebhookNode';
 import { TransformNode } from '@/components/workflows/nodes/TransformNode';
 import { ActionInspectorPanel } from '@/components/workflows/ActionInspectorPanel';
+import { TriggerInspectorPanel } from '@/components/workflows/TriggerInspectorPanel';
+import { ConditionInspectorPanel } from '@/components/workflows/ConditionInspectorPanel';
 import { JsonAstModal } from '@/components/workflows/JsonAstModal';
 import type { WorkflowCatalogDTO } from '@/lib/workflows/workflow-catalog';
 import { WorkflowAst, WorkflowNodeType } from '@/modules/workflows/domain/contracts/workflow-ast.contract';
 import { validateWorkflowAst } from '@/modules/workflows/domain/ast-validator';
+import { useSafeLocale } from '@/lib/i18n/LocaleContext';
+import { WORKFLOWS_COPY_AR } from '@/copy/workflows.ar';
 import { WORKFLOWS_COPY_EN } from '@/copy/workflows.en';
 import {
   Save,
@@ -62,19 +66,24 @@ export function WorkflowCanvasEditorView({
   initialWorkflow,
   catalog = EMPTY_CATALOG,
 }: WorkflowCanvasEditorViewProps) {
+  const { locale } = useSafeLocale();
+  const copy = locale === 'en' ? WORKFLOWS_COPY_EN : WORKFLOWS_COPY_AR;
   const [nodes, setNodes] = useState<Node[]>(initialWorkflow.ast_definition.nodes as unknown as Node[]);
   const [edges, setEdges] = useState<Edge[]>(initialWorkflow.ast_definition.edges as unknown as Edge[]);
   const [workflowName, setWorkflowName] = useState(initialWorkflow.name);
   const [isSaving, setIsSaving] = useState(false);
-  const [saveStatus, setSaveStatus] = useState<string | null>(null);
+  const [saveStatus, setSaveStatus] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
 
-  const selectedActionNode = useMemo(() => {
-    if (!selectedNodeId) return null;
-    const found = nodes.find((n) => n.id === selectedNodeId);
-    return found?.type === 'action' ? found : null;
-  }, [nodes, selectedNodeId]);
+  const selectedNode = useMemo(
+    () => (selectedNodeId ? nodes.find((n) => n.id === selectedNodeId) ?? null : null),
+    [nodes, selectedNodeId]
+  );
+
+  const selectedActionNode = selectedNode?.type === 'action' ? selectedNode : null;
+  const selectedTriggerNode = selectedNode?.type === 'trigger' ? selectedNode : null;
+  const selectedConditionNode = selectedNode?.type === 'condition' ? selectedNode : null;
 
   const handleUpdateActionNode = useCallback(
     (next: { readonly actionId: string; readonly params: Record<string, unknown> }) => {
@@ -83,6 +92,44 @@ export function WorkflowCanvasEditorView({
         nds.map((node) =>
           node.id === selectedNodeId
             ? { ...node, data: { ...node.data, actionId: next.actionId, params: next.params } }
+            : node
+        )
+      );
+    },
+    [selectedNodeId]
+  );
+
+  const handleUpdateTriggerNode = useCallback(
+    (event: string) => {
+      if (!selectedNodeId) return;
+      setNodes((nds) =>
+        nds.map((node) =>
+          node.id === selectedNodeId ? { ...node, data: { ...node.data, event } } : node
+        )
+      );
+    },
+    [selectedNodeId]
+  );
+
+  const handleUpdateConditionNode = useCallback(
+    (next: {
+      readonly rule: Record<string, unknown>;
+      readonly trueLabel?: string;
+      readonly falseLabel?: string;
+    }) => {
+      if (!selectedNodeId) return;
+      setNodes((nds) =>
+        nds.map((node) =>
+          node.id === selectedNodeId
+            ? {
+                ...node,
+                data: {
+                  ...node.data,
+                  rule: next.rule,
+                  trueLabel: next.trueLabel,
+                  falseLabel: next.falseLabel,
+                },
+              }
             : node
         )
       );
@@ -164,9 +211,15 @@ export function WorkflowCanvasEditorView({
 
   const handleSave = async () => {
     if (!validation.isValid) {
-      alert(`Cannot save invalid workflow:\n${validation.errors.join('\n')}`);
+      setSaveStatus({ kind: 'err', text: `${copy.messages.validationFailed}: ${validation.errors.join(' | ')}` });
       return;
     }
+
+    const triggerNode = currentAst.nodes.find((n) => n.type === 'trigger');
+    const syncedTriggerEvent =
+      typeof (triggerNode?.data as { event?: unknown } | undefined)?.event === 'string'
+        ? String((triggerNode?.data as { event?: string }).event).trim()
+        : initialWorkflow.trigger_event;
 
     setIsSaving(true);
     setSaveStatus(null);
@@ -176,19 +229,20 @@ export function WorkflowCanvasEditorView({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: workflowName,
+          triggerEvent: syncedTriggerEvent || initialWorkflow.trigger_event,
           astDefinition: currentAst,
         }),
       });
 
       if (!res.ok) {
         const data = await res.json();
-        throw new Error(data.error || 'Failed to save workflow');
+        throw new Error(data.error || copy.messages.saveError);
       }
 
-      setSaveStatus(WORKFLOWS_COPY_EN.messages.saveSuccess);
-      setTimeout(() => setSaveStatus(null), 3000);
+      setSaveStatus({ kind: 'ok', text: copy.messages.saveSuccess });
+      setTimeout(() => setSaveStatus(null), 3500);
     } catch (err) {
-      alert((err as Error).message);
+      setSaveStatus({ kind: 'err', text: (err as Error).message });
     } finally {
       setIsSaving(false);
     }
@@ -223,7 +277,15 @@ export function WorkflowCanvasEditorView({
               </>
             )}
           </span>
-          {saveStatus && <span className="text-xs font-medium text-emerald-600">{saveStatus}</span>}
+          {saveStatus && (
+            <span
+              className={`text-xs font-medium ${
+                saveStatus.kind === 'ok' ? 'text-emerald-600' : 'text-rose-600'
+              }`}
+            >
+              {saveStatus.text}
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
@@ -240,7 +302,7 @@ export function WorkflowCanvasEditorView({
             className="flex items-center gap-1.5 rounded-md bg-primary px-4 py-1.5 text-xs font-medium text-primary-foreground shadow hover:bg-primary/90 disabled:opacity-50"
           >
             <Save className="h-3.5 w-3.5" />
-            {isSaving ? WORKFLOWS_COPY_EN.header.saving : WORKFLOWS_COPY_EN.header.saveWorkflow}
+            {isSaving ? copy.header.saving : copy.header.saveWorkflow}
           </button>
         </div>
       </div>
@@ -266,7 +328,7 @@ export function WorkflowCanvasEditorView({
         {/* Floating Node Palette */}
         <div className="absolute left-4 top-4 z-10 flex flex-col gap-1.5 rounded-lg border bg-card/95 p-2 shadow-lg backdrop-blur">
           <div className="px-2 py-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-            {WORKFLOWS_COPY_EN.canvas.nodesPalette}
+            {copy.canvas.nodesPalette}
           </div>
           <button
             onClick={() => handleAddNode('trigger')}
@@ -305,6 +367,32 @@ export function WorkflowCanvasEditorView({
           </button>
         </div>
         </div>
+
+        {selectedTriggerNode && (
+          <TriggerInspectorPanel
+            nodeId={selectedTriggerNode.id}
+            event={String((selectedTriggerNode.data as { event?: unknown }).event ?? '')}
+            catalog={catalog}
+            onChange={handleUpdateTriggerNode}
+            onClose={() => setSelectedNodeId(null)}
+          />
+        )}
+
+        {selectedConditionNode && (
+          <ConditionInspectorPanel
+            nodeId={selectedConditionNode.id}
+            rule={
+              ((selectedConditionNode.data as { rule?: Record<string, unknown> }).rule ?? {}) as Record<
+                string,
+                unknown
+              >
+            }
+            trueLabel={(selectedConditionNode.data as { trueLabel?: string }).trueLabel}
+            falseLabel={(selectedConditionNode.data as { falseLabel?: string }).falseLabel}
+            onChange={handleUpdateConditionNode}
+            onClose={() => setSelectedNodeId(null)}
+          />
+        )}
 
         {selectedActionNode && (
           <ActionInspectorPanel

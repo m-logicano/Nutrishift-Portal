@@ -9,6 +9,7 @@ export interface DomainEventPayload {
   event: string;
   tenantId?: string;
   payload: Record<string, unknown>;
+  dedupKey?: string;
 }
 
 export class DomainEventBusListener {
@@ -29,6 +30,7 @@ export class DomainEventBusListener {
             workflowId: workflow.id,
             tenantId,
             triggerEvent: params.event,
+            dedupKey: params.dedupKey ?? null,
             initialPayload: params.payload,
             initialContext: {
               event: params.event,
@@ -36,6 +38,13 @@ export class DomainEventBusListener {
             },
             status: WORKFLOW_STATUSES.PENDING,
           });
+
+          if (!instance) {
+            console.info(
+              `[DomainEventBus] Deduped workflow instance skipped. workflowId=${workflow.id} event=${params.event} dedupKey=${params.dedupKey}`
+            );
+            continue;
+          }
 
           await outboxRepo.insertEvent(connection, {
             tenantId,
@@ -62,10 +71,11 @@ export class DomainEventBusListener {
     } else {
       // Ephemeral fallback driver for automated unit test execution
       for (const workflow of activeWorkflows) {
-        const instance = await workflowInstanceRepo.create({
+        const instance = await workflowInstanceRepo.createOrIgnore({
           workflowId: workflow.id,
           tenantId,
           triggerEvent: params.event,
+          dedupKey: params.dedupKey ?? null,
           initialPayload: params.payload,
           initialContext: {
             event: params.event,
@@ -73,6 +83,10 @@ export class DomainEventBusListener {
           },
           status: WORKFLOW_STATUSES.PENDING,
         });
+
+        if (!instance) {
+          continue;
+        }
 
         await outboxRepo.insertEvent(null, {
           tenantId,
@@ -99,12 +113,14 @@ export const domainEventBus = new DomainEventBusListener();
 export async function publishDomainEvent(
   event: string,
   payload: Record<string, unknown>,
-  tenantId?: string
+  tenantId?: string,
+  options?: { readonly dedupKey?: string }
 ): Promise<string[]> {
   const verifiedTenantId = requireTenantId(tenantId, 'publishDomainEvent');
   return domainEventBus.handleEvent({
     event,
     tenantId: verifiedTenantId,
     payload,
+    dedupKey: options?.dedupKey,
   });
 }

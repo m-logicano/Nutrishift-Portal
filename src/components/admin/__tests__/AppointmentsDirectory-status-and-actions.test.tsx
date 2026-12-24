@@ -124,4 +124,18 @@ describe('AppointmentsDirectory — Directory Actions, Status Deduplication & Co
     expect(rowTag).toContain('bg-slate-200/55');
     expect(rowTag).not.toContain('bg-amber-50/20');
   });
+
+  it('does not render a duplicate حجز موعد button in the date filter toolbar even when onBookNewClick is provided', () => {
+    const items = [makeAppointment({ id: 'APT-1', status: 'Scheduled' })];
+
+    const html = renderToStaticMarkup(
+      <AppointmentsDirectory
+        initialAppointments={items}
+        defaults={baseDefaults}
+        onBookNewClick={vi.fn()}
+      />
+    );
+
+    expect(html).not.toContain('<span>حجز موعد</span>');
+  });
 });

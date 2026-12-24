@@ -23,6 +23,7 @@ import { CARE_CONFIG } from '@/config/care';
 import { STAFF_ROLE_GROUPS } from '@/config/permissions';
 import { ASSESSMENT_CONFIG } from '@/config/assessments';
 import { CARE_COPY } from '@/copy/care';
+import { resolveAuthorizedTenantId } from '@/modules/tenants/application/resolve-authorized-tenant';
 import { z } from 'zod';
 import { erpnext } from '@/lib/erpnext/client';
 import { getPatientProfile, getAppointmentVitalSigns, getPatientVitalSigns } from '@/lib/erpnext/services';
@@ -69,11 +70,12 @@ export async function updateCareSessionStatusAction(
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const staff = await requireStaff(...STAFF_ROLE_GROUPS.clinicalTeam);
+    const { tenantId } = await resolveAuthorizedTenantId();
     await careGateway.updateSessionStatus(sessionId, newStatus, {
       email: staff.email,
       name: staff.name || staff.email,
       role: staff.staffRole,
-    });
+    }, tenantId);
 
     const route = modality === 'online-care' ? CARE_CONFIG.routes.online.sessions : CARE_CONFIG.routes.clinic.sessions;
     revalidatePath(route);

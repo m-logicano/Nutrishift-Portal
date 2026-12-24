@@ -28,6 +28,12 @@ import type {
   DispatchStatus,
 } from '@/modules/assessments/domain/assessment.types';
 import { assessmentDispatchRepository } from '@/modules/assessments/infrastructure/repositories/assessment-dispatch.repo';
+import { getRequiredDefaultTenantId } from '@/config/communications';
+import {
+  getAppointmentWorkflowSummaries,
+  type AppointmentWorkflowSummary,
+} from '@/lib/workflows/patient-workflows.service';
+import { emitExaminationCompletedEvent } from '@/modules/appointments/application/emit-examination-completed.service';
 
 function toOptionalNum(val: number | string | null | undefined): number | null {
   if (val === undefined || val === null || val === '') return null;
@@ -142,6 +148,7 @@ export interface TodayAppointmentItem {
   assessmentUrl?: string;
   assessmentDispatchStatus?: DispatchStatus;
   assessmentSummary?: AppointmentAssessmentSummary;
+  workflowSummary?: AppointmentWorkflowSummary;
   hasVitals?: boolean;
   vitalsRecordId?: string;
 }
@@ -330,6 +337,7 @@ export async function getAppointmentsList(filters?: AppointmentFilters): Promise
           patientPhone: rec.custom_patient_phone || rec.patient_phone || rec.contact_mobile || '',
         }),
         assessmentSummary: undefined as AppointmentAssessmentSummary | undefined,
+        workflowSummary: undefined as AppointmentWorkflowSummary | undefined,
         hasVitals: false as boolean,
         vitalsRecordId: undefined as string | undefined,
       };
@@ -356,12 +364,18 @@ export async function getAppointmentsList(filters?: AppointmentFilters): Promise
         })
       );
 
-      const [summariesRes, vitalsRes] = await Promise.allSettled([
+      const [summariesRes, vitalsRes, workflowSummariesRes] = await Promise.allSettled([
         assessmentDispatchRepository.findSummariesByAppointmentIds(appointmentIds),
         erpnext.get<z.infer<typeof apptVitalsListSchema>>(
           `/api/resource/Vital Signs?filters=[["appointment","in",${JSON.stringify(appointmentIds)}]]&fields=["name","appointment","weight","height","bmi","upper_waist","lower_waist","mid_waist","bp_systolic","bp_diastolic","pulse","respiratory_rate","temperature","rbs"]&limit_page_length=${appointmentIds.length}`,
           apptVitalsListSchema,
           { revalidate: 0 }
+        ),
+        Promise.resolve().then(() =>
+          getAppointmentWorkflowSummaries({
+            tenantId: getRequiredDefaultTenantId(),
+            appointmentIds,
+          })
         ),
       ]);
 
@@ -374,6 +388,17 @@ export async function getAppointmentsList(filters?: AppointmentFilters): Promise
         }
       } else {
         console.warn('[Appointment Desk] Failed to hydrate assessment summaries:', summariesRes.reason);
+      }
+
+      if (workflowSummariesRes.status === 'fulfilled') {
+        const wfSummaries = workflowSummariesRes.value;
+        for (const item of mapped) {
+          if (wfSummaries[item.id]) {
+            item.workflowSummary = wfSummaries[item.id];
+          }
+        }
+      } else {
+        console.warn('[Appointment Desk] Failed to hydrate workflow summaries:', workflowSummariesRes.reason);
       }
 
       if (vitalsRes.status === 'fulfilled') {
@@ -438,7 +463,8 @@ export async function updateAppointmentStatus(
   newStatus: 'Checked In' | 'In Examination' | 'Closed' | 'Cancelled' | 'No-Show' | 'Scheduled',
   actor: { email: string; role: string },
   positionInQueue?: number,
-  clinicalStatus?: string
+  clinicalStatus?: string,
+  options?: { readonly tenantId?: string; readonly fromStatus?: string }
 ): Promise<{ success: true; updatedFields: AppointmentTransitionTimestamps }> {
   try {
     const extraFields: Record<string, unknown> = {};
@@ -506,6 +532,15 @@ export async function updateAppointmentStatus(
       targetId: appointmentId,
       metadata: { newStatus, positionInQueue },
     });
+
+    if (newStatus === 'Closed' && options?.fromStatus !== 'Closed') {
+      const eventTenantId = options?.tenantId?.trim() || getRequiredDefaultTenantId();
+      await emitExaminationCompletedEvent({
+        tenantId: eventTenantId,
+        appointmentId,
+        examinationEndTime: updatedFields.examinationEndTime ?? null,
+      });
+    }
 
     return { success: true, updatedFields };
   } catch (err: unknown) {
