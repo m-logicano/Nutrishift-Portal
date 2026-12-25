@@ -9,6 +9,7 @@ import {
   FileText,
   History,
   Loader2,
+  MessageSquareText,
   Receipt,
   RefreshCw,
   Scale,
@@ -45,6 +46,8 @@ import { PatientInBodyHistoryTable } from '@/components/admin/patients/PatientIn
 import { PatientInvoicesList } from '@/components/admin/patients/PatientInvoicesList';
 import { PatientAuditLogTable } from '@/components/admin/patients/PatientAuditLogTable';
 import { PatientInvestigationsSection } from '@/components/admin/investigations/PatientInvestigationsSection';
+import { PatientCommunicationsPanel } from '@/components/admin/patients/communications/PatientCommunicationsPanel';
+import { getResourcesCopy } from '@/copy/resources';
 import { getInvestigationsCopy } from '@/copy/investigations';
 import { INVESTIGATIONS_CONFIG } from '@/config/investigations';
 import type {
@@ -79,6 +82,7 @@ function getSectionCount(
 ): number | null {
   if (!bundle || key === 'data') return null;
   if (key === 'appointments' && bundle.appointments.ok) return bundle.appointments.data.appointments.length;
+  if (key === 'communications' && bundle.communications.ok) return bundle.communications.data.messages.length;
   if (key === 'documents' && bundle.documents.ok) return bundle.documents.data.length;
   if (key === 'assessments' && bundle.assessments.ok) return bundle.assessments.data.assessments.length;
   if (key === 'vitals' && bundle.vitals.ok) return bundle.vitals.data.length;
@@ -282,6 +286,12 @@ export function PatientProfileWorkspace({
   const tabs: readonly WorkspaceTabMeta[] = [
     { key: 'data', label: diagCopy.patientTabs.overview, icon: UserRound, accentClass: 'text-[#1C3B2B]' },
     { key: 'appointments', label: diagCopy.patientTabs.appointments, icon: CalendarDays, accentClass: 'text-emerald-600' },
+    {
+      key: 'communications',
+      label: getResourcesCopy(locale).patientComms.tabLabel,
+      icon: MessageSquareText,
+      accentClass: 'text-[#C59B48]',
+    },
     { key: 'documents', label: diagCopy.patientTabs.documents, icon: FileText, accentClass: 'text-amber-600' },
     { key: 'assessments', label: diagCopy.patientTabs.assessments, icon: ClipboardCheck, accentClass: 'text-indigo-600' },
     { key: 'vitals', label: diagCopy.patientTabs.vitals, icon: Activity, accentClass: 'text-teal-600' },
@@ -404,6 +414,17 @@ export function PatientProfileWorkspace({
               locale={locale}
             />
           </div>
+        ))}
+
+      {/* Tab 2b: التواصل والرسائل والأتمتة */}
+      {activeSection === 'communications' &&
+        renderGuardedSection(bundle?.communications, navCopy, () => void handleRefreshBundle(), (commsData) => (
+          <PatientCommunicationsPanel
+            patientId={profile.name}
+            patientName={profile.patient_name || profile.name}
+            initialData={commsData}
+            locale={locale}
+          />
         ))}
 
       {/* Tab 3: المستندات */}

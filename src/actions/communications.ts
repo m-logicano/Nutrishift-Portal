@@ -112,7 +112,7 @@ export async function getConversationsAction(tenantId: string): Promise<ChatConv
     const key = msg.recipient_id;
     const existing = conversationsMap.get(key);
 
-    const isIncoming = msg.source_module === 'chat' && Boolean(msg.body);
+    const isIncoming = msg.direction === 'inbound';
     const previewText = msg.body || 'رسالة صادرة';
     const messageTime = msg.dispatched_at || msg.created_at;
 
@@ -154,7 +154,7 @@ export async function getConversationThreadAction(
   const items: ChatMessageItem[] = records
     .filter((rec) => rec.tenant_id === tenantId)
     .map((rec) => {
-      const isPatient = rec.source_module === 'chat' && Boolean(rec.body);
+      const isPatient = rec.direction === 'inbound';
       const bodyText = rec.body || 'رسالة صادرة من العيادة';
 
       return {

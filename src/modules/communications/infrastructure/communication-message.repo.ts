@@ -14,12 +14,15 @@ export type CreateMessageAuditInput = {
   branchId?: string | null;
   correlationId?: string | null;
   sourceModule: string;
+  direction?: 'outbound' | 'inbound';
   recipientId: string;
   channel: 'email' | 'sms' | 'whatsapp' | 'push' | 'in_app' | 'telegram';
   providerAccountId?: string | null;
   providerType: string;
   destination: string;
+  subject?: string | null;
   body?: string | null;
+  metadataJson?: Record<string, unknown> | null;
   status?: 'queued' | 'dispatched' | 'delivered' | 'failed' | 'bounced' | 'read';
   providerMessageId?: string | null;
   errorCode?: string | null;
@@ -69,18 +72,35 @@ class CommunicationMessageRepository {
   private inMemoryStore: Map<string, CommunicationMessageEntity> = new Map();
 
   private mapRowToEntity(row: Record<string, unknown>): CommunicationMessageEntity {
+    let parsedMetadata: Record<string, unknown> | null = null;
+    if (row.metadata_json && typeof row.metadata_json === 'object' && !Array.isArray(row.metadata_json)) {
+      parsedMetadata = row.metadata_json as Record<string, unknown>;
+    } else if (typeof row.metadata_json === 'string' && row.metadata_json.trim()) {
+      try {
+        const obj = JSON.parse(row.metadata_json);
+        if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+          parsedMetadata = obj as Record<string, unknown>;
+        }
+      } catch {
+        parsedMetadata = null;
+      }
+    }
+
     return CommunicationMessageEntitySchema.parse({
       id: String(row.id),
       tenant_id: String(row.tenant_id),
       branch_id: row.branch_id ? String(row.branch_id) : null,
       correlation_id: row.correlation_id ? String(row.correlation_id) : null,
       source_module: String(row.source_module),
+      direction: row.direction === 'inbound' ? 'inbound' : 'outbound',
       recipient_id: String(row.recipient_id),
       channel: row.channel,
       provider_account_id: row.provider_account_id ? String(row.provider_account_id) : null,
       provider_type: String(row.provider_type),
       destination: String(row.destination),
+      subject: row.subject ? String(row.subject) : null,
       body: row.body ? String(row.body) : null,
+      metadata_json: parsedMetadata,
       status: row.status,
       provider_message_id: row.provider_message_id ? String(row.provider_message_id) : null,
       error_code: row.error_code ? String(row.error_code) : null,
@@ -106,12 +126,15 @@ class CommunicationMessageRepository {
       branch_id: input.branchId || null,
       correlation_id: input.correlationId || null,
       source_module: input.sourceModule,
+      direction: input.direction ?? 'outbound',
       recipient_id: input.recipientId,
       channel: input.channel,
       provider_account_id: input.providerAccountId || null,
       provider_type: input.providerType,
       destination: input.destination,
+      subject: input.subject || null,
       body: input.body || null,
+      metadata_json: input.metadataJson ?? null,
       status: input.status || 'queued',
       provider_message_id: input.providerMessageId || null,
       error_code: input.errorCode || null,
@@ -125,10 +148,10 @@ class CommunicationMessageRepository {
     if (pool) {
       const sql = `
         INSERT INTO communication_messages (
-          id, tenant_id, branch_id, correlation_id, source_module, recipient_id, channel,
-          provider_account_id, provider_type, destination, body, status, provider_message_id,
-          error_code, error_message, dispatched_at, delivered_at, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          id, tenant_id, branch_id, correlation_id, source_module, direction, recipient_id, channel,
+          provider_account_id, provider_type, destination, subject, body, metadata_json, status,
+          provider_message_id, error_code, error_message, dispatched_at, delivered_at, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `;
       const params = [
         record.id,
@@ -136,12 +159,15 @@ class CommunicationMessageRepository {
         record.branch_id ?? null,
         record.correlation_id ?? null,
         record.source_module,
+        record.direction,
         record.recipient_id,
         record.channel,
         record.provider_account_id ?? null,
         record.provider_type,
         record.destination,
+        record.subject ?? null,
         record.body ?? null,
+        record.metadata_json ? JSON.stringify(record.metadata_json) : null,
         record.status,
         record.provider_message_id ?? null,
         record.error_code ?? null,
@@ -353,6 +379,48 @@ class CommunicationMessageRepository {
       }
     }
     return results;
+  }
+
+  async findByRecipientPaginated(
+    tenantId: string,
+    recipientId: string,
+    options?: { readonly limit?: number; readonly before?: string }
+  ): Promise<{ readonly items: CommunicationMessageEntity[]; readonly nextCursor: string | null }> {
+    requireTenantId(tenantId, 'CommunicationMessageRepository.findByRecipientPaginated');
+    const limit = Math.min(Math.max(options?.limit ?? 50, 1), 100);
+    const before = options?.before?.trim() || null;
+
+    const pool = getMariaDbPool();
+    if (pool) {
+      const sql = before
+        ? `SELECT * FROM communication_messages
+           WHERE tenant_id = ? AND recipient_id = ? AND created_at < ?
+           ORDER BY created_at DESC LIMIT ?`
+        : `SELECT * FROM communication_messages
+           WHERE tenant_id = ? AND recipient_id = ?
+           ORDER BY created_at DESC LIMIT ?`;
+      const params = before ? [tenantId, recipientId, before, limit + 1] : [tenantId, recipientId, limit + 1];
+      const [rows] = await pool.query<RowDataPacket[]>(sql, params);
+      const mapped = rows.map((r) => this.mapRowToEntity(r as Record<string, unknown>));
+      const hasMore = mapped.length > limit;
+      const items = hasMore ? mapped.slice(0, limit) : mapped;
+      const nextCursor = hasMore ? items[items.length - 1]?.created_at ?? null : null;
+      return { items, nextCursor };
+    }
+
+    assertMariaDbOrTest(pool, 'CommunicationMessageRepository');
+    const filtered = Array.from(this.inMemoryStore.values())
+      .filter(
+        (m) =>
+          m.tenant_id === tenantId &&
+          m.recipient_id === recipientId &&
+          (!before || m.created_at < before)
+      )
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+    const hasMore = filtered.length > limit;
+    const items = hasMore ? filtered.slice(0, limit) : filtered;
+    const nextCursor = hasMore ? items[items.length - 1]?.created_at ?? null : null;
+    return { items, nextCursor };
   }
 
   async findByTenant(tenantId: string): Promise<CommunicationMessageEntity[]> {

@@ -120,17 +120,22 @@ describe('Diagnostics Patient InBody & Clinic Queue Routes (US3)', () => {
   });
 
   it('enforces RBAC clinical:inbody:read on both InBody section hydration and reports queue before running queries', async () => {
-    mocks.requirePermission.mockRejectedValueOnce(
-      new UnauthorizedError('clinical:inbody:read')
-    );
+    mocks.requirePermission.mockImplementation(async (perm: string) => {
+      if (perm === 'clinical:inbody:read') {
+        throw new UnauthorizedError('clinical:inbody:read');
+      }
+      return {
+        userId: 'doc-1',
+        roleId: 'dietitian',
+        permissions: [perm],
+        isImpersonating: false,
+      };
+    });
 
     const bundle = await getPatientProfileSectionsBundleAction({ patientId: 'PAT-99' });
     expect(bundle.inbody.ok).toBe(false);
     expect(mocks.listByPatientId).not.toHaveBeenCalled();
 
-    mocks.requirePermission.mockRejectedValueOnce(
-      new UnauthorizedError('clinical:inbody:read')
-    );
     await expect(
       AdminServiceReportsQueuePage({ searchParams: Promise.resolve({}) })
     ).rejects.toThrow(UnauthorizedError);

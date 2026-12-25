@@ -29,6 +29,10 @@ import type { PatientInBodyAssessmentRecord } from '@/modules/service-reports/do
 import { getRequiredDefaultTenantId } from '@/config/communications';
 import type { PatientInvestigationsDossierBundle } from '@/modules/investigations/application/biomarker-trends.service';
 import { getPatientInvestigationsDossierBundle } from '@/modules/investigations/application/patient-dossier.service';
+import {
+  getPatientCommunicationsSection,
+  type PatientCommunicationsSectionData,
+} from '@/lib/communications/patient-communications.service';
 
 export const PatientSectionsBundleInputSchema = z.object({
   patientId: z.string().trim().min(1),
@@ -54,6 +58,7 @@ export interface PatientAssessmentsSectionData {
 
 export interface PatientProfileSectionsBundle {
   readonly appointments: SectionFetchResult<PatientAppointmentsSectionData>;
+  readonly communications: SectionFetchResult<PatientCommunicationsSectionData>;
   readonly documents: SectionFetchResult<ClinicalFile[]>;
   readonly assessments: SectionFetchResult<PatientAssessmentsSectionData>;
   readonly vitals: SectionFetchResult<VitalSignsDoc[]>;
@@ -123,6 +128,16 @@ async function fetchAssessmentsSection(
   return { assessments, dispatches, formCatalog };
 }
 
+async function fetchCommunicationsSection(
+  patientId: string
+): Promise<PatientCommunicationsSectionData> {
+  await requirePermission('clinical:communications:read');
+  return getPatientCommunicationsSection({
+    tenantId: getRequiredDefaultTenantId(),
+    patientId,
+  });
+}
+
 async function fetchInBodySection(
   patientId: string
 ): Promise<PatientInBodyAssessmentRecord[]> {
@@ -153,20 +168,31 @@ export async function getPatientProfileSectionsBundle(input: {
   const staff = await requireStaff();
   const { patientId, customerId } = PatientSectionsBundleInputSchema.parse(input);
 
-  const [appointments, documents, assessments, vitals, inbody, investigations, invoices, audit] =
-    await Promise.allSettled([
-      fetchAppointmentsSection(patientId),
-      getPatientFiles(patientId),
-      fetchAssessmentsSection(patientId),
-      getPatientVitalSigns(patientId),
-      fetchInBodySection(patientId),
-      fetchInvestigationsSection(patientId, staff.email || 'system'),
-      customerId ? getPatientInvoices(customerId) : Promise.resolve([] as SalesInvoiceDoc[]),
-      getPatientAuditLogs(patientId, PATIENT_PROFILE_CONFIG.auditLogLimit),
-    ]);
+  const [
+    appointments,
+    communications,
+    documents,
+    assessments,
+    vitals,
+    inbody,
+    investigations,
+    invoices,
+    audit,
+  ] = await Promise.allSettled([
+    fetchAppointmentsSection(patientId),
+    fetchCommunicationsSection(patientId),
+    getPatientFiles(patientId),
+    fetchAssessmentsSection(patientId),
+    getPatientVitalSigns(patientId),
+    fetchInBodySection(patientId),
+    fetchInvestigationsSection(patientId, staff.email || 'system'),
+    customerId ? getPatientInvoices(customerId) : Promise.resolve([] as SalesInvoiceDoc[]),
+    getPatientAuditLogs(patientId, PATIENT_PROFILE_CONFIG.auditLogLimit),
+  ]);
 
   return {
     appointments: toSectionResult(appointments, 'appointments', patientId),
+    communications: toSectionResult(communications, 'communications', patientId),
     documents: toSectionResult(documents, 'documents', patientId),
     assessments: toSectionResult(assessments, 'assessments', patientId),
     vitals: toSectionResult(vitals, 'vitals', patientId),

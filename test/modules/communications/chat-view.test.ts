@@ -47,6 +47,7 @@ describe('Two-Way Doctor-Patient Chat UI & Webhook Ingestion (Phase 12 / Priorit
       await communicationMessageRepo.create({
         tenantId: 'clinic_main',
         sourceModule: 'chat',
+        direction: 'inbound',
         recipientId: '+201001112233',
         destination: '+201001112233',
         channel: 'whatsapp',
@@ -74,6 +75,7 @@ describe('Two-Way Doctor-Patient Chat UI & Webhook Ingestion (Phase 12 / Priorit
       await communicationMessageRepo.create({
         tenantId: 'clinic_main',
         sourceModule: 'chat',
+        direction: 'inbound',
         recipientId: '+201099887766',
         destination: '+201099887766',
         channel: 'sms',
@@ -121,6 +123,7 @@ describe('Two-Way Doctor-Patient Chat UI & Webhook Ingestion (Phase 12 / Priorit
       await communicationMessageRepo.create({
         tenantId: 'clinic_main',
         sourceModule: 'chat',
+        direction: 'inbound',
         recipientId: patientId,
         destination: patientId,
         channel: 'whatsapp',

@@ -12,8 +12,12 @@ export interface SendMessageRequest {
   branchId?: string | null;
   /** Originating module (e.g. 'notifications', 'campaigns', 'chat', 'billing') */
   sourceModule: string;
+  /** Message direction relative to the clinic (defaults to 'outbound') */
+  direction?: 'outbound' | 'inbound';
   /** Correlation ID for tracking (e.g. notificationId, campaignId, invoiceId) */
   correlationId?: string | null;
+  /** Optional structured metadata (e.g. resourceRef, workflowInstanceId) */
+  metadata?: Record<string, unknown> | null;
   /** Optional specific doctor or staff ID for BYOK sender account resolution */
   authorUserId?: string | null;
   recipientId: string;
