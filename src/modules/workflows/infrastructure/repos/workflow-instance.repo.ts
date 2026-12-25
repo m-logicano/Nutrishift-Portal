@@ -7,7 +7,12 @@ import {
 import { formatMariaDbDateTime } from '@/server/db/schema';
 import { getMariaDbPool, assertMariaDbOrTest } from '@/server/db/pool';
 import { requireTenantId } from '@/lib/db/tenant-guard';
-import { WORKFLOW_STATUSES, WorkflowStatus } from '@/config/workflows';
+import {
+  WORKFLOW_CONFIG,
+  WORKFLOW_IN_FLIGHT_STATUSES,
+  WORKFLOW_STATUSES,
+  WorkflowStatus,
+} from '@/config/workflows';
 
 export interface CreateWorkflowInstanceInput {
   id?: string;
@@ -24,6 +29,12 @@ export interface CreateWorkflowInstanceInput {
 
 export interface WorkflowInstanceListRow extends WorkflowInstanceEntity {
   workflow_name: string | null;
+}
+
+export interface ListLedgerInstancesFilters {
+  readonly workflowId?: string;
+  readonly status?: WorkflowStatus;
+  readonly limit?: number;
 }
 
 export interface AppointmentWorkflowSummary {
@@ -440,6 +451,94 @@ export class WorkflowInstanceRepository {
     );
 
     return updatedEntity;
+  }
+
+  /**
+   * Counts executions that are currently PENDING, RUNNING, or SUSPENDED for a workflow.
+   * Used to prevent deleting a workflow while in-flight runs depend on its definition.
+   */
+  async countInFlightByWorkflow(workflowId: string, tenantId: string): Promise<number> {
+    requireTenantId(tenantId, 'WorkflowInstanceRepository.countInFlightByWorkflow');
+    const pool = getMariaDbPool();
+    assertMariaDbOrTest(pool, 'WorkflowInstanceRepository');
+    if (!pool) {
+      return Array.from(this.inMemoryStore.values()).filter(
+        (i) =>
+          i.tenant_id === tenantId &&
+          i.workflow_id === workflowId &&
+          WORKFLOW_IN_FLIGHT_STATUSES.includes(i.status)
+      ).length;
+    }
+
+    const placeholders = WORKFLOW_IN_FLIGHT_STATUSES.map(() => '?').join(', ');
+    const [rows] = await pool.execute<RowDataPacket[]>(
+      `SELECT COUNT(*) AS cnt
+       FROM workflow_instances
+       WHERE tenant_id = ? AND workflow_id = ? AND status IN (${placeholders})`,
+      [tenantId, workflowId, ...WORKFLOW_IN_FLIGHT_STATUSES]
+    );
+    return Number((rows[0] as Record<string, unknown> | undefined)?.cnt ?? 0);
+  }
+
+  /**
+   * Lists workflow execution instances for the admin executions ledger.
+   * Intentionally LEFT JOINs workflow_definitions without filtering deleted_at so
+   * historical runs retain their workflow name after a workflow is soft-deleted.
+   */
+  async listForLedger(
+    tenantId: string,
+    filters?: ListLedgerInstancesFilters
+  ): Promise<WorkflowInstanceListRow[]> {
+    requireTenantId(tenantId, 'WorkflowInstanceRepository.listForLedger');
+    const limit = Math.min(
+      Math.max(filters?.limit ?? WORKFLOW_CONFIG.DEFAULT_EXECUTIONS_LIMIT, 1),
+      WORKFLOW_CONFIG.MAX_EXECUTIONS_LIMIT
+    );
+    const workflowId = filters?.workflowId?.trim() || undefined;
+    const status = filters?.status;
+
+    const pool = getMariaDbPool();
+    assertMariaDbOrTest(pool, 'WorkflowInstanceRepository');
+    if (!pool) {
+      return Array.from(this.inMemoryStore.values())
+        .filter(
+          (i) =>
+            i.tenant_id === tenantId &&
+            (!workflowId || i.workflow_id === workflowId) &&
+            (!status || i.status === status)
+        )
+        .sort((a, b) => b.started_at.localeCompare(a.started_at))
+        .slice(0, limit)
+        .map((entity) => ({ ...entity, workflow_name: null }));
+    }
+
+    const conditions = ['wi.tenant_id = ?'];
+    const params: Array<string | number> = [tenantId];
+    if (workflowId) {
+      conditions.push('wi.workflow_id = ?');
+      params.push(workflowId);
+    }
+    if (status) {
+      conditions.push('wi.status = ?');
+      params.push(status);
+    }
+    params.push(limit);
+
+    const [rows] = await pool.execute<RowDataPacket[]>(
+      `SELECT wi.*, wd.name AS workflow_name
+       FROM workflow_instances wi
+       LEFT JOIN workflow_definitions wd
+         ON wd.id = wi.workflow_id AND wd.tenant_id = wi.tenant_id
+       WHERE ${conditions.join(' AND ')}
+       ORDER BY wi.started_at DESC
+       LIMIT ?`,
+      params
+    );
+
+    return (rows as Record<string, unknown>[]).map((r) => ({
+      ...this.mapRowToEntity(r),
+      workflow_name: r.workflow_name ? String(r.workflow_name) : null,
+    }));
   }
 
   clearInMemoryStore(): void {

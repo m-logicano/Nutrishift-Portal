@@ -28,6 +28,14 @@ export function startWorkflowWorker(): Worker {
         return { resumed: true, instanceId };
       }
 
+      if (job.name === 'resume-delay' && job.data.nodeId) {
+        const res = await workflowEngineService.resumeFromDelay({
+          instanceId,
+          delayNodeId: job.data.nodeId,
+        });
+        return { resumed: res.resumed, branchCount: res.branchCount, instanceId };
+      }
+
       if (job.name === 'workflow.execute') {
         await workflowEngineService.runWorkflowExecution(instanceId);
         return { executed: true, instanceId };

@@ -3,9 +3,11 @@ import { WorkflowAstSchema } from './contracts/workflow-ast.contract';
 import {
   WORKFLOW_STATUSES,
   WORKFLOW_STEP_STATUSES,
+  WORKFLOW_TRIGGER_MODES,
   WEBHOOK_STATUSES,
   WorkflowStatus,
   WorkflowStepStatus,
+  WorkflowTriggerMode,
   WebhookStatus,
 } from '@/config/workflows';
 
@@ -18,14 +20,50 @@ export const WorkflowDefinitionEntitySchema = z.object({
   name: z.string().min(2).max(128),
   description: z.string().nullable().optional(),
   trigger_event: z.string().min(2).max(128),
+  trigger_mode: z.enum(WORKFLOW_TRIGGER_MODES).default('event'),
+  category_tag: z.string().max(64).nullable().optional(),
   ast_definition: WorkflowAstSchema,
   is_active: z.boolean().default(true),
   version: z.number().int().min(1).default(1),
   created_by: z.string().max(64).nullable().optional(),
   created_at: z.string(),
   updated_at: z.string(),
+  deleted_at: z.string().nullable().optional(),
 });
 export type WorkflowDefinitionEntity = z.infer<typeof WorkflowDefinitionEntitySchema>;
+export type { WorkflowTriggerMode };
+
+/**
+ * Thrown when a workflow definition cannot be found for the requested tenant.
+ */
+export class WorkflowNotFoundError extends Error {
+  readonly code = 'WORKFLOW_NOT_FOUND';
+  readonly workflowId: string;
+
+  constructor(workflowId: string) {
+    super(`Workflow definition "${workflowId}" was not found.`);
+    this.name = 'WorkflowNotFoundError';
+    this.workflowId = workflowId;
+  }
+}
+
+/**
+ * Thrown when attempting to delete a workflow that still has in-flight executions.
+ */
+export class WorkflowInFlightError extends Error {
+  readonly code = 'WORKFLOW_HAS_IN_FLIGHT_INSTANCES';
+  readonly workflowId: string;
+  readonly inFlightCount: number;
+
+  constructor(workflowId: string, inFlightCount: number) {
+    super(
+      `Cannot delete workflow "${workflowId}": ${inFlightCount} execution(s) are still pending, running, or suspended.`
+    );
+    this.name = 'WorkflowInFlightError';
+    this.workflowId = workflowId;
+    this.inFlightCount = inFlightCount;
+  }
+}
 
 /**
  * Workflow Instance Entity (Execution Run)

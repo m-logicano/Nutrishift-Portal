@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { X, Zap } from 'lucide-react';
+import { Trash2, X, Zap } from 'lucide-react';
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import { WORKFLOWS_COPY_AR } from '@/copy/workflows.ar';
 import { WORKFLOWS_COPY_EN } from '@/copy/workflows.en';
@@ -12,6 +12,7 @@ export interface TriggerInspectorPanelProps {
   readonly event: string;
   readonly catalog: WorkflowCatalogDTO;
   readonly onChange: (event: string) => void;
+  readonly onDelete?: () => void;
   readonly onClose: () => void;
 }
 
@@ -20,6 +21,7 @@ export function TriggerInspectorPanel({
   event,
   catalog,
   onChange,
+  onDelete,
   onClose,
 }: TriggerInspectorPanelProps) {
   const { locale } = useSafeLocale();
@@ -78,6 +80,19 @@ export function TriggerInspectorPanel({
           )}
         </div>
       </div>
+
+      {onDelete && (
+        <div className="border-t border-[#E5E2DC] bg-[#F9F8F6] p-3">
+          <button
+            type="button"
+            onClick={onDelete}
+            className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-white py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            <span>{copy.inspectors.deleteNode}</span>
+          </button>
+        </div>
+      )}
     </aside>
   );
 }

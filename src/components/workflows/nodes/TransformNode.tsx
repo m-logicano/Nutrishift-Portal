@@ -3,9 +3,13 @@
 import React from 'react';
 import { Handle, Position, NodeProps } from '@xyflow/react';
 import { Code2 } from 'lucide-react';
+import { WORKFLOWS_COPY_AR } from '@/copy/workflows.ar';
 import { WORKFLOWS_COPY_EN } from '@/copy/workflows.en';
+import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 
 export function TransformNode({ data, selected }: NodeProps) {
+  const { locale } = useSafeLocale();
+  const copy = locale === 'en' ? WORKFLOWS_COPY_EN : WORKFLOWS_COPY_AR;
   const nodeData = (data || {}) as {
     outputVariable?: string;
     transformRule?: Record<string, unknown>;
@@ -28,13 +32,13 @@ export function TransformNode({ data, selected }: NodeProps) {
           <Code2 className="h-4 w-4" />
         </div>
         <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          {WORKFLOWS_COPY_EN.nodeTypes.transform.title}
+          {copy.nodeTypes.transform.title}
         </span>
       </div>
 
       <div className="pt-2 text-xs">
         <p className="font-mono text-[11px] text-muted-foreground">
-          $\rightarrow$ {nodeData.outputVariable || 'variable'}
+          → {nodeData.outputVariable || 'variable'}
         </p>
       </div>
 

@@ -2,9 +2,12 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { WORKFLOW_ADMIN_ROUTES } from '@/config/workflows';
 import { WorkflowStepLogEntity } from '@/modules/workflows/domain/types';
 import { WorkflowInstanceSummary } from '@/modules/workflows/domain/contracts/workflow-engine.contract';
+import { WORKFLOWS_COPY_AR } from '@/copy/workflows.ar';
 import { WORKFLOWS_COPY_EN } from '@/copy/workflows.en';
+import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import {
   CheckCircle2,
   XCircle,
@@ -22,16 +25,25 @@ export function WorkflowExecutionDetailView({
   instance,
   stepLogs,
 }: WorkflowExecutionDetailViewProps) {
+  const { locale } = useSafeLocale();
+  const copy = locale === 'en' ? WORKFLOWS_COPY_EN : WORKFLOWS_COPY_AR;
+
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
       {/* Back button */}
-      <div className="mb-6">
+      <div className="mb-6 flex flex-wrap items-center gap-4">
         <Link
-          href="/admin/workflows"
+          href={WORKFLOW_ADMIN_ROUTES.executions({ workflowId: instance.workflowId })}
           className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Workflows Center
+          {copy.executions.title}
+        </Link>
+        <Link
+          href={WORKFLOW_ADMIN_ROUTES.ledger}
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+        >
+          {copy.executions.backToWorkflows}
         </Link>
       </div>
 
@@ -78,12 +90,12 @@ export function WorkflowExecutionDetailView({
       <div className="mt-8">
         <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
           <Layers className="h-4 w-4 text-primary" />
-          {WORKFLOWS_COPY_EN.executions.stepTraceTitle} ({stepLogs.length})
+          {copy.executions.stepTraceTitle} ({stepLogs.length})
         </h2>
 
         {stepLogs.length === 0 ? (
           <div className="mt-4 rounded-xl border bg-card p-8 text-center text-xs text-muted-foreground">
-            {WORKFLOWS_COPY_EN.executions.noSteps}
+            {copy.executions.noSteps}
           </div>
         ) : (
           <div className="mt-4 space-y-4">
@@ -137,7 +149,7 @@ export function WorkflowExecutionDetailView({
                   {step.input_data && (
                     <div>
                       <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                        {WORKFLOWS_COPY_EN.executions.inputData}
+                        {copy.executions.inputData}
                       </div>
                       <pre className="mt-1 max-h-40 overflow-auto rounded bg-muted/50 p-2.5 font-mono text-[11px] text-foreground">
                         {JSON.stringify(step.input_data, null, 2)}
@@ -148,7 +160,7 @@ export function WorkflowExecutionDetailView({
                   {step.output_data && (
                     <div>
                       <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
-                        {WORKFLOWS_COPY_EN.executions.outputData}
+                        {copy.executions.outputData}
                       </div>
                       <pre className="mt-1 max-h-40 overflow-auto rounded bg-muted/50 p-2.5 font-mono text-[11px] text-foreground">
                         {JSON.stringify(step.output_data, null, 2)}

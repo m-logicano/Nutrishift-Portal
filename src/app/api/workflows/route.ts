@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { WORKFLOW_TRIGGER_MODES } from '@/config/workflows';
+import { logAudit } from '@/lib/audit/logger';
 import { ensureWorkflowActionsBootstrapped } from '@/lib/bootstrap/register-workflow-actions';
 import { requirePermission, UnauthorizedError } from '@/modules/auth/application/permission-engine';
 import { resolveAuthorizedTenantId } from '@/modules/tenants/application/resolve-authorized-tenant';
@@ -7,9 +9,11 @@ import { workflowDefinitionService } from '@/modules/workflows/application/workf
 import { WorkflowAstSchema } from '@/modules/workflows/domain/contracts/workflow-ast.contract';
 
 const CreateWorkflowRequestSchema = z.object({
-  name: z.string().min(2).max(128),
+  name: z.string().trim().min(2).max(128),
   description: z.string().nullable().optional(),
-  triggerEvent: z.string().min(1).max(128),
+  triggerEvent: z.string().trim().min(1).max(128),
+  triggerMode: z.enum(WORKFLOW_TRIGGER_MODES).optional(),
+  categoryTag: z.string().trim().max(64).nullable().optional(),
   astDefinition: WorkflowAstSchema,
   isActive: z.boolean().optional(),
   createdBy: z.string().optional(),
@@ -52,6 +56,21 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       tenantId,
       createdBy: parseResult.data.createdBy ?? permCtx.userId,
       ...parseResult.data,
+    });
+
+    await logAudit({
+      actor: permCtx.userId,
+      actorRole: permCtx.roleId,
+      action: 'workflow.create',
+      targetType: 'WorkflowDefinition',
+      targetId: created.id,
+      metadata: {
+        name: created.name,
+        triggerEvent: created.trigger_event,
+        triggerMode: created.trigger_mode,
+        isActive: created.is_active,
+        tenantId,
+      },
     });
 
     return NextResponse.json({ success: true, workflow: created }, { status: 201 });

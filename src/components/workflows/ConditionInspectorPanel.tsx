@@ -16,6 +16,7 @@ export interface ConditionInspectorPanelProps {
     readonly trueLabel?: string;
     readonly falseLabel?: string;
   }) => void;
+  readonly onDelete?: () => void;
   readonly onClose: () => void;
 }
 
@@ -88,6 +89,7 @@ export function ConditionInspectorPanel({
   trueLabel = 'True',
   falseLabel = 'False',
   onChange,
+  onDelete,
   onClose,
 }: ConditionInspectorPanelProps) {
   const { locale } = useSafeLocale();
@@ -307,6 +309,19 @@ export function ConditionInspectorPanel({
           </div>
         </div>
       </div>
+
+      {onDelete && (
+        <div className="border-t border-[#E5E2DC] bg-[#F9F8F6] p-3">
+          <button
+            type="button"
+            onClick={onDelete}
+            className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-white py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            <span>{copy.inspectors.deleteNode}</span>
+          </button>
+        </div>
+      )}
     </aside>
   );
 }
