@@ -10,11 +10,13 @@ import {
   isImageOnlyDocumentCategory,
   STORAGE_CONFIG,
   type DocumentCategory,
+  type PhotoInputMode,
 } from '@/config/storage';
 import { getPatientProfileCopy } from '@/copy/patient-profile';
 import { getStorageCopy } from '@/copy/storage';
 import { cn } from '@/lib/utils';
 import { FileDropzone } from '@/components/storage/FileDropzone';
+import { PhotoCaptureOrUploadField } from '@/components/storage/PhotoCaptureOrUploadField';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -42,6 +44,7 @@ export interface PatientDocumentUploadDialogProps {
   readonly onClose: () => void;
   readonly onSuccess?: () => void;
   readonly initialCategory?: DocumentCategory;
+  readonly initialInputMode?: PhotoInputMode;
   readonly locale?: AdminUiLocale;
 }
 
@@ -110,18 +113,20 @@ export function PatientDocumentUploadDialog({
   onClose,
   onSuccess,
   initialCategory = STORAGE_CONFIG.DEFAULTS.CATEGORY,
+  initialInputMode = 'upload',
   locale = 'ar',
 }: PatientDocumentUploadDialogProps): React.ReactElement {
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       {isOpen && (
         <PatientDocumentUploadDialogBody
-          key={initialCategory}
+          key={`${initialCategory}-${initialInputMode}`}
           patientId={patientId}
           patientName={patientName}
           onClose={onClose}
           onSuccess={onSuccess}
           initialCategory={initialCategory}
+          initialInputMode={initialInputMode}
           locale={locale}
         />
       )}
@@ -135,9 +140,11 @@ function PatientDocumentUploadDialogBody({
   onClose,
   onSuccess,
   initialCategory,
+  initialInputMode,
   locale,
 }: Omit<PatientDocumentUploadDialogProps, 'isOpen'> & {
   readonly initialCategory: DocumentCategory;
+  readonly initialInputMode: PhotoInputMode;
   readonly locale: AdminUiLocale;
 }): React.ReactElement {
   const copy = getPatientProfileCopy(locale).subRoutes.documents;
@@ -338,21 +345,32 @@ function PatientDocumentUploadDialogBody({
               </div>
             </div>
 
-            <FileDropzone
-              key={watchedDefaultCategory}
-              multiple={true}
-              onFilesSelect={handleFilesSelected}
-              isUploading={isSubmitting}
-              disabled={isSubmitting}
-              allowedMimeTypes={
-                isImageOnlyDefault ? STORAGE_CONFIG.IMAGE_MIME_TYPES : STORAGE_CONFIG.ALLOWED_MIME_TYPES
-              }
-              allowedExtensions={
-                isImageOnlyDefault ? STORAGE_CONFIG.IMAGE_EXTENSIONS : STORAGE_CONFIG.ALLOWED_EXTENSIONS
-              }
-              subtitleOverride={isImageOnlyDefault ? storageCopy.dropzoneImagesSubtitle : undefined}
-              locale={locale}
-            />
+            {isImageOnlyDefault ? (
+              <PhotoCaptureOrUploadField
+                key={`${watchedDefaultCategory}-${initialInputMode}`}
+                multiple={true}
+                onFilesSelect={handleFilesSelected}
+                isUploading={isSubmitting}
+                disabled={isSubmitting}
+                initialMode={initialInputMode}
+                remainingSlots={Math.max(
+                  0,
+                  STORAGE_CONFIG.DEFAULTS.MAX_BATCH_UPLOAD_FILES - fields.length
+                )}
+                locale={locale}
+              />
+            ) : (
+              <FileDropzone
+                key={watchedDefaultCategory}
+                multiple={true}
+                onFilesSelect={handleFilesSelected}
+                isUploading={isSubmitting}
+                disabled={isSubmitting}
+                allowedMimeTypes={STORAGE_CONFIG.ALLOWED_MIME_TYPES}
+                allowedExtensions={STORAGE_CONFIG.ALLOWED_EXTENSIONS}
+                locale={locale}
+              />
+            )}
             {itemsListError && (
               <p role="alert" className="text-xs font-semibold text-rose-600">
                 {itemsListError}
@@ -379,6 +397,7 @@ function PatientDocumentUploadDialogBody({
                       extension={currentItem.extension}
                       displayTitle={currentItem.displayTitle}
                       category={currentItem.category}
+                      previewFile={fileMap[field.id]}
                       titleError={titleErr}
                       categoryError={categoryErr}
                       uploadError={itemErrors[field.id]}

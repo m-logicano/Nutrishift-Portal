@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { AlertCircle, FileCheck2, FileUp, Info, RotateCcw } from 'lucide-react';
 import { updateDocumentCategoryAction } from '@/actions/storage';
 import type { AdminUiLocale } from '@/config/locale';
-import { STORAGE_CONFIG, type DocumentCategory } from '@/config/storage';
+import { STORAGE_CONFIG, type DocumentCategory, type PhotoInputMode } from '@/config/storage';
 import { getPatientProfileCopy } from '@/copy/patient-profile';
 import type { ClinicalFile } from '@/lib/erpnext/types';
 import { DocumentPreviewDialog, type PreviewableDocument } from '@/components/admin/DocumentPreviewDialog';
@@ -50,6 +50,7 @@ export function PatientDocumentsGrid({
   const [uploadInitialCategory, setUploadInitialCategory] = useState<DocumentCategory>(
     STORAGE_CONFIG.DEFAULTS.CATEGORY
   );
+  const [uploadInitialMode, setUploadInitialMode] = useState<PhotoInputMode>('upload');
   const [previewDoc, setPreviewDoc] = useState<PreviewableDocument | null>(null);
   const [filters, setFilters] = useState<PatientDocumentsFilterState>(INITIAL_DOCUMENTS_FILTERS);
   const [updatingFileId, setUpdatingFileId] = useState<string | null>(null);
@@ -68,8 +69,12 @@ export function PatientDocumentsGrid({
     [clinicalDocuments, filters]
   );
 
-  const openUploadDialog = (initialCategory: DocumentCategory): void => {
+  const openUploadDialog = (
+    initialCategory: DocumentCategory,
+    initialMode: PhotoInputMode = 'upload'
+  ): void => {
     setUploadInitialCategory(initialCategory);
+    setUploadInitialMode(initialMode);
     setIsUploadOpen(true);
   };
 
@@ -230,7 +235,8 @@ export function PatientDocumentsGrid({
         locale={locale}
         patientId={patientId}
         updatingFileId={updatingFileId}
-        onUploadPhoto={() => openUploadDialog('Follow-up Personal Photos')}
+        onUploadPhoto={() => openUploadDialog('Follow-up Personal Photos', 'upload')}
+        onTakePhoto={() => openUploadDialog('Follow-up Personal Photos', 'camera')}
         onCategoryChange={(target, cat) => void handleCategoryChange(target, cat)}
         onPreview={setPreviewDoc}
         onApprovedOrRejected={notifyRefresh}
@@ -244,6 +250,7 @@ export function PatientDocumentsGrid({
           onClose={() => setIsUploadOpen(false)}
           onSuccess={notifyRefresh}
           initialCategory={uploadInitialCategory}
+          initialInputMode={uploadInitialMode}
           locale={locale}
         />
       )}

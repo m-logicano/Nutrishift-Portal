@@ -43,6 +43,7 @@ export interface FollowUpPhotosSectionProps {
   readonly patientId?: string;
   readonly updatingFileId: string | null;
   readonly onUploadPhoto: () => void;
+  readonly onTakePhoto?: () => void;
   readonly onCategoryChange: (file: ClinicalFile, nextCategory: DocumentCategory) => void;
   readonly onPreview: (doc: PreviewableDocument) => void;
   readonly onApprovedOrRejected?: () => void;
@@ -220,6 +221,7 @@ export function FollowUpPhotosSection({
   patientId,
   updatingFileId,
   onUploadPhoto,
+  onTakePhoto,
   onCategoryChange,
   onPreview,
   onApprovedOrRejected,
@@ -250,7 +252,19 @@ export function FollowUpPhotosSection({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 self-end sm:self-center">
+        <div className="flex flex-wrap items-center gap-2 self-end sm:self-center">
+          {patientId && onTakePhoto && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onTakePhoto}
+              className="h-8 px-3 gap-1.5 text-xs font-bold border-[#1C3B2B] text-[#1C3B2B] hover:bg-emerald-50 rounded-xl cursor-pointer"
+            >
+              <Camera className="w-3.5 h-3.5" />
+              <span>{photoCopy.takePhotoButton}</span>
+            </Button>
+          )}
           {patientId && (
             <Button
               type="button"

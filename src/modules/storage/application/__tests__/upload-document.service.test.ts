@@ -280,4 +280,40 @@ describe('uploadDocumentService', () => {
       message: expect.stringContaining('only accepts image files'),
     });
   });
+
+  it('records notes in logAudit metadata when provided and omits notes when empty', async () => {
+    await uploadDocumentService({
+      fileBuffer: VALID_PDF_BUFFER,
+      fileName: 'xray-report.pdf',
+      patientId: 'PAT-001',
+      category: 'Radiology & Scans',
+      status: 'pending_review',
+      notes: 'Knee MRI from Al Borg lab',
+      actor: { email: 'patient@nutrishift.com', role: 'patient' },
+      storageProvider: new LocalStorageProvider(),
+    });
+
+    expect(logAudit).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        action: 'document.upload',
+        metadata: expect.objectContaining({
+          category: 'Radiology & Scans',
+          notes: 'Knee MRI from Al Borg lab',
+        }),
+      })
+    );
+
+    await uploadDocumentService({
+      fileBuffer: VALID_PDF_BUFFER,
+      fileName: 'cbc.pdf',
+      patientId: 'PAT-001',
+      category: 'Lab Test / InBody',
+      status: 'pending_review',
+      actor: { email: 'patient@nutrishift.com', role: 'patient' },
+      storageProvider: new LocalStorageProvider(),
+    });
+
+    const lastCallArg = vi.mocked(logAudit).mock.calls.at(-1)?.[0];
+    expect(lastCallArg?.metadata).not.toHaveProperty('notes');
+  });
 });

@@ -399,6 +399,7 @@ export const patientProfileCopyEn = {
         subtitle: 'Confidential patient progress and follow-up photos (JPEG, PNG, WebP images only).',
         countBadge: (count: number): string => `${count} ${count === 1 ? 'photo' : 'photos'}`,
         uploadButton: 'Upload Follow-up Photo',
+        takePhotoButton: 'Take Photo',
         emptyTitle: 'No follow-up personal photos yet',
         emptyDescription: 'Progress and follow-up photos uploaded by clinical staff or the patient portal will appear here.',
         emptyCta: 'Upload First Follow-up Photo',
@@ -975,6 +976,7 @@ export type PatientProfileCopy = {
         readonly subtitle: string;
         readonly countBadge: (count: number) => string;
         readonly uploadButton: string;
+        readonly takePhotoButton: string;
         readonly emptyTitle: string;
         readonly emptyDescription: string;
         readonly emptyCta: string;

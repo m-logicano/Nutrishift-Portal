@@ -414,13 +414,13 @@ export interface PortalTranslations {
     erpLabelStatus: string;
     filesSectionTitle: string;
     filesUpdatedBadge: string;
-    tabDietPlans: string;
-    tabFollowUpPhotos: string;
-    tabOtherFiles: string;
     btnDownloadPlan: string;
     filesEmptyNotice: string;
     followUpPhotosEmptyNotice: string;
+    followUpPhotosSectionTitle: string;
+    followUpPhotosSectionSubtitle: string;
     followUpPhotosUploadButton: string;
+    followUpPhotosTakePhotoButton: string;
     followUpPhotosPreviewBtn: string;
     followUpPhotosThumbnailError: string;
     btnUploadDocument: string;
@@ -963,13 +963,13 @@ const saTranslations: PortalTranslations = {
     erpLabelStatus: 'حالة المتابعة:',
     filesSectionTitle: 'الملفات والخطط العلاجية المعتمدة',
     filesUpdatedBadge: 'محدثة ومعتمدة من العيادة',
-    tabDietPlans: '🥗 خطط التغذية (Nutrition Plans)',
-    tabFollowUpPhotos: '📸 صور شخصية للمتابعة',
-    tabOtherFiles: '🧪 الملفات والتقارير الأخرى (Other Files)',
     btnDownloadPlan: 'تحميل الخطة ⬇',
     filesEmptyNotice: '📋 ملف خطتك العلاجية قيد المراجعة الطبية.. سيقوم طبيبك المعالج برفعها هنا فور اعتمادها.',
     followUpPhotosEmptyNotice: '📸 لا توجد صور شخصية للمتابعة بعد.. يمكنك رفع صور المتابعة الدورية ليراجعها فريقك الطبي بسرية تامة.',
+    followUpPhotosSectionTitle: 'صور شخصية للمتابعة',
+    followUpPhotosSectionSubtitle: 'صور التقدم والمتابعة الدورية — تُحفظ بسرية تامة ليراجعها فريقك الطبي فقط.',
     followUpPhotosUploadButton: '+ رفع صورة متابعة',
+    followUpPhotosTakePhotoButton: 'التقاط بالكاميرا',
     followUpPhotosPreviewBtn: 'معاينة',
     followUpPhotosThumbnailError: 'تعذر تحميل المعاينة المصغرة',
     btnUploadDocument: '+ رفع فحص أو تحليل',
@@ -1645,13 +1645,13 @@ const egTranslations: PortalTranslations = {
     erpLabelStatus: 'حالة المتابعة:',
     filesSectionTitle: 'ملفات خطتي العلاجية المعتمدة',
     filesUpdatedBadge: 'محدثة ومعتمدة من العيادة',
-    tabDietPlans: '🥗 خطط الأكل والدايت (Nutrition Plans)',
-    tabFollowUpPhotos: '📸 صور شخصية للمتابعة',
-    tabOtherFiles: '🧪 التحاليل والتقارير الطبية (Other Files)',
     btnDownloadPlan: 'تحميل الخطة ⬇',
     filesEmptyNotice: '📋 ملف خطتك الغذائية بيتراجع حالياً من دكاترتنا.. وهينزل هنا أول ما يعتمد فوراً.',
     followUpPhotosEmptyNotice: '📸 مفيش صور شخصية للمتابعة مرفوعة لسه.. تقدر ترفع صور المتابعة من هنا وهيتابعها دكتورك بسرية تامة.',
+    followUpPhotosSectionTitle: 'صور شخصية للمتابعة',
+    followUpPhotosSectionSubtitle: 'صور المتابعة الدورية — بتتحفظ بسرية تامة عشان يتابعها دكتورك بس.',
     followUpPhotosUploadButton: '+ رفع صورة متابعة',
+    followUpPhotosTakePhotoButton: 'التقاط بالكاميرا',
     followUpPhotosPreviewBtn: 'معاينة',
     followUpPhotosThumbnailError: 'تعذر تحميل الصورة المصغرة',
     btnUploadDocument: '+ رفع فحص أو تحليل',
@@ -2522,13 +2522,13 @@ const enTranslations: PortalTranslations = {
     erpLabelStatus: 'Follow-up Status:',
     filesSectionTitle: 'My Clinical Care Plans & Files',
     filesUpdatedBadge: 'Verified & Approved by Clinic',
-    tabDietPlans: '🥗 Nutrition Plans',
-    tabFollowUpPhotos: '📸 Follow-up Personal Photos',
-    tabOtherFiles: '🧪 Other Lab Reports & Files',
     btnDownloadPlan: 'Download Plan ⬇',
     filesEmptyNotice: '📋 Your customized clinical therapy file is currently under review by your physician and will appear here upon certification.',
     followUpPhotosEmptyNotice: '📸 No follow-up personal photos uploaded yet. Upload your confidential progress photos for your nutrition team to review.',
+    followUpPhotosSectionTitle: 'Follow-up Personal Photos',
+    followUpPhotosSectionSubtitle: 'Confidential progress photos shared privately with your clinical nutrition team.',
     followUpPhotosUploadButton: '+ Upload Follow-up Photo',
+    followUpPhotosTakePhotoButton: 'Take Photo',
     followUpPhotosPreviewBtn: 'Preview',
     followUpPhotosThumbnailError: 'Thumbnail preview unavailable',
     btnUploadDocument: '+ Upload Lab or Report',

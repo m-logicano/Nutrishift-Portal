@@ -1,14 +1,17 @@
 import {
   isImageOnlyDocumentCategory,
+  resolveDocumentCategoryBucket,
   STORAGE_CONFIG,
-  type DocumentCategory,
+  type DocumentCategoryBucket,
   type DocumentLifecycleStatus,
 } from '@/config/storage';
 import { STORAGE_COPY } from '@/copy/storage';
 import type { ClinicalFile } from '@/lib/erpnext/types';
 import { formatDateDDMMYYYY } from '@/lib/timezone';
 
-export type DocumentCategoryFilter = 'all' | DocumentCategory | 'uncategorized';
+export { resolveDocumentCategoryBucket };
+
+export type DocumentCategoryFilter = 'all' | DocumentCategoryBucket;
 export type DocumentStatusFilter = 'all' | DocumentLifecycleStatus;
 export type DocumentSortOrder = 'newest' | 'oldest';
 
@@ -25,19 +28,6 @@ export const INITIAL_DOCUMENTS_FILTERS: PatientDocumentsFilterState = {
   status: 'all',
   sortOrder: 'newest',
 };
-
-/**
- * Resolves a raw ERPNext file_category value to a canonical category bucket or 'uncategorized'.
- */
-export function resolveDocumentCategoryBucket(
-  rawCategory: string | null | undefined
-): DocumentCategory | 'uncategorized' {
-  const trimmed = (rawCategory ?? '').trim();
-  if ((STORAGE_CONFIG.CATEGORIES as readonly string[]).includes(trimmed)) {
-    return trimmed as DocumentCategory;
-  }
-  return 'uncategorized';
-}
 
 /**
  * Resolves a raw ERPNext custom_document_status value (legacy null defaults to 'approved').

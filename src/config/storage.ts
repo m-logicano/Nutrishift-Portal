@@ -43,6 +43,7 @@ export const STORAGE_CONFIG = {
   // Categories available to patients for self-service portal uploads
   PATIENT_SELF_SERVICE_CATEGORIES: [
     'Lab Test / InBody',
+    'Radiology & Scans',
     'Follow-up Personal Photos',
     'Prescription',
     'General Document',
@@ -103,6 +104,8 @@ export const STORAGE_CONFIG = {
     DEFAULT_EXTENSION: '.pdf',
     FALLBACK_BASE_NAME: 'doc',
     MAX_BASE_LENGTH: 40,
+    MAX_DISPLAY_TITLE_LENGTH: 120,
+    MAX_NOTES_LENGTH: 500,
     RANDOM_BYTES: 4,
   },
 
@@ -130,15 +133,32 @@ export const STORAGE_CONFIG = {
     CACHE_MAX_AGE_SECONDS: 60,
     CSP_HEADER: "default-src 'none'; sandbox allow-scripts",
   },
+
+  // Direct camera capture settings for image-only categories
+  CAMERA: {
+    JPEG_QUALITY: 0.9,
+    MAX_DIMENSION_PX: 1920,
+    IDEAL_WIDTH_PX: 1920,
+    IDEAL_HEIGHT_PX: 1080,
+    DEFAULT_FACING_MODE: 'environment' as const,
+    FACING_MODES: ['environment', 'user'] as const,
+    INPUT_MODES: ['upload', 'camera'] as const,
+    OUTPUT_MIME_TYPE: 'image/jpeg' as const,
+    OUTPUT_EXTENSION: '.jpg' as const,
+    FILENAME_PREFIX: 'follow-up-photo',
+  },
 } as const;
 
 export type StorageProviderKey = (typeof STORAGE_CONFIG.PROVIDERS)[number];
 export type AllowedMimeType = (typeof STORAGE_CONFIG.ALLOWED_MIME_TYPES)[number];
 export type DocumentCategory = (typeof STORAGE_CONFIG.CATEGORIES)[number];
+export type DocumentCategoryBucket = DocumentCategory | 'uncategorized';
 export type DocumentLifecycleStatus = (typeof STORAGE_CONFIG.LIFECYCLE_STATUSES)[number];
 export type AttachedDocType = (typeof STORAGE_CONFIG.ALLOWED_ATTACHED_DOCTYPES)[number];
 export type StorageStaffRole = (typeof STORAGE_CONFIG.ACCESS.STAFF_ROLES)[number];
 export type StorageActorRole = (typeof STORAGE_CONFIG.ACCESS.ALL_ACTOR_ROLES)[number];
+export type CameraFacingMode = (typeof STORAGE_CONFIG.CAMERA.FACING_MODES)[number];
+export type PhotoInputMode = (typeof STORAGE_CONFIG.CAMERA.INPUT_MODES)[number];
 
 const BYTES_PER_MB = 1024 * 1024;
 
@@ -200,6 +220,32 @@ export function ensureFileNameExtensionFromMime(
     return trimmed;
   }
   return `${trimmed}${STORAGE_CONFIG.MIME_TO_EXTENSION[mimeType]}`;
+}
+
+/**
+ * Resolves a raw ERPNext file_category string to a canonical DocumentCategory or 'uncategorized'.
+ * Never infers categories from filenames.
+ */
+export function resolveDocumentCategoryBucket(
+  rawCategory: string | null | undefined
+): DocumentCategoryBucket {
+  const trimmed = (rawCategory ?? '').trim();
+  if ((STORAGE_CONFIG.CATEGORIES as readonly string[]).includes(trimmed)) {
+    return trimmed as DocumentCategory;
+  }
+  return 'uncategorized';
+}
+
+/**
+ * Returns true if the given category is permitted for patient self-service uploads.
+ */
+export function isPatientSelfServiceCategory(
+  category: string | null | undefined
+): category is (typeof STORAGE_CONFIG.PATIENT_SELF_SERVICE_CATEGORIES)[number] {
+  if (!category) return false;
+  return (STORAGE_CONFIG.PATIENT_SELF_SERVICE_CATEGORIES as readonly string[]).includes(
+    category.trim()
+  );
 }
 
 /**

@@ -2,8 +2,9 @@
 
 import { revalidatePath } from 'next/cache';
 import { auth } from '@/auth';
+import type { AdminUiLocale } from '@/config/locale';
 import { STORAGE_CONFIG } from '@/config/storage';
-import { STORAGE_COPY } from '@/copy/storage';
+import { getStorageCopy, STORAGE_COPY } from '@/copy/storage';
 import { requireStaff } from '@/lib/auth/guards';
 import { updateDocumentCategoryService } from '@/modules/storage/application/document-category.service';
 import { updateDocumentStatusService } from '@/modules/storage/application/document-status.service';
@@ -19,8 +20,13 @@ export interface ActionResponse<T = unknown> {
   error?: string;
 }
 
+function resolveActionLocale(formData: FormData): AdminUiLocale {
+  return formData.get('locale') === 'en' ? 'en' : 'ar';
+}
+
 function revalidateDocumentPaths(patientId: string): void {
   try {
+    revalidatePath('/');
     revalidatePath('/admin/documents');
     revalidatePath(`/admin/patients/${encodeURIComponent(patientId)}`);
   } catch {
@@ -57,13 +63,16 @@ export async function uploadDocumentAction(formData: FormData): Promise<ActionRe
  * Server Action: Patient Self-Service File Upload
  */
 export async function uploadPatientSelfServiceAction(formData: FormData): Promise<ActionResponse> {
+  const locale = resolveActionLocale(formData);
+  const copy = getStorageCopy(locale);
+
   try {
     const session = await auth();
     const rawUser = session?.user as Record<string, unknown> | undefined;
     const patientId = (rawUser?.patient_id as string) || (rawUser?.patientId as string);
 
     if (!session || !patientId) {
-      return { success: false, error: STORAGE_COPY.ar.errors.unauthorized };
+      return { success: false, error: copy.errors.unauthorized };
     }
 
     const parsed = await parseUploadFormData(formData, {
@@ -71,10 +80,12 @@ export async function uploadPatientSelfServiceAction(formData: FormData): Promis
       defaultCategory: STORAGE_CONFIG.DEFAULTS.PATIENT_SELF_SERVICE_CATEGORY,
       forcedStatus: STORAGE_CONFIG.DEFAULTS.PATIENT_SELF_SERVICE_STATUS,
       allowedCategories: STORAGE_CONFIG.PATIENT_SELF_SERVICE_CATEGORIES,
+      locale,
     });
 
     const doc = await uploadDocumentService({
       ...parsed,
+      locale,
       actor: {
         userId: patientId,
         email: session.user?.email || patientId,
@@ -86,7 +97,7 @@ export async function uploadPatientSelfServiceAction(formData: FormData): Promis
     return { success: true, data: doc };
   } catch (err: unknown) {
     console.error('[Patient Upload Action Error]:', err);
-    return { success: false, error: mapUploadError(err).message };
+    return { success: false, error: mapUploadError(err, locale).message };
   }
 }
 

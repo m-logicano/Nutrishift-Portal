@@ -92,6 +92,20 @@ describe('parseUploadFormData', () => {
     expect(parsed.fileName).toBe('original_plan.pdf');
   });
 
+  it('allows Radiology & Scans for patient self-service uploads', async () => {
+    const formData = new FormData();
+    formData.append('file', new File(['%PDF-1.4'], 'chest-xray.pdf', { type: 'application/pdf' }));
+    formData.append('patientId', 'PAT-001');
+    formData.append('category', 'Radiology & Scans');
+
+    const parsed = await parseUploadFormData(formData, {
+      overridePatientId: 'PAT-001',
+      allowedCategories: STORAGE_CONFIG.PATIENT_SELF_SERVICE_CATEGORIES,
+    });
+
+    expect(parsed.category).toBe('Radiology & Scans');
+  });
+
   it('rejects disallowed categories when allowedCategories restricts patient self-service uploads', async () => {
     const formData = new FormData();
     formData.append('file', new File(['%PDF-1.4'], 'diet.pdf', { type: 'application/pdf' }));

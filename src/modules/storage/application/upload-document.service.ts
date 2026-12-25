@@ -124,8 +124,9 @@ async function recordDocumentUploadAudit(params: {
   category: DocumentCategory;
   status: DocumentLifecycleStatus;
   mimeType: AllowedMimeType;
+  notes?: string;
 }): Promise<void> {
-  const { actor, stored, patientId, displayFileName, category, status, mimeType } = params;
+  const { actor, stored, patientId, displayFileName, category, status, mimeType, notes } = params;
   await logAudit({
     actor: actor.email,
     actorRole: actor.role,
@@ -140,6 +141,7 @@ async function recordDocumentUploadAudit(params: {
       fileSize: stored.fileSize,
       mimeType,
       isPrivate: stored.isPrivate,
+      ...(notes ? { notes } : {}),
     },
   });
 }
@@ -218,6 +220,7 @@ export async function uploadDocumentService(
     category,
     status,
     mimeType,
+    notes: input.notes,
   });
 
   if (status === 'approved' && category === 'Diet Plan') {

@@ -187,8 +187,8 @@ describe('PatientDocumentUploadDialog & Batch Upload Schema', () => {
     expect(validPhoto.items[0]?.category).toBe('Follow-up Personal Photos');
   });
 
-  it('pre-selects initialCategory and restricts dropzone accept to images when Follow-up Personal Photos is passed', () => {
-    const html = renderToStaticMarkup(
+  it('pre-selects initialCategory, restricts dropzone accept to images, and shows camera/upload modes when Follow-up Personal Photos is passed', () => {
+    const photoHtml = renderToStaticMarkup(
       <PatientDocumentUploadDialog
         patientId="PAT-2026-000009"
         isOpen={true}
@@ -198,9 +198,22 @@ describe('PatientDocumentUploadDialog & Batch Upload Schema', () => {
       />
     );
 
-    expect(html).toContain('صور شخصية للمتابعة');
-    expect(html).toContain('accept=".jpg,.jpeg,.png,.webp"');
-    expect(html).toContain('JPEG/PNG/WebP فقط');
+    expect(photoHtml).toContain('صور شخصية للمتابعة');
+    expect(photoHtml).toContain('accept=".jpg,.jpeg,.png,.webp"');
+    expect(photoHtml).toContain('JPEG/PNG/WebP فقط');
+    expect(photoHtml).toContain('data-testid="photo-mode-upload"');
+    expect(photoHtml).toContain('data-testid="photo-mode-camera"');
+
+    const dietHtml = renderToStaticMarkup(
+      <PatientDocumentUploadDialog
+        patientId="PAT-2026-000009"
+        isOpen={true}
+        onClose={vi.fn()}
+        locale="ar"
+        initialCategory="Diet Plan"
+      />
+    );
+    expect(dietHtml).not.toContain('data-testid="photo-mode-camera"');
   });
 
   it('infers image extension from MIME type for extensionless uploads instead of defaulting to .pdf', () => {

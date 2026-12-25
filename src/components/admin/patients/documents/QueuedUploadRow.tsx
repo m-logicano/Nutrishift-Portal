@@ -12,6 +12,7 @@ import type { AdminUiLocale } from '@/config/locale';
 import { getPatientProfileCopy } from '@/copy/patient-profile';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { LocalImagePreview } from '@/components/storage/LocalImagePreview';
 
 export interface QueuedUploadRowProps {
   readonly index: number;
@@ -19,6 +20,7 @@ export interface QueuedUploadRowProps {
   readonly extension: string;
   readonly displayTitle: string;
   readonly category: DocumentCategory;
+  readonly previewFile?: File;
   readonly titleError?: string;
   readonly categoryError?: string;
   readonly uploadError?: string;
@@ -37,6 +39,7 @@ export function QueuedUploadRow({
   extension,
   displayTitle,
   category,
+  previewFile,
   titleError,
   categoryError,
   uploadError,
@@ -48,10 +51,18 @@ export function QueuedUploadRow({
 }: QueuedUploadRowProps): React.ReactElement {
   const copy = getPatientProfileCopy(locale).subRoutes.documents;
   const dialogCopy = copy.uploadDialog;
+  const showImageThumb = Boolean(previewFile && isImageFileName(extension));
 
   return (
     <div className="p-3.5 rounded-xl bg-[#F9F8F6] border border-slate-200/90 space-y-2.5">
       <div className="flex flex-col sm:flex-row sm:items-start gap-2.5">
+        {showImageThumb && previewFile && (
+          <LocalImagePreview
+            file={previewFile}
+            alt={displayTitle || previewFile.name}
+            className="w-11 h-11 rounded-lg object-cover border border-slate-200 bg-white shrink-0"
+          />
+        )}
         <div className="flex-1 min-w-0 space-y-1">
           <div className="flex items-center justify-between gap-2">
             <label className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">

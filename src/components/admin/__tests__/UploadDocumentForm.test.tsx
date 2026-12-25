@@ -29,10 +29,17 @@ describe('UploadDocumentForm (Admin Vault)', () => {
     expect(html).toContain('خطة غذائية');
   });
 
-  it('restricts FileDropzone to images when Follow-up Personal Photos is the initial category', () => {
+  it('restricts FileDropzone to images and enables camera mode when Follow-up Personal Photos is the initial category', () => {
     const html = renderToStaticMarkup(
       <UploadDocumentForm categories={['Follow-up Personal Photos']} />
     );
     expect(html).toContain('accept=".jpg,.jpeg,.png,.webp"');
+    expect(html).toContain('data-testid="photo-mode-upload"');
+    expect(html).toContain('data-testid="photo-mode-camera"');
+
+    const dietHtml = renderToStaticMarkup(
+      <UploadDocumentForm categories={['Diet Plan']} />
+    );
+    expect(dietHtml).not.toContain('data-testid="photo-mode-camera"');
   });
 });

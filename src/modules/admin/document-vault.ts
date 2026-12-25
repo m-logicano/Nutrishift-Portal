@@ -1,6 +1,11 @@
 import 'server-only';
 import { z } from 'zod';
-import { STORAGE_CONFIG, type DocumentLifecycleStatus } from '@/config/storage';
+import {
+  resolveDocumentCategoryBucket,
+  STORAGE_CONFIG,
+  type DocumentCategoryBucket,
+  type DocumentLifecycleStatus,
+} from '@/config/storage';
 import { erpnext } from '@/lib/erpnext/client';
 import { DocumentLifecycleStatusSchema } from '@/modules/storage/domain/storage.types';
 
@@ -8,7 +13,8 @@ export interface VaultDocument {
   id: string;
   fileName: string;
   fileUrl: string;
-  fileCategory: string;
+  fileCategory: DocumentCategoryBucket;
+  rawCategory?: string | null;
   patientId: string;
   patientName?: string;
   status: DocumentLifecycleStatus;
@@ -70,7 +76,8 @@ export async function listVaultDocuments(filters?: {
     id: f.name,
     fileName: f.file_name,
     fileUrl: f.file_url,
-    fileCategory: f.file_category || STORAGE_CONFIG.DEFAULTS.CATEGORY,
+    fileCategory: resolveDocumentCategoryBucket(f.file_category),
+    rawCategory: f.file_category ?? null,
     patientId: f.attached_to_name || '',
     status: resolveDocumentStatus(f.custom_document_status),
     creation: f.creation || '',

@@ -81,7 +81,10 @@ export function DocumentsVaultTable({ documents }: Props) {
                         setPreviewDoc({
                           id: doc.id,
                           fileName: doc.fileName,
-                          fileCategory: doc.fileCategory,
+                          fileCategory:
+                            doc.fileCategory === 'uncategorized'
+                              ? doc.rawCategory ?? undefined
+                              : doc.fileCategory,
                         })
                       }
                       className="h-7 w-7 text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 rounded-md"
@@ -98,8 +101,9 @@ export function DocumentsVaultTable({ documents }: Props) {
 
                 <TableCell className="py-4">
                   <Badge variant="outline" className="border-slate-200 text-slate-700 text-xs px-2 py-0.5">
-                    {STORAGE_COPY.ar.categories[doc.fileCategory as keyof typeof STORAGE_COPY.ar.categories] ||
-                      doc.fileCategory}
+                    {doc.fileCategory === 'uncategorized'
+                      ? doc.rawCategory?.trim() || STORAGE_COPY.ar.uncategorizedCategory
+                      : STORAGE_COPY.ar.categories[doc.fileCategory]}
                   </Badge>
                 </TableCell>
 

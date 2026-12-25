@@ -47,6 +47,7 @@ const STORAGE_COPY_AR = {
   colDate: 'تاريخ الإيداع',
   colActions: 'الإجراء',
   actionPreview: 'معاينة',
+  actionOpenFile: 'فتح الملف',
   actionDownload: 'تحميل',
   actionApprove: 'اعتماد',
   actionReject: 'رفض',
@@ -71,6 +72,24 @@ const STORAGE_COPY_AR = {
     'General Document': 'مستند عام',
     'Follow-up Personal Photos': 'صور شخصية للمتابعة',
   },
+  categoryDescriptions: {
+    'Diet Plan': 'الخطط الغذائية المعتمدة من فريق التغذية الإكلينيكية.',
+    'Lab Test / InBody': 'نتائج التحاليل المخبرية وتقارير قياس مكونات الجسم (InBody) بصيغة PDF أو صورة.',
+    'Radiology & Scans': 'تقارير وصور الأشعة السينية والمقطعية والرنين والموجات فوق الصوتية (PDF أو صورة).',
+    Prescription: 'الروشتات الطبية والتقارير الصادرة عن الأطباء المعالجين (PDF أو صورة).',
+    'General Document': 'أي مستند طبي أو إداري داعم آخر (PDF أو صورة).',
+    'Follow-up Personal Photos': 'صور المتابعة الشخصية السرية بصيغ الصور فقط (JPEG, PNG, WebP).',
+  },
+  allCategories: 'الكل',
+  uncategorizedCategory: 'غير مصنف',
+  emptyCategoryNotice: 'لا توجد ملفات مرفوعة في هذا التصنيف بعد.',
+  fileTitleLabel: 'عنوان الملف (اختياري)',
+  fileTitlePlaceholder: 'مثال: تحليل صورة دم كاملة',
+  fileTitleHint: 'يمكنك تعديل الاسم ليسهل على الفريق الطبي تمييزه، مع الحفاظ على امتداد الملف.',
+  validation: {
+    titleTooLong: (max: number) => `عنوان الملف يجب ألا يتجاوز ${max} حرفاً.`,
+    notesTooLong: (max: number) => `الملاحظات يجب ألا تتجاوز ${max} حرفاً.`,
+  },
 
   // Statuses
   statuses: {
@@ -94,6 +113,32 @@ const STORAGE_COPY_AR = {
   // Notifications
   notifications: {
     defaultPatientName: 'عزيزي العميل',
+  },
+
+  // Direct camera capture & upload mode switcher
+  camera: {
+    modeSwitcherLabel: 'طريقة إضافة الصورة',
+    modeUpload: 'رفع من الجهاز',
+    modeCamera: 'التقاط بالكاميرا',
+    startingCamera: 'جاري تشغيل الكاميرا...',
+    captureButton: 'التقاط الصورة',
+    switchCameraButton: 'تبديل الكاميرا',
+    retakeButton: 'إعادة الالتقاط',
+    usePhotoButton: 'اعتماد الصورة',
+    nativeCameraFallback: 'فتح كاميرا الجهاز',
+    previewAlt: 'معاينة الصورة الملتقطة',
+    selectedPreviewAlt: 'معاينة الصورة المختارة',
+    batchFullHint: (max: number) =>
+      `وصلت إلى الحد الأقصى للدفعة (${max} ملفات). احذف ملفاً أو ارفع القائمة الحالية لإضافة المزيد.`,
+    errors: {
+      permissionDenied:
+        'تم رفض إذن الكاميرا. اسمح بالوصول من إعدادات المتصفح أو استخدم كاميرا الجهاز / رفع الملف.',
+      cameraNotFound: 'لم يتم العثور على كاميرا متصلة بهذا الجهاز.',
+      cameraInUse: 'الكاميرا مستخدمة حالياً بواسطة تطبيق آخر. أغلق التطبيق ثم أعد المحاولة.',
+      unsupportedContext:
+        'الكاميرا المباشرة غير مدعومة في هذا المتصفح أو الرابط. يمكنك فتح كاميرا الجهاز أو رفع صورة.',
+      captureFailed: 'تعذر التقاط الصورة. يرجى المحاولة مرة أخرى.',
+    },
   },
 
   // Errors
@@ -173,6 +218,7 @@ const STORAGE_COPY_EN: StorageCopyLocale = {
   colDate: 'Upload Date',
   colActions: 'Actions',
   actionPreview: 'Preview',
+  actionOpenFile: 'Open File',
   actionDownload: 'Download',
   actionApprove: 'Approve',
   actionReject: 'Reject',
@@ -197,6 +243,24 @@ const STORAGE_COPY_EN: StorageCopyLocale = {
     'General Document': 'General Document',
     'Follow-up Personal Photos': 'Follow-up Personal Photos',
   },
+  categoryDescriptions: {
+    'Diet Plan': 'Clinical nutrition plans approved by your care team.',
+    'Lab Test / InBody': 'Blood work, lab panels, and InBody composition reports (PDF or image).',
+    'Radiology & Scans': 'X-ray, MRI, CT, and ultrasound scans or reports (PDF or image).',
+    Prescription: 'Prescriptions and medical reports from your treating physicians (PDF or image).',
+    'General Document': 'Any other supporting clinical or administrative document (PDF or image).',
+    'Follow-up Personal Photos': 'Confidential progress photos — image files only (JPEG, PNG, WebP).',
+  },
+  allCategories: 'All',
+  uncategorizedCategory: 'Uncategorized',
+  emptyCategoryNotice: 'No files uploaded in this category yet.',
+  fileTitleLabel: 'Document Title (Optional)',
+  fileTitlePlaceholder: 'e.g. Complete Blood Count Report',
+  fileTitleHint: 'Rename for clarity while keeping the original file extension.',
+  validation: {
+    titleTooLong: (max: number) => `Document title must not exceed ${max} characters.`,
+    notesTooLong: (max: number) => `Notes must not exceed ${max} characters.`,
+  },
 
   // Statuses
   statuses: {
@@ -220,6 +284,32 @@ const STORAGE_COPY_EN: StorageCopyLocale = {
   // Notifications
   notifications: {
     defaultPatientName: 'Valued Patient',
+  },
+
+  // Direct camera capture & upload mode switcher
+  camera: {
+    modeSwitcherLabel: 'Photo input method',
+    modeUpload: 'Upload from Device',
+    modeCamera: 'Take Photo',
+    startingCamera: 'Starting camera...',
+    captureButton: 'Capture Photo',
+    switchCameraButton: 'Switch Camera',
+    retakeButton: 'Retake',
+    usePhotoButton: 'Use Photo',
+    nativeCameraFallback: 'Open Device Camera',
+    previewAlt: 'Captured photo preview',
+    selectedPreviewAlt: 'Selected photo preview',
+    batchFullHint: (max: number) =>
+      `Batch limit reached (${max} files). Remove a file or upload the queue to add more.`,
+    errors: {
+      permissionDenied:
+        'Camera permission was denied. Allow access in your browser settings, or use your device camera / file upload.',
+      cameraNotFound: 'No camera was detected on this device.',
+      cameraInUse: 'The camera is currently in use by another app. Close it and try again.',
+      unsupportedContext:
+        'Live camera preview is unavailable in this browser or context. Use your device camera or upload an image.',
+      captureFailed: 'Failed to capture photo. Please try again.',
+    },
   },
 
   // Errors

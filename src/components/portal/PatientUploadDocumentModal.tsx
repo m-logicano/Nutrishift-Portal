@@ -6,17 +6,26 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { AlertCircle, Camera, CheckCircle2, ChevronDown, FileUp, Loader2 } from 'lucide-react';
 import { uploadPatientSelfServiceAction } from '@/actions/storage';
+import type { AdminUiLocale } from '@/config/locale';
 import {
   isImageFileName,
   isImageOnlyDocumentCategory,
+  isPatientSelfServiceCategory,
   STORAGE_CONFIG,
   type DocumentCategory,
+  type PhotoInputMode,
 } from '@/config/storage';
 import { getStorageCopy } from '@/copy/storage';
 import { useLocale } from '@/lib/i18n/LocaleContext';
+import {
+  buildDisplayFileName,
+  splitFileTitleAndExtension,
+} from '@/lib/storage/display-filename';
 import { cn } from '@/lib/utils';
 import { FileDropzone } from '@/components/storage/FileDropzone';
+import { PhotoCaptureOrUploadField } from '@/components/storage/PhotoCaptureOrUploadField';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
   Dialog,
   DialogContent,
@@ -35,32 +44,42 @@ export interface PatientUploadDocumentModalProps {
   readonly onSuccess?: () => void;
   readonly onUploaded?: (doc: ClinicalDocument) => void;
   readonly initialCategory?: DocumentCategory;
+  readonly initialInputMode?: PhotoInputMode;
 }
 
-const PatientSelfServiceFormSchema = z.object({
-  category: PatientSelfServiceCategorySchema,
-  notes: z.string().trim().max(500).optional(),
-});
-
-type PatientSelfServiceFormValues = z.infer<typeof PatientSelfServiceFormSchema>;
 type PatientSelfServiceCategory = z.infer<typeof PatientSelfServiceCategorySchema>;
 
+interface PatientSelfServiceFormValues {
+  category: PatientSelfServiceCategory;
+  displayTitle?: string;
+  notes?: string;
+}
+
 const AUTO_CLOSE_DELAY_MS = 900;
+
+function buildPatientSelfServiceFormSchema(locale: AdminUiLocale) {
+  const copy = getStorageCopy(locale);
+  const maxTitle = STORAGE_CONFIG.FILENAME.MAX_DISPLAY_TITLE_LENGTH;
+  const maxNotes = STORAGE_CONFIG.FILENAME.MAX_NOTES_LENGTH;
+
+  return z.object({
+    category: PatientSelfServiceCategorySchema,
+    displayTitle: z.string().trim().max(maxTitle, copy.validation.titleTooLong(maxTitle)).optional(),
+    notes: z.string().trim().max(maxNotes, copy.validation.notesTooLong(maxNotes)).optional(),
+  });
+}
 
 function resolveInitialPatientCategory(
   initialCategory?: DocumentCategory
 ): PatientSelfServiceCategory {
-  if (
-    initialCategory &&
-    (STORAGE_CONFIG.PATIENT_SELF_SERVICE_CATEGORIES as readonly string[]).includes(initialCategory)
-  ) {
-    return initialCategory as PatientSelfServiceCategory;
+  if (isPatientSelfServiceCategory(initialCategory)) {
+    return initialCategory;
   }
   return STORAGE_CONFIG.DEFAULTS.PATIENT_SELF_SERVICE_CATEGORY;
 }
 
 /**
- * Light-clinical patient self-service modal for uploading lab results, reports, or follow-up photos.
+ * Light-clinical patient self-service modal for uploading lab results, radiology, reports, or follow-up photos.
  */
 export function PatientUploadDocumentModal({
   isOpen,
@@ -68,17 +87,19 @@ export function PatientUploadDocumentModal({
   onSuccess,
   onUploaded,
   initialCategory,
+  initialInputMode = 'upload',
 }: PatientUploadDocumentModalProps): React.ReactElement {
   const resolvedDefaultCategory = resolveInitialPatientCategory(initialCategory);
   return (
     <Dialog open={isOpen} onOpenChange={(open: boolean) => !open && onClose()}>
       {isOpen && (
         <PatientUploadDocumentModalBody
-          key={resolvedDefaultCategory}
+          key={`${resolvedDefaultCategory}-${initialInputMode}`}
           onClose={onClose}
           onSuccess={onSuccess}
           onUploaded={onUploaded}
           defaultCategory={resolvedDefaultCategory}
+          initialInputMode={initialInputMode}
         />
       )}
     </Dialog>
@@ -90,15 +111,19 @@ function PatientUploadDocumentModalBody({
   onSuccess,
   onUploaded,
   defaultCategory,
+  initialInputMode,
 }: Omit<PatientUploadDocumentModalProps, 'isOpen' | 'initialCategory'> & {
   readonly defaultCategory: PatientSelfServiceCategory;
+  readonly initialInputMode: PhotoInputMode;
 }): React.ReactElement {
   const { locale } = useLocale();
-  const uiLocale = locale === 'en' ? 'en' : 'ar';
+  const uiLocale: AdminUiLocale = locale === 'en' ? 'en' : 'ar';
   const dir = uiLocale === 'en' ? 'ltr' : 'rtl';
   const copy = useMemo(() => getStorageCopy(uiLocale), [uiLocale]);
+  const schema = useMemo(() => buildPatientSelfServiceFormSchema(uiLocale), [uiLocale]);
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [fileExtension, setFileExtension] = useState<string>('');
   const [fileError, setFileError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
@@ -113,9 +138,10 @@ function PatientUploadDocumentModalBody({
   }, [feedback?.type, onClose]);
 
   const form = useForm<PatientSelfServiceFormValues>({
-    resolver: zodResolver(PatientSelfServiceFormSchema),
+    resolver: zodResolver(schema),
     defaultValues: {
       category: defaultCategory,
+      displayTitle: '',
       notes: '',
     },
   });
@@ -124,6 +150,12 @@ function PatientUploadDocumentModalBody({
     useWatch({ control: form.control, name: 'category' }) ?? defaultCategory;
   const isImageOnly = isImageOnlyDocumentCategory(watchedCategory);
   const isSubmitting = form.formState.isSubmitting;
+
+  const clearSelectedFileState = (): void => {
+    setSelectedFile(null);
+    setFileExtension('');
+    form.setValue('displayTitle', '', { shouldValidate: false });
+  };
 
   const handleClose = (): void => {
     if (isSubmitting) return;
@@ -138,7 +170,7 @@ function PatientUploadDocumentModalBody({
       selectedFile &&
       !isImageFileName(selectedFile.name)
     ) {
-      setSelectedFile(null);
+      clearSelectedFileState();
       setFileError(copy.errors.imageOnlyCategory);
     }
   };
@@ -146,12 +178,19 @@ function PatientUploadDocumentModalBody({
   const handleFileSelect = (file: File | null): void => {
     setFileError(null);
     setFeedback(null);
-    if (file && isImageOnly && !isImageFileName(file.name)) {
-      setSelectedFile(null);
+    if (!file) {
+      clearSelectedFileState();
+      return;
+    }
+    if (isImageOnly && !isImageFileName(file.name)) {
+      clearSelectedFileState();
       setFileError(copy.errors.imageOnlyCategory);
       return;
     }
+    const { displayTitle, extension } = splitFileTitleAndExtension(file.name, file.type);
     setSelectedFile(file);
+    setFileExtension(extension);
+    form.setValue('displayTitle', displayTitle, { shouldValidate: true });
   };
 
   const onSubmit = form.handleSubmit(async (values) => {
@@ -168,6 +207,11 @@ function PatientUploadDocumentModalBody({
     const formData = new FormData();
     formData.append('file', selectedFile);
     formData.append('category', values.category);
+    formData.append('locale', uiLocale);
+    const trimmedTitle = values.displayTitle?.trim();
+    if (trimmedTitle && fileExtension) {
+      formData.append('displayName', buildDisplayFileName(trimmedTitle, fileExtension));
+    }
     if (values.notes?.trim()) {
       formData.append('notes', values.notes.trim());
     }
@@ -180,8 +224,8 @@ function PatientUploadDocumentModalBody({
       }
 
       setFeedback({ type: 'success', message: copy.patientUploadSuccess });
-      setSelectedFile(null);
-      form.reset({ category: values.category, notes: '' });
+      clearSelectedFileState();
+      form.reset({ category: values.category, displayTitle: '', notes: '' });
       if (res.data && typeof res.data === 'object') {
         onUploaded?.(res.data as ClinicalDocument);
       } else {
@@ -201,9 +245,9 @@ function PatientUploadDocumentModalBody({
   return (
     <DialogContent
       dir={dir}
-      className="sm:max-w-lg bg-white rounded-[24px] border border-slate-200 ring-1 ring-[#C59B48]/25 p-0 overflow-hidden shadow-xl"
+      className="sm:max-w-lg max-h-[92vh] flex flex-col bg-white rounded-[24px] border border-slate-200 ring-1 ring-[#C59B48]/25 p-0 overflow-hidden shadow-xl"
     >
-      <DialogHeader className="bg-gradient-to-l from-[#163022] via-[#1C3B2B] to-[#27503B] text-white px-6 py-4 border-b border-[#C59B48]/40 text-start">
+      <DialogHeader className="bg-gradient-to-l from-[#163022] via-[#1C3B2B] to-[#27503B] text-white px-6 py-4 border-b border-[#C59B48]/40 text-start shrink-0">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-white/10 border border-[#C59B48]/40 flex items-center justify-center text-[#E7C67A] shrink-0">
             {isImageOnly ? <Camera className="w-4 h-4" /> : <FileUp className="w-4 h-4" />}
@@ -217,7 +261,7 @@ function PatientUploadDocumentModalBody({
         </div>
       </DialogHeader>
 
-      <form onSubmit={onSubmit} className="p-6 space-y-4">
+      <form onSubmit={onSubmit} className="flex-1 overflow-y-auto p-6 space-y-4">
         {feedback && (
           <div
             role="alert"
@@ -254,30 +298,63 @@ function PatientUploadDocumentModalBody({
             </select>
             <ChevronDown className="w-4 h-4 text-slate-400 absolute end-3 top-3 pointer-events-none" />
           </div>
+          <p className="text-[11px] text-slate-500 leading-relaxed">
+            {copy.categoryDescriptions[watchedCategory]}
+          </p>
         </div>
 
         <div className="space-y-1.5 text-start">
           <label className="block text-xs font-bold text-slate-700">
             {isImageOnly ? copy.patientUploadImageLabel : copy.patientUploadFileLabel}
           </label>
-          <FileDropzone
-            key={watchedCategory}
-            selectedFile={selectedFile}
-            onFileSelect={handleFileSelect}
-            isUploading={isSubmitting}
-            disabled={isSubmitting}
-            allowedMimeTypes={
-              isImageOnly ? STORAGE_CONFIG.IMAGE_MIME_TYPES : STORAGE_CONFIG.ALLOWED_MIME_TYPES
-            }
-            allowedExtensions={
-              isImageOnly ? STORAGE_CONFIG.IMAGE_EXTENSIONS : STORAGE_CONFIG.ALLOWED_EXTENSIONS
-            }
-            subtitleOverride={isImageOnly ? copy.dropzoneImagesSubtitle : undefined}
-            locale={uiLocale}
-          />
+          {isImageOnly ? (
+            <PhotoCaptureOrUploadField
+              key={`${watchedCategory}-${initialInputMode}`}
+              selectedFile={selectedFile}
+              onFileSelect={handleFileSelect}
+              isUploading={isSubmitting}
+              disabled={isSubmitting}
+              initialMode={initialInputMode}
+              locale={uiLocale}
+            />
+          ) : (
+            <FileDropzone
+              key={watchedCategory}
+              selectedFile={selectedFile}
+              onFileSelect={handleFileSelect}
+              isUploading={isSubmitting}
+              disabled={isSubmitting}
+              allowedMimeTypes={STORAGE_CONFIG.ALLOWED_MIME_TYPES}
+              allowedExtensions={STORAGE_CONFIG.ALLOWED_EXTENSIONS}
+              locale={uiLocale}
+            />
+          )}
           {fileError && (
             <p role="alert" className="text-xs font-semibold text-rose-600">
               {fileError}
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-1.5 text-start">
+          <label className="block text-xs font-bold text-slate-700">{copy.fileTitleLabel}</label>
+          <div className="flex items-center gap-2">
+            <Input
+              {...form.register('displayTitle')}
+              placeholder={copy.fileTitlePlaceholder}
+              disabled={isSubmitting || !selectedFile}
+              className="h-9 text-xs bg-[#F9F8F6] border-slate-200/90 focus:bg-white focus:border-[#1C3B2B]"
+            />
+            {fileExtension && (
+              <span className="h-9 px-2.5 inline-flex items-center rounded-lg bg-slate-100 border border-slate-200 text-[11px] font-mono font-bold text-slate-600 shrink-0">
+                {fileExtension}
+              </span>
+            )}
+          </div>
+          <p className="text-[11px] text-slate-500">{copy.fileTitleHint}</p>
+          {form.formState.errors.displayTitle?.message && (
+            <p role="alert" className="text-xs font-semibold text-rose-600">
+              {form.formState.errors.displayTitle.message}
             </p>
           )}
         </div>

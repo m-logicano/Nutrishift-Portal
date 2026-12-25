@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { PatientSearchCombobox, type SelectedPatient } from '@/components/admin/PatientSearchCombobox';
 import { FileDropzone } from '@/components/storage/FileDropzone';
+import { PhotoCaptureOrUploadField } from '@/components/storage/PhotoCaptureOrUploadField';
 import {
   isImageFileName,
   isImageOnlyDocumentCategory,
@@ -173,20 +174,26 @@ export function UploadDocumentForm({ categories }: Props) {
             <label className="block text-xs font-semibold text-slate-700 leading-normal">
               ملف المستند (PDF أو صورة الفحص) *
             </label>
-            <FileDropzone
-              key={category}
-              selectedFile={selectedFile}
-              onFileSelect={setSelectedFile}
-              isUploading={isPending}
-              disabled={isPending}
-              allowedMimeTypes={
-                isImageOnly ? STORAGE_CONFIG.IMAGE_MIME_TYPES : STORAGE_CONFIG.ALLOWED_MIME_TYPES
-              }
-              allowedExtensions={
-                isImageOnly ? STORAGE_CONFIG.IMAGE_EXTENSIONS : STORAGE_CONFIG.ALLOWED_EXTENSIONS
-              }
-              subtitleOverride={isImageOnly ? STORAGE_COPY.ar.dropzoneImagesSubtitle : undefined}
-            />
+            {isImageOnly ? (
+              <PhotoCaptureOrUploadField
+                key={category}
+                selectedFile={selectedFile}
+                onFileSelect={setSelectedFile}
+                isUploading={isPending}
+                disabled={isPending}
+                locale="ar"
+              />
+            ) : (
+              <FileDropzone
+                key={category}
+                selectedFile={selectedFile}
+                onFileSelect={setSelectedFile}
+                isUploading={isPending}
+                disabled={isPending}
+                allowedMimeTypes={STORAGE_CONFIG.ALLOWED_MIME_TYPES}
+                allowedExtensions={STORAGE_CONFIG.ALLOWED_EXTENSIONS}
+              />
+            )}
           </div>
 
           {/* Row 3: Status Selection Cards */}

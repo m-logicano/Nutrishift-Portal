@@ -399,6 +399,7 @@ export const patientProfileCopyAr: PatientProfileCopy = {
         subtitle: 'صور التقدم والمتابعة الدورية للمريض بصيغ الصور فقط (JPEG, PNG, WebP).',
         countBadge: (count: number): string => `${count} صورة`,
         uploadButton: 'رفع صورة متابعة',
+        takePhotoButton: 'التقاط بالكاميرا',
         emptyTitle: 'لا توجد صور شخصية للمتابعة بعد',
         emptyDescription: 'ستظهر صور المتابعة الدورية المرفوعة من الفريق الطبي أو بوابة المريض هنا.',
         emptyCta: 'رفع أول صورة متابعة',
