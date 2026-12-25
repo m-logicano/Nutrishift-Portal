@@ -3374,3 +3374,123 @@ c98c1a1 feat(portal): add appointment pathway card, subscription section, and bo
 0ee69e2 feat(catalog): implement temporary service discounts via ERPNext Pricing Rules
 5459d6c feat(patients): add canonical primary nutrition goal across booking, intake, and schema
 [2026-12-24 17:29:12] [SUCCESS] Completed Execution successfully.
+
+============================================================
+NutriShift Portal - Automated Feature Commit Run
+Started At: 2026-12-25 04:38:38 | Mode: DRY-RUN
+Manifest: scratch/commits_manifest_batch10.json | Commits: 5
+============================================================
+[2026-12-25 04:38:39] [INFO] Verified manifest safety: 63 files queued, 2 excluded.
+[2026-12-25 04:38:39] [INFO] Excluded [M]: .mcp.json (Local MCP server configuration preserved uncommitted per repository convention)
+[2026-12-25 04:38:39] [INFO] Excluded [M]: .vscode/mcp.json (Local VS Code MCP server configuration preserved uncommitted per repository convention)
+[2026-12-25 04:38:39] [INFO] ------------------------------------------------------------
+[2026-12-25 04:38:39] [INFO] Step [01/05] Commit 01: feat(payments): add InstaPay direct payment link, QR code support, and remove hardcoded defaults (13 files)
+[2026-12-25 04:38:39] [INFO] [DRY-RUN] Verified 13 files; message has 18 lines.
+[2026-12-25 04:38:39] [INFO] ------------------------------------------------------------
+[2026-12-25 04:38:39] [INFO] Step [02/05] Commit 02: fix(assessments): normalize synced height/BMI, keep MariaDB datetimes idempotent, and align Google Forms bridge (4 files)
+[2026-12-25 04:38:39] [INFO] [DRY-RUN] Verified 4 files; message has 9 lines.
+[2026-12-25 04:38:39] [INFO] ------------------------------------------------------------
+[2026-12-25 04:38:39] [INFO] Step [03/05] Commit 03: feat(occupations): add tenant-scoped occupations catalog, inline-create combobox, and profile dialog integration (24 files)
+[2026-12-25 04:38:39] [INFO] [DRY-RUN] Verified 24 files; message has 29 lines.
+[2026-12-25 04:38:39] [INFO] ------------------------------------------------------------
+[2026-12-25 04:38:39] [INFO] Step [04/05] Commit 04: feat(staff): add dedicated staff member profile route, capability helper, and mobile hydration (13 files)
+[2026-12-25 04:38:39] [INFO] [DRY-RUN] Verified 13 files; message has 18 lines.
+[2026-12-25 04:38:39] [INFO] ------------------------------------------------------------
+[2026-12-25 04:38:39] [INFO] Step [05/05] Commit 05: feat(patients): default directory to Active, add dossier contact fields, and collapsible assessment sections (9 files)
+[2026-12-25 04:38:39] [INFO] [DRY-RUN] Verified 9 files; message has 14 lines.
+[2026-12-25 04:38:39] [INFO] ============================================================
+[2026-12-25 04:38:39] [INFO] Remaining git status entries:
+M .mcp.json
+ M .vscode/mcp.json
+ M package.json
+ M project-docs/integrations/google-forms-bridge.gs
+ M scripts/seed-nutrishift-clinic.ts
+ M src/actions/__tests__/reception-verify-payment-proof.test.ts
+ M src/actions/__tests__/submit-payment-proof.test.ts
+ M src/app/admin/patients/page.tsx
+ M src/components/admin/PatientSearchInput.tsx
+ M src/components/admin/patients/PatientAssessmentsPanel.tsx
+ M src/components/admin/patients/PatientFullDossierCards.tsx
+ M src/components/admin/patients/__tests__/PatientAssessmentsPanel.test.tsx
+ M src/components/admin/patients/__tests__/PatientFullDossierCards.test.tsx
+ M src/components/admin/patients/edit/EditPatientIdentityDialog.tsx
+ M src/components/admin/settings/ManualPaymentSettingsCard.tsx
+ M src/components/admin/settings/StaffRoleManager.tsx
+ M src/components/admin/settings/__tests__/StaffRoleManager.test.tsx
+ M src/components/forms/index.ts
+ M src/components/portal/AdvancePaymentModal.tsx
+ M src/components/portal/ManualPaymentModal.tsx
+ M src/components/portal/ProfileEditModal.tsx
+ M src/components/portal/__tests__/ProfileEditModal.test.tsx
+ M src/components/ui/__tests__/searchable-combobox.test.tsx
+ M src/components/ui/searchable-combobox.tsx
+ M src/config/care-pricing.ts
+ M src/config/patient-profile.ts
+ M src/config/staff-management.ts
+ M src/copy/forms.ts
+ M src/copy/patient-profile.ar.ts
+ M src/copy/patient-profile.en.ts
+ M src/copy/settings.ts
+ M src/copy/staff-management.ts
+ M src/modules/admin/clinic-settings.types.ts
+ M src/modules/appointments/domain/__tests__/payment-proof.types.test.ts
+ M src/modules/appointments/domain/payment-proof.types.ts
+ M src/modules/assessments/application/__tests__/ingest-and-sync.test.ts
+ M src/modules/assessments/infrastructure/sync/erpnext-assessment-sync.projector.ts
+ M src/modules/auth/application/__tests__/staff-directory.service.test.ts
+ M src/modules/auth/application/staff-directory.service.ts
+ M src/modules/auth/application/staff-roles.action.ts
+ M src/modules/auth/domain/staff-directory.types.ts
+ M src/modules/auth/infrastructure/erpnext-user-admin.gateway.ts
+ M src/server/db/schema.ts
+ M src/server/db/seed-platform-defaults.ts
+ M src/views/portal/__tests__/PortalBookingView-confirmation.test.tsx
+?? public/images/
+?? src/app/admin/settings/staff/[userId]/
+?? src/app/api/occupations/
+?? src/components/forms/OccupationComboboxField.tsx
+?? src/config/occupations.seed.ts
+?? src/config/occupations.ts
+?? src/modules/auth/domain/staff-access-ui.ts
+?? src/modules/occupations/
+?? src/server/db/migrations/056-create-occupations-catalog.sql
+?? src/server/db/seed-occupations.ts
+?? src/views/admin/settings/StaffProfileView.tsx
+?? src/views/admin/settings/__tests__/StaffProfileView.test.tsx
+[2026-12-25 04:38:39] [SUCCESS] Completed Dry Run successfully.
+
+============================================================
+NutriShift Portal - Automated Feature Commit Run
+Started At: 2026-12-25 04:38:45 | Mode: EXECUTE
+Manifest: scratch/commits_manifest_batch10.json | Commits: 5
+============================================================
+[2026-12-25 04:38:45] [INFO] Verified manifest safety: 63 files queued, 2 excluded.
+[2026-12-25 04:38:45] [INFO] Excluded [M]: .mcp.json (Local MCP server configuration preserved uncommitted per repository convention)
+[2026-12-25 04:38:45] [INFO] Excluded [M]: .vscode/mcp.json (Local VS Code MCP server configuration preserved uncommitted per repository convention)
+[2026-12-25 04:38:45] [INFO] ------------------------------------------------------------
+[2026-12-25 04:38:45] [INFO] Step [01/05] Commit 01: feat(payments): add InstaPay direct payment link, QR code support, and remove hardcoded defaults (13 files)
+[2026-12-25 04:38:46] [SUCCESS] Committed a52603c: feat(payments): add InstaPay direct payment link, QR code support, and remove hardcoded defaults
+[2026-12-25 04:38:46] [INFO] ------------------------------------------------------------
+[2026-12-25 04:38:46] [INFO] Step [02/05] Commit 02: fix(assessments): normalize synced height/BMI, keep MariaDB datetimes idempotent, and align Google Forms bridge (4 files)
+[2026-12-25 04:38:47] [SUCCESS] Committed 5e73c86: fix(assessments): normalize synced height/BMI, keep MariaDB datetimes idempotent, and align Google Forms bridge
+[2026-12-25 04:38:47] [INFO] ------------------------------------------------------------
+[2026-12-25 04:38:47] [INFO] Step [03/05] Commit 03: feat(occupations): add tenant-scoped occupations catalog, inline-create combobox, and profile dialog integration (24 files)
+[2026-12-25 04:38:49] [SUCCESS] Committed 15f71ec: feat(occupations): add tenant-scoped occupations catalog, inline-create combobox, and profile dialog integration
+[2026-12-25 04:38:49] [INFO] ------------------------------------------------------------
+[2026-12-25 04:38:49] [INFO] Step [04/05] Commit 04: feat(staff): add dedicated staff member profile route, capability helper, and mobile hydration (13 files)
+[2026-12-25 04:38:50] [SUCCESS] Committed ec991ab: feat(staff): add dedicated staff member profile route, capability helper, and mobile hydration
+[2026-12-25 04:38:50] [INFO] ------------------------------------------------------------
+[2026-12-25 04:38:50] [INFO] Step [05/05] Commit 05: feat(patients): default directory to Active, add dossier contact fields, and collapsible assessment sections (9 files)
+[2026-12-25 04:38:51] [SUCCESS] Committed a2345ce: feat(patients): default directory to Active, add dossier contact fields, and collapsible assessment sections
+[2026-12-25 04:38:51] [INFO] ============================================================
+[2026-12-25 04:38:51] [INFO] Remaining git status entries:
+M .mcp.json
+ M .vscode/mcp.json
+ M project-docs/git-commit-progress.log
+[2026-12-25 04:38:51] [INFO] Committed history:
+a2345ce feat(patients): default directory to Active, add dossier contact fields, and collapsible assessment sections
+ec991ab feat(staff): add dedicated staff member profile route, capability helper, and mobile hydration
+15f71ec feat(occupations): add tenant-scoped occupations catalog, inline-create combobox, and profile dialog integration
+5e73c86 fix(assessments): normalize synced height/BMI, keep MariaDB datetimes idempotent, and align Google Forms bridge
+a52603c feat(payments): add InstaPay direct payment link, QR code support, and remove hardcoded defaults
+[2026-12-25 04:38:51] [SUCCESS] Completed Execution successfully.
