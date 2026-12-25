@@ -506,36 +506,7 @@ export const ClinicDefaultsSchema = z.object({
   manualPaymentSettings: ManualPaymentSettingsSchema.default(() =>
     ManualPaymentSettingsSchema.parse({
       enabled: true,
-      channels: [
-        {
-          id: 'instapay_primary',
-          type: 'instapay',
-          nameAr: 'إنستاباي (InstaPay)',
-          nameEn: 'InstaPay',
-          accountIdentifier: 'nutrishift@instapay',
-          accountHolderName: 'عيادات نوتري شفت التخصصية',
-          instructionsAr:
-            'قم بفتح تطبيق إنستاباي وتحويل الرسوم إلى عنوان الدفع أعلاه، ثم أدخل رقم المعاملة المرجعي لتأكيد حجزك فورياً.',
-          instructionsEn:
-            'Open InstaPay app and transfer to the payment address above, then enter your transaction reference number to confirm your booking immediately.',
-          active: true,
-          displayOrder: 1,
-        },
-        {
-          id: 'vodafone_cash_primary',
-          type: 'vodafone_cash',
-          nameAr: 'فودافون كاش / محفظة ذكية',
-          nameEn: 'Vodafone Cash / Smart Wallet',
-          accountIdentifier: '01024146412',
-          accountHolderName: 'عيادات نوتري شفت',
-          instructionsAr:
-            'قم بتحويل المبلغ إلى رقم فودافون كاش أعلاه، ثم أدخل رقم هاتفك المحول منه ورقم العملية.',
-          instructionsEn:
-            'Transfer to the Vodafone Cash number above, then enter your sender number and transaction ID.',
-          active: true,
-          displayOrder: 2,
-        },
-      ],
+      channels: [],
     })
   ),
 });

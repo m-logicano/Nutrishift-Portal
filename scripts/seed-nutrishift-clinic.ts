@@ -13,6 +13,7 @@ import {
   type ClinicBranch,
   type ClinicProfile,
 } from '../src/modules/admin/clinic-settings.types';
+import type { ManualPaymentSettings } from '../src/modules/appointments/domain/payment-proof.types';
 
 const ERPNEXT_NOTE_TITLE = 'nutrishift_clinic_defaults';
 const REDIS_CONFIG_KEY = 'clinic:defaults';
@@ -44,6 +45,28 @@ const NUTRISHIFT_CLINIC_PROFILE_SEED: Partial<ClinicProfile> = {
   city: 'الواسطى',
   state: 'بني سويف',
   country: 'مصر',
+};
+
+const NUTRISHIFT_MANUAL_PAYMENT_SETTINGS_SEED: ManualPaymentSettings = {
+  enabled: true,
+  channels: [
+    {
+      id: 'instapay_primary',
+      type: 'instapay',
+      nameAr: 'إنستاباي (InstaPay)',
+      nameEn: 'InstaPay',
+      accountIdentifier: 'cibgawad@instapay',
+      accountHolderName: 'عيادات نوتري شفت التخصصية',
+      paymentUrl: 'https://ipn.eg/S/cibgawad/instapay/2kWXjy',
+      qrCodeUrl: '/images/payments/instapay-qr.jpg',
+      instructionsAr:
+        'قم بفتح رابط إنستاباي أو مسح رمز QR وتحويل الرسوم إلى عنوان الدفع أعلاه، ثم أدخل رقم المعاملة المرجعي لتأكيد حجزك فورياً.',
+      instructionsEn:
+        'Open the InstaPay link or scan the QR code to transfer to the payment address above, then enter your transaction reference number to confirm your booking immediately.',
+      active: true,
+      displayOrder: 1,
+    },
+  ],
 };
 
 const NUTRISHIFT_BRANCHES_SEED: ClinicBranch[] = [
@@ -150,6 +173,7 @@ async function main(): Promise<void> {
       ...NUTRISHIFT_CLINIC_PROFILE_SEED,
     },
     branches: NUTRISHIFT_BRANCHES_SEED,
+    manualPaymentSettings: NUTRISHIFT_MANUAL_PAYMENT_SETTINGS_SEED,
   });
 
   const serialized = JSON.stringify(mergedDefaults, null, 2);
@@ -185,6 +209,12 @@ async function main(): Promise<void> {
 
   console.log('Seeded ClinicProfile WhatsApp:', mergedDefaults.clinicProfile.whatsapp);
   console.log('Seeded Branches:', mergedDefaults.branches.map((b) => `${b.code} (${b.nameEn})`).join(', '));
+  console.log(
+    'Seeded Manual Payment Channels:',
+    mergedDefaults.manualPaymentSettings.channels
+      .map((c) => `${c.type}: ${c.accountIdentifier}${c.paymentUrl ? ` (${c.paymentUrl})` : ''}`)
+      .join(', ')
+  );
 }
 
 main().catch((err) => {

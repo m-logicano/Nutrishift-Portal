@@ -17,6 +17,7 @@ export const ManualPaymentChannelSchema = z.object({
   accountHolderName: z.string().min(1),
   instructionsAr: z.string().min(1),
   instructionsEn: z.string().min(1),
+  paymentUrl: z.string().url().optional(),
   qrCodeUrl: z.string().optional(),
   active: z.boolean().default(true),
   displayOrder: z.number().int().default(1),

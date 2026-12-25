@@ -71,7 +71,7 @@ describe('Reception Payment Proof Verification Actions', () => {
     patientPhone: '01012345678',
     channelId: 'instapay_clinic',
     channelType: 'instapay',
-    accountIdentifier: 'nutrishift@instapay',
+    accountIdentifier: 'cibgawad@instapay',
     transactionRef: 'IP-99887766',
     amount: 450,
     currency: 'EGP',

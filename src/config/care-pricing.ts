@@ -41,7 +41,7 @@ export const CARE_WHATSAPP_CONFIG = {
 };
 
 export const CARE_MANUAL_PAYMENT_CONFIG = {
-  instapayUsername: process.env.NEXT_PUBLIC_INSTAPAY_USERNAME || 'nutrishift@instapay',
+  instapayUsername: process.env.NEXT_PUBLIC_INSTAPAY_USERNAME || '',
   vodafoneCashNumber: process.env.NEXT_PUBLIC_VODAFONE_CASH_NUMBER || '01000000000',
   whatsappPhone: process.env.NEXT_PUBLIC_WHATSAPP_PHONE || '201000000000',
 };

@@ -94,7 +94,7 @@ describe('PortalBookingView Confirmation Semantics', () => {
           type: 'instapay',
           nameAr: 'إنستاباي',
           nameEn: 'InstaPay',
-          accountIdentifier: 'nutrishift@instapay',
+          accountIdentifier: 'cibgawad@instapay',
           accountHolderName: 'عيادات نوتري شفت',
           instructionsAr: 'حول عبر انستاباي',
           instructionsEn: 'Transfer via InstaPay',

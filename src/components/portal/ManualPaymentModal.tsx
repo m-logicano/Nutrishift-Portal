@@ -181,23 +181,25 @@ export function ManualPaymentModal({
 
               {/* Payment Accounts Box */}
               <div className="p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-3">
-                <div className="flex justify-between items-center text-xs">
-                  <span className="text-slate-300 font-bold">حساب InstaPay المعتمد:</span>
-                  <div className="flex items-center gap-2">
-                    <code className="text-[#C59B48] font-mono text-sm bg-black/40 px-2 py-0.5 rounded">
-                      {CARE_MANUAL_PAYMENT_CONFIG.instapayUsername}
-                    </code>
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(CARE_MANUAL_PAYMENT_CONFIG.instapayUsername, 'instapay')}
-                      className="p-1 hover:text-[#C59B48] text-slate-400"
-                    >
-                      {copiedKey === 'instapay' ? <CheckCheck className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
-                    </button>
+                {CARE_MANUAL_PAYMENT_CONFIG.instapayUsername && (
+                  <div className="flex justify-between items-center text-xs">
+                    <span className="text-slate-300 font-bold">حساب InstaPay المعتمد:</span>
+                    <div className="flex items-center gap-2">
+                      <code className="text-[#C59B48] font-mono text-sm bg-black/40 px-2 py-0.5 rounded">
+                        {CARE_MANUAL_PAYMENT_CONFIG.instapayUsername}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(CARE_MANUAL_PAYMENT_CONFIG.instapayUsername, 'instapay')}
+                        className="p-1 hover:text-[#C59B48] text-slate-400"
+                      >
+                        {copiedKey === 'instapay' ? <CheckCheck className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                      </button>
+                    </div>
                   </div>
-                </div>
+                )}
 
-                <div className="flex justify-between items-center text-xs border-t border-slate-800/80 pt-2">
+                <div className={`flex justify-between items-center text-xs ${CARE_MANUAL_PAYMENT_CONFIG.instapayUsername ? 'border-t border-slate-800/80 pt-2' : ''}`}>
                   <span className="text-slate-300 font-bold">محفظة فودافون كاش:</span>
                   <div className="flex items-center gap-2">
                     <code className="text-[#C59B48] font-mono text-sm bg-black/40 px-2 py-0.5 rounded">

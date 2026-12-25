@@ -216,7 +216,7 @@ export function ManualPaymentSettingsCard({ initialSettings }: Props) {
                   <Input
                     value={channel.accountIdentifier}
                     onChange={(e) => handleUpdateChannel(idx, 'accountIdentifier', e.target.value)}
-                    placeholder="مثال: nutrishift@instapay أو رقم الهاتف"
+                    placeholder={SETTINGS_COPY.manualPayments.accountIdentifierPlaceholder}
                     className="h-9 text-xs font-mono text-left rtl:text-right"
                   />
                 </div>
@@ -229,6 +229,36 @@ export function ManualPaymentSettingsCard({ initialSettings }: Props) {
                     value={channel.accountHolderName}
                     onChange={(e) => handleUpdateChannel(idx, 'accountHolderName', e.target.value)}
                     className="h-9 text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1 md:col-span-2 lg:col-span-2">
+                  <label className="text-[11px] font-semibold text-slate-600">
+                    {SETTINGS_COPY.manualPayments.paymentUrlLabel}
+                  </label>
+                  <Input
+                    value={channel.paymentUrl ?? ''}
+                    onChange={(e) =>
+                      handleUpdateChannel(idx, 'paymentUrl', e.target.value.trim() || undefined)
+                    }
+                    placeholder="https://ipn.eg/S/..."
+                    className="h-9 text-xs font-mono text-left rtl:text-right"
+                    dir="ltr"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[11px] font-semibold text-slate-600">
+                    {SETTINGS_COPY.manualPayments.qrCodeUrlLabel}
+                  </label>
+                  <Input
+                    value={channel.qrCodeUrl ?? ''}
+                    onChange={(e) =>
+                      handleUpdateChannel(idx, 'qrCodeUrl', e.target.value.trim() || undefined)
+                    }
+                    placeholder="/images/payments/instapay-qr.jpg"
+                    className="h-9 text-xs font-mono text-left rtl:text-right"
+                    dir="ltr"
                   />
                 </div>
 

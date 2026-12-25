@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
+import Image from 'next/image';
 import * as Dialog from '@radix-ui/react-dialog';
-import { X, CreditCard, Check, AlertCircle, Loader2, Copy, CheckCheck, Smartphone, Landmark, Wallet } from 'lucide-react';
+import { X, CreditCard, Check, AlertCircle, Loader2, Copy, CheckCheck, Smartphone, Landmark, Wallet, ExternalLink } from 'lucide-react';
 import type { ManualPaymentChannel } from '@/modules/appointments/domain/payment-proof.types';
 import {
   submitAppointmentPaymentProofAction,
@@ -338,6 +339,35 @@ export function AdvancePaymentModal({
                           )}
                         </button>
                       </div>
+
+                      {selectedChannel.paymentUrl && (
+                        <a
+                          href={selectedChannel.paymentUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition-colors shadow-xs"
+                        >
+                          <ExternalLink className="w-4 h-4" />
+                          <span>
+                            {locale === 'ar'
+                              ? `الدفع مباشرة عبر ${selectedChannel.nameAr}`
+                              : `Pay directly via ${selectedChannel.nameEn}`}
+                          </span>
+                        </a>
+                      )}
+
+                      {selectedChannel.qrCodeUrl && (
+                        <div className="flex flex-col items-center gap-2 bg-white p-3 rounded-xl border border-slate-200">
+                          <Image
+                            src={selectedChannel.qrCodeUrl}
+                            alt={locale === 'ar' ? selectedChannel.nameAr : selectedChannel.nameEn}
+                            width={192}
+                            height={192}
+                            unoptimized
+                            className="w-48 h-48 object-contain rounded-lg"
+                          />
+                        </div>
+                      )}
 
                       <div className="text-xs text-slate-600 leading-relaxed bg-white/60 p-2.5 rounded-lg border border-slate-100">
                         <span className="font-bold block mb-0.5">{modalCopy.instructions}</span>
