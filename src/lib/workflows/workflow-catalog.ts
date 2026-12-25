@@ -1,6 +1,15 @@
 import { z } from 'zod';
+import { ensureResourceProvidersBootstrapped } from '@/lib/bootstrap/register-resource-providers';
 import { ensureWorkflowActionsBootstrapped } from '@/lib/bootstrap/register-workflow-actions';
 import { aiRoutingProfileRepository } from '@/modules/ai/infrastructure/repos/ai-routing-profile.repo';
+import { resourceCatalogService } from '@/modules/resources/application/resource-catalog.service';
+import type {
+  MessageTemplateDTO,
+  ResourceCategoryDTO,
+  UnifiedResourceCatalogItem,
+} from '@/modules/resources/domain/resource.types';
+import { messageTemplateRepo } from '@/modules/resources/infrastructure/repos/message-template.repo';
+import { resourceCategoryRepo } from '@/modules/resources/infrastructure/repos/resource-category.repo';
 import { workflowRegistry } from '@/modules/workflows/application/workflow-registry.service';
 
 export interface WorkflowActionCatalogEntry {
@@ -30,6 +39,9 @@ export interface WorkflowCatalogDTO {
   readonly actions: readonly WorkflowActionCatalogEntry[];
   readonly triggers: readonly WorkflowTriggerCatalogEntry[];
   readonly routingProfiles: readonly WorkflowRoutingProfileOption[];
+  readonly resources?: readonly UnifiedResourceCatalogItem[];
+  readonly resourceCategories?: readonly ResourceCategoryDTO[];
+  readonly messageTemplates?: readonly MessageTemplateDTO[];
 }
 
 function safeZodToJsonSchema(schema: z.ZodType): Record<string, unknown> {
@@ -44,7 +56,13 @@ export async function buildWorkflowCatalogForTenant(
   tenantId: string
 ): Promise<WorkflowCatalogDTO> {
   ensureWorkflowActionsBootstrapped();
-  const profiles = await aiRoutingProfileRepository.listProfilesForTenant(tenantId);
+  ensureResourceProvidersBootstrapped();
+  const [profiles, resources, resourceCategories, messageTemplates] = await Promise.all([
+    aiRoutingProfileRepository.listProfilesForTenant(tenantId),
+    resourceCatalogService.listUnifiedCatalog({ tenantId, activeOnly: true }).catch(() => []),
+    resourceCategoryRepo.list(tenantId, { activeOnly: true }).catch(() => []),
+    messageTemplateRepo.list(tenantId, { activeOnly: true }).catch(() => []),
+  ]);
 
   const actions: WorkflowActionCatalogEntry[] = workflowRegistry.listActions().map((action) => ({
     id: action.id,
@@ -75,5 +93,5 @@ export async function buildWorkflowCatalogForTenant(
     });
   }
 
-  return { actions, triggers, routingProfiles };
+  return { actions, triggers, routingProfiles, resources, resourceCategories, messageTemplates };
 }

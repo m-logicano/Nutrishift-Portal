@@ -1,5 +1,8 @@
 import type { ZodIssue } from 'zod';
-import { WorkflowAstSchema } from './contracts/workflow-ast.contract';
+import {
+  ResourceNodeDataSchema,
+  WorkflowAstSchema,
+} from './contracts/workflow-ast.contract';
 
 export interface AstValidationResult {
   isValid: boolean;
@@ -36,13 +39,37 @@ export function validateWorkflowAst(ast: unknown): AstValidationResult {
     errors.push('Workflow must contain at least one trigger node.');
   }
 
-  // 3. Edge integrity check
+  // 3. Edge integrity & ResourceNode validation
   const nodeMap = new Map<string, (typeof nodes)[0]>();
+  const resourceNamespaces = new Set<string>();
   for (const node of nodes) {
     if (nodeMap.has(node.id)) {
       errors.push(`Duplicate node id: ${node.id}`);
     }
     nodeMap.set(node.id, node);
+
+    if (node.type === 'resource') {
+      const parsedRes = ResourceNodeDataSchema.safeParse(node.data);
+      if (!parsedRes.success) {
+        errors.push(
+          `Resource node "${node.id}" invalid: ${parsedRes.error.issues.map((i) => i.message).join('; ')}`
+        );
+        continue;
+      }
+      const data = parsedRes.data;
+      if (data.selectionMode === 'specific' && (!data.providerKey || !data.resourceId)) {
+        errors.push(`Resource node "${node.id}" requires providerKey and resourceId in specific mode.`);
+      }
+      if (data.selectionMode === 'category_query' && !data.categorySlug) {
+        errors.push(`Resource node "${node.id}" requires categorySlug in category_query mode.`);
+      }
+      if (resourceNamespaces.has(data.outputNamespace)) {
+        errors.push(
+          `Duplicate resource outputNamespace "${data.outputNamespace}" on node "${node.id}".`
+        );
+      }
+      resourceNamespaces.add(data.outputNamespace);
+    }
   }
 
   for (const edge of edges) {

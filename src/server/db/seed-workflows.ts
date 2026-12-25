@@ -1,10 +1,8 @@
 /**
  * Idempotent Workflow Seed Script: seed-workflows.ts
- * Seeds the active "Weight Loss — 25 Tips Before Starting Diet" workflow DAG into workflow_definitions.
+ * Seeds the active "Weight Loss — 25 Tips Before Starting Diet" workflow DAG into workflow_definitions,
+ * referencing the centralized Resource Registry asset via ResourceNode (ZERO hardcoded Drive URLs).
  * Run: pnpm seed:workflows
- *
- * ZERO URLs are hardcoded in runtime application modules — once seeded, admins own and edit
- * everything dynamically inside /admin/workflows.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -36,22 +34,6 @@ loadLocalEnv();
 
 const WORKFLOW_ID = 'wf_weight_loss_25_tips';
 
-const MALE_TIPS_URL =
-  process.env.SEED_WEIGHT_LOSS_TIPS_MALE_URL ||
-  'https://drive.google.com/file/d/11Jpcj7g6isyu-LN7d14R1g8Giw8gis2Q/view?usp=drive_link';
-
-const FEMALE_TIPS_URL =
-  process.env.SEED_WEIGHT_LOSS_TIPS_FEMALE_URL ||
-  'https://drive.google.com/file/d/1o2iKFaubxOELUlZp_7H3vmn6fNpFmgtc/view?usp=drive_link';
-
-const DEFAULT_MESSAGE_BODY = [
-  'أهلاً {{patientName}}، شكراً لإتمام الكشف في عيادات نوتري شفت!',
-  'بناءً على هدفك (إنقاص الوزن)، جهزنالك دليل "25 نصيحة قبل بدء الدايت" المخصص لك.',
-  'اضغط على الرابط التالي لبدء التحميل المباشر:',
-  '{{guideDownloadUrl}}',
-  'نتمنى لك رحلة صحية موفقة!',
-].join('\n');
-
 export const WEIGHT_LOSS_25_TIPS_AST: WorkflowAst = {
   nodes: [
     {
@@ -73,55 +55,39 @@ export const WEIGHT_LOSS_25_TIPS_AST: WorkflowAst = {
       },
     },
     {
-      id: 'node_cond_has_phone',
-      type: 'condition',
+      id: 'node_resource_book',
+      type: 'resource',
       position: { x: 260, y: 310 },
       data: {
-        rule: { is_non_empty: [{ var: 'patientPhone' }] },
-        trueLabel: 'Has Phone',
-        falseLabel: 'No Phone',
+        selectionMode: 'specific',
+        providerKey: 'registered_asset',
+        resourceId: 'weight-loss-25-tips',
+        variantSelector: '$patientSex',
+        outputNamespace: 'guide',
+        requiredTags: [],
+        failIfUnmatched: false,
       },
     },
     {
-      id: 'node_resolve_url',
-      type: 'action',
-      position: { x: 260, y: 450 },
-      data: {
-        actionId: 'workflows.resolve_variant_url',
-        params: {
-          selectorValue: '$patientSex',
-          caseInsensitive: true,
-          variants: {
-            male: MALE_TIPS_URL,
-            female: FEMALE_TIPS_URL,
-          },
-          autoConvertDirectDownload: true,
-          outputKey: 'guideDownloadUrl',
-          failIfUnmatched: false,
-        },
-      },
-    },
-    {
-      id: 'node_cond_url_matched',
+      id: 'node_cond_guide_matched',
       type: 'condition',
-      position: { x: 260, y: 590 },
+      position: { x: 260, y: 460 },
       data: {
-        rule: { '===': [{ var: 'variantMatched' }, true] },
+        rule: { '===': [{ var: 'guide.matched' }, true] },
         trueLabel: 'Matched',
         falseLabel: 'Unmatched',
       },
     },
     {
-      id: 'node_send_whatsapp',
+      id: 'node_send_message',
       type: 'action',
-      position: { x: 260, y: 730 },
+      position: { x: 260, y: 610 },
       data: {
-        actionId: 'communications.send_whatsapp',
+        actionId: 'communications.send_message',
         params: {
-          recipientPhone: '$patientPhone',
-          messageBody: DEFAULT_MESSAGE_BODY,
-          autoConvertDirectDownload: true,
-          sendAsDocument: false,
+          patientId: '$patientId',
+          channel: 'whatsapp',
+          connectedResourceNamespace: 'guide',
           dispatchMode: 'outbox',
           idempotencyKey: 'tips-25-diet:{{appointmentId}}',
         },
@@ -130,16 +96,15 @@ export const WEIGHT_LOSS_25_TIPS_AST: WorkflowAst = {
   ],
   edges: [
     { id: 'e1', source: 'node_trigger_exam', target: 'node_cond_weight_loss' },
-    { id: 'e2', source: 'node_cond_weight_loss', target: 'node_cond_has_phone', sourceHandle: 'true' },
-    { id: 'e3', source: 'node_cond_has_phone', target: 'node_resolve_url', sourceHandle: 'true' },
-    { id: 'e4', source: 'node_resolve_url', target: 'node_cond_url_matched' },
-    { id: 'e5', source: 'node_cond_url_matched', target: 'node_send_whatsapp', sourceHandle: 'true' },
+    { id: 'e2', source: 'node_cond_weight_loss', target: 'node_resource_book', sourceHandle: 'true' },
+    { id: 'e3', source: 'node_resource_book', target: 'node_cond_guide_matched' },
+    { id: 'e4', source: 'node_cond_guide_matched', target: 'node_send_message', sourceHandle: 'true' },
   ],
   metadata: {
     author: 'seed-workflows',
     aiGenerated: false,
     description:
-      'Sends gender-specific auto-download "25 Tips Before Starting Diet" link via WhatsApp after examination completion when primaryGoal is weight_loss.',
+      'Resolves the centralized "25 Tips Before Starting Diet" book via ResourceNode and sends it over WhatsApp (trigger_mode: both).',
   },
 };
 
@@ -163,8 +128,9 @@ export async function seedDefaultWorkflows(): Promise<void> {
     tenantId,
     name: 'Weight Loss — 25 Tips Before Starting Diet',
     description:
-      'Automatically sends the male/female auto-download guide link via WhatsApp after examination completion when primaryGoal is weight_loss.',
+      'Automatically or manually resolves the male/female book asset from the Resource Registry and dispatches it via WhatsApp.',
     triggerEvent: WORKFLOW_DOMAIN_EVENTS.APPOINTMENT_EXAMINATION_COMPLETED,
+    triggerMode: 'both',
     astDefinition: WEIGHT_LOSS_25_TIPS_AST,
     isActive: true,
     createdBy: 'system_seed',

@@ -3,17 +3,26 @@
 import React, { useMemo } from 'react';
 import { Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { getAiCopy } from '@/copy/ai';
+import { getResourcesCopy } from '@/copy/resources';
 import { WORKFLOWS_COPY_AR } from '@/copy/workflows.ar';
 import { WORKFLOWS_COPY_EN } from '@/copy/workflows.en';
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import type { WorkflowCatalogDTO } from '@/lib/workflows/workflow-catalog';
+
+export interface UpstreamResourceOption {
+  readonly nodeId: string;
+  readonly outputNamespace: string;
+  readonly displayTitle: string;
+}
 
 export interface ActionInspectorPanelProps {
   readonly nodeId: string;
   readonly actionId: string;
   readonly params: Record<string, unknown>;
   readonly catalog: WorkflowCatalogDTO;
+  readonly upstreamResources?: readonly UpstreamResourceOption[];
   readonly onChange: (next: { readonly actionId: string; readonly params: Record<string, unknown> }) => void;
+  readonly onDelete?: () => void;
   readonly onClose: () => void;
 }
 
@@ -38,11 +47,14 @@ export function ActionInspectorPanel({
   actionId,
   params,
   catalog,
+  upstreamResources = [],
   onChange,
+  onDelete,
   onClose,
 }: ActionInspectorPanelProps) {
   const { locale } = useSafeLocale();
   const copy = getAiCopy(locale === 'en' ? 'en' : 'ar');
+  const resCopy = getResourcesCopy(locale === 'en' ? 'en' : 'ar');
   const wfCopy = locale === 'en' ? WORKFLOWS_COPY_EN : WORKFLOWS_COPY_AR;
   const selectedAction = useMemo(
     () => catalog.actions.find((a) => a.id === actionId) ?? catalog.actions[0],
@@ -136,6 +148,7 @@ export function ActionInspectorPanel({
             const val = params[propKey];
             const typeStr = Array.isArray(propSchema.type) ? propSchema.type[0] : propSchema.type;
             const isProfileSelect = propKey === 'profileKey';
+            const isConnectedResourceSelect = propKey === 'connectedResourceNamespace';
             const isVariantsMap = propKey === 'variants' && typeStr === 'object';
             const isEnumSelect = Array.isArray(propSchema.enum) && propSchema.enum.length > 0;
             const isBoolean = typeStr === 'boolean';
@@ -221,6 +234,19 @@ export function ActionInspectorPanel({
                       <span>{wfCopy.inspectors.variantsAddRow}</span>
                     </button>
                   </div>
+                ) : isConnectedResourceSelect ? (
+                  <select
+                    value={typeof val === 'string' ? val : ''}
+                    onChange={(e) => handleParamChange(propKey, e.target.value, propSchema)}
+                    className="w-full rounded-lg border border-[#D8D3C8] bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-[#1C3B2B] focus:outline-none"
+                  >
+                    <option value="">{resCopy.workflowNode.noConnectedResource}</option>
+                    {upstreamResources.map((u) => (
+                      <option key={u.nodeId} value={u.outputNamespace}>
+                        ${u.outputNamespace} — {u.displayTitle}
+                      </option>
+                    ))}
+                  </select>
                 ) : isProfileSelect ? (
                   <select
                     value={typeof val === 'string' ? val : ''}
@@ -259,17 +285,46 @@ export function ActionInspectorPanel({
                     <option value="false">false</option>
                   </select>
                 ) : isMultiline ? (
-                  <textarea
-                    rows={typeStr === 'object' || typeStr === 'array' ? 4 : 3}
-                    value={serializeParamForInput(val)}
-                    onChange={(e) => handleParamChange(propKey, e.target.value, propSchema)}
-                    placeholder={
-                      typeStr === 'object'
-                        ? '{"type":"object","properties":{...}}'
-                        : '{{variable}} or $nested.path'
-                    }
-                    className="w-full rounded-lg border border-[#D8D3C8] bg-white p-2 font-mono text-xs text-slate-800 focus:border-[#1C3B2B] focus:outline-none"
-                  />
+                  <div className="space-y-1.5">
+                    {upstreamResources.length > 0 && propKey.toLowerCase().includes('body') && (
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span className="text-[10px] font-semibold text-slate-500">
+                          {resCopy.workflowNode.insertVariableLabel}
+                        </span>
+                        {upstreamResources.flatMap((u) => [
+                          `{{${u.outputNamespace}.title}}`,
+                          `{{${u.outputNamespace}.url}}`,
+                        ]).map((chip) => (
+                          <button
+                            key={chip}
+                            type="button"
+                            onClick={() => {
+                              const current = serializeParamForInput(val);
+                              handleParamChange(
+                                propKey,
+                                current ? `${current} ${chip}` : chip,
+                                propSchema
+                              );
+                            }}
+                            className="rounded bg-amber-50 px-1.5 py-0.5 font-mono text-[10px] text-[#8B6A24] border border-[#C59B48]/30 hover:bg-amber-100 cursor-pointer"
+                          >
+                            {chip}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <textarea
+                      rows={typeStr === 'object' || typeStr === 'array' ? 4 : 3}
+                      value={serializeParamForInput(val)}
+                      onChange={(e) => handleParamChange(propKey, e.target.value, propSchema)}
+                      placeholder={
+                        typeStr === 'object'
+                          ? '{"type":"object","properties":{...}}'
+                          : '{{variable}} or $nested.path'
+                      }
+                      className="w-full rounded-lg border border-[#D8D3C8] bg-white p-2 font-mono text-xs text-slate-800 focus:border-[#1C3B2B] focus:outline-none"
+                    />
+                  </div>
                 ) : (
                   <input
                     type={typeStr === 'number' || typeStr === 'integer' ? 'number' : 'text'}
@@ -303,6 +358,19 @@ export function ActionInspectorPanel({
           )}
         </div>
       </div>
+
+      {onDelete && (
+        <div className="border-t border-[#E5E2DC] bg-[#F9F8F6] p-3">
+          <button
+            type="button"
+            onClick={onDelete}
+            className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-white py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            <span>{wfCopy.inspectors.deleteNode}</span>
+          </button>
+        </div>
+      )}
     </aside>
   );
 }

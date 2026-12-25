@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { RESOURCE_PROVIDER_KEYS } from '@/config/resources';
 
 /**
  * Supported workflow node types in the DAG.
@@ -10,8 +11,29 @@ export const WorkflowNodeTypeSchema = z.enum([
   'delay',
   'wait_for_webhook',
   'transform',
+  'resource',
 ]);
 export type WorkflowNodeType = z.infer<typeof WorkflowNodeTypeSchema>;
+
+/**
+ * Resource Node Data — binds a centralized library asset or dynamic category query into the DAG.
+ */
+export const ResourceNodeDataSchema = z.object({
+  selectionMode: z.enum(['specific', 'category_query']).default('specific'),
+  providerKey: z.enum(RESOURCE_PROVIDER_KEYS).optional(),
+  resourceId: z.string().trim().min(1).optional(),
+  categorySlug: z.string().trim().min(1).optional(),
+  requiredTags: z.array(z.string()).default([]),
+  variantSelector: z.string().trim().optional(),
+  outputNamespace: z
+    .string()
+    .trim()
+    .min(1)
+    .regex(/^[a-zA-Z_][a-zA-Z0-9_]*$/, 'Output namespace must be a valid identifier')
+    .default('resource'),
+  failIfUnmatched: z.boolean().default(false),
+});
+export type ResourceNodeData = z.infer<typeof ResourceNodeDataSchema>;
 
 /**
  * Trigger Node Data
@@ -87,6 +109,7 @@ export const WorkflowNodeSchema = z.object({
     DelayNodeDataSchema,
     WaitForWebhookNodeDataSchema,
     TransformNodeDataSchema,
+    ResourceNodeDataSchema,
     z.record(z.string(), z.unknown()),
   ]),
 });

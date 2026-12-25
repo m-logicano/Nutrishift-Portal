@@ -3,24 +3,48 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { WorkflowDefinitionEntity } from '@/modules/workflows/domain/types';
-import { useSafeLocale } from '@/lib/i18n/LocaleContext';
+import {
+  Activity,
+  CheckCircle2,
+  Edit,
+  GitFork,
+  Plus,
+  Power,
+  Sparkles,
+  Trash2,
+  XCircle,
+} from 'lucide-react';
+import { CreateWorkflowDialog } from '@/components/workflows/CreateWorkflowDialog';
+import {
+  DeleteWorkflowDialog,
+  type DeleteWorkflowTarget,
+} from '@/components/workflows/DeleteWorkflowDialog';
+import { JsonAstModal } from '@/components/workflows/JsonAstModal';
+import { WORKFLOW_ADMIN_ROUTES, WORKFLOW_API_ROUTES } from '@/config/workflows';
 import { WORKFLOWS_COPY_AR } from '@/copy/workflows.ar';
 import { WORKFLOWS_COPY_EN } from '@/copy/workflows.en';
-import { GitFork, Plus, Edit, Activity, Sparkles, CheckCircle2, XCircle, Power } from 'lucide-react';
-import { JsonAstModal } from '@/components/workflows/JsonAstModal';
-import { WorkflowAst } from '@/modules/workflows/domain/contracts/workflow-ast.contract';
+import { useSafeLocale } from '@/lib/i18n/LocaleContext';
+import type { WorkflowTriggerCatalogEntry } from '@/lib/workflows/workflow-catalog';
+import type { WorkflowAst } from '@/modules/workflows/domain/contracts/workflow-ast.contract';
+import type { WorkflowDefinitionEntity } from '@/modules/workflows/domain/types';
 
 interface WorkflowsLedgerViewProps {
   workflows: WorkflowDefinitionEntity[];
+  triggers?: readonly WorkflowTriggerCatalogEntry[];
 }
 
-export function WorkflowsLedgerView({ workflows: initialWorkflows }: WorkflowsLedgerViewProps) {
+export function WorkflowsLedgerView({
+  workflows: initialWorkflows,
+  triggers = [],
+}: WorkflowsLedgerViewProps) {
   const router = useRouter();
   const { locale } = useSafeLocale();
-  const copy = locale === 'en' ? WORKFLOWS_COPY_EN : WORKFLOWS_COPY_AR;
+  const uiLocale: 'ar' | 'en' = locale === 'en' ? 'en' : 'ar';
+  const copy = uiLocale === 'en' ? WORKFLOWS_COPY_EN : WORKFLOWS_COPY_AR;
   const [workflows, setWorkflows] = useState<WorkflowDefinitionEntity[]>(initialWorkflows);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<DeleteWorkflowTarget | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
@@ -29,12 +53,12 @@ export function WorkflowsLedgerView({ workflows: initialWorkflows }: WorkflowsLe
     setBanner(null);
     try {
       const nextActive = !wf.is_active;
-      const res = await fetch(`/api/workflows/${wf.id}`, {
+      const res = await fetch(WORKFLOW_API_ROUTES.definitionById(wf.id), {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ isActive: nextActive }),
       });
-      const data = await res.json();
+      const data = (await res.json()) as { error?: string };
       if (!res.ok) throw new Error(data.error || copy.ledger.toggleError);
       setWorkflows((prev) =>
         prev.map((item) => (item.id === wf.id ? { ...item, is_active: nextActive } : item))
@@ -53,31 +77,21 @@ export function WorkflowsLedgerView({ workflows: initialWorkflows }: WorkflowsLe
         id: 'node_trigger',
         type: 'trigger',
         position: { x: 100, y: 100 },
-        data: { event: 'auth.user_registered' },
+        data: { event: triggers[0]?.event ?? 'auth.user_registered' },
       },
     ],
     edges: [],
   };
 
-  const handleCreateNew = async () => {
-    try {
-      const res = await fetch('/api/workflows', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: `New Workflow ${workflows.length + 1}`,
-          triggerEvent: 'auth.user_registered',
-          astDefinition: defaultAst,
-        }),
-      });
+  const handleCreated = (created: WorkflowDefinitionEntity) => {
+    setWorkflows((prev) => [created, ...prev]);
+    router.push(WORKFLOW_ADMIN_ROUTES.editor(created.id));
+  };
 
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-
-      router.push(`/admin/workflows/${data.workflow.id}`);
-    } catch (err) {
-      setBanner({ kind: 'err', text: (err as Error).message });
-    }
+  const handleDeleted = (workflowId: string) => {
+    setWorkflows((prev) => prev.filter((item) => item.id !== workflowId));
+    setDeleteTarget(null);
+    setBanner({ kind: 'ok', text: copy.deleteDialog.deleteSuccess });
   };
 
   const handleImportSubmit = async (ast: WorkflowAst) => {
@@ -85,7 +99,7 @@ export function WorkflowsLedgerView({ workflows: initialWorkflows }: WorkflowsLe
       const triggerNode = ast.nodes.find((n) => n.type === 'trigger');
       const triggerEvent = (triggerNode?.data as { event?: string })?.event || 'custom.event';
 
-      const res = await fetch('/api/workflows', {
+      const res = await fetch(WORKFLOW_API_ROUTES.definitions, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -95,10 +109,11 @@ export function WorkflowsLedgerView({ workflows: initialWorkflows }: WorkflowsLe
         }),
       });
 
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      const data = (await res.json()) as { workflow?: WorkflowDefinitionEntity; error?: string };
+      if (!res.ok || !data.workflow) throw new Error(data.error || copy.createDialog.createError);
 
-      setWorkflows((prev) => [data.workflow, ...prev]);
+      setWorkflows((prev) => [data.workflow!, ...prev]);
+      setBanner({ kind: 'ok', text: copy.messages.importSuccess });
     } catch (err) {
       setBanner({ kind: 'err', text: (err as Error).message });
     }
@@ -112,21 +127,28 @@ export function WorkflowsLedgerView({ workflows: initialWorkflows }: WorkflowsLe
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
             {copy.header.title}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {copy.header.subtitle}
-          </p>
+          <p className="mt-1 text-sm text-muted-foreground">{copy.header.subtitle}</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href={WORKFLOW_ADMIN_ROUTES.executions()}
+            className="flex items-center gap-2 rounded-lg border bg-background px-3.5 py-2 text-xs font-semibold text-foreground shadow-sm hover:bg-muted"
+          >
+            <Activity className="h-4 w-4 text-[#1C3B2B]" />
+            {copy.header.executionsLedger}
+          </Link>
           <button
+            type="button"
             onClick={() => setIsImportModalOpen(true)}
-            className="flex items-center gap-2 rounded-lg border bg-background px-3.5 py-2 text-xs font-semibold shadow-sm hover:bg-muted"
+            className="flex items-center gap-2 rounded-lg border bg-background px-3.5 py-2 text-xs font-semibold shadow-sm hover:bg-muted cursor-pointer"
           >
             <Sparkles className="h-4 w-4 text-purple-500" />
             {copy.header.importJsonButton}
           </button>
           <button
-            onClick={handleCreateNew}
-            className="flex items-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground shadow hover:bg-primary/90"
+            type="button"
+            onClick={() => setIsCreateModalOpen(true)}
+            className="flex items-center gap-2 rounded-lg bg-[#1C3B2B] px-3.5 py-2 text-xs font-semibold text-white shadow hover:bg-[#12251B] cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             {copy.header.createButton}
@@ -147,53 +169,60 @@ export function WorkflowsLedgerView({ workflows: initialWorkflows }: WorkflowsLe
       )}
 
       {/* Workflows List Table */}
-      <div className="mt-8 overflow-hidden rounded-xl border bg-card shadow-sm">
+      <div className="mt-8 overflow-x-auto rounded-xl border bg-card shadow-sm">
         {workflows.length === 0 ? (
           <div className="flex flex-col items-center justify-center p-12 text-center">
             <div className="rounded-full bg-muted p-3">
               <GitFork className="h-6 w-6 text-muted-foreground" />
             </div>
             <h3 className="mt-4 text-sm font-semibold text-foreground">
-              {WORKFLOWS_COPY_EN.ledger.emptyTitle}
+              {copy.ledger.emptyTitle}
             </h3>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {WORKFLOWS_COPY_EN.ledger.emptySubtitle}
-            </p>
+            <p className="mt-1 text-sm text-muted-foreground">{copy.ledger.emptySubtitle}</p>
           </div>
         ) : (
           <table className="min-w-full divide-y divide-border">
             <thead className="bg-muted/50">
               <tr>
-                <th className="px-6 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  {WORKFLOWS_COPY_EN.ledger.columns.name}
+                <th className="px-6 py-3.5 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  {copy.ledger.columns.name}
                 </th>
-                <th className="px-6 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  {WORKFLOWS_COPY_EN.ledger.columns.trigger}
+                <th className="px-6 py-3.5 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  {copy.ledger.columns.trigger}
                 </th>
-                <th className="px-6 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  {WORKFLOWS_COPY_EN.ledger.columns.version}
+                <th className="px-6 py-3.5 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  {copy.ledger.columns.version}
                 </th>
-                <th className="px-6 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  {WORKFLOWS_COPY_EN.ledger.columns.status}
+                <th className="px-6 py-3.5 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  {copy.ledger.columns.status}
                 </th>
-                <th className="px-6 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  {WORKFLOWS_COPY_EN.ledger.columns.updatedAt}
+                <th className="px-6 py-3.5 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  {copy.ledger.columns.updatedAt}
                 </th>
-                <th className="px-6 py-3.5 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  {WORKFLOWS_COPY_EN.ledger.columns.actions}
+                <th className="px-6 py-3.5 text-end text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  {copy.ledger.columns.actions}
                 </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border bg-card">
               {workflows.map((wf) => (
                 <tr key={wf.id} className="transition-colors hover:bg-muted/40">
-                  <td className="whitespace-nowrap px-6 py-4">
-                    <div className="font-medium text-foreground">{wf.name}</div>
+                  <td className="px-6 py-4">
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium text-foreground">{wf.name}</span>
+                      {wf.category_tag && (
+                        <span className="rounded-md bg-[#F9F8F6] px-2 py-0.5 text-[10px] font-medium text-[#1C3B2B] border border-[#E5E2DC]">
+                          {wf.category_tag}
+                        </span>
+                      )}
+                    </div>
                     {wf.description && (
-                      <div className="text-xs text-muted-foreground">{wf.description}</div>
+                      <div className="mt-0.5 text-xs text-muted-foreground line-clamp-1">
+                        {wf.description}
+                      </div>
                     )}
                   </td>
-                  <td className="whitespace-nowrap px-6 py-4 font-mono text-xs text-foreground">
+                  <td className="whitespace-nowrap px-6 py-4 font-mono text-xs text-foreground" dir="ltr">
                     {wf.trigger_event}
                   </td>
                   <td className="whitespace-nowrap px-6 py-4 text-xs text-muted-foreground">
@@ -210,20 +239,20 @@ export function WorkflowsLedgerView({ workflows: initialWorkflows }: WorkflowsLe
                       {wf.is_active ? (
                         <>
                           <CheckCircle2 className="h-3 w-3" />
-                          {WORKFLOWS_COPY_EN.ledger.active}
+                          {copy.ledger.active}
                         </>
                       ) : (
                         <>
                           <XCircle className="h-3 w-3" />
-                          {WORKFLOWS_COPY_EN.ledger.inactive}
+                          {copy.ledger.inactive}
                         </>
                       )}
                     </span>
                   </td>
-                  <td className="whitespace-nowrap px-6 py-4 text-xs text-muted-foreground">
+                  <td className="whitespace-nowrap px-6 py-4 text-xs text-muted-foreground" dir="ltr">
                     {wf.updated_at}
                   </td>
-                  <td className="whitespace-nowrap px-6 py-4 text-right text-xs font-medium">
+                  <td className="whitespace-nowrap px-6 py-4 text-end text-xs font-medium">
                     <div className="flex items-center justify-end gap-3">
                       <button
                         type="button"
@@ -236,19 +265,28 @@ export function WorkflowsLedgerView({ workflows: initialWorkflows }: WorkflowsLe
                         <span>{wf.is_active ? copy.ledger.inactive : copy.ledger.active}</span>
                       </button>
                       <Link
-                        href={`/admin/workflows/${wf.id}`}
-                        className="flex items-center gap-1 text-primary hover:underline"
+                        href={WORKFLOW_ADMIN_ROUTES.editor(wf.id)}
+                        className="flex items-center gap-1 text-[#1C3B2B] hover:underline"
                       >
                         <Edit className="h-3.5 w-3.5" />
                         {copy.ledger.edit}
                       </Link>
                       <Link
-                        href={`/admin/workflows/executions?workflowId=${wf.id}`}
+                        href={WORKFLOW_ADMIN_ROUTES.executions({ workflowId: wf.id })}
                         className="flex items-center gap-1 text-muted-foreground hover:underline"
                       >
                         <Activity className="h-3.5 w-3.5" />
                         {copy.ledger.viewExecutions}
                       </Link>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget({ id: wf.id, name: wf.name })}
+                        className="flex items-center gap-1 text-rose-600 hover:text-rose-700 hover:underline cursor-pointer"
+                        title={copy.ledger.delete}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>{copy.ledger.delete}</span>
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -257,6 +295,19 @@ export function WorkflowsLedgerView({ workflows: initialWorkflows }: WorkflowsLe
           </table>
         )}
       </div>
+
+      <CreateWorkflowDialog
+        open={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        triggers={triggers}
+        onCreated={handleCreated}
+      />
+
+      <DeleteWorkflowDialog
+        workflow={deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onDeleted={handleDeleted}
+      />
 
       <JsonAstModal
         isOpen={isImportModalOpen}
