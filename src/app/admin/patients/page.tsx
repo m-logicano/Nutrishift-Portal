@@ -47,7 +47,7 @@ export default async function AdminPatientsPage({ searchParams }: PageProps) {
   const page = parseInt(resolvedParams.page || '0', 10);
   const search = resolvedParams.search || '';
   const tier = resolvedParams.tier || 'all';
-  const status = resolvedParams.status || 'all';
+  const status = resolvedParams.status || 'Active';
 
   const [result, defaults] = await Promise.all([
     listPatients({
@@ -128,7 +128,15 @@ export default async function AdminPatientsPage({ searchParams }: PageProps) {
             <div>
               <div className="text-xs text-slate-700 font-bold uppercase tracking-wider">حالة الفلترة والبحث</div>
               <div className="text-xs font-bold text-amber-950 bg-amber-100 border border-amber-300/80 px-2.5 py-1 rounded-lg mt-2 inline-block truncate max-w-[200px]">
-                {search ? `بحث: "${search}"` : tier !== 'all' ? `باقة: ${tier}` : 'عرض شامل بدون تصفية'}
+                {search
+                  ? `بحث: "${search}"`
+                  : tier !== 'all'
+                    ? `باقة: ${tier}`
+                    : status === 'Active'
+                      ? 'حالة: نشط'
+                      : status === 'Disabled'
+                        ? 'حالة: معطل / غير نشط'
+                        : 'عرض شامل بدون تصفية'}
               </div>
             </div>
             <div className="w-11 h-11 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-800">

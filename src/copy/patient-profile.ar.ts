@@ -484,7 +484,9 @@ export const patientProfileCopyAr: PatientProfileCopy = {
     },
     assessments: {
       ledgerTitle: 'سجل التقييمات الإكلينيكية للمريض',
+      ledgerSubtitle: 'النماذج الإكلينيكية المقدمة ومسار المتابعة والملخصات',
       dispatchesTitle: 'سجل إرسال روابط التقييم قبل الجلسات',
+      dispatchesSubtitle: 'حالة إرسال الروابط عبر الواتساب والبريد الإلكتروني ومحاولات التسليم',
       totalBadge: (count: number): string => `إجمالي: ${count}`,
       emptyAssessmentsTitle: 'لا توجد استمارات تقييم مسجلة',
       emptyAssessmentsDescription: 'ستظهر استمارات التقييم الأولي والمتابعة المقدمة من المريض هنا.',

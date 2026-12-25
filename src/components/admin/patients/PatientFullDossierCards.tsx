@@ -100,9 +100,10 @@ interface FieldRowProps {
   readonly value: string | null | undefined;
   readonly fallback: string;
   readonly mono?: boolean;
+  readonly dir?: 'ltr' | 'rtl';
 }
 
-function DossierFieldRow({ label, value, fallback, mono }: FieldRowProps): React.ReactElement {
+function DossierFieldRow({ label, value, fallback, mono, dir }: FieldRowProps): React.ReactElement {
   const cleaned = (value ?? '').trim();
   const isPresent = cleaned.length > 0;
 
@@ -110,6 +111,7 @@ function DossierFieldRow({ label, value, fallback, mono }: FieldRowProps): React
     <div className="rounded-xl bg-[#F9F8F6] border border-slate-100 px-3.5 py-2.5 space-y-0.5">
       <div className="text-[11px] font-semibold text-slate-500">{label}</div>
       <div
+        dir={isPresent ? dir : undefined}
         className={`text-xs truncate ${
           isPresent
             ? `font-bold text-slate-900 ${mono ? 'font-mono' : ''}`
@@ -451,6 +453,19 @@ export function PatientFullDossierCards({
             }
           >
             <div className="grid grid-cols-2 gap-2.5">
+              <DossierFieldRow
+                label={resolvedCopy.header.contactBar.phone}
+                value={profile.mobile}
+                fallback={dossier.notRecorded}
+                mono
+                dir="ltr"
+              />
+              <DossierFieldRow
+                label={resolvedCopy.header.contactBar.email}
+                value={profile.email}
+                fallback={dossier.notRecorded}
+                dir="ltr"
+              />
               <DossierFieldRow
                 label={dossier.personal.dobLabel}
                 value={dobDisplay}

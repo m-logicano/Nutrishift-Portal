@@ -119,6 +119,32 @@ export const PATIENT_PROFILE_CONFIG = {
       chevronColor: 'text-rose-700',
     },
   } as const,
+  assessmentSectionHeaderTones: {
+    indigo: {
+      cardBorder: 'border-indigo-200/90 hover:border-indigo-300',
+      headerBg:
+        'bg-gradient-to-r rtl:bg-gradient-to-l from-indigo-100/95 via-indigo-50/90 to-white hover:from-indigo-200/70 hover:via-indigo-50 hover:to-indigo-50/40 border-s-4 border-s-indigo-600 border-b-indigo-200/80',
+      iconWrap:
+        'bg-gradient-to-br from-indigo-600 to-indigo-700 border-indigo-500/40 text-white shadow-sm',
+      titleColor: 'text-indigo-950',
+      subtitleColor: 'text-indigo-800/85',
+      badgeClass: 'bg-indigo-950 border-indigo-900 text-[#E7C67A] shadow-2xs',
+      chevronWrap:
+        'bg-white border-indigo-200 text-indigo-700 shadow-2xs group-hover:bg-indigo-600 group-hover:text-white group-hover:border-indigo-600',
+    },
+    emerald: {
+      cardBorder: 'border-emerald-200/90 hover:border-emerald-300',
+      headerBg:
+        'bg-gradient-to-r rtl:bg-gradient-to-l from-emerald-100/95 via-teal-50/85 to-white hover:from-emerald-200/70 hover:via-teal-50/95 hover:to-emerald-50/40 border-s-4 border-s-[#1C3B2B] border-b-emerald-200/80',
+      iconWrap:
+        'bg-gradient-to-br from-[#1C3B2B] to-emerald-700 border-[#1C3B2B]/40 text-[#E7C67A] shadow-sm',
+      titleColor: 'text-[#12251B]',
+      subtitleColor: 'text-emerald-900/80',
+      badgeClass: 'bg-[#1C3B2B] border-[#12251B] text-[#E7C67A] shadow-2xs',
+      chevronWrap:
+        'bg-white border-emerald-200 text-[#1C3B2B] shadow-2xs group-hover:bg-[#1C3B2B] group-hover:text-[#E7C67A] group-hover:border-[#1C3B2B]',
+    },
+  } as const,
   auditLogLimit: 30,
   appointmentsFetchLimit: 200,
   minTelDigits: 6,

@@ -28,6 +28,8 @@ describe('PatientFullDossierCards', () => {
     name: 'PAT-100',
     patient_name: 'Mona Hassan',
     customer: 'CUST-100',
+    mobile: '+201012345678',
+    email: 'mona.hassan@example.com',
     sex: 'Female',
     dob: '1992-04-15',
     blood_group: 'O+',
@@ -72,6 +74,11 @@ describe('PatientFullDossierCards', () => {
     expect(html).toContain('البيانات الشخصية');
     expect(html).not.toContain('والديموغرافية');
     expect(html).toContain('aria-expanded="true"');
+    expect(html).toContain('رقم الهاتف');
+    expect(html).toContain('+201012345678');
+    expect(html).toContain('البريد الإلكتروني');
+    expect(html).toContain('mona.hassan@example.com');
+    expect(html).toContain('dir="ltr"');
     expect(html).toContain('Software Engineer');
     expect(html).toContain('NutriTech Labs');
     expect(html).toContain('Instagram');
@@ -83,6 +90,33 @@ describe('PatientFullDossierCards', () => {
     expect(html).toContain('Spouse');
     expect(html).toContain('href="/admin/patients/PAT-050"');
     expect(html).not.toContain('PCOS and Vitamin D deficiency');
+  });
+
+  it('should render fallback label without ltr direction when phone and email are missing', () => {
+    const patientWithoutContact: PatientDoc = {
+      ...fullPatient,
+      mobile: null,
+      email: '   ',
+    };
+    const html = renderToStaticMarkup(
+      React.createElement(PatientFullDossierCards, {
+        profile: patientWithoutContact,
+        age: computePatientAge(patientWithoutContact.dob, refDate),
+        subscriptionSnapshot: computeSubscriptionExpirySnapshot(
+          patientWithoutContact.custom_subscription_tier,
+          '2026-12-30',
+          refDate
+        ),
+        clinicalFlags: computeClinicalFlags(patientWithoutContact),
+        locale: 'en',
+      })
+    );
+
+    expect(html).toContain('Phone Number');
+    expect(html).toContain('Email Address');
+    expect(html).not.toContain('+201012345678');
+    expect(html).not.toContain('mona.hassan@example.com');
+    expect(html).toContain('Not recorded');
   });
 
   it('renders medical sub-tab with blood group, primary practitioner, allergies, and medical history', () => {

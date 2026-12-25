@@ -13,13 +13,21 @@ export function PatientSearchInput() {
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
 
+  const DEFAULT_STATUS = 'Active';
+
   const currentSearch = searchParams.get('search') || '';
   const currentTier = searchParams.get('tier') || 'all';
-  const currentStatus = searchParams.get('status') || 'all';
+  const currentStatus = searchParams.get('status') || DEFAULT_STATUS;
 
   const updateParam = (key: string, value: string) => {
     const params = new URLSearchParams(searchParams.toString());
-    if (value && value !== 'all') {
+    if (key === 'status') {
+      if (value && value !== DEFAULT_STATUS) {
+        params.set(key, value);
+      } else {
+        params.delete(key);
+      }
+    } else if (value && value !== 'all') {
       params.set(key, value);
     } else {
       params.delete(key);
@@ -29,8 +37,9 @@ export function PatientSearchInput() {
       params.delete('page');
     }
 
+    const query = params.toString();
     startTransition(() => {
-      router.push(`${pathname}?${params.toString()}`);
+      router.push(query ? `${pathname}?${query}` : pathname);
     });
   };
 
@@ -40,7 +49,9 @@ export function PatientSearchInput() {
     });
   };
 
-  const hasActiveFilters = Boolean(currentSearch || currentTier !== 'all' || currentStatus !== 'all');
+  const hasActiveFilters = Boolean(
+    currentSearch || currentTier !== 'all' || currentStatus !== DEFAULT_STATUS
+  );
 
   return (
     <Card className="bg-white border border-slate-200/90 shadow-xs rounded-2xl relative z-30 overflow-visible">

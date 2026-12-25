@@ -484,7 +484,9 @@ export const patientProfileCopyEn = {
     },
     assessments: {
       ledgerTitle: 'Clinical Assessments Ledger',
+      ledgerSubtitle: 'Submitted clinical forms, timeline progress, and summaries',
       dispatchesTitle: 'Pre-Visit Assessment Dispatches',
+      dispatchesSubtitle: 'WhatsApp and email link dispatch status and delivery attempts',
       totalBadge: (count: number): string => `${count} total`,
       emptyAssessmentsTitle: 'No clinical assessments submitted',
       emptyAssessmentsDescription: 'Completed patient intake and follow-up forms will appear here.',
@@ -1056,7 +1058,9 @@ export type PatientProfileCopy = {
     };
     readonly assessments: {
       readonly ledgerTitle: string;
+      readonly ledgerSubtitle: string;
       readonly dispatchesTitle: string;
+      readonly dispatchesSubtitle: string;
       readonly totalBadge: (count: number) => string;
       readonly emptyAssessmentsTitle: string;
       readonly emptyAssessmentsDescription: string;

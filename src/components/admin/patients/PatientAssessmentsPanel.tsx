@@ -4,6 +4,7 @@ import React, { useMemo, useState, useSyncExternalStore, useTransition } from 'r
 import {
   AlertTriangle,
   Archive,
+  ChevronDown,
   ClipboardCheck,
   FilterX,
   Loader2,
@@ -27,7 +28,7 @@ import type {
 import { AssessmentLinkActions } from '@/components/assessments/AssessmentLinkActions';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -76,6 +77,103 @@ export interface PatientAssessmentsPanelProps {
   readonly formCatalog?: Readonly<Record<string, AssessmentFormDefinition>>;
   readonly locale?: AdminUiLocale;
   readonly initialTimelineExpanded?: boolean;
+  readonly initialLedgerExpanded?: boolean;
+  readonly initialDispatchesExpanded?: boolean;
+}
+
+type AssessmentSectionTone = keyof typeof PATIENT_PROFILE_CONFIG.assessmentSectionHeaderTones;
+
+interface HighlightedCollapsibleSectionProps {
+  readonly title: string;
+  readonly subtitle: string;
+  readonly icon: React.ReactElement;
+  readonly tone: AssessmentSectionTone;
+  readonly badgeLabel: string;
+  readonly isOpen: boolean;
+  readonly onToggle: () => void;
+  readonly expandLabel: string;
+  readonly collapseLabel: string;
+  readonly contentClassName: string;
+  readonly children: React.ReactNode;
+}
+
+function HighlightedCollapsibleSection({
+  title,
+  subtitle,
+  icon,
+  tone,
+  badgeLabel,
+  isOpen,
+  onToggle,
+  expandLabel,
+  collapseLabel,
+  contentClassName,
+  children,
+}: HighlightedCollapsibleSectionProps): React.ReactElement {
+  const styles = PATIENT_PROFILE_CONFIG.assessmentSectionHeaderTones[tone];
+  const ariaLabel = isOpen ? `${collapseLabel}: ${title}` : `${expandLabel}: ${title}`;
+
+  return (
+    <Card
+      className={cn(
+        'bg-white rounded-2xl overflow-hidden transition-shadow',
+        styles.cardBorder,
+        isOpen ? 'shadow-md' : 'shadow-sm hover:shadow-md'
+      )}
+    >
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={isOpen}
+        aria-label={ariaLabel}
+        className={cn(
+          'group w-full flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 py-4 px-5 sm:px-6 text-start transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1C3B2B]/30',
+          styles.headerBg,
+          isOpen ? 'border-b' : 'border-b-0'
+        )}
+      >
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div
+            className={cn(
+              'w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105',
+              styles.iconWrap
+            )}
+          >
+            {icon}
+          </div>
+          <div className="min-w-0 space-y-0.5">
+            <h2 className={cn('text-sm sm:text-base font-extrabold leading-snug', styles.titleColor)}>
+              {title}
+            </h2>
+            <p className={cn('text-[11px] sm:text-xs font-medium leading-snug', styles.subtitleColor)}>
+              {subtitle}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2.5 shrink-0 ms-auto">
+          <Badge
+            variant="outline"
+            className={cn('font-mono text-xs font-extrabold px-2.5 py-1 rounded-lg', styles.badgeClass)}
+          >
+            {badgeLabel}
+          </Badge>
+          <span
+            className={cn(
+              'w-8 h-8 rounded-lg border flex items-center justify-center transition-all duration-200',
+              styles.chevronWrap
+            )}
+          >
+            <ChevronDown
+              className={cn('w-4 h-4 transition-transform duration-200', isOpen && 'rotate-180')}
+            />
+          </span>
+        </div>
+      </button>
+
+      {isOpen && <CardContent className={contentClassName}>{children}</CardContent>}
+    </Card>
+  );
 }
 
 function subscribeViewMode(callback: () => void): () => void {
@@ -116,7 +214,11 @@ export function PatientAssessmentsPanel({
   formCatalog,
   locale = 'ar',
   initialTimelineExpanded = false,
+  initialLedgerExpanded = false,
+  initialDispatchesExpanded = false,
 }: PatientAssessmentsPanelProps): React.ReactElement {
+  const [isLedgerOpen, setIsLedgerOpen] = useState<boolean>(initialLedgerExpanded);
+  const [isDispatchesOpen, setIsDispatchesOpen] = useState<boolean>(initialDispatchesExpanded);
   const activeViewMode = useSyncExternalStore(
     subscribeViewMode,
     getViewModeSnapshot,
@@ -154,7 +256,9 @@ export function PatientAssessmentsPanel({
     setPage(1);
   };
 
-  const copy = getPatientProfileCopy(locale).subRoutes.assessments;
+  const profileCopy = getPatientProfileCopy(locale);
+  const copy = profileCopy.subRoutes.assessments;
+  const accordionCopy = profileCopy.dossier.accordion;
   const assessCopy = locale === 'en' ? assessmentsCopyEn : assessmentsCopyAr;
   const dir = locale === 'en' ? 'ltr' : 'rtl';
 
@@ -240,214 +344,198 @@ export function PatientAssessmentsPanel({
 
   return (
     <div dir={dir} className="space-y-6">
-      {/* Assessments Ledger Card */}
-      <Card className="bg-white rounded-2xl border-slate-200/90 shadow-2xs overflow-hidden">
-        <CardHeader className="flex flex-row items-center justify-between py-4 px-6 border-b border-slate-100 bg-indigo-50/60">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-white border border-indigo-200 flex items-center justify-center text-indigo-700 shrink-0">
-              <ClipboardCheck className="w-4 h-4" />
-            </div>
-            <CardTitle className="text-sm font-extrabold text-indigo-950">
-              {copy.ledgerTitle}
-            </CardTitle>
-          </div>
-          <Badge
-            variant="outline"
-            className="bg-white border-indigo-200 text-indigo-900 font-mono text-xs font-bold"
+      {/* Assessments Ledger Section (Highlighted Collapsible Accordion — default collapsed) */}
+      <HighlightedCollapsibleSection
+        title={copy.ledgerTitle}
+        subtitle={copy.ledgerSubtitle}
+        icon={<ClipboardCheck className="w-5 h-5" />}
+        tone="indigo"
+        badgeLabel={copy.totalBadge(assessments.length)}
+        isOpen={isLedgerOpen}
+        onToggle={() => setIsLedgerOpen((prev) => !prev)}
+        expandLabel={accordionCopy.expandLabel}
+        collapseLabel={accordionCopy.collapseLabel}
+        contentClassName="p-4 sm:p-5 space-y-4"
+      >
+        {appointmentsError && (
+          <div
+            role="alert"
+            className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-xs font-semibold text-amber-900"
           >
-            {copy.totalBadge(assessments.length)}
-          </Badge>
-        </CardHeader>
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>{assessCopy.filters.appointmentsLoadErrorBanner}</span>
+          </div>
+        )}
 
-        <CardContent className="p-4 sm:p-5 space-y-4">
-          {appointmentsError && (
-            <div
-              role="alert"
-              className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-xs font-semibold text-amber-900"
-            >
-              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-              <span>{assessCopy.filters.appointmentsLoadErrorBanner}</span>
+        {assessments.length === 0 ? (
+          <div className="py-12 px-4 text-center space-y-2 rounded-xl bg-[#F9F8F6] border border-dashed border-slate-200">
+            <div className="w-11 h-11 rounded-2xl bg-white border border-slate-200 flex items-center justify-center text-slate-400 mx-auto shadow-2xs">
+              <ClipboardCheck className="w-5 h-5" />
             </div>
-          )}
+            <h3 className="text-sm font-bold text-slate-800">{copy.emptyAssessmentsTitle}</h3>
+            <p className="text-xs text-slate-500 max-w-sm mx-auto">
+              {copy.emptyAssessmentsDescription}
+            </p>
+          </div>
+        ) : (
+          <>
+            <PatientAssessmentsToolbar
+              activeViewMode={activeViewMode}
+              onViewModeChange={handleViewModeChange}
+              filters={filters}
+              onFiltersChange={handleFiltersChange}
+              onResetFilters={handleResetFilters}
+              formOptions={formOptions}
+              formCounts={formCounts}
+              lastAppointment={lastAppointment}
+              appointmentsError={appointmentsError}
+              totalCount={assessments.length}
+              filteredCount={filteredEntries.length}
+              locale={locale}
+            />
 
-          {assessments.length === 0 ? (
-            <div className="py-12 px-4 text-center space-y-2 rounded-xl bg-[#F9F8F6] border border-dashed border-slate-200">
-              <div className="w-11 h-11 rounded-2xl bg-white border border-slate-200 flex items-center justify-center text-slate-400 mx-auto shadow-2xs">
-                <ClipboardCheck className="w-5 h-5" />
-              </div>
-              <h3 className="text-sm font-bold text-slate-800">{copy.emptyAssessmentsTitle}</h3>
-              <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                {copy.emptyAssessmentsDescription}
-              </p>
-            </div>
-          ) : (
-            <>
-              <PatientAssessmentsToolbar
-                activeViewMode={activeViewMode}
-                onViewModeChange={handleViewModeChange}
-                filters={filters}
-                onFiltersChange={handleFiltersChange}
-                onResetFilters={handleResetFilters}
-                formOptions={formOptions}
-                formCounts={formCounts}
-                lastAppointment={lastAppointment}
-                appointmentsError={appointmentsError}
-                totalCount={assessments.length}
-                filteredCount={filteredEntries.length}
-                locale={locale}
-              />
-
-              {filteredEntries.length === 0 ? (
-                <div className="py-10 px-4 text-center space-y-2 rounded-xl bg-slate-50 border border-dashed border-slate-200">
-                  <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-400 mx-auto shadow-2xs">
-                    <FilterX className="w-4 h-4" />
-                  </div>
-                  <h4 className="text-xs font-bold text-slate-800">
-                    {assessCopy.filters.noMatchingTitle}
-                  </h4>
-                  <p className="text-[11px] text-slate-500 max-w-xs mx-auto">
-                    {assessCopy.filters.noMatchingDescription}
-                  </p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleResetFilters}
-                    className="text-xs font-bold mt-1"
-                  >
-                    {assessCopy.filters.resetFilters}
-                  </Button>
+            {filteredEntries.length === 0 ? (
+              <div className="py-10 px-4 text-center space-y-2 rounded-xl bg-slate-50 border border-dashed border-slate-200">
+                <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-400 mx-auto shadow-2xs">
+                  <FilterX className="w-4 h-4" />
                 </div>
-              ) : (
-                <>
-                  {activeViewMode === 'timeline' ? (
-                    <PatientAssessmentsJourneyView
-                      assessments={paginated.pageItems}
-                      overallWeightSummary={overallWeightSummary}
-                      formCatalog={formCatalog}
-                      locale={locale}
-                      onArchiveToggle={handleArchiveToggle}
-                      isPending={isPending}
-                      initialExpandedAll={initialTimelineExpanded}
-                    />
-                  ) : activeViewMode === 'cards' ? (
-                    <PatientAssessmentsCardsView
-                      assessments={paginated.pageItems}
-                      formCatalog={formCatalog}
-                      locale={locale}
-                      onArchiveToggle={handleArchiveToggle}
-                      initialExpandedAll={initialTimelineExpanded}
-                      isPending={isPending}
-                    />
-                  ) : (
-                    <PatientAssessmentsLedgerView
-                      assessments={paginated.pageItems}
-                      locale={locale}
-                      onArchiveToggle={handleArchiveToggle}
-                      isPending={isPending}
-                    />
-                  )}
-
-                  <AssessmentPaginationBar
-                    currentPage={paginated.currentPage}
-                    totalPages={paginated.totalPages}
-                    pageSize={paginated.pageSize}
-                    totalItems={paginated.totalItems}
-                    startIndex={paginated.startIndex}
-                    endIndex={paginated.endIndex}
-                    onPageChange={setPage}
-                    onPageSizeChange={handlePageSizeChange}
+                <h4 className="text-xs font-bold text-slate-800">
+                  {assessCopy.filters.noMatchingTitle}
+                </h4>
+                <p className="text-[11px] text-slate-500 max-w-xs mx-auto">
+                  {assessCopy.filters.noMatchingDescription}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleResetFilters}
+                  className="text-xs font-bold mt-1"
+                >
+                  {assessCopy.filters.resetFilters}
+                </Button>
+              </div>
+            ) : (
+              <>
+                {activeViewMode === 'timeline' ? (
+                  <PatientAssessmentsJourneyView
+                    assessments={paginated.pageItems}
+                    overallWeightSummary={overallWeightSummary}
+                    formCatalog={formCatalog}
                     locale={locale}
+                    onArchiveToggle={handleArchiveToggle}
+                    isPending={isPending}
+                    initialExpandedAll={initialTimelineExpanded}
                   />
-                </>
-              )}
-            </>
-          )}
-        </CardContent>
-      </Card>
+                ) : activeViewMode === 'cards' ? (
+                  <PatientAssessmentsCardsView
+                    assessments={paginated.pageItems}
+                    formCatalog={formCatalog}
+                    locale={locale}
+                    onArchiveToggle={handleArchiveToggle}
+                    initialExpandedAll={initialTimelineExpanded}
+                    isPending={isPending}
+                  />
+                ) : (
+                  <PatientAssessmentsLedgerView
+                    assessments={paginated.pageItems}
+                    locale={locale}
+                    onArchiveToggle={handleArchiveToggle}
+                    isPending={isPending}
+                  />
+                )}
 
-      {/* Dispatches Card */}
-      <Card className="bg-white rounded-2xl border-slate-200/90 shadow-2xs overflow-hidden">
-        <CardHeader className="flex flex-row items-center justify-between py-4 px-6 border-b border-slate-100 bg-emerald-50/60">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-white border border-emerald-200 flex items-center justify-center text-[#1C3B2B] shrink-0">
-              <Send className="w-4 h-4" />
-            </div>
-            <CardTitle className="text-sm font-extrabold text-emerald-950">
-              {copy.dispatchesTitle}
-            </CardTitle>
+                <AssessmentPaginationBar
+                  currentPage={paginated.currentPage}
+                  totalPages={paginated.totalPages}
+                  pageSize={paginated.pageSize}
+                  totalItems={paginated.totalItems}
+                  startIndex={paginated.startIndex}
+                  endIndex={paginated.endIndex}
+                  onPageChange={setPage}
+                  onPageSizeChange={handlePageSizeChange}
+                  locale={locale}
+                />
+              </>
+            )}
+          </>
+        )}
+      </HighlightedCollapsibleSection>
+
+      {/* Dispatches Section (Highlighted Collapsible Accordion — default collapsed) */}
+      <HighlightedCollapsibleSection
+        title={copy.dispatchesTitle}
+        subtitle={copy.dispatchesSubtitle}
+        icon={<Send className="w-5 h-5" />}
+        tone="emerald"
+        badgeLabel={copy.totalBadge(dispatches.length)}
+        isOpen={isDispatchesOpen}
+        onToggle={() => setIsDispatchesOpen((prev) => !prev)}
+        expandLabel={accordionCopy.expandLabel}
+        collapseLabel={accordionCopy.collapseLabel}
+        contentClassName="p-5"
+      >
+        {dispatches.length === 0 ? (
+          <div className="py-10 px-4 text-center rounded-xl bg-[#F9F8F6] border border-dashed border-slate-200 text-xs text-slate-500">
+            {copy.emptyDispatchesDescription}
           </div>
-          <Badge
-            variant="outline"
-            className="bg-white border-emerald-200 text-emerald-900 font-mono text-xs font-bold"
-          >
-            {copy.totalBadge(dispatches.length)}
-          </Badge>
-        </CardHeader>
-
-        <CardContent className="p-5">
-          {dispatches.length === 0 ? (
-            <div className="py-10 px-4 text-center rounded-xl bg-[#F9F8F6] border border-dashed border-slate-200 text-xs text-slate-500">
-              {copy.emptyDispatchesDescription}
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {dispatches.map((dispatch) => {
-                const formMeta = resolveFormMeta(dispatch.formId, locale, formCatalog);
-                return (
-                  <div
-                    key={dispatch.id}
-                    className="p-4 rounded-xl border border-slate-200/80 hover:border-emerald-200 hover:bg-emerald-50/15 transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-3"
-                  >
-                    <div className="space-y-1.5 text-xs">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h4 className="text-xs font-bold text-slate-900">{formMeta.title}</h4>
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            'text-[10px] font-bold px-2 py-0.5',
-                            formMeta.isExternal
-                              ? 'bg-purple-50 text-purple-700 border-purple-200'
-                              : 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                          )}
-                        >
-                          {formMeta.badge}
-                        </Badge>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2 text-slate-500 font-mono text-[11px]">
-                        <span className="font-extrabold text-slate-800">
-                          {dispatch.appointmentId}
-                        </span>
-                        <span className="text-slate-400">•</span>
-                        <span className="text-slate-600 font-sans">
-                          {copy.attemptsLabel(dispatch.attemptCount)}
-                        </span>
-                        {dispatch.lastError && (
-                          <span className="text-rose-600 font-semibold font-sans">
-                            ({dispatch.lastError})
-                          </span>
+        ) : (
+          <div className="space-y-3">
+            {dispatches.map((dispatch) => {
+              const formMeta = resolveFormMeta(dispatch.formId, locale, formCatalog);
+              return (
+                <div
+                  key={dispatch.id}
+                  className="p-4 rounded-xl border border-slate-200/80 hover:border-emerald-200 hover:bg-emerald-50/15 transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                >
+                  <div className="space-y-1.5 text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h4 className="text-xs font-bold text-slate-900">{formMeta.title}</h4>
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          'text-[10px] font-bold px-2 py-0.5',
+                          formMeta.isExternal
+                            ? 'bg-purple-50 text-purple-700 border-purple-200'
+                            : 'bg-emerald-50 text-emerald-800 border-emerald-200'
                         )}
-                      </div>
+                      >
+                        {formMeta.badge}
+                      </Badge>
                     </div>
 
-                    <AssessmentLinkActions
-                      variant="inline"
-                      appointmentId={dispatch.appointmentId}
-                      patientId={patientId}
-                      patientName={patientName || dispatch.patientName}
-                      patientPhone={patientPhone || dispatch.patientPhone || undefined}
-                      assessmentUrl={dispatch.assessmentUrl}
-                      dispatchStatus={dispatch.dispatchStatus}
-                      submittedAssessmentId={dispatch.submittedAssessmentId}
-                    />
+                    <div className="flex flex-wrap items-center gap-2 text-slate-500 font-mono text-[11px]">
+                      <span className="font-extrabold text-slate-800">
+                        {dispatch.appointmentId}
+                      </span>
+                      <span className="text-slate-400">•</span>
+                      <span className="text-slate-600 font-sans">
+                        {copy.attemptsLabel(dispatch.attemptCount)}
+                      </span>
+                      {dispatch.lastError && (
+                        <span className="text-rose-600 font-semibold font-sans">
+                          ({dispatch.lastError})
+                        </span>
+                      )}
+                    </div>
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+
+                  <AssessmentLinkActions
+                    variant="inline"
+                    appointmentId={dispatch.appointmentId}
+                    patientId={patientId}
+                    patientName={patientName || dispatch.patientName}
+                    patientPhone={patientPhone || dispatch.patientPhone || undefined}
+                    assessmentUrl={dispatch.assessmentUrl}
+                    dispatchStatus={dispatch.dispatchStatus}
+                    submittedAssessmentId={dispatch.submittedAssessmentId}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </HighlightedCollapsibleSection>
 
       {/* Confirmation Dialog for Archive / Restore */}
       <Dialog

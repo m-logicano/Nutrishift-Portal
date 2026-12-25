@@ -166,11 +166,36 @@ describe('PatientAssessmentsPanel', () => {
       />
     );
 
-    expect(defaultCollapsedHtml).toContain('توسيع الكل');
-    expect(defaultCollapsedHtml).toContain('طي الكل');
+    // Top-level section headers are highlighted accordions and start collapsed by default
+    expect(defaultCollapsedHtml).toContain('سجل التقييمات الإكلينيكية للمريض');
+    expect(defaultCollapsedHtml).toContain('سجل إرسال روابط التقييم قبل الجلسات');
+    expect(defaultCollapsedHtml).toContain('bg-gradient-to-r');
+    expect(defaultCollapsedHtml).toContain('border-s-4');
+    expect(defaultCollapsedHtml).toContain('border-s-indigo-600');
+    expect(defaultCollapsedHtml).toContain('border-s-[#1C3B2B]');
     expect(defaultCollapsedHtml).toContain('aria-expanded="false"');
-    expect(defaultCollapsedHtml).toContain('border-dashed');
+    expect(defaultCollapsedHtml).not.toContain('توسيع الكل');
+    expect(defaultCollapsedHtml).not.toContain('HLC-APP-2026-00056');
     expect(defaultCollapsedHtml).not.toContain('التحديات والسلبيات');
+
+    const ledgerOpenTimelineCollapsedHtml = renderToString(
+      <PatientAssessmentsPanel
+        patientId="PAT-2026-00008"
+        patientName="cre vira"
+        patientPhone={null}
+        assessments={[mockAssessment]}
+        dispatches={mockDispatches}
+        appointments={mockAppointments}
+        locale="ar"
+        initialLedgerExpanded
+      />
+    );
+
+    expect(ledgerOpenTimelineCollapsedHtml).toContain('توسيع الكل');
+    expect(ledgerOpenTimelineCollapsedHtml).toContain('طي الكل');
+    expect(ledgerOpenTimelineCollapsedHtml).toContain('aria-expanded="false"');
+    expect(ledgerOpenTimelineCollapsedHtml).toContain('border-dashed');
+    expect(ledgerOpenTimelineCollapsedHtml).not.toContain('التحديات والسلبيات');
 
     const html = renderToString(
       <PatientAssessmentsPanel
@@ -181,6 +206,8 @@ describe('PatientAssessmentsPanel', () => {
         dispatches={mockDispatches}
         appointments={mockAppointments}
         locale="ar"
+        initialLedgerExpanded
+        initialDispatchesExpanded
         initialTimelineExpanded
       />
     );
@@ -256,6 +283,7 @@ describe('PatientAssessmentsPanel', () => {
         appointments={[]}
         appointmentsError="ERPNext timeout"
         locale="ar"
+        initialLedgerExpanded
         initialTimelineExpanded
       />
     );
@@ -277,6 +305,8 @@ describe('PatientAssessmentsPanel', () => {
         assessments={[]}
         dispatches={[]}
         locale="ar"
+        initialLedgerExpanded
+        initialDispatchesExpanded
       />
     );
 
@@ -329,6 +359,7 @@ describe('PatientAssessmentsPanel', () => {
         assessments={[activeAssessment, archivedAssessment]}
         dispatches={[]}
         locale="ar"
+        initialLedgerExpanded
         initialTimelineExpanded
       />
     );
@@ -342,6 +373,7 @@ describe('PatientAssessmentsPanel', () => {
         assessments={[activeAssessment, archivedAssessment]}
         dispatches={[]}
         locale="en"
+        initialLedgerExpanded
         initialTimelineExpanded
       />
     );
