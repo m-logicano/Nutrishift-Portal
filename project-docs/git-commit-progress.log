@@ -3494,3 +3494,255 @@ ec991ab feat(staff): add dedicated staff member profile route, capability helper
 5e73c86 fix(assessments): normalize synced height/BMI, keep MariaDB datetimes idempotent, and align Google Forms bridge
 a52603c feat(payments): add InstaPay direct payment link, QR code support, and remove hardcoded defaults
 [2026-12-25 04:38:51] [SUCCESS] Completed Execution successfully.
+
+============================================================
+NutriShift Portal - Automated Feature Commit Run
+Started At: 2026-12-25 18:55:38 | Mode: DRY-RUN
+Manifest: scratch/commits_manifest_batch11.json | Commits: 7
+============================================================
+[2026-12-25 18:55:39] [INFO] Verified manifest safety: 202 files queued, 2 excluded.
+[2026-12-25 18:55:39] [INFO] Excluded [M]: .mcp.json (Local MCP server configuration preserved uncommitted per repository convention)
+[2026-12-25 18:55:39] [INFO] Excluded [M]: .vscode/mcp.json (Local VS Code MCP server configuration preserved uncommitted per repository convention)
+[2026-12-25 18:55:39] [INFO] ------------------------------------------------------------
+[2026-12-25 18:55:39] [INFO] Step [01/07] Commit 01: feat(booking): add 'other' primary nutrition goal option and require goal on public booking (15 files)
+[2026-12-25 18:55:39] [INFO] [DRY-RUN] Verified 15 files; message has 20 lines.
+[2026-12-25 18:55:39] [INFO] ------------------------------------------------------------
+[2026-12-25 18:55:39] [INFO] Step [02/07] Commit 02: feat(storage): add Radiology self-service uploads, canonical portal categorization, and live camera capture (37 files)
+[2026-12-25 18:55:39] [INFO] [DRY-RUN] Verified 37 files; message has 42 lines.
+[2026-12-25 18:55:39] [INFO] ------------------------------------------------------------
+[2026-12-25 18:55:39] [INFO] Step [03/07] Commit 03: feat(assessments): enforce modality-aware dispatch prerequisites, hold AI analysis, and protect clinic vitals (44 files)
+[2026-12-25 18:55:39] [INFO] [DRY-RUN] Verified 44 files; message has 49 lines.
+[2026-12-25 18:55:39] [INFO] ------------------------------------------------------------
+[2026-12-25 18:55:39] [INFO] Step [04/07] Commit 04: feat(workflows): add workflow soft-delete CRUD, trigger modes, executions ledger, and node inspectors (27 files)
+[2026-12-25 18:55:39] [INFO] [DRY-RUN] Verified 27 files; message has 32 lines.
+[2026-12-25 18:55:39] [INFO] ------------------------------------------------------------
+[2026-12-25 18:55:39] [INFO] Step [05/07] Commit 05: feat(resources): implement centralized resource and asset registry, providers, and admin hub (42 files)
+[2026-12-25 18:55:39] [INFO] [DRY-RUN] Verified 42 files; message has 47 lines.
+[2026-12-25 18:55:39] [INFO] ------------------------------------------------------------
+[2026-12-25 18:55:39] [INFO] Step [06/07] Commit 06: feat(workflows): integrate ResourceNode, CreateWorkflowDialog, and dynamic resource binding into Studio (15 files)
+[2026-12-25 18:55:39] [INFO] [DRY-RUN] Verified 15 files; message has 20 lines.
+[2026-12-25 18:55:39] [INFO] ------------------------------------------------------------
+[2026-12-25 18:55:39] [INFO] Step [07/07] Commit 07: feat(communications): add patient communications workspace, multi-channel dispatch, and inbound direction (22 files)
+[2026-12-25 18:55:39] [INFO] [DRY-RUN] Verified 22 files; message has 27 lines.
+[2026-12-25 18:55:39] [INFO] ============================================================
+[2026-12-25 18:55:39] [INFO] Remaining git status entries:
+M .mcp.json
+ M .vscode/mcp.json
+ M package.json
+ M specs/020-public-booking-and-confirmation-toggle/contracts/public-booking.contract.ts
+ M src/actions/__tests__/care-assessment-modal-actions.test.ts
+ M src/actions/__tests__/storage.test.ts
+ M src/actions/admin.ts
+ M src/actions/care.ts
+ M src/actions/communications.ts
+ M src/actions/public-booking.ts
+ M src/actions/storage.ts
+ M src/app/admin/services/reports/__tests__/reports-views.test.ts
+ M src/app/admin/settings/assessments/forms/views/FormDefinitionDialog.tsx
+ M src/app/admin/workflows/page.tsx
+ M src/app/api/storage/upload/route.ts
+ M src/app/api/webhooks/communications/[provider]/route.ts
+ M src/app/api/workflows/[workflowId]/route.ts
+ M src/app/api/workflows/route.ts
+ M src/components/admin/AdminSidebar.tsx
+ M src/components/admin/BookingSuccessView.tsx
+ M src/components/admin/DocumentPreviewDialog.tsx
+ M src/components/admin/DocumentsVaultTable.tsx
+ M src/components/admin/QuickAppointmentDialog.tsx
+ M src/components/admin/QuickPatientCreateDialog.tsx
+ M src/components/admin/UploadDocumentForm.tsx
+ M src/components/admin/__tests__/UploadDocumentForm.test.tsx
+ M src/components/admin/assessments/AssessmentSyncStatusCard.tsx
+ M src/components/admin/patients/PatientDocumentUploadDialog.tsx
+ M src/components/admin/patients/PatientDocumentsGrid.tsx
+ M src/components/admin/patients/__tests__/PatientDocumentUploadDialog.test.tsx
+ M src/components/admin/patients/documents/FollowUpPhotosSection.tsx
+ M src/components/admin/patients/documents/QueuedUploadRow.tsx
+ M src/components/admin/patients/documents/document-upload.schema.ts
+ M src/components/admin/patients/documents/document-view-helpers.ts
+ M src/components/assessments/AppointmentAssessmentsModal.tsx
+ M src/components/assessments/AssessmentLinkActions.test.tsx
+ M src/components/assessments/AssessmentLinkActions.tsx
+ M src/components/forms/PrimaryGoalSelectorField.tsx
+ M src/components/forms/__tests__/PrimaryGoalSelectorField.test.tsx
+ M src/components/portal/PatientUploadDocumentModal.tsx
+ M src/components/portal/UnifiedPortalApp.tsx
+ M src/components/portal/__tests__/UnifiedPortalApp-files.test.tsx
+ M src/components/workflows/ActionInspectorPanel.tsx
+ M src/components/workflows/ConditionInspectorPanel.tsx
+ M src/components/workflows/JsonAstModal.tsx
+ M src/components/workflows/TriggerInspectorPanel.tsx
+ M src/components/workflows/nodes/TransformNode.tsx
+ M src/config/assessments.ts
+ M src/config/care.ts
+ M src/config/clinical-profile.ts
+ M src/config/forms/seed-catalog.ts
+ M src/config/patient-profile.ts
+ M src/config/permissions.ts
+ M src/config/storage.ts
+ M src/config/workflows.ts
+ M src/copy/assessments.ar.ts
+ M src/copy/assessments.en.ts
+ M src/copy/patient-goals.ts
+ M src/copy/patient-profile.ar.ts
+ M src/copy/patient-profile.en.ts
+ M src/copy/settings.ts
+ M src/copy/storage.ts
+ M src/copy/workflows.ar.ts
+ M src/copy/workflows.en.ts
+ M src/lib/assessments/__tests__/build-url.test.ts
+ M src/lib/assessments/build-url.ts
+ M src/lib/bootstrap/register-workflow-actions.ts
+ M src/lib/erpnext/services.ts
+ M src/lib/erpnext/types.ts
+ M src/lib/i18n/dictionaries.ts
+ M src/lib/patients/patient-profile-sections.service.ts
+ M src/lib/workflows/workflow-catalog.ts
+ M src/modules/admin/appointment-desk.ts
+ M src/modules/admin/document-vault.ts
+ M src/modules/appointments/application/book-appointment.action.ts
+ M src/modules/appointments/application/listeners/appointment-scheduled.listener.ts
+ M src/modules/appointments/domain/appointment-duration-snapshot.ts
+ M src/modules/appointments/domain/appointment.types.ts
+ M src/modules/appointments/domain/public-booking.validator.ts
+ M src/modules/appointments/types.ts
+ M src/modules/assessments/application/__tests__/ingest-and-sync.test.ts
+ M src/modules/assessments/application/appointment-assessments-query.service.ts
+ M src/modules/assessments/application/dispatch-ai-analysis-workflow.service.ts
+ M src/modules/assessments/application/dispatch-assessment-link.service.ts
+ M src/modules/assessments/application/ingest-assessment.action.ts
+ M src/modules/assessments/application/ports/assessment.ports.ts
+ M src/modules/assessments/application/resolve-conflict.action.ts
+ M src/modules/assessments/application/submit-internal-assessment.action.ts
+ M src/modules/assessments/domain/assessment.types.ts
+ M src/modules/assessments/infrastructure/repositories/assessment-dispatch.repo.ts
+ M src/modules/assessments/infrastructure/repositories/assessment-ledger.repo.ts
+ M src/modules/assessments/infrastructure/sync/erpnext-assessment-sync.projector.ts
+ M src/modules/care/domain/vitals.types.ts
+ M src/modules/care/infrastructure/erpnext-care.gateway.ts
+ M src/modules/care/infrastructure/erpnext-care.schema.ts
+ M src/modules/communications/application/communication.service.ts
+ M src/modules/communications/application/workflow-actions.ts
+ M src/modules/communications/domain/contracts/communication-service.ts
+ M src/modules/communications/infrastructure/communication-message.repo.ts
+ M src/modules/patients/infrastructure/erpnext-patient.gateway.ts
+ M src/modules/storage/application/__tests__/evaluate-asset-access.test.ts
+ M src/modules/storage/application/__tests__/parse-upload-form.test.ts
+ M src/modules/storage/application/__tests__/upload-document.service.test.ts
+ M src/modules/storage/application/evaluate-asset-access.ts
+ M src/modules/storage/application/upload-document.service.ts
+ M src/modules/storage/domain/__tests__/portal-file.mapper.test.ts
+ M src/modules/storage/domain/portal-file.mapper.ts
+ M src/modules/workflows/application/workflow-definition.service.ts
+ M src/modules/workflows/application/workflow-engine.service.ts
+ M src/modules/workflows/domain/ast-validator.ts
+ M src/modules/workflows/domain/contracts/workflow-ast.contract.ts
+ M src/modules/workflows/domain/types.ts
+ M src/modules/workflows/infrastructure/repos/workflow-definition.repo.ts
+ M src/modules/workflows/infrastructure/repos/workflow-instance.repo.ts
+ M src/modules/workflows/infrastructure/worker.ts
+ M src/server/db/migrations/055-add-workflow-instance-subject-columns.sql
+ M src/server/db/schema.ts
+ M src/server/db/seed-workflows.ts
+ M src/views/admin/patients/PatientProfileWorkspace.tsx
+ M src/views/portal/PortalBookingView.tsx
+ M src/views/workflows/WorkflowCanvasEditorView.tsx
+ M src/views/workflows/WorkflowExecutionDetailView.tsx
+ M src/views/workflows/WorkflowsLedgerView.tsx
+ M test/modules/appointments/action-duration-parity.test.ts
+ M test/modules/appointments/public-booking.test.ts
+ M test/modules/communications/chat-view.test.ts
+?? src/actions/patient-communications.ts
+?? src/actions/resources.ts
+?? src/app/admin/resources/
+?? src/app/admin/workflows/executions/page.tsx
+?? src/app/api/admin/patients/[id]/communications/
+?? src/app/api/admin/resources/
+?? src/app/api/workflows/__tests__/
+?? src/components/admin/patients/communications/
+?? src/components/admin/resources/
+?? src/components/portal/PortalClinicalFilesCard.tsx
+?? src/components/portal/PortalFollowUpPhotosSection.tsx
+?? src/components/storage/CameraPhotoCapture.tsx
+?? src/components/storage/LocalImagePreview.tsx
+?? src/components/storage/PhotoCaptureOrUploadField.tsx
+?? src/components/workflows/CreateWorkflowDialog.tsx
+?? src/components/workflows/DelayInspectorPanel.tsx
+?? src/components/workflows/DeleteWorkflowDialog.tsx
+?? src/components/workflows/ResourceInspectorPanel.tsx
+?? src/components/workflows/TransformInspectorPanel.tsx
+?? src/components/workflows/WaitForWebhookInspectorPanel.tsx
+?? src/components/workflows/nodes/ResourceNode.tsx
+?? src/config/resources.ts
+?? src/copy/resources.ar.ts
+?? src/copy/resources.en.ts
+?? src/copy/resources.ts
+?? src/lib/bootstrap/register-resource-providers.ts
+?? src/lib/communications/
+?? src/lib/storage/__tests__/
+?? src/lib/storage/camera-capture.ts
+?? src/lib/storage/display-filename.ts
+?? src/modules/assessments/application/__tests__/modality-vitals-sync.test.ts
+?? src/modules/assessments/application/__tests__/resume-held-after-vitals.service.test.ts
+?? src/modules/assessments/application/resolve-appointment-modality.ts
+?? src/modules/assessments/application/resume-held-after-vitals.service.ts
+?? src/modules/assessments/domain/__tests__/evaluate-prerequisites.test.ts
+?? src/modules/assessments/domain/evaluate-prerequisites.ts
+?? src/modules/communications/application/__tests__/patient-dispatch.service.test.ts
+?? src/modules/communications/application/patient-dispatch.service.ts
+?? src/modules/resources/
+?? src/modules/workflows/application/__tests__/resource-node-and-manual-trigger.test.ts
+?? src/modules/workflows/application/__tests__/workflow-definition.service.test.ts
+?? src/server/db/migrations/057-create-centralized-resource-registry.sql
+?? src/server/db/migrations/058-add-workflow-trigger-mode.sql
+?? src/server/db/migrations/059-add-communication-message-direction-and-metadata.sql
+?? src/server/db/migrations/060-add-workflow-deleted-at.sql
+?? src/server/db/migrations/061-assessment-prerequisites-and-ai-status.sql
+?? src/server/db/seed-resource-defaults.ts
+?? src/views/admin/resources/
+?? src/views/workflows/WorkflowExecutionsLedgerView.tsx
+[2026-12-25 18:55:39] [SUCCESS] Completed Dry Run successfully.
+
+============================================================
+NutriShift Portal - Automated Feature Commit Run
+Started At: 2026-12-25 18:55:47 | Mode: EXECUTE
+Manifest: scratch/commits_manifest_batch11.json | Commits: 7
+============================================================
+[2026-12-25 18:55:47] [INFO] Verified manifest safety: 202 files queued, 2 excluded.
+[2026-12-25 18:55:47] [INFO] Excluded [M]: .mcp.json (Local MCP server configuration preserved uncommitted per repository convention)
+[2026-12-25 18:55:47] [INFO] Excluded [M]: .vscode/mcp.json (Local VS Code MCP server configuration preserved uncommitted per repository convention)
+[2026-12-25 18:55:47] [INFO] ------------------------------------------------------------
+[2026-12-25 18:55:47] [INFO] Step [01/07] Commit 01: feat(booking): add 'other' primary nutrition goal option and require goal on public booking (15 files)
+[2026-12-25 18:55:49] [SUCCESS] Committed 6adbcf4: feat(booking): add 'other' primary nutrition goal option and require goal on public booking
+[2026-12-25 18:55:49] [INFO] ------------------------------------------------------------
+[2026-12-25 18:55:49] [INFO] Step [02/07] Commit 02: feat(storage): add Radiology self-service uploads, canonical portal categorization, and live camera capture (37 files)
+[2026-12-25 18:55:51] [SUCCESS] Committed 634d50c: feat(storage): add Radiology self-service uploads, canonical portal categorization, and live camera capture
+[2026-12-25 18:55:51] [INFO] ------------------------------------------------------------
+[2026-12-25 18:55:51] [INFO] Step [03/07] Commit 03: feat(assessments): enforce modality-aware dispatch prerequisites, hold AI analysis, and protect clinic vitals (44 files)
+[2026-12-25 18:55:53] [SUCCESS] Committed e103726: feat(assessments): enforce modality-aware dispatch prerequisites, hold AI analysis, and protect clinic vitals
+[2026-12-25 18:55:53] [INFO] ------------------------------------------------------------
+[2026-12-25 18:55:53] [INFO] Step [04/07] Commit 04: feat(workflows): add workflow soft-delete CRUD, trigger modes, executions ledger, and node inspectors (27 files)
+[2026-12-25 18:55:54] [SUCCESS] Committed fc6b24e: feat(workflows): add workflow soft-delete CRUD, trigger modes, executions ledger, and node inspectors
+[2026-12-25 18:55:54] [INFO] ------------------------------------------------------------
+[2026-12-25 18:55:54] [INFO] Step [05/07] Commit 05: feat(resources): implement centralized resource and asset registry, providers, and admin hub (42 files)
+[2026-12-25 18:55:56] [SUCCESS] Committed 7827182: feat(resources): implement centralized resource and asset registry, providers, and admin hub
+[2026-12-25 18:55:56] [INFO] ------------------------------------------------------------
+[2026-12-25 18:55:56] [INFO] Step [06/07] Commit 06: feat(workflows): integrate ResourceNode, CreateWorkflowDialog, and dynamic resource binding into Studio (15 files)
+[2026-12-25 18:55:57] [SUCCESS] Committed 0806adc: feat(workflows): integrate ResourceNode, CreateWorkflowDialog, and dynamic resource binding into Studio
+[2026-12-25 18:55:57] [INFO] ------------------------------------------------------------
+[2026-12-25 18:55:57] [INFO] Step [07/07] Commit 07: feat(communications): add patient communications workspace, multi-channel dispatch, and inbound direction (22 files)
+[2026-12-25 18:55:58] [SUCCESS] Committed c84a234: feat(communications): add patient communications workspace, multi-channel dispatch, and inbound direction
+[2026-12-25 18:55:59] [INFO] ============================================================
+[2026-12-25 18:55:59] [INFO] Remaining git status entries:
+M .mcp.json
+ M .vscode/mcp.json
+ M project-docs/git-commit-progress.log
+[2026-12-25 18:55:59] [INFO] Committed history:
+c84a234 feat(communications): add patient communications workspace, multi-channel dispatch, and inbound direction
+0806adc feat(workflows): integrate ResourceNode, CreateWorkflowDialog, and dynamic resource binding into Studio
+7827182 feat(resources): implement centralized resource and asset registry, providers, and admin hub
+fc6b24e feat(workflows): add workflow soft-delete CRUD, trigger modes, executions ledger, and node inspectors
+e103726 feat(assessments): enforce modality-aware dispatch prerequisites, hold AI analysis, and protect clinic vitals
+634d50c feat(storage): add Radiology self-service uploads, canonical portal categorization, and live camera capture
+6adbcf4 feat(booking): add 'other' primary nutrition goal option and require goal on public booking
+[2026-12-25 18:55:59] [SUCCESS] Completed Execution successfully.
