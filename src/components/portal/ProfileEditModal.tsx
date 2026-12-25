@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { AlertCircle, Briefcase, Home, Loader2, Lock, Sparkles, User } from 'lucide-react';
+import { AlertCircle, Home, Loader2, Lock, Sparkles, User } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -15,6 +15,7 @@ import { DateInput } from '@/components/ui/date-input';
 import {
   GenderSelectorField,
   LocationCascadeFields,
+  OccupationComboboxField,
   PhoneNumberField,
   type LocationCascadeValue,
 } from '@/components/forms';
@@ -395,25 +396,23 @@ export function ProfileEditModal({
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label htmlFor="profile-edit-occupation" className="block text-[13px] font-bold text-[#1C3B2B]">
-                  {modalCopy.occupationLabel}
-                </label>
-                <div className="relative flex items-center group">
-                  <Briefcase
-                    className="pointer-events-none absolute start-3.5 w-4 h-4 text-[#56685E]/70"
-                    aria-hidden="true"
-                  />
-                  <input
+              <Controller
+                name="occupation"
+                control={control}
+                render={({ field }) => (
+                  <OccupationComboboxField
                     id="profile-edit-occupation"
-                    type="text"
-                    disabled={isSubmitting}
+                    label={modalCopy.occupationLabel}
                     placeholder={modalCopy.occupationPlaceholder}
-                    {...register('occupation')}
-                    className="w-full h-11 rounded-xl border border-slate-200/90 bg-[#F9F8F6] focus:bg-white focus:border-[#1C3B2B] focus:ring-4 focus:ring-[#1C3B2B]/10 ps-10 pe-3.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                    value={field.value || ''}
+                    onChange={field.onChange}
+                    disabled={isSubmitting}
+                    locale={activeLang}
+                    error={errors.occupation?.message}
+                    allowCreate
                   />
-                </div>
-              </div>
+                )}
+              />
             </div>
           )}
 

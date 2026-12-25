@@ -54,6 +54,27 @@ export interface FormFieldCopy {
     };
     plansCount: (count: number) => string;
   };
+  occupation: {
+    label: string;
+    placeholder: string;
+    searchPlaceholder: string;
+    emptyMessage: string;
+    clearLabel: string;
+    createPrefix: string;
+    creatingLabel: string;
+    loadingLabel: string;
+    loadError: string;
+    retryLabel: string;
+    createError: string;
+    legacyBadge: string;
+    validation: {
+      tooShort: string;
+      tooLong: string;
+      invalidFormat: string;
+      limitReached: string;
+      unauthorized: string;
+    };
+  };
 }
 
 export const FORM_FIELDS_COPY: Record<'ar' | 'en', FormFieldCopy> = {
@@ -113,6 +134,27 @@ export const FORM_FIELDS_COPY: Record<'ar' | 'en', FormFieldCopy> = {
       },
       plansCount: (count: number) => `${count} خطة`,
     },
+    occupation: {
+      label: 'المهنة / الوظيفة',
+      placeholder: 'اختر أو ابحث عن المهنة...',
+      searchPlaceholder: 'ابحث بالعربية أو الإنجليزية...',
+      emptyMessage: 'لا توجد مهنة مطابقة لـ',
+      clearLabel: 'مسح الاختيار',
+      createPrefix: 'إضافة مهنة جديدة:',
+      creatingLabel: 'جارٍ الإضافة...',
+      loadingLabel: 'جارٍ تحميل المهن...',
+      loadError: 'تعذّر تحميل قائمة المهن من قاعدة البيانات.',
+      retryLabel: 'إعادة المحاولة',
+      createError: 'تعذّر إضافة المهنة الجديدة. يرجى المحاولة مرة أخرى.',
+      legacyBadge: 'مسجلة سابقاً',
+      validation: {
+        tooShort: 'اسم المهنة يجب أن يتكون من حرفين على الأقل.',
+        tooLong: 'اسم المهنة يجب ألا يتجاوز 120 حرفاً.',
+        invalidFormat: 'يرجى إدخال اسم مهنة صالح بدون روابط أو رموز فقط.',
+        limitReached: 'تم الوصول للحد الأقصى للمهن المخصصة لهذه العيادة.',
+        unauthorized: 'يرجى تسجيل الدخول لإضافة مهنة جديدة.',
+      },
+    },
   },
   en: {
     phone: {
@@ -169,6 +211,27 @@ export const FORM_FIELDS_COPY: Record<'ar' | 'en', FormFieldCopy> = {
         Government: 'Government',
       },
       plansCount: (count: number) => `${count} plans`,
+    },
+    occupation: {
+      label: 'Occupation',
+      placeholder: 'Select or search occupation...',
+      searchPlaceholder: 'Search in Arabic or English...',
+      emptyMessage: 'No matching occupation for',
+      clearLabel: 'Clear selection',
+      createPrefix: 'Add new occupation:',
+      creatingLabel: 'Adding...',
+      loadingLabel: 'Loading occupations...',
+      loadError: 'Failed to load occupations from database.',
+      retryLabel: 'Retry',
+      createError: 'Could not add the new occupation. Please try again.',
+      legacyBadge: 'Existing',
+      validation: {
+        tooShort: 'Occupation must be at least 2 characters.',
+        tooLong: 'Occupation must not exceed 120 characters.',
+        invalidFormat: 'Please enter a valid occupation name without links or symbols only.',
+        limitReached: 'Maximum custom occupations limit reached for this clinic.',
+        unauthorized: 'Please sign in to add a new occupation.',
+      },
     },
   },
 };

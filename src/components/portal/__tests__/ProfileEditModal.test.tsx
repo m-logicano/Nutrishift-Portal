@@ -49,6 +49,10 @@ vi.mock('@/actions/portal-profile', () => ({
   updatePortalProfileAction: vi.fn(),
 }));
 
+vi.mock('@/modules/occupations/application/occupation.actions', () => ({
+  createOccupationAction: vi.fn(),
+}));
+
 describe('ProfileEditModal Component', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -122,5 +126,7 @@ describe('ProfileEditModal Component', () => {
     expect(html).toContain('profile-edit-blood');
     expect(html).toContain('profile-edit-marital');
     expect(html).toContain('profile-edit-occupation');
+    expect(html).toContain('role="combobox"');
+    expect(html).toContain('مهندسة');
   });
 });

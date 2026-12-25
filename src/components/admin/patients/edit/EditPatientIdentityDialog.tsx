@@ -15,7 +15,11 @@ import { PORTAL_MARITAL_STATUSES } from '@/config/portal-profile';
 import { getPatientProfileCopy } from '@/copy/patient-profile';
 import type { PatientDoc } from '@/lib/erpnext/types';
 import { getCountries, getCountryEnglishName } from '@/lib/locations/location-helpers';
-import { GenderSelectorField, PhoneNumberField } from '@/components/forms';
+import {
+  GenderSelectorField,
+  OccupationComboboxField,
+  PhoneNumberField,
+} from '@/components/forms';
 import { JobCompanyCombobox } from '@/components/admin/JobCompanyCombobox';
 import { DateInput } from '@/components/ui/date-input';
 import {
@@ -345,19 +349,22 @@ export function EditPatientIdentityDialog({
           </select>
         </div>
 
-        <div className="space-y-1.5">
-          <label
-            htmlFor="edit-patient-occupation"
-            className="block text-[13px] font-bold text-[#1C3B2B]"
-          >
-            {personalCopy.occupationLabel}
-          </label>
-          <input
-            id="edit-patient-occupation"
-            type="text"
-            placeholder={dialogCopy.occupationPlaceholder}
-            {...form.register('occupation')}
-            className={INPUT_CLASS}
+        <div>
+          <Controller
+            control={form.control}
+            name="occupation"
+            render={({ field }) => (
+              <OccupationComboboxField
+                id="edit-patient-occupation"
+                label={personalCopy.occupationLabel}
+                placeholder={dialogCopy.occupationPlaceholder}
+                value={field.value || ''}
+                onChange={(val) => field.onChange(val || null)}
+                locale={locale === 'en' ? 'en' : 'ar'}
+                error={form.formState.errors.occupation?.message}
+                allowCreate
+              />
+            )}
           />
         </div>
 

@@ -13,6 +13,7 @@ vi.mock('@/actions/admin', () => ({
 import {
   SearchableCombobox,
   filterComboboxOptions,
+  hasExactComboboxMatch,
   normalizeComboboxSearch,
 } from '@/components/ui/searchable-combobox';
 import {
@@ -138,5 +139,33 @@ describe('SearchableCombobox & Insurance Options', () => {
     expect(snapshot.insuranceCompany).toBe('أكسا للتأمين (AXA)');
     expect(snapshot.insurancePlan).toBe('Class A (Gold - ذهبية)');
     expect(snapshot.insurancePolicyNo).toBe('AXA-99201');
+  });
+
+  it('checks exact normalized matches across value, label, and bilingual keywords and renders displayValueFallback', () => {
+    const options = [
+      {
+        value: 'مهندس برمجيات',
+        label: 'مهندس برمجيات',
+        keywords: ['مهندس برمجيات', 'Software Engineer'],
+      },
+    ];
+
+    expect(normalizeComboboxSearch('أخصـائي تغذية')).toBe('اخصائي تغذيه');
+    expect(hasExactComboboxMatch(options, 'software engineer')).toBe(true);
+    expect(hasExactComboboxMatch(options, 'مهندس برمجيّات')).toBe(true);
+    expect(hasExactComboboxMatch(options, 'مهندس ذكاء اصطناعي')).toBe(false);
+
+    const html = renderToStaticMarkup(
+      <SearchableCombobox
+        options={[]}
+        value="طبيب باطنة"
+        displayValueFallback="طبيب باطنة"
+        onValueChange={() => undefined}
+        onCreateOption={() => undefined}
+      />
+    );
+
+    expect(html).toContain('role="combobox"');
+    expect(html).toContain('طبيب باطنة');
   });
 });

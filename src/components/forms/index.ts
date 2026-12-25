@@ -14,3 +14,7 @@ export {
   PrimaryGoalSelectorField,
   type PrimaryGoalSelectorFieldProps,
 } from './PrimaryGoalSelectorField';
+export {
+  OccupationComboboxField,
+  type OccupationComboboxFieldProps,
+} from './OccupationComboboxField';
