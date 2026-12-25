@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState, useTransition } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   AlertTriangle,
@@ -17,12 +18,12 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { ROLE_LABELS } from '@/copy/settings';
 import { getStaffManagementCopy, type StaffCopyLocale } from '@/copy/staff-management';
 import { startImpersonationAction } from '@/actions/impersonation';
 import { toggleStaffActiveAction } from '@/modules/auth/application/staff-roles.action';
-import { isStaffRoleId, SUPER_ADMIN_ROLE_ID, type PermissionKey } from '@/config/permissions';
-import { UNASSIGNED_STAFF_ROLE_ID } from '@/config/staff-management';
+import { isStaffRoleId, type PermissionKey } from '@/config/permissions';
+import { STAFF_MANAGEMENT_ROUTES } from '@/config/staff-management';
+import { resolveStaffMemberCapabilities } from '@/modules/auth/domain/staff-access-ui';
 import type { RolePoliciesRegistry } from '@/modules/auth/domain/permissions.types';
 import type { PractitionerSummary, StaffUserItem } from '@/modules/auth/domain/staff-directory.types';
 import { CreateStaffUserDialog } from './CreateStaffUserDialog';
@@ -55,7 +56,6 @@ export function StaffRoleManager({
   locale = 'ar',
   loadError,
 }: StaffRoleManagerProps): React.ReactElement {
-  const actorIsSuperAdmin = actorRoleId === SUPER_ADMIN_ROLE_ID && !isImpersonating;
   const router = useRouter();
   const copy = getStaffManagementCopy(locale);
 
@@ -77,8 +77,6 @@ export function StaffRoleManager({
   const [isProvisionPortalOpen, setIsProvisionPortalOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<StaffUserItem | null>(null);
   const [resettingMember, setResettingMember] = useState<StaffUserItem | null>(null);
-
-  const normalizedSelf = (currentUserEmail || '').trim().toLowerCase();
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -268,28 +266,36 @@ export function StaffRoleManager({
                 </tr>
               ) : (
                 filtered.map((member) => {
-                  const isUnassigned = member.roleId === UNASSIGNED_STAFF_ROLE_ID;
-                  const roleTitle = isUnassigned
-                    ? copy.roster.unassignedBadge
-                    : rolePolicies[member.roleId]?.title ||
-                      ROLE_LABELS[member.roleId]?.title ||
-                      member.roleId;
-                  const isAdmin = member.roleId === SUPER_ADMIN_ROLE_ID;
-                  const isSelf = normalizedSelf !== '' && member.email.toLowerCase() === normalizedSelf;
-                  const isLocked = Boolean(member.isProtected);
-                  const canImpersonateTarget =
-                    actorIsSuperAdmin &&
-                    isStaffRoleId(member.roleId) &&
-                    !isAdmin &&
-                    member.active &&
-                    !isSelf;
-                  const canModifyTarget = !isLocked && (actorIsSuperAdmin || !isAdmin);
+                  const {
+                    isUnassigned,
+                    roleTitle,
+                    isAdmin,
+                    isSelf,
+                    isLocked,
+                    canImpersonateTarget,
+                    canModifyTarget,
+                  } = resolveStaffMemberCapabilities({
+                    member,
+                    rolePolicies,
+                    unassignedLabel: copy.roster.unassignedBadge,
+                    currentUserEmail,
+                    actorRoleId,
+                    isImpersonating,
+                  });
+                  const profileHref = STAFF_MANAGEMENT_ROUTES.profile(member.userId);
+                  const profileTitle = copy.roster.viewProfileTitle(member.fullName);
 
                   return (
                     <tr key={member.userId} className="hover:bg-slate-50/50 transition">
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-2">
-                          <span className="font-bold text-slate-900">{member.fullName}</span>
+                          <Link
+                            href={profileHref}
+                            title={profileTitle}
+                            className="font-bold text-slate-900 hover:text-emerald-700 hover:underline transition-colors cursor-pointer"
+                          >
+                            {member.fullName}
+                          </Link>
                           {isLocked && (
                             <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-800">
                               <Lock className="w-2.5 h-2.5" />

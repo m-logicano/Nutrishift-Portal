@@ -88,6 +88,8 @@ describe('StaffRoleManager & PatientProfileHeaderActions UI', () => {
     expect(html).toContain('إضافة عضو طاقم');
     expect(html).toContain('إنشاء حساب بوابة لمريض / عميل');
     expect(html).toContain('د. سارة محمود');
+    expect(html).toContain('href="/admin/settings/staff/dr.sara%40nutri-shift.com"');
+    expect(html).toContain('href="/admin/settings/staff/administrator"');
     expect(html).toContain('Dr. Sara Mahmoud');
     expect(html).toContain('حساب نظام محمي');
     expect(html).toContain('معاينة كـ');

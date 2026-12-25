@@ -20,6 +20,7 @@ vi.mock('../../infrastructure/role-policy.repo', () => ({
 }));
 
 import {
+  getStaffMemberById,
   listLiveStaffMembers,
   listUnlinkedPractitioners,
 } from '../staff-directory.service';
@@ -181,5 +182,86 @@ describe('staff-directory.service', () => {
 
     const nutriRow = staff.find((s) => s.userId === 'nutri@nutri-shift.com');
     expect(nutriRow?.roleId).toBe('dietitian');
+  });
+
+  it('getStaffMemberById hydrates member, linked practitioner, mobileNo, and override audit metadata', async () => {
+    mocks.getUserWithRoles.mockResolvedValueOnce({
+      name: 'dr.sara@nutri-shift.com',
+      email: 'dr.sara@nutri-shift.com',
+      fullName: 'د. سارة محمود',
+      mobileNo: '+201001234567',
+      enabled: true,
+      userType: 'System User',
+      roles: ['Physician', 'Employee'],
+    });
+    mocks.listHealthcarePractitioners.mockResolvedValueOnce([
+      {
+        name: 'Dr. Sara Mahmoud',
+        practitionerName: 'Dr. Sara Mahmoud',
+        userId: 'dr.sara@nutri-shift.com',
+        status: 'Active',
+        department: 'Clinical Nutrition',
+      },
+    ]);
+    mocks.getStaffOverrides.mockResolvedValueOnce({
+      'dr.sara@nutri-shift.com': {
+        userId: 'dr.sara@nutri-shift.com',
+        roleId: 'dietitian',
+        customGranted: ['financial:reports:export'],
+        customRevoked: ['clinical:queue:manage'],
+        updatedAt: '2026-12-20 14:30:00',
+        updatedBy: 'admin@nutri-shift.com',
+      },
+    });
+
+    const profile = await getStaffMemberById('dr.sara@nutri-shift.com');
+
+    expect(profile).not.toBeNull();
+    expect(profile?.member.fullName).toBe('د. سارة محمود');
+    expect(profile?.member.mobileNo).toBe('+201001234567');
+    expect(profile?.member.roleId).toBe('dietitian');
+    expect(profile?.practitioner?.department).toBe('Clinical Nutrition');
+    expect(profile?.overrideUpdatedAt).toBe('2026-12-20 14:30:00');
+    expect(profile?.overrideUpdatedBy).toBe('admin@nutri-shift.com');
+  });
+
+  it('getStaffMemberById returns null for missing, Guest, Website User, or Customer-only accounts', async () => {
+    mocks.getUserWithRoles.mockResolvedValueOnce(null);
+    expect(await getStaffMemberById('missing@nutri-shift.com')).toBeNull();
+
+    mocks.getUserWithRoles.mockResolvedValueOnce({
+      name: 'Guest',
+      email: 'guest@example.com',
+      fullName: 'Guest',
+      enabled: true,
+      userType: 'System User',
+      roles: ['Guest'],
+    });
+    expect(await getStaffMemberById('Guest')).toBeNull();
+
+    mocks.getUserWithRoles.mockResolvedValueOnce({
+      name: 'patient@gmail.com',
+      email: 'patient@gmail.com',
+      fullName: 'Patient',
+      enabled: true,
+      userType: 'Website User',
+      roles: ['Customer'],
+    });
+    expect(await getStaffMemberById('patient@gmail.com')).toBeNull();
+
+    mocks.getUserWithRoles.mockResolvedValueOnce({
+      name: 'customer-sys@gmail.com',
+      email: 'customer-sys@gmail.com',
+      fullName: 'Misclassified Customer',
+      enabled: true,
+      userType: 'System User',
+      roles: ['Customer', 'All'],
+    });
+    expect(await getStaffMemberById('customer-sys@gmail.com')).toBeNull();
+  });
+
+  it('getStaffMemberById fails loud when ERPNext is unreachable', async () => {
+    mocks.getUserWithRoles.mockRejectedValueOnce(new Error('ERPNext 503'));
+    await expect(getStaffMemberById('dr.sara@nutri-shift.com')).rejects.toThrow('ERPNext 503');
   });
 });

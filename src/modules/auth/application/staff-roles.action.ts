@@ -14,6 +14,7 @@ import {
   inferPortalRoleFromFrappeRoles,
   isCustomerOnlyFrappeUser,
   STAFF_DIRECTORY_CONFIG,
+  STAFF_MANAGEMENT_ROUTES,
 } from '@/config/staff-management';
 import { requirePermission } from './permission-engine';
 import { assertNotImpersonating } from './impersonation.service';
@@ -50,8 +51,11 @@ import {
   type ToggleStaffActiveInput,
 } from '../domain/staff-user-schemas';
 
-const ADMIN_STAFF_SETTINGS_PATH = '/admin/settings/staff';
-const ADMIN_STAFF_ROSTER_PATH = '/admin/staff/roster';
+function revalidateStaffViews(): void {
+  revalidatePath(STAFF_MANAGEMENT_ROUTES.list);
+  revalidatePath(STAFF_MANAGEMENT_ROUTES.profilePattern, 'page');
+  revalidatePath(STAFF_MANAGEMENT_ROUTES.roster);
+}
 
 function isProtectedStaffIdentifier(identifier: string): boolean {
   const cleanLower = identifier.trim().toLowerCase();
@@ -150,10 +154,7 @@ async function resolveActorEmail(): Promise<string> {
   return email;
 }
 
-function revalidateStaffViews(): void {
-  revalidatePath(ADMIN_STAFF_SETTINGS_PATH);
-  revalidatePath(ADMIN_STAFF_ROSTER_PATH);
-}
+
 
 async function provisionPractitionerForStaff(
   practitionerMode: 'none' | 'link_existing' | 'create_new',

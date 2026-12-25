@@ -5,6 +5,7 @@ export interface StaffUserItem {
   email: string;
   frappeUserName?: string;
   fullName: string;
+  mobileNo?: string | null;
   roleId: string;
   active: boolean;
   practitionerId?: string | null;
@@ -20,6 +21,13 @@ export interface PractitionerSummary {
   userId?: string | null;
   status?: string | null;
   department?: string | null;
+}
+
+export interface StaffMemberProfile {
+  readonly member: StaffUserItem;
+  readonly practitioner: PractitionerSummary | null;
+  readonly overrideUpdatedAt: string | null;
+  readonly overrideUpdatedBy: string | null;
 }
 
 export interface SecurityAuditItem {

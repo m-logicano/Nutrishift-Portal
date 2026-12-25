@@ -45,6 +45,7 @@ export interface ERPNextUserWithRoles {
   readonly name: string;
   readonly email: string;
   readonly fullName: string;
+  readonly mobileNo?: string | null;
   readonly enabled: boolean;
   readonly userType: string;
   readonly roles: string[];
@@ -59,6 +60,7 @@ function normalizeUserDoc(raw: z.infer<typeof RawFrappeUserDocSchema>): ERPNextU
     name: cleanName,
     email: resolvedEmail,
     fullName: resolvedFullName,
+    mobileNo: raw.mobile_no?.trim() || null,
     enabled: raw.enabled !== 0 && raw.enabled !== false,
     userType: (raw.user_type || STAFF_DIRECTORY_CONFIG.websiteUserType).trim(),
     roles: (raw.roles ?? []).map((r) => r.role.trim()).filter(Boolean),

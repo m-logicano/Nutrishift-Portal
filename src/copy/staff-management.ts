@@ -37,6 +37,36 @@ export interface StaffManagementCopy {
     readonly enableAccountBtn: string;
     readonly emptySearch: string;
     readonly loadErrorTitle: string;
+    readonly viewProfileTitle: (name: string) => string;
+  };
+  readonly profile: {
+    readonly backToDirectory: string;
+    readonly pageTitle: string;
+    readonly loadErrorTitle: string;
+    readonly accountSectionTitle: string;
+    readonly emailLabel: string;
+    readonly mobileLabel: string;
+    readonly notProvided: string;
+    readonly frappeUserLabel: string;
+    readonly statusLabel: string;
+    readonly clinicalSectionTitle: string;
+    readonly practitionerIdLabel: string;
+    readonly practitionerNameLabel: string;
+    readonly departmentLabel: string;
+    readonly practitionerStatusLabel: string;
+    readonly noPractitionerDescription: string;
+    readonly frappeRolesSectionTitle: string;
+    readonly noFrappeRoles: string;
+    readonly permissionsSectionTitle: string;
+    readonly permissionsSubtitle: (count: number) => string;
+    readonly roleLabel: string;
+    readonly lastUpdatedLabel: (updatedAt: string, updatedBy?: string) => string;
+    readonly grantedTag: string;
+    readonly revokedTag: string;
+    readonly inheritedTag: string;
+    readonly noPermissionsAssigned: string;
+    readonly protectedNotice: string;
+    readonly statusUpdateErrorFallback: string;
   };
   readonly createStaffDialog: {
     readonly title: string;
@@ -209,6 +239,37 @@ const AR_COPY: StaffManagementCopy = {
     enableAccountBtn: 'تفعيل الحساب',
     emptySearch: 'لا توجد حسابات مطابقة لنتائج البحث الحالية',
     loadErrorTitle: 'تعذر تحميل دليل المستخدمين من ERPNext',
+    viewProfileTitle: (name) => `عرض ملف الموظف: ${name}`,
+  },
+  profile: {
+    backToDirectory: 'العودة إلى قائمة الطاقم',
+    pageTitle: 'ملف عضو الطاقم',
+    loadErrorTitle: 'تعذر تحميل ملف عضو الطاقم من ERPNext',
+    accountSectionTitle: 'بيانات الحساب والتواصل',
+    emailLabel: 'البريد الإلكتروني (معرّف الدخول)',
+    mobileLabel: 'رقم الجوال',
+    notProvided: 'غير مسجل',
+    frappeUserLabel: 'معرّف المستخدم في ERPNext',
+    statusLabel: 'حالة الحساب',
+    clinicalSectionTitle: 'الربط الإكلينيكي (Healthcare Practitioner)',
+    practitionerIdLabel: 'معرّف الممارس',
+    practitionerNameLabel: 'اسم الممارس',
+    departmentLabel: 'القسم الطبي',
+    practitionerStatusLabel: 'حالة الممارس',
+    noPractitionerDescription: 'هذا الحساب غير مرتبط حالياً بملف ممارس صحي في ERPNext.',
+    frappeRolesSectionTitle: 'أدوار ERPNext (Frappe Roles)',
+    noFrappeRoles: 'لا توجد أدوار مسجلة في ERPNext',
+    permissionsSectionTitle: 'الصلاحيات الفعلية والاستثناءات',
+    permissionsSubtitle: (count) => `${count} صلاحية فعالة بالبوابة`,
+    roleLabel: 'الدور الوظيفي المعتمد',
+    lastUpdatedLabel: (updatedAt, updatedBy) =>
+      updatedBy ? `آخر تعديل للصلاحيات: ${updatedAt} بواسطة ${updatedBy}` : `آخر تعديل للصلاحيات: ${updatedAt}`,
+    grantedTag: 'منح استثنائي (+)',
+    revokedTag: 'مسحوب (-)',
+    inheritedTag: 'من الدور',
+    noPermissionsAssigned: 'لا توجد صلاحيات مفعّلة لهذا الحساب حالياً.',
+    protectedNotice: 'حساب نظام محمي — تعديل الدور أو كلمة المرور أو التعطيل غير متاح من البوابة.',
+    statusUpdateErrorFallback: 'فشل في تحديث حالة الحساب',
   },
   createStaffDialog: {
     title: 'إضافة عضو طاقم / مستخدم جديد',
@@ -383,6 +444,37 @@ const EN_COPY: StaffManagementCopy = {
     enableAccountBtn: 'Enable',
     emptySearch: 'No staff accounts match your current filters',
     loadErrorTitle: 'Failed to load staff directory from ERPNext',
+    viewProfileTitle: (name) => `View staff profile: ${name}`,
+  },
+  profile: {
+    backToDirectory: 'Back to Staff Directory',
+    pageTitle: 'Staff Member Profile',
+    loadErrorTitle: 'Failed to load staff profile from ERPNext',
+    accountSectionTitle: 'Account & Contact Details',
+    emailLabel: 'Email Address (Login ID)',
+    mobileLabel: 'Mobile Number',
+    notProvided: 'Not provided',
+    frappeUserLabel: 'ERPNext User ID',
+    statusLabel: 'Account Status',
+    clinicalSectionTitle: 'Clinical Linkage (Healthcare Practitioner)',
+    practitionerIdLabel: 'Practitioner ID',
+    practitionerNameLabel: 'Practitioner Name',
+    departmentLabel: 'Medical Department',
+    practitionerStatusLabel: 'Practitioner Status',
+    noPractitionerDescription: 'This account is not currently linked to an ERPNext Healthcare Practitioner.',
+    frappeRolesSectionTitle: 'ERPNext Desk Roles (Frappe)',
+    noFrappeRoles: 'No Frappe roles assigned',
+    permissionsSectionTitle: 'Effective Permissions & Overrides',
+    permissionsSubtitle: (count) => `${count} active portal permissions`,
+    roleLabel: 'Assigned Role',
+    lastUpdatedLabel: (updatedAt, updatedBy) =>
+      updatedBy ? `Last access update: ${updatedAt} by ${updatedBy}` : `Last access update: ${updatedAt}`,
+    grantedTag: 'Granted (+)',
+    revokedTag: 'Revoked (-)',
+    inheritedTag: 'Role Default',
+    noPermissionsAssigned: 'No active permissions are currently assigned to this account.',
+    protectedNotice: 'Protected system account — role edits, password resets, and deactivation are disabled.',
+    statusUpdateErrorFallback: 'Failed to update account status',
   },
   createStaffDialog: {
     title: 'Add New Staff User',

@@ -73,6 +73,13 @@ export const UNASSIGNED_STAFF_ROLE_ID = 'unassigned' as const;
 
 export const CUSTOMER_ONLY_FRAPPE_ROLES = ['customer', 'all', 'website user'] as const;
 
+export const STAFF_MANAGEMENT_ROUTES = {
+  list: '/admin/settings/staff',
+  roster: '/admin/staff/roster',
+  profilePattern: '/admin/settings/staff/[userId]',
+  profile: (userId: string) => `/admin/settings/staff/${encodeURIComponent(userId.trim())}`,
+} as const;
+
 export const STAFF_DIRECTORY_CONFIG = {
   systemUserType: 'System User' as const,
   websiteUserType: 'Website User' as const,

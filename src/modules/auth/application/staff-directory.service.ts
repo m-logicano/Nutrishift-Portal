@@ -6,7 +6,11 @@ import {
   UNASSIGNED_STAFF_ROLE_ID,
 } from '@/config/staff-management';
 import { resolvePractitionerFromStaff } from '@/modules/roster/domain/practitioner-staff-mapper';
-import type { PractitionerSummary, StaffUserItem } from '../domain/staff-directory.types';
+import type {
+  PractitionerSummary,
+  StaffMemberProfile,
+  StaffUserItem,
+} from '../domain/staff-directory.types';
 import {
   erpnextUserAdminGateway,
   type ERPNextUserWithRoles,
@@ -46,7 +50,18 @@ function findUserOverride(
   return overrides[keyLower] ?? overrides[user.name] ?? overrides[nameLower];
 }
 
+function isExcludedUser(user: ERPNextUserWithRoles): boolean {
+  const excludedLower = STAFF_DIRECTORY_CONFIG.excludedUserIds.map((id) => id.trim().toLowerCase());
+  return (
+    excludedLower.includes(user.name.trim().toLowerCase()) ||
+    excludedLower.includes(user.email.trim().toLowerCase())
+  );
+}
+
 function isEligibleStaffMember(user: ERPNextUserWithRoles): boolean {
+  if (isExcludedUser(user)) {
+    return false;
+  }
   if (user.userType === STAFF_DIRECTORY_CONFIG.websiteUserType) {
     return false;
   }
@@ -78,6 +93,7 @@ function mapUserToStaffItem(
     email: keyLower,
     frappeUserName: user.name,
     fullName: user.fullName || user.email,
+    mobileNo: user.mobileNo ?? null,
     roleId: userOverride?.roleId || inferredRole,
     active: user.enabled,
     practitionerId,
@@ -133,6 +149,48 @@ export async function listLiveStaffMembers(
   }
 
   return Array.from(staffMap.values());
+}
+
+/**
+ * Pure query service fetching a single eligible clinic staff member's profile
+ * from ERPNext `User`, `Healthcare Practitioner`, and `StaffOverridesRegistry`.
+ * Returns `null` when the user does not exist or is not an eligible staff member.
+ * Fails loud if ERPNext cannot be reached.
+ */
+export async function getStaffMemberById(
+  identifier: string
+): Promise<StaffMemberProfile | null> {
+  const cleanId = identifier.trim();
+  if (!cleanId) {
+    return null;
+  }
+
+  const [erpUser, practitioners, overrides] = await Promise.all([
+    erpnextUserAdminGateway.getUserWithRoles(cleanId),
+    erpnextUserAdminGateway.listHealthcarePractitioners(),
+    getStaffOverrides(),
+  ]);
+
+  if (!erpUser || !isEligibleStaffMember(erpUser)) {
+    return null;
+  }
+
+  const practitionerByEmail = buildPractitionerByEmailMap(practitioners);
+  const member = mapUserToStaffItem(erpUser, overrides, practitionerByEmail);
+  const userOverride = findUserOverride(erpUser, overrides);
+  const practitioner =
+    practitioners.find(
+      (prac) =>
+        prac.userId?.trim().toLowerCase() === member.email ||
+        (member.practitionerId !== null && prac.name === member.practitionerId)
+    ) ?? null;
+
+  return {
+    member,
+    practitioner,
+    overrideUpdatedAt: userOverride?.updatedAt ?? null,
+    overrideUpdatedBy: userOverride?.updatedBy ?? null,
+  };
 }
 
 /**
