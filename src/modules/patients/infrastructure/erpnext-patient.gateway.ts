@@ -287,6 +287,7 @@ export class ERPNextPatientGateway {
     allergies?: string;
     occupation?: string;
     custom_subscription_tier?: string;
+    custom_primary_goal?: string | null;
     custom_family_role?: string;
     custom_primary_patient?: string;
     custom_insurance_company?: string;
@@ -326,6 +327,7 @@ export class ERPNextPatientGateway {
         mobile: data.mobile || undefined,
         email: data.email || undefined,
         custom_family_role: data.custom_family_role || 'Primary Account Holder',
+        ...(data.custom_primary_goal ? { custom_primary_goal: data.custom_primary_goal } : {}),
         custom_primary_patient: data.custom_primary_patient || undefined,
         custom_insurance_company: data.custom_insurance_company || undefined,
         custom_insurance_policy_no: data.custom_insurance_policy_no || undefined,

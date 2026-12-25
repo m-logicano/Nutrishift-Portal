@@ -9,6 +9,7 @@ export interface PatientGoalsCopy {
   readonly fieldLabel: string;
   readonly placeholder: string;
   readonly optionalHint: string;
+  readonly requiredError: string;
   readonly clearLabel: string;
   readonly options: Readonly<Record<PatientPrimaryGoal, PatientGoalCopyEntry>>;
 }
@@ -18,6 +19,7 @@ export const PATIENT_GOALS_COPY: Readonly<Record<'ar' | 'en', PatientGoalsCopy>>
     fieldLabel: 'الهدف الرئيسي من المتابعة',
     placeholder: 'اختر هدفك الصحي...',
     optionalHint: 'اختياري — يساعدنا على تجهيز الخطة والإرشادات المناسبة لك',
+    requiredError: 'يرجى اختيار الهدف الرئيسي من المتابعة',
     clearLabel: 'إزالة الاختيار',
     options: {
       weight_loss: {
@@ -40,12 +42,17 @@ export const PATIENT_GOALS_COPY: Readonly<Record<'ar' | 'en', PatientGoalsCopy>>
         label: 'نمط حياة صحي',
         description: 'تحسين العادات الغذائية والطاقة اليومية والوقاية',
       },
+      other: {
+        label: 'هدف آخر',
+        description: 'حالة أو هدف غذائي خاص سيتم تحديده مع الطبيب',
+      },
     },
   },
   en: {
     fieldLabel: 'Primary Nutrition Goal',
     placeholder: 'Select your primary goal...',
     optionalHint: 'Optional — helps us tailor your plan and pre-diet resources',
+    requiredError: 'Please select your primary nutrition goal',
     clearLabel: 'Clear selection',
     options: {
       weight_loss: {
@@ -67,6 +74,10 @@ export const PATIENT_GOALS_COPY: Readonly<Record<'ar' | 'en', PatientGoalsCopy>>
       healthy_lifestyle: {
         label: 'Healthy Lifestyle',
         description: 'Better daily habits, energy, and preventive wellness',
+      },
+      other: {
+        label: 'Other Target',
+        description: 'A specific nutrition goal to be defined with your doctor',
       },
     },
   },

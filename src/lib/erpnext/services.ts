@@ -847,6 +847,7 @@ export async function syncMemberWithERPNext(data: {
   address?: string | null;
   sex?: 'Male' | 'Female' | 'Other';
   dob?: string | null;
+  custom_primary_goal?: string | null;
   customer?: string;
   custom_family_role?: string;
   custom_primary_patient?: string;
@@ -928,6 +929,7 @@ export async function syncMemberWithERPNext(data: {
         customer: customer.name,
         sex: resolvedSex,
         dob: data.dob || undefined,
+        custom_primary_goal: data.custom_primary_goal || undefined,
         country: normalizedCountryName,
         mobile: cleanPhone || undefined,
         email: cleanEmail,

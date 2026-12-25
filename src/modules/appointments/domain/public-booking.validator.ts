@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PatientPrimaryGoalSchema } from '@/config/clinical-profile';
+import { PATIENT_PRIMARY_GOALS } from '@/config/clinical-profile';
 
 /**
  * Normalizes an Egyptian mobile phone number to standard local format (01XXXXXXXXX).
@@ -29,7 +29,9 @@ export const PublicBookingInputSchema = z.object({
     .regex(/^(\+?20|0)?1[0125][0-9]{8}$/, 'رقم الهاتف المحمول المصري غير صحيح'),
   email: z.string().trim().email('صيغة البريد الإلكتروني غير صحيحة').optional().or(z.literal('')),
   sex: z.enum(['Female', 'Male']).default('Female'),
-  primaryGoal: PatientPrimaryGoalSchema.optional(),
+  primaryGoal: z.enum(PATIENT_PRIMARY_GOALS, {
+    message: 'يرجى اختيار الهدف الرئيسي من المتابعة',
+  }),
   practitionerId: z.string().min(1, 'يرجى اختيار الطبيب'),
   catalogItemId: z.string().min(1, 'يرجى اختيار نوع الاستشارة'),
   appointmentDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'تاريخ غير صحيح'),

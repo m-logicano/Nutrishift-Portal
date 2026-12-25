@@ -471,6 +471,7 @@ export function QuickAppointmentDialog({
         patientName: newPatientName.trim(),
         phone: newPhoneValidation.normalized,
         sex: newPatientSex,
+        primaryGoal,
         phoneCountry: 'eg',
         country: 'Egypt',
         countryCode: 'EG',
@@ -486,6 +487,7 @@ export function QuickAppointmentDialog({
           patientName: res.patientName,
           email: res.email,
           phone: res.phone,
+          primaryGoal: res.primaryGoal ?? null,
         };
         setSelectedPatient(created);
         setPatientMode('existing');

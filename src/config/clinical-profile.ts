@@ -9,6 +9,7 @@ export const PATIENT_PRIMARY_GOALS = [
   'maintenance',
   'chronic_disease_nutrition',
   'healthy_lifestyle',
+  'other',
 ] as const;
 
 export const PatientPrimaryGoalSchema = z.enum(PATIENT_PRIMARY_GOALS);

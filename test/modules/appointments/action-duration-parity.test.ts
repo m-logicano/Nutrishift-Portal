@@ -461,6 +461,7 @@ describe('US2: Duration parity across reschedule, desk, quick card, public booki
       patientName: 'سارة علي',
       phone: '01012345678',
       sex: 'Female',
+      primaryGoal: 'weight_loss',
       practitionerId: 'PRAC-1',
       catalogItemId: 'new_visit',
       appointmentDate: '2026-11-12',

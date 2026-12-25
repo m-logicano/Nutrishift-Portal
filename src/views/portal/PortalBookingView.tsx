@@ -407,6 +407,7 @@ export function PortalBookingView({
         phone: '',
         email: '',
         sex: 'Female',
+        primaryGoal: undefined,
         practitionerId,
         catalogItemId: selectedServiceId || '',
         appointmentDate: selectedDate,
@@ -419,6 +420,7 @@ export function PortalBookingView({
         phone: registeredPhone,
         email: registeredEmail,
         sex: registeredSex,
+        primaryGoal: undefined,
         practitionerId,
         catalogItemId: selectedServiceId || '',
         appointmentDate: selectedDate,
@@ -465,6 +467,8 @@ export function PortalBookingView({
       setError(copy.validation.serviceRequired);
     } else if (fieldErrors.slotStartTime || fieldErrors.appointmentDate) {
       setError(copy.validation.slotRequired);
+    } else if (fieldErrors.primaryGoal) {
+      setError(fieldErrors.primaryGoal.message || 'يرجى اختيار الهدف الرئيسي من المتابعة');
     }
   };
 
@@ -479,6 +483,7 @@ export function PortalBookingView({
       phone: !sessionUser ? '' : registeredPhone,
       email: !sessionUser ? '' : registeredEmail,
       sex: registeredSex,
+      primaryGoal: undefined,
       practitionerId: activeDoctors[0]?.id || 'dr-mahmoud-mostafa',
       catalogItemId: '',
       appointmentDate: getClinicToday(),
@@ -1469,6 +1474,23 @@ Awaiting clinic confirmation for my visit.`;
                   </div>
                 </div>
 
+                {/* Primary Nutrition Goal */}
+                <div className="pt-1">
+                  <PrimaryGoalSelectorField
+                    id="public-booking-primary-goal"
+                    value={formPrimaryGoal ?? null}
+                    onChange={(val) =>
+                      setValue('primaryGoal', val as NonNullable<PublicBookingFormData['primaryGoal']>, {
+                        shouldValidate: true,
+                        shouldDirty: true,
+                      })
+                    }
+                    error={errors.primaryGoal?.message}
+                    required={true}
+                    locale={isAr ? 'ar' : 'en'}
+                  />
+                </div>
+
                 {/* Notes */}
                 <div className="flex flex-col gap-2.5">
                   <label className="text-xs font-bold text-slate-800 block pb-1">{copy.notes}</label>
@@ -1480,18 +1502,6 @@ Awaiting clinic confirmation for my visit.`;
                       'w-full rounded-2xl border p-3.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1C3B2B]/20 leading-relaxed',
                       errors.notes ? 'border-red-400' : 'border-slate-200'
                     )}
-                  />
-                </div>
-
-                <div className="pt-2">
-                  <PrimaryGoalSelectorField
-                    id="public-booking-primary-goal"
-                    value={formPrimaryGoal ?? null}
-                    onChange={(val) =>
-                      setValue('primaryGoal', val, { shouldValidate: true, shouldDirty: true })
-                    }
-                    error={errors.primaryGoal?.message}
-                    locale={isAr ? 'ar' : 'en'}
                   />
                   {errors.notes && (
                     <p className="text-[11px] text-red-600 font-medium mt-1">

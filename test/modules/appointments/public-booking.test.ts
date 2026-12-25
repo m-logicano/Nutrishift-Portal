@@ -21,6 +21,7 @@ describe('US2: Public Booking Input Validation & Normalization', () => {
         const result = PublicBookingInputSchema.safeParse({
           patientName: 'سارة أحمد',
           phone,
+          primaryGoal: 'weight_loss',
           practitionerId: 'dr-mahmoud-mostafa',
           catalogItemId: 'srv-consultation',
           appointmentDate: '2026-11-15',
@@ -43,6 +44,7 @@ describe('US2: Public Booking Input Validation & Normalization', () => {
         const result = PublicBookingInputSchema.safeParse({
           patientName: 'سارة أحمد',
           phone,
+          primaryGoal: 'weight_loss',
           practitionerId: 'dr-mahmoud-mostafa',
           catalogItemId: 'srv-consultation',
           appointmentDate: '2026-11-15',
@@ -56,6 +58,7 @@ describe('US2: Public Booking Input Validation & Normalization', () => {
       const shortName = PublicBookingInputSchema.safeParse({
         patientName: 'أ',
         phone: '01012345678',
+        primaryGoal: 'weight_loss',
         practitionerId: 'dr-mahmoud-mostafa',
         catalogItemId: 'srv-consultation',
         appointmentDate: '2026-11-15',
@@ -66,6 +69,7 @@ describe('US2: Public Booking Input Validation & Normalization', () => {
       const validName = PublicBookingInputSchema.safeParse({
         patientName: 'أحمد علي',
         phone: '01012345678',
+        primaryGoal: 'other',
         practitionerId: 'dr-mahmoud-mostafa',
         catalogItemId: 'srv-consultation',
         appointmentDate: '2026-11-15',
@@ -78,12 +82,28 @@ describe('US2: Public Booking Input Validation & Normalization', () => {
       const parsed = PublicBookingInputSchema.parse({
         patientName: 'منى كامل',
         phone: '01012345678',
+        primaryGoal: 'healthy_lifestyle',
         practitionerId: 'dr-mahmoud-mostafa',
         catalogItemId: 'srv-consultation',
         appointmentDate: '2026-11-15',
         slotStartTime: '11:00',
       });
       expect(parsed.sex).toBe('Female');
+    });
+
+    it('requires primaryGoal on public booking and returns localized Arabic error', () => {
+      const missing = PublicBookingInputSchema.safeParse({
+        patientName: 'منى كامل',
+        phone: '01012345678',
+        practitionerId: 'dr-mahmoud-mostafa',
+        catalogItemId: 'srv-consultation',
+        appointmentDate: '2026-11-15',
+        slotStartTime: '11:00',
+      });
+      expect(missing.success).toBe(false);
+      if (!missing.success) {
+        expect(missing.error.issues[0]?.message).toBe('يرجى اختيار الهدف الرئيسي من المتابعة');
+      }
     });
   });
 
@@ -110,6 +130,7 @@ describe('US2: Public Booking Input Validation & Normalization', () => {
       const res = await publicBookAppointmentAction({
         patientName: 'سارة أحمد',
         phone: '01312345678', // Invalid carrier prefix
+        primaryGoal: 'weight_loss',
         practitionerId: 'dr-mahmoud-mostafa',
         catalogItemId: 'srv-consultation',
         appointmentDate: '2026-11-20',
@@ -130,6 +151,7 @@ describe('US2: Public Booking Input Validation & Normalization', () => {
       const res = await publicBookAppointmentAction({
         patientName: 'أ',
         phone: '01012345678',
+        primaryGoal: 'weight_loss',
         practitionerId: 'dr-mahmoud-mostafa',
         catalogItemId: 'srv-consultation',
         appointmentDate: '2026-11-20',

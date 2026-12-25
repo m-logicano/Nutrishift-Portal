@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import { NullablePatientPrimaryGoalSchema } from '@/config/clinical-profile';
+import {
+  NullablePatientPrimaryGoalSchema,
+  PatientPrimaryGoalSchema,
+} from '@/config/clinical-profile';
 
 // Base API Envelope
 export const ERPNextEnvelopeSchema = <T extends z.ZodTypeAny>(dataSchema: T) =>
@@ -97,6 +100,7 @@ export const CreateWalkInPatientInputSchema = z.object({
   phone: z.string().min(8, 'رقم الهاتف مطلوب وغير صحيح'),
   email: z.string().email('بريد إلكتروني غير صالح').optional().or(z.literal('')),
   sex: z.enum(['Male', 'Female', 'Other']).default('Female'),
+  primaryGoal: PatientPrimaryGoalSchema.optional().nullable(),
   age: z.number().int().min(0).max(130).optional().nullable(),
   dob: z.string().optional().nullable(),
   phoneCountry: z.string().optional().default('eg'),

@@ -4,6 +4,7 @@ import React from 'react';
 import {
   AlertCircle,
   HeartPulse,
+  MoreHorizontal,
   Scale,
   Sparkles,
   TrendingDown,
@@ -36,6 +37,7 @@ const GOAL_ICON_MAP: Readonly<Record<PatientPrimaryGoal, React.ComponentType<{ c
   maintenance: Scale,
   chronic_disease_nutrition: HeartPulse,
   healthy_lifestyle: Sparkles,
+  other: MoreHorizontal,
 };
 
 /**
@@ -168,7 +170,7 @@ export function PrimaryGoalSelectorField({
         })}
       </div>
 
-      {!error && (
+      {!error && !required && (
         <p className="text-[11px] text-slate-500">{copy.optionalHint}</p>
       )}
       {error && (

@@ -427,6 +427,7 @@ export async function createWalkInPatientAction(input: CreateWalkInPatientInput)
       address: validated.address || undefined,
       sex: validated.sex,
       dob: validated.dob,
+      custom_primary_goal: validated.primaryGoal ?? undefined,
       customer: validated.isFamilyMember ? (validated.primaryCustomerId || undefined) : undefined,
       custom_family_role: validated.isFamilyMember ? validated.familyRole : undefined,
       custom_primary_patient: validated.isFamilyMember ? (validated.primaryPatientId || undefined) : undefined,
@@ -454,6 +455,7 @@ export async function createWalkInPatientAction(input: CreateWalkInPatientInput)
       phone: validated.phone,
       sex: validated.sex,
       dob: validated.dob,
+      primaryGoal: validated.primaryGoal ?? null,
     };
   } catch (err: unknown) {
     console.error('[Create Walk-In Patient Error]:', err);

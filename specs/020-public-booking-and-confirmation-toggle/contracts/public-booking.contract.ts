@@ -14,7 +14,7 @@ export interface PublicBookingInput {
   phone: string;
   email?: string;
   sex?: 'Female' | 'Male';
-  primaryGoal?: PatientPrimaryGoal;
+  primaryGoal: PatientPrimaryGoal;
   practitionerId: string;
   catalogItemId: string;
   appointmentDate: string;
