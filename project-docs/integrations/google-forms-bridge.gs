@@ -20,14 +20,14 @@
  */
 
 var CONFIG = {
-  // The Nutrishift Portal Webhook endpoint
-  WEBHOOK_URL: 'https://portal.nutrishift.com/api/webhooks/assessments',
+  // The Nutrishift Portal Google Forms Webhook endpoint
+  WEBHOOK_URL: 'https://portal.nutri-shift.com/api/webhooks/assessments/google-forms',
 
-  // The shared secret configured on Nutrishift (FILLOUT_WEBHOOK_SECRET)
-  WEBHOOK_SECRET: 'YOUR_SHARED_SECRET_HERE',
+  // The shared secret configured on Nutrishift (GOOGLE_FORMS_WEBHOOK_SECRET)
+  WEBHOOK_SECRET: 'YOUR_GOOGLE_FORMS_WEBHOOK_SECRET_HERE',
 
   // The Form ID registered in Nutrishift Admin -> Forms Catalog
-  FORM_ID: 'google-intake-v1',
+  FORM_ID: 'nutrishift-food-recall-72h',
 
   // Max retry attempts for transient network errors
   MAX_RETRIES: 3,
@@ -37,14 +37,19 @@ var CONFIG = {
   // Ensure the titles below match the exact question title in your Google Form
   PREFILLED_PARAM_MAP: {
     'كود المريض': 'code',
+    'كود العميل': 'code',
     'Patient Code': 'code',
     'كود الحجز': 'code',
     'رقم الموعد': 'appointment',
     'Appointment ID': 'appointment',
     'رقم الهاتف': 'phone',
+    'موبايل': 'phone',
     'Phone': 'phone',
     'الاسم بالكامل': 'name',
+    'الاسم': 'name',
     'Full Name': 'name',
+    'البريد': 'email',
+    'Email': 'email',
   },
 };
 
@@ -58,27 +63,30 @@ function onFormSubmit(e) {
   var submittedAt = response.getTimestamp().toISOString();
   var itemResponses = response.getItemResponses();
 
-  var questions = [];
-  var urlParameters = {};
+  var answers = [];
+  var identity = {};
 
   for (var i = 0; i < itemResponses.length; i++) {
     var item = itemResponses[i].getItem();
     var title = item.getTitle().trim();
     var val = itemResponses[i].getResponse();
 
-    // Collect question response
-    questions.push({
+    // Collect answer matching GoogleFormsWebhookPayloadSchema
+    answers.push({
       id: 'entry.' + item.getId(),
+      title: title,
       name: title,
       type: item.getType().toString(),
-      value: val,
+      value: Array.isArray(val) ? val.join(', ') : val,
     });
 
-    // Extract prefilled parameters if question matches prefilled mapping
+    // Extract identity hints if question title matches mapping
     for (var keyPattern in CONFIG.PREFILLED_PARAM_MAP) {
       if (title.indexOf(keyPattern) !== -1 && val) {
         var paramKey = CONFIG.PREFILLED_PARAM_MAP[keyPattern];
-        urlParameters[paramKey] = String(val).trim();
+        if (!identity[paramKey]) {
+          identity[paramKey] = String(val).trim();
+        }
       }
     }
   }
@@ -88,8 +96,12 @@ function onFormSubmit(e) {
     formId: CONFIG.FORM_ID,
     formName: FormApp.getActiveForm().getTitle(),
     submittedAt: submittedAt,
-    urlParameters: urlParameters,
-    questions: questions,
+    patientCode: identity.code,
+    patientPhone: identity.phone,
+    patientName: identity.name,
+    patientEmail: identity.email,
+    appointmentId: identity.appointment,
+    answers: answers,
   };
 
   sendWithRetry(payload);
@@ -104,13 +116,13 @@ function sendWithRetry(payload) {
     method: 'post',
     contentType: 'application/json',
     headers: {
-      'x-webhook-secret': CONFIG.WEBHOOK_SECRET,
+      'x-google-forms-secret': CONFIG.WEBHOOK_SECRET,
     },
     payload: JSON.stringify(payload),
     muteHttpExceptions: true,
   };
 
-  var url = CONFIG.WEBHOOK_URL + '?secret=' + encodeURIComponent(CONFIG.WEBHOOK_SECRET);
+  var url = CONFIG.WEBHOOK_URL;
   var attempts = 0;
   var lastError = null;
 

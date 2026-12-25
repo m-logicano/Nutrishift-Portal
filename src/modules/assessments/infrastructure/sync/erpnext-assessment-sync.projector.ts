@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { erpnext } from '@/lib/erpnext/client';
+import { computeClinicalMetrics } from '@/modules/clinical/formulas';
 import { formatMariaDbDateTime } from '@/server/db/schema';
 import { assessmentFormCatalogRepository } from '../repositories/assessment-form-catalog.repo';
 import type { IAssessmentSyncProjector } from '../../application/ports/assessment.ports';
@@ -138,6 +139,10 @@ export class ERPNextAssessmentSyncProjector implements IAssessmentSyncProjector 
     }
 
     const { date, time } = splitDateAndTime(entry.submittedAt);
+    const computed = computeClinicalMetrics({
+      weight: entry.vitals.weightKg,
+      height: entry.vitals.heightCm,
+    });
     try {
       const res = await erpnext.post<z.infer<typeof CreateErpNextDocResponseSchema>>(
         '/api/resource/Vital Signs',
@@ -147,8 +152,8 @@ export class ERPNextAssessmentSyncProjector implements IAssessmentSyncProjector 
           signs_date: date,
           signs_time: time,
           weight: entry.vitals.weightKg,
-          height: entry.vitals.heightCm,
-          bmi: entry.vitals.bmi ?? undefined,
+          height: computed.normalizedHeightM ?? entry.vitals.heightCm,
+          bmi: entry.vitals.bmi ?? computed.bmi ?? undefined,
           nutrition_note: 'تم التوثيق تلقائياً عبر استمارة التقييم الإكلينيكي الأولية',
         }
       );

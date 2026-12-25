@@ -1,12 +1,20 @@
 import { z } from 'zod';
-import { CLINIC_TIMEZONE, toSafeDate } from '@/lib/timezone';
+import { CLINIC_TIMEZONE, isValidMariaDbDateTime, toSafeDate } from '@/lib/timezone';
 
 /**
  * MariaDB DateTime Formatter
  * Strict rule: MariaDB rejects 'T', milliseconds, or 'Z'.
  * Returns 'YYYY-MM-DD HH:mm:ss' anchored to clinic timezone (Africa/Cairo).
+ * Idempotent: already-formatted naive MariaDB strings are returned unchanged so
+ * UTC hosts (e.g. Vercel) never double-shift timestamps by +2h/+3h.
  */
 export function formatMariaDbDateTime(input?: Date | string | number | null): string {
+  if (typeof input === 'string') {
+    const trimmed = input.trim();
+    if (isValidMariaDbDateTime(trimmed)) {
+      return trimmed;
+    }
+  }
   const d = toSafeDate(input);
   const formatter = new Intl.DateTimeFormat('en-CA', {
     timeZone: CLINIC_TIMEZONE,
@@ -19,9 +27,8 @@ export function formatMariaDbDateTime(input?: Date | string | number | null): st
     hour12: false,
   });
 
-  const formatted = formatter.format(d);
   // en-CA format returns 'YYYY-MM-DD, HH:mm:ss' or 'YYYY-MM-DD HH:mm:ss'
-  return formatted.replace(', ', ' ').trim();
+  return formatter.format(d).replace(', ', ' ').replace(/ 24:/, ' 00:').trim();
 }
 
 // ============================================================================

@@ -30,6 +30,7 @@ import { resolvePatientIdentity } from '@/modules/patients/application/resolve-p
 import { extractAssessmentAnalysis } from '../../domain/vitals-extractor';
 import { ERPNextAssessmentSyncProjector } from '../../infrastructure/sync/erpnext-assessment-sync.projector';
 import { ingestAssessmentAction } from '../ingest-assessment.action';
+import { formatMariaDbDateTime } from '@/server/db/schema';
 
 describe('T024 Ingestion, Identity Error Separation & ERPNext Sync Projector', () => {
   beforeEach(() => {
@@ -254,7 +255,14 @@ describe('T024 Ingestion, Identity Error Separation & ERPNext Sync Projector', (
 
       // Vital Signs + Patient Assessment calls
       expect(mockErpPost).toHaveBeenCalledTimes(2);
+      const vitalsPostPayload = mockErpPost.mock.calls[0]?.[2] as Record<string, unknown>;
+      expect(vitalsPostPayload.height).toBe(1.65);
+      expect(vitalsPostPayload.weight).toBe(72);
+      expect(vitalsPostPayload.signs_date).toBe('2026-11-11');
+      expect(vitalsPostPayload.signs_time).toBe('17:00:00');
+
       const assessmentPostPayload = mockErpPost.mock.calls[1]?.[2] as Record<string, unknown>;
+      expect(assessmentPostPayload.assessment_datetime).toBe('2026-11-11 17:00:00');
       for (const key of Object.keys(assessmentPostPayload)) {
         expect(ERPNEXT_VERIFIED_FIELDS.patientAssessment).toContain(key);
       }
@@ -315,6 +323,15 @@ describe('T024 Ingestion, Identity Error Separation & ERPNext Sync Projector', (
       expect(mockErpPost).not.toHaveBeenCalled();
       expect(state.erpnext_vitals.remoteId).toBe('HLC-VS-EXISTING');
       expect(state.erpnext_assessment.remoteId).toBe('HLC-PA-EXISTING');
+    });
+
+    it('keeps formatMariaDbDateTime idempotent so repeated calls never shift UTC timestamps multiple times', () => {
+      const first = formatMariaDbDateTime('2026-12-24T17:26:36.000Z');
+      const second = formatMariaDbDateTime(first);
+      const third = formatMariaDbDateTime(second);
+      expect(first).toBe('2026-12-24 19:26:36');
+      expect(second).toBe('2026-12-24 19:26:36');
+      expect(third).toBe('2026-12-24 19:26:36');
     });
   });
 });
