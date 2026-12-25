@@ -218,22 +218,30 @@ describe('T024 Ingestion, Identity Error Separation & ERPNext Sync Projector', (
         } as unknown as PatientDoc),
       } as unknown as ERPNextPatientGateway;
 
-      mockErpGet.mockResolvedValueOnce({
-        name: 'APT-2026-0042',
-        patient: 'PAT-00100',
-        status: 'Scheduled',
+      mockErpGet.mockImplementation(async (endpoint: string) => {
+        if (endpoint.includes('/api/resource/Patient Appointment/APT-2026-0042')) {
+          return {
+            name: 'APT-2026-0042',
+            patient: 'PAT-00100',
+            status: 'Scheduled',
+          };
+        }
+        return [];
       });
 
-      mockErpPost
-        .mockResolvedValueOnce({ name: 'HLC-VS-001' })
-        .mockResolvedValueOnce({ name: 'HLC-PA-001' });
+      mockErpPost.mockImplementation(async (endpoint: string) => {
+        if (endpoint === '/api/resource/Vital Signs') {
+          return { name: 'HLC-VS-001' };
+        }
+        return { name: 'HLC-PA-001' };
+      });
 
       const result = await ingestAssessmentAction(
         {
           submissionId: 'sub_verified_01',
           formId: 'evu5SnvQzaus',
           submittedAt: '2026-11-11T15:00:00Z',
-          urlParameters: { code: 'PAT-00100', appointment: 'APT-2026-0042' },
+          urlParameters: { code: 'PAT-00100', appointment: 'APT-2026-0042', modality: 'online-care' },
           questions: [
             { id: 'juFLKPhHPwitQcn4PWtEFm', name: 'الوزن', type: 'NumberInput', value: 72 },
             { id: 'kv37', name: 'الطول', type: 'NumberInput', value: 165 },
@@ -244,6 +252,7 @@ describe('T024 Ingestion, Identity Error Separation & ERPNext Sync Projector', (
           dispatchRepo,
           patientGateway,
           syncProjector: new ERPNextAssessmentSyncProjector(),
+          resolveModality: async () => 'online-care',
         }
       );
 
@@ -255,13 +264,20 @@ describe('T024 Ingestion, Identity Error Separation & ERPNext Sync Projector', (
 
       // Vital Signs + Patient Assessment calls
       expect(mockErpPost).toHaveBeenCalledTimes(2);
-      const vitalsPostPayload = mockErpPost.mock.calls[0]?.[2] as Record<string, unknown>;
+      const vitalsCall = mockErpPost.mock.calls.find(
+        ([endpoint]) => endpoint === '/api/resource/Vital Signs'
+      );
+      const assessmentCall = mockErpPost.mock.calls.find(
+        ([endpoint]) => endpoint === '/api/resource/Patient Assessment'
+      );
+      const vitalsPostPayload = vitalsCall?.[2] as Record<string, unknown>;
       expect(vitalsPostPayload.height).toBe(1.65);
       expect(vitalsPostPayload.weight).toBe(72);
+      expect(vitalsPostPayload.appointment).toBe('APT-2026-0042');
       expect(vitalsPostPayload.signs_date).toBe('2026-11-11');
       expect(vitalsPostPayload.signs_time).toBe('17:00:00');
 
-      const assessmentPostPayload = mockErpPost.mock.calls[1]?.[2] as Record<string, unknown>;
+      const assessmentPostPayload = assessmentCall?.[2] as Record<string, unknown>;
       expect(assessmentPostPayload.assessment_datetime).toBe('2026-11-11 17:00:00');
       for (const key of Object.keys(assessmentPostPayload)) {
         expect(ERPNEXT_VERIFIED_FIELDS.patientAssessment).toContain(key);

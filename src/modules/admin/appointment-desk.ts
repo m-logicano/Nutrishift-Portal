@@ -21,13 +21,16 @@ import {
 } from '@/modules/appointments/domain/appointment-duration-snapshot';
 import { loadCatalogNameMap } from '@/modules/catalog/infrastructure/catalog-name-map';
 import { buildPersonalizedAssessmentUrl } from '@/lib/assessments/build-url';
+import { ASSESSMENT_CONFIG } from '@/config/assessments';
 import { CARE_CONFIG } from '@/config/care';
 import type {
   AppointmentAssessmentSummary,
   AssessmentPrefillVitals,
   DispatchStatus,
 } from '@/modules/assessments/domain/assessment.types';
+import { evaluateFormPrerequisites } from '@/modules/assessments/domain/evaluate-prerequisites';
 import { assessmentDispatchRepository } from '@/modules/assessments/infrastructure/repositories/assessment-dispatch.repo';
+import { assessmentFormCatalogRepository } from '@/modules/assessments/infrastructure/repositories/assessment-form-catalog.repo';
 import { getRequiredDefaultTenantId } from '@/config/communications';
 import {
   getAppointmentWorkflowSummaries,
@@ -330,12 +333,16 @@ export async function getAppointmentsList(filters?: AppointmentFilters): Promise
         visitSubtype: rec.custom_visit_subtype || undefined,
         modality: (rec.custom_modality as 'In-Clinic' | 'Telehealth') || 'In-Clinic',
         meetingLink: rec.custom_meeting_link || undefined,
-        assessmentUrl: buildPersonalizedAssessmentUrl({
-          appointmentId: rec.name,
-          patientId: rec.patient,
-          patientName: rec.patient_name || '',
-          patientPhone: rec.custom_patient_phone || rec.patient_phone || rec.contact_mobile || '',
-        }),
+        assessmentUrl:
+          rec.custom_modality === 'Telehealth'
+            ? buildPersonalizedAssessmentUrl({
+                appointmentId: rec.name,
+                patientId: rec.patient,
+                patientName: rec.patient_name || '',
+                patientPhone: rec.custom_patient_phone || rec.patient_phone || rec.contact_mobile || '',
+                modality: 'online-care',
+              })
+            : '',
         assessmentSummary: undefined as AppointmentAssessmentSummary | undefined,
         workflowSummary: undefined as AppointmentWorkflowSummary | undefined,
         hasVitals: false as boolean,
@@ -409,23 +416,44 @@ export async function getAppointmentsList(filters?: AppointmentFilters): Promise
             vitalsByAppt.set(v.appointment, v);
           }
         }
+        const primaryFormDef = await assessmentFormCatalogRepository
+          .findByFormId(ASSESSMENT_CONFIG.primaryFormId)
+          .catch(() => null);
         for (const item of mapped) {
+          const itemModality = item.modality === 'Telehealth' ? 'online-care' : 'physical-clinic';
           const matchedVitals = vitalsByAppt.get(item.id);
+          const prefillVitals = matchedVitals ? toDeskPrefillVitals(matchedVitals) : null;
           if (matchedVitals) {
             item.hasVitals = true;
             item.vitalsRecordId = matchedVitals.name;
-            const prefillVitals = toDeskPrefillVitals(matchedVitals);
-            if (prefillVitals) {
-              item.assessmentUrl = buildPersonalizedAssessmentUrl({
-                appointmentId: item.id,
-                patientId: item.patientId,
-                patientName: item.patientName,
-                patientPhone: item.patientPhone || '',
-                vitals: prefillVitals,
-              });
-            }
           } else {
             item.hasVitals = false;
+          }
+          const evalRes = evaluateFormPrerequisites({
+            formSchema: primaryFormDef?.formSchema,
+            modality: itemModality,
+            prefill: {
+              patientCode: item.patientId,
+              appointmentId: item.id,
+              patientPhone: item.patientPhone,
+              patientName: item.patientName,
+              vitals: prefillVitals,
+            },
+          });
+          if (!evalRes.satisfied && evalRes.blockDispatch) {
+            item.assessmentUrl = '';
+          } else {
+            item.assessmentUrl = buildPersonalizedAssessmentUrl({
+              appointmentId: item.id,
+              patientId: item.patientId,
+              patientName: item.patientName,
+              patientPhone: item.patientPhone || '',
+              vitals: prefillVitals,
+              modality: itemModality,
+              baseFormUrl: primaryFormDef?.baseUrl,
+              urlParamsMapping: primaryFormDef?.urlParams,
+              formSchema: primaryFormDef?.formSchema,
+            });
           }
         }
       } else {

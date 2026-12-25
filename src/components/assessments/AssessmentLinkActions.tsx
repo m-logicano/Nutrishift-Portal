@@ -37,6 +37,7 @@ const BADGE_CLASSES: Readonly<Record<DispatchStatus | 'submitted', string>> = {
   sent: 'bg-teal-50 text-teal-700 border-teal-200',
   partial: 'bg-amber-50 text-amber-800 border-amber-200',
   pending: 'bg-slate-100 text-slate-700 border-slate-200',
+  awaiting_prerequisites: 'bg-amber-50 text-amber-900 border-amber-300',
   skipped_no_provider: 'bg-amber-50 text-amber-700 border-amber-200',
   failed: 'bg-rose-50 text-rose-700 border-rose-200',
 };
@@ -60,7 +61,12 @@ export function AssessmentLinkActions({
   const [copied, setCopied] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
+  const isBlockedAwaitingPrerequisites = status === 'awaiting_prerequisites';
+
   const resolvedUrl = useMemo(() => {
+    if (isBlockedAwaitingPrerequisites) {
+      return '';
+    }
     if (assessmentUrl && assessmentUrl.trim()) {
       return assessmentUrl;
     }
@@ -70,7 +76,7 @@ export function AssessmentLinkActions({
       patientName,
       patientPhone,
     });
-  }, [assessmentUrl, appointmentId, patientId, patientName, patientPhone]);
+  }, [isBlockedAwaitingPrerequisites, assessmentUrl, appointmentId, patientId, patientName, patientPhone]);
 
   const statusKey: DispatchStatus | 'submitted' = submittedAssessmentId ? 'submitted' : status;
   const statusLabel = copy.statuses[statusKey];
@@ -118,6 +124,30 @@ export function AssessmentLinkActions({
 
   if (variant === 'patient-cta') {
     const dark = theme === 'dark';
+    if (isBlockedAwaitingPrerequisites) {
+      return (
+        <div
+          className={cn(
+            'rounded-2xl border p-4 text-right space-y-2',
+            dark
+              ? 'bg-amber-950/30 border-amber-500/30 text-amber-100'
+              : 'bg-amber-50/90 border-amber-200 text-amber-950',
+            className
+          )}
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className={cn('w-5 h-5 shrink-0 mt-0.5', dark ? 'text-amber-400' : 'text-amber-700')} />
+            <div className="space-y-1 flex-1">
+              <div className="text-xs font-bold">{statusLabel}</div>
+              <p className={cn('text-[11px] leading-relaxed', dark ? 'text-amber-200/90' : 'text-amber-900')}>
+                {copy.awaitingPrerequisitesNotice}
+              </p>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div
         className={cn(
@@ -176,33 +206,37 @@ export function AssessmentLinkActions({
         >
           {statusLabel}
         </span>
-        <button
-          type="button"
-          onClick={handleCopy}
-          title={copy.copyLink}
-          className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-medium"
-        >
-          {copied ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
-          <span>{copied ? copy.copied : copy.copyLink}</span>
-        </button>
-        <a
-          href={resolvedUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-teal-700 text-[11px] font-medium"
-        >
-          <ExternalLink className="w-3 h-3" />
-          <span>{copy.openSurvey}</span>
-        </a>
-        {allowWhatsAppDispatch && (
-          <WhatsAppSendButton
-            phone={patientPhone}
-            message={waMessage}
-            onAutoSend={handleAutoSend}
-            shape="compact"
-            label={copy.sendWhatsApp}
-            locale={locale}
-          />
+        {!isBlockedAwaitingPrerequisites && (
+          <>
+            <button
+              type="button"
+              onClick={handleCopy}
+              title={copy.copyLink}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-medium"
+            >
+              {copied ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+              <span>{copied ? copy.copied : copy.copyLink}</span>
+            </button>
+            <a
+              href={resolvedUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-teal-700 text-[11px] font-medium"
+            >
+              <ExternalLink className="w-3 h-3" />
+              <span>{copy.openSurvey}</span>
+            </a>
+            {allowWhatsAppDispatch && (
+              <WhatsAppSendButton
+                phone={patientPhone}
+                message={waMessage}
+                onAutoSend={handleAutoSend}
+                shape="compact"
+                label={copy.sendWhatsApp}
+                locale={locale}
+              />
+            )}
+          </>
         )}
         {feedback && (
           <span
@@ -243,42 +277,50 @@ export function AssessmentLinkActions({
         </span>
       </div>
 
-      <div className="rounded-lg bg-white border border-slate-200 px-3 py-2 text-[11px] font-mono text-slate-600 truncate" dir="ltr">
-        {resolvedUrl}
-      </div>
+      {isBlockedAwaitingPrerequisites ? (
+        <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] font-medium text-amber-900">
+          {copy.awaitingPrerequisitesNotice}
+        </div>
+      ) : (
+        <>
+          <div className="rounded-lg bg-white border border-slate-200 px-3 py-2 text-[11px] font-mono text-slate-600 truncate" dir="ltr">
+            {resolvedUrl}
+          </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={handleCopy}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold cursor-pointer"
-        >
-          {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-          <span>{copied ? copy.copied : copy.copyLink}</span>
-        </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleCopy}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold cursor-pointer"
+            >
+              {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{copied ? copy.copied : copy.copyLink}</span>
+            </button>
 
-        <a
-          href={resolvedUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-teal-800 text-xs font-semibold"
-        >
-          <ExternalLink className="w-3.5 h-3.5" />
-          <span>{copy.openSurvey}</span>
-        </a>
+            <a
+              href={resolvedUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-teal-800 text-xs font-semibold"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>{copy.openSurvey}</span>
+            </a>
 
-        {allowWhatsAppDispatch && (
-          <WhatsAppSendButton
-            phone={patientPhone}
-            message={waMessage}
-            onAutoSend={handleAutoSend}
-            shape="default"
-            size="sm"
-            label={copy.sendWhatsApp}
-            locale={locale}
-          />
-        )}
-      </div>
+            {allowWhatsAppDispatch && (
+              <WhatsAppSendButton
+                phone={patientPhone}
+                message={waMessage}
+                onAutoSend={handleAutoSend}
+                shape="default"
+                size="sm"
+                label={copy.sendWhatsApp}
+                locale={locale}
+              />
+            )}
+          </div>
+        </>
+      )}
 
       {feedback && (
         <div

@@ -1,8 +1,10 @@
 import type {
   AppointmentAssessmentsModalPayload,
   AppointmentFormInstanceCard,
+  AssessmentModality,
   AssessmentStatus,
 } from '../domain/assessment.types';
+import { evaluateFormPrerequisites } from '../domain/evaluate-prerequisites';
 import type {
   IAssessmentDispatchRepository,
   IAssessmentLedgerRepository,
@@ -14,6 +16,7 @@ import {
   type MariaDbAssessmentFormCatalogRepository,
 } from '../infrastructure/repositories/assessment-form-catalog.repo';
 import { buildPersonalizedAssessmentUrl } from '@/lib/assessments/build-url';
+import { resolveAppointmentModality } from './resolve-appointment-modality';
 import {
   resolveAppointmentAssessmentPrefill,
   type ResolvedAppointmentPrefill,
@@ -23,6 +26,7 @@ export interface AppointmentAssessmentsQueryDeps {
   dispatchRepo?: IAssessmentDispatchRepository;
   ledgerRepo?: IAssessmentLedgerRepository;
   catalogRepo?: MariaDbAssessmentFormCatalogRepository;
+  resolveModality?: (appointmentId?: string | null) => Promise<AssessmentModality>;
   resolvePrefill?: (input: {
     appointmentId?: string | null;
     patientId?: string | null;
@@ -33,6 +37,7 @@ export class AppointmentAssessmentsQueryService {
   private dispatchRepo: IAssessmentDispatchRepository;
   private ledgerRepo: IAssessmentLedgerRepository;
   private catalogRepo: MariaDbAssessmentFormCatalogRepository;
+  private resolveModality: (appointmentId?: string | null) => Promise<AssessmentModality>;
   private resolvePrefill: (input: {
     appointmentId?: string | null;
     patientId?: string | null;
@@ -42,6 +47,7 @@ export class AppointmentAssessmentsQueryService {
     this.dispatchRepo = deps.dispatchRepo ?? assessmentDispatchRepository;
     this.ledgerRepo = deps.ledgerRepo ?? assessmentLedgerRepository;
     this.catalogRepo = deps.catalogRepo ?? assessmentFormCatalogRepository;
+    this.resolveModality = deps.resolveModality ?? resolveAppointmentModality;
     this.resolvePrefill = deps.resolvePrefill ?? resolveAppointmentAssessmentPrefill;
   }
 
@@ -100,11 +106,15 @@ export class AppointmentAssessmentsQueryService {
     }
 
     let prefill: ResolvedAppointmentPrefill | null = null;
+    let modality: AssessmentModality = 'unassigned';
     if (dispatches.length > 0) {
-      prefill = await this.resolvePrefill({
-        appointmentId,
-        patientId: patientId || null,
-      });
+      [prefill, modality] = await Promise.all([
+        this.resolvePrefill({
+          appointmentId,
+          patientId: patientId || null,
+        }),
+        this.resolveModality(appointmentId),
+      ]);
     }
 
     for (const d of dispatches) {
@@ -114,8 +124,26 @@ export class AppointmentAssessmentsQueryService {
         (pa) => (d.submittedAssessmentId && pa.id === d.submittedAssessmentId) || pa.formId === d.formId
       );
       const isCompleted = Boolean(d.submittedAssessmentId) || Boolean(matchedPa);
-      let resolvedUrl = d.assessmentUrl;
-      if (!isCompleted && formDef && prefill) {
+      const prereqEval = !isCompleted
+        ? evaluateFormPrerequisites({
+            formSchema: formDef?.formSchema,
+            modality,
+            prefill: {
+              patientCode: d.patientId,
+              appointmentId,
+              patientPhone: d.patientPhone,
+              patientName: d.patientName,
+              patientEmail: d.patientEmail || prefill?.patientEmail,
+              vitals: prefill?.vitals,
+            },
+          })
+        : null;
+      const isBlockedByPrereqs = Boolean(
+        prereqEval && !prereqEval.satisfied && prereqEval.blockDispatch
+      );
+
+      let resolvedUrl = isBlockedByPrereqs ? '' : d.assessmentUrl;
+      if (!isCompleted && !isBlockedByPrereqs && formDef && prefill) {
         resolvedUrl = buildPersonalizedAssessmentUrl({
           appointmentId,
           patientId: d.patientId,
@@ -123,6 +151,7 @@ export class AppointmentAssessmentsQueryService {
           patientPhone: d.patientPhone || '',
           patientEmail: d.patientEmail || prefill.patientEmail,
           vitals: prefill.vitals,
+          modality,
           formId: d.formId,
           baseFormUrl: formDef.baseUrl,
           urlParamsMapping: formDef.urlParams,
@@ -130,8 +159,12 @@ export class AppointmentAssessmentsQueryService {
         });
       }
 
-      let currentStatus = d.dispatchStatus;
-      if (currentStatus === 'pending' && dispatchedCommMessages.length > 0) {
+      let currentStatus = isBlockedByPrereqs ? ('awaiting_prerequisites' as const) : d.dispatchStatus;
+      if (
+        !isBlockedByPrereqs &&
+        (currentStatus === 'pending' || currentStatus === 'awaiting_prerequisites') &&
+        dispatchedCommMessages.length > 0
+      ) {
         currentStatus = 'sent';
         this.dispatchRepo
           .markAttemptOutcome(appointmentId, d.formId, {
@@ -149,6 +182,8 @@ export class AppointmentAssessmentsQueryService {
           .catch((err) =>
             console.warn('[AppointmentAssessmentsQueryService] Reconcile persist error:', err)
           );
+      } else if (!isBlockedByPrereqs && currentStatus === 'awaiting_prerequisites') {
+        currentStatus = 'pending';
       }
 
       const isManual = Boolean(
@@ -179,6 +214,9 @@ export class AppointmentAssessmentsQueryService {
         submittedAt: matchedPa?.submittedAt ?? null,
         completenessScore: matchedPa ? 100 : null,
         isManualConfirmed: isManual,
+        prerequisitesSatisfied: !isBlockedByPrereqs,
+        missingPrerequisites: prereqEval?.missingKeys ?? [],
+        autoDispatchWhenReady: Boolean(d.autoDispatchWhenReady),
       };
 
       if (isCompleted) {
@@ -214,6 +252,9 @@ export class AppointmentAssessmentsQueryService {
           submittedAt: pa.submittedAt,
           completenessScore: 100,
           isManualConfirmed: false,
+          prerequisitesSatisfied: true,
+          missingPrerequisites: [],
+          autoDispatchWhenReady: false,
         });
       }
     }

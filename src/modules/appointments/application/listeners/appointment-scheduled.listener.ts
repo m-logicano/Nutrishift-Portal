@@ -5,6 +5,7 @@ import {
 } from '@/modules/assessments/application/dispatch-assessment-link.service';
 import type {
   AssessmentDispatchPayload,
+  AssessmentModality,
   AssessmentPrefillVitals,
   DispatchChannel,
   InternalFormSchemaDefinition,
@@ -26,6 +27,8 @@ export interface AppointmentScheduledEvent {
   urlParamsMapping?: Partial<UrlParamsMapping>;
   formSchema?: InternalFormSchemaDefinition | null;
   vitals?: AssessmentPrefillVitals | null;
+  modality?: AssessmentModality;
+  autoDispatchOnUnlock?: boolean;
   channel?: DispatchChannel;
   targetChannels?: DispatchChannel[];
 }
@@ -59,6 +62,8 @@ export async function onAppointmentScheduledListener(
     urlParamsMapping: event.urlParamsMapping,
     formSchema: event.formSchema,
     vitals: event.vitals,
+    modality: event.modality,
+    autoDispatchOnUnlock: event.autoDispatchOnUnlock ?? true,
     targetChannels,
   };
 

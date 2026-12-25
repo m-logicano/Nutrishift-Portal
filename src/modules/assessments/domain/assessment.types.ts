@@ -1,8 +1,11 @@
 import { z } from 'zod';
 import {
+  AI_ANALYSIS_STATUSES,
   ANALYSIS_STRUCTURE_BUCKETS,
   ASSESSMENT_TYPES,
+  DISPATCH_STATUSES,
   PREFILL_SOURCE_KEYS,
+  SYNC_TARGET_STATUSES,
 } from '@/config/assessments';
 
 export const AssessmentStatusSchema = z.enum([
@@ -253,11 +256,36 @@ export const InternalFormSectionSchema = z.object({
 });
 export type InternalFormSection = z.infer<typeof InternalFormSectionSchema>;
 
+export const AssessmentModalitySchema = z.enum(['online-care', 'physical-clinic', 'unassigned']);
+
+export type AssessmentModality = z.infer<typeof AssessmentModalitySchema>;
+
+export const ConcreteCareModalitySchema = z.enum(['online-care', 'physical-clinic']);
+export type ConcreteCareModality = z.infer<typeof ConcreteCareModalitySchema>;
+
+export const FormPrerequisiteRuleSchema = z.object({
+  modalities: z.array(ConcreteCareModalitySchema).min(1),
+  requiredKeys: z.array(PrefillSourceKeySchema).min(1),
+  omitUrlKeys: z.array(PrefillSourceKeySchema).optional(),
+  blockDispatch: z.boolean().default(true),
+  holdAiAnalysisIfMissing: z.boolean().default(true),
+});
+export type FormPrerequisiteRule = z.infer<typeof FormPrerequisiteRuleSchema>;
+
+export const FormDispatchRequirementsSchema = z.object({
+  rules: z.array(FormPrerequisiteRuleSchema).default([]),
+});
+export type FormDispatchRequirements = z.infer<typeof FormDispatchRequirementsSchema>;
+
+export const AiAnalysisStatusSchema = z.enum(AI_ANALYSIS_STATUSES);
+export type AiAnalysisStatus = z.infer<typeof AiAnalysisStatusSchema>;
+
 export const InternalFormSchemaDefinitionSchema = z
   .object({
     analysisConfig: FormAnalysisConfigSchema.optional(),
     sections: z.array(InternalFormSectionSchema).optional().default([]),
     prefillBindings: z.array(FormPrefillBindingSchema).optional(),
+    dispatchRequirements: FormDispatchRequirementsSchema.optional(),
   })
   .passthrough();
 export type InternalFormSchemaDefinition = z.infer<typeof InternalFormSchemaDefinitionSchema>;
@@ -276,6 +304,8 @@ export const AssessmentDispatchPayloadSchema = z.object({
   urlParamsMapping: UrlParamsMappingSchema.partial().optional(),
   formSchema: InternalFormSchemaDefinitionSchema.nullable().optional(),
   vitals: AssessmentPrefillVitalsSchema.nullable().optional(),
+  modality: AssessmentModalitySchema.optional(),
+  autoDispatchOnUnlock: z.boolean().optional(),
   targetChannels: z.array(z.enum(['whatsapp', 'sms', 'email'])).default(['whatsapp', 'email']),
   attemptKey: z.string().optional(),
   dispatchMode: z.enum(['sync', 'outbox']).optional(),
@@ -287,13 +317,7 @@ export type AssessmentDispatchPayload = z.infer<typeof AssessmentDispatchPayload
 // Feature 057: Durable Dispatch & Clinical Ledger Contracts
 // ============================================================================
 
-export const DispatchStatusSchema = z.enum([
-  'pending',
-  'sent',
-  'partial',
-  'skipped_no_provider',
-  'failed',
-]);
+export const DispatchStatusSchema = z.enum(DISPATCH_STATUSES);
 
 export type DispatchStatus = z.infer<typeof DispatchStatusSchema>;
 
@@ -339,6 +363,8 @@ export const AppointmentAssessmentDispatchSchema = z.object({
   attemptCount: z.number().int().nonnegative(),
   lastError: z.string().nullable(),
   submittedAssessmentId: z.string().nullable(),
+  autoDispatchWhenReady: z.boolean().optional(),
+  autoDispatchChannels: z.array(DispatchChannelSchema).nullable().optional(),
   lastDispatchedAt: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -356,7 +382,7 @@ export const BookingAssessmentLinkSummarySchema = z.object({
 export type BookingAssessmentLinkSummary = z.infer<typeof BookingAssessmentLinkSummarySchema>;
 
 export const SyncTargetStateSchema = z.object({
-  status: z.enum(['pending', 'synced', 'skipped_conflict', 'skipped_no_vitals', 'failed']),
+  status: z.enum(SYNC_TARGET_STATUSES),
   remoteId: z.string().nullable().optional(),
   syncedAt: z.string().nullable().optional(),
   error: z.string().nullable().optional(),
@@ -393,10 +419,6 @@ export const RawUnmappedQuestionSchema = z.object({
 
 export type RawUnmappedQuestion = z.infer<typeof RawUnmappedQuestionSchema>;
 
-export const AssessmentModalitySchema = z.enum(['online-care', 'physical-clinic', 'unassigned']);
-
-export type AssessmentModality = z.infer<typeof AssessmentModalitySchema>;
-
 export const PatientAssessmentLedgerEntrySchema = z.object({
   id: z.string().uuid(),
   externalSubmissionId: z.string().min(1),
@@ -425,6 +447,7 @@ export const PatientAssessmentLedgerEntrySchema = z.object({
   sections: z.record(z.string(), z.unknown()),
   rawUnmappedQuestions: z.array(RawUnmappedQuestionSchema),
   syncStatus: AssessmentSyncStateSchema,
+  aiAnalysisStatus: AiAnalysisStatusSchema.optional(),
   erpnextAssessmentName: z.string().nullable(),
   erpnextVitalsName: z.string().nullable(),
   staffNotes: z.string().nullable(),
@@ -583,6 +606,7 @@ export const AppointmentAssessmentSummarySchema = z.object({
   totalForms: z.number().int().nonnegative(),
   completedCount: z.number().int().nonnegative(),
   pendingUnsentCount: z.number().int().nonnegative(),
+  awaitingPrerequisitesCount: z.number().int().nonnegative().optional(),
   sentAwaitingCount: z.number().int().nonnegative(),
   failedCount: z.number().int().nonnegative(),
   statusTone: AppointmentAssessmentStatusToneSchema,
@@ -611,6 +635,9 @@ export const AppointmentFormInstanceCardSchema = z.object({
   completenessScore: z.number().nullable().optional(),
   isManualConfirmed: z.boolean().optional(),
   sortOrder: z.number().int().optional(),
+  prerequisitesSatisfied: z.boolean().optional(),
+  missingPrerequisites: z.array(PrefillSourceKeySchema).optional(),
+  autoDispatchWhenReady: z.boolean().optional(),
 });
 export type AppointmentFormInstanceCard = z.infer<typeof AppointmentFormInstanceCardSchema>;
 

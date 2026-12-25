@@ -67,6 +67,17 @@ export const SEEDED_ASSESSMENT_FORMS: SeedAssessmentForm[] = [
         { source: 'patientEmail', urlParamKey: 'email' },
         { source: 'gender', urlParamKey: 'gender' },
       ],
+      dispatchRequirements: {
+        rules: [
+          {
+            modalities: ['physical-clinic'],
+            requiredKeys: ['weightKg', 'heightCm'],
+            omitUrlKeys: ['weightKg', 'heightCm', 'bmi'],
+            blockDispatch: true,
+            holdAiAnalysisIfMissing: true,
+          },
+        ],
+      },
       sections: [
         {
           id: 'personal_history',

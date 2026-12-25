@@ -202,6 +202,46 @@ describe('buildPersonalizedAssessmentUrl', () => {
     expect(parsedSynth.searchParams.has('entry.923817827')).toBe(false);
   });
 
+  it('appends ?modality= and declaratively omits omitUrlKeys for physical-clinic', () => {
+    const clinicUrl = buildPersonalizedAssessmentUrl({
+      appointmentId: 'APT-700',
+      patientId: 'PAT-700',
+      patientName: 'هدى محمود',
+      patientPhone: '01099988877',
+      patientEmail: 'hoda@example.com',
+      modality: 'physical-clinic',
+      vitals: {
+        weightKg: 78.5,
+        heightCm: 165,
+        bmi: 28.8,
+        age: 31,
+        gender: 'Female',
+      },
+      formId: 'evu5SnvQzaus',
+    });
+
+    const parsedClinic = new URL(clinicUrl);
+    expect(parsedClinic.searchParams.get('modality')).toBe('physical-clinic');
+    expect(parsedClinic.searchParams.has('weight')).toBe(false);
+    expect(parsedClinic.searchParams.has('height')).toBe(false);
+    expect(parsedClinic.searchParams.has('bmi')).toBe(false);
+    expect(parsedClinic.searchParams.get('age')).toBe('31');
+    expect(parsedClinic.searchParams.get('gender')).toBe('Female');
+
+    const onlineUrl = buildPersonalizedAssessmentUrl({
+      appointmentId: 'APT-701',
+      patientId: 'PAT-701',
+      patientName: 'هدى محمود',
+      modality: 'online-care',
+      vitals: { weightKg: 78.5, heightCm: 165 },
+      formId: 'evu5SnvQzaus',
+    });
+    const parsedOnline = new URL(onlineUrl);
+    expect(parsedOnline.searchParams.get('modality')).toBe('online-care');
+    expect(parsedOnline.searchParams.get('weight')).toBe('78.5');
+    expect(parsedOnline.searchParams.get('height')).toBe('165');
+  });
+
   it('fails loud with explicit error when unknown formId and no baseFormUrl are provided', () => {
     expect(() =>
       buildPersonalizedAssessmentUrl({

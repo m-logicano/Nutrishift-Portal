@@ -1,5 +1,6 @@
 import { APPOINTMENTS_CONFIG } from '@/config/appointments';
 import { APPOINTMENTS_COPY } from '@/copy/appointments';
+import type { DispatchStatus } from '@/modules/assessments/domain/assessment.types';
 import { ServiceConfigurationError } from '@/lib/errors';
 import {
   MultiServicePriceSnapshotSchema,
@@ -212,7 +213,7 @@ export interface MappedPortalAppointment {
   notes?: string;
   googleMeetLink?: string;
   assessmentUrl?: string;
-  assessmentDispatchStatus?: 'pending' | 'sent' | 'partial' | 'skipped_no_provider' | 'failed';
+  assessmentDispatchStatus?: DispatchStatus;
 }
 
 function mapPortalStatus(rawStatus: string): MappedPortalAppointment['status'] {

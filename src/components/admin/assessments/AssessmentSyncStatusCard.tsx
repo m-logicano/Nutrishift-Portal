@@ -13,6 +13,16 @@ export interface AssessmentSyncStatusCardProps {
   readonly defaultOpen?: boolean;
 }
 
+const HEALTHY_SKIP_STATUSES = new Set([
+  'skipped_no_vitals',
+  'skipped_clinic_authoritative',
+  'skipped_existing_vitals',
+]);
+
+function isHealthySyncState(status: AssessmentSyncState[keyof AssessmentSyncState]['status']): boolean {
+  return status === 'synced' || HEALTHY_SKIP_STATUSES.has(status);
+}
+
 export function AssessmentSyncStatusCard({
   syncStatus,
   locale = 'ar',
@@ -27,7 +37,7 @@ export function AssessmentSyncStatusCard({
     { key: 'erpnext_assessment', label: copy.syncTargets.erpnext_assessment },
   ];
 
-  const syncedCount = targets.filter((t) => syncStatus[t.key].status === 'synced').length;
+  const syncedCount = targets.filter((t) => isHealthySyncState(syncStatus[t.key].status)).length;
   const hasFailed = targets.some((t) => syncStatus[t.key].status === 'failed');
   const allSynced = syncedCount === targets.length;
 
@@ -81,7 +91,7 @@ export function AssessmentSyncStatusCard({
         <div className="px-5 pb-5 pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
           {targets.map(({ key, label }) => {
             const targetState = syncStatus[key];
-            const isOk = targetState.status === 'synced';
+            const isOk = isHealthySyncState(targetState.status);
             const isFailed = targetState.status === 'failed';
 
             const badgeClass = isOk

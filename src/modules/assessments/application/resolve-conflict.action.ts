@@ -13,6 +13,7 @@ import { ERPNextAssessmentGateway } from '../infrastructure/erpnext-assessment.g
 import { assessmentDispatchRepository } from '../infrastructure/repositories/assessment-dispatch.repo';
 import { assessmentLedgerRepository } from '../infrastructure/repositories/assessment-ledger.repo';
 import { erpnextAssessmentSyncProjector } from '../infrastructure/sync/erpnext-assessment-sync.projector';
+import { resolveAppointmentModality } from './resolve-appointment-modality';
 import type {
   IAssessmentDispatchRepository,
   IAssessmentLedgerRepository,
@@ -153,6 +154,11 @@ export async function resolveAssessmentConflictAction(
 
     const existing = await ledgerRepo.findById(assessmentId);
     if (existing) {
+      const resolvedModality =
+        existing.modality === 'unassigned' && existing.appointmentId
+          ? await resolveAppointmentModality(existing.appointmentId, existing.modality)
+          : existing.modality;
+
       const updated = await ledgerRepo.transitionStatusWithLock({
         id: existing.id,
         expectedVersion: expectedVersion ?? existing.version,
@@ -161,6 +167,7 @@ export async function resolveAssessmentConflictAction(
         staffNotes: staffNotes ?? null,
         reviewedBy: staff.email,
         conflictReason: null,
+        modality: resolvedModality,
       });
 
       if (updated.appointmentId) {

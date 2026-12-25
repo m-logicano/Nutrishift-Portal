@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { RowDataPacket } from 'mysql2/promise';
+import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import {
   assertMariaDbOrTest,
   executeQuery,
@@ -42,6 +42,8 @@ interface DispatchRow extends RowDataPacket {
   attempt_count: number;
   last_error: string | null;
   submitted_assessment_id: string | null;
+  auto_dispatch_when_ready?: number | boolean | null;
+  auto_dispatch_channels_json?: string | DispatchChannel[] | null;
   last_dispatched_at: string | Date | null;
   created_at: string | Date;
   updated_at: string | Date;
@@ -67,6 +69,11 @@ function mapDispatchRow(row: DispatchRow): AppointmentAssessmentDispatch {
     attemptCount: Number(row.attempt_count ?? 0),
     lastError: row.last_error,
     submittedAssessmentId: row.submitted_assessment_id,
+    autoDispatchWhenReady: Boolean(row.auto_dispatch_when_ready),
+    autoDispatchChannels: parseJsonColumn<DispatchChannel[] | null>(
+      row.auto_dispatch_channels_json ?? null,
+      null
+    ),
     lastDispatchedAt: row.last_dispatched_at
       ? formatMariaDbDateTime(row.last_dispatched_at)
       : null,
@@ -83,20 +90,36 @@ export class MariaDbAssessmentDispatchRepository implements IAssessmentDispatchR
     const id = crypto.randomUUID();
     const now = formatMariaDbDateTime(new Date());
     const source = input.assignmentSource || 'rule_auto';
+    const initialStatus: DispatchStatus = input.dispatchStatus ?? 'pending';
+    const autoReady = input.autoDispatchWhenReady ? 1 : 0;
+    const autoChannelsJson = input.autoDispatchChannels
+      ? JSON.stringify(input.autoDispatchChannels)
+      : null;
 
     await executeQuery(
       `INSERT INTO appointment_assessment_dispatches (
         id, appointment_id, patient_id, patient_name, patient_phone, patient_email,
-        form_id, assessment_url, primary_channel, dispatch_status, channel_results_json,
-        attempt_count, assignment_source, assignment_rule_id, assigned_by,
+        form_id, assessment_url, primary_channel, dispatch_status,
+        auto_dispatch_when_ready, auto_dispatch_channels_json,
+        channel_results_json, attempt_count, assignment_source, assignment_rule_id, assigned_by,
         created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, 0, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
       ON DUPLICATE KEY UPDATE
         patient_name = VALUES(patient_name),
         patient_phone = VALUES(patient_phone),
         patient_email = VALUES(patient_email),
         assessment_url = VALUES(assessment_url),
         primary_channel = VALUES(primary_channel),
+        dispatch_status = CASE
+          WHEN dispatch_status IN ('sent', 'partial') THEN dispatch_status
+          ELSE VALUES(dispatch_status)
+        END,
+        auto_dispatch_when_ready = CASE
+          WHEN dispatch_status IN ('sent', 'partial') THEN 0
+          WHEN VALUES(auto_dispatch_when_ready) = 1 THEN 1
+          ELSE auto_dispatch_when_ready
+        END,
+        auto_dispatch_channels_json = COALESCE(VALUES(auto_dispatch_channels_json), auto_dispatch_channels_json),
         assignment_source = COALESCE(VALUES(assignment_source), assignment_source),
         assignment_rule_id = COALESCE(VALUES(assignment_rule_id), assignment_rule_id),
         assigned_by = COALESCE(VALUES(assigned_by), assigned_by),
@@ -111,6 +134,9 @@ export class MariaDbAssessmentDispatchRepository implements IAssessmentDispatchR
         input.formId,
         input.assessmentUrl,
         input.primaryChannel,
+        initialStatus,
+        autoReady,
+        autoChannelsJson,
         JSON.stringify({}),
         source,
         input.assignmentRuleId ?? null,
@@ -151,22 +177,44 @@ export class MariaDbAssessmentDispatchRepository implements IAssessmentDispatchR
       update = formIdOrUpdate;
     }
 
+    const isHoldStatus = update.dispatchStatus === 'awaiting_prerequisites';
+    const nextAutoReady =
+      update.autoDispatchWhenReady !== undefined
+        ? update.autoDispatchWhenReady
+          ? 1
+          : 0
+        : isHoldStatus
+        ? 1
+        : 0;
+    const nextAutoChannels =
+      update.autoDispatchChannels !== undefined
+        ? update.autoDispatchChannels
+          ? JSON.stringify(update.autoDispatchChannels)
+          : null
+        : null;
+
     if (formId) {
       await executeQuery(
         `UPDATE appointment_assessment_dispatches
          SET dispatch_status = ?,
+             auto_dispatch_when_ready = ?,
+             auto_dispatch_channels_json = COALESCE(?, auto_dispatch_channels_json),
              channel_results_json = ?,
              provider_message_id = COALESCE(?, provider_message_id),
-             attempt_count = attempt_count + 1,
+             attempt_count = CASE WHEN ? THEN attempt_count ELSE attempt_count + 1 END,
              last_error = ?,
-             last_dispatched_at = ?,
+             last_dispatched_at = CASE WHEN ? THEN last_dispatched_at ELSE ? END,
              updated_at = ?
          WHERE appointment_id = ? AND form_id = ?`,
         [
           update.dispatchStatus,
+          nextAutoReady,
+          nextAutoChannels,
           JSON.stringify(update.channelResults),
           update.providerMessageId ?? null,
+          isHoldStatus ? 1 : 0,
           update.lastError ?? null,
+          isHoldStatus ? 1 : 0,
           now,
           now,
           appointmentId,
@@ -312,6 +360,7 @@ export class MariaDbAssessmentDispatchRepository implements IAssessmentDispatchR
         totalForms: 0,
         completedCount: 0,
         pendingUnsentCount: 0,
+        awaitingPrerequisitesCount: 0,
         sentAwaitingCount: 0,
         failedCount: 0,
         statusTone: 'none',
@@ -381,6 +430,9 @@ export class MariaDbAssessmentDispatchRepository implements IAssessmentDispatchR
         summary.sentAwaitingCount += 1;
       } else if (d.dispatch_status === 'failed') {
         summary.failedCount += 1;
+      } else if (d.dispatch_status === 'awaiting_prerequisites') {
+        summary.awaitingPrerequisitesCount = (summary.awaitingPrerequisitesCount ?? 0) + 1;
+        summary.pendingUnsentCount += 1;
       } else {
         summary.pendingUnsentCount += 1;
       }
@@ -431,7 +483,10 @@ export class MariaDbAssessmentDispatchRepository implements IAssessmentDispatchR
       return [];
     }
 
-    const conditions: string[] = ['submitted_assessment_id IS NULL'];
+    const conditions: string[] = [
+      'submitted_assessment_id IS NULL',
+      "dispatch_status <> 'awaiting_prerequisites'",
+    ];
     const params: SqlParam[] = [];
 
     if (options.appointmentIds && options.appointmentIds.length > 0) {
@@ -451,6 +506,58 @@ export class MariaDbAssessmentDispatchRepository implements IAssessmentDispatchR
 
     const rows = await executeQuery<DispatchRow[]>(query, params);
     return rows.map(mapDispatchRow);
+  }
+
+  async listHeldForAutoDispatchByAppointment(
+    appointmentId: string
+  ): Promise<AppointmentAssessmentDispatch[]> {
+    const pool = getMariaDbPool();
+    assertMariaDbOrTest(pool, 'MariaDbAssessmentDispatchRepository');
+    if (!pool && isVitestRuntime()) {
+      return [];
+    }
+    const rows = await executeQuery<DispatchRow[]>(
+      `SELECT * FROM appointment_assessment_dispatches
+       WHERE appointment_id = ?
+         AND dispatch_status = 'awaiting_prerequisites'
+         AND auto_dispatch_when_ready = 1
+         AND submitted_assessment_id IS NULL
+       ORDER BY created_at ASC`,
+      [appointmentId]
+    );
+    return rows.map(mapDispatchRow);
+  }
+
+  async claimHeldDispatchForAutoSend(appointmentId: string, formId: string): Promise<boolean> {
+    assertMariaDbOrTest(getMariaDbPool(), 'MariaDbAssessmentDispatchRepository');
+    const now = formatMariaDbDateTime(new Date());
+    const result = await executeQuery<ResultSetHeader>(
+      `UPDATE appointment_assessment_dispatches
+       SET auto_dispatch_when_ready = 0,
+           updated_at = ?
+       WHERE appointment_id = ?
+         AND form_id = ?
+         AND dispatch_status = 'awaiting_prerequisites'
+         AND auto_dispatch_when_ready = 1
+         AND submitted_assessment_id IS NULL`,
+      [now, appointmentId, formId]
+    );
+    return result.affectedRows === 1;
+  }
+
+  async restoreHeldDispatchAutoSend(appointmentId: string, formId: string): Promise<void> {
+    assertMariaDbOrTest(getMariaDbPool(), 'MariaDbAssessmentDispatchRepository');
+    const now = formatMariaDbDateTime(new Date());
+    await executeQuery(
+      `UPDATE appointment_assessment_dispatches
+       SET auto_dispatch_when_ready = 1,
+           updated_at = ?
+       WHERE appointment_id = ?
+         AND form_id = ?
+         AND dispatch_status = 'awaiting_prerequisites'
+         AND submitted_assessment_id IS NULL`,
+      [now, appointmentId, formId]
+    );
   }
 }
 

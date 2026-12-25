@@ -3,13 +3,19 @@ import { formatMariaDbDateTime } from '@/server/db/schema';
 import { resolvePatientIdentity } from '@/modules/patients/application/resolve-patient-identity';
 import { ERPNextPatientGateway } from '@/modules/patients/infrastructure/erpnext-patient.gateway';
 import { extractAssessmentAnalysis } from '../domain/vitals-extractor';
+import { evaluateFormPrerequisites } from '../domain/evaluate-prerequisites';
 import { adaptFilloutSubmission } from '../infrastructure/adapters/fillout.adapter';
 import { formSchemaAdapterRegistry } from '@/config/forms/registry';
 import { assessmentFormCatalogRepository } from '../infrastructure/repositories/assessment-form-catalog.repo';
 import { assessmentDispatchRepository } from '../infrastructure/repositories/assessment-dispatch.repo';
 import { assessmentLedgerRepository } from '../infrastructure/repositories/assessment-ledger.repo';
 import { erpnextAssessmentSyncProjector } from '../infrastructure/sync/erpnext-assessment-sync.projector';
-import { dispatchAiAnalysisWorkflow } from './dispatch-ai-analysis-workflow.service';
+import {
+  buildEffectiveVitalsForAi,
+  dispatchAiAnalysisWorkflow,
+} from './dispatch-ai-analysis-workflow.service';
+import { resolveAppointmentModality } from './resolve-appointment-modality';
+import { resolveAppointmentAssessmentPrefill } from './resolve-appointment-prefill';
 import type {
   IAssessmentDispatchRepository,
   IAssessmentLedgerRepository,
@@ -54,6 +60,10 @@ export interface IngestAssessmentDeps {
   dispatchRepo?: IAssessmentDispatchRepository;
   patientGateway?: ERPNextPatientGateway;
   syncProjector?: IAssessmentSyncProjector;
+  resolveModality?: (
+    appointmentId?: string | null,
+    fallbackHint?: string | null
+  ) => Promise<AssessmentModality>;
 }
 
 function readOptionalQuestionString(
@@ -66,14 +76,6 @@ function readOptionalQuestionString(
   }
   const str = String(match.value).trim();
   return str.length > 0 ? str : null;
-}
-
-function resolveModalityFromParams(urlParameters: Record<string, string | undefined>): AssessmentModality {
-  const raw = urlParameters.modality;
-  if (raw === 'online-care' || raw === 'physical-clinic') {
-    return raw;
-  }
-  return 'unassigned';
 }
 
 export async function ingestAssessmentAction(
@@ -137,9 +139,15 @@ export async function ingestAssessmentAction(
   const resolvedPatientId = identityRes.resolvedPatient?.patientId || null;
 
   // Dynamically resolve form schema adapter from catalog or registry
+  let formDef = null;
+  try {
+    formDef = await assessmentFormCatalogRepository.findByFormId(formId);
+  } catch {
+    formDef = null;
+  }
+
   let sections: Record<string, unknown>;
   try {
-    const formDef = await assessmentFormCatalogRepository.findByFormId(formId);
     const adapterKey = formDef?.schemaAdapterKey || formId;
     const adapter = formSchemaAdapterRegistry.resolve(adapterKey);
     sections = adapter
@@ -200,6 +208,55 @@ export async function ingestAssessmentAction(
     ? ((sections.foodRecallAnalysis as { recallMeta?: { recallScope?: FoodRecallScope } })?.recallMeta?.recallScope ?? '72-h')
     : null;
 
+  const resolvedModality = deps.resolveModality
+    ? await deps.resolveModality(effectiveAppointmentId, urlParameters.modality)
+    : await resolveAppointmentModality(effectiveAppointmentId, urlParameters.modality);
+
+  const submittedVitals = {
+    weightKg: vitals.weightKg,
+    heightCm: vitals.heightCm,
+    bmi: vitals.bmi,
+    age: vitals.age,
+    gender: vitals.gender,
+  };
+
+  let aiHydrationPrefill = null;
+  if (effectiveAppointmentId) {
+    try {
+      aiHydrationPrefill = await resolveAppointmentAssessmentPrefill({
+        appointmentId: effectiveAppointmentId,
+        patientId: resolvedPatientId,
+      });
+    } catch {
+      aiHydrationPrefill = null;
+    }
+  }
+
+  const effectiveVitalsForAi = buildEffectiveVitalsForAi(
+    submittedVitals,
+    aiHydrationPrefill?.vitals
+  );
+  const aiPrereqEval = evaluateFormPrerequisites({
+    formSchema: formDef?.formSchema,
+    modality: resolvedModality,
+    prefill: {
+      patientCode: resolvedPatientId,
+      appointmentId: effectiveAppointmentId,
+      patientPhone: phoneParam,
+      patientName: nameParam,
+      patientEmail: emailParam ?? aiHydrationPrefill?.patientEmail,
+      vitals: {
+        ...aiHydrationPrefill?.vitals,
+        weightKg: effectiveVitalsForAi.weightKg ?? null,
+        heightCm: effectiveVitalsForAi.heightCm ?? null,
+        bmi: effectiveVitalsForAi.bmi ?? null,
+        age: effectiveVitalsForAi.age ?? null,
+        gender: effectiveVitalsForAi.gender ?? null,
+      },
+    },
+  });
+  const shouldHoldAiAnalysis = !aiPrereqEval.satisfied && aiPrereqEval.holdAiAnalysisIfMissing;
+
   const createdEntry = await ledgerRepo.create({
     id: assessmentUuid,
     externalSubmissionId: submissionId,
@@ -211,23 +268,18 @@ export async function ingestAssessmentAction(
     patientPhoneSubmitted: phoneParam ?? null,
     patientEmailSubmitted: emailParam,
     status,
-    modality: resolveModalityFromParams(urlParameters),
+    modality: resolvedModality,
     assessmentType: resolvedAssessmentType,
     recallScope: resolvedRecallScope,
     identityTier: identityRes.status,
     conflictReason: identityRes.conflictReason ?? null,
     warnings: identityRes.warnings ?? [],
-    vitals: {
-      weightKg: vitals.weightKg,
-      heightCm: vitals.heightCm,
-      bmi: vitals.bmi,
-      age: vitals.age,
-      gender: vitals.gender,
-    },
+    vitals: submittedVitals,
     clinicalFlags,
     sections: { ...sections },
     rawUnmappedQuestions,
     syncStatus: initialSyncState,
+    aiAnalysisStatus: shouldHoldAiAnalysis ? 'awaiting_prerequisites' : 'pending',
     erpnextAssessmentName: null,
     erpnextVitalsName: null,
     staffNotes: null,
@@ -251,24 +303,35 @@ export async function ingestAssessmentAction(
     erpnextVitalsName: syncStatus.erpnext_vitals.remoteId ?? null,
   });
 
-  // Fire-and-forget async n8n AI-Analysis trigger; never fails assessment ingestion
-  void dispatchAiAnalysisWorkflow({
-    assessmentId: createdEntry.id,
-    externalSubmissionId: createdEntry.externalSubmissionId,
-    formId: createdEntry.formId,
-    assessmentType: createdEntry.assessmentType,
-    patientId: createdEntry.patientId,
-    patientName: createdEntry.patientNameSubmitted,
-    patientPhone: createdEntry.patientPhoneSubmitted,
-    patientEmail: createdEntry.patientEmailSubmitted,
-    submittedAt: createdEntry.submittedAt,
-    vitals: createdEntry.vitals,
-    clinicalFlags: createdEntry.clinicalFlags,
-    sections: createdEntry.sections,
-    rawUnmappedQuestions: createdEntry.rawUnmappedQuestions,
-  }).catch((err) => {
-    console.warn('[Ingest Assessment] Async AI workflow trigger warning:', err);
-  });
+  // Trigger n8n AI-Analysis only when prerequisites are satisfied; otherwise hold until vitals arrive
+  if (!shouldHoldAiAnalysis) {
+    void dispatchAiAnalysisWorkflow({
+      assessmentId: createdEntry.id,
+      externalSubmissionId: createdEntry.externalSubmissionId,
+      formId: createdEntry.formId,
+      assessmentType: createdEntry.assessmentType,
+      patientId: createdEntry.patientId,
+      patientName: createdEntry.patientNameSubmitted,
+      patientPhone: createdEntry.patientPhoneSubmitted,
+      patientEmail: createdEntry.patientEmailSubmitted,
+      submittedAt: createdEntry.submittedAt,
+      vitals: effectiveVitalsForAi,
+      clinicalFlags: createdEntry.clinicalFlags,
+      sections: createdEntry.sections,
+      rawUnmappedQuestions: createdEntry.rawUnmappedQuestions,
+    })
+      .then(async (aiRes) => {
+        if (ledgerRepo.updateAiAnalysisStatus) {
+          await ledgerRepo.updateAiAnalysisStatus(
+            createdEntry.id,
+            aiRes.dispatched ? 'dispatched' : 'failed'
+          );
+        }
+      })
+      .catch((err) => {
+        console.warn('[Ingest Assessment] Async AI workflow trigger warning:', err);
+      });
+  }
 
   return {
     success: true,

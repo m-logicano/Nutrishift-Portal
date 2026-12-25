@@ -23,6 +23,34 @@ export const ASSESSMENT_TYPES = [
   'symptoms',
 ] as const;
 
+export const AI_ANALYSIS_STATUSES = [
+  'pending',
+  'awaiting_prerequisites',
+  'dispatched',
+  'failed',
+] as const;
+
+export type AiAnalysisStatus = (typeof AI_ANALYSIS_STATUSES)[number];
+
+export const DISPATCH_STATUSES = [
+  'pending',
+  'awaiting_prerequisites',
+  'sent',
+  'partial',
+  'skipped_no_provider',
+  'failed',
+] as const;
+
+export const SYNC_TARGET_STATUSES = [
+  'pending',
+  'synced',
+  'skipped_conflict',
+  'skipped_no_vitals',
+  'skipped_clinic_authoritative',
+  'skipped_existing_vitals',
+  'failed',
+] as const;
+
 export const ANALYSIS_STRUCTURE_BUCKETS = [
   'pros',
   'cons',
@@ -87,6 +115,7 @@ export const ASSESSMENT_CONFIG = {
     appointmentKey: 'appointment',
     phoneKey: 'phone',
     nameKey: 'name',
+    modalityKey: 'modality',
   },
   syntheticEmailDomain: '@portal.nutri-shift.com',
   webhook: {
@@ -105,6 +134,7 @@ export const ASSESSMENT_CONFIG = {
     primaryChannel: 'whatsapp' as const,
     defaultChannels: ['whatsapp', 'email'] as const,
     defaultFallbackName: 'المشترك',
+    prereqUnlockAttemptKey: 'prereq-unlock',
   },
   identity: {
     onAppointmentNotFound: 'conflict_if_supplied' as const,

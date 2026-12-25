@@ -1,10 +1,12 @@
 import { ASSESSMENT_CONFIG } from '@/config/assessments';
 import { SEEDED_ASSESSMENT_FORMS } from '@/config/forms/seed-catalog';
 import type {
+  AssessmentModality,
   AssessmentPrefillVitals,
   InternalFormSchemaDefinition,
   UrlParamsMapping,
 } from '@/modules/assessments/domain/assessment.types';
+import { collectOmittedUrlKeysForModality } from '@/modules/assessments/domain/evaluate-prerequisites';
 import {
   collectSchemaPrefillBindings,
   resolvePrefillValueMap,
@@ -17,6 +19,7 @@ export interface BuildAssessmentUrlInput {
   patientPhone?: string;
   patientEmail?: string | null;
   vitals?: AssessmentPrefillVitals | null;
+  modality?: AssessmentModality | null;
   formId?: string;
   baseFormUrl?: string;
   urlParamsMapping?: Partial<UrlParamsMapping>;
@@ -44,6 +47,7 @@ function appendSchemaBindings(
   const bindings = collectSchemaPrefillBindings(schema);
   if (bindings.length === 0) return;
 
+  const omittedKeys = collectOmittedUrlKeysForModality(schema, input.modality);
   const valueMap = resolvePrefillValueMap({
     patientCode: input.patientId,
     appointmentId: input.appointmentId,
@@ -54,6 +58,9 @@ function appendSchemaBindings(
   });
 
   for (const binding of bindings) {
+    if (omittedKeys.has(binding.source)) {
+      continue;
+    }
     const paramKey = binding.urlParamKey || binding.fieldId;
     const val = valueMap[binding.source];
     if (paramKey && val !== undefined && !params.has(paramKey)) {
@@ -102,6 +109,9 @@ export function buildPersonalizedAssessmentUrl(input: BuildAssessmentUrlInput): 
     params.set(keys.phoneKey, input.patientPhone);
   }
   if (input.patientName) params.set(keys.nameKey, input.patientName);
+  if (input.modality && input.modality !== 'unassigned') {
+    params.set(ASSESSMENT_CONFIG.filloutUrlParams.modalityKey, input.modality);
+  }
 
   appendSchemaBindings(params, schema, input);
   return appendQueryToBaseUrl(rawBase.trim(), formId, params.toString());

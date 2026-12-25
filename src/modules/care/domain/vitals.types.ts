@@ -7,6 +7,9 @@ export const VitalsSourceSchema = z.enum([
 ]);
 export type VitalsSource = z.infer<typeof VitalsSourceSchema>;
 
+export const VitalsOriginSchema = z.enum(['staff', 'patient_assessment', 'inbody_scan']);
+export type VitalsOrigin = z.infer<typeof VitalsOriginSchema>;
+
 export const VisceralRiskSchema = z.enum(['Normal', 'Elevated', 'High Risk']);
 export type VisceralRisk = z.infer<typeof VisceralRiskSchema>;
 
@@ -20,6 +23,8 @@ export const VitalSignsRecordSchema = z.object({
   recordedTime: z.string().optional(),
   recordedBy: z.string().optional(),
   source: VitalsSourceSchema.default('physical-clinic'),
+  origin: VitalsOriginSchema.optional(),
+  isSelfReported: z.boolean().optional(),
   weightKg: z.number().positive().optional().nullable(),
   heightCm: z.number().positive().optional().nullable(),
   bmi: z.number().positive().optional().nullable(),

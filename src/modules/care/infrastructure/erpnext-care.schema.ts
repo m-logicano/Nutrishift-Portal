@@ -197,6 +197,7 @@ export interface ParsedNoteMetadata {
   noteMeetingLink?: string;
   noteBranch?: string;
   noteInbodyUrl?: string;
+  noteSource?: string;
 }
 
 function escapeRegExp(str: string): string {
@@ -235,13 +236,15 @@ export function parseNoteMetadata(rawNote?: string | null): ParsedNoteMetadata {
   const meet = extractMarkerValue(mod.stripped, markers.meetingPrefix);
   const branch = extractMarkerValue(meet.stripped, markers.branchPrefix);
   const inbody = extractMarkerValue(branch.stripped, markers.inbodyPrefix);
-  const humanMeta = extractHumanOnlineMetadata(inbody.stripped);
+  const source = extractMarkerValue(inbody.stripped, markers.sourcePrefix);
+  const humanMeta = extractHumanOnlineMetadata(source.stripped);
   return {
-    cleanNotes: inbody.stripped || undefined,
+    cleanNotes: source.stripped || undefined,
     noteModality: mod.value || (humanMeta.isOnlineLabel ? CARE_CONFIG.modalities.online : undefined),
     noteMeetingLink: meet.value || humanMeta.meetingLink,
     noteBranch: branch.value,
     noteInbodyUrl: inbody.value,
+    noteSource: source.value,
   };
 }
 

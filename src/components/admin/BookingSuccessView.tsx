@@ -42,6 +42,7 @@ import type { ClinicDefaults } from '@/modules/admin/clinic-settings.types';
 import type { AppointmentFinancialSnapshot } from '@/modules/billing/types';
 import type { Slot } from '@/modules/appointments/types';
 import type { BookingMode } from '@/config/appointments';
+import type { DispatchStatus } from '@/modules/assessments/domain/assessment.types';
 
 export interface BookingSuccessData {
   appointmentId: string;
@@ -70,7 +71,7 @@ export interface BookingSuccessData {
   modality?: 'In-Clinic' | 'Telehealth';
   meetingLink?: string;
   assessmentUrl?: string;
-  assessmentDispatchStatus?: 'pending' | 'sent' | 'partial' | 'skipped_no_provider' | 'failed';
+  assessmentDispatchStatus?: DispatchStatus;
 }
 
 interface Props {

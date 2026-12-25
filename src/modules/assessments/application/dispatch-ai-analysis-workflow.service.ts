@@ -1,5 +1,6 @@
 import { ASSESSMENT_CONFIG } from '@/config/assessments';
 import type {
+  AssessmentPrefillVitals,
   AssessmentType,
   AssessmentVitals,
   ClinicalFlags,
@@ -8,6 +9,31 @@ import type {
   RawUnmappedQuestion,
 } from '../domain/assessment.types';
 import { assessmentFormCatalogRepository } from '../infrastructure/repositories/assessment-form-catalog.repo';
+
+/**
+ * Overlays measured appointment vitals onto an assessment's vitals object for AI analysis
+ * without mutating the patient's originally submitted self-reported record.
+ */
+export function buildEffectiveVitalsForAi(
+  submittedVitals: Partial<AssessmentVitals>,
+  measuredPrefill?: AssessmentPrefillVitals | null
+): Partial<AssessmentVitals> {
+  if (!measuredPrefill) {
+    return submittedVitals;
+  }
+  const normalizedGender =
+    measuredPrefill.gender === 'Male' || measuredPrefill.gender === 'Female'
+      ? measuredPrefill.gender
+      : undefined;
+  return {
+    ...submittedVitals,
+    weightKg: measuredPrefill.weightKg ?? submittedVitals.weightKg ?? null,
+    heightCm: measuredPrefill.heightCm ?? submittedVitals.heightCm ?? null,
+    bmi: measuredPrefill.bmi ?? submittedVitals.bmi ?? null,
+    age: measuredPrefill.age ?? submittedVitals.age ?? null,
+    gender: normalizedGender ?? submittedVitals.gender ?? null,
+  };
+}
 
 export interface DispatchAiAnalysisWorkflowInput {
   readonly assessmentId: string;

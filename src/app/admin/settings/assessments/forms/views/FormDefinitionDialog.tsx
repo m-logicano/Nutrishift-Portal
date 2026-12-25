@@ -11,11 +11,13 @@ import {
   CheckCircle,
   Download,
   Loader2,
+  ShieldCheck,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
+import { PREFILL_SOURCE_KEYS, type PrefillSourceKey } from '@/config/assessments';
 import { assessmentsCopyAr } from '@/copy/assessments.ar';
 import {
   upsertAssessmentFormAction,
@@ -23,10 +25,16 @@ import {
 } from '@/actions/assessment-settings';
 import type {
   AssessmentFormDefinition,
+  ConcreteCareModality,
+  FormDispatchRequirements,
   FormKind,
   FormPlatform,
   InternalFormSchemaDefinition,
 } from '@/modules/assessments/domain/assessment.types';
+
+const CONFIGURABLE_PREREQUISITE_KEYS: readonly PrefillSourceKey[] = PREFILL_SOURCE_KEYS.filter(
+  (k) => !['patientCode', 'appointmentId', 'patientPhone', 'patientName'].includes(k)
+);
 
 interface Props {
   open: boolean;
@@ -54,6 +62,11 @@ export function FormDefinitionDialog({
   const [erpnextTemplateName, setErpnextTemplateName] = useState('');
   const [isActive, setIsActive] = useState(true);
   const [importedSchema, setImportedSchema] = useState<InternalFormSchemaDefinition | null>(null);
+  const [reqClinic, setReqClinic] = useState(false);
+  const [reqOnline, setReqOnline] = useState(false);
+  const [reqKeys, setReqKeys] = useState<PrefillSourceKey[]>([]);
+  const [omitFromUrl, setOmitFromUrl] = useState(true);
+  const [holdAiIfMissing, setHoldAiIfMissing] = useState(true);
 
   const [isPending, startTransition] = useTransition();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -72,6 +85,12 @@ export function FormDefinitionDialog({
       setErpnextTemplateName(form.erpnextTemplateName || '');
       setIsActive(form.isActive);
       setImportedSchema(form.formSchema || null);
+      const firstRule = form.formSchema?.dispatchRequirements?.rules?.[0];
+      setReqClinic(Boolean(firstRule?.modalities.includes('physical-clinic')));
+      setReqOnline(Boolean(firstRule?.modalities.includes('online-care')));
+      setReqKeys(firstRule?.requiredKeys ?? []);
+      setOmitFromUrl(Boolean(firstRule?.omitUrlKeys && firstRule.omitUrlKeys.length > 0));
+      setHoldAiIfMissing(firstRule?.holdAiAnalysisIfMissing ?? true);
     } else {
       setFormId('');
       setTitleAr('');
@@ -83,6 +102,11 @@ export function FormDefinitionDialog({
       setErpnextTemplateName('');
       setIsActive(true);
       setImportedSchema(null);
+      setReqClinic(false);
+      setReqOnline(false);
+      setReqKeys([]);
+      setOmitFromUrl(true);
+      setHoldAiIfMissing(true);
     }
     setErrorMessage(null);
     setImportMessage(null);
@@ -120,6 +144,31 @@ export function FormDefinitionDialog({
             ? `/portal/assessments/${cleanId}`
             : baseUrl.trim();
 
+        const baseSchema: InternalFormSchemaDefinition =
+          (formKind === 'internal' ? importedSchema : form?.formSchema) ?? { sections: [] };
+        const selectedModalities: ConcreteCareModality[] = [
+          ...(reqClinic ? (['physical-clinic'] as const) : []),
+          ...(reqOnline ? (['online-care'] as const) : []),
+        ];
+        const dispatchRequirements: FormDispatchRequirements | undefined =
+          selectedModalities.length > 0 && reqKeys.length > 0
+            ? {
+                rules: [
+                  {
+                    modalities: selectedModalities,
+                    requiredKeys: reqKeys,
+                    omitUrlKeys: omitFromUrl ? reqKeys : undefined,
+                    blockDispatch: true,
+                    holdAiAnalysisIfMissing: holdAiIfMissing,
+                  },
+                ],
+              }
+            : undefined;
+        const mergedSchema: InternalFormSchemaDefinition = {
+          ...baseSchema,
+          dispatchRequirements,
+        };
+
         const res = await upsertAssessmentFormAction({
           formId: cleanId,
           formKind,
@@ -136,7 +185,7 @@ export function FormDefinitionDialog({
             nameKey: 'name',
           },
           erpnextTemplateName: erpnextTemplateName.trim() || undefined,
-          formSchema: formKind === 'internal' ? importedSchema : form?.formSchema ?? undefined,
+          formSchema: mergedSchema,
           schemaAdapterKey:
             platform === 'google_forms'
               ? 'google_forms_v1'
@@ -398,6 +447,106 @@ export function FormDefinitionDialog({
               <p className="text-[11px] text-slate-500 leading-relaxed">
                 {formKind === 'external' ? copy.formIdHintExternal : copy.formIdHintInternal}
               </p>
+            </div>
+
+            {/* 4. Dispatch Prerequisites Gate */}
+            <div className="p-3.5 rounded-xl bg-amber-50/40 border border-amber-200/80 space-y-3">
+              <div className="flex items-start gap-2">
+                <ShieldCheck className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                <div>
+                  <div className="text-xs font-bold text-slate-800">{copy.prerequisites.title}</div>
+                  <p className="text-[11px] text-slate-500">{copy.prerequisites.subtitle}</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={reqClinic}
+                    onChange={(e) => setReqClinic(e.target.checked)}
+                    disabled={isPending}
+                    className="rounded border-slate-300 text-[#1C3B2B] focus:ring-[#1C3B2B]"
+                  />
+                  <span>{copy.prerequisites.requireInClinicLabel}</span>
+                </label>
+                <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={reqOnline}
+                    onChange={(e) => setReqOnline(e.target.checked)}
+                    disabled={isPending}
+                    className="rounded border-slate-300 text-[#1C3B2B] focus:ring-[#1C3B2B]"
+                  />
+                  <span>{copy.prerequisites.requireOnlineLabel}</span>
+                </label>
+              </div>
+
+              {(reqClinic || reqOnline) && (
+                <>
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-semibold text-slate-700">
+                      {copy.prerequisites.requiredFieldsLabel}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {CONFIGURABLE_PREREQUISITE_KEYS.map((key) => {
+                        const selected = reqKeys.includes(key);
+                        const label =
+                          (
+                            assessmentsCopyAr.modal.prerequisites.fieldLabels as Record<
+                              PrefillSourceKey,
+                              string
+                            >
+                          )[key] || key;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            disabled={isPending}
+                            onClick={() =>
+                              setReqKeys((prev) =>
+                                prev.includes(key)
+                                  ? prev.filter((k) => k !== key)
+                                  : [...prev, key]
+                              )
+                            }
+                            className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
+                              selected
+                                ? 'bg-[#1C3B2B] text-white border-[#1C3B2B]'
+                                : 'bg-white text-slate-700 border-slate-200 hover:border-amber-300'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5 pt-1">
+                    <label className="flex items-center gap-2 text-[11px] text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={omitFromUrl}
+                        onChange={(e) => setOmitFromUrl(e.target.checked)}
+                        disabled={isPending}
+                        className="rounded border-slate-300 text-[#1C3B2B]"
+                      />
+                      <span>{copy.prerequisites.omitFromUrlLabel}</span>
+                    </label>
+                    <label className="flex items-center gap-2 text-[11px] text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={holdAiIfMissing}
+                        onChange={(e) => setHoldAiIfMissing(e.target.checked)}
+                        disabled={isPending}
+                        className="rounded border-slate-300 text-[#1C3B2B]"
+                      />
+                      <span>{copy.prerequisites.holdAiLabel}</span>
+                    </label>
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Active Toggle */}

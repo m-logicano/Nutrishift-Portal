@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { BOOKING_CHANNELS, type BookingChannel, type BookingMode } from '@/config/appointments';
+import type { DispatchStatus } from '@/modules/assessments/domain/assessment.types';
 import type { PriceSnapshot } from '@/modules/catalog/types';
 import type { MultiServicePriceSnapshot } from '@/modules/catalog/domain/catalog.types';
 
@@ -340,7 +341,7 @@ export interface BookingConfirmation {
   appointmentDate?: string;
   notes?: string;
   assessmentUrl?: string;
-  assessmentDispatchStatus?: 'pending' | 'sent' | 'partial' | 'skipped_no_provider' | 'failed';
+  assessmentDispatchStatus?: DispatchStatus;
 }
 
 export interface LiveQueueEntry {

@@ -55,4 +55,22 @@ describe('AssessmentLinkActions', () => {
     expect(html).toContain(copy.startSurveyNow);
     expect(html).toContain(copy.copyLink);
   });
+
+  it('never leaks assessment url or send buttons when dispatchStatus is awaiting_prerequisites', () => {
+    const html = renderToStaticMarkup(
+      <AssessmentLinkActions
+        appointmentId="APT-004"
+        patientId="PAT-004"
+        patientName="كريم علي"
+        variant="patient-cta"
+        dispatchStatus="awaiting_prerequisites"
+      />
+    );
+
+    expect(html).toContain(copy.statuses.awaiting_prerequisites);
+    expect(html).toContain(copy.awaitingPrerequisitesNotice);
+    expect(html).not.toContain('forms.fillout.com');
+    expect(html).not.toContain(copy.startSurveyNow);
+    expect(html).not.toContain(copy.copyLink);
+  });
 });

@@ -9,6 +9,7 @@ import {
 import { formatMariaDbDateTime } from '@/server/db/schema';
 import {
   AssessmentConflictError,
+  type AiAnalysisStatus,
   type AssessmentModality,
   type AssessmentStatus,
   type AssessmentSyncState,
@@ -50,6 +51,7 @@ interface AssessmentLedgerRow extends RowDataPacket {
   sections_json: string | Record<string, unknown>;
   raw_unmapped_json: string | RawUnmappedQuestion[];
   sync_status_json: string | AssessmentSyncState;
+  ai_analysis_status?: AiAnalysisStatus;
   erpnext_assessment_name: string | null;
   erpnext_vitals_name: string | null;
   staff_notes: string | null;
@@ -97,6 +99,7 @@ function mapLedgerRow(row: AssessmentLedgerRow): PatientAssessmentLedgerEntry {
     sections: parseJsonColumn(row.sections_json, {}),
     rawUnmappedQuestions: parseJsonColumn(row.raw_unmapped_json, []),
     syncStatus: parseJsonColumn(row.sync_status_json, DEFAULT_SYNC_STATE),
+    aiAnalysisStatus: row.ai_analysis_status ?? 'pending',
     erpnextAssessmentName: row.erpnext_assessment_name,
     erpnextVitalsName: row.erpnext_vitals_name,
     staffNotes: row.staff_notes,
@@ -134,9 +137,9 @@ export class MariaDbAssessmentLedgerRepository implements IAssessmentLedgerRepos
         patient_name_submitted, patient_phone_submitted, patient_email_submitted,
         status, modality, assessment_type, recall_scope, identity_tier, conflict_reason,
         warnings_json, vitals_json, clinical_flags_json, sections_json,
-        raw_unmapped_json, sync_status_json, erpnext_assessment_name, erpnext_vitals_name,
+        raw_unmapped_json, sync_status_json, ai_analysis_status, erpnext_assessment_name, erpnext_vitals_name,
         staff_notes, reviewed_by, reviewed_at, version, submitted_at, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         entry.id,
         entry.externalSubmissionId,
@@ -159,6 +162,7 @@ export class MariaDbAssessmentLedgerRepository implements IAssessmentLedgerRepos
         JSON.stringify(entry.sections),
         JSON.stringify(entry.rawUnmappedQuestions),
         JSON.stringify(entry.syncStatus),
+        entry.aiAnalysisStatus ?? 'pending',
         entry.erpnextAssessmentName,
         entry.erpnextVitalsName,
         entry.staffNotes,
@@ -525,6 +529,35 @@ export class MariaDbAssessmentLedgerRepository implements IAssessmentLedgerRepos
         now,
         id,
       ]
+    );
+  }
+
+  async listHeldForAiAnalysisByAppointment(
+    appointmentId: string
+  ): Promise<PatientAssessmentLedgerEntry[]> {
+    const pool = getMariaDbPool();
+    assertMariaDbOrTest(pool, 'MariaDbAssessmentLedgerRepository');
+    if (!pool && isVitestRuntime()) {
+      return [];
+    }
+    const rows = await executeQuery<AssessmentLedgerRow[]>(
+      `SELECT * FROM patient_assessments
+       WHERE appointment_id = ?
+         AND ai_analysis_status = 'awaiting_prerequisites'
+       ORDER BY submitted_at ASC`,
+      [appointmentId]
+    );
+    return rows.map(mapLedgerRow);
+  }
+
+  async updateAiAnalysisStatus(id: string, status: AiAnalysisStatus): Promise<void> {
+    assertMariaDbOrTest(getMariaDbPool(), 'MariaDbAssessmentLedgerRepository');
+    const now = formatMariaDbDateTime(new Date());
+    await executeQuery(
+      `UPDATE patient_assessments
+       SET ai_analysis_status = ?, updated_at = ?
+       WHERE id = ?`,
+      [status, now, id]
     );
   }
 }

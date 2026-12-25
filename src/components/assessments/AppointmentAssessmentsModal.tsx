@@ -24,12 +24,16 @@ import {
   Undo2,
   X,
   ChevronDown,
+  Activity,
+  Sparkles,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { assessmentsCopyAr } from '@/copy/assessments.ar';
 import { assessmentsCopyEn } from '@/copy/assessments.en';
 import { renderWhatsAppAssessmentMessage } from '@/modules/notifications/templates';
 import { WhatsAppSendButton } from '@/components/communications/WhatsAppSendButton';
+import { PatientVitalSignsDialog } from '@/components/admin/care/PatientVitalSignsDialog';
+import type { PrefillSourceKey } from '@/config/assessments';
 import {
   getAppointmentAssessmentFormsAction,
   assignAssessmentFormAction,
@@ -94,6 +98,7 @@ export function AppointmentAssessmentsModal({
   const [pendingSectionOpen, setPendingSectionOpen] = useState(true);
   const [assignSectionOpen, setAssignSectionOpen] = useState(true);
   const [completedSectionOpen, setCompletedSectionOpen] = useState(true);
+  const [isVitalsDialogOpen, setIsVitalsDialogOpen] = useState(false);
 
   const loadData = useCallback(async () => {
     if (!appointmentId) return;
@@ -314,6 +319,7 @@ export function AppointmentAssessmentsModal({
   const progressPercent = totalForms > 0 ? Math.round((completedCount / totalForms) * 100) : 0;
 
   return (
+    <>
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         dir={isAr ? 'rtl' : 'ltr'}
@@ -530,14 +536,24 @@ export function AppointmentAssessmentsModal({
                       <div className="space-y-2.5">
                         {payload.pendingForms.map((card, idx) => {
                           const isFillout = card.platform === 'fillout';
+                          const isBlockedByPrereqs =
+                            card.dispatchStatus === 'awaiting_prerequisites' ||
+                            card.prerequisitesSatisfied === false;
                           const isSent =
-                            card.dispatchStatus === 'sent' ||
-                            Boolean(card.isManualConfirmed) ||
-                            manualConfirmedFormIds.has(card.formId);
+                            !isBlockedByPrereqs &&
+                            (card.dispatchStatus === 'sent' ||
+                              Boolean(card.isManualConfirmed) ||
+                              manualConfirmedFormIds.has(card.formId));
                           const isFailed = card.dispatchStatus === 'failed';
-                          const dispatchLabel = isSent
+                          const dispatchLabel = isBlockedByPrereqs
+                            ? copy.dispatchStatuses.awaiting_prerequisites
+                            : isSent
                             ? copy.dispatchStatuses.sent
                             : copy.dispatchStatuses[card.dispatchStatus] || card.dispatchStatus;
+                          const missingLabels = (card.missingPrerequisites ?? []).map(
+                            (k) =>
+                              (copy.prerequisites.fieldLabels as Record<PrefillSourceKey, string>)[k] || k
+                          );
 
                           return (
                             <div
@@ -613,14 +629,59 @@ export function AppointmentAssessmentsModal({
                                 </div>
                               </div>
 
-                              {card.lastError && (
+                              {card.lastError && !isBlockedByPrereqs && (
                                 <div className="text-[11px] text-rose-600 bg-rose-50/70 p-2 rounded-lg border border-rose-100">
                                   {card.lastError}
                                 </div>
                               )}
 
+                              {isBlockedByPrereqs && (
+                                <div className="rounded-xl border border-amber-200 bg-amber-50/90 p-3 space-y-2">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex items-center gap-1.5 text-xs font-bold text-amber-950">
+                                      <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
+                                      <span>{copy.prerequisites.bannerTitle}</span>
+                                    </div>
+                                    {card.autoDispatchWhenReady && (
+                                      <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-200">
+                                        <Sparkles className="w-3 h-3 text-emerald-700" />
+                                        <span>{copy.prerequisites.autoSendHint}</span>
+                                      </span>
+                                    )}
+                                  </div>
+                                  {missingLabels.length > 0 && (
+                                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-amber-900">
+                                      <span className="font-semibold">{copy.prerequisites.missingPrefix}</span>
+                                      {missingLabels.map((lbl) => (
+                                        <Badge
+                                          key={lbl}
+                                          variant="outline"
+                                          className="text-[10px] font-bold bg-white text-amber-950 border-amber-300"
+                                        >
+                                          {lbl}
+                                        </Badge>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+
                               {/* Card Actions */}
                               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                                {isBlockedByPrereqs ? (
+                                  <div className="w-full flex items-center justify-end">
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      onClick={() => setIsVitalsDialogOpen(true)}
+                                      className="h-8 px-3.5 text-xs font-bold bg-[#1C3B2B] hover:bg-[#152e22] text-white gap-1.5 rounded-lg cursor-pointer shadow-2xs"
+                                    >
+                                      <Activity className="w-3.5 h-3.5 text-[#C59B48]" />
+                                      <span>{copy.prerequisites.recordVitalsCta}</span>
+                                    </Button>
+                                  </div>
+                                ) : (
+                                  <>
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   {card.assessmentUrl && (
                                     <>
@@ -726,6 +787,8 @@ export function AppointmentAssessmentsModal({
                                   locale={locale}
                                   className="h-7 text-xs shadow-2xs"
                                 />
+                                  </>
+                                )}
                               </div>
                             </div>
                           );
@@ -944,5 +1007,25 @@ export function AppointmentAssessmentsModal({
         </div>
       </DialogContent>
     </Dialog>
+
+    {payload && (
+      <PatientVitalSignsDialog
+        isOpen={isVitalsDialogOpen}
+        onClose={() => setIsVitalsDialogOpen(false)}
+        patient={{
+          id: payload.patientId,
+          name: payload.patientName,
+          phone: payload.patientPhone || undefined,
+        }}
+        appointmentId={appointmentId}
+        locale={locale}
+        onSaved={() => {
+          setIsVitalsDialogOpen(false);
+          void loadData();
+          onSummaryUpdated?.();
+        }}
+      />
+    )}
+    </>
   );
 }

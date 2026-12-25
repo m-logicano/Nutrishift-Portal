@@ -21,8 +21,9 @@ import type {
 import type { CareTaskboardResponse } from '@/modules/online-care/contracts/online-care.contract';
 import { CARE_CONFIG } from '@/config/care';
 import { STAFF_ROLE_GROUPS } from '@/config/permissions';
-import { ASSESSMENT_CONFIG } from '@/config/assessments';
+import { ASSESSMENT_CONFIG, type PrefillSourceKey } from '@/config/assessments';
 import { CARE_COPY } from '@/copy/care';
+import { assessmentsCopyAr } from '@/copy/assessments.ar';
 import { resolveAuthorizedTenantId } from '@/modules/tenants/application/resolve-authorized-tenant';
 import { z } from 'zod';
 import { erpnext } from '@/lib/erpnext/client';
@@ -35,11 +36,20 @@ import type {
   DispatchFormForAppointmentInput,
   DispatchStatus,
 } from '@/modules/assessments/domain/assessment.types';
+import { evaluateFormPrerequisites } from '@/modules/assessments/domain/evaluate-prerequisites';
 import { assessmentDispatchRepository } from '@/modules/assessments/infrastructure/repositories/assessment-dispatch.repo';
 import { assessmentFormCatalogRepository } from '@/modules/assessments/infrastructure/repositories/assessment-form-catalog.repo';
 import { appointmentAssessmentsQueryService } from '@/modules/assessments/application/appointment-assessments-query.service';
+import { resolveAppointmentModality } from '@/modules/assessments/application/resolve-appointment-modality';
 import { resolveAppointmentAssessmentPrefill } from '@/modules/assessments/application/resolve-appointment-prefill';
+import { resumeHeldAssessmentFlowsForAppointment } from '@/modules/assessments/application/resume-held-after-vitals.service';
 import { buildPersonalizedAssessmentUrl } from '@/lib/assessments/build-url';
+
+function formatPrerequisitesBlockedError(missingKeys: PrefillSourceKey[]): string {
+  const labels = assessmentsCopyAr.modal.prerequisites.fieldLabels as Record<PrefillSourceKey, string>;
+  const formatted = missingKeys.map((k) => labels[k] || k).join('، ');
+  return assessmentsCopyAr.modal.prerequisites.blockedError(formatted);
+}
 
 /**
  * Retrieves care sessions filtered by modality (online-care or physical-clinic)
@@ -123,6 +133,22 @@ export async function recordQuickVitalsAction(
       name: staff.name || staff.email,
       role: staff.staffRole,
     });
+
+    if (validatedInput.appointmentId) {
+      try {
+        await resumeHeldAssessmentFlowsForAppointment(
+          validatedInput.appointmentId,
+          validatedInput.patientId
+        );
+      } catch (resumeErr) {
+        console.error(
+          `[recordQuickVitalsAction] Failed resuming held assessment flows for appointment "${validatedInput.appointmentId}":`,
+          resumeErr
+        );
+      }
+      revalidatePath('/admin/appointments');
+      revalidatePath(`/admin/patients/${encodeURIComponent(validatedInput.patientId)}`);
+    }
 
     revalidatePath(CARE_CONFIG.routes.vitals.root);
     return { success: true, data: created };
@@ -241,6 +267,7 @@ export async function dispatchAssessmentLinkAction(rawInput: unknown): Promise<{
   success: boolean;
   dispatchStatus: DispatchStatus;
   assessmentUrl: string;
+  missingPrerequisites?: PrefillSourceKey[];
   providerMessageId?: string | null;
   error?: string;
   recoverable?: boolean;
@@ -300,11 +327,39 @@ export async function dispatchAssessmentLinkAction(rawInput: unknown): Promise<{
     console.warn('[dispatchAssessmentLinkAction] Form catalog lookup fallback:', catalogErr);
   }
 
-  const prefill = await resolveAppointmentAssessmentPrefill({
-    appointmentId: parsed.appointmentId,
-    patientId: patientId || null,
-  });
+  const [prefill, modality] = await Promise.all([
+    resolveAppointmentAssessmentPrefill({
+      appointmentId: parsed.appointmentId,
+      patientId: patientId || null,
+    }),
+    resolveAppointmentModality(parsed.appointmentId),
+  ]);
   const effectiveEmail = patientEmail || prefill.patientEmail;
+
+  const prereqEval = evaluateFormPrerequisites({
+    formSchema: formDef?.formSchema,
+    modality,
+    prefill: {
+      patientCode: patientId || parsed.appointmentId,
+      appointmentId: parsed.appointmentId,
+      patientPhone,
+      patientName: patientName || ASSESSMENT_CONFIG.dispatch.defaultFallbackName,
+      patientEmail: effectiveEmail,
+      vitals: prefill.vitals,
+    },
+  });
+
+  if (!prereqEval.satisfied && prereqEval.blockDispatch) {
+    return {
+      success: false,
+      dispatchStatus: 'awaiting_prerequisites',
+      assessmentUrl: '',
+      missingPrerequisites: prereqEval.missingKeys,
+      providerMessageId: null,
+      error: formatPrerequisitesBlockedError(prereqEval.missingKeys),
+      recoverable: false,
+    };
+  }
 
   // Compute deterministic URL in all cases
   const targetUrl = buildPersonalizedAssessmentUrl({
@@ -314,6 +369,7 @@ export async function dispatchAssessmentLinkAction(rawInput: unknown): Promise<{
     patientPhone,
     patientEmail: effectiveEmail,
     vitals: prefill.vitals,
+    modality,
     formId,
     baseFormUrl: formDef?.baseUrl,
     urlParamsMapping: formDef?.urlParams,
@@ -335,6 +391,7 @@ export async function dispatchAssessmentLinkAction(rawInput: unknown): Promise<{
       urlParamsMapping: formDef?.urlParams,
       formSchema: formDef?.formSchema,
       vitals: prefill.vitals,
+      modality,
       targetChannels: [parsed.channel],
       attemptKey: parsed.forceResend ? String(Date.now()) : undefined,
       dispatchMode: 'sync',
@@ -394,7 +451,12 @@ export async function getAppointmentAssessmentFormsAction(
  */
 export async function assignAssessmentFormAction(
   input: AssignFormToAppointmentInput
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{
+  success: boolean;
+  dispatchStatus?: DispatchStatus;
+  missingPrerequisites?: PrefillSourceKey[];
+  error?: string;
+}> {
   try {
     const session = await requireStaff(...STAFF_ROLE_GROUPS.clinicalTeam);
     const form = await assessmentFormCatalogRepository.findByFormId(input.formId);
@@ -402,24 +464,46 @@ export async function assignAssessmentFormAction(
       return { success: false, error: 'النموذج المحدد غير موجود' };
     }
 
-    const prefill = await resolveAppointmentAssessmentPrefill({
-      appointmentId: input.appointmentId,
-      patientId: input.patientId,
-    });
+    const [prefill, modality] = await Promise.all([
+      resolveAppointmentAssessmentPrefill({
+        appointmentId: input.appointmentId,
+        patientId: input.patientId,
+      }),
+      form.formSchema?.dispatchRequirements?.rules?.length
+        ? resolveAppointmentModality(input.appointmentId)
+        : Promise.resolve('unassigned' as const),
+    ]);
     const effectiveEmail = input.patientEmail || prefill.patientEmail;
 
-    const assessmentUrl = buildPersonalizedAssessmentUrl({
-      appointmentId: input.appointmentId,
-      patientId: input.patientId,
-      patientName: input.patientName,
-      patientPhone: input.patientPhone || '',
-      patientEmail: effectiveEmail,
-      vitals: prefill.vitals,
-      formId: input.formId,
-      baseFormUrl: form.baseUrl,
-      urlParamsMapping: form.urlParams,
+    const prereqEval = evaluateFormPrerequisites({
       formSchema: form.formSchema,
+      modality,
+      prefill: {
+        patientCode: input.patientId,
+        appointmentId: input.appointmentId,
+        patientPhone: input.patientPhone,
+        patientName: input.patientName,
+        patientEmail: effectiveEmail,
+        vitals: prefill.vitals,
+      },
     });
+    const isBlocked = !prereqEval.satisfied && prereqEval.blockDispatch;
+
+    const assessmentUrl = isBlocked
+      ? ''
+      : buildPersonalizedAssessmentUrl({
+          appointmentId: input.appointmentId,
+          patientId: input.patientId,
+          patientName: input.patientName,
+          patientPhone: input.patientPhone || '',
+          patientEmail: effectiveEmail,
+          vitals: prefill.vitals,
+          modality,
+          formId: input.formId,
+          baseFormUrl: form.baseUrl,
+          urlParamsMapping: form.urlParams,
+          formSchema: form.formSchema,
+        });
 
     await assessmentDispatchRepository.upsertForAppointmentForm({
       appointmentId: input.appointmentId,
@@ -430,12 +514,30 @@ export async function assignAssessmentFormAction(
       formId: input.formId,
       assessmentUrl,
       primaryChannel: input.channel || 'whatsapp',
+      dispatchStatus: isBlocked ? 'awaiting_prerequisites' : 'pending',
       assignmentSource: 'manual_staff',
       assignedBy: session.email,
+      autoDispatchWhenReady: false,
     });
 
+    if (isBlocked) {
+      if (input.sendImmediately) {
+        return {
+          success: false,
+          dispatchStatus: 'awaiting_prerequisites',
+          missingPrerequisites: prereqEval.missingKeys,
+          error: formatPrerequisitesBlockedError(prereqEval.missingKeys),
+        };
+      }
+      return {
+        success: true,
+        dispatchStatus: 'awaiting_prerequisites',
+        missingPrerequisites: prereqEval.missingKeys,
+      };
+    }
+
     if (input.sendImmediately) {
-      await dispatchFormForAppointmentAction({
+      return await dispatchFormForAppointmentAction({
         appointmentId: input.appointmentId,
         formId: input.formId,
         channel: input.channel || 'whatsapp',
@@ -457,7 +559,13 @@ export async function assignAssessmentFormAction(
  */
 export async function dispatchFormForAppointmentAction(
   input: DispatchFormForAppointmentInput
-): Promise<{ success: boolean; dispatchStatus: DispatchStatus; assessmentUrl: string; error?: string }> {
+): Promise<{
+  success: boolean;
+  dispatchStatus: DispatchStatus;
+  assessmentUrl: string;
+  missingPrerequisites?: PrefillSourceKey[];
+  error?: string;
+}> {
   try {
     await requireStaff(...STAFF_ROLE_GROUPS.clinicalTeam);
     const dispatch = await assessmentDispatchRepository.findByAppointmentAndForm(
@@ -486,14 +594,39 @@ export async function dispatchFormForAppointmentAction(
       }
     }
 
-    const [form, prefill] = await Promise.all([
+    const [form, prefill, modality] = await Promise.all([
       assessmentFormCatalogRepository.findByFormId(input.formId),
       resolveAppointmentAssessmentPrefill({
         appointmentId: input.appointmentId,
         patientId: patientId || null,
       }),
+      resolveAppointmentModality(input.appointmentId),
     ]);
     const effectiveEmail = patientEmail || prefill.patientEmail;
+
+    const prereqEval = evaluateFormPrerequisites({
+      formSchema: form?.formSchema,
+      modality,
+      prefill: {
+        patientCode: patientId,
+        appointmentId: input.appointmentId,
+        patientPhone,
+        patientName,
+        patientEmail: effectiveEmail,
+        vitals: prefill.vitals,
+      },
+    });
+
+    if (!prereqEval.satisfied && prereqEval.blockDispatch) {
+      return {
+        success: false,
+        dispatchStatus: 'awaiting_prerequisites',
+        assessmentUrl: '',
+        missingPrerequisites: prereqEval.missingKeys,
+        error: formatPrerequisitesBlockedError(prereqEval.missingKeys),
+      };
+    }
+
     const targetUrl =
       form || dispatch?.assessmentUrl
         ? buildPersonalizedAssessmentUrl({
@@ -503,6 +636,7 @@ export async function dispatchFormForAppointmentAction(
             patientPhone,
             patientEmail: effectiveEmail,
             vitals: prefill.vitals,
+            modality,
             formId: input.formId,
             baseFormUrl: form?.baseUrl,
             urlParamsMapping: form?.urlParams,
@@ -524,6 +658,7 @@ export async function dispatchFormForAppointmentAction(
         urlParamsMapping: form?.urlParams,
         formSchema: form?.formSchema,
         vitals: prefill.vitals,
+        modality,
         targetChannels: [input.channel || 'whatsapp'],
         attemptKey: input.forceResend ? String(Date.now()) : undefined,
         dispatchMode: 'sync',
@@ -533,6 +668,7 @@ export async function dispatchFormForAppointmentAction(
         success: ['sent', 'partial'].includes(result.dispatchStatus),
         dispatchStatus: result.dispatchStatus,
         assessmentUrl: result.targetUrl,
+        missingPrerequisites: result.missingPrerequisites,
         error: result.lastError ?? undefined,
       };
     } catch (dispatchErr: unknown) {
@@ -587,6 +723,38 @@ export async function confirmManualAssessmentDispatchAction(
     const { appointmentId, formId } = parsed.data;
 
     let dispatch = await assessmentDispatchRepository.findByAppointmentAndForm(appointmentId, formId);
+    const catalogForm = await assessmentFormCatalogRepository.findByFormId(formId).catch(() => null);
+    const hasPrereqRules = Boolean(catalogForm?.formSchema?.dispatchRequirements?.rules?.length);
+
+    if (hasPrereqRules) {
+      const [modality, prefill] = await Promise.all([
+        resolveAppointmentModality(appointmentId),
+        resolveAppointmentAssessmentPrefill({
+          appointmentId,
+          patientId: dispatch?.patientId || null,
+        }),
+      ]);
+      const prereqEval = evaluateFormPrerequisites({
+        formSchema: catalogForm?.formSchema,
+        modality,
+        prefill: {
+          patientCode: dispatch?.patientId,
+          appointmentId,
+          patientPhone: dispatch?.patientPhone,
+          patientName: dispatch?.patientName,
+          patientEmail: dispatch?.patientEmail || prefill.patientEmail,
+          vitals: prefill.vitals,
+        },
+      });
+      if (!prereqEval.satisfied && prereqEval.blockDispatch) {
+        return {
+          success: false,
+          dispatchStatus: 'awaiting_prerequisites',
+          error: formatPrerequisitesBlockedError(prereqEval.missingKeys),
+        };
+      }
+    }
+
     if (!dispatch) {
       let patientId = '';
       let patientName = '';
@@ -608,12 +776,12 @@ export async function confirmManualAssessmentDispatchAction(
         console.warn('[confirmManualAssessmentDispatchAction] ERPNext appointment lookup fallback:', e);
       }
 
-      const [form, prefill] = await Promise.all([
-        assessmentFormCatalogRepository.findByFormId(formId),
+      const [prefill, modality] = await Promise.all([
         resolveAppointmentAssessmentPrefill({
           appointmentId,
           patientId: patientId || null,
         }),
+        resolveAppointmentModality(appointmentId),
       ]);
       const effectiveEmail = patientEmail || prefill.patientEmail;
       const assessmentUrl = buildPersonalizedAssessmentUrl({
@@ -623,10 +791,11 @@ export async function confirmManualAssessmentDispatchAction(
         patientPhone,
         patientEmail: effectiveEmail,
         vitals: prefill.vitals,
+        modality,
         formId,
-        baseFormUrl: form?.baseUrl,
-        urlParamsMapping: form?.urlParams,
-        formSchema: form?.formSchema,
+        baseFormUrl: catalogForm?.baseUrl,
+        urlParamsMapping: catalogForm?.urlParams,
+        formSchema: catalogForm?.formSchema,
       });
 
       dispatch = await assessmentDispatchRepository.upsertForAppointmentForm({

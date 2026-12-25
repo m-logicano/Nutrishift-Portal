@@ -1,6 +1,7 @@
 'use server';
 
 import { acquireSlotHold, releaseSlotHold } from '@/modules/appointments/infrastructure/queue.cache';
+import type { DispatchStatus } from '@/modules/assessments/domain/assessment.types';
 import { getAvailableSlots } from '@/modules/appointments/application/get-available-slots.action';
 import { bookAppointment } from '@/modules/appointments/application/book-appointment.action';
 import { auth } from '@/auth';
@@ -238,7 +239,7 @@ export async function releasePublicSlotLeaseAction(
 export type PublicBookingActionWithAssessmentResult =
   | (Extract<PublicBookingActionResult, { success: true }> & {
       assessmentUrl?: string;
-      assessmentDispatchStatus?: 'pending' | 'sent' | 'partial' | 'skipped_no_provider' | 'failed';
+      assessmentDispatchStatus?: DispatchStatus;
     })
   | Extract<PublicBookingActionResult, { success: false }>;
 

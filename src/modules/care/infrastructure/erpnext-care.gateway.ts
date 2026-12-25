@@ -125,6 +125,25 @@ export function mapVitalSignsDoc(r: RawVitalsDoc): VitalSignsRecord {
         ? Math.round(((upper + lower) / 2) * 10) / 10
         : null;
 
+  const inbodyUrl =
+    r.custom_inbody_url || nutritionMeta.noteInbodyUrl || vitalMeta.noteInbodyUrl || null;
+  const noteModality = nutritionMeta.noteModality || vitalMeta.noteModality;
+  const noteSource = nutritionMeta.noteSource || vitalMeta.noteSource;
+  const isSelfReported = noteSource === CARE_CONFIG.erpnext.noteMarkers.patientAssessmentSource;
+
+  const source: VitalSignsRecord['source'] =
+    noteModality === CARE_CONFIG.modalities.online
+      ? CARE_CONFIG.modalities.online
+      : inbodyUrl && !isSelfReported
+        ? 'inbody_scan'
+        : CARE_CONFIG.modalities.clinic;
+
+  const origin: VitalSignsRecord['origin'] = isSelfReported
+    ? 'patient_assessment'
+    : inbodyUrl
+      ? 'inbody_scan'
+      : 'staff';
+
   return {
     id: r.name,
     patientId: r.patient,
@@ -133,7 +152,9 @@ export function mapVitalSignsDoc(r: RawVitalsDoc): VitalSignsRecord {
     recordedDate: r.signs_date,
     recordedTime: r.signs_time || undefined,
     recordedBy: r.owner || undefined,
-    source: CARE_CONFIG.modalities.clinic,
+    source,
+    origin,
+    isSelfReported,
     weightKg: toPositiveNumber(r.weight),
     heightCm,
     bmi: toPositiveNumber(r.bmi),
@@ -150,7 +171,7 @@ export function mapVitalSignsDoc(r: RawVitalsDoc): VitalSignsRecord {
     temperature: toPositiveNumber(r.temperature),
     rbs: toPositiveNumber(r.rbs),
     notes: vitalMeta.cleanNotes || nutritionMeta.cleanNotes || null,
-    inbodyAttachmentUrl: r.custom_inbody_url || nutritionMeta.noteInbodyUrl || vitalMeta.noteInbodyUrl || null,
+    inbodyAttachmentUrl: inbodyUrl,
   };
 }
 

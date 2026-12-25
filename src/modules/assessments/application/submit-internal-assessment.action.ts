@@ -9,6 +9,7 @@ import { erpnextAssessmentSyncProjector } from '../infrastructure/sync/erpnext-a
 import { compileDynamicFormZodSchema } from '@/lib/assessments/schema-compiler';
 import { resolvePatientIdentity } from '@/modules/patients/application/resolve-patient-identity';
 import { ERPNextPatientGateway } from '@/modules/patients/infrastructure/erpnext-patient.gateway';
+import { resolveAppointmentModality } from './resolve-appointment-modality';
 import type {
   AssessmentStatus,
   AssessmentSyncState,
@@ -109,6 +110,8 @@ export async function submitInternalAssessmentAction(
       erpnext_vitals: { status: resolvedPatientId ? 'pending' : 'skipped_conflict' },
     };
 
+    const resolvedModality = await resolveAppointmentModality(appointmentId);
+
     // 6. Create ledger entry in MariaDB
     const createdEntry = await assessmentLedgerRepository.create({
       id: assessmentUuid,
@@ -121,7 +124,7 @@ export async function submitInternalAssessmentAction(
       patientPhoneSubmitted: phone || null,
       patientEmailSubmitted: null,
       status,
-      modality: 'online-care',
+      modality: resolvedModality,
       assessmentType: 'intake',
       identityTier: identityRes.status,
       conflictReason: identityRes.conflictReason ?? null,

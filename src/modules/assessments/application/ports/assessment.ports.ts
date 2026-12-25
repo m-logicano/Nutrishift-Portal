@@ -1,4 +1,5 @@
 import type {
+  AiAnalysisStatus,
   AnalysisValidationDefect,
   AppointmentAssessmentDispatch,
   AppointmentAssessmentSummary,
@@ -25,9 +26,12 @@ export interface UpsertDispatchInitialInput {
   formId: string;
   assessmentUrl: string;
   primaryChannel: DispatchChannel;
+  dispatchStatus?: DispatchStatus;
   assignmentSource?: AssignmentSource;
   assignmentRuleId?: string | null;
   assignedBy?: string | null;
+  autoDispatchWhenReady?: boolean;
+  autoDispatchChannels?: DispatchChannel[] | null;
 }
 
 export interface MarkDispatchOutcomeInput {
@@ -35,6 +39,8 @@ export interface MarkDispatchOutcomeInput {
   channelResults: AppointmentAssessmentDispatch['channelResults'];
   providerMessageId?: string | null;
   lastError?: string | null;
+  autoDispatchWhenReady?: boolean;
+  autoDispatchChannels?: DispatchChannel[] | null;
 }
 
 export interface ListAwaitingDispatchesOptions {
@@ -69,12 +75,19 @@ export interface IAssessmentDispatchRepository {
   listAwaitingDispatches?(
     options?: ListAwaitingDispatchesOptions
   ): Promise<AppointmentAssessmentDispatch[]>;
+  listHeldForAutoDispatchByAppointment?(
+    appointmentId: string
+  ): Promise<AppointmentAssessmentDispatch[]>;
+  claimHeldDispatchForAutoSend?(appointmentId: string, formId: string): Promise<boolean>;
+  restoreHeldDispatchAutoSend?(appointmentId: string, formId: string): Promise<void>;
 }
 
 export type CreateAssessmentLedgerInput = Omit<
   PatientAssessmentLedgerEntry,
-  'createdAt' | 'updatedAt'
->;
+  'createdAt' | 'updatedAt' | 'aiAnalysisStatus'
+> & {
+  aiAnalysisStatus?: AiAnalysisStatus;
+};
 
 export interface ListAssessmentQueueFilters {
   modality?: AssessmentModality | 'all';
@@ -148,6 +161,10 @@ export interface IAssessmentLedgerRepository {
     syncStatus: AssessmentSyncState,
     refs?: { erpnextAssessmentName?: string | null; erpnextVitalsName?: string | null }
   ): Promise<void>;
+  listHeldForAiAnalysisByAppointment?(
+    appointmentId: string
+  ): Promise<PatientAssessmentLedgerEntry[]>;
+  updateAiAnalysisStatus?(id: string, status: AiAnalysisStatus): Promise<void>;
 }
 
 export interface IAssessmentSyncProjector {

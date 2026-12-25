@@ -1,3 +1,4 @@
+import type { PrefillSourceKey } from '@/config/assessments';
 import { ASSESSMENT_CONFIG } from '@/config/assessments';
 import { buildPersonalizedAssessmentUrl } from '@/lib/assessments/build-url';
 import { getRequiredDefaultTenantId } from '@/config/communications';
@@ -9,20 +10,33 @@ import {
 } from '@/modules/notifications/templates';
 import type {
   AssessmentDispatchPayload,
+  AssessmentModality,
   AssessmentPrefillVitals,
   ChannelDeliveryOutcome,
+  DispatchChannel,
   DispatchStatus,
   InternalFormSchemaDefinition,
   UrlParamsMapping,
 } from '../domain/assessment.types';
-import type { IAssessmentDispatchRepository } from './ports/assessment.ports';
+import { evaluateFormPrerequisites } from '../domain/evaluate-prerequisites';
+import type {
+  IAssessmentDispatchRepository,
+  IAssessmentFormCatalogRepository,
+} from './ports/assessment.ports';
 import { assessmentDispatchRepository } from '../infrastructure/repositories/assessment-dispatch.repo';
+import { assessmentFormCatalogRepository } from '../infrastructure/repositories/assessment-form-catalog.repo';
+import { resolveAppointmentModality } from './resolve-appointment-modality';
+import {
+  resolveAppointmentAssessmentPrefill,
+  type ResolvedAppointmentPrefill,
+} from './resolve-appointment-prefill';
 
 export interface GeneratedAssessmentUrl {
   appointmentId: string;
   patientId: string;
   targetUrl: string;
   dispatchStatus: DispatchStatus;
+  missingPrerequisites?: PrefillSourceKey[];
   channelResults: Record<string, boolean>;
   channelOutcomes: {
     whatsapp?: ChannelDeliveryOutcome;
@@ -41,6 +55,7 @@ export interface IAssessmentDispatcherService {
     patientPhone: string;
     patientEmail?: string | null;
     vitals?: AssessmentPrefillVitals | null;
+    modality?: AssessmentModality | null;
     formId?: string;
     baseFormUrl?: string;
     urlParamsMapping?: Partial<UrlParamsMapping>;
@@ -55,6 +70,12 @@ export interface IAssessmentDispatcherService {
 interface DispatcherDeps {
   communicationService?: ICommunicationService;
   dispatchRepo?: IAssessmentDispatchRepository;
+  catalogRepo?: Pick<IAssessmentFormCatalogRepository, 'findByFormId'>;
+  resolveModality?: (appointmentId?: string | null) => Promise<AssessmentModality>;
+  resolvePrefill?: (input: {
+    appointmentId?: string | null;
+    patientId?: string | null;
+  }) => Promise<ResolvedAppointmentPrefill>;
 }
 
 function isSyntheticEmail(email: string | null | undefined): boolean {
@@ -129,6 +150,7 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
     patientPhone: string;
     patientEmail?: string | null;
     vitals?: AssessmentPrefillVitals | null;
+    modality?: AssessmentModality | null;
     formId?: string;
     baseFormUrl?: string;
     urlParamsMapping?: Partial<UrlParamsMapping>;
@@ -239,17 +261,111 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
   async dispatchAssessmentInvitation(
     payload: AssessmentDispatchPayload
   ): Promise<GeneratedAssessmentUrl> {
+    const formId = payload.formId || ASSESSMENT_CONFIG.primaryFormId;
+    const catalogRepo = this.deps.catalogRepo ?? assessmentFormCatalogRepository;
+    let resolvedFormDef = null;
+    if (!payload.formSchema || !payload.baseFormUrl) {
+      try {
+        resolvedFormDef = await catalogRepo.findByFormId(formId);
+      } catch (err) {
+        console.warn(`[AssessmentDispatcherService] Catalog lookup warning for "${formId}":`, err);
+      }
+    }
+
+    const effectiveSchema = payload.formSchema ?? resolvedFormDef?.formSchema ?? null;
+    const effectiveBaseUrl = payload.baseFormUrl || resolvedFormDef?.baseUrl;
+    const effectiveUrlParams = payload.urlParamsMapping ?? resolvedFormDef?.urlParams;
+
+    const modality =
+      payload.modality ??
+      (this.deps.resolveModality
+        ? await this.deps.resolveModality(payload.appointmentId)
+        : await resolveAppointmentModality(payload.appointmentId));
+
+    let effectiveVitals = payload.vitals;
+    let effectiveEmail = payload.patientEmail;
+    if (effectiveVitals === undefined) {
+      try {
+        const prefill = this.deps.resolvePrefill
+          ? await this.deps.resolvePrefill({
+              appointmentId: payload.appointmentId,
+              patientId: payload.patientId,
+            })
+          : await resolveAppointmentAssessmentPrefill({
+              appointmentId: payload.appointmentId,
+              patientId: payload.patientId,
+            });
+        effectiveVitals = prefill.vitals;
+        if (!effectiveEmail && prefill.patientEmail) {
+          effectiveEmail = prefill.patientEmail;
+        }
+      } catch (err) {
+        console.warn(
+          `[AssessmentDispatcherService] Prefill lookup warning for ${payload.appointmentId}:`,
+          err
+        );
+      }
+    }
+
+    const prereqEval = evaluateFormPrerequisites({
+      formSchema: effectiveSchema,
+      modality,
+      prefill: {
+        patientCode: payload.patientId,
+        appointmentId: payload.appointmentId,
+        patientPhone: payload.patientPhone,
+        patientName: payload.patientName,
+        patientEmail: effectiveEmail,
+        vitals: effectiveVitals,
+      },
+    });
+
+    const filteredChannels = payload.targetChannels.filter(
+      (c): c is DispatchChannel => c === 'whatsapp' || c === 'email'
+    );
+    const primaryChannel: DispatchChannel = filteredChannels[0] ?? ASSESSMENT_CONFIG.dispatch.primaryChannel;
+
+    if (!prereqEval.satisfied && prereqEval.blockDispatch) {
+      await this.getDispatchRepository().upsertInitial({
+        appointmentId: payload.appointmentId,
+        patientId: payload.patientId,
+        patientName: payload.patientName,
+        patientPhone: payload.patientPhone || null,
+        patientEmail: isSyntheticEmail(effectiveEmail) ? null : effectiveEmail ?? null,
+        formId,
+        assessmentUrl: '',
+        primaryChannel,
+        dispatchStatus: 'awaiting_prerequisites',
+        autoDispatchWhenReady: Boolean(payload.autoDispatchOnUnlock),
+        autoDispatchChannels: filteredChannels.length > 0 ? filteredChannels : [primaryChannel],
+      });
+
+      return {
+        appointmentId: payload.appointmentId,
+        patientId: payload.patientId,
+        targetUrl: '',
+        dispatchStatus: 'awaiting_prerequisites',
+        missingPrerequisites: prereqEval.missingKeys,
+        channelResults: { whatsapp: false, email: false },
+        channelOutcomes: {},
+        providerMessageId: null,
+        lastError: null,
+        dispatchedAt: new Date().toISOString(),
+      };
+    }
+
     const targetUrl = this.generatePersonalizedAssessmentUrl({
       appointmentId: payload.appointmentId,
       patientId: payload.patientId,
       patientName: payload.patientName,
       patientPhone: payload.patientPhone,
-      patientEmail: payload.patientEmail,
-      vitals: payload.vitals,
-      formId: payload.formId,
-      baseFormUrl: payload.baseFormUrl,
-      urlParamsMapping: payload.urlParamsMapping,
-      formSchema: payload.formSchema,
+      patientEmail: effectiveEmail,
+      vitals: effectiveVitals,
+      modality,
+      formId,
+      baseFormUrl: effectiveBaseUrl,
+      urlParamsMapping: effectiveUrlParams,
+      formSchema: effectiveSchema,
     });
 
     const tenantId = payload.tenantId?.trim() || getRequiredDefaultTenantId();
@@ -259,7 +375,11 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
       outcomes.whatsapp = await this.sendWhatsAppChannel(payload, targetUrl, tenantId);
     }
     if (payload.targetChannels.includes('email')) {
-      outcomes.email = await this.sendEmailChannel(payload, targetUrl, tenantId);
+      outcomes.email = await this.sendEmailChannel(
+        { ...payload, patientEmail: effectiveEmail },
+        targetUrl,
+        tenantId
+      );
     }
 
     const dispatchStatus = resolveAggregateStatus(outcomes);
@@ -275,20 +395,23 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
       patientId: payload.patientId,
       patientName: payload.patientName,
       patientPhone: payload.patientPhone || null,
-      patientEmail: isSyntheticEmail(payload.patientEmail) ? null : payload.patientEmail ?? null,
-      formId: payload.formId || ASSESSMENT_CONFIG.primaryFormId,
+      patientEmail: isSyntheticEmail(effectiveEmail) ? null : effectiveEmail ?? null,
+      formId,
       assessmentUrl: targetUrl,
-      primaryChannel: ASSESSMENT_CONFIG.dispatch.primaryChannel,
+      primaryChannel,
+      dispatchStatus: 'pending',
+      autoDispatchWhenReady: false,
     });
 
     await this.getDispatchRepository().markAttemptOutcome(
       payload.appointmentId,
-      payload.formId || ASSESSMENT_CONFIG.primaryFormId,
+      formId,
       {
         dispatchStatus,
         channelResults: outcomes,
         providerMessageId,
         lastError,
+        autoDispatchWhenReady: false,
       }
     );
 

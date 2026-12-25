@@ -55,6 +55,7 @@ import {
   buildDemographicsOnlyVitals,
   extractPatientDemographicsPrefill,
 } from '@/modules/assessments/domain/prefill-vitals';
+import { evaluateFormPrerequisites } from '@/modules/assessments/domain/evaluate-prerequisites';
 import { assessmentDispatchRepository } from '@/modules/assessments/infrastructure/repositories/assessment-dispatch.repo';
 import { assessmentRuleResolverService } from '@/modules/assessments/application/rule-resolver.service';
 import { onAppointmentScheduledListener } from './listeners/appointment-scheduled.listener';
@@ -536,11 +537,12 @@ export async function bookAppointment(
       })
       .filter((st): st is NonNullable<typeof st> => Boolean(st));
 
+    const appointmentModality = input.custom_modality === 'Telehealth' ? 'online-care' : 'physical-clinic';
     const resolvedFormAssignments = await assessmentRuleResolverService.resolveFormsForAppointment({
       serviceId: primaryLine.service_id,
       serviceType: primaryServiceDef.service_type,
       serviceTypes: allServiceTypes,
-      modality: input.custom_modality === 'Telehealth' ? 'online-care' : 'physical-clinic',
+      modality: appointmentModality,
       appointmentType: created.appointment_type,
     });
 
@@ -558,20 +560,42 @@ export async function bookAppointment(
 
     for (let i = 0; i < resolvedFormAssignments.length; i++) {
       const assignment = resolvedFormAssignments[i];
-      const formUrl = dispatcher.generatePersonalizedAssessmentUrl({
-        appointmentId: created.name,
-        patientId: patient.name,
-        patientName: patientDisplayName,
-        patientPhone,
-        patientEmail: nonSyntheticEmail,
-        vitals: bookingPrefillVitals,
-        formId: assignment.formId,
-        baseFormUrl: assignment.baseUrl,
-        urlParamsMapping: assignment.urlParams,
+      const prereqEval = evaluateFormPrerequisites({
         formSchema: assignment.formSchema,
+        modality: appointmentModality,
+        prefill: {
+          patientCode: patient.name,
+          appointmentId: created.name,
+          patientPhone,
+          patientName: patientDisplayName,
+          patientEmail: nonSyntheticEmail,
+          vitals: bookingPrefillVitals,
+        },
       });
+      const isBlockedByPrereqs = !prereqEval.satisfied && prereqEval.blockDispatch;
+      const shouldAutoDispatch = assignment.assignmentMode === 'auto_on_booking';
+      const channels =
+        assignment.dispatchChannels.length > 0
+          ? assignment.dispatchChannels
+          : [ASSESSMENT_CONFIG.dispatch.primaryChannel];
 
-      if (i === 0) {
+      const formUrl = isBlockedByPrereqs
+        ? ''
+        : dispatcher.generatePersonalizedAssessmentUrl({
+            appointmentId: created.name,
+            patientId: patient.name,
+            patientName: patientDisplayName,
+            patientPhone,
+            patientEmail: nonSyntheticEmail,
+            vitals: bookingPrefillVitals,
+            modality: appointmentModality,
+            formId: assignment.formId,
+            baseFormUrl: assignment.baseUrl,
+            urlParamsMapping: assignment.urlParams,
+            formSchema: assignment.formSchema,
+          });
+
+      if (!isBlockedByPrereqs && !primaryAssessmentUrl) {
         primaryAssessmentUrl = formUrl;
       }
 
@@ -584,8 +608,11 @@ export async function bookAppointment(
           patientEmail: nonSyntheticEmail,
           formId: assignment.formId,
           assessmentUrl: formUrl,
-          primaryChannel: assignment.dispatchChannels[0] || ASSESSMENT_CONFIG.dispatch.primaryChannel,
+          primaryChannel: channels[0],
+          dispatchStatus: isBlockedByPrereqs ? 'awaiting_prerequisites' : 'pending',
           assignmentSource: 'rule_auto',
+          autoDispatchWhenReady: isBlockedByPrereqs && shouldAutoDispatch,
+          autoDispatchChannels: isBlockedByPrereqs && shouldAutoDispatch ? channels : null,
         });
         if (i === 0) {
           assessmentDispatchStatus = dispatchRow.dispatchStatus;
@@ -600,8 +627,8 @@ export async function bookAppointment(
         }
       }
 
-      // Trigger auto-send for forms with assignmentMode === 'auto_on_booking'
-      if (assignment.assignmentMode === 'auto_on_booking') {
+      // Trigger auto-send for forms with assignmentMode === 'auto_on_booking' only when prerequisites are satisfied
+      if (shouldAutoDispatch && !isBlockedByPrereqs) {
         void onAppointmentScheduledListener({
           appointmentId: created.name,
           patientId: patient.name,
@@ -615,7 +642,10 @@ export async function bookAppointment(
           urlParamsMapping: assignment.urlParams,
           formSchema: assignment.formSchema,
           vitals: bookingPrefillVitals,
-          channel: assignment.dispatchChannels[0] || 'whatsapp',
+          modality: appointmentModality,
+          autoDispatchOnUnlock: true,
+          channel: channels[0],
+          targetChannels: channels,
         }).catch((err) => {
           console.error(`[Book Appointment] Assessment dispatch listener failure for ${assignment.formId}:`, err);
         });

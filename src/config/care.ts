@@ -70,6 +70,8 @@ export const CARE_CONFIG = {
       meetingPrefix: '[meeting:',
       branchPrefix: '[branch:',
       inbodyPrefix: '[inbody:',
+      sourcePrefix: '[source:',
+      patientAssessmentSource: 'patient_assessment',
       onlineSessionLabel: 'جلسة أونلاين',
       meetingLinkLabel: 'رابط الجلسة:',
     },

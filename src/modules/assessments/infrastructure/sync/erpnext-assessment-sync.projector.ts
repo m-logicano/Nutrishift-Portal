@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { CARE_CONFIG } from '@/config/care';
 import { erpnext } from '@/lib/erpnext/client';
+import { getAppointmentVitalSigns } from '@/lib/erpnext/services';
 import { computeClinicalMetrics } from '@/modules/clinical/formulas';
 import { formatMariaDbDateTime } from '@/server/db/schema';
 import { assessmentFormCatalogRepository } from '../repositories/assessment-form-catalog.repo';
@@ -134,6 +136,27 @@ export class ERPNextAssessmentSyncProjector implements IAssessmentSyncProjector 
       };
     }
 
+    if (entry.modality === CARE_CONFIG.modalities.clinic) {
+      return { status: 'skipped_clinic_authoritative' };
+    }
+
+    if (entry.appointmentId) {
+      try {
+        const existingApptVitals = await getAppointmentVitalSigns(entry.appointmentId);
+        if (existingApptVitals?.name) {
+          return {
+            status: 'skipped_existing_vitals',
+            remoteId: existingApptVitals.name,
+          };
+        }
+      } catch (err) {
+        console.warn(
+          `[ERPNextAssessmentSyncProjector] Appointment vitals check warning for ${entry.appointmentId}:`,
+          err
+        );
+      }
+    }
+
     if (!entry.vitals.weightKg || !entry.vitals.heightCm) {
       return { status: 'skipped_no_vitals' };
     }
@@ -143,18 +166,24 @@ export class ERPNextAssessmentSyncProjector implements IAssessmentSyncProjector 
       weight: entry.vitals.weightKg,
       height: entry.vitals.heightCm,
     });
+    const markers = CARE_CONFIG.erpnext.noteMarkers;
+    const modalityMarker = `${markers.modalityPrefix}${entry.modality}]`;
+    const sourceMarker = `${markers.sourcePrefix}${markers.patientAssessmentSource}]`;
+    const nutritionNote = `${modalityMarker} ${sourceMarker}\nتم التوثيق تلقائياً عبر تقييم المريض الذاتي`;
+
     try {
       const res = await erpnext.post<z.infer<typeof CreateErpNextDocResponseSchema>>(
         '/api/resource/Vital Signs',
         CreateErpNextDocResponseSchema,
         {
           patient: patientId,
+          appointment: entry.appointmentId || undefined,
           signs_date: date,
           signs_time: time,
           weight: entry.vitals.weightKg,
           height: computed.normalizedHeightM ?? entry.vitals.heightCm,
           bmi: entry.vitals.bmi ?? computed.bmi ?? undefined,
-          nutrition_note: 'تم التوثيق تلقائياً عبر استمارة التقييم الإكلينيكي الأولية',
+          nutrition_note: nutritionNote,
         }
       );
 

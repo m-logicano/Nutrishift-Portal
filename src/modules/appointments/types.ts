@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { PatientPrimaryGoalSchema } from '@/config/clinical-profile';
 import { BOOKING_MODES } from '@/config/appointments';
+import { DispatchStatusSchema } from '@/modules/assessments/domain/assessment.types';
 
 export const AppointmentStatusSchema = z.enum([
   'Open',
@@ -89,9 +90,7 @@ export const AppointmentSchema = z.object({
   googleMeetLink: z.string().optional(),
   notes: z.string().optional(),
   assessmentUrl: z.string().optional(),
-  assessmentDispatchStatus: z
-    .enum(['pending', 'sent', 'partial', 'skipped_no_provider', 'failed'])
-    .optional(),
+  assessmentDispatchStatus: DispatchStatusSchema.optional(),
 });
 export type Appointment = z.infer<typeof AppointmentSchema>;
 
