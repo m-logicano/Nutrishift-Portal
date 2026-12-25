@@ -13,6 +13,7 @@ vi.mock('@/lib/erpnext/client', async (importOriginal) => {
     erpnext: {
       get: vi.fn(),
       post: vi.fn(),
+      put: vi.fn(),
     },
   };
 });
@@ -123,5 +124,36 @@ describe('DigitalAssetGovernanceService', () => {
     await expect(
       service.revokeDigitalProductFromCustomer({ customerId: 'CUST-1', itemCode: 'GUIDE-1' })
     ).rejects.toThrow(StorageOperationNotImplementedError);
+  });
+
+  it('merges existing Customer digital product entitlements idempotently via GET -> PUT', async () => {
+    vi.mocked(erpnext.get).mockResolvedValueOnce({
+      name: 'CUST-1',
+      custom_assigned_digital_products: [
+        { item_code: 'EXISTING-BOOK', assigned_date: '2026-01-01', allow_download: 1 },
+      ],
+    });
+    vi.mocked(erpnext.put).mockResolvedValueOnce({});
+
+    const res = await service.assignDigitalProductToCustomer({
+      customerId: 'CUST-1',
+      itemCode: 'NEW-BOOK',
+      allowDownload: true,
+      assignedBy: 'doctor@clinic.com',
+    });
+
+    expect(res.success).toBe(true);
+    expect(res.alreadyAssigned).toBe(false);
+    expect(erpnext.post).not.toHaveBeenCalled();
+    expect(erpnext.put).toHaveBeenCalledWith(
+      '/api/resource/Customer/CUST-1',
+      expect.anything(),
+      {
+        custom_assigned_digital_products: expect.arrayContaining([
+          expect.objectContaining({ item_code: 'EXISTING-BOOK' }),
+          expect.objectContaining({ item_code: 'NEW-BOOK', allow_download: 1 }),
+        ]),
+      }
+    );
   });
 });

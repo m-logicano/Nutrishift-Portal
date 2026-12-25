@@ -72,6 +72,9 @@ export const PERMISSION_KEYS = [
   'clinical:investigations:amend',
   'clinical:investigations:catalog_manage',
   'clinical:investigations:export',
+  'clinical:communications:read',
+  'clinical:communications:send',
+  'clinical:workflows:trigger',
 
   // Financial Domain
   'financial:invoices:read',
@@ -89,6 +92,8 @@ export const PERMISSION_KEYS = [
   'catalog:packages:manage',
   'catalog:practitioners:customize',
   'catalog:discounts:manage',
+  'catalog:resources:read',
+  'catalog:resources:manage',
 
   // Administration Domain
   'admin:settings:general',
@@ -284,6 +289,27 @@ export const PERMISSION_DEFINITIONS: Record<PermissionKey, PermissionDefinition>
     action: 'export',
     risk: 'operational',
   },
+  'clinical:communications:read': {
+    key: 'clinical:communications:read',
+    domain: 'clinical',
+    resource: 'communications',
+    action: 'read',
+    risk: 'standard',
+  },
+  'clinical:communications:send': {
+    key: 'clinical:communications:send',
+    domain: 'clinical',
+    resource: 'communications',
+    action: 'send',
+    risk: 'operational',
+  },
+  'clinical:workflows:trigger': {
+    key: 'clinical:workflows:trigger',
+    domain: 'clinical',
+    resource: 'workflows',
+    action: 'trigger',
+    risk: 'operational',
+  },
 
   // Financial
   'financial:invoices:read': {
@@ -378,6 +404,20 @@ export const PERMISSION_DEFINITIONS: Record<PermissionKey, PermissionDefinition>
     resource: 'discounts',
     action: 'manage',
     risk: 'critical',
+  },
+  'catalog:resources:read': {
+    key: 'catalog:resources:read',
+    domain: 'catalog',
+    resource: 'resources',
+    action: 'read',
+    risk: 'standard',
+  },
+  'catalog:resources:manage': {
+    key: 'catalog:resources:manage',
+    domain: 'catalog',
+    resource: 'resources',
+    action: 'manage',
+    risk: 'operational',
   },
 
   // Administration
@@ -488,6 +528,9 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     'clinical:investigations:amend',
     'clinical:investigations:catalog_manage',
     'clinical:investigations:export',
+    'clinical:communications:read',
+    'clinical:communications:send',
+    'clinical:workflows:trigger',
     'financial:invoices:read',
     'financial:invoices:create',
     'financial:payments:collect',
@@ -501,6 +544,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     'catalog:packages:manage',
     'catalog:practitioners:customize',
     'catalog:discounts:manage',
+    'catalog:resources:read',
+    'catalog:resources:manage',
     'admin:settings:general',
     'admin:settings:staff_roles',
     'admin:settings:audit_logs',
@@ -528,7 +573,11 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     'clinical:investigations:verify',
     'clinical:investigations:amend',
     'clinical:investigations:export',
+    'clinical:communications:read',
+    'clinical:communications:send',
+    'clinical:workflows:trigger',
     'catalog:services:read',
+    'catalog:resources:read',
   ],
   receptionist: [
     'clinical:appointments:read',
@@ -543,11 +592,14 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     'clinical:investigations:read',
     'clinical:investigations:ingest',
     'clinical:investigations:export',
+    'clinical:communications:read',
+    'clinical:communications:send',
     'financial:invoices:read',
     'financial:invoices:create',
     'financial:payments:collect',
     'financial:closeout:submit',
     'catalog:services:read',
+    'catalog:resources:read',
   ],
   nurse: [
     'clinical:appointments:read',
@@ -562,6 +614,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     'clinical:inbody:read',
     'clinical:investigations:read',
     'clinical:investigations:ingest',
+    'clinical:communications:read',
+    'catalog:resources:read',
   ],
   accountant: [
     'financial:invoices:read',

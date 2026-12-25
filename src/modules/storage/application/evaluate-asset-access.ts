@@ -1,3 +1,4 @@
+import { revalidateTag } from 'next/cache';
 import { z } from 'zod';
 import { STORAGE_COPY } from '@/copy/storage';
 import { erpnext } from '@/lib/erpnext/client';
@@ -37,7 +38,7 @@ export interface IDigitalAssetGovernanceService {
     validUntil?: string | null;
     allowDownload: boolean;
     assignedBy: string;
-  }): Promise<{ success: boolean; message: string }>;
+  }): Promise<{ success: boolean; message: string; alreadyAssigned: boolean }>;
 
   revokeDigitalProductFromCustomer(data: {
     customerId: string;
@@ -100,7 +101,8 @@ export class DigitalAssetGovernanceService implements IDigitalAssetGovernanceSer
   }
 
   /**
-   * Assigns a digital product directly to a Customer in ERPNext child table.
+   * Idempotently assigns a digital product to a Customer in ERPNext using
+   * GET -> deduplicate/merge -> PUT so existing entitlements are never overwritten.
    */
   async assignDigitalProductToCustomer(data: {
     customerId: string;
@@ -108,19 +110,76 @@ export class DigitalAssetGovernanceService implements IDigitalAssetGovernanceSer
     validUntil?: string | null;
     allowDownload: boolean;
     assignedBy: string;
-  }): Promise<{ success: boolean; message: string }> {
-    await erpnext.post(`/api/resource/Customer/${encodeURIComponent(data.customerId)}`, z.any(), {
-      custom_assigned_digital_products: [
-        {
-          item_code: data.itemCode,
-          assigned_date: new Date().toISOString().split('T')[0],
-          valid_until: data.validUntil || undefined,
-          allow_download: data.allowDownload ? 1 : 0,
-          assigned_by: data.assignedBy,
-        },
-      ],
+  }): Promise<{ success: boolean; message: string; alreadyAssigned: boolean }> {
+    const customerId = data.customerId.trim();
+    const itemCode = data.itemCode.trim();
+    if (!customerId) {
+      throw new Error('[DigitalAssetGovernanceService] customerId is required to assign a digital product.');
+    }
+    if (!itemCode) {
+      throw new Error('[DigitalAssetGovernanceService] itemCode is required to assign a digital product.');
+    }
+
+    const AssignedItemRowSchema = z
+      .object({
+        name: z.string().optional(),
+        item_code: z.string(),
+        assigned_date: z.string().optional(),
+        valid_until: z.string().nullable().optional(),
+        allow_download: z.union([z.number(), z.boolean()]).optional(),
+        assigned_by: z.string().optional(),
+      })
+      .passthrough();
+
+    const CustomerEntitlementsSchema = z
+      .object({
+        name: z.string().optional(),
+        custom_assigned_digital_products: z.array(AssignedItemRowSchema).optional(),
+      })
+      .passthrough();
+
+    const encodedId = encodeURIComponent(customerId);
+    const existingCustomer = await erpnext.get(
+      `/api/resource/Customer/${encodedId}?fields=["name","custom_assigned_digital_products"]`,
+      CustomerEntitlementsSchema,
+      { revalidate: false }
+    );
+
+    const existingRows = existingCustomer.custom_assigned_digital_products ?? [];
+    const today = new Date().toISOString().split('T')[0];
+    const matchIndex = existingRows.findIndex((row) => row.item_code === itemCode);
+
+    const nextRow = {
+      item_code: itemCode,
+      assigned_date: today,
+      valid_until: data.validUntil || undefined,
+      allow_download: data.allowDownload ? 1 : 0,
+      assigned_by: data.assignedBy,
+    };
+
+    const mergedRows =
+      matchIndex >= 0
+        ? existingRows.map((row, idx) => (idx === matchIndex ? { ...row, ...nextRow } : row))
+        : [...existingRows, nextRow];
+
+    await erpnext.put(`/api/resource/Customer/${encodedId}`, z.unknown(), {
+      custom_assigned_digital_products: mergedRows,
     });
-    return { success: true, message: 'Digital product assigned successfully' };
+
+    try {
+      revalidateTag(`customer-assigned-${customerId}`, 'max');
+    } catch {
+      // Outside Next.js request lifecycle (e.g. background worker or unit test)
+    }
+
+    return {
+      success: true,
+      alreadyAssigned: matchIndex >= 0,
+      message:
+        matchIndex >= 0
+          ? 'Digital product entitlement updated idempotently'
+          : 'Digital product assigned successfully',
+    };
   }
 
   /**

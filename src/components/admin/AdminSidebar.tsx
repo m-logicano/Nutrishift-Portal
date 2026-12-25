@@ -35,6 +35,7 @@ import {
   FlaskConical,
   Sparkles,
   Percent,
+  Library,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
@@ -357,6 +358,12 @@ export function AdminSidebar({
           label: t.adminShell.nav.catalogDiscounts,
           icon: Percent,
           color: 'text-[#C59B48]',
+        },
+        {
+          href: '/admin/resources',
+          label: isEn ? 'Resources & Assets' : 'مكتبة الموارد والأصول',
+          icon: Library,
+          color: 'text-[#1C3B2B]',
         },
       ],
     },

@@ -168,6 +168,18 @@ export const PERMISSION_COPY: Record<PermissionKey, { title: string; description
     title: 'تصدير وطباعة تقارير الفحوصات المعتمدة',
     description: 'إصدار وطباعة تقارير الفحوصات المعتمدة وأوراق طلب التحاليل للمرضى',
   },
+  'clinical:communications:read': {
+    title: 'عرض سجل التواصل والرسائل للمريض',
+    description: 'الاطلاع على الرسائل المباشرة والآلية وحالة جاهزية القنوات وسير العمل للمريض',
+  },
+  'clinical:communications:send': {
+    title: 'إرسال رسائل وموارد مباشرة للمرضى',
+    description: 'إرسال رسائل مباشرة عبر واتساب والبريد وSMS وتيليجرام وإشعارات البوابة مع إدراج الموارد',
+  },
+  'clinical:workflows:trigger': {
+    title: 'تشغيل مسارات العمل يدوياً للمريض',
+    description: 'إطلاق مسارات الأتمتة المسموح بتشغيلها يدوياً من ملف المريض',
+  },
 
   // Financial
   'financial:invoices:read': {
@@ -223,6 +235,14 @@ export const PERMISSION_COPY: Record<PermissionKey, { title: string; description
   'catalog:discounts:manage': {
     title: 'إدارة الخصومات والعروض المؤقتة',
     description: 'إنشاء وتعديل وتفعيل قواعد الخصم المؤقت على الخدمات لفترة محددة',
+  },
+  'catalog:resources:read': {
+    title: 'تصفح مكتبة الموارد والأصول',
+    description: 'عرض الكتب والأدلة والتقييمات والمنتجات الرقمية وقوالب الرسائل وإدراجها للمرضى',
+  },
+  'catalog:resources:manage': {
+    title: 'إدارة مكتبة الموارد والأصول والقوالب',
+    description: 'إنشاء وتعديل وأرشفة الكتب والنسخ المخصصة والتصنيفات وقوالب الرسائل المركزية',
   },
 
   // Admin
