@@ -127,11 +127,15 @@ describe('RegisteredAssetProvider & Archive Guard', () => {
 
     expect(resolved.variantMatched).toBe(true);
     expect(resolved.matchedVariantKey).toBe('female');
+    expect(resolved.entitlementAvailable).toBe(true);
     expect(resolved.directDownloadUrl).toBe(
       'https://drive.google.com/uc?export=download&id=FEMALEFILEID123'
     );
     expect(resolved.suggestedMessage).toContain('Hi Sara, 25 Tips:');
     expect(resolved.suggestedMessage).toContain('FEMALEFILEID123');
+
+    const catalogItem = await registeredAssetProvider.getCatalogItem(TENANT_ID, asset.id);
+    expect(catalogItem?.supportsEntitlementGrant).toBe(true);
   });
 
   it('blocks archiving an asset referenced by an active workflow unless forced', async () => {

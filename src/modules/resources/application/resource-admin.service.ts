@@ -1,3 +1,4 @@
+import { getClinicToday } from '@/lib/timezone';
 import { ResourceInUseError } from '../domain/resource.errors';
 import {
   UpsertMessageTemplateInputSchema,
@@ -10,6 +11,7 @@ import {
 import { messageTemplateRepo } from '../infrastructure/repos/message-template.repo';
 import { registeredAssetRepo } from '../infrastructure/repos/registered-asset.repo';
 import { resourceCategoryRepo } from '../infrastructure/repos/resource-category.repo';
+import { resourceEntitlementRepo } from '../infrastructure/repos/resource-entitlement.repo';
 import { resourceCatalogService } from './resource-catalog.service';
 
 export class ResourceAdminService {
@@ -60,6 +62,14 @@ export class ResourceAdminService {
           assetId,
           activeUsages.map((u) => u.workflowName)
         );
+      }
+      const activeEntitlements = await resourceEntitlementRepo.countActiveByResource(
+        tenantId,
+        assetId,
+        getClinicToday()
+      );
+      if (activeEntitlements > 0) {
+        throw new ResourceInUseError(assetId, [`${activeEntitlements} active customer portal entitlement(s)`]);
       }
     }
     return registeredAssetRepo.setActive(tenantId, assetId, false, actorId);

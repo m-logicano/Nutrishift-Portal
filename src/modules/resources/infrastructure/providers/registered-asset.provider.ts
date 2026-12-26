@@ -7,6 +7,8 @@ import { interpolateTemplateString } from '@/lib/templates/interpolate';
 import type {
   IResourceProviderPort,
   ResourceCatalogQuery,
+  ResourceEntitlementGrantContext,
+  ResourceEntitlementGrantResult,
 } from '../../domain/contracts/resource-provider.port';
 import { ResourceNotFoundError } from '../../domain/resource.errors';
 import type {
@@ -19,6 +21,7 @@ import type {
 import { messageTemplateRepo } from '../repos/message-template.repo';
 import { registeredAssetRepo } from '../repos/registered-asset.repo';
 import { resourceCategoryRepo } from '../repos/resource-category.repo';
+import { resourceEntitlementRepo } from '../repos/resource-entitlement.repo';
 
 function matchesSearchAndTag(
   asset: RegisteredAssetDTO,
@@ -119,7 +122,7 @@ export class RegisteredAssetProvider implements IResourceProviderPort {
         tags: asset.tags,
         deliveryMode: asset.deliveryMode,
         supportsVariants: asset.variants.length > 0,
-        supportsEntitlementGrant: false,
+        supportsEntitlementGrant: true,
         defaultTemplateId: asset.defaultTemplateId ?? null,
         isActive: asset.isActive,
         sourceBadge: asset.resourceKind,
@@ -151,7 +154,7 @@ export class RegisteredAssetProvider implements IResourceProviderPort {
       tags: asset.tags,
       deliveryMode: asset.deliveryMode,
       supportsVariants: asset.variants.length > 0,
-      supportsEntitlementGrant: false,
+      supportsEntitlementGrant: true,
       defaultTemplateId: asset.defaultTemplateId ?? null,
       isActive: asset.isActive,
       sourceBadge: asset.resourceKind,
@@ -214,7 +217,7 @@ export class RegisteredAssetProvider implements IResourceProviderPort {
       matchedVariantKey: matchedVariant?.variantKey ?? null,
       variantMatched: Boolean(matchedVariant),
       deliveryMode: asset.deliveryMode,
-      entitlementAvailable: false,
+      entitlementAvailable: true,
       attachmentFilename: asset.deliveryMode === 'document_attachment' ? `${asset.slug}.pdf` : null,
       metadata: {
         slug: asset.slug,
@@ -222,6 +225,33 @@ export class RegisteredAssetProvider implements IResourceProviderPort {
         tags: asset.tags,
         storageFileId: matchedVariant?.storageFileId ?? asset.storageFileId ?? null,
       },
+    };
+  }
+
+  async grantEntitlement(
+    resourceId: string,
+    context: ResourceEntitlementGrantContext
+  ): Promise<ResourceEntitlementGrantResult> {
+    const asset =
+      (await registeredAssetRepo.findById(context.tenantId, resourceId)) ??
+      (await registeredAssetRepo.findBySlug(context.tenantId, resourceId));
+    if (!asset || !asset.isActive) {
+      throw new ResourceNotFoundError(this.providerKey, resourceId);
+    }
+    const { alreadyGranted } = await resourceEntitlementRepo.grant(context.tenantId, {
+      customerId: context.customerId,
+      patientId: context.patientId ?? null,
+      resourceId: asset.id,
+      sourceModule: context.sourceModule,
+      allowDownload: context.allowDownload,
+      grantedBy: context.grantedBy,
+      validUntil: context.validUntil ?? null,
+      metadata: {},
+    });
+    return {
+      granted: true,
+      alreadyGranted,
+      resourceId: asset.id,
     };
   }
 }

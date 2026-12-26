@@ -12,6 +12,13 @@ vi.mock('@/lib/erpnext/services', () => ({
   getPatientProfile: vi.fn(),
   getCustomerPurchasedItems: vi.fn(),
   getRawStoreProducts: vi.fn(),
+  resolvePatientByIdentifier: vi.fn(),
+}));
+
+vi.mock('@/modules/subscriptions/infrastructure/erpnext-subscription.gateway', () => ({
+  erpnextSubscriptionGateway: {
+    getActiveSubscriptionForCustomer: vi.fn().mockResolvedValue(null),
+  },
 }));
 
 describe('Library Access Route Handler', () => {
@@ -88,6 +95,7 @@ describe('Library Access Route Handler', () => {
         sub: '',
         purchaseDate: '2026-10-25',
         accessType: 'purchased',
+        allowDownload: true,
         format: 'html_interactive',
       },
     ]);
@@ -123,6 +131,7 @@ describe('Library Access Route Handler', () => {
         sub: '',
         purchaseDate: '2026-10-25',
         accessType: 'purchased',
+        allowDownload: true,
         format: 'html_interactive',
       },
     ]);
@@ -134,5 +143,38 @@ describe('Library Access Route Handler', () => {
 
     expect(res.status).toBe(307);
     expect(res.headers.get('Location')).toBe('https://erpn.nutri-shift.com/files/secrets-guide.pdf');
+  });
+
+  it('returns 403 when action is download and allowDownload is false', async () => {
+    vi.mocked(auth).mockResolvedValueOnce({
+      user: { patient_id: 'PAT-001', name: 'Test User' },
+    } as never);
+
+    vi.mocked(getPatientProfile).mockResolvedValueOnce({
+      name: 'PAT-001',
+      customer: 'CUST-001',
+      custom_subscription_tier: 'free',
+      sex: 'Male',
+      country: 'Egypt',
+    } as never);
+
+    vi.mocked(getCustomerPurchasedItems).mockResolvedValueOnce([
+      {
+        id: 'prod_secrets',
+        itemCode: 'prod_secrets',
+        itemSlug: 'secrets-of-weight',
+        title: 'أسرار الوزن',
+        sub: '',
+        purchaseDate: '2026-10-25',
+        accessType: 'admin_grant',
+        allowDownload: false,
+        format: 'html_interactive',
+      },
+    ]);
+
+    const req = new NextRequest('http://localhost/api/portal/library/prod_secrets/access?action=download');
+    const res = await GET(req, { params: Promise.resolve({ itemCode: 'prod_secrets' }) });
+
+    expect(res.status).toBe(403);
   });
 });

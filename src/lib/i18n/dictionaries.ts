@@ -259,11 +259,14 @@ export interface PortalTranslations {
     purchasedBadge: string;
     purchasedDesc: string;
     openBookBtn: string;
+    openResourceBtn: string;
+    clinicResourceDesc: string;
     emptyLibraryTitle: string;
     emptyLibraryDesc: string;
     browseStoreBtn: string;
     downloadOfflineBtn: string;
     accessTypeIncluded: string;
+    accessTypeAdminGrant: string;
     upcomingBadge: string;
     upcomingTitle: string;
     upcomingDesc: string;
@@ -782,11 +785,14 @@ const saTranslations: PortalTranslations = {
     purchasedBadge: 'تم الشراء',
     purchasedDesc: 'النسخة الرقمية الكاملة + ضمان الاسترداد والتحديثات المستمرة.',
     openBookBtn: 'فتح الكتاب 📖',
+    openResourceBtn: 'فتح المورد ↗',
+    clinicResourceDesc: 'دليل أو أداة علاجية أتاحها لك فريق العيادة.',
     emptyLibraryTitle: 'لم تقم باقتناء أي كتب أو أدوات رقمية بعد',
     emptyLibraryDesc: 'تصفح الكتب والأدوات الرقمية المقترحة أدناه لاقتنائها والبدء في تطبيقها فوراً.',
     browseStoreBtn: 'تصفح الكتب والأدوات المقترحة 🛒',
     downloadOfflineBtn: 'تحميل نسخة أوفلاين 📥',
     accessTypeIncluded: 'مشمول باشتراكك ✓',
+    accessTypeAdminGrant: 'مُتاح من العيادة',
     upcomingBadge: 'قريباً في المتجر ⏳',
     upcomingTitle: 'إصدارات وكتب وأدوات رقمية قادمة',
     upcomingDesc: 'فريقنا الطبي يعمل باستمرار على إعداد وتدقيق كتب وأدوات علاجية وقوائم مبتكرة لدعم صحتك.',
@@ -1464,11 +1470,14 @@ const egTranslations: PortalTranslations = {
     purchasedBadge: 'تم الشراء',
     purchasedDesc: 'النسخة الرقمية الكاملة + ضمان الاسترداد والتحديثات المستمرة.',
     openBookBtn: 'فتح الكتاب 📖',
+    openResourceBtn: 'فتح المورد ↗',
+    clinicResourceDesc: 'دليل أو أداة علاجية أتاحها لك فريق العيادة.',
     emptyLibraryTitle: 'لم تقم باقتناء أي كتب أو أدوات رقمية بعد',
     emptyLibraryDesc: 'تصفح الكتب والأدوات الرقمية المقترحة أدناه لاقتنائها والبدء في تطبيقها فوراً.',
     browseStoreBtn: 'تصفح الكتب والأدوات المقترحة 🛒',
     downloadOfflineBtn: 'تحميل نسخة أوفلاين 📥',
     accessTypeIncluded: 'مشمول باشتراكك ✓',
+    accessTypeAdminGrant: 'مُتاح من العيادة',
     upcomingBadge: 'قريباً في المتجر ⏳',
     upcomingTitle: 'كتب وأدوات رقمية هتنزل قريب',
     upcomingDesc: 'دكاترتنا بيجهزوا أدلة ووصفات جديدة بأكلات البيت وحلول لمقاومة الإنسولين هتنزل قريب جداً.',
@@ -2341,11 +2350,14 @@ const enTranslations: PortalTranslations = {
     purchasedBadge: 'Purchased',
     purchasedDesc: 'Full digital copy + refund guarantee and continuous updates.',
     openBookBtn: 'Open Handbook 📖',
+    openResourceBtn: 'Open Resource ↗',
+    clinicResourceDesc: 'A clinical guide or tool shared with you by your care team.',
     emptyLibraryTitle: 'No digital guides purchased yet',
     emptyLibraryDesc: 'Browse the clinical handbooks below to unlock and start applying them immediately.',
     browseStoreBtn: 'Browse Guides Catalog 🛒',
     downloadOfflineBtn: 'Download Offline Copy 📥',
     accessTypeIncluded: 'Included with your plan ✓',
+    accessTypeAdminGrant: 'Clinic Assigned',
     upcomingBadge: 'Coming Soon ⏳',
     upcomingTitle: 'Upcoming Clinical Releases & Digital Guides',
     upcomingDesc: 'Our medical team continuously prepares evidence-based therapeutic guides and protocols to support your journey.',

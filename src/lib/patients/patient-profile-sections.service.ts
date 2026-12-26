@@ -6,13 +6,22 @@ import {
   getPatientFiles,
   getPatientInvoices,
   getPatientVitalSigns,
+  getCustomerPurchasedItems,
 } from '@/lib/erpnext/services';
 import type {
   AppointmentDoc,
   ClinicalFile,
+  PurchasedDigitalProduct,
   SalesInvoiceDoc,
   VitalSignsDoc,
 } from '@/lib/erpnext/types';
+import { getClinicToday } from '@/lib/timezone';
+import {
+  resourceEntitlementRepo,
+  type ActiveCustomerAssetEntitlement,
+} from '@/modules/resources/infrastructure/repos/resource-entitlement.repo';
+import { erpnextSubscriptionGateway } from '@/modules/subscriptions/infrastructure/erpnext-subscription.gateway';
+import { hasPermission } from '@/modules/auth/application/permission-engine';
 import { getPatientAuditLogs, type AuditEntry } from '@/lib/audit/logger';
 import { PATIENT_PROFILE_CONFIG } from '@/config/patient-profile';
 import { assessmentDispatchRepository } from '@/modules/assessments/infrastructure/repositories/assessment-dispatch.repo';
@@ -56,9 +65,18 @@ export interface PatientAssessmentsSectionData {
   readonly formCatalog?: Record<string, AssessmentFormDefinition>;
 }
 
+export interface PatientResourcesSectionData {
+  readonly customerId: string | null;
+  readonly clinicToday: string;
+  readonly canManage: boolean;
+  readonly registeredAssets: ActiveCustomerAssetEntitlement[];
+  readonly digitalProducts: PurchasedDigitalProduct[];
+}
+
 export interface PatientProfileSectionsBundle {
   readonly appointments: SectionFetchResult<PatientAppointmentsSectionData>;
   readonly communications: SectionFetchResult<PatientCommunicationsSectionData>;
+  readonly resources: SectionFetchResult<PatientResourcesSectionData>;
   readonly documents: SectionFetchResult<ClinicalFile[]>;
   readonly assessments: SectionFetchResult<PatientAssessmentsSectionData>;
   readonly vitals: SectionFetchResult<VitalSignsDoc[]>;
@@ -138,6 +156,51 @@ async function fetchCommunicationsSection(
   });
 }
 
+async function fetchResourcesSection(
+  customerId: string | null | undefined
+): Promise<PatientResourcesSectionData> {
+  const permCtx = await requirePermission('catalog:resources:read');
+  const clinicToday = getClinicToday();
+  const canManage = hasPermission(permCtx, 'catalog:resources:manage');
+
+  if (!customerId) {
+    return {
+      customerId: null,
+      clinicToday,
+      canManage,
+      registeredAssets: [],
+      digitalProducts: [],
+    };
+  }
+
+  let resolvedTier = 'free';
+  try {
+    const customerSub =
+      await erpnextSubscriptionGateway.getActiveSubscriptionForCustomer(customerId);
+    if (customerSub && customerSub.tier !== 'free') {
+      resolvedTier = customerSub.tier;
+    }
+  } catch (err) {
+    console.warn(
+      `[getPatientProfileSectionsBundle] Subscription tier lookup warning for customer="${customerId}":`,
+      err
+    );
+  }
+
+  const [registeredAssets, digitalProducts] = await Promise.all([
+    resourceEntitlementRepo.listAllForCustomer(getRequiredDefaultTenantId(), customerId),
+    getCustomerPurchasedItems(customerId, resolvedTier),
+  ]);
+
+  return {
+    customerId,
+    clinicToday,
+    canManage,
+    registeredAssets,
+    digitalProducts,
+  };
+}
+
 async function fetchInBodySection(
   patientId: string
 ): Promise<PatientInBodyAssessmentRecord[]> {
@@ -171,6 +234,7 @@ export async function getPatientProfileSectionsBundle(input: {
   const [
     appointments,
     communications,
+    resources,
     documents,
     assessments,
     vitals,
@@ -181,6 +245,7 @@ export async function getPatientProfileSectionsBundle(input: {
   ] = await Promise.allSettled([
     fetchAppointmentsSection(patientId),
     fetchCommunicationsSection(patientId),
+    fetchResourcesSection(customerId),
     getPatientFiles(patientId),
     fetchAssessmentsSection(patientId),
     getPatientVitalSigns(patientId),
@@ -193,6 +258,7 @@ export async function getPatientProfileSectionsBundle(input: {
   return {
     appointments: toSectionResult(appointments, 'appointments', patientId),
     communications: toSectionResult(communications, 'communications', patientId),
+    resources: toSectionResult(resources, 'resources', patientId),
     documents: toSectionResult(documents, 'documents', patientId),
     assessments: toSectionResult(assessments, 'assessments', patientId),
     vitals: toSectionResult(vitals, 'vitals', patientId),

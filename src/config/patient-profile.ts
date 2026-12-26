@@ -2,6 +2,7 @@ export const PATIENT_PROFILE_SECTIONS = [
   'data',
   'appointments',
   'communications',
+  'resources',
   'documents',
   'assessments',
   'vitals',

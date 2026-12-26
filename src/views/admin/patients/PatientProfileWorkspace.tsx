@@ -8,6 +8,7 @@ import {
   ClipboardCheck,
   FileText,
   History,
+  Library,
   Loader2,
   MessageSquareText,
   Receipt,
@@ -47,6 +48,7 @@ import { PatientInvoicesList } from '@/components/admin/patients/PatientInvoices
 import { PatientAuditLogTable } from '@/components/admin/patients/PatientAuditLogTable';
 import { PatientInvestigationsSection } from '@/components/admin/investigations/PatientInvestigationsSection';
 import { PatientCommunicationsPanel } from '@/components/admin/patients/communications/PatientCommunicationsPanel';
+import { PatientGrantedResourcesPanel } from '@/components/admin/patients/PatientGrantedResourcesPanel';
 import { getResourcesCopy } from '@/copy/resources';
 import { getInvestigationsCopy } from '@/copy/investigations';
 import { INVESTIGATIONS_CONFIG } from '@/config/investigations';
@@ -83,6 +85,13 @@ function getSectionCount(
   if (!bundle || key === 'data') return null;
   if (key === 'appointments' && bundle.appointments.ok) return bundle.appointments.data.appointments.length;
   if (key === 'communications' && bundle.communications.ok) return bundle.communications.data.messages.length;
+  if (key === 'resources' && bundle.resources.ok) {
+    const { clinicToday, registeredAssets, digitalProducts } = bundle.resources.data;
+    const activeClinic = registeredAssets.filter(
+      (r) => !r.entitlement.revokedAt && r.asset.isActive && (!r.entitlement.validUntil || r.entitlement.validUntil >= clinicToday)
+    ).length;
+    return activeClinic + digitalProducts.length;
+  }
   if (key === 'documents' && bundle.documents.ok) return bundle.documents.data.length;
   if (key === 'assessments' && bundle.assessments.ok) return bundle.assessments.data.assessments.length;
   if (key === 'vitals' && bundle.vitals.ok) return bundle.vitals.data.length;
@@ -292,6 +301,12 @@ export function PatientProfileWorkspace({
       icon: MessageSquareText,
       accentClass: 'text-[#C59B48]',
     },
+    {
+      key: 'resources',
+      label: getResourcesCopy(locale).patientLibrary.tabLabel,
+      icon: Library,
+      accentClass: 'text-[#1C3B2B]',
+    },
     { key: 'documents', label: diagCopy.patientTabs.documents, icon: FileText, accentClass: 'text-amber-600' },
     { key: 'assessments', label: diagCopy.patientTabs.assessments, icon: ClipboardCheck, accentClass: 'text-indigo-600' },
     { key: 'vitals', label: diagCopy.patientTabs.vitals, icon: Activity, accentClass: 'text-teal-600' },
@@ -424,6 +439,17 @@ export function PatientProfileWorkspace({
             patientName={profile.patient_name || profile.name}
             initialData={commsData}
             locale={locale}
+          />
+        ))}
+
+      {/* Tab 2c: المكتبة والموارد الممنوحة (مستقل عن التواصل) */}
+      {activeSection === 'resources' &&
+        renderGuardedSection(bundle?.resources, navCopy, () => void handleRefreshBundle(), (resourcesData) => (
+          <PatientGrantedResourcesPanel
+            patientId={profile.name}
+            data={resourcesData}
+            locale={locale}
+            onChanged={() => void handleRefreshBundle()}
           />
         ))}
 

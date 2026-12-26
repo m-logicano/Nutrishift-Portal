@@ -4,9 +4,12 @@ import {
 } from '@/config/resources';
 import { getStoreProducts } from '@/lib/erpnext/services';
 import type { PublicStoreProduct } from '@/lib/erpnext/types';
+import { DigitalAssetGovernanceService } from '@/modules/storage/application/evaluate-asset-access';
 import type {
   IResourceProviderPort,
   ResourceCatalogQuery,
+  ResourceEntitlementGrantContext,
+  ResourceEntitlementGrantResult,
 } from '../../domain/contracts/resource-provider.port';
 import { ResourceNotFoundError } from '../../domain/resource.errors';
 import type {
@@ -38,8 +41,9 @@ function mapProductToCatalogItem(product: PublicStoreProduct): UnifiedResourceCa
 
 export class DigitalProductProvider implements IResourceProviderPort {
   readonly providerKey: ResourceProviderKey = 'digital_product';
-  readonly labelAr = 'المنتجات والكتب الرقمية (ERPNext)';
-  readonly labelEn = 'Digital Products (ERPNext)';
+  readonly labelAr = 'المنتجات والكتب الرقمية (المتجر المدفوع)';
+  readonly labelEn = 'Digital Products (Paid Store)';
+  private readonly governanceService = new DigitalAssetGovernanceService();
 
   async listCatalogItems(query: ResourceCatalogQuery): Promise<UnifiedResourceCatalogItem[]> {
     if (query.categorySlug && query.categorySlug !== RESOURCE_DEFAULT_CATEGORIES.digitalProducts) {
@@ -105,6 +109,24 @@ export class DigitalProductProvider implements IResourceProviderPort {
         bestseller: product.bestseller,
         type: product.type,
       },
+    };
+  }
+
+  async grantEntitlement(
+    resourceId: string,
+    context: ResourceEntitlementGrantContext
+  ): Promise<ResourceEntitlementGrantResult> {
+    const res = await this.governanceService.assignDigitalProductToCustomer({
+      customerId: context.customerId,
+      itemCode: resourceId,
+      allowDownload: context.allowDownload,
+      validUntil: context.validUntil ?? null,
+      assignedBy: context.grantedBy,
+    });
+    return {
+      granted: res.success,
+      alreadyGranted: res.alreadyAssigned,
+      resourceId,
     };
   }
 }

@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { ASSESSMENT_CONFIG } from '@/config/assessments';
-import type { PatientCommunicationChannel } from '@/config/resources';
+import type { EntitlementSourceModule, PatientCommunicationChannel } from '@/config/resources';
 import { ensureResourceProvidersBootstrapped } from '@/lib/bootstrap/register-resource-providers';
 import { getPatientProfile } from '@/lib/erpnext/services';
 import { cleanPhoneNumber } from '@/lib/phoneUtils';
@@ -9,7 +9,6 @@ import type {
   ResolvedResourcePayload,
   ResourceRef,
 } from '@/modules/resources/domain/resource.types';
-import { DigitalAssetGovernanceService } from '@/modules/storage/application/evaluate-asset-access';
 import { inAppFeedService } from '@/modules/notifications/application/in-app-feed.service';
 import { communicationMessageRepo } from '../infrastructure/communication-message.repo';
 import { telegramLinkRepo } from '../infrastructure/telegram-link.repo';
@@ -67,9 +66,15 @@ function isSyntheticEmail(email: string | null | undefined): boolean {
  * - Validates destinations loudly for WhatsApp/SMS/Email/Telegram.
  * - Resolves attached resources and idempotently grants Customer digital product entitlements when requested.
  */
-export class PatientDispatchService {
-  private readonly governanceService = new DigitalAssetGovernanceService();
+function mapDispatchSourceToEntitlementSource(
+  sourceModule: PatientDispatchRequest['sourceModule']
+): EntitlementSourceModule {
+  if (sourceModule === 'workflows') return 'workflows';
+  if (sourceModule === 'chat') return 'chat';
+  return 'manual';
+}
 
+export class PatientDispatchService {
   async sendToPatient(request: PatientDispatchRequest): Promise<PatientDispatchResult> {
     ensureResourceProvidersBootstrapped();
     const patient = await getPatientProfile(request.patientId);
@@ -102,19 +107,21 @@ export class PatientDispatchService {
       );
     }
 
-    // 2. Grant Customer digital product entitlement idempotently when requested
+    // 2. Grant Customer resource entitlement idempotently via owning provider port
     let entitlementGranted = false;
-    if (request.grantEntitlement && resolvedResource?.ref.providerKey === 'digital_product') {
+    if (request.grantEntitlement && resolvedResource?.entitlementAvailable) {
       if (!effectiveCustomerId) {
         throw new Error(
-          `[PatientDispatchService] Cannot grant digital product entitlement: patient "${patient.name}" has no linked Customer record.`
+          `[PatientDispatchService] Cannot grant resource entitlement: patient "${patient.name}" has no linked Customer record.`
         );
       }
-      await this.governanceService.assignDigitalProductToCustomer({
+      await resourceCatalogService.grantResourceEntitlement(resolvedResource.ref, {
+        tenantId: request.tenantId,
         customerId: effectiveCustomerId,
-        itemCode: resolvedResource.ref.resourceId,
+        patientId: patient.name,
         allowDownload: true,
-        assignedBy: request.authorUserId ?? 'system',
+        grantedBy: request.authorUserId ?? 'system',
+        sourceModule: mapDispatchSourceToEntitlementSource(request.sourceModule),
       });
       entitlementGranted = true;
     }

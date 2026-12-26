@@ -1,13 +1,22 @@
 import { z } from 'zod';
 import { WORKFLOW_DOMAIN_EVENTS } from '@/config/workflows';
+import { ensureResourceProvidersBootstrapped } from '@/lib/bootstrap/register-resource-providers';
 import { AssessmentDispatcherService } from '@/modules/assessments/application/dispatch-assessment-link.service';
-import { DigitalAssetGovernanceService } from '@/modules/storage/application/evaluate-asset-access';
+import { resourceCatalogService } from './resource-catalog.service';
 import type { IWorkflowRegistry } from '@/modules/workflows/domain/contracts/workflow-registry.contract';
 
 const GrantDigitalProductInputSchema = z.object({
   customerId: z.string().trim().min(1).describe('Customer ID or $customerId'),
   itemCode: z.string().trim().min(1).describe('ERPNext digital product itemCode'),
   allowDownload: z.boolean().default(true).describe('Allow customer to download the asset'),
+  validUntil: z.string().trim().optional().describe('Optional YYYY-MM-DD expiry date'),
+});
+
+const GrantRegisteredAssetInputSchema = z.object({
+  customerId: z.string().trim().min(1).describe('Customer ID or $customerId'),
+  patientId: z.string().trim().optional().describe('Optional Patient ID or $patientId context'),
+  resourceId: z.string().trim().min(1).describe('Registered asset ID or slug from app_resources'),
+  allowDownload: z.boolean().default(true).describe('Allow customer to download the resource'),
   validUntil: z.string().trim().optional().describe('Optional YYYY-MM-DD expiry date'),
 });
 
@@ -38,7 +47,6 @@ const PatientManualTriggerPayloadSchema = z.object({
 });
 
 export function registerResourcesWorkflowActions(registry: IWorkflowRegistry): void {
-  const governance = new DigitalAssetGovernanceService();
   const dispatcher = new AssessmentDispatcherService();
 
   registry.registerTrigger({
@@ -66,19 +74,73 @@ export function registerResourcesWorkflowActions(registry: IWorkflowRegistry): v
             error: `Unresolved customerId placeholder "${input.customerId}".`,
           };
         }
-        const res = await governance.assignDigitalProductToCustomer({
-          customerId: input.customerId,
-          itemCode: input.itemCode,
-          allowDownload: input.allowDownload,
-          validUntil: input.validUntil || null,
-          assignedBy: String(context.variables.actorUserId ?? 'workflow-engine'),
-        });
+        ensureResourceProvidersBootstrapped();
+        const res = await resourceCatalogService.grantResourceEntitlement(
+          { providerKey: 'digital_product', resourceId: input.itemCode },
+          {
+            tenantId: context.tenantId,
+            customerId: input.customerId,
+            allowDownload: input.allowDownload,
+            validUntil: input.validUntil || null,
+            grantedBy: String(context.variables.actorUserId ?? 'workflow-engine'),
+            sourceModule: 'workflows',
+          }
+        );
         return {
           success: true,
           output: {
-            granted: res.success,
-            alreadyAssigned: res.alreadyAssigned,
+            granted: res.granted,
+            alreadyAssigned: res.alreadyGranted,
             itemCode: input.itemCode,
+          },
+        };
+      } catch (err) {
+        return { success: false, error: (err as Error).message };
+      }
+    },
+  });
+
+  registry.registerAction({
+    id: 'resources.grant_registered_asset',
+    module: 'resources',
+    label: 'Grant Clinic Resource Entitlement',
+    description:
+      'Idempotently grants a registered_asset guide/resource to the Customer portal library (My Library).',
+    inputSchema: GrantRegisteredAssetInputSchema,
+    outputHints: ['$granted', '$alreadyAssigned', '$resourceId'],
+    execute: async (input, context) => {
+      try {
+        if (input.customerId.startsWith('$')) {
+          return {
+            success: false,
+            error: `Unresolved customerId placeholder "${input.customerId}".`,
+          };
+        }
+        if (input.patientId && input.patientId.startsWith('$')) {
+          return {
+            success: false,
+            error: `Unresolved patientId placeholder "${input.patientId}".`,
+          };
+        }
+        ensureResourceProvidersBootstrapped();
+        const res = await resourceCatalogService.grantResourceEntitlement(
+          { providerKey: 'registered_asset', resourceId: input.resourceId },
+          {
+            tenantId: context.tenantId,
+            customerId: input.customerId,
+            patientId: input.patientId || null,
+            allowDownload: input.allowDownload,
+            validUntil: input.validUntil || null,
+            grantedBy: String(context.variables.actorUserId ?? 'workflow-engine'),
+            sourceModule: 'workflows',
+          }
+        );
+        return {
+          success: true,
+          output: {
+            granted: res.granted,
+            alreadyAssigned: res.alreadyGranted,
+            resourceId: res.resourceId,
           },
         };
       } catch (err) {

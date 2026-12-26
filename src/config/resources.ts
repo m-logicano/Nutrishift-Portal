@@ -81,6 +81,19 @@ export const TEMPLATE_CHANNELS = [
 ] as const;
 export type PatientCommunicationChannel = (typeof TEMPLATE_CHANNELS)[number];
 
+export const ENTITLEMENT_SOURCE_MODULES = ['chat', 'workflows', 'manual'] as const;
+export type EntitlementSourceModule = (typeof ENTITLEMENT_SOURCE_MODULES)[number];
+
+export const PORTAL_LIBRARY_SOURCES = ['digital_product', 'registered_asset'] as const;
+export type PortalLibrarySource = (typeof PORTAL_LIBRARY_SOURCES)[number];
+
+export const PORTAL_LIBRARY_ACCESS_TYPES = [
+  'purchased',
+  'subscription_included',
+  'admin_grant',
+] as const;
+export type PortalLibraryAccessType = (typeof PORTAL_LIBRARY_ACCESS_TYPES)[number];
+
 export const RESOURCE_DEFAULT_CATEGORIES = {
   booksGuides: 'books-guides',
   assessments: 'assessments',
@@ -141,6 +154,21 @@ export const RESOURCE_CONFIG = {
     patientCommunications: (patientId: string, before?: string): string => {
       const base = `/api/admin/patients/${encodeURIComponent(patientId)}/communications`;
       return before ? `${base}?before=${encodeURIComponent(before)}` : base;
+    },
+    portalResourceAccess: (
+      resourceId: string,
+      action: 'view' | 'download',
+      locale?: 'ar' | 'en'
+    ): string => {
+      const qs = new URLSearchParams({ action });
+      if (locale) {
+        qs.set('locale', locale);
+      }
+      return `/api/portal/resources/${encodeURIComponent(resourceId)}/access?${qs.toString()}`;
+    },
+    portalLibraryAccess: (itemCode: string, action: 'view' | 'download'): string => {
+      const qs = new URLSearchParams({ action });
+      return `/api/portal/library/${encodeURIComponent(itemCode)}/access?${qs.toString()}`;
     },
   },
   toneStyles: {

@@ -4,10 +4,10 @@ import { isStaffRoleId } from '@/config/permissions';
 import { STORAGE_COPY } from '@/copy/storage';
 import { isPortalAccountRevoked } from '@/modules/auth/infrastructure/portal-revocation.repo';
 import {
-  getPatientProfile,
   getCustomerPurchasedItems,
   getRawStoreProducts,
 } from '@/lib/erpnext/services';
+import { resolvePortalActorIdentity } from '@/modules/resources/application/portal-actor';
 import { getStorageProvider } from '@/modules/storage/infrastructure/storage-provider.factory';
 import { ERPNextStorageError } from '@/modules/storage/infrastructure/erpnext-storage.provider';
 
@@ -44,25 +44,30 @@ export async function GET(req: NextRequest, context: RouteContext) {
     return NextResponse.json({ error: 'Missing itemCode parameter' }, { status: 400 });
   }
 
-  // 1. Resolve patient profile & customer account
-  let patientProfile = null;
-  let subscriptionTier = (rawUser?.tier as string) || 'free';
+  // 1. Resolve patient profile, customer account & authoritative subscription tier
+  const actor = await resolvePortalActorIdentity(rawUser);
+  const { patientProfile, customerId: resolvedCustomerId, planTier: subscriptionTier } = actor;
+  customerId = resolvedCustomerId;
 
-  if (patientId) {
-    patientProfile = await getPatientProfile(patientId);
-    customerId = customerId || patientProfile?.customer || '';
-    subscriptionTier = patientProfile?.custom_subscription_tier || subscriptionTier;
-  }
-
-  // 2. Verify user has purchased this item or has an active VIP subscription
+  // 2. Verify user has purchased/been granted this item or has an active VIP subscription
   const purchasedItems = await getCustomerPurchasedItems(customerId, subscriptionTier);
-  const isOwned = purchasedItems.some(
+  const matchedItem = purchasedItems.find(
     (p) => p.itemCode === itemCode || p.id === itemCode || p.itemSlug === itemCode
   );
 
-  if (!isOwned) {
+  if (!matchedItem) {
     return NextResponse.json(
       { error: 'Forbidden: You have not purchased this digital product' },
+      { status: 403 }
+    );
+  }
+
+  const { searchParams } = new URL(req.url);
+  const action = searchParams.get('action') || 'view';
+
+  if (action === 'download' && !matchedItem.allowDownload) {
+    return NextResponse.json(
+      { error: 'Forbidden: Download is disabled for this digital product' },
       { status: 403 }
     );
   }
@@ -91,9 +96,6 @@ export async function GET(req: NextRequest, context: RouteContext) {
   }
 
   // 4. Variant matching based on patient demographics and requested action
-  const { searchParams } = new URL(req.url);
-  const action = searchParams.get('action') || 'view';
-
   const sex = (patientProfile?.sex || '').toLowerCase();
   const country = (patientProfile?.country || '').toLowerCase();
   const isEgypt = country.includes('egypt') || country.includes('مصر');

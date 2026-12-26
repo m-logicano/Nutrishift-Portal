@@ -11,6 +11,7 @@ describe('UnifiedPortalApp Library Dynamic States', () => {
       coverImageUrl: 'https://erpn.nutri-shift.com/files/cover.jpg',
       purchaseDate: '2026-10-25',
       accessType: 'purchased',
+      allowDownload: true,
       format: 'html_interactive',
     },
   ];

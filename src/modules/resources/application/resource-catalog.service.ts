@@ -1,6 +1,10 @@
 import type { ResourceProviderKey } from '@/config/resources';
 import { workflowDefinitionRepo } from '@/modules/workflows/infrastructure/repos/workflow-definition.repo';
-import { ResourceNotFoundError } from '../domain/resource.errors';
+import type {
+  ResourceEntitlementGrantContext,
+  ResourceEntitlementGrantResult,
+} from '../domain/contracts/resource-provider.port';
+import { ResourceNotFoundError, ResourceProviderError } from '../domain/resource.errors';
 import type {
   ResolvedResourcePayload,
   ResourceRef,
@@ -65,6 +69,23 @@ export class ResourceCatalogService {
   ): Promise<ResolvedResourcePayload> {
     const provider = resourceProviderRegistry.get(ref.providerKey);
     return provider.resolveForPatient(ref.resourceId, context);
+  }
+
+  /**
+   * Polymorphically grants a Customer-scoped portal library entitlement via the owning provider.
+   * Fails loudly if the provider does not support persistent entitlements.
+   */
+  async grantResourceEntitlement(
+    ref: ResourceRef,
+    context: ResourceEntitlementGrantContext
+  ): Promise<ResourceEntitlementGrantResult> {
+    const provider = resourceProviderRegistry.get(ref.providerKey);
+    if (typeof provider.grantEntitlement !== 'function') {
+      throw new ResourceProviderError(
+        `Resource provider "${ref.providerKey}" does not support persistent customer entitlements.`
+      );
+    }
+    return provider.grantEntitlement(ref.resourceId, context);
   }
 
   async resolveByCategoryAndTags(

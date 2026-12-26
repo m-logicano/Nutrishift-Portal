@@ -1,17 +1,22 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { ZodError } from 'zod';
+import { ZodError, z } from 'zod';
 import { getRequiredDefaultTenantId } from '@/config/communications';
+import { PATIENT_PROFILE_CONFIG } from '@/config/patient-profile';
 import { RESOURCE_CONFIG } from '@/config/resources';
+import { logAudit } from '@/lib/audit/logger';
 import { requireStaff } from '@/lib/auth/guards';
+import { ensureResourceProvidersBootstrapped } from '@/lib/bootstrap/register-resource-providers';
 import { formatZodError } from '@/lib/validation/zod-error';
 import { requirePermission } from '@/modules/auth/application/permission-engine';
 import { resourceAdminService } from '@/modules/resources/application/resource-admin.service';
+import { resourceCatalogService } from '@/modules/resources/application/resource-catalog.service';
 import {
   ResourceConflictError,
   ResourceInUseError,
 } from '@/modules/resources/domain/resource.errors';
+import { resourceEntitlementRepo } from '@/modules/resources/infrastructure/repos/resource-entitlement.repo';
 import type {
   MessageTemplateDTO,
   RegisteredAssetDTO,
@@ -165,6 +170,114 @@ export async function archiveMessageTemplateAction(
     );
     revalidateResourcePaths();
     return { ok: true, data };
+  } catch (err) {
+    return mapResourceActionError(err);
+  }
+}
+
+const GrantPatientResourceInputSchema = z.object({
+  patientId: z.string().trim().min(1),
+  customerId: z.string().trim().min(1),
+  providerKey: z.enum(['registered_asset', 'digital_product']),
+  resourceId: z.string().trim().min(1).max(128),
+  allowDownload: z.boolean().default(true),
+  validUntil: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Valid until must use YYYY-MM-DD')
+    .nullable()
+    .optional(),
+});
+
+const RevokePatientResourceInputSchema = z.object({
+  patientId: z.string().trim().min(1),
+  customerId: z.string().trim().min(1),
+  resourceId: z.string().trim().min(1).max(128),
+});
+
+export async function grantPatientResourceEntitlementAction(
+  rawInput: unknown
+): Promise<
+  ResourceActionResult<{
+    readonly granted: boolean;
+    readonly alreadyGranted: boolean;
+    readonly resourceId: string;
+  }>
+> {
+  try {
+    const staff = await requireStaff();
+    await requirePermission('catalog:resources:manage');
+    const input = GrantPatientResourceInputSchema.parse(rawInput);
+    const tenantId = getRequiredDefaultTenantId();
+    ensureResourceProvidersBootstrapped();
+
+    const data = await resourceCatalogService.grantResourceEntitlement(
+      { providerKey: input.providerKey, resourceId: input.resourceId },
+      {
+        tenantId,
+        customerId: input.customerId,
+        patientId: input.patientId,
+        allowDownload: input.allowDownload,
+        validUntil: input.validUntil ?? null,
+        grantedBy: staff.email || staff.userId,
+        sourceModule: 'manual',
+      }
+    );
+
+    await logAudit({
+      actor: staff.email,
+      actorRole: staff.staffRole,
+      action: 'resource.entitlement.grant',
+      targetType: 'Customer',
+      targetId: input.customerId,
+      metadata: {
+        patientId: input.patientId,
+        providerKey: input.providerKey,
+        resourceId: data.resourceId,
+        allowDownload: input.allowDownload,
+        validUntil: input.validUntil ?? null,
+        alreadyGranted: data.alreadyGranted,
+      },
+    });
+
+    revalidatePath(PATIENT_PROFILE_CONFIG.routes.profile(input.patientId));
+    return { ok: true, data };
+  } catch (err) {
+    return mapResourceActionError(err);
+  }
+}
+
+export async function revokePatientResourceEntitlementAction(
+  rawInput: unknown
+): Promise<ResourceActionResult<{ readonly revoked: boolean }>> {
+  try {
+    const staff = await requireStaff();
+    await requirePermission('catalog:resources:manage');
+    const input = RevokePatientResourceInputSchema.parse(rawInput);
+    const tenantId = getRequiredDefaultTenantId();
+
+    const revoked = await resourceEntitlementRepo.revoke(
+      tenantId,
+      input.customerId,
+      input.resourceId,
+      staff.email || staff.userId
+    );
+
+    await logAudit({
+      actor: staff.email,
+      actorRole: staff.staffRole,
+      action: 'resource.entitlement.revoke',
+      targetType: 'Customer',
+      targetId: input.customerId,
+      metadata: {
+        patientId: input.patientId,
+        resourceId: input.resourceId,
+        revoked,
+      },
+    });
+
+    revalidatePath(PATIENT_PROFILE_CONFIG.routes.profile(input.patientId));
+    return { ok: true, data: { revoked } };
   } catch (err) {
     return mapResourceActionError(err);
   }

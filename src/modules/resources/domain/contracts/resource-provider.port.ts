@@ -1,4 +1,4 @@
-import type { ResourceProviderKey } from '@/config/resources';
+import type { EntitlementSourceModule, ResourceProviderKey } from '@/config/resources';
 import type {
   ResolvedResourcePayload,
   ResourceResolutionContext,
@@ -11,6 +11,22 @@ export interface ResourceCatalogQuery {
   readonly categorySlug?: string;
   readonly search?: string;
   readonly tag?: string;
+}
+
+export interface ResourceEntitlementGrantContext {
+  readonly tenantId: string;
+  readonly customerId: string;
+  readonly patientId?: string | null;
+  readonly allowDownload: boolean;
+  readonly validUntil?: string | null;
+  readonly grantedBy: string;
+  readonly sourceModule: EntitlementSourceModule;
+}
+
+export interface ResourceEntitlementGrantResult {
+  readonly granted: boolean;
+  readonly alreadyGranted: boolean;
+  readonly resourceId: string;
 }
 
 /**
@@ -33,4 +49,9 @@ export interface IResourceProviderPort {
     resourceId: string,
     context: ResourceResolutionContext
   ): Promise<ResolvedResourcePayload>;
+
+  grantEntitlement?(
+    resourceId: string,
+    context: ResourceEntitlementGrantContext
+  ): Promise<ResourceEntitlementGrantResult>;
 }

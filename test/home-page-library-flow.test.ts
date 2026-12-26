@@ -51,6 +51,7 @@ describe('HomePage Products & Library Flow Logic', () => {
       sub: 'وصف 1',
       purchaseDate: '2026-10-25',
       accessType: 'purchased' as const,
+      allowDownload: true,
       format: 'html_interactive',
     },
   ];

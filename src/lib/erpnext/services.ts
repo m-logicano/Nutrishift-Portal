@@ -5,7 +5,7 @@ import { AUTH_CONFIG, resolveCustomerTerritory } from '@/config/auth';
 import { STAFF_DIRECTORY_CONFIG } from '@/config/staff-management';
 import { erpnextUserAdminGateway } from '@/modules/auth/infrastructure/erpnext-user-admin.gateway';
 import { PATIENT_PROFILE_CONFIG } from '@/config/patient-profile';
-import { STORAGE_CONFIG, type DocumentCategory } from '@/config/storage';
+import { type DocumentCategory } from '@/config/storage';
 import { AuthCopyLocale, getAuthCopy, mapFrappeAuthError } from '@/copy/auth';
 import {
   PatientDoc,
@@ -15,7 +15,6 @@ import {
   VitalSignsDoc,
   VitalSignsDocSchema,
   ClinicalFile,
-  ClinicalFileSchema,
   SalesInvoiceDoc,
   SalesInvoiceDocSchema,
   CustomerDoc,
@@ -358,37 +357,17 @@ export async function getAppointmentVitalSigns(appointmentId: string): Promise<V
   }
 }
 
+import { clinicalDocumentRepository } from '@/modules/storage/infrastructure/erpnext-clinical-document.repository';
+
 /**
- * Retrieves clinical files attached to a patient.
- * Uses strict ERPNext filtering on attached_to_doctype and optional file_category.
+ * Retrieves clinical files attached to a patient via the unified clinical document repository.
  * Fails loud on ERPNext API or schema errors.
  */
 export async function getPatientFiles(
   patientId: string,
   category?: DocumentCategory
 ): Promise<ClinicalFile[]> {
-  if (!patientId) {
-    throw new Error('[getPatientFiles] patientId is required.');
-  }
-
-  const fileListSchema = z.array(ClinicalFileSchema);
-  const filters: (string | number)[][] = [
-    ['attached_to_name', '=', patientId],
-    ['attached_to_doctype', '=', STORAGE_CONFIG.DEFAULTS.ATTACHED_TO_DOCTYPE],
-  ];
-
-  if (category) {
-    filters.push(['file_category', '=', category]);
-  }
-
-  return erpnext.get<ClinicalFile[]>(
-    `/api/resource/File?filters=${encodeURIComponent(JSON.stringify(filters))}&fields=["name","file_name","file_url","file_category","custom_document_status","file_size","owner","creation"]&order_by=creation desc&limit_page_length=${STORAGE_CONFIG.DEFAULTS.PATIENT_FILES_LIMIT}`,
-    fileListSchema,
-    {
-      tags: [`patient-${patientId}`, 'doctype-file'],
-      revalidate: STORAGE_CONFIG.DEFAULTS.PATIENT_FILES_CACHE_SECONDS,
-    }
-  );
+  return clinicalDocumentRepository.listByPatient(patientId, category);
 }
 
 /**
@@ -592,6 +571,11 @@ export async function getCustomerPurchasedItems(
   if (!customerId) return [];
 
   try {
+    const invoicedCodeSet = new Set<string>();
+    const assignedCodeSet = new Set<string>();
+    const assignedAllowDownloadMap = new Map<string, boolean>();
+    const itemDateMap = new Map<string, string>();
+
     // 2. Fetch customer's submitted paid sales invoices
     const invoices = await erpnext.get<Array<{ name: string; posting_date?: string }>>(
       `/api/resource/Sales Invoice?filters=[["customer","=","${encodeURIComponent(customerId)}"],["docstatus","=",1]]&fields=["name","posting_date"]&limit_page_length=50`,
@@ -602,25 +586,24 @@ export async function getCustomerPurchasedItems(
       }
     );
 
-    if (!invoices || invoices.length === 0) return [];
+    // 3. Fetch full invoices only when present; do NOT early-return before Step 4
+    if (invoices && invoices.length > 0) {
+      const detailedInvoices = await Promise.all(
+        invoices.map(async (inv) => {
+          return erpnext.get<{ name: string; items?: Array<{ item_code?: string | null }> }>(
+            `/api/resource/Sales Invoice/${encodeURIComponent(inv.name)}`,
+            z.object({
+              name: z.string(),
+              items: z.array(z.object({ item_code: z.string().optional().nullable() })).optional(),
+            }),
+            { tags: [`sales_invoice-${inv.name}`], revalidate: 300 }
+          );
+        })
+      );
 
-    // 3. Fetch full invoices to access their items child array natively
-    const detailedInvoices = await Promise.all(
-      invoices.map(async (inv) => {
-        return erpnext.get<{ name: string; items?: Array<{ item_code?: string | null }> }>(
-          `/api/resource/Sales Invoice/${encodeURIComponent(inv.name)}`,
-          z.object({
-            name: z.string(),
-            items: z.array(z.object({ item_code: z.string().optional().nullable() })).optional(),
-          }),
-          { tags: [`sales_invoice-${inv.name}`], revalidate: 300 }
-        );
-      })
-    );
-
-    const purchasedLines: Array<{ item_code: string; parent: string }> = [];
-    for (const inv of detailedInvoices) {
-      if (inv?.items) {
+      const invoiceDateMap = new Map(invoices.map((inv) => [inv.name, inv.posting_date]));
+      for (const inv of detailedInvoices) {
+        if (!inv?.items) continue;
         for (const item of inv.items) {
           if (!item.item_code) {
             console.error(
@@ -628,29 +611,24 @@ export async function getCustomerPurchasedItems(
             );
             continue;
           }
-          purchasedLines.push({ item_code: item.item_code, parent: inv.name });
+          invoicedCodeSet.add(item.item_code);
+          const pDate = invoiceDateMap.get(inv.name);
+          if (pDate && !itemDateMap.has(item.item_code)) {
+            itemDateMap.set(item.item_code, pDate);
+          }
         }
-      }
-    }
-    const purchasedCodeSet = new Set(purchasedLines.map((l) => l.item_code));
-
-    // Map invoice date to item
-    const invoiceDateMap = new Map(invoices.map((inv) => [inv.name, inv.posting_date]));
-    const itemDateMap = new Map<string, string>();
-    for (const line of purchasedLines) {
-      const pDate = invoiceDateMap.get(line.parent);
-      if (pDate && !itemDateMap.has(line.item_code)) {
-        itemDateMap.set(line.item_code, pDate);
       }
     }
 
     // 4. Fetch directly assigned digital products from Customer DocType (FR-010)
+    // Runs even when customer has 0 submitted Sales Invoices.
     try {
       const customerDoc = await erpnext.get<{
         custom_assigned_digital_products?: Array<{
           item_code: string;
           assigned_date?: string;
           valid_until?: string | null;
+          allow_download?: number | boolean | null;
         }>;
       }>(
         `/api/resource/Customer/${encodeURIComponent(customerId)}?fields=["name","custom_assigned_digital_products"]`,
@@ -660,6 +638,7 @@ export async function getCustomerPurchasedItems(
               item_code: z.string(),
               assigned_date: z.string().optional(),
               valid_until: z.string().nullable().optional(),
+              allow_download: z.union([z.number(), z.boolean()]).nullable().optional(),
             })
           ).optional(),
         }).passthrough(),
@@ -672,7 +651,12 @@ export async function getCustomerPurchasedItems(
           if (assigned.valid_until && assigned.valid_until < today) {
             continue;
           }
-          purchasedCodeSet.add(assigned.item_code);
+          assignedCodeSet.add(assigned.item_code);
+          const allowDownload =
+            assigned.allow_download === undefined || assigned.allow_download === null
+              ? true
+              : Boolean(assigned.allow_download);
+          assignedAllowDownloadMap.set(assigned.item_code, allowDownload);
           if (assigned.assigned_date && !itemDateMap.has(assigned.item_code)) {
             itemDateMap.set(assigned.item_code, assigned.assigned_date);
           }
@@ -682,24 +666,33 @@ export async function getCustomerPurchasedItems(
       console.warn('[ERPNext Services] Assigned digital products notice:', assignedErr);
     }
 
-    // Match purchased codes with available digital store items
+    // Match purchased/assigned codes with available digital store items
     const matchingProducts: PurchasedDigitalProduct[] = [];
     for (const item of storeItems) {
-      if (purchasedCodeSet.has(item.item_code) || purchasedCodeSet.has(item.name)) {
-        matchingProducts.push(
-          PurchasedDigitalProductSchema.parse({
-            id: item.name,
-            itemCode: item.item_code,
-            itemSlug: item.item_slug || item.item_code.replace(/^prod_/, ''),
-            title: item.marketing_title_ar || item.item_name,
-            sub: item.marketing_subtitle_ar || item.description,
-            coverImageUrl: item.cover_image_url || undefined,
-            purchaseDate: itemDateMap.get(item.item_code) || itemDateMap.get(item.name) || undefined,
-            accessType: 'purchased',
-            format: 'html_interactive',
-          })
-        );
-      }
+      const isInvoiced = invoicedCodeSet.has(item.item_code) || invoicedCodeSet.has(item.name);
+      const isAssigned = assignedCodeSet.has(item.item_code) || assignedCodeSet.has(item.name);
+      if (!isInvoiced && !isAssigned) continue;
+
+      const allowDownload = isInvoiced
+        ? true
+        : (assignedAllowDownloadMap.get(item.item_code) ??
+          assignedAllowDownloadMap.get(item.name) ??
+          true);
+
+      matchingProducts.push(
+        PurchasedDigitalProductSchema.parse({
+          id: item.name,
+          itemCode: item.item_code,
+          itemSlug: item.item_slug || item.item_code.replace(/^prod_/, ''),
+          title: item.marketing_title_ar || item.item_name,
+          sub: item.marketing_subtitle_ar || item.description,
+          coverImageUrl: item.cover_image_url || undefined,
+          purchaseDate: itemDateMap.get(item.item_code) || itemDateMap.get(item.name) || undefined,
+          accessType: isInvoiced ? 'purchased' : 'admin_grant',
+          allowDownload,
+          format: 'html_interactive',
+        })
+      );
     }
 
     return matchingProducts;
