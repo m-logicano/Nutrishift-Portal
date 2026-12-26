@@ -121,7 +121,7 @@ describe('UnifiedPortalApp — Financial Tabs & Decoupled Plan Banner (US3 & US4
     expect(html).toContain('PAT-2026-00008');
   });
 
-  it('renders only the 2 hero action buttons (profile + bookings & subscriptions) and places pathway & vitals check inside Bookings & Subscriptions', () => {
+  it('renders only the 2 hero action buttons (profile + bookings & subscriptions) without the duplicate appointment pathway card', () => {
     const html = renderToStaticMarkup(
       <UnifiedPortalApp
         sessionUser={sessionUser}
@@ -154,10 +154,8 @@ describe('UnifiedPortalApp — Financial Tabs & Decoupled Plan Banner (US3 & US4
     expect(html).toContain('data-testid="hero-view-profile-btn"');
     expect(html).toContain('data-testid="hero-manage-bookings-btn"');
     expect(html).not.toContain('data-ns-i18n="btn_update_vitals"');
-    expect(html).toContain('data-testid="portal-appointment-pathway-card"');
-    expect(html).toContain('data-pathway-stage="in_session"');
-    expect(html).toContain('data-testid="pathway-log-vitals-btn"');
-    expect(html).toContain('data-testid="pathway-join-session-link"');
+    expect(html).not.toContain('data-testid="portal-appointment-pathway-card"');
+    expect(html).toContain('https://meet.google.com/live-room');
   });
 
   it('renames the packages view to الحجز والاشتراك and places Appointment CRUD inside #tab-packages instead of #tab-profile', () => {

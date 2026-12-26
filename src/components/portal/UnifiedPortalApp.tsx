@@ -1226,12 +1226,8 @@ export function UnifiedPortalApp({
                   <AppointmentsWidget
                     appointments={portalAppointments}
                     encounters={encounters}
-                    vitalSigns={vitalSigns}
-                    pendingAssessment={activePendingAssessment}
-                    showPathway={!isCustomerUser}
                     today={resolvedClinicToday}
                     locale={portalProfileLocale}
-                    onOpenMeasurementModal={!isCustomerUser ? () => setMeasurementModalOpen(true) : undefined}
                     onBookNew={() => {
                       if (isCustomerUser) {
                         router.push('/book');
