@@ -3746,3 +3746,148 @@ e103726 feat(assessments): enforce modality-aware dispatch prerequisites, hold A
 634d50c feat(storage): add Radiology self-service uploads, canonical portal categorization, and live camera capture
 6adbcf4 feat(booking): add 'other' primary nutrition goal option and require goal on public booking
 [2026-12-25 18:55:59] [SUCCESS] Completed Execution successfully.
+
+============================================================
+NutriShift Portal - Automated Feature Commit Run
+Started At: 2026-12-26 13:10:25 | Mode: DRY-RUN
+Manifest: scratch/commits_manifest_batch12.json | Commits: 5
+============================================================
+[2026-12-26 13:10:25] [INFO] Verified manifest safety: 81 files queued, 2 excluded.
+[2026-12-26 13:10:25] [INFO] Excluded [M]: .mcp.json (Local MCP server configuration preserved uncommitted per repository convention)
+[2026-12-26 13:10:25] [INFO] Excluded [M]: .vscode/mcp.json (Local VS Code MCP server configuration preserved uncommitted per repository convention)
+[2026-12-26 13:10:25] [INFO] ------------------------------------------------------------
+[2026-12-26 13:10:25] [INFO] Step [01/05] Commit 01: fix(db): align communication_messages DDL schema with migration 059 columns and index (1 files)
+[2026-12-26 13:10:25] [INFO] [DRY-RUN] Verified 1 files; message has 6 lines.
+[2026-12-26 13:10:25] [INFO] ------------------------------------------------------------
+[2026-12-26 13:10:25] [INFO] Step [02/05] Commit 02: feat(appointments): add overdue no-show sweep cron, In Examination status, and clinic-date portal partitioning (13 files)
+[2026-12-26 13:10:25] [INFO] [DRY-RUN] Verified 13 files; message has 18 lines.
+[2026-12-26 13:10:25] [INFO] ------------------------------------------------------------
+[2026-12-26 13:10:25] [INFO] Step [03/05] Commit 03: feat(storage): add unified ERPNext clinical document repository, origin metadata, and clinic/patient separation (28 files)
+[2026-12-26 13:10:25] [INFO] [DRY-RUN] Verified 28 files; message has 33 lines.
+[2026-12-26 13:10:25] [INFO] ------------------------------------------------------------
+[2026-12-26 13:10:25] [INFO] Step [04/05] Commit 04: feat(resources): implement Customer resource entitlements, portal library access APIs, and admin management tab (30 files)
+[2026-12-26 13:10:25] [INFO] [DRY-RUN] Verified 30 files; message has 35 lines.
+[2026-12-26 13:10:25] [INFO] ------------------------------------------------------------
+[2026-12-26 13:10:25] [INFO] Step [05/05] Commit 05: feat(portal): unify library grid, separate clinic/patient files, enforce clinicToday, and link guides to main site (9 files)
+[2026-12-26 13:10:25] [INFO] [DRY-RUN] Verified 9 files; message has 14 lines.
+[2026-12-26 13:10:26] [INFO] ============================================================
+[2026-12-26 13:10:26] [INFO] Remaining git status entries:
+M .mcp.json
+ M .vscode/mcp.json
+ M src/actions/__tests__/clinic-plans.test.ts
+ M src/actions/appointments.ts
+ M src/actions/clinic-plans.ts
+ M src/actions/resources.ts
+ M src/app/api/portal/library/[itemCode]/access/route.ts
+ M src/app/page.tsx
+ M src/components/admin/DocumentsVaultTable.tsx
+ M src/components/admin/patients/documents/FollowUpPhotosSection.tsx
+ M src/components/admin/patients/documents/PatientDocumentCard.tsx
+ M src/components/admin/patients/documents/PatientDocumentsToolbar.tsx
+ M src/components/admin/patients/documents/__tests__/document-view-helpers.test.ts
+ M src/components/admin/patients/documents/document-view-helpers.ts
+ M src/components/portal/AppointmentsWidget.tsx
+ M src/components/portal/PortalClinicalFilesCard.tsx
+ M src/components/portal/PortalFollowUpPhotosGallery.tsx
+ M src/components/portal/UnifiedPortalApp.tsx
+ M src/components/portal/__tests__/AppointmentsWidget.test.tsx
+ M src/components/portal/__tests__/UnifiedPortalApp-customer.test.tsx
+ M src/components/portal/__tests__/UnifiedPortalApp-empty-vitals.test.tsx
+ M src/components/portal/__tests__/UnifiedPortalApp-files.test.tsx
+ M src/components/portal/__tests__/UnifiedPortalApp-financial-tabs.test.tsx
+ M src/config/appointments.ts
+ M src/config/patient-profile.ts
+ M src/config/portal-pathway.ts
+ M src/config/resources.ts
+ M src/config/storage.ts
+ M src/copy/appointments.ts
+ M src/copy/patient-profile.ar.ts
+ M src/copy/patient-profile.en.ts
+ M src/copy/portal-customer.ar.ts
+ M src/copy/portal-customer.en.ts
+ M src/copy/resources.ar.ts
+ M src/copy/resources.en.ts
+ M src/copy/storage.ts
+ M src/lib/erpnext/services.ts
+ M src/lib/erpnext/types.ts
+ M src/lib/i18n/dictionaries.ts
+ M src/lib/patients/patient-profile-sections.service.ts
+ M src/lib/queue/workers.ts
+ M src/modules/admin/document-vault.ts
+ M src/modules/appointments/application/process-no-shows.job.ts
+ M src/modules/appointments/domain/__tests__/portal-appointment-pathway.test.ts
+ M src/modules/appointments/domain/appointment.types.ts
+ M src/modules/appointments/domain/portal-appointment-pathway.ts
+ M src/modules/appointments/types.ts
+ M src/modules/communications/application/patient-dispatch.service.ts
+ M src/modules/resources/__tests__/resource-registry-and-url.test.ts
+ M src/modules/resources/application/resource-admin.service.ts
+ M src/modules/resources/application/resource-catalog.service.ts
+ M src/modules/resources/application/workflow-actions.ts
+ M src/modules/resources/domain/contracts/resource-provider.port.ts
+ M src/modules/resources/infrastructure/providers/digital-product.provider.ts
+ M src/modules/resources/infrastructure/providers/registered-asset.provider.ts
+ M src/modules/storage/application/__tests__/get-file-stream.service.test.ts
+ M src/modules/storage/application/__tests__/upload-document.service.test.ts
+ M src/modules/storage/application/file-access-policy.ts
+ M src/modules/storage/application/upload-document.service.ts
+ M src/modules/storage/domain/__tests__/portal-file.mapper.test.ts
+ M src/modules/storage/domain/portal-file.mapper.ts
+ M src/modules/storage/domain/storage.types.ts
+ M src/server/db/schema.ts
+ M src/views/admin/patients/PatientProfileWorkspace.tsx
+ M test/home-page-library-flow.test.ts
+ M test/library-access-route.test.ts
+ M test/unified-portal-library-ui.test.ts
+?? src/app/api/portal/resources/
+?? src/components/admin/patients/PatientGrantedResourcesPanel.tsx
+?? src/config/main-site.ts
+?? src/lib/erpnext/__tests__/customer-purchased-items.test.ts
+?? src/modules/appointments/application/__tests__/process-no-shows.job.test.ts
+?? src/modules/resources/__tests__/resource-entitlements.test.ts
+?? src/modules/resources/application/portal-actor.ts
+?? src/modules/resources/domain/portal-library.types.ts
+?? src/modules/resources/infrastructure/repos/resource-entitlement.repo.ts
+?? src/modules/storage/domain/clinical-document.repository.port.ts
+?? src/modules/storage/infrastructure/__tests__/erpnext-clinical-document.repository.test.ts
+?? src/modules/storage/infrastructure/erpnext-clinical-document.repository.ts
+?? src/server/db/migrations/062-create-resource-entitlements.sql
+?? src/server/erpnext/migrations/__tests__/
+?? src/server/erpnext/migrations/provision-file-document-metadata-fields.ts
+[2026-12-26 13:10:26] [SUCCESS] Completed Dry Run successfully.
+
+============================================================
+NutriShift Portal - Automated Feature Commit Run
+Started At: 2026-12-26 13:10:33 | Mode: EXECUTE
+Manifest: scratch/commits_manifest_batch12.json | Commits: 5
+============================================================
+[2026-12-26 13:10:33] [INFO] Verified manifest safety: 81 files queued, 2 excluded.
+[2026-12-26 13:10:33] [INFO] Excluded [M]: .mcp.json (Local MCP server configuration preserved uncommitted per repository convention)
+[2026-12-26 13:10:33] [INFO] Excluded [M]: .vscode/mcp.json (Local VS Code MCP server configuration preserved uncommitted per repository convention)
+[2026-12-26 13:10:33] [INFO] ------------------------------------------------------------
+[2026-12-26 13:10:33] [INFO] Step [01/05] Commit 01: fix(db): align communication_messages DDL schema with migration 059 columns and index (1 files)
+[2026-12-26 13:10:34] [SUCCESS] Committed a5744de: fix(db): align communication_messages DDL schema with migration 059 columns and index
+[2026-12-26 13:10:34] [INFO] ------------------------------------------------------------
+[2026-12-26 13:10:34] [INFO] Step [02/05] Commit 02: feat(appointments): add overdue no-show sweep cron, In Examination status, and clinic-date portal partitioning (13 files)
+[2026-12-26 13:10:35] [SUCCESS] Committed 9c36a4d: feat(appointments): add overdue no-show sweep cron, In Examination status, and clinic-date portal partitioning
+[2026-12-26 13:10:35] [INFO] ------------------------------------------------------------
+[2026-12-26 13:10:35] [INFO] Step [03/05] Commit 03: feat(storage): add unified ERPNext clinical document repository, origin metadata, and clinic/patient separation (28 files)
+[2026-12-26 13:10:37] [SUCCESS] Committed 8c482d6: feat(storage): add unified ERPNext clinical document repository, origin metadata, and clinic/patient separation
+[2026-12-26 13:10:37] [INFO] ------------------------------------------------------------
+[2026-12-26 13:10:37] [INFO] Step [04/05] Commit 04: feat(resources): implement Customer resource entitlements, portal library access APIs, and admin management tab (30 files)
+[2026-12-26 13:10:38] [SUCCESS] Committed e03ef8f: feat(resources): implement Customer resource entitlements, portal library access APIs, and admin management tab
+[2026-12-26 13:10:38] [INFO] ------------------------------------------------------------
+[2026-12-26 13:10:38] [INFO] Step [05/05] Commit 05: feat(portal): unify library grid, separate clinic/patient files, enforce clinicToday, and link guides to main site (9 files)
+[2026-12-26 13:10:39] [SUCCESS] Committed 6d9db1d: feat(portal): unify library grid, separate clinic/patient files, enforce clinicToday, and link guides to main site
+[2026-12-26 13:10:40] [INFO] ============================================================
+[2026-12-26 13:10:40] [INFO] Remaining git status entries:
+M .mcp.json
+ M .vscode/mcp.json
+ M project-docs/git-commit-progress.log
+[2026-12-26 13:10:40] [INFO] Committed history:
+6d9db1d feat(portal): unify library grid, separate clinic/patient files, enforce clinicToday, and link guides to main site
+e03ef8f feat(resources): implement Customer resource entitlements, portal library access APIs, and admin management tab
+8c482d6 feat(storage): add unified ERPNext clinical document repository, origin metadata, and clinic/patient separation
+9c36a4d feat(appointments): add overdue no-show sweep cron, In Examination status, and clinic-date portal partitioning
+a5744de fix(db): align communication_messages DDL schema with migration 059 columns and index
+[2026-12-26 13:10:40] [SUCCESS] Completed Execution successfully.
