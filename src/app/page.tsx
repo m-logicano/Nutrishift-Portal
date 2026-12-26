@@ -6,7 +6,6 @@ import {
   getPatientFiles,
   getPatientInvoices,
   getPatientAppointments,
-  getStoreProducts,
   getCustomerPurchasedItems,
   getPortalCarePackages,
   resolvePatientByIdentifier,
@@ -14,7 +13,6 @@ import {
 import type {
   AppointmentDoc,
   PortalCarePackage,
-  PublicStoreProduct,
   PurchasedDigitalProduct,
 } from '@/lib/erpnext/types';
 import type { Appointment, Encounter } from '@/modules/appointments/types';
@@ -29,13 +27,18 @@ import {
 import { assessmentDispatchRepository } from '@/modules/assessments/infrastructure/repositories/assessment-dispatch.repo';
 import type { AppointmentAssessmentDispatch } from '@/modules/assessments/domain/assessment.types';
 import { mapPortalAppointmentDoc } from '@/modules/appointments/domain/appointment-duration-snapshot';
+import { isUpcomingPortalAppointment } from '@/modules/appointments/domain/portal-appointment-pathway';
+import { getClinicToday } from '@/lib/timezone';
 import { mapClinicalFilesToPortalItems } from '@/modules/storage/domain/portal-file.mapper';
 import { loadCatalogNameMap } from '@/modules/catalog/infrastructure/catalog-name-map';
 import { getClinicDefaults, type ClinicDefaults } from '@/modules/admin/clinic-settings';
 import { getPortalProfileSnapshot } from '@/modules/patients/application/portal-profile.service';
 import type { PortalProfileSnapshot } from '@/modules/patients/domain/portal-profile.types';
+import { getRequiredDefaultTenantId } from '@/config/communications';
 import { isStaffRoleId } from '@/config/permissions';
 import { isPortalAccountRevoked } from '@/modules/auth/infrastructure/portal-revocation.repo';
+import type { PortalLibraryItem } from '@/modules/resources/domain/portal-library.types';
+import { resourceEntitlementRepo } from '@/modules/resources/infrastructure/repos/resource-entitlement.repo';
 import { erpnextSubscriptionGateway } from '@/modules/subscriptions/infrastructure/erpnext-subscription.gateway';
 import { getPatientPendingRequestId } from '@/modules/subscriptions/infrastructure/redis-subscription.repo';
 import { calculateSubscriptionTelemetry } from '@/modules/subscriptions/domain/subscription-telemetry';
@@ -78,13 +81,11 @@ export default async function HomePage() {
     }
   }
 
-  let allStoreProducts: PublicStoreProduct[] = [];
   let allCarePackages: PortalCarePackage[] = [];
   let clinicDefaults: ClinicDefaults | null = null;
 
   try {
-    const [storeRes, carePackagesRes, defaultsRes] = await Promise.all([
-      getStoreProducts(),
+    const [carePackagesRes, defaultsRes] = await Promise.all([
       getPortalCarePackages({ lang: 'ar' }).catch((err) => {
         console.error('[HomePage] Care packages fetch error:', err);
         return [] as PortalCarePackage[];
@@ -94,13 +95,13 @@ export default async function HomePage() {
         return null;
       }),
     ]);
-    allStoreProducts = storeRes;
     allCarePackages = carePackagesRes;
     clinicDefaults = defaultsRes;
   } catch (err) {
-    console.warn('[HomePage] Store products fetch warning:', err);
+    console.warn('[HomePage] Care packages / defaults fetch warning:', err);
   }
 
+  const clinicToday = getClinicToday();
   let profileData: PatientProfileData | null = null;
   let vitalSignsData: VitalSignRecord[] = [];
   let filesData: PatientFileData[] = [];
@@ -108,6 +109,7 @@ export default async function HomePage() {
   const appointmentsData: Appointment[] = [];
   const encountersData: Encounter[] = [];
   let purchasedProductsData: PurchasedDigitalProduct[] = [];
+  let grantedAssetsData: PortalLibraryItem[] = [];
   let pendingAssessmentData: PendingPortalAssessment | null = null;
   let resolvedPatientCustomerId: string | null = null;
   let patientTierProjection: string | null = null;
@@ -160,21 +162,20 @@ export default async function HomePage() {
         });
       }
 
-      const openDispatch = patientDispatches.find(
-        (d) => !d.submittedAssessmentId && Boolean(d.assessmentUrl)
-      );
+      const openDispatch = patientDispatches.find((d) => {
+        if (d.submittedAssessmentId || !d.assessmentUrl) return false;
+        const linkedApt = appointmentsData.find((a) => a.id === d.appointmentId);
+        return !linkedApt || isUpcomingPortalAppointment(linkedApt, clinicToday);
+      });
       if (openDispatch) {
-        const linkedApt = appointmentsData.find((a) => a.id === openDispatch.appointmentId);
-        if (!linkedApt || (linkedApt.status !== 'Cancelled' && linkedApt.status !== 'Closed')) {
-          pendingAssessmentData = {
-            appointmentId: openDispatch.appointmentId,
-            patientId: openDispatch.patientId,
-            patientName: openDispatch.patientName,
-            assessmentUrl: openDispatch.assessmentUrl,
-            dispatchStatus: openDispatch.dispatchStatus,
-            submittedAssessmentId: openDispatch.submittedAssessmentId,
-          };
-        }
+        pendingAssessmentData = {
+          appointmentId: openDispatch.appointmentId,
+          patientId: openDispatch.patientId,
+          patientName: openDispatch.patientName,
+          assessmentUrl: openDispatch.assessmentUrl,
+          dispatchStatus: openDispatch.dispatchStatus,
+          submittedAssessmentId: openDispatch.submittedAssessmentId,
+        };
       }
 
       if (patientProfile) {
@@ -191,11 +192,7 @@ export default async function HomePage() {
 
         if (patientProfile.customer) {
           try {
-            const [rawInvoices, purchasedItems] = await Promise.all([
-              getPatientInvoices(patientProfile.customer),
-              getCustomerPurchasedItems(patientProfile.customer, patientProfile.custom_subscription_tier),
-            ]);
-            purchasedProductsData = purchasedItems;
+            const rawInvoices = await getPatientInvoices(patientProfile.customer);
             invoicesData = (rawInvoices || []).map((inv) => ({
               id: inv.name,
               date: inv.posting_date,
@@ -204,7 +201,7 @@ export default async function HomePage() {
               status: inv.status === 'Paid' ? 'معتمد ومسدد ✓' : inv.status,
             }));
           } catch (e) {
-            console.warn('[HomePage] Invoices / Purchased items fetch warning:', e);
+            console.warn('[HomePage] Invoices fetch warning:', e);
           }
         }
       }
@@ -232,11 +229,7 @@ export default async function HomePage() {
 
   if (!patientId && customerId) {
     try {
-      const [rawInvoices, purchasedItems] = await Promise.all([
-        getPatientInvoices(customerId),
-        getCustomerPurchasedItems(customerId),
-      ]);
-      purchasedProductsData = purchasedItems;
+      const rawInvoices = await getPatientInvoices(customerId);
       invoicesData = (rawInvoices || []).map((inv) => ({
         id: inv.name,
         date: inv.posting_date,
@@ -245,14 +238,9 @@ export default async function HomePage() {
         status: inv.status === 'Paid' ? 'معتمد ومسدد ✓' : inv.status,
       }));
     } catch (e) {
-      console.warn('[HomePage] Customer invoices / purchased items fetch warning:', e);
+      console.warn('[HomePage] Customer invoices fetch warning:', e);
     }
   }
-
-  const purchasedCodes = new Set(purchasedProductsData.map((p) => p.itemCode));
-  const availableStoreProducts = allStoreProducts.filter(
-    (p) => !purchasedCodes.has(p.itemCode) && !purchasedCodes.has(p.id)
-  );
 
   let portalProfileData: PortalProfileSnapshot | null = null;
   if (session?.user?.email) {
@@ -271,6 +259,7 @@ export default async function HomePage() {
   const effectiveCustomerId =
     resolvedPatientCustomerId || customerId || portalProfileData?.customerId || null;
   let subscriptionTelemetryData: SubscriptionTelemetry | null = null;
+  let resolvedTier: PlanTier = (patientTierProjection || 'free') as PlanTier;
   if (effectiveCustomerId || patientId) {
     try {
       const [customerSub, pendingRequestId] = await Promise.all([
@@ -280,7 +269,7 @@ export default async function HomePage() {
         patientId ? getPatientPendingRequestId(patientId) : Promise.resolve(null),
       ]);
 
-      const resolvedTier = (
+      resolvedTier = (
         customerSub && customerSub.tier !== 'free'
           ? customerSub.tier
           : patientTierProjection || 'free'
@@ -301,6 +290,50 @@ export default async function HomePage() {
     }
   }
 
+  // Fetch Customer library items AFTER resolving authoritative Subscription tier (Rule #14)
+  if (session?.user && effectiveCustomerId) {
+    const [purchasedRes, grantedRes] = await Promise.allSettled([
+      getCustomerPurchasedItems(effectiveCustomerId, resolvedTier),
+      resourceEntitlementRepo.listActiveForCustomer(
+        getRequiredDefaultTenantId(),
+        effectiveCustomerId,
+        clinicToday
+      ),
+    ]);
+
+    if (purchasedRes.status === 'fulfilled') {
+      purchasedProductsData = purchasedRes.value;
+    } else {
+      console.error(
+        `[HomePage] Failed to load ERPNext purchased/assigned items for customer="${effectiveCustomerId}":`,
+        purchasedRes.reason
+      );
+    }
+
+    if (grantedRes.status === 'fulfilled') {
+      grantedAssetsData = grantedRes.value.map(({ entitlement, asset }) => ({
+        id: entitlement.id,
+        resourceId: asset.id,
+        source: 'registered_asset',
+        accessType: 'admin_grant',
+        titleAr: asset.titleAr,
+        titleEn: asset.titleEn,
+        descriptionAr: asset.descriptionAr ?? null,
+        descriptionEn: asset.descriptionEn ?? null,
+        coverImageUrl: null,
+        date: entitlement.grantedAt.slice(0, 10),
+        allowDownload: entitlement.allowDownload,
+        deliveryMode: asset.deliveryMode,
+        resourceKind: asset.resourceKind,
+      }));
+    } else {
+      console.error(
+        `[HomePage] Failed to load granted registered_asset entitlements for customer="${effectiveCustomerId}":`,
+        grantedRes.reason
+      );
+    }
+  }
+
   return (
     <UnifiedPortalApp
       sessionUser={session?.user || null}
@@ -315,9 +348,10 @@ export default async function HomePage() {
       appointments={appointmentsData}
       encounters={encountersData}
       purchasedProducts={purchasedProductsData}
-      storeProducts={availableStoreProducts}
+      grantedAssets={grantedAssetsData}
       carePackages={allCarePackages}
       pendingAssessment={pendingAssessmentData}
+      clinicToday={clinicToday}
       clinicWhatsapp={clinicDefaults?.clinicProfile?.whatsapp}
       clinicEmail={clinicDefaults?.clinicProfile?.supportEmail || clinicDefaults?.clinicProfile?.email}
       practitioners={clinicDefaults?.activePractitioners.filter((p) => p.active) ?? []}

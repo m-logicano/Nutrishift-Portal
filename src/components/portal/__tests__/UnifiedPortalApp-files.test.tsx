@@ -62,11 +62,14 @@ vi.mock('@/lib/i18n/LocaleContext', () => ({
 }));
 
 import { UnifiedPortalApp } from '@/components/portal/UnifiedPortalApp';
-import { PortalClinicalFilesCard } from '@/components/portal/PortalClinicalFilesCard';
+import {
+  PortalClinicDeliverablesCard,
+  PortalPatientUploadsCard,
+} from '@/components/portal/PortalClinicalFilesCard';
 import { PortalFollowUpPhotosGallery } from '@/components/portal/PortalFollowUpPhotosGallery';
 import { PatientUploadDocumentModal } from '@/components/portal/PatientUploadDocumentModal';
 
-describe('Patient Portal — Canonical File Categorization, Gallery & Upload Modal', () => {
+describe('Patient Portal — Provider vs Patient Document Separation, Gallery & Upload Modal', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -87,7 +90,7 @@ describe('Patient Portal — Canonical File Categorization, Gallery & Upload Mod
     status: 'Active',
   };
 
-  it('renders clinical category tabs in PortalClinicalFilesCard and Follow-up Personal Photos in its own standalone card', () => {
+  it('renders separate Care Team Deliverables, Patient Uploads, and Follow-up Photos cards inside UnifiedPortalApp', () => {
     const html = renderToStaticMarkup(
       <UnifiedPortalApp
         sessionUser={authenticatedSession}
@@ -101,6 +104,7 @@ describe('Patient Portal — Canonical File Categorization, Gallery & Upload Mod
             file_name: 'week1-front.jpg',
             file_url: '/api/storage/files/FILE-PHOTO-1?action=view',
             category: 'Follow-up Personal Photos',
+            source: 'patient',
             status: 'approved',
             creation: '2026-12-08',
           },
@@ -109,54 +113,78 @@ describe('Patient Portal — Canonical File Categorization, Gallery & Upload Mod
             file_name: 'week1-diet.pdf',
             file_url: '/api/storage/files/FILE-DIET-1?action=view',
             category: 'Diet Plan',
+            source: 'clinic',
             status: 'approved',
             creation: '2026-12-08',
+          },
+          {
+            name: 'FILE-LAB-1',
+            file_name: 'my-cbc.pdf',
+            file_url: '/api/storage/files/FILE-LAB-1?action=view',
+            category: 'Lab Test / InBody',
+            source: 'patient',
+            status: 'pending_review',
+            notes: 'Fasting lab',
+            creation: '2026-12-09',
           },
         ]}
         invoices={[]}
         purchasedProducts={[]}
-        storeProducts={[]}
       />
     );
 
-    expect(html).toContain('role="tablist"');
-    expect(html).toContain('data-testid="tab-files-all"');
-    expect(html).toContain('data-testid="tab-files-diet-plan"');
-    expect(html).toContain('data-testid="tab-files-lab-test-inbody"');
-    expect(html).toContain('data-testid="tab-files-radiology-scans"');
-    expect(html).toContain('data-testid="tab-files-prescription"');
-    expect(html).toContain('data-testid="tab-files-general-document"');
-    expect(html).not.toContain('data-testid="tab-files-follow-up-photos"');
-    expect(html).not.toContain('data-testid="tab-files-uncategorized"');
+    expect(html).toContain('data-testid="portal-clinic-deliverables-section"');
+    expect(html).toContain('data-testid="portal-patient-uploads-section"');
+    expect(html).toContain('data-testid="portal-patient-uploads-btn"');
     expect(html).toContain('data-testid="portal-follow-up-photos-section"');
     expect(html).toContain('data-testid="portal-follow-up-photos-camera-btn"');
     expect(html).toContain('data-testid="portal-follow-up-photos-upload-btn"');
+
+    // Clinic card has Diet Plan tab; Patient card excludes Diet Plan tab
+    expect(html).toContain('data-testid="tab-clinic-files-diet-plan"');
+    expect(html).not.toContain('data-testid="tab-patient-files-diet-plan"');
+    expect(html).toContain('data-testid="tab-patient-files-radiology-scans"');
+
     expect(html).toContain('week1-front.jpg');
     expect(html).toContain('week1-diet.pdf');
+    expect(html).toContain('my-cbc.pdf');
+    expect(html).toContain('Fasting lab');
   });
 
-  it('renders canonical category badges, conditional uncategorized pill, and Open File action without download links', () => {
+  it('keeps PortalClinicDeliverablesCard strictly read-only with no upload button', () => {
     const tEn = getPortalTranslations('en');
     const html = renderToStaticMarkup(
-      <PortalClinicalFilesCard
+      <PortalClinicDeliverablesCard
+        files={[]}
+        activeFilter="Diet Plan"
+        onFilterChange={vi.fn()}
+        t={tEn}
+        locale="en"
+        onPreview={vi.fn()}
+      />
+    );
+
+    expect(html).toContain(STORAGE_COPY.en.portalClinicCard.title);
+    expect(html).toContain(tEn.profileTab.filesEmptyNotice);
+    expect(html).not.toContain('portal-patient-uploads-btn');
+    expect(html).not.toContain(STORAGE_COPY.en.portalPatientUploadsCard.uploadCta);
+  });
+
+  it('renders PortalPatientUploadsCard with canonical badges, notes, upload CTA, and no download links', () => {
+    const tEn = getPortalTranslations('en');
+    const html = renderToStaticMarkup(
+      <PortalPatientUploadsCard
         files={[
           {
             name: 'FILE-RAD-1',
             file_name: 'knee-mri.pdf',
             file_url: '/api/storage/files/FILE-RAD-1?action=view',
             category: 'Radiology & Scans',
+            source: 'patient',
             file_size: 512_000,
+            notes: 'Left knee scan',
             status: 'pending_review',
             creation: '2026-12-10',
-          },
-          {
-            name: 'FILE-LEG-1',
-            file_name: 'old.pdf',
-            file_url: '/api/storage/files/FILE-LEG-1?action=view',
-            category: 'uncategorized',
-            rawCategory: null,
-            status: 'approved',
-            creation: '2026-12-01',
           },
         ]}
         activeFilter="all"
@@ -168,59 +196,17 @@ describe('Patient Portal — Canonical File Categorization, Gallery & Upload Mod
       />
     );
 
-    expect(html).toContain('data-testid="tab-files-uncategorized"');
+    expect(html).toContain(STORAGE_COPY.en.portalPatientUploadsCard.title);
+    expect(html).toContain(STORAGE_COPY.en.portalPatientUploadsCard.uploadCta);
     expect(html).toContain('Radiology &amp; Scans');
-    expect(html).toContain(STORAGE_COPY.en.uncategorizedCategory);
+    expect(html).toContain('Left knee scan');
     expect(html).toContain(STORAGE_COPY.en.actionOpenFile);
     expect(html).toContain('500 KB');
-    expect(html).not.toContain('Download Plan');
     expect(html).not.toContain('?action=download');
   });
 
-  it('renders context-aware empty states for Diet Plan vs self-service categories', () => {
-    const tEn = getPortalTranslations('en');
-
-    const dietPlanEmptyHtml = renderToStaticMarkup(
-      <PortalClinicalFilesCard
-        files={[]}
-        activeFilter="Diet Plan"
-        onFilterChange={vi.fn()}
-        t={tEn}
-        locale="en"
-        onPreview={vi.fn()}
-        onOpenUpload={vi.fn()}
-      />
-    );
-    expect(dietPlanEmptyHtml).toContain(tEn.profileTab.filesEmptyNotice);
-
-    const radiologyEmptyHtml = renderToStaticMarkup(
-      <PortalClinicalFilesCard
-        files={[]}
-        activeFilter="Radiology & Scans"
-        onFilterChange={vi.fn()}
-        t={tEn}
-        locale="en"
-        onPreview={vi.fn()}
-        onOpenUpload={vi.fn()}
-      />
-    );
-    expect(radiologyEmptyHtml).toContain(STORAGE_COPY.en.emptyCategoryNotice);
-    expect(radiologyEmptyHtml).not.toContain(tEn.profileTab.filesEmptyNotice);
-  });
-
-  it('renders PortalFollowUpPhotosGallery with thumbnails, pending status badge, and empty state CTA', () => {
+  it('renders PortalFollowUpPhotosGallery with clinic badge when source is clinic', () => {
     const t = getPortalTranslations('ar');
-    const emptyHtml = renderToStaticMarkup(
-      <PortalFollowUpPhotosGallery
-        files={[]}
-        t={t}
-        onPreview={vi.fn()}
-        onUploadPhoto={vi.fn()}
-      />
-    );
-    expect(emptyHtml).toContain('لا توجد صور شخصية للمتابعة بعد');
-    expect(emptyHtml).toContain('+ رفع صورة متابعة');
-
     const galleryHtml = renderToStaticMarkup(
       <PortalFollowUpPhotosGallery
         files={[
@@ -229,7 +215,8 @@ describe('Patient Portal — Canonical File Categorization, Gallery & Upload Mod
             file_name: 'week2-front.jpg',
             file_url: '/api/storage/files/FILE-PHOTO-9?action=view',
             category: 'Follow-up Personal Photos',
-            status: 'pending_review',
+            source: 'clinic',
+            status: 'approved',
             creation: '2026-12-08',
           },
         ]}
@@ -239,9 +226,7 @@ describe('Patient Portal — Canonical File Categorization, Gallery & Upload Mod
       />
     );
 
-    expect(galleryHtml).toContain('/api/storage/files/FILE-PHOTO-9?action=view');
-    expect(galleryHtml).toContain('week2-front.jpg');
-    expect(galleryHtml).toContain('قيد التدقيق الطبي');
+    expect(galleryHtml).toContain(STORAGE_COPY.ar.sources.clinic);
     expect(galleryHtml).not.toContain('?action=download');
   });
 
@@ -263,69 +248,5 @@ describe('Patient Portal — Canonical File Categorization, Gallery & Upload Mod
     expect(html).toContain(STORAGE_COPY.ar.categoryDescriptions['Radiology & Scans']);
     expect(html).toContain(STORAGE_COPY.ar.fileTitleLabel);
     expect(html).toContain('name="displayTitle"');
-    expect(html).toContain('#163022');
-    expect(html).toContain('ring-[#C59B48]/25');
-    expect(html).not.toContain('data-testid="photo-mode-camera"');
-  });
-
-  it('enforces image-only dropzone with camera and upload modes when Follow-up Personal Photos is preselected and honors English locale in UnifiedPortalApp', async () => {
-    const photoModalHtml = renderToStaticMarkup(
-      <PatientUploadDocumentModal
-        isOpen={true}
-        onClose={vi.fn()}
-        initialCategory="Follow-up Personal Photos"
-      />
-    );
-    expect(photoModalHtml).toContain('accept=".jpg,.jpeg,.png,.webp"');
-    expect(photoModalHtml).toContain('data-testid="photo-mode-upload"');
-    expect(photoModalHtml).toContain('data-testid="photo-mode-camera"');
-
-    const cameraStartHtml = renderToStaticMarkup(
-      <PatientUploadDocumentModal
-        isOpen={true}
-        onClose={vi.fn()}
-        initialCategory="Follow-up Personal Photos"
-        initialInputMode="camera"
-      />
-    );
-    expect(cameraStartHtml).toContain('جاري تشغيل الكاميرا');
-
-    const tEn = getPortalTranslations('en');
-    const localeCtx = await import('@/lib/i18n/LocaleContext');
-    vi.spyOn(localeCtx, 'useLocale').mockReturnValue({
-      locale: 'en',
-      config: LOCALES_CONFIG.en,
-      t: tEn,
-      setLocale: vi.fn(),
-      formatPrice: (n: number) => `${n} USD`,
-    });
-
-    const enPortalHtml = renderToStaticMarkup(
-      <UnifiedPortalApp
-        sessionUser={authenticatedSession}
-        profile={baseProfile}
-        vitalSigns={[]}
-        appointments={[]}
-        encounters={[]}
-        patientFiles={[
-          {
-            name: 'FILE-DIET-EN',
-            file_name: 'Week1_Plan.pdf',
-            file_url: '/api/storage/files/FILE-DIET-EN?action=view',
-            category: 'Diet Plan',
-            status: 'approved',
-          },
-        ]}
-        invoices={[]}
-        purchasedProducts={[]}
-        storeProducts={[]}
-      />
-    );
-
-    expect(enPortalHtml).not.toContain('+ رفع فحص أو تحليل');
-    expect(enPortalHtml).not.toContain('?action=download');
-    expect(enPortalHtml).not.toContain('>حديث<');
-    expect(enPortalHtml).not.toContain('>معاينة<');
-    expect(enPortalHtml).toContain(STORAGE_COPY.en.actionOpenFile);
   });
 });

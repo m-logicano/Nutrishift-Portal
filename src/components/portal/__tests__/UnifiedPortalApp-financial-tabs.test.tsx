@@ -67,13 +67,13 @@ describe('UnifiedPortalApp — Financial Tabs & Decoupled Plan Banner (US3 & US4
       <UnifiedPortalApp
         sessionUser={sessionUser}
         profile={freeProfile}
+        clinicToday="2026-12-24"
         vitalSigns={[]}
         appointments={[]}
         encounters={[]}
         patientFiles={[]}
         invoices={[]}
         purchasedProducts={[]}
-        storeProducts={[]}
       />
     );
 
@@ -85,13 +85,13 @@ describe('UnifiedPortalApp — Financial Tabs & Decoupled Plan Banner (US3 & US4
       <UnifiedPortalApp
         sessionUser={sessionUser}
         profile={freeProfile}
+        clinicToday="2026-12-24"
         vitalSigns={[]}
         appointments={[]}
         encounters={[]}
         patientFiles={[]}
         invoices={[]}
         purchasedProducts={[]}
-        storeProducts={[]}
       />
     );
 
@@ -106,13 +106,13 @@ describe('UnifiedPortalApp — Financial Tabs & Decoupled Plan Banner (US3 & US4
       <UnifiedPortalApp
         sessionUser={sessionUser}
         profile={freeProfile}
+        clinicToday="2026-12-24"
         vitalSigns={[]}
         appointments={[]}
         encounters={[]}
         patientFiles={[]}
         invoices={[]}
         purchasedProducts={[]}
-        storeProducts={[]}
       />
     );
 
@@ -126,6 +126,7 @@ describe('UnifiedPortalApp — Financial Tabs & Decoupled Plan Banner (US3 & US4
       <UnifiedPortalApp
         sessionUser={sessionUser}
         profile={freeProfile}
+        clinicToday="2026-12-24"
         vitalSigns={[]}
         appointments={[
           {
@@ -147,7 +148,6 @@ describe('UnifiedPortalApp — Financial Tabs & Decoupled Plan Banner (US3 & US4
         patientFiles={[]}
         invoices={[]}
         purchasedProducts={[]}
-        storeProducts={[]}
       />
     );
 
@@ -165,6 +165,7 @@ describe('UnifiedPortalApp — Financial Tabs & Decoupled Plan Banner (US3 & US4
       <UnifiedPortalApp
         sessionUser={sessionUser}
         profile={freeProfile}
+        clinicToday="2026-12-24"
         vitalSigns={[]}
         appointments={[
           {
@@ -186,7 +187,6 @@ describe('UnifiedPortalApp — Financial Tabs & Decoupled Plan Banner (US3 & US4
         patientFiles={[]}
         invoices={[]}
         purchasedProducts={[]}
-        storeProducts={[]}
       />
     );
 
@@ -238,7 +238,6 @@ describe('UnifiedPortalApp — Financial Tabs & Decoupled Plan Banner (US3 & US4
         patientFiles={[]}
         invoices={[]}
         purchasedProducts={[]}
-        storeProducts={[]}
       />
     );
 

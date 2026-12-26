@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { signOut } from 'next-auth/react';
 import { useLocale } from '@/lib/i18n/LocaleContext';
 import type { SupportedLocale } from '@/lib/i18n/types';
-import { formatDateDDMMYYYY } from '@/lib/timezone';
+import { formatDateDDMMYYYY, getClinicToday } from '@/lib/timezone';
+import { isUpcomingPortalAppointment } from '@/modules/appointments/domain/portal-appointment-pathway';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
 import { NutriAuthModal } from '@/components/portal/NutriAuthModal';
@@ -21,7 +22,9 @@ import { assessmentsCopyEn } from '@/copy/assessments.en';
 import type { DispatchStatus } from '@/modules/assessments/domain/assessment.types';
 import type { Appointment, Encounter } from '@/modules/appointments/types';
 import type { PractitionerConfig } from '@/modules/admin/clinic-settings.types';
-import type { PublicStoreProduct, PurchasedDigitalProduct } from '@/lib/erpnext/types';
+import { RESOURCE_CONFIG } from '@/config/resources';
+import type { PortalLibraryItem } from '@/modules/resources/domain/portal-library.types';
+import type { PurchasedDigitalProduct } from '@/lib/erpnext/types';
 import { PortalSubscriptionSection } from '@/components/portal/PortalSubscriptionSection';
 import { SUBSCRIPTIONS_COPY_AR } from '@/copy/subscriptions.ar';
 import { SUBSCRIPTIONS_COPY_EN } from '@/copy/subscriptions.en';
@@ -37,6 +40,8 @@ import { getPortalProfileCopy } from '@/copy/portal-profile';
 import { PORTAL_CUSTOMER_COPY_AR } from '@/copy/portal-customer.ar';
 import { PORTAL_CUSTOMER_COPY_EN } from '@/copy/portal-customer.en';
 import { buildGhostCmsUrl } from '@/config/ghost';
+import { buildMainSiteUrl } from '@/config/main-site';
+import { ExternalLink, ShoppingBag } from 'lucide-react';
 import {
   isImageOnlyDocumentCategory,
   STORAGE_CONFIG,
@@ -44,12 +49,14 @@ import {
   type PhotoInputMode,
 } from '@/config/storage';
 import {
-  PortalClinicalFilesCard,
+  PortalClinicDeliverablesCard,
+  PortalPatientUploadsCard,
   type PortalFilesFilterKey,
 } from '@/components/portal/PortalClinicalFilesCard';
 import { PortalFollowUpPhotosSection } from '@/components/portal/PortalFollowUpPhotosSection';
 import {
   mapClinicalDocumentToPortalItem,
+  partitionPortalFilesByOrigin,
   type PatientFileData,
   type PortalFileCategory,
 } from '@/modules/storage/domain/portal-file.mapper';
@@ -122,10 +129,11 @@ interface UnifiedPortalAppProps {
   appointments?: Appointment[];
   encounters?: Encounter[];
   purchasedProducts?: PurchasedDigitalProduct[];
-  storeProducts?: PublicStoreProduct[];
+  grantedAssets?: PortalLibraryItem[];
   carePackages?: unknown;
   subscriptionTelemetry?: SubscriptionTelemetry | null;
   pendingAssessment?: PendingPortalAssessment | null;
+  clinicToday?: string;
   clinicWhatsapp?: string;
   clinicEmail?: string;
   practitioners?: PractitionerConfig[];
@@ -143,22 +151,23 @@ export function UnifiedPortalApp({
   appointments = [],
   encounters = [],
   purchasedProducts = [],
-  storeProducts: initialStoreProducts,
+  grantedAssets = [],
   subscriptionTelemetry: initialSubscriptionTelemetry = null,
   pendingAssessment = null,
+  clinicToday,
   practitioners = [],
 }: UnifiedPortalAppProps) {
+  const resolvedClinicToday = clinicToday ?? getClinicToday();
   const router = useRouter();
   // Internationalization & Context
   const { locale, config, t, setLocale } = useLocale();
   const currentLang = locale;
-  const [selectedCurrency] = useState<'SAR' | 'EGP' | 'AED' | 'USD' | null>(null);
-  const activeCurrency = selectedCurrency || config.currency;
 
   // Navigation & Workspace State
   const [activeTab, setActiveTab] = useState<string>('hub');
   const [isDemoMode, setIsDemoMode] = useState<boolean>(false);
-  const [filesFilter, setFilesFilter] = useState<PortalFilesFilterKey>('all');
+  const [clinicFilesFilter, setClinicFilesFilter] = useState<PortalFilesFilterKey>('all');
+  const [patientFilesFilter, setPatientFilesFilter] = useState<PortalFilesFilterKey>('all');
   const [uploadedPortalFiles, setUploadedPortalFiles] = useState<PatientFileData[]>([]);
   const [uploadDocInitialCategory, setUploadDocInitialCategory] = useState<DocumentCategory>(
     STORAGE_CONFIG.DEFAULTS.PATIENT_SELF_SERVICE_CATEGORY
@@ -338,9 +347,7 @@ export function UnifiedPortalApp({
   }
 
   const upcomingAssessmentApt = portalAppointments.find(
-    (apt) =>
-      (apt.status === 'Scheduled' || apt.status === 'Checked In' || apt.status === 'Open') &&
-      Boolean(apt.assessmentUrl)
+    (apt) => isUpcomingPortalAppointment(apt, resolvedClinicToday) && Boolean(apt.assessmentUrl)
   );
   const activePendingAssessment: PendingPortalAssessment | null =
     pendingAssessment ??
@@ -400,14 +407,28 @@ export function UnifiedPortalApp({
     return [...pendingOptimistic, ...patientFiles];
   }, [patientFiles, uploadedPortalFiles]);
 
-  const clinicalDocumentFiles = useMemo(
-    () => portalFiles.filter((file) => !isImageOnlyDocumentCategory(file.category)),
+  const { clinicDeliverables, patientUploads, followUpPhotos } = useMemo(
+    () => partitionPortalFilesByOrigin(portalFiles),
     [portalFiles]
   );
-  const followUpPhotoFiles = useMemo(
-    () => portalFiles.filter((file) => isImageOnlyDocumentCategory(file.category)),
-    [portalFiles]
-  );
+
+  const unifiedLibraryItems = useMemo<PortalLibraryItem[]>(() => {
+    const mappedDigitalProducts: PortalLibraryItem[] = purchasedProducts.map((item) => ({
+      id: `dp_${item.id}`,
+      resourceId: item.itemCode,
+      source: 'digital_product',
+      accessType: item.accessType,
+      titleAr: item.title,
+      titleEn: item.title,
+      descriptionAr: item.sub ?? null,
+      descriptionEn: item.sub ?? null,
+      coverImageUrl: item.coverImageUrl ?? null,
+      date: item.purchaseDate ?? null,
+      allowDownload: item.allowDownload ?? true,
+      deliveryMode: 'direct_download',
+    }));
+    return [...mappedDigitalProducts, ...grantedAssets];
+  }, [purchasedProducts, grantedAssets]);
 
   const openPortalUploadModal = (
     initialCategory: DocumentCategory,
@@ -418,18 +439,17 @@ export function UnifiedPortalApp({
     setUploadDocModalOpen(true);
   };
 
-  const storeProducts = initialStoreProducts || [];
-  const featuredStoreProduct = storeProducts[0] || null;
-  const featuredStorePrice = featuredStoreProduct
-    ? featuredStoreProduct.prices?.[activeCurrency] ||
-      featuredStoreProduct.prices?.SAR ||
-      featuredStoreProduct.prices?.EGP ||
-      Object.values(featuredStoreProduct.prices || {})[0] ||
-      null
-    : null;
   const ghostTopicsUrl = buildGhostCmsUrl('topics');
   const ghostArticlesUrl = buildGhostCmsUrl('articles');
   const ghostFreeGuidesUrl = buildGhostCmsUrl('freeGuides');
+  const mainSiteProductsUrl = buildMainSiteUrl('products', {
+    source: 'nutrishift_portal',
+    medium: 'portal_products_tab',
+    campaign: 'single_source_of_truth',
+  });
+  const suggestedGuidesCopy = isEn
+    ? PORTAL_CUSTOMER_COPY_EN.store.suggestedGuides
+    : PORTAL_CUSTOMER_COPY_AR.store.suggestedGuides;
 
   return (
     <>
@@ -868,27 +888,15 @@ export function UnifiedPortalApp({
                     </div>
                   </div>
 
-                  {/* Card 3: Suggested Guides (ERPNext Dynamic) */}
+                  {/* Card 3: Suggested Guides (Main Site Single Source of Truth) */}
                   <div className="gh-card-box highlight-box">
                     <div className="box-header">
                       <span className="box-icon">⭐</span>
                       <h3 className="box-title" data-ns-i18n="card_suggested_guides">{t.hubTab.cardSuggestedGuides}</h3>
                     </div>
                     <div className="box-body">
-                      {featuredStoreProduct ? (
-                        <>
-                          <h4 className="subhead-title">{featuredStoreProduct.title}</h4>
-                          {featuredStorePrice && (
-                            <div className="price-pill">{featuredStorePrice.current}</div>
-                          )}
-                          <p className="subhead-desc">{featuredStoreProduct.sub}</p>
-                        </>
-                      ) : (
-                        <>
-                          <h4 className="subhead-title">{t.productsTab.title}</h4>
-                          <p className="subhead-desc">{t.productsTab.desc}</p>
-                        </>
-                      )}
+                      <h4 className="subhead-title">{suggestedGuidesCopy.title}</h4>
+                      <p className="subhead-desc">{suggestedGuidesCopy.desc}</p>
                     </div>
                     <div className="box-footer">
                       <button
@@ -1066,20 +1074,30 @@ export function UnifiedPortalApp({
                   onChangePassword={() => setChangePasswordModalOpen(true)}
                 />
 
-                {/* 2a. Clinical Files Card */}
-                <PortalClinicalFilesCard
-                  files={clinicalDocumentFiles}
-                  activeFilter={filesFilter}
-                  onFilterChange={setFilesFilter}
+                {/* 2a. Clinic Deliverables Card (Read-only Care Team Files) */}
+                <PortalClinicDeliverablesCard
+                  files={clinicDeliverables}
+                  activeFilter={clinicFilesFilter}
+                  onFilterChange={setClinicFilesFilter}
+                  t={t}
+                  locale={portalProfileLocale}
+                  onPreview={setPreviewDoc}
+                />
+
+                {/* 2b. Patient Uploads Card */}
+                <PortalPatientUploadsCard
+                  files={patientUploads}
+                  activeFilter={patientFilesFilter}
+                  onFilterChange={setPatientFilesFilter}
                   t={t}
                   locale={portalProfileLocale}
                   onPreview={setPreviewDoc}
                   onOpenUpload={(category) => openPortalUploadModal(category, 'upload')}
                 />
 
-                {/* 2b. Standalone Follow-up Personal Photos Card */}
+                {/* 2c. Standalone Follow-up Personal Photos Card */}
                 <PortalFollowUpPhotosSection
-                  files={followUpPhotoFiles}
+                  files={followUpPhotos}
                   t={t}
                   onPreview={setPreviewDoc}
                   onUploadPhoto={(mode) =>
@@ -1211,6 +1229,7 @@ export function UnifiedPortalApp({
                     vitalSigns={vitalSigns}
                     pendingAssessment={activePendingAssessment}
                     showPathway={!isCustomerUser}
+                    today={resolvedClinicToday}
                     locale={portalProfileLocale}
                     onOpenMeasurementModal={!isCustomerUser ? () => setMeasurementModalOpen(true) : undefined}
                     onBookNew={() => {
@@ -1266,55 +1285,85 @@ export function UnifiedPortalApp({
                   </p>
                 </div>
 
-                {/* Purchased Library */}
+                {/* Unified Purchased & Clinic-Assigned Library */}
                 <div className="purchased-library-section">
                   <h3 className="card-subtitle" data-ns-i18n="purchased_section_title">{t.productsTab.purchasedSectionTitle}</h3>
-                  {purchasedProducts && purchasedProducts.length > 0 ? (
+                  {unifiedLibraryItems.length > 0 ? (
                     <div className="purchased-items-grid">
-                      {purchasedProducts.map((item) => (
-                        <div key={item.id} className="purchased-item-card">
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                            <div className="purchased-badge" data-ns-i18n="purchased_badge">
-                              {item.accessType === 'subscription_included'
-                                ? t.productsTab.accessTypeIncluded
-                                : t.productsTab.purchasedBadge}
+                      {unifiedLibraryItems.map((item) => {
+                        const badgeText =
+                          item.accessType === 'subscription_included'
+                            ? t.productsTab.accessTypeIncluded
+                            : item.accessType === 'admin_grant'
+                              ? t.productsTab.accessTypeAdminGrant
+                              : t.productsTab.purchasedBadge;
+                        const displayTitle = isEn ? item.titleEn : item.titleAr;
+                        const displayDesc =
+                          (isEn ? item.descriptionEn : item.descriptionAr) ||
+                          (item.source === 'registered_asset'
+                            ? t.productsTab.clinicResourceDesc
+                            : t.productsTab.purchasedDesc);
+                        const localeParam = isEn ? 'en' : 'ar';
+                        const viewUrl =
+                          item.source === 'registered_asset'
+                            ? RESOURCE_CONFIG.api.portalResourceAccess(item.resourceId, 'view', localeParam)
+                            : RESOURCE_CONFIG.api.portalLibraryAccess(item.resourceId, 'view');
+                        const downloadUrl =
+                          item.source === 'registered_asset'
+                            ? RESOURCE_CONFIG.api.portalResourceAccess(item.resourceId, 'download', localeParam)
+                            : RESOURCE_CONFIG.api.portalLibraryAccess(item.resourceId, 'download');
+                        const showDownload =
+                          item.allowDownload && item.deliveryMode !== 'inline_link';
+                        const openLabel =
+                          item.source === 'registered_asset'
+                            ? t.productsTab.openResourceBtn
+                            : t.productsTab.openBookBtn;
+
+                        return (
+                          <div key={item.id} className="purchased-item-card">
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                              <div className="purchased-badge" data-ns-i18n="purchased_badge">
+                                {badgeText}
+                              </div>
+                              {item.date && (
+                                <span style={{ fontSize: '8.5px', color: 'var(--ns-text-muted)' }}>
+                                  {formatDateDDMMYYYY(item.date)}
+                                </span>
+                              )}
                             </div>
-                            {item.purchaseDate && (
-                              <span style={{ fontSize: '8.5px', color: 'var(--ns-text-muted)' }}>
-                                {formatDateDDMMYYYY(item.purchaseDate)}
-                              </span>
+                            {item.coverImageUrl && (
+                              <div style={{ marginBottom: '10px', borderRadius: '8px', overflow: 'hidden', maxHeight: '140px' }}>
+                                {/* eslint-disable-next-line @next/next/no-img-element -- Dynamic ERPNext/external product cover URL */}
+                                <img src={item.coverImageUrl} alt={displayTitle} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                              </div>
                             )}
-                          </div>
-                          {item.coverImageUrl && (
-                            <div style={{ marginBottom: '10px', borderRadius: '8px', overflow: 'hidden', maxHeight: '140px' }}>
-                              {/* eslint-disable-next-line @next/next/no-img-element -- Dynamic ERPNext/external product cover URL */}
-                              <img src={item.coverImageUrl} alt={item.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            <h4 className="purchased-title">{displayTitle}</h4>
+                            <p className="purchased-desc">{displayDesc}</p>
+                            <div style={{ display: 'flex', gap: '8px', marginTop: '12px', flexWrap: 'wrap' }}>
+                              <a
+                                href={viewUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="gh-btn-accent-sm"
+                                style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                                data-ns-i18n="btn_open_book"
+                              >
+                                <span>{openLabel}</span>
+                              </a>
+                              {showDownload && (
+                                <a
+                                  href={downloadUrl}
+                                  className="gh-btn-secondary-sm"
+                                  style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                                  title={t.productsTab.downloadOfflineBtn}
+                                >
+                                  <span>{t.productsTab.downloadOfflineBtn}</span>
+                                </a>
+                              )}
                             </div>
-                          )}
-                          <h4 className="purchased-title">{item.title}</h4>
-                          <p className="purchased-desc">{item.sub || t.productsTab.purchasedDesc}</p>
-                          <div style={{ display: 'flex', gap: '8px', marginTop: '12px', flexWrap: 'wrap' }}>
-                            <a
-                              href={`/api/portal/library/${encodeURIComponent(item.itemCode)}/access?action=view`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="gh-btn-accent-sm"
-                              style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-                              data-ns-i18n="btn_open_book"
-                            >
-                              <span>{t.productsTab.openBookBtn}</span>
-                            </a>
-                            <a
-                              href={`/api/portal/library/${encodeURIComponent(item.itemCode)}/access?action=download`}
-                              className="gh-btn-secondary-sm"
-                              style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-                              title={t.productsTab.downloadOfflineBtn}
-                            >
-                              <span>{t.productsTab.downloadOfflineBtn}</span>
-                            </a>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   ) : (
                     <div
@@ -1350,104 +1399,40 @@ export function UnifiedPortalApp({
                   )}
                 </div>
 
-                {/* Store Catalog (100% ERPNext Dynamic) */}
-                <div className="store-catalog-section" data-testid="erpnext-store-catalog">
+                {/* Store Catalog (Single Source of Truth -> Main Site) */}
+                <div className="store-catalog-section" data-testid="main-site-guides-section">
                   <h3 className="card-subtitle" data-ns-i18n="store_catalog_title">
-                    {isEn ? '🛒 Suggested Clinical Guides for Your Journey' : '🛒 أدلة إكلينيكية مقترحة لرحلتك'}
+                    {suggestedGuidesCopy.sectionTitle}
                   </h3>
-                  {storeProducts.length > 0 ? (
-                    <div className="store-items-grid" id="productsGridContainer">
-                      {storeProducts.map((prod) => {
-                        const curPrices = (prod.prices && prod.prices[activeCurrency])
-                          || (prod.prices && prod.prices.SAR)
-                          || (prod.prices && prod.prices.EGP)
-                          || (prod.prices && Object.values(prod.prices)[0]);
-
-                        if (!curPrices) return null;
-
-                        return (
-                          <div key={prod.id} className={`store-item-card ${prod.bestseller ? 'featured-guide' : ''}`}>
-                            <div className="store-tag-row">
-                              <div className="store-badge-group">
-                                <span className="store-type-badge">{prod.type}</span>
-                                {prod.bestseller && (
-                                  <span className="store-bestseller-pill">{t.productsTab.bestsellerBadge}</span>
-                                )}
-                              </div>
-                              {curPrices.save ? <span className="store-sale-pill">{curPrices.save}</span> : null}
-                            </div>
-
-                            <h4 className="store-item-title">
-                              <a href={prod.officialUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', textDecoration: 'none' }}>
-                                {prod.title}
-                              </a>
-                            </h4>
-                            <p className="store-item-sub">{prod.sub}</p>
-
-                            {prod.highlights && prod.highlights.length > 0 && (
-                              <div className="store-highlights-box">
-                                <ul className="store-highlights-list">
-                                  {prod.highlights.map((h, hidx) => (
-                                    <li key={hidx}>
-                                      <span className="check-icon">✓</span>
-                                      <span>{h}</span>
-                                    </li>
-                                  ))}
-                                </ul>
-                              </div>
-                            )}
-
-                            <div className="store-price-container">
-                              <div className="store-price-current">{curPrices.current}</div>
-                              {curPrices.original && curPrices.original !== curPrices.current ? (
-                                <div className="store-price-original">{curPrices.original}</div>
-                              ) : null}
-                              {curPrices.save ? <span className="store-discount-save">{curPrices.save}</span> : null}
-                            </div>
-
-                            <div className="store-card-actions">
-                              <a href={prod.officialUrl} target="_blank" rel="noopener noreferrer" className="store-item-btn">
-                                <span>{t.productsTab.viewDetailsBtn}</span>
-                              </a>
-                              <a
-                                href={`https://wa.me/nutrishift?text=${encodeURIComponent(prod.waText)}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="store-item-wa-btn"
-                              >
-                                <span>{t.productsTab.chatOrderBtn}</span>
-                              </a>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div
-                      id="productsGridContainer"
-                      data-testid="erpnext-store-empty"
-                      className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-8 text-center space-y-3"
-                    >
-                      <div className="text-3xl">📘</div>
-                      <h4 className="text-base font-bold text-slate-900">
-                        {isEn ? 'No additional store products available right now' : 'لا توجد أدلة إضافية متاحة حالياً في المتجر'}
+                  <div
+                    id="productsGridContainer"
+                    data-testid="main-site-guides-card"
+                    className="rounded-2xl border border-[#1C3B2B]/15 bg-white p-6 sm:p-8 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5"
+                  >
+                    <div className="space-y-2 max-w-2xl">
+                      <div className="inline-flex items-center gap-1.5 rounded-full bg-[#C59B48]/15 border border-[#C59B48]/35 px-3 py-1 text-xs font-bold text-[#8A6721]">
+                        <ShoppingBag className="w-3.5 h-3.5" />
+                        <span>{suggestedGuidesCopy.badge}</span>
+                      </div>
+                      <h4 className="text-lg font-extrabold text-[#1C3B2B]">
+                        {suggestedGuidesCopy.title}
                       </h4>
-                      <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
-                        {isEn
-                          ? 'Products sync directly from ERPNext. You can also explore free clinical guides on our editorial hub.'
-                          : 'يتم عرض الأدلة والمنتجات مباشرة من نظام العيادة (ERPNext). يمكنك أيضاً تصفح الأدلة المجانية عبر الموسوعة الطبية.'}
+                      <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                        {suggestedGuidesCopy.desc}
                       </p>
-                      <a
-                        href={ghostFreeGuidesUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#1C3B2B] hover:bg-[#142c1f] !text-white text-xs font-bold transition-colors"
-                        style={{ color: '#FFFFFF', textDecoration: 'none' }}
-                      >
-                        <span>{t.topicsTab.ghostGuidesCta}</span>
-                      </a>
                     </div>
-                  )}
+                    <a
+                      href={mainSiteProductsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-testid="main-site-guides-link"
+                      className="inline-flex shrink-0 items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#1C3B2B] hover:bg-[#142c1f] !text-white text-sm font-bold shadow-sm transition-colors"
+                      style={{ color: '#FFFFFF', textDecoration: 'none' }}
+                    >
+                      <span>{suggestedGuidesCopy.cta}</span>
+                      <ExternalLink className="w-4 h-4 rtl:rotate-180" />
+                    </a>
+                  </div>
                 </div>
 
               </section>
@@ -1674,7 +1659,7 @@ export function UnifiedPortalApp({
           const item = mapClinicalDocumentToPortalItem(doc);
           setUploadedPortalFiles((prev) => [item, ...prev.filter((f) => f.name !== item.name)]);
           if (!isImageOnlyDocumentCategory(item.category)) {
-            setFilesFilter(item.category as PortalFilesFilterKey);
+            setPatientFilesFilter(item.category as PortalFilesFilterKey);
           }
           router.refresh();
         }}

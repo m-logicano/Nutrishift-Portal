@@ -65,20 +65,6 @@ describe('UnifiedPortalApp — Customer Experience in Main Portal Shell', () => 
         sessionUser={customerUser}
         isCustomer={true}
         customerId="CUST-12345"
-        storeProducts={[
-          {
-            id: 'prod-1',
-            itemCode: 'BOOK-01',
-            title: 'دليل الصيام المتقطع',
-            sub: 'دليل عملي للصيام الصحي',
-            type: 'guide',
-            bestseller: false,
-            highlights: ['خطة أسبوعية'],
-            officialUrl: '/products/intermittent-fasting',
-            waText: 'استفسار عن دليل الصيام',
-            prices: { EGP: { current: '150 ج.م', original: '200 ج.م', save: '50 ج.م' } },
-          },
-        ]}
       />
     );
 
@@ -127,7 +113,6 @@ describe('UnifiedPortalApp — Customer Experience in Main Portal Shell', () => 
         sessionUser={customerUser}
         isCustomer={true}
         customerId="CUST-12345"
-        storeProducts={[]}
       />
     );
 
@@ -142,21 +127,24 @@ describe('UnifiedPortalApp — Customer Experience in Main Portal Shell', () => 
     expect(html).toContain('color:#FFFFFF');
   });
 
-  it('removes hardcoded upcoming guides and hardcoded articles, linking directly to ERPNext store & Ghost CMS topics', () => {
+  it('removes inline suggested guides and links directly to main site products and Ghost CMS topics', () => {
     const html = renderToStaticMarkup(
       <UnifiedPortalApp
         sessionUser={customerUser}
         isCustomer={true}
         customerId="CUST-12345"
-        storeProducts={[]}
       />
     );
 
-    // 3. No hardcoded upcoming guides; clean ERPNext empty state rendered instead
+    // 3. No inline suggested guides grid; links directly to main site /products (single source of truth)
     expect(html).not.toContain('دليل مقاومة الإنسولين وتكيس المبايض الشامل');
     expect(html).not.toContain('موسوعة 100 وجبة صحية سريعة ولذيذة');
     expect(html).not.toContain('مفكرة تتبع العادات والمقاسات اليومية');
-    expect(html).toContain('data-testid="erpnext-store-empty"');
+    expect(html).not.toContain('data-testid="erpnext-store-catalog"');
+    expect(html).not.toContain('data-testid="erpnext-store-empty"');
+    expect(html).toContain('data-testid="main-site-guides-section"');
+    expect(html).toContain('data-testid="main-site-guides-link"');
+    expect(html).toContain('https://nutri-shift.com/products?utm_source=nutrishift_portal');
 
     // 4. No hardcoded articles; links directly to Ghost CMS topics & articles
     expect(html).not.toContain('/api/auth/ghost-sso');
@@ -179,7 +167,6 @@ describe('UnifiedPortalApp — Customer Experience in Main Portal Shell', () => 
         }}
         isCustomer={true}
         customerId="CUST-12345"
-        storeProducts={[]}
       />
     );
 
@@ -211,7 +198,6 @@ describe('UnifiedPortalApp — Customer Experience in Main Portal Shell', () => 
           monthlyConsultationsUsed: 0,
           whatsappSlaHours: 2,
         }}
-        storeProducts={[]}
       />
     );
 

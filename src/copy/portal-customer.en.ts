@@ -38,6 +38,13 @@ export const PORTAL_CUSTOMER_COPY_EN: PortalCustomerCopy = {
     title: 'Nutrishift Store & Digital Products',
     subtitle: 'Specialized nutrition books, clinical files, tools, and digital products designed by Nutrishift',
     cta: 'Browse Digital Products Store',
+    suggestedGuides: {
+      sectionTitle: 'Suggested Clinical Guides for Your Journey',
+      badge: 'Official Source of Truth',
+      title: 'Browse All Clinical Guides & Books on the Main Site',
+      desc: 'To keep pricing, releases, and offers synced from a single trusted source, all clinical guides and digital products are hosted directly in the official NutriShift store.',
+      cta: 'Visit Guides & Products on Main Site',
+    },
   },
   applyPatientDialog: {
     badge: 'Free Certified Medical File',

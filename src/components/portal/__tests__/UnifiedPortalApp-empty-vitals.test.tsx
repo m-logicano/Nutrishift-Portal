@@ -69,13 +69,13 @@ describe('UnifiedPortalApp — Empty Vitals Truthfulness & Pending Assessment CT
       <UnifiedPortalApp
         sessionUser={authenticatedSession}
         profile={baseProfile}
+        clinicToday="2026-11-20"
         vitalSigns={[]}
         appointments={[]}
         encounters={[]}
         patientFiles={[]}
         invoices={[]}
         purchasedProducts={[]}
-        storeProducts={[]}
       />
     );
 
@@ -101,6 +101,7 @@ describe('UnifiedPortalApp — Empty Vitals Truthfulness & Pending Assessment CT
       <UnifiedPortalApp
         sessionUser={authenticatedSession}
         profile={baseProfile}
+        clinicToday="2026-11-20"
         vitalSigns={[]}
         appointments={[
           {
@@ -123,7 +124,6 @@ describe('UnifiedPortalApp — Empty Vitals Truthfulness & Pending Assessment CT
         patientFiles={[]}
         invoices={[]}
         purchasedProducts={[]}
-        storeProducts={[]}
       />
     );
 
@@ -134,6 +134,41 @@ describe('UnifiedPortalApp — Empty Vitals Truthfulness & Pending Assessment CT
     expect(html).toContain('APT-200');
     expect(html).not.toContain('>155<');
     expect(html).not.toContain('47.84');
+  });
+
+  it('does not surface a pending assessment CTA for a past-date Scheduled appointment', () => {
+    const html = renderToStaticMarkup(
+      <UnifiedPortalApp
+        sessionUser={authenticatedSession}
+        profile={baseProfile}
+        clinicToday="2026-12-26"
+        vitalSigns={[]}
+        appointments={[
+          {
+            id: 'APT-OLD',
+            patientId: 'PAT-100',
+            patientName: 'سارة أحمد',
+            practitionerId: 'PRAC-1',
+            practitionerName: 'د. محمود مصطفى',
+            itemId: 'SVC-1',
+            serviceName: 'استشارة قديمة',
+            appointmentDate: '2026-11-23',
+            appointmentTime: '14:00',
+            durationMinutes: 30,
+            status: 'Scheduled',
+            assessmentUrl: 'https://forms.nutri-shift.com/t/stale-survey',
+            assessmentDispatchStatus: 'sent',
+          },
+        ]}
+        encounters={[]}
+        patientFiles={[]}
+        invoices={[]}
+        purchasedProducts={[]}
+      />
+    );
+
+    expect(html).not.toContain('stale-survey');
+    expect(html).not.toContain(assessmentsCopyAr.portalEmpty.pendingAssessmentCta);
   });
 
   it('renders real patient vital signs and omits empty-state banner when vitalSigns records exist', () => {
@@ -159,7 +194,6 @@ describe('UnifiedPortalApp — Empty Vitals Truthfulness & Pending Assessment CT
         patientFiles={[]}
         invoices={[]}
         purchasedProducts={[]}
-        storeProducts={[]}
       />
     );
 

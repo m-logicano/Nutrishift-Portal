@@ -35,6 +35,13 @@ export interface PortalCustomerCopy {
     title: string;
     subtitle: string;
     cta: string;
+    suggestedGuides: {
+      sectionTitle: string;
+      badge: string;
+      title: string;
+      desc: string;
+      cta: string;
+    };
   };
   applyPatientDialog: {
     badge: string;
@@ -100,6 +107,13 @@ export const PORTAL_CUSTOMER_COPY_AR: PortalCustomerCopy = {
     title: 'متجر نيوتري شيفت والمنتجات الرقمية',
     subtitle: 'كتب التغذية المتخصصة و الملفات والادوات و المنتجات المصصمة من نيوتري شيفت',
     cta: 'تصفح متجر المنتجات الرقمية',
+    suggestedGuides: {
+      sectionTitle: 'أدلة إكلينيكية مقترحة لرحلتك',
+      badge: 'المصدر الرسمي المعتمد',
+      title: 'تصفح جميع الأدلة والكتب الرقمية على الموقع الرئيسي',
+      desc: 'لضمان تحديث الأسعار والإصدارات والعروض من مصدر واحد موثوق، يتم عرض كافة الأدلة الإكلينيكية والمنتجات الرقمية مباشرة في المتجر الرسمي على موقع نيوتري شيفت.',
+      cta: 'زيارة قسم الأدلة والمنتجات على الموقع الرسمي',
+    },
   },
   applyPatientDialog: {
     badge: 'فتح ملف طبي معتمد مجاناً',
