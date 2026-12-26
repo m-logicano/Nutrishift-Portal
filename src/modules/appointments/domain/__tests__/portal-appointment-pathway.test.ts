@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { detectPortalAppointmentPathway } from '../portal-appointment-pathway';
+import {
+  detectPortalAppointmentPathway,
+  isUpcomingPortalAppointment,
+  partitionPortalAppointments,
+} from '../portal-appointment-pathway';
 import type { Appointment } from '@/modules/appointments/types';
 
 function makeApt(overrides: Partial<Appointment> = {}): Appointment {
@@ -140,5 +144,72 @@ describe('detectPortalAppointmentPathway', () => {
     expect(state.stage).toBe('no_upcoming');
     expect(state.vitals.hasFreshVitals).toBe(true);
     expect(state.vitals.needsVitals).toBe(false);
+  });
+
+  it('ignores stale past-date Checked In and In Examination appointments', () => {
+    const state = detectPortalAppointmentPathway({
+      today,
+      appointments: [
+        makeApt({
+          id: 'APT-STALE-CHECKIN',
+          status: 'Checked In',
+          appointmentDate: '2026-11-23',
+        }),
+        makeApt({
+          id: 'APT-STALE-EXAM',
+          status: 'In Examination',
+          appointmentDate: '2026-11-24',
+        }),
+      ],
+      vitalSigns: [],
+    });
+
+    expect(state.stage).toBe('no_upcoming');
+    expect(state.activeAppointment).toBeNull();
+  });
+
+  it('treats today In Examination appointment as in_session', () => {
+    const state = detectPortalAppointmentPathway({
+      today,
+      appointments: [
+        makeApt({
+          id: 'APT-TODAY-EXAM',
+          status: 'In Examination',
+          appointmentDate: today,
+        }),
+      ],
+      vitalSigns: [],
+    });
+
+    expect(state.stage).toBe('in_session');
+    expect(state.activeAppointment?.id).toBe('APT-TODAY-EXAM');
+    expect(state.daysUntilAppointment).toBe(0);
+  });
+});
+
+describe('isUpcomingPortalAppointment & partitionPortalAppointments', () => {
+  const today = '2026-12-26';
+
+  it('splits past-date active appointments into pastOrCancelled and sorts correctly', () => {
+    const pastCheckedIn = makeApt({ id: 'P-CHK', status: 'Checked In', appointmentDate: '2026-11-23' });
+    const pastOpen = makeApt({ id: 'P-OPEN', status: 'Open', appointmentDate: '2026-12-01' });
+    const todayScheduled = makeApt({ id: 'U-TODAY', status: 'Scheduled', appointmentDate: '2026-12-26', appointmentTime: '15:00' });
+    const futureExam = makeApt({ id: 'U-EXAM', status: 'In Examination', appointmentDate: '2026-12-26', appointmentTime: '10:00' });
+    const futureScheduled = makeApt({ id: 'U-FUT', status: 'Scheduled', appointmentDate: '2026-12-30' });
+    const cancelledFuture = makeApt({ id: 'P-CAN', status: 'Cancelled', appointmentDate: '2026-12-29' });
+
+    expect(isUpcomingPortalAppointment(pastCheckedIn, today)).toBe(false);
+    expect(isUpcomingPortalAppointment(pastOpen, today)).toBe(false);
+    expect(isUpcomingPortalAppointment(todayScheduled, today)).toBe(true);
+    expect(isUpcomingPortalAppointment(futureExam, today)).toBe(true);
+    expect(isUpcomingPortalAppointment(cancelledFuture, today)).toBe(false);
+
+    const { upcoming, pastOrCancelled } = partitionPortalAppointments(
+      [pastCheckedIn, todayScheduled, futureScheduled, cancelledFuture, pastOpen, futureExam],
+      today
+    );
+
+    expect(upcoming.map((a) => a.id)).toEqual(['U-EXAM', 'U-TODAY', 'U-FUT']);
+    expect(pastOrCancelled.map((a) => a.id)).toEqual(['P-CAN', 'P-OPEN', 'P-CHK']);
   });
 });

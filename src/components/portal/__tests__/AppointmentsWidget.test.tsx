@@ -34,7 +34,7 @@ function buildApt(overrides: Partial<Appointment> = {}): Appointment {
 describe('AppointmentsWidget — Live prop sync & Open status', () => {
   it('renders newly added appointments passed via updated props immediately', () => {
     const firstRender = renderToStaticMarkup(
-      <AppointmentsWidget appointments={[]} encounters={[]} />
+      <AppointmentsWidget appointments={[]} encounters={[]} today="2026-12-26" />
     );
     expect(firstRender).toContain('لا توجد مواعيد قادمة مجدولة حالياً.');
 
@@ -42,6 +42,7 @@ describe('AppointmentsWidget — Live prop sync & Open status', () => {
       <AppointmentsWidget
         appointments={[buildApt({ id: 'APT-NEW-99', serviceName: 'كشف متابعة فوري' })]}
         encounters={[]}
+        today="2026-12-26"
       />
     );
     expect(secondRender).toContain('كشف متابعة فوري');
@@ -56,6 +57,7 @@ describe('AppointmentsWidget — Live prop sync & Open status', () => {
           buildApt({ id: 'APT-OPEN-1', status: 'Open', serviceName: 'جلسة تقييم أولية' }),
         ]}
         encounters={[]}
+        today="2026-12-26"
       />
     );
 
@@ -64,11 +66,45 @@ describe('AppointmentsWidget — Live prop sync & Open status', () => {
     expect(html).not.toContain('المواعيد السابقة والملغاة');
   });
 
+  it('moves past-date active appointments to Past/Cancelled with overdue badges and no assessment CTA', () => {
+    const html = renderToStaticMarkup(
+      <AppointmentsWidget
+        appointments={[
+          buildApt({
+            id: 'APT-PAST-CHK',
+            status: 'Checked In',
+            appointmentDate: '2026-11-23',
+            serviceName: 'كشف حضور قديم',
+            assessmentUrl: 'https://forms.nutri-shift.com/t/old-link',
+          }),
+          buildApt({
+            id: 'APT-PAST-SCH',
+            status: 'Scheduled',
+            appointmentDate: '2026-11-23',
+            serviceName: 'كشف انتظار قديم',
+            assessmentUrl: 'https://forms.nutri-shift.com/t/old-link-2',
+          }),
+        ]}
+        encounters={[]}
+        today="2026-12-26"
+      />
+    );
+
+    expect(html).toContain('لا توجد مواعيد قادمة مجدولة حالياً.');
+    expect(html).toContain('المواعيد السابقة والملغاة');
+    expect(html).toContain('تم تسجيل الحضور (منتهي)');
+    expect(html).toContain('في الانتظار (منتهي)');
+    expect(html).toContain('إعادة جدولة الآن');
+    expect(html).not.toContain('old-link');
+    expect(html).not.toContain('إلغاء الموعد');
+  });
+
   it('supports English locale rendering with LTR layout and localized controls', () => {
     const html = renderToStaticMarkup(
       <AppointmentsWidget
         appointments={[buildApt({ serviceName: 'Initial Nutrition Consultation' })]}
         encounters={[]}
+        today="2026-12-26"
         locale="en"
         onBookNew={vi.fn()}
       />

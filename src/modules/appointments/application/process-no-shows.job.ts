@@ -1,12 +1,15 @@
 import { z } from 'zod';
 import { erpnext } from '@/lib/erpnext/client';
-import { revalidateTag } from 'next/cache';
 import { getClinicToday } from '@/lib/timezone';
 import { canMarkNoShow, NO_SHOW_ELIGIBLE_STATUSES } from '../domain/appointment.types';
 import { APPOINTMENTS_CONFIG } from '@/config/appointments';
+import { ASSESSMENT_CONFIG } from '@/config/assessments';
 import { logAudit } from '@/lib/audit/logger';
 import { getNotificationQueue, getAppointmentQueue } from '@/lib/queue/client';
 import { getRequiredDefaultTenantId } from '@/config/communications';
+
+const MS_PER_DAY = 86_400_000;
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const CandidateAppointmentSchema = z.object({
   name: z.string(),
@@ -23,6 +26,47 @@ const UpdateStatusResponseSchema = z.object({
   status: z.string(),
 });
 
+const PatientEmailSchema = z.object({
+  email: z.string().optional().nullable(),
+});
+
+function diffCalendarDays(fromIso: string, toIso: string): number | null {
+  const fromClean = fromIso.trim().slice(0, 10);
+  const toClean = toIso.trim().slice(0, 10);
+  if (!ISO_DATE_RE.test(fromClean) || !ISO_DATE_RE.test(toClean)) return null;
+  const fromMs = Date.parse(`${fromClean}T00:00:00Z`);
+  const toMs = Date.parse(`${toClean}T00:00:00Z`);
+  if (Number.isNaN(fromMs) || Number.isNaN(toMs)) return null;
+  return Math.round((toMs - fromMs) / MS_PER_DAY);
+}
+
+async function resolvePatientRealEmail(
+  patientId: string,
+  cache: Map<string, string | null>
+): Promise<string | null> {
+  if (cache.has(patientId)) {
+    return cache.get(patientId) ?? null;
+  }
+
+  try {
+    const doc = await erpnext.get(
+      `/api/resource/Patient/${encodeURIComponent(patientId)}?fields=["email"]`,
+      PatientEmailSchema,
+      { revalidate: 0 }
+    );
+    const rawEmail = (doc.email || '').trim().toLowerCase();
+    const isReal =
+      rawEmail.length > 0 && !rawEmail.endsWith(ASSESSMENT_CONFIG.syntheticEmailDomain);
+    const resolved = isReal ? rawEmail : null;
+    cache.set(patientId, resolved);
+    return resolved;
+  } catch (err) {
+    console.warn(`[No-Show Job] Could not resolve email for patient ${patientId}:`, err);
+    cache.set(patientId, null);
+    return null;
+  }
+}
+
 export interface ProcessNoShowsResult {
   targetDate: string;
   processedCount: number;
@@ -30,20 +74,25 @@ export interface ProcessNoShowsResult {
 }
 
 /**
- * End-of-Day No-Show Job:
- * Transitions unattended appointments (Scheduled or Checked In) for the day to 'No-Show'.
- * Records audit logs and notifies patients with an invitation to reschedule.
+ * End-of-Day / Overdue No-Show Sweep:
+ * - When `targetDate` is explicitly provided, transitions unattended appointments for that exact date.
+ * - When omitted (scheduled cron), sweeps all overdue appointments dated strictly before clinic today.
+ * Safe to invoke from standalone BullMQ workers (does not call Next.js `revalidateTag`).
  */
 export async function processEndOfDayNoShows(
   targetDate?: string,
   actor = 'system-cron',
   tenantId?: string
 ): Promise<ProcessNoShowsResult> {
-  const date = targetDate || getClinicToday();
+  const today = getClinicToday();
+  const dateFilter = targetDate
+    ? ['appointment_date', '=', targetDate]
+    : ['appointment_date', '<', today];
+  const reportTargetDate = targetDate ?? `before:${today}`;
 
-  // 1. Fetch unattended appointments for the date
+  // 1. Fetch unattended appointments matching target date or overdue backlog
   const filters = JSON.stringify([
-    ['appointment_date', '=', date],
+    dateFilter,
     ['status', 'in', [...NO_SHOW_ELIGIBLE_STATUSES]],
   ]);
 
@@ -51,6 +100,7 @@ export async function processEndOfDayNoShows(
     `/api/resource/Patient Appointment` +
       `?filters=${encodeURIComponent(filters)}` +
       `&fields=["name","patient","patient_name","practitioner","appointment_date","appointment_time","status"]` +
+      `&order_by=appointment_date asc` +
       `&limit_page_length=${APPOINTMENTS_CONFIG.pagination.defaultBatchPageSize}`,
     z.array(CandidateAppointmentSchema),
     { revalidate: 0 }
@@ -58,7 +108,9 @@ export async function processEndOfDayNoShows(
 
   const eligible = (candidates || []).filter((c) => canMarkNoShow(c.status));
   const processedIds: string[] = [];
-  const affectedPractitioners = new Set<string>();
+  const affectedQueues = new Map<string, { practitionerId: string; date: string }>();
+  const patientEmailCache = new Map<string, string | null>();
+  const maxEmailAgeDays = APPOINTMENTS_CONFIG.jobs.noShowNotificationMaxAgeDays;
 
   // 2. Batch update to 'No-Show'
   for (const appt of eligible) {
@@ -74,7 +126,11 @@ export async function processEndOfDayNoShows(
 
       processedIds.push(appt.name);
       if (appt.practitioner) {
-        affectedPractitioners.add(appt.practitioner);
+        const key = `${appt.practitioner}::${appt.appointment_date}`;
+        affectedQueues.set(key, {
+          practitionerId: appt.practitioner,
+          date: appt.appointment_date,
+        });
       }
 
       // Audit log
@@ -92,34 +148,47 @@ export async function processEndOfDayNoShows(
         },
       });
 
-      // Enqueue gentle follow-up notification to patient
-      try {
-        const notifQueue = getNotificationQueue();
-        await notifQueue.add('appointment_no_show', {
-          tenantId: tenantId?.trim() || getRequiredDefaultTenantId(),
-          channel: 'email',
-          to: appt.patient,
-          type: 'appointment_reminder',
-          templateData: {
-            patientName: appt.patient_name || 'عزيزي العميل',
-            serviceName: 'تذكير بالموعد الفائت',
-            date: appt.appointment_date,
-            startTime: appt.appointment_time.slice(0, 5),
-            bookingSequenceNumber: '—',
-            price: '—',
-            assessmentUrl: '',
-          },
-        });
-      } catch (notifErr) {
-        console.warn(`[No-Show Job] Notification notice for ${appt.name}:`, notifErr);
+      // Notify only recent missed visits (avoid spamming historical backlog) using real emails
+      const ageDays = diffCalendarDays(appt.appointment_date, today);
+      const isWithinNotificationWindow =
+        Boolean(targetDate) || (ageDays !== null && ageDays >= 0 && ageDays <= maxEmailAgeDays);
+
+      if (isWithinNotificationWindow) {
+        const recipientEmail = await resolvePatientRealEmail(appt.patient, patientEmailCache);
+        if (recipientEmail) {
+          try {
+            const notifQueue = getNotificationQueue();
+            await notifQueue.add('appointment_no_show', {
+              tenantId: tenantId?.trim() || getRequiredDefaultTenantId(),
+              channel: 'email',
+              to: recipientEmail,
+              type: 'appointment_reminder',
+              templateData: {
+                patientName: appt.patient_name || APPOINTMENTS_CONFIG.fallbacks.patientSalutationAr,
+                serviceName: 'تذكير بالموعد الفائت',
+                date: appt.appointment_date,
+                startTime: appt.appointment_time.slice(0, 5),
+                bookingSequenceNumber: '—',
+                price: '—',
+                assessmentUrl: '',
+              },
+            });
+          } catch (notifErr) {
+            console.warn(`[No-Show Job] Notification notice for ${appt.name}:`, notifErr);
+          }
+        } else {
+          console.info(
+            `[No-Show Job] Skipping email notification for ${appt.name} (no real email for ${appt.patient})`
+          );
+        }
       }
     } catch (err) {
       console.error(`[No-Show Job] Error marking ${appt.name} as No-Show:`, err);
     }
   }
 
-  // 3. Recalculate queue for all affected practitioners on that date
-  for (const practitionerId of affectedPractitioners) {
+  // 3. Recalculate queue for every affected (practitionerId, appointmentDate) pair
+  for (const { practitionerId, date } of affectedQueues.values()) {
     try {
       const apptQueue = getAppointmentQueue();
       await apptQueue.add(
@@ -128,19 +197,19 @@ export async function processEndOfDayNoShows(
         { jobId: `rq-${practitionerId}-${date}`, removeOnComplete: true }
       );
     } catch (qErr) {
-      console.warn(`[No-Show Job] Queue recalculation notice for ${practitionerId}:`, qErr);
+      console.warn(
+        `[No-Show Job] Queue recalculation notice for ${practitionerId} on ${date}:`,
+        qErr
+      );
     }
   }
 
-  // 4. Invalidate doctype cache
-  if (processedIds.length > 0) {
-    revalidateTag('doctype-appointment', { expire: 0 });
-  }
-
-  console.log(`[No-Show Job] Successfully processed ${processedIds.length} no-shows for ${date}`);
+  console.log(
+    `[No-Show Job] Successfully processed ${processedIds.length} no-shows (${reportTargetDate})`
+  );
 
   return {
-    targetDate: date,
+    targetDate: reportTargetDate,
     processedCount: processedIds.length,
     appointmentIds: processedIds,
   };

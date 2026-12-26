@@ -39,6 +39,7 @@ export const RESCHEDULABLE_STATUSES: readonly AppointmentStatus[] = [
 
 /** Statuses eligible to be flagged as No-Show at end of day */
 export const NO_SHOW_ELIGIBLE_STATUSES: readonly AppointmentStatus[] = [
+  'Open',
   'Scheduled',
   'Checked In',
 ] as const;

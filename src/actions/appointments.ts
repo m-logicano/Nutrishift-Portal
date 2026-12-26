@@ -1,7 +1,9 @@
 'use server';
 
+import { revalidateTag } from 'next/cache';
 import { requireAuth } from '@/lib/auth/guards';
 import { isStaffRoleId } from '@/config/permissions';
+import { APPOINTMENTS_CONFIG, type BookingChannel, type BookingMode } from '@/config/appointments';
 import { getAvailableSlots } from '@/modules/appointments/application/get-available-slots.action';
 import { acquireSlotHold, releaseSlotHold } from '@/modules/appointments/infrastructure/queue.cache';
 import { bookAppointment } from '@/modules/appointments/application/book-appointment.action';
@@ -14,7 +16,6 @@ import { BookingInputSchema, type Slot, type Appointment } from '@/modules/appoi
 import type { WorkingWindow } from '@/modules/appointments/infrastructure/schedule.repo';
 import { getCatalogItems } from '@/modules/catalog/service';
 import type { CatalogItem } from '@/modules/catalog/types';
-import type { BookingChannel, BookingMode } from '@/config/appointments';
 
 export async function getAvailableSlotsAction(
   practitionerId: string,
@@ -335,6 +336,9 @@ export async function triggerEndOfDayNoShowsAction(
     }
 
     const result = await processEndOfDayNoShows(targetDate, session.email);
+    if (result.processedCount > 0) {
+      revalidateTag(APPOINTMENTS_CONFIG.cache.tag, { expire: 0 });
+    }
     return {
       success: true,
       targetDate: result.targetDate,

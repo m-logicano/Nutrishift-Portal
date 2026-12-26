@@ -120,6 +120,18 @@ export const APPOINTMENTS_CONFIG = {
     /** Dedicated full (regular) appointment booking route */
     adminNewBooking: '/admin/appointments/new',
   },
+
+  /**
+   * BullMQ background job identifiers and scheduling thresholds
+   */
+  jobs: {
+    noShowSchedulerId: 'daily-end-of-day-no-shows',
+    noShowJobName: 'process-end-of-day-no-shows',
+    /** Runs daily shortly after clinic midnight to sweep appointments dated before today */
+    noShowCronPattern: process.env.APPOINTMENT_NO_SHOW_CRON || '5 0 * * *',
+    /** Maximum age (calendar days) for sending patient no-show reminder emails during backlog sweep */
+    noShowNotificationMaxAgeDays: 1,
+  },
 } as const;
 
 export type AppointmentsConfig = typeof APPOINTMENTS_CONFIG;

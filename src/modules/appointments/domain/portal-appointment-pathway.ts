@@ -55,10 +55,63 @@ function diffCalendarDays(fromIso: string, toIso: string): number | null {
   return Math.round((toMs - fromMs) / MS_PER_DAY);
 }
 
-function isActiveStatus(status: Appointment['status']): boolean {
+/**
+ * Returns true when an appointment status represents an active/open visit in the portal.
+ */
+export function isActiveAppointmentStatus(status: Appointment['status']): boolean {
   return (PORTAL_PATHWAY_CONFIG.ACTIVE_APPOINTMENT_STATUSES as readonly string[]).includes(
     status
   );
+}
+
+/**
+ * Returns true when the appointment's calendar date (YYYY-MM-DD) is today or in the future
+ * relative to `today` (defaults to the clinic timezone date).
+ */
+export function isAppointmentDateTodayOrFuture(
+  appointmentDate: string | undefined | null,
+  today: string = getClinicToday()
+): boolean {
+  const isoDate = extractIsoDate(appointmentDate);
+  return isoDate !== null && isoDate >= today;
+}
+
+/**
+ * Returns true when an appointment is both active-status and scheduled for today or a future date.
+ */
+export function isUpcomingPortalAppointment(
+  appointment: Pick<Appointment, 'status' | 'appointmentDate'>,
+  today: string = getClinicToday()
+): boolean {
+  return (
+    isActiveAppointmentStatus(appointment.status) &&
+    isAppointmentDateTodayOrFuture(appointment.appointmentDate, today)
+  );
+}
+
+/**
+ * Partitions portal appointments into upcoming (active & today-or-future, sorted soonest first)
+ * and pastOrCancelled (terminal/cancelled/no-show or dated before today, sorted newest first).
+ */
+export function partitionPortalAppointments(
+  appointments: readonly Appointment[],
+  today: string = getClinicToday()
+): { upcoming: Appointment[]; pastOrCancelled: Appointment[] } {
+  const upcoming: Appointment[] = [];
+  const pastOrCancelled: Appointment[] = [];
+
+  for (const apt of appointments) {
+    if (isUpcomingPortalAppointment(apt, today)) {
+      upcoming.push(apt);
+    } else {
+      pastOrCancelled.push(apt);
+    }
+  }
+
+  upcoming.sort(compareAppointmentsChronologically);
+  pastOrCancelled.sort((a, b) => compareAppointmentsChronologically(b, a));
+
+  return { upcoming, pastOrCancelled };
 }
 
 function resolveVitalsReadiness(
@@ -120,20 +173,26 @@ export function detectPortalAppointmentPathway(params: {
   const today = params.today ?? getClinicToday();
   const vitals = resolveVitalsReadiness(params.vitalSigns, today);
 
-  const checkedIn = params.appointments
-    .filter((a) => a.status === 'Checked In')
+  const activeInClinicTodayOrFuture = params.appointments
+    .filter(
+      (a) =>
+        (a.status === 'In Examination' || a.status === 'Checked In') &&
+        isAppointmentDateTodayOrFuture(a.appointmentDate, today)
+    )
     .sort(compareAppointmentsChronologically);
 
   const scheduledTodayOrFuture = params.appointments
-    .filter((a) => {
-      if (!isActiveStatus(a.status) || a.status === 'Checked In') return false;
-      const aptDate = extractIsoDate(a.appointmentDate);
-      return aptDate !== null && aptDate >= today;
-    })
+    .filter(
+      (a) =>
+        isActiveAppointmentStatus(a.status) &&
+        a.status !== 'In Examination' &&
+        a.status !== 'Checked In' &&
+        isAppointmentDateTodayOrFuture(a.appointmentDate, today)
+    )
     .sort(compareAppointmentsChronologically);
 
   const activeAppointment =
-    checkedIn[0] ??
+    activeInClinicTodayOrFuture[0] ??
     scheduledTodayOrFuture.find((a) => extractIsoDate(a.appointmentDate) === today) ??
     scheduledTodayOrFuture[0] ??
     null;
@@ -142,6 +201,7 @@ export function detectPortalAppointmentPathway(params: {
     const aptDate = extractIsoDate(activeAppointment.appointmentDate);
     const daysUntil = aptDate ? diffCalendarDays(today, aptDate) : null;
     const isInSession =
+      activeAppointment.status === 'In Examination' ||
       activeAppointment.status === 'Checked In' ||
       (daysUntil !== null && daysUntil <= 0);
 

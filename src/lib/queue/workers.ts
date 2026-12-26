@@ -5,8 +5,10 @@
  */
 import { Worker, Queue, DelayedError, UnrecoverableError, type Job } from 'bullmq';
 import Redis from 'ioredis';
-import { queueConnection } from './client';
+import { queueConnection, getAppointmentQueue } from './client';
+import { APPOINTMENTS_CONFIG } from '@/config/appointments';
 import { COMMUNICATION_QUEUES, DEFAULT_NOTIFICATION_SUBJECT } from '@/config/communications';
+import { CLINIC_TIMEZONE } from '@/lib/timezone';
 import { EXTERNAL_SYNC_CONFIG } from '@/config/integrations';
 import {
   PermanentSyncError,
@@ -90,10 +92,27 @@ export function startWorkers() {
     console.error(`✗ [Worker] Job ${job?.id} (${job?.name}) failed after ${job?.attemptsMade} attempts:`, err);
   });
 
+  // Daily Overdue No-Show Sweep (00:05 Africa/Cairo by default)
+  getAppointmentQueue()
+    .upsertJobScheduler(
+      APPOINTMENTS_CONFIG.jobs.noShowSchedulerId,
+      { pattern: APPOINTMENTS_CONFIG.jobs.noShowCronPattern, tz: CLINIC_TIMEZONE },
+      {
+        name: APPOINTMENTS_CONFIG.jobs.noShowJobName,
+        data: {},
+      }
+    )
+    .catch((err) => {
+      console.warn(
+        '[Nutrishift Worker] Could not schedule repeatable no-show sweep:',
+        err.message
+      );
+    });
+
   const appointmentQueueWorker = new Worker(
     'appointment-queue',
     async (job: Job) => {
-      if (job.name === 'process-end-of-day-no-shows') {
+      if (job.name === APPOINTMENTS_CONFIG.jobs.noShowJobName) {
         const { date, tenantId } = (job.data as { date?: string; tenantId?: string }) || {};
         const { processEndOfDayNoShows } = await import(
           '@/modules/appointments/application/process-no-shows.job'

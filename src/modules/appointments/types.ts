@@ -2,17 +2,12 @@ import { z } from 'zod';
 import { PatientPrimaryGoalSchema } from '@/config/clinical-profile';
 import { BOOKING_MODES } from '@/config/appointments';
 import { DispatchStatusSchema } from '@/modules/assessments/domain/assessment.types';
+import {
+  AppointmentStatusSchema,
+  type AppointmentStatus,
+} from './domain/appointment.types';
 
-export const AppointmentStatusSchema = z.enum([
-  'Open',
-  'Scheduled',
-  'Checked In',
-  'Closed',
-  'Cancelled',
-  'No-Show',
-  'Rescheduled',
-]);
-export type AppointmentStatus = z.infer<typeof AppointmentStatusSchema>;
+export { AppointmentStatusSchema, type AppointmentStatus };
 
 export const EncounterStatusSchema = z.enum(['Open', 'Closed']);
 export type EncounterStatus = z.infer<typeof EncounterStatusSchema>;

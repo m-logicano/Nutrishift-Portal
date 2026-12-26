@@ -25,12 +25,15 @@ import {
 } from 'lucide-react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { formatTime12h } from '@/lib/formatters/time';
+import { getClinicToday } from '@/lib/timezone';
 import { DateInput } from '@/components/ui/date-input';
 import { SequentialTurnCard } from '@/components/appointments/SequentialTurnCard';
 import { APPOINTMENTS_COPY } from '@/copy/appointments';
 import { PortalPathwayCard } from '@/components/portal/PortalPathwayCard';
+import { canRescheduleAppointment } from '@/modules/appointments/domain/appointment.types';
 import {
   detectPortalAppointmentPathway,
+  partitionPortalAppointments,
   type PathwayPendingAssessmentInput,
   type PathwayVitalInput,
 } from '@/modules/appointments/domain/portal-appointment-pathway';
@@ -41,6 +44,7 @@ interface AppointmentsWidgetProps {
   vitalSigns?: PathwayVitalInput[];
   pendingAssessment?: PathwayPendingAssessmentInput | null;
   showPathway?: boolean;
+  today?: string;
   locale?: 'ar' | 'en';
   onOpenMeasurementModal?: () => void;
   onBookNew?: () => void;
@@ -49,7 +53,7 @@ interface AppointmentsWidgetProps {
 }
 
 function getTomorrowIsoDate(): string {
-  return new Date(Date.now() + 86400000).toISOString().split('T')[0];
+  return getClinicToday(Date.now() + 86_400_000);
 }
 
 export function AppointmentsWidget({
@@ -58,12 +62,14 @@ export function AppointmentsWidget({
   vitalSigns = [],
   pendingAssessment = null,
   showPathway = false,
+  today,
   locale = 'ar',
   onOpenMeasurementModal,
   onBookNew,
   onAppointmentCancelled,
   onAppointmentRescheduled,
 }: AppointmentsWidgetProps) {
+  const clinicToday = today ?? getClinicToday();
   const isAr = locale !== 'en';
   const copy = APPOINTMENTS_COPY[isAr ? 'ar' : 'en'].portalWidget;
 
@@ -94,9 +100,10 @@ export function AppointmentsWidget({
             appointments,
             vitalSigns,
             pendingAssessment,
+            today: clinicToday,
           })
         : null,
-    [showPathway, appointments, vitalSigns, pendingAssessment]
+    [showPathway, appointments, vitalSigns, pendingAssessment, clinicToday]
   );
 
   // Reschedule Dialog State
@@ -110,14 +117,10 @@ export function AppointmentsWidget({
   const [submittingReschedule, setSubmittingReschedule] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
 
-  // Active / Upcoming appointments
-  const upcoming = appointments.filter(
-    (a) => a.status === 'Scheduled' || a.status === 'Checked In' || a.status === 'Open'
-  );
-
-  // Past, Cancelled, No-Show, or Rescheduled appointments
-  const pastOrCancelled = appointments.filter(
-    (a) => a.status !== 'Scheduled' && a.status !== 'Checked In' && a.status !== 'Open'
+  // Partition by BOTH active status AND clinic calendar date (>= clinicToday)
+  const { upcoming, pastOrCancelled } = useMemo(
+    () => partitionPortalAppointments(appointments, clinicToday),
+    [appointments, clinicToday]
   );
 
   const handleConfirmCancel = async () => {
@@ -354,8 +357,18 @@ export function AppointmentsWidget({
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-3">
-                    <span className={`px-2.5 py-1 text-[11px] font-bold rounded-full border ${apt.status === 'Checked In' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>
-                      {apt.status === 'Checked In' ? copy.statusCheckedIn : copy.statusWaiting}
+                    <span className={`px-2.5 py-1 text-[11px] font-bold rounded-full border ${
+                      apt.status === 'In Examination'
+                        ? 'bg-sky-50 text-sky-800 border-sky-200'
+                        : apt.status === 'Checked In'
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                          : 'bg-amber-50 text-amber-800 border-amber-200'
+                    }`}>
+                      {apt.status === 'In Examination'
+                        ? copy.statusInExamination
+                        : apt.status === 'Checked In'
+                          ? copy.statusCheckedIn
+                          : copy.statusWaiting}
                     </span>
                     {apt.queueToken && (
                       <span className="px-2 py-0.5 text-[11px] font-mono font-bold rounded-md bg-[#C59B48]/10 text-[#9A7B38] border border-[#C59B48]/30">
@@ -429,14 +442,16 @@ export function AppointmentsWidget({
                         {copy.rescheduleBtn}
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => setConfirmCancelApt(apt)}
-                      disabled={cancellingId === apt.id}
-                      className="text-xs text-rose-600 hover:text-rose-700 font-semibold transition-colors disabled:opacity-50 cursor-pointer"
-                    >
-                      {cancellingId === apt.id ? copy.cancellingBtn : copy.cancelBtn}
-                    </button>
+                    {apt.status !== 'In Examination' && (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmCancelApt(apt)}
+                        disabled={cancellingId === apt.id}
+                        className="text-xs text-rose-600 hover:text-rose-700 font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+                      >
+                        {cancellingId === apt.id ? copy.cancellingBtn : copy.cancelBtn}
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -477,21 +492,36 @@ export function AppointmentsWidget({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 flex-wrap">
+                  {(apt.status === 'Scheduled' || apt.status === 'Open') && (
+                    <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                      {copy.statusOverdueWaiting}
+                    </span>
+                  )}
+                  {apt.status === 'Checked In' && (
+                    <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                      {copy.statusOverdueCheckedIn}
+                    </span>
+                  )}
+                  {apt.status === 'In Examination' && (
+                    <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-sky-50 text-sky-800 border border-sky-200">
+                      {copy.statusOverdueInExamination}
+                    </span>
+                  )}
                   {apt.status === 'No-Show' && (
-                    <>
-                      <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-rose-50 text-rose-700 border border-rose-200">
-                        {copy.statusNoShow}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleOpenReschedule(apt)}
-                        className="px-3 py-1 bg-[#C59B48]/15 hover:bg-[#C59B48]/25 text-[#8A6D2F] border border-[#C59B48]/40 rounded-lg text-xs font-bold transition-colors flex items-center gap-1 cursor-pointer"
-                      >
-                        <RotateCcw className="w-3 h-3" />
-                        {copy.rescheduleNowBtn}
-                      </button>
-                    </>
+                    <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                      {copy.statusNoShow}
+                    </span>
+                  )}
+                  {canRescheduleAppointment(apt.status) && (
+                    <button
+                      type="button"
+                      onClick={() => handleOpenReschedule(apt)}
+                      className="px-3 py-1 bg-[#C59B48]/15 hover:bg-[#C59B48]/25 text-[#8A6D2F] border border-[#C59B48]/40 rounded-lg text-xs font-bold transition-colors flex items-center gap-1 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      {copy.rescheduleNowBtn}
+                    </button>
                   )}
                   {apt.status === 'Cancelled' && (
                     <span className="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-red-50 text-red-700 border border-red-200">
