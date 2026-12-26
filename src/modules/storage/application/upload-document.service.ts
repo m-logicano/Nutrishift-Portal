@@ -2,12 +2,14 @@ import 'server-only';
 import { z } from 'zod';
 import type { AdminUiLocale } from '@/config/locale';
 import {
+  deriveDocumentSourceFromActorRole,
   ensureFileNameExtensionFromMime,
   isExtensionMatchingMime,
   isImageOnlyDocumentCategory,
   STORAGE_CONFIG,
   type AllowedMimeType,
   type AttachedDocType,
+  type DocumentSource,
 } from '@/config/storage';
 import { getStorageCopy } from '@/copy/storage';
 import { logAudit } from '@/lib/audit/logger';
@@ -86,7 +88,10 @@ async function persistFileMetadataWithRollback(
   fileId: string,
   displayFileName: string,
   category: DocumentCategory,
-  status: DocumentLifecycleStatus
+  status: DocumentLifecycleStatus,
+  documentSource: DocumentSource,
+  uploadedBy: string,
+  notes?: string
 ): Promise<void> {
   try {
     await erpnext.put(
@@ -96,6 +101,9 @@ async function persistFileMetadataWithRollback(
         file_name: displayFileName,
         file_category: category,
         custom_document_status: status,
+        custom_document_source: documentSource,
+        custom_uploaded_by: uploadedBy,
+        ...(notes ? { custom_upload_notes: notes } : {}),
       },
       { signal: AbortSignal.timeout(STORAGE_CONFIG.ERPNEXT.REQUEST_TIMEOUT_MS) }
     );
@@ -122,11 +130,22 @@ async function recordDocumentUploadAudit(params: {
   patientId: string;
   displayFileName: string;
   category: DocumentCategory;
+  documentSource: DocumentSource;
   status: DocumentLifecycleStatus;
   mimeType: AllowedMimeType;
   notes?: string;
 }): Promise<void> {
-  const { actor, stored, patientId, displayFileName, category, status, mimeType, notes } = params;
+  const {
+    actor,
+    stored,
+    patientId,
+    displayFileName,
+    category,
+    documentSource,
+    status,
+    mimeType,
+    notes,
+  } = params;
   await logAudit({
     actor: actor.email,
     actorRole: actor.role,
@@ -137,6 +156,7 @@ async function recordDocumentUploadAudit(params: {
       patientId,
       fileName: displayFileName,
       category,
+      documentSource,
       status,
       fileSize: stored.fileSize,
       mimeType,
@@ -151,14 +171,25 @@ function buildClinicalDocument(params: {
   displayFileName: string;
   mimeType: AllowedMimeType;
   category: DocumentCategory;
+  documentSource: DocumentSource;
   status: DocumentLifecycleStatus;
   attachedToDocType: AttachedDocType;
   patientId: string;
   actor: UploadDocumentServiceInput['actor'];
   notes?: string;
 }): ClinicalDocument {
-  const { stored, displayFileName, mimeType, category, status, attachedToDocType, patientId, actor, notes } =
-    params;
+  const {
+    stored,
+    displayFileName,
+    mimeType,
+    category,
+    documentSource,
+    status,
+    attachedToDocType,
+    patientId,
+    actor,
+    notes,
+  } = params;
   const encodedId = encodeURIComponent(stored.fileId);
   return {
     id: stored.fileId,
@@ -167,6 +198,7 @@ function buildClinicalDocument(params: {
     downloadProxyUrl: `/api/storage/files/${encodedId}?action=download`,
     viewProxyUrl: `/api/storage/files/${encodedId}?action=view`,
     fileCategory: category,
+    documentSource,
     fileSize: stored.fileSize,
     mimeType,
     isPrivate: true,
@@ -190,6 +222,8 @@ export async function uploadDocumentService(
   const category = input.category ?? STORAGE_CONFIG.DEFAULTS.CATEGORY;
   const status = input.status ?? STORAGE_CONFIG.DEFAULTS.STATUS;
   const attachedToDocType = input.attachedToDocType ?? STORAGE_CONFIG.DEFAULTS.ATTACHED_TO_DOCTYPE;
+  const documentSource = deriveDocumentSourceFromActorRole(input.actor.role);
+  const uploadedBy = input.actor.email || input.actor.userId || '';
   const locale = input.locale ?? 'ar';
 
   const mimeType = validateUploadBuffer(input.fileBuffer, input.fileName, category, locale);
@@ -208,7 +242,16 @@ export async function uploadDocumentService(
   });
 
   if (stored.provider === 'erpnext') {
-    await persistFileMetadataWithRollback(provider, stored.fileId, displayFileName, category, status);
+    await persistFileMetadataWithRollback(
+      provider,
+      stored.fileId,
+      displayFileName,
+      category,
+      status,
+      documentSource,
+      uploadedBy,
+      input.notes
+    );
   }
 
   invalidatePatientFileCache(input.patientId);
@@ -218,6 +261,7 @@ export async function uploadDocumentService(
     patientId: input.patientId,
     displayFileName,
     category,
+    documentSource,
     status,
     mimeType,
     notes: input.notes,
@@ -232,6 +276,7 @@ export async function uploadDocumentService(
     displayFileName,
     mimeType,
     category,
+    documentSource,
     status,
     attachedToDocType,
     patientId: input.patientId,

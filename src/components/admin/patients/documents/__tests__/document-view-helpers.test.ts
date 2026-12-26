@@ -17,6 +17,8 @@ const SAMPLE_FILES: ClinicalFile[] = [
     file_url: '/private/files/keto.pdf',
     file_category: 'Diet Plan',
     custom_document_status: 'approved',
+    custom_document_source: 'clinic',
+    custom_uploaded_by: 'dietitian@nutrishift.com',
     file_size: 2_097_152,
     owner: 'dietitian@nutrishift.com',
     creation: '2026-11-20 10:00:00',
@@ -27,6 +29,9 @@ const SAMPLE_FILES: ClinicalFile[] = [
     file_url: '/private/files/cbc.jpg',
     file_category: 'Lab Test / InBody',
     custom_document_status: 'pending_review',
+    custom_document_source: 'patient',
+    custom_uploaded_by: 'patient@example.com',
+    custom_upload_notes: 'Fasting 12 hours',
     file_size: 512_000,
     owner: 'patient@example.com',
     creation: '2026-12-01 14:30:00',
@@ -121,6 +126,22 @@ describe('document-view-helpers', () => {
         sortOrder: 'oldest',
       }).map((f) => f.name)
     ).toEqual(['FILE-3', 'FILE-1']);
+  });
+
+  it('filters by source (clinic vs patient) and searches by notes', () => {
+    expect(
+      filterAndSortPatientDocuments(SAMPLE_FILES, {
+        ...INITIAL_DOCUMENTS_FILTERS,
+        source: 'clinic',
+      }).map((f) => f.name)
+    ).toEqual(['FILE-1']);
+
+    expect(
+      filterAndSortPatientDocuments(SAMPLE_FILES, {
+        ...INITIAL_DOCUMENTS_FILTERS,
+        searchQuery: 'fasting 12 hours',
+      }).map((f) => f.name)
+    ).toEqual(['FILE-2']);
   });
 
   it('formats byte sizes cleanly and returns null for missing sizes', () => {

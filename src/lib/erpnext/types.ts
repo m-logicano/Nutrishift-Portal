@@ -200,6 +200,9 @@ export const ClinicalFileSchema = z.object({
   file_url: z.string(),
   file_category: z.string().optional().nullable(),
   custom_document_status: z.string().optional().nullable(),
+  custom_document_source: z.string().optional().nullable(),
+  custom_uploaded_by: z.string().optional().nullable(),
+  custom_upload_notes: z.string().optional().nullable(),
   file_size: z.number().optional().nullable(),
   owner: z.string().optional().nullable(),
   attached_to_doctype: z.string().optional().nullable(),
@@ -321,6 +324,7 @@ export const PurchasedDigitalProductSchema = z.object({
   coverImageUrl: z.string().optional().nullable(),
   purchaseDate: z.string().optional().nullable(),
   accessType: z.enum(['purchased', 'subscription_included', 'admin_grant']).default('purchased'),
+  allowDownload: z.boolean().default(true),
   format: z.string().default('html_interactive'),
 });
 

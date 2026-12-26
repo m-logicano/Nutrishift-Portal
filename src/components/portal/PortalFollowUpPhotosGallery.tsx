@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import { Camera, Eye, ImageOff } from 'lucide-react';
 import type { PreviewableDocument } from '@/components/admin/DocumentPreviewDialog';
+import { getStorageCopy } from '@/copy/storage';
+import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import type { PortalTranslations } from '@/lib/i18n/dictionaries';
 import type { PatientFileData } from '@/modules/storage/domain/portal-file.mapper';
 
@@ -22,6 +24,8 @@ function PortalPhotoCard({
   readonly t: PortalTranslations;
   readonly onPreview: (doc: PreviewableDocument) => void;
 }): React.ReactElement {
+  const { locale } = useSafeLocale();
+  const storageCopy = getStorageCopy(locale === 'en' ? 'en' : 'ar');
   const [thumbFailed, setThumbFailed] = useState(false);
   const isPending = file.status === 'pending_review';
   const statusLabel = isPending
@@ -119,6 +123,24 @@ function PortalPhotoCard({
         >
           {statusLabel}
         </span>
+
+        {file.source === 'clinic' && (
+          <span
+            style={{
+              position: 'absolute',
+              top: '8px',
+              insetInlineEnd: '8px',
+              fontSize: '10.5px',
+              fontWeight: 700,
+              padding: '3px 8px',
+              borderRadius: '999px',
+              background: 'rgba(28,59,43,0.9)',
+              color: '#E7C67A',
+            }}
+          >
+            {storageCopy.sources.clinic}
+          </span>
+        )}
       </div>
 
       <div

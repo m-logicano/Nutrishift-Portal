@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import { FileImage, FileText, FileUp } from 'lucide-react';
+import { FileImage, FileText, FileUp, ShieldCheck, UploadCloud } from 'lucide-react';
 import type { AdminUiLocale } from '@/config/locale';
 import {
   isImageFileName,
@@ -9,6 +9,7 @@ import {
   isPatientSelfServiceCategory,
   STORAGE_CONFIG,
   type DocumentCategory,
+  type DocumentSource,
 } from '@/config/storage';
 import { getStorageCopy, type StorageCopyLocale } from '@/copy/storage';
 import type { PortalTranslations } from '@/lib/i18n/dictionaries';
@@ -22,40 +23,47 @@ export type PortalFilesFilterKey =
   | 'all'
   | Exclude<PortalFileCategory, (typeof STORAGE_CONFIG.IMAGE_ONLY_CATEGORIES)[number]>;
 
-const CLINICAL_DOCUMENT_CATEGORIES = STORAGE_CONFIG.CATEGORIES.filter(
+const CLINIC_DOCUMENT_CATEGORIES = STORAGE_CONFIG.CATEGORIES.filter(
+  (cat) => !isImageOnlyDocumentCategory(cat)
+) as readonly Exclude<DocumentCategory, (typeof STORAGE_CONFIG.IMAGE_ONLY_CATEGORIES)[number]>[];
+
+const PATIENT_DOCUMENT_CATEGORIES = STORAGE_CONFIG.PATIENT_SELF_SERVICE_CATEGORIES.filter(
   (cat) => !isImageOnlyDocumentCategory(cat)
 ) as readonly Exclude<DocumentCategory, (typeof STORAGE_CONFIG.IMAGE_ONLY_CATEGORIES)[number]>[];
 
 export interface PortalClinicalFilesCardProps {
+  readonly variant: DocumentSource;
   readonly files: readonly PatientFileData[];
   readonly activeFilter: PortalFilesFilterKey;
   readonly onFilterChange: (next: PortalFilesFilterKey) => void;
   readonly t: PortalTranslations;
   readonly locale: AdminUiLocale;
   readonly onPreview: (doc: PreviewableDocument) => void;
-  readonly onOpenUpload: (initialCategory: DocumentCategory) => void;
+  readonly onOpenUpload?: (initialCategory: DocumentCategory) => void;
 }
 
-const CATEGORY_TAB_TEST_IDS: Readonly<
+const CATEGORY_TAB_SLUGS: Readonly<
   Record<Exclude<DocumentCategory, (typeof STORAGE_CONFIG.IMAGE_ONLY_CATEGORIES)[number]>, string>
 > = {
-  'Diet Plan': 'tab-files-diet-plan',
-  'Lab Test / InBody': 'tab-files-lab-test-inbody',
-  'Radiology & Scans': 'tab-files-radiology-scans',
-  Prescription: 'tab-files-prescription',
-  'General Document': 'tab-files-general-document',
+  'Diet Plan': 'diet-plan',
+  'Lab Test / InBody': 'lab-test-inbody',
+  'Radiology & Scans': 'radiology-scans',
+  Prescription: 'prescription',
+  'General Document': 'general-document',
 };
 
 function computePortalCategoryCounts(
-  files: readonly PatientFileData[]
+  files: readonly PatientFileData[],
+  categories: readonly Exclude<DocumentCategory, (typeof STORAGE_CONFIG.IMAGE_ONLY_CATEGORIES)[number]>[]
 ): Record<PortalFilesFilterKey, number> {
   const counts = { all: files.length, uncategorized: 0 } as Record<PortalFilesFilterKey, number>;
-  for (const cat of CLINICAL_DOCUMENT_CATEGORIES) {
+  for (const cat of categories) {
     counts[cat] = 0;
   }
   for (const file of files) {
     if (isImageOnlyDocumentCategory(file.category)) continue;
-    counts[file.category as PortalFilesFilterKey] += 1;
+    const key = file.category as PortalFilesFilterKey;
+    counts[key] = (counts[key] ?? 0) + 1;
   }
   return counts;
 }
@@ -91,10 +99,8 @@ function PortalFileRow({
   const isImg = isImageFileName(file.file_name);
   const categoryLabel = resolveCategoryBadgeLabel(file, copy);
   const sizeLabel = formatFileSize(file.file_size);
-  const statusLabel =
-    file.status === 'pending_review'
-      ? t.profileTab.fileStatusPending
-      : t.profileTab.fileStatusApproved;
+  const isPending = file.status === 'pending_review';
+  const statusLabel = isPending ? t.profileTab.fileStatusPending : t.profileTab.fileStatusApproved;
 
   return (
     <div
@@ -155,11 +161,29 @@ function PortalFileRow({
             >
               {categoryLabel}
             </span>
+            <span
+              style={{
+                fontSize: '11px',
+                fontWeight: 700,
+                padding: '2px 8px',
+                borderRadius: '999px',
+                background: isPending ? '#FEF3C7' : '#ECFDF5',
+                color: isPending ? '#92400E' : '#065F46',
+                border: isPending ? '1px solid #FDE68A' : '1px solid #A7F3D0',
+              }}
+            >
+              {statusLabel}
+            </span>
             <span style={{ fontSize: '12px', color: '#64748B' }}>
-              {statusLabel} • {file.creation || t.profileTab.recentDateFallback}
+              {file.creation || t.profileTab.recentDateFallback}
               {sizeLabel ? ` • ${sizeLabel}` : ''}
             </span>
           </div>
+          {file.notes && (
+            <p style={{ margin: '2px 0 0 0', fontSize: '12px', color: '#475569' }}>
+              {file.notes}
+            </p>
+          )}
         </div>
       </div>
 
@@ -204,19 +228,26 @@ function PortalFileRow({
 }
 
 function PortalFilesEmptyState({
+  variant,
   activeFilter,
   t,
   copy,
   uploadTargetCategory,
   onOpenUpload,
 }: {
+  readonly variant: DocumentSource;
   readonly activeFilter: PortalFilesFilterKey;
   readonly t: PortalTranslations;
   readonly copy: StorageCopyLocale;
   readonly uploadTargetCategory: DocumentCategory;
-  readonly onOpenUpload: (cat: DocumentCategory) => void;
+  readonly onOpenUpload?: (cat: DocumentCategory) => void;
 }): React.ReactElement {
-  const isDietPlanFilter = activeFilter === 'Diet Plan';
+  const isClinic = variant === 'clinic';
+  const message = isClinic
+    ? activeFilter === 'Diet Plan'
+      ? t.profileTab.filesEmptyNotice
+      : copy.portalClinicCard.emptyGeneral
+    : copy.portalPatientUploadsCard.emptyNotice;
 
   return (
     <div
@@ -235,10 +266,8 @@ function PortalFilesEmptyState({
         gap: '12px',
       }}
     >
-      <p style={{ margin: 0, maxWidth: '460px' }}>
-        {isDietPlanFilter ? t.profileTab.filesEmptyNotice : copy.emptyCategoryNotice}
-      </p>
-      {!isDietPlanFilter && (
+      <p style={{ margin: 0, maxWidth: '460px' }}>{message}</p>
+      {!isClinic && onOpenUpload && (
         <button
           type="button"
           onClick={() => onOpenUpload(uploadTargetCategory)}
@@ -257,7 +286,7 @@ function PortalFilesEmptyState({
           }}
         >
           <FileUp className="w-3.5 h-3.5" />
-          <span>{t.profileTab.btnUploadDocument}</span>
+          <span>{copy.portalPatientUploadsCard.uploadCta}</span>
         </button>
       )}
     </div>
@@ -265,9 +294,10 @@ function PortalFilesEmptyState({
 }
 
 /**
- * Patient portal clinical files card using canonical STORAGE_CONFIG.CATEGORIES filter pills and badges.
+ * Reusable patient portal clinical document card scoped strictly by origin (`clinic` vs `patient`).
  */
 export function PortalClinicalFilesCard({
+  variant,
   files,
   activeFilter,
   onFilterChange,
@@ -277,7 +307,9 @@ export function PortalClinicalFilesCard({
   onOpenUpload,
 }: PortalClinicalFilesCardProps): React.ReactElement {
   const copy = useMemo(() => getStorageCopy(locale), [locale]);
-  const counts = useMemo(() => computePortalCategoryCounts(files), [files]);
+  const isClinic = variant === 'clinic';
+  const categories = isClinic ? CLINIC_DOCUMENT_CATEGORIES : PATIENT_DOCUMENT_CATEGORIES;
+  const counts = useMemo(() => computePortalCategoryCounts(files, categories), [files, categories]);
 
   const filteredFiles = useMemo(() => {
     if (activeFilter === 'all') return files;
@@ -289,18 +321,21 @@ export function PortalClinicalFilesCard({
       ? activeFilter
       : STORAGE_CONFIG.DEFAULTS.PATIENT_SELF_SERVICE_CATEGORY;
 
+  const testIdPrefix = isClinic ? 'tab-clinic-files' : 'tab-patient-files';
+  const cardMeta = isClinic ? copy.portalClinicCard : copy.portalPatientUploadsCard;
+
   const pills: Array<{
     readonly key: PortalFilesFilterKey;
     readonly label: string;
     readonly count: number;
     readonly testId: string;
   }> = [
-    { key: 'all', label: copy.allCategories, count: counts.all, testId: 'tab-files-all' },
-    ...CLINICAL_DOCUMENT_CATEGORIES.map((cat) => ({
+    { key: 'all', label: copy.allCategories, count: counts.all, testId: `${testIdPrefix}-all` },
+    ...categories.map((cat) => ({
       key: cat as PortalFilesFilterKey,
       label: copy.categories[cat],
       count: counts[cat],
-      testId: CATEGORY_TAB_TEST_IDS[cat],
+      testId: `${testIdPrefix}-${CATEGORY_TAB_SLUGS[cat]}`,
     })),
     ...(counts.uncategorized > 0
       ? [
@@ -308,14 +343,19 @@ export function PortalClinicalFilesCard({
             key: 'uncategorized' as const,
             label: copy.uncategorizedCategory,
             count: counts.uncategorized,
-            testId: 'tab-files-uncategorized',
+            testId: `${testIdPrefix}-uncategorized`,
           },
         ]
       : []),
   ];
 
   return (
-    <div className="gh-portal-files-card">
+    <div
+      className="gh-portal-files-card"
+      data-testid={
+        isClinic ? 'portal-clinic-deliverables-section' : 'portal-patient-uploads-section'
+      }
+    >
       <div
         className="files-header-row"
         style={{ display: 'flex', flexDirection: 'column', gap: '12.5px', marginBottom: '18px' }}
@@ -329,20 +369,58 @@ export function PortalClinicalFilesCard({
             gap: '10px',
           }}
         >
-          <h3 className="card-subtitle" style={{ margin: 0 }} data-ns-i18n="files_section_title">
-            {t.profileTab.filesSectionTitle}
-          </h3>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '12.5px', color: '#64748b', fontWeight: 600 }}>
-              {t.profileTab.filesUpdatedBadge}
-            </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+            <div
+              style={{
+                width: '38px',
+                height: '38px',
+                borderRadius: '12px',
+                background: isClinic ? '#ECFDF5' : '#EFF6FF',
+                border: isClinic ? '1px solid #A7F3D0' : '1px solid #BFDBFE',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: isClinic ? '#1C3B2B' : '#1D4ED8',
+                flexShrink: 0,
+              }}
+            >
+              {isClinic ? <ShieldCheck className="w-4 h-4" /> : <UploadCloud className="w-4 h-4" />}
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <h3 className="card-subtitle" style={{ margin: 0 }}>
+                  {cardMeta.title}
+                </h3>
+                <span
+                  style={{
+                    fontSize: '11.5px',
+                    fontWeight: 800,
+                    fontFamily: 'monospace',
+                    padding: '2px 8px',
+                    borderRadius: '999px',
+                    background: isClinic ? '#ECFDF5' : '#EFF6FF',
+                    color: isClinic ? '#065F46' : '#1E40AF',
+                    border: isClinic ? '1px solid #A7F3D0' : '1px solid #BFDBFE',
+                  }}
+                >
+                  {files.length}
+                </span>
+              </div>
+              <p style={{ margin: '3px 0 0 0', fontSize: '12.5px', color: '#64748B', fontWeight: 500 }}>
+                {cardMeta.subtitle}
+              </p>
+            </div>
+          </div>
+
+          {!isClinic && onOpenUpload && (
             <button
               type="button"
+              data-testid="portal-patient-uploads-btn"
               onClick={() => onOpenUpload(uploadTargetCategory)}
               style={{
-                padding: '6px 14px',
-                borderRadius: '8px',
-                background: '#047857',
+                padding: '7px 15px',
+                borderRadius: '9px',
+                background: '#1C3B2B',
                 color: '#FFFFFF',
                 fontSize: '12px',
                 fontWeight: 700,
@@ -350,17 +428,17 @@ export function PortalClinicalFilesCard({
                 cursor: 'pointer',
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '4px',
+                gap: '5px',
               }}
             >
-              <span>{t.profileTab.btnUploadDocument}</span>
+              <span>{copy.portalPatientUploadsCard.uploadCta}</span>
             </button>
-          </div>
+          )}
         </div>
 
         <div
           role="tablist"
-          aria-label={t.profileTab.filesSectionTitle}
+          aria-label={cardMeta.title}
           className="ns-files-tabs"
           style={{
             display: 'inline-flex',
@@ -420,7 +498,7 @@ export function PortalClinicalFilesCard({
         </div>
       </div>
 
-      <div className="files-list" id="erp-clinical-files-container">
+      <div className="files-list">
         {filteredFiles.length > 0 ? (
           filteredFiles.map((file) => (
             <PortalFileRow
@@ -433,6 +511,7 @@ export function PortalClinicalFilesCard({
           ))
         ) : (
           <PortalFilesEmptyState
+            variant={variant}
             activeFilter={activeFilter}
             t={t}
             copy={copy}
@@ -443,4 +522,16 @@ export function PortalClinicalFilesCard({
       </div>
     </div>
   );
+}
+
+export function PortalClinicDeliverablesCard(
+  props: Omit<PortalClinicalFilesCardProps, 'variant' | 'onOpenUpload'>
+): React.ReactElement {
+  return <PortalClinicalFilesCard {...props} variant="clinic" />;
+}
+
+export function PortalPatientUploadsCard(
+  props: Omit<PortalClinicalFilesCardProps, 'variant'>
+): React.ReactElement {
+  return <PortalClinicalFilesCard {...props} variant="patient" />;
 }

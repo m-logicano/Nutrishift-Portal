@@ -142,6 +142,75 @@ describe('getFileStreamService', () => {
     expect(mockStorage.getStream).toHaveBeenCalledWith('/private/files/Diet_Plan.pdf');
   });
 
+  it('blocks a patient from viewing rejected, archived, or unapproved clinic draft files while allowing own pending_review uploads', async () => {
+    vi.mocked(erpnext.get).mockResolvedValueOnce({
+      name: 'FILE-DRAFT',
+      file_name: 'Draft_Plan.pdf',
+      file_url: '/private/files/Draft_Plan.pdf',
+      custom_document_status: 'pending_review',
+      custom_document_source: 'clinic',
+      custom_allow_download: 0,
+      attached_to_doctype: 'Patient',
+      attached_to_name: 'PAT-00100',
+    });
+
+    await expect(
+      getFileStreamService({
+        fileId: 'FILE-DRAFT',
+        actor: { email: 'patient@example.com', role: 'patient', patientId: 'PAT-00100' },
+        action: 'view',
+      })
+    ).rejects.toThrow(FileAccessForbiddenError);
+
+    vi.mocked(erpnext.get).mockResolvedValueOnce({
+      name: 'FILE-REJ',
+      file_name: 'Rejected.pdf',
+      file_url: '/private/files/Rejected.pdf',
+      custom_document_status: 'rejected',
+      custom_document_source: 'patient',
+      custom_allow_download: 0,
+      attached_to_doctype: 'Patient',
+      attached_to_name: 'PAT-00100',
+    });
+
+    await expect(
+      getFileStreamService({
+        fileId: 'FILE-REJ',
+        actor: { email: 'patient@example.com', role: 'patient', patientId: 'PAT-00100' },
+        action: 'view',
+      })
+    ).rejects.toThrow(FileAccessForbiddenError);
+
+    vi.mocked(erpnext.get).mockResolvedValueOnce({
+      name: 'FILE-OWN-PENDING',
+      file_name: 'My_Lab.pdf',
+      file_url: '/private/files/My_Lab.pdf',
+      custom_document_status: 'pending_review',
+      custom_document_source: 'patient',
+      custom_allow_download: 0,
+      attached_to_doctype: 'Patient',
+      attached_to_name: 'PAT-00100',
+    });
+
+    const mockStorage = {
+      getStream: vi.fn().mockResolvedValue({
+        stream: {} as unknown as NodeJS.ReadableStream,
+        contentType: 'application/pdf',
+        contentLength: 512,
+      }),
+      upload: vi.fn(),
+      delete: vi.fn(),
+    };
+
+    const allowed = await getFileStreamService({
+      fileId: 'FILE-OWN-PENDING',
+      actor: { email: 'patient@example.com', role: 'patient', patientId: 'PAT-00100' },
+      action: 'view',
+      storageProvider: mockStorage,
+    });
+    expect(allowed.fileName).toBe('My_Lab.pdf');
+  });
+
   it('throws FileNotFoundError only when ERPNext returns 404', async () => {
     vi.mocked(erpnext.get).mockRejectedValueOnce(new ERPNextApiError(404, '/api/resource/File/MISSING'));
 

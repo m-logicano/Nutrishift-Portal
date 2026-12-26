@@ -30,9 +30,11 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   compareCreationDates,
+  DOCUMENT_SOURCE_BADGE_STYLES,
   DOCUMENT_STATUS_BADGE_STYLES,
   formatFileSizeLabel,
   resolveDocumentLifecycleStatus,
+  resolveDocumentSource,
   type DocumentSortOrder,
   type DocumentStatusFilter,
 } from './document-view-helpers';
@@ -69,6 +71,8 @@ function FollowUpPhotoCard({
   const [thumbFailed, setThumbFailed] = useState(false);
   const copy = getPatientProfileCopy(locale).subRoutes.documents;
   const status = resolveDocumentLifecycleStatus(file.custom_document_status);
+  const source = resolveDocumentSource(file.custom_document_source);
+  const uploader = file.custom_uploaded_by?.trim() || file.owner;
   const sizeLabel = formatFileSizeLabel(file.file_size);
   const viewUrl = `${DIAGNOSTICS_CONFIG.routes.storageFileProxy(file.name)}?action=view`;
   const downloadUrl = `${DIAGNOSTICS_CONFIG.routes.storageFileProxy(file.name)}?action=download`;
@@ -152,14 +156,25 @@ function FollowUpPhotoCard({
             {file.file_name}
           </div>
           <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-1.5">
+            {source && (
+              <Badge
+                variant="outline"
+                className={cn('text-[10px] font-bold', DOCUMENT_SOURCE_BADGE_STYLES[source])}
+              >
+                {copy.sources[source]}
+              </Badge>
+            )}
             {file.creation && <span className="font-mono">{formatDateDDMMYYYY(file.creation)}</span>}
             {sizeLabel && <span className="font-mono text-slate-400">• {sizeLabel}</span>}
-            {file.owner && (
-              <span className="truncate max-w-[160px]" title={file.owner}>
-                • {copy.uploaderLabel}: {file.owner}
+            {uploader && (
+              <span className="truncate max-w-[160px]" title={uploader}>
+                • {copy.uploaderLabel}: {uploader}
               </span>
             )}
           </div>
+          {file.custom_upload_notes && (
+            <p className="text-[11px] text-slate-600 line-clamp-2">{file.custom_upload_notes}</p>
+          )}
         </div>
 
         <div className="space-y-2 pt-2 border-t border-slate-200/70">

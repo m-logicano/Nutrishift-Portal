@@ -368,7 +368,12 @@ export const patientProfileCopyEn = {
       defaultCategory: 'General Document',
       uncategorizedCategory: 'Uncategorized',
       allCategories: 'All Categories',
+      allSources: 'All Sources',
       allStatuses: 'All Statuses',
+      sources: {
+        clinic: 'From Clinic',
+        patient: 'Uploaded by Patient',
+      },
       searchPlaceholder: 'Search by file name, category, uploader, or date...',
       clearSearchLabel: 'Clear search',
       sortLabel: 'Sort',
@@ -947,7 +952,12 @@ export type PatientProfileCopy = {
       readonly defaultCategory: string;
       readonly uncategorizedCategory: string;
       readonly allCategories: string;
+      readonly allSources: string;
       readonly allStatuses: string;
+      readonly sources: {
+        readonly clinic: string;
+        readonly patient: string;
+      };
       readonly searchPlaceholder: string;
       readonly clearSearchLabel: string;
       readonly sortLabel: string;

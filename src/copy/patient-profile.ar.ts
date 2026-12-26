@@ -370,7 +370,12 @@ export const patientProfileCopyAr: PatientProfileCopy = {
       defaultCategory: 'مستند عام',
       uncategorizedCategory: 'غير مصنف',
       allCategories: 'كل التصنيفات',
+      allSources: 'كل المصادر',
       allStatuses: 'كل الحالات',
+      sources: {
+        clinic: 'من العيادة',
+        patient: 'مرفوع من المريض',
+      },
       searchPlaceholder: 'ابحث باسم الملف أو التصنيف أو الرافع أو التاريخ...',
       clearSearchLabel: 'مسح البحث',
       sortLabel: 'الترتيب',

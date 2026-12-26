@@ -4,6 +4,7 @@ import {
   STORAGE_CONFIG,
   type DocumentCategoryBucket,
   type DocumentLifecycleStatus,
+  type DocumentSource,
 } from '@/config/storage';
 import { STORAGE_COPY } from '@/copy/storage';
 import type { ClinicalFile } from '@/lib/erpnext/types';
@@ -12,12 +13,14 @@ import { formatDateDDMMYYYY } from '@/lib/timezone';
 export { resolveDocumentCategoryBucket };
 
 export type DocumentCategoryFilter = 'all' | DocumentCategoryBucket;
+export type DocumentSourceFilter = 'all' | DocumentSource;
 export type DocumentStatusFilter = 'all' | DocumentLifecycleStatus;
 export type DocumentSortOrder = 'newest' | 'oldest';
 
 export interface PatientDocumentsFilterState {
   readonly searchQuery: string;
   readonly category: DocumentCategoryFilter;
+  readonly source: DocumentSourceFilter;
   readonly status: DocumentStatusFilter;
   readonly sortOrder: DocumentSortOrder;
 }
@@ -25,8 +28,27 @@ export interface PatientDocumentsFilterState {
 export const INITIAL_DOCUMENTS_FILTERS: PatientDocumentsFilterState = {
   searchQuery: '',
   category: 'all',
+  source: 'all',
   status: 'all',
   sortOrder: 'newest',
+};
+
+/**
+ * Resolves a validated canonical DocumentSource from ERPNext custom_document_source (null if missing).
+ */
+export function resolveDocumentSource(
+  rawSource: string | null | undefined
+): DocumentSource | null {
+  const trimmed = (rawSource ?? '').trim();
+  if ((STORAGE_CONFIG.DOCUMENT_SOURCES as readonly string[]).includes(trimmed)) {
+    return trimmed as DocumentSource;
+  }
+  return null;
+}
+
+export const DOCUMENT_SOURCE_BADGE_STYLES: Readonly<Record<DocumentSource, string>> = {
+  clinic: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  patient: 'bg-blue-50 text-blue-800 border-blue-200',
 };
 
 /**
@@ -97,6 +119,9 @@ function buildSearchHaystack(file: ClinicalFile): string {
   const bucket = resolveDocumentCategoryBucket(file.file_category);
   const arCategory = bucket === 'uncategorized' ? '' : STORAGE_COPY.ar.categories[bucket];
   const enCategory = bucket === 'uncategorized' ? '' : STORAGE_COPY.en.categories[bucket];
+  const source = resolveDocumentSource(file.custom_document_source);
+  const arSource = source ? STORAGE_COPY.ar.sources[source] : '';
+  const enSource = source ? STORAGE_COPY.en.sources[source] : '';
   const formattedDate = file.creation ? formatDateDDMMYYYY(file.creation) : '';
   const isoDate = file.creation ? file.creation.slice(0, 10) : '';
 
@@ -105,6 +130,11 @@ function buildSearchHaystack(file: ClinicalFile): string {
     file.file_category ?? '',
     arCategory,
     enCategory,
+    source ?? '',
+    arSource,
+    enSource,
+    file.custom_uploaded_by ?? '',
+    file.custom_upload_notes ?? '',
     file.owner ?? '',
     formattedDate,
     isoDate,
@@ -137,6 +167,9 @@ export function filterAndSortPatientDocuments(
   const filtered = files.filter((file) => {
     if (filters.category !== 'all') {
       if (resolveDocumentCategoryBucket(file.file_category) !== filters.category) return false;
+    }
+    if (filters.source !== 'all') {
+      if (resolveDocumentSource(file.custom_document_source) !== filters.source) return false;
     }
     if (filters.status !== 'all') {
       if (resolveDocumentLifecycleStatus(file.custom_document_status) !== filters.status) return false;

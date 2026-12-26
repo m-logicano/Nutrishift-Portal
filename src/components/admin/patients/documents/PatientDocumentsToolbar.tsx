@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import type {
   DocumentCategoryFilter,
+  DocumentSourceFilter,
   DocumentStatusFilter,
   PatientDocumentsFilterState,
 } from './document-view-helpers';
@@ -28,6 +29,7 @@ function hasActiveDocumentFilters(filters: PatientDocumentsFilterState): boolean
   return (
     Boolean(filters.searchQuery.trim()) ||
     filters.category !== 'all' ||
+    filters.source !== 'all' ||
     filters.status !== 'all'
   );
 }
@@ -91,6 +93,22 @@ export function PatientDocumentsToolbar({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          <select
+            value={filters.source}
+            onChange={(e) =>
+              onFiltersChange({ ...filters, source: e.target.value as DocumentSourceFilter })
+            }
+            aria-label={copy.allSources}
+            className="h-9 px-3 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#1C3B2B] cursor-pointer"
+          >
+            <option value="all">{copy.allSources}</option>
+            {STORAGE_CONFIG.DOCUMENT_SOURCES.map((src) => (
+              <option key={src} value={src}>
+                {copy.sources[src]}
+              </option>
+            ))}
+          </select>
+
           <select
             value={filters.status}
             onChange={(e) =>

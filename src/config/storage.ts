@@ -40,6 +40,9 @@ export const STORAGE_CONFIG = {
     'Follow-up Personal Photos',
   ] as const,
 
+  // Canonical document origin / direction (who uploaded the file)
+  DOCUMENT_SOURCES: ['clinic', 'patient'] as const,
+
   // Categories available to patients for self-service portal uploads
   PATIENT_SELF_SERVICE_CATEGORIES: [
     'Lab Test / InBody',
@@ -121,6 +124,22 @@ export const STORAGE_CONFIG = {
     STREAM_TIMEOUT_MS: 120_000, // 120s timeout for binary download/view streams
     ROUTE_MAX_DURATION_SECONDS: 240, // Must match static `export const maxDuration = 240` on upload routes/pages
     FALLBACK_MIME_TYPE: 'application/octet-stream',
+    // Verified standard + provisioned fields only (Rule 14: never project unprovisioned custom_allow_download)
+    FILE_PROJECTION_FIELDS: [
+      'name',
+      'file_name',
+      'file_url',
+      'file_category',
+      'custom_document_status',
+      'custom_document_source',
+      'custom_uploaded_by',
+      'custom_upload_notes',
+      'attached_to_doctype',
+      'attached_to_name',
+      'file_size',
+      'owner',
+      'creation',
+    ] as const,
   },
 
   // Remote webhook document fetch limits
@@ -153,6 +172,7 @@ export type StorageProviderKey = (typeof STORAGE_CONFIG.PROVIDERS)[number];
 export type AllowedMimeType = (typeof STORAGE_CONFIG.ALLOWED_MIME_TYPES)[number];
 export type DocumentCategory = (typeof STORAGE_CONFIG.CATEGORIES)[number];
 export type DocumentCategoryBucket = DocumentCategory | 'uncategorized';
+export type DocumentSource = (typeof STORAGE_CONFIG.DOCUMENT_SOURCES)[number];
 export type DocumentLifecycleStatus = (typeof STORAGE_CONFIG.LIFECYCLE_STATUSES)[number];
 export type AttachedDocType = (typeof STORAGE_CONFIG.ALLOWED_ATTACHED_DOCTYPES)[number];
 export type StorageStaffRole = (typeof STORAGE_CONFIG.ACCESS.STAFF_ROLES)[number];
@@ -246,6 +266,13 @@ export function isPatientSelfServiceCategory(
   return (STORAGE_CONFIG.PATIENT_SELF_SERVICE_CATEGORIES as readonly string[]).includes(
     category.trim()
   );
+}
+
+/**
+ * Derives canonical document origin strictly from server-verified actor role.
+ */
+export function deriveDocumentSourceFromActorRole(role: StorageActorRole): DocumentSource {
+  return role === 'patient' ? 'patient' : 'clinic';
 }
 
 /**

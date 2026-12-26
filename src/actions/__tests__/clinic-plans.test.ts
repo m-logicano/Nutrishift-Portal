@@ -11,6 +11,7 @@ const mockGetPatientProfile = vi.fn();
 
 vi.mock('next/cache', () => ({
   revalidatePath: (...args: unknown[]) => mockRevalidatePath(...args),
+  revalidateTag: vi.fn(),
 }));
 
 vi.mock('@/lib/auth/guards', () => ({
@@ -207,7 +208,7 @@ describe('Clinic Plans Server Actions', () => {
   });
 
   describe('updateClinicPlanNotesAction', () => {
-    it('updates file description in ERPNext and logs audit', async () => {
+    it('updates file custom_upload_notes in ERPNext, revalidates portal, and logs audit', async () => {
       mockErpPut.mockResolvedValueOnce({ name: 'FILE-100' });
 
       const res = await updateClinicPlanNotesAction({
@@ -220,8 +221,9 @@ describe('Clinic Plans Server Actions', () => {
       expect(mockErpPut).toHaveBeenCalledWith(
         '/api/resource/File/FILE-100',
         expect.anything(),
-        { description: 'Updated instructions: drink 3L water' }
+        { custom_upload_notes: 'Updated instructions: drink 3L water' }
       );
+      expect(mockRevalidatePath).toHaveBeenCalledWith('/');
     });
   });
 });

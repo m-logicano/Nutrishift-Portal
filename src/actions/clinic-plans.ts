@@ -8,7 +8,9 @@ import { erpnext } from '@/lib/erpnext/client';
 import { getPatientProfile } from '@/lib/erpnext/services';
 import { logAudit } from '@/lib/audit/logger';
 import { mapUploadError } from '@/modules/storage/application/map-upload-error';
+import { invalidatePatientFileCache } from '@/modules/storage/application/storage-cache.helper';
 import { uploadDocumentService } from '@/modules/storage/application/upload-document.service';
+import { clinicalDocumentRepository } from '@/modules/storage/infrastructure/erpnext-clinical-document.repository';
 import {
   ClinicNutritionPlan,
   DeleteClinicPlanSchema,
@@ -22,18 +24,16 @@ export interface ActionResponse<T = unknown> {
   error?: string;
 }
 
-const RawPlanFileSchema = z.object({
-  name: z.string(),
-  file_name: z.string(),
-  file_url: z.string(),
-  file_category: z.string().optional().nullable(),
-  attached_to_name: z.string().optional().nullable(),
-  custom_document_status: z.string().optional().nullable(),
-  creation: z.string().optional(),
-  owner: z.string().optional().nullable(),
-  description: z.string().optional().nullable(),
-  file_size: z.number().optional().nullable(),
-});
+function revalidateClinicPlanPaths(patientId: string): void {
+  invalidatePatientFileCache(patientId);
+  try {
+    revalidatePath('/');
+    revalidatePath('/admin/clinic-care/plans');
+    revalidatePath(`/admin/patients/${encodeURIComponent(patientId)}`);
+  } catch {
+    // ignore revalidation in test environments
+  }
+}
 
 /**
  * Uploads a nutrition plan document, assigns it to a patient in ERPNext private vault,
@@ -116,12 +116,7 @@ export async function uploadClinicPlanAction(
       fileSize: file.size,
     };
 
-    try {
-      revalidatePath('/admin/clinic-care/plans');
-      revalidatePath(`/admin/patients/${encodeURIComponent(validation.data.patientId)}`);
-    } catch {
-      // ignore revalidation in test environments
-    }
+    revalidateClinicPlanPaths(validation.data.patientId);
 
     return {
       success: true,
@@ -142,7 +137,7 @@ export async function uploadClinicPlanAction(
 }
 
 /**
- * Lists uploaded nutrition plans for clinic patients from ERPNext File records.
+ * Lists uploaded nutrition plans for clinic patients via the unified clinical document repository.
  */
 export async function listClinicPlansAction(filters?: {
   query?: string;
@@ -151,29 +146,14 @@ export async function listClinicPlansAction(filters?: {
   try {
     await requireStaff(...STAFF_ROLE_GROUPS.clinicalPractitioners);
 
-    const queryFilters: (string | number)[][] = [
-      ['attached_to_doctype', '=', 'Patient'],
-      ['file_category', '=', 'Diet Plan'],
-    ];
+    const safeFiles = await clinicalDocumentRepository.listVault({
+      patientId: filters?.patientId,
+      category: 'Diet Plan',
+      limit: 50,
+      revalidateSeconds: 30,
+      extraTags: ['clinic-plans'],
+    });
 
-    if (filters?.patientId) {
-      queryFilters.push(['attached_to_name', '=', filters.patientId]);
-    }
-
-    const endpoint = `/api/resource/File?filters=${encodeURIComponent(
-      JSON.stringify(queryFilters)
-    )}&fields=["name","file_name","file_url","file_category","attached_to_name","creation","custom_document_status","owner","description","file_size"]&order_by=creation desc&limit_page_length=50`;
-
-    const files = await erpnext.get<Array<z.infer<typeof RawPlanFileSchema>>>(
-      endpoint,
-      z.array(RawPlanFileSchema),
-      {
-        revalidate: 30,
-        tags: ['doctype-file', 'clinic-plans', ...(filters?.patientId ? [`patient-${filters.patientId}`] : [])],
-      }
-    );
-
-    const safeFiles = files || [];
     const uniquePatientIds = Array.from(
       new Set(safeFiles.map((f) => f.attached_to_name).filter(Boolean))
     ) as string[];
@@ -202,10 +182,10 @@ export async function listClinicPlansAction(filters?: {
         patientPhone: patientInfo?.phone || null,
         category: 'Diet Plan',
         status: (f.custom_document_status as 'approved' | 'pending_review' | 'archived') || 'approved',
-        notes: f.description || null,
+        notes: f.custom_upload_notes ?? null,
         creation: f.creation || new Date().toISOString(),
-        uploaderEmail: f.owner || null,
-        fileSize: f.file_size || null,
+        uploaderEmail: f.custom_uploaded_by ?? null,
+        fileSize: f.file_size ?? null,
       };
     });
 
@@ -266,12 +246,7 @@ export async function deleteClinicPlanAction(input: {
       },
     });
 
-    try {
-      revalidatePath('/admin/clinic-care/plans');
-      revalidatePath(`/admin/patients/${encodeURIComponent(parsed.data.patientId)}`);
-    } catch {
-      // ignore revalidation in test environments
-    }
+    revalidateClinicPlanPaths(parsed.data.patientId);
 
     return { success: true };
   } catch (error: unknown) {
@@ -284,7 +259,7 @@ export async function deleteClinicPlanAction(input: {
 }
 
 /**
- * Updates clinical notes/instructions on an existing diet plan file in ERPNext.
+ * Updates clinical notes/instructions on an existing diet plan file in ERPNext (`custom_upload_notes`).
  */
 export async function updateClinicPlanNotesAction(input: {
   planId: string;
@@ -299,7 +274,7 @@ export async function updateClinicPlanNotesAction(input: {
     }
 
     await erpnext.put(`/api/resource/File/${encodeURIComponent(input.planId)}`, z.any(), {
-      description: input.notes,
+      custom_upload_notes: input.notes,
     });
 
     await logAudit({
@@ -314,12 +289,7 @@ export async function updateClinicPlanNotesAction(input: {
       },
     });
 
-    try {
-      revalidatePath('/admin/clinic-care/plans');
-      revalidatePath(`/admin/patients/${encodeURIComponent(input.patientId)}`);
-    } catch {
-      // ignore revalidation in test environments
-    }
+    revalidateClinicPlanPaths(input.patientId);
 
     return { success: true };
   } catch (error: unknown) {

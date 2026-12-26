@@ -1,23 +1,14 @@
 import 'server-only';
-import { z } from 'zod';
 import { STORAGE_CONFIG, type StorageStaffRole } from '@/config/storage';
 import { STORAGE_COPY } from '@/copy/storage';
-import { ERPNextApiError, erpnext } from '@/lib/erpnext/client';
-import { FileNotFoundError, StorageUpstreamError } from '../domain/storage.errors';
+import {
+  clinicalDocumentRepository,
+  StoredFileMetadataRecordSchema,
+  type StoredFileMetadataRecord,
+} from '../infrastructure/erpnext-clinical-document.repository';
 
-export const StoredFileMetadataSchema = z.object({
-  name: z.string(),
-  file_name: z.string(),
-  file_url: z.string(),
-  file_category: z.string().optional().nullable(),
-  is_private: z.union([z.number(), z.boolean()]).optional(),
-  custom_allow_download: z.union([z.number(), z.boolean()]).optional().default(0),
-  attached_to_doctype: z.string().optional().nullable(),
-  attached_to_name: z.string().optional().nullable(),
-  file_size: z.number().optional().nullable(),
-});
-
-export type StoredFileMetadata = z.infer<typeof StoredFileMetadataSchema>;
+export const StoredFileMetadataSchema = StoredFileMetadataRecordSchema;
+export type StoredFileMetadata = StoredFileMetadataRecord;
 
 export interface FileAccessActor {
   readonly userId?: string;
@@ -46,34 +37,26 @@ export function isStorageStaffRole(role: string): role is StorageStaffRole {
 }
 
 /**
- * Fetches File metadata from ERPNext, classifying 404 separately from upstream/schema failures.
+ * Fetches File metadata via the unified clinical document repository.
  */
 export async function fetchStoredFileMetadata(
   fileId: string,
   revalidateSeconds: number = STORAGE_CONFIG.DEFAULTS.CACHE_REVALIDATE_SECONDS
 ): Promise<StoredFileMetadata> {
-  try {
-    return await erpnext.get<StoredFileMetadata>(
-      `/api/resource/File/${encodeURIComponent(fileId)}`,
-      StoredFileMetadataSchema,
-      { revalidate: revalidateSeconds }
-    );
-  } catch (err) {
-    if (err instanceof ERPNextApiError && err.status === 404) {
-      throw new FileNotFoundError(`File "${fileId}" not found.`);
-    }
-    const detail = err instanceof Error ? err.message : String(err);
-    throw new StorageUpstreamError(
-      'ERPNextFileMetadata',
-      `Failed to fetch metadata for file "${fileId}": ${detail}`,
-      err instanceof ERPNextApiError ? err.status : undefined,
-      err
-    );
+  return clinicalDocumentRepository.findById(fileId, revalidateSeconds);
+}
+
+function isRestrictedFromNonStaff(fileDoc: StoredFileMetadata): boolean {
+  const status = (fileDoc.custom_document_status ?? '').trim();
+  if (status === 'rejected' || status === 'archived') {
+    return true;
   }
+  const source = (fileDoc.custom_document_source ?? '').trim();
+  return source === 'clinic' && status === 'pending_review';
 }
 
 /**
- * Evaluates RBAC, entity ownership, and download-governance flags for a stored File record.
+ * Evaluates RBAC, entity ownership, lifecycle/origin visibility, and download governance.
  */
 export function evaluateFileAccessPolicy(
   fileDoc: StoredFileMetadata,
@@ -100,6 +83,14 @@ export function evaluateFileAccessPolicy(
     fileDoc.attached_to_name === actor.customerId;
 
   if (!isStaff && !isOwnerPatient && !isOwnerCustomer) {
+    return {
+      allowed: false,
+      code: 'FORBIDDEN',
+      reason: STORAGE_COPY.ar.accessReasons.forbidden,
+    };
+  }
+
+  if (!isStaff && isRestrictedFromNonStaff(fileDoc)) {
     return {
       allowed: false,
       code: 'FORBIDDEN',

@@ -183,6 +183,8 @@ describe('uploadDocumentService', () => {
       expect.objectContaining({
         file_category: 'Diet Plan',
         custom_document_status: 'approved',
+        custom_document_source: 'clinic',
+        custom_uploaded_by: 'dietitian@nutrishift.com',
       }),
       expect.objectContaining({
         signal: expect.any(AbortSignal),

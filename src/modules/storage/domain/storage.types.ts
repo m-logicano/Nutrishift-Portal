@@ -5,6 +5,7 @@ import {
   type AttachedDocType,
   type DocumentCategory,
   type DocumentLifecycleStatus,
+  type DocumentSource,
   type StorageActorRole,
   type StorageProviderKey,
   type StorageStaffRole,
@@ -12,6 +13,7 @@ import {
 
 export const StorageProviderKeySchema = z.enum(STORAGE_CONFIG.PROVIDERS);
 export const DocumentCategorySchema = z.enum(STORAGE_CONFIG.CATEGORIES);
+export const DocumentSourceSchema = z.enum(STORAGE_CONFIG.DOCUMENT_SOURCES);
 export const PatientSelfServiceCategorySchema = z.enum(
   STORAGE_CONFIG.PATIENT_SELF_SERVICE_CATEGORIES
 );
@@ -26,6 +28,7 @@ export type {
   AttachedDocType,
   DocumentCategory,
   DocumentLifecycleStatus,
+  DocumentSource,
   StorageActorRole,
   StorageProviderKey,
   StorageStaffRole,
@@ -38,6 +41,7 @@ export interface ClinicalDocument {
   downloadProxyUrl: string; // Authenticated proxy URL (e.g. "/api/storage/files/a9f82d1b0c?action=download")
   viewProxyUrl: string; // Inline view proxy URL (e.g. "/api/storage/files/a9f82d1b0c?action=view")
   fileCategory: DocumentCategory;
+  documentSource: DocumentSource;
   fileSize: number; // In bytes
   mimeType: string; // Validated MIME type
   isPrivate: boolean; // Must always be true for patient records
