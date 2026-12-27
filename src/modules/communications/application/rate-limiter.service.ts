@@ -7,6 +7,16 @@ import {
   RateLimitCheckResult,
 } from '../domain/contracts/rate-limiter';
 
+const INCR_WITH_TTL_LUA = `
+local count = redis.call('INCR', KEYS[1])
+if count == 1 or redis.call('TTL', KEYS[1]) == -1 then
+  redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1]))
+end
+return count
+`;
+
+const RATE_LIMIT_KEY_TTL_SECONDS = 90;
+
 export class RateLimiterService implements IRateLimiterService {
   private redisClient: Redis | null;
   private readonly hasExplicitClient: boolean;
@@ -48,10 +58,9 @@ export class RateLimiterService implements IRateLimiterService {
     const secondsRemainingInMinute = 60 - (Math.floor(Date.now() / 1000) % 60);
 
     try {
-      const count = await client.incr(key);
-      if (count === 1) {
-        await client.expire(key, 90);
-      }
+      const count = Number(
+        await client.eval(INCR_WITH_TTL_LUA, 1, key, RATE_LIMIT_KEY_TTL_SECONDS)
+      );
 
       const allowed = count <= limitPerMinute;
       return {

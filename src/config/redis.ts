@@ -6,8 +6,8 @@
 export const REDIS_CONFIG = {
   fallbackLocalUrl: 'redis://127.0.0.1:6379',
   defaultPort: 6379,
-  connectTimeoutMs: 2_000,
-  commandTimeoutMs: 2_000,
+  connectTimeoutMs: 3_000,
+  commandTimeoutMs: 4_000,
   maxRetriesPerRequest: 1,
   maxConnectRetries: 2,
   retryBaseDelayMs: 150,

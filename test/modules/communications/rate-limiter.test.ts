@@ -20,13 +20,16 @@ describe('RateLimiterService (Redis Sliding-Window Rate Limiting)', () => {
     mockRedisMap = new Map();
 
     const mockRedis = {
-      incr: vi.fn().mockImplementation(async (key: string) => {
-        const current = mockRedisMap.get(key) || 0;
-        const next = current + 1;
-        mockRedisMap.set(key, next);
-        return next;
-      }),
-      expire: vi.fn().mockResolvedValue(1),
+      eval: vi
+        .fn()
+        .mockImplementation(
+          async (_script: string, _numKeys: number, key: string) => {
+            const current = mockRedisMap.get(key) || 0;
+            const next = current + 1;
+            mockRedisMap.set(key, next);
+            return next;
+          }
+        ),
       del: vi.fn().mockImplementation(async (key: string) => {
         mockRedisMap.delete(key);
         return 1;
@@ -114,8 +117,7 @@ describe('RateLimiterService (Redis Sliding-Window Rate Limiting)', () => {
 
   it('fails closed with RATE_LIMITER_UNAVAILABLE and Sentry report when Redis throws', async () => {
     const brokenRedis = {
-      incr: vi.fn().mockRejectedValue(new Error('ECONNREFUSED 127.0.0.1:6379')),
-      expire: vi.fn(),
+      eval: vi.fn().mockRejectedValue(new Error('ECONNREFUSED 127.0.0.1:6379')),
       del: vi.fn().mockRejectedValue(new Error('ECONNREFUSED 127.0.0.1:6379')),
     };
     const failingLimiter = new RateLimiterService(
