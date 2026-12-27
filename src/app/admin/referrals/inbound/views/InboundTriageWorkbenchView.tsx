@@ -216,6 +216,7 @@ export function InboundTriageWorkbenchView({
                           <PatientProfileLink
                             patientId={ref.patientId}
                             patientName={ref.patientName}
+                            patientPhone={ref.patientPhone}
                             className="text-lg font-bold text-slate-900"
                           />
                         </h2>

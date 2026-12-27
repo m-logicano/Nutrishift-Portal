@@ -23,6 +23,7 @@ import { ServiceBadge } from '@/components/ui/service-badge';
 import { QUEUE_CONFIG } from '@/config/queue';
 import { buildQueueCardTimingDisplayModel } from './QueueCardTimingTiles';
 import { PatientInfoPopover } from './PatientInfoPopover';
+import { PatientHoverPreview } from '../PatientHoverPreview';
 import * as HoverCard from '@radix-ui/react-hover-card';
 
 export function QueueSplitTicketCard({
@@ -218,14 +219,21 @@ export function QueueSplitTicketCard({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onPatientClick?.(appt.patientId, appt.id)}
-            className="font-black text-sm sm:text-base text-slate-900 leading-snug truncate text-right hover:text-emerald-700 hover:underline cursor-pointer transition-colors block w-full mt-1.5"
-            aria-label={`عرض بطاقة المريض: ${appt.patientName}`}
+          <PatientHoverPreview
+            patientId={appt.patientId}
+            patientName={appt.patientName}
+            patientPhone={appt.patientPhone}
+            patientEmail={appt.patientEmail}
           >
-            {appt.patientName}
-          </button>
+            <button
+              type="button"
+              onClick={() => onPatientClick?.(appt.patientId, appt.id)}
+              className="font-black text-sm sm:text-base text-slate-900 leading-snug truncate text-right hover:text-emerald-700 hover:underline cursor-pointer transition-colors block w-full mt-1.5"
+              aria-label={`عرض بطاقة المريض: ${appt.patientName}`}
+            >
+              {appt.patientName}
+            </button>
+          </PatientHoverPreview>
 
           <div className="flex items-center gap-2 mt-1 text-xs text-slate-500 flex-wrap">
             <ServiceBadge

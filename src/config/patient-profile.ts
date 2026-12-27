@@ -85,6 +85,12 @@ export const PATIENT_EDIT_CONFIG = {
  */
 export const PATIENT_PROFILE_CONFIG = {
   clipboardFeedbackMs: 2_500,
+  hoverPreview: {
+    openDelayMs: 120,
+    closeDelayMs: 80,
+    contactCacheTtlMs: 5 * 60 * 1_000, // 5 minutes — reuse fetched hover contact info
+    contactBatchChunkSize: 100, // safe ERPNext "in" filter chunk size
+  } as const,
   defaultSection: 'data' as PatientProfileSectionKey,
   defaultDataSubSection: 'identity' as PatientDataSubSectionKey,
   events: {
@@ -177,6 +183,8 @@ export const PATIENT_PROFILE_CONFIG = {
       `/api/admin/patients/${encodeURIComponent(patientId)}/sections`,
     lifecyclePreflight: (patientId: string): string =>
       `/api/admin/patients/${encodeURIComponent(patientId)}/lifecycle-preflight`,
+    contactSummary: (patientId: string): string =>
+      `/api/admin/patients/${encodeURIComponent(patientId.trim())}/contact`,
   },
   appointmentStatusStyles: {
     Scheduled: 'bg-sky-50 text-sky-800 border-sky-200',

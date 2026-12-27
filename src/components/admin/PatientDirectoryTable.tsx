@@ -166,6 +166,8 @@ export function PatientDirectoryTable({
                               <PatientProfileLink
                                 patientId={patient.name}
                                 patientName={patient.patient_name || patient.name}
+                                patientPhone={patient.mobile}
+                                patientEmail={patient.email}
                                 className="font-bold text-slate-950 group-hover:text-emerald-800 transition text-sm"
                               />
                             </div>

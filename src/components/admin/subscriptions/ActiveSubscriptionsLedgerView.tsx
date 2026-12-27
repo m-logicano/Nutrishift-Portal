@@ -235,6 +235,7 @@ export function ActiveSubscriptionsLedgerView() {
                         <PatientProfileLink
                           patientId={sub.patientId}
                           patientName={sub.patientName}
+                          patientPhone={sub.mobile}
                           showIcon
                           className="font-bold text-slate-900 hover:text-teal-700"
                         />
@@ -289,6 +290,8 @@ export function ActiveSubscriptionsLedgerView() {
                         </Button>
                         <PatientProfileLink
                           patientId={sub.patientId}
+                          patientName={sub.patientName}
+                          patientPhone={sub.mobile}
                           className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 text-[11px] font-bold transition-colors no-underline hover:no-underline"
                         >
                           الملف الطبي

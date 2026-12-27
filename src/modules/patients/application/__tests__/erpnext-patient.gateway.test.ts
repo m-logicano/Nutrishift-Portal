@@ -221,4 +221,45 @@ describe('ERPNextPatientGateway fail-loud behavior', () => {
       })
     );
   });
+
+  it('findPatientContactsByIds deduplicates IDs, skips empty input, and normalizes contact fields', async () => {
+    const getSpy = vi.spyOn(erpnext, 'get').mockResolvedValueOnce([
+      {
+        name: 'PAT-001',
+        patient_name: '  أحمد علي  ',
+        mobile: ' 01012345678 ',
+        email: '   ',
+      },
+      {
+        name: 'PAT-002',
+        patient_name: 'سارة محمد',
+        mobile: null,
+        email: 'sara@example.com',
+      },
+    ]);
+
+    const empty = await gateway.findPatientContactsByIds(['', '   ']);
+    expect(empty.size).toBe(0);
+    expect(getSpy).not.toHaveBeenCalled();
+
+    const map = await gateway.findPatientContactsByIds([
+      'PAT-001',
+      ' PAT-001 ',
+      'PAT-002',
+    ]);
+
+    expect(getSpy).toHaveBeenCalledTimes(1);
+    expect(map.get('PAT-001')).toEqual({
+      patientId: 'PAT-001',
+      patientName: 'أحمد علي',
+      mobile: '01012345678',
+      email: null,
+    });
+    expect(map.get('PAT-002')).toEqual({
+      patientId: 'PAT-002',
+      patientName: 'سارة محمد',
+      mobile: null,
+      email: 'sara@example.com',
+    });
+  });
 });

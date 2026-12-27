@@ -607,6 +607,14 @@ export const patientProfileCopyEn = {
       unexpected: 'An unexpected error occurred. Please try again.',
     },
   },
+  hoverPreview: {
+    profileTitleWithName: (name: string): string => `View medical profile: ${name}`,
+    profileTitleWithId: (id: string): string => `View medical profile: ${id}`,
+    profileTitleWithContact: (name: string, contact: string): string =>
+      `View medical profile: ${name} (${contact})`,
+    noContactRecorded: 'No phone or email recorded',
+    loadingContact: 'Loading contact info...',
+  },
 } as const;
 
 export type PatientProfileCopy = {
@@ -1183,5 +1191,12 @@ export type PatientProfileCopy = {
       readonly hasLinkedRecords: string;
       readonly unexpected: string;
     };
+  };
+  readonly hoverPreview: {
+    readonly profileTitleWithName: (name: string) => string;
+    readonly profileTitleWithId: (id: string) => string;
+    readonly profileTitleWithContact: (name: string, contact: string) => string;
+    readonly noContactRecorded: string;
+    readonly loadingContact: string;
   };
 };

@@ -2,6 +2,69 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect, vi } from 'vitest';
 import { PatientProfileLink } from '../PatientProfileLink';
+import {
+  buildPatientProfileTitle,
+  resolvePatientHoverContact,
+} from '../PatientHoverPreview';
+
+describe('resolvePatientHoverContact', () => {
+  it('prefers phone number over email when both are provided', () => {
+    expect(resolvePatientHoverContact('01012345678', 'ahmed@example.com')).toEqual({
+      kind: 'phone',
+      value: '01012345678',
+    });
+  });
+
+  it('falls back to email when phone is empty or whitespace', () => {
+    expect(resolvePatientHoverContact('   ', 'ahmed@example.com')).toEqual({
+      kind: 'email',
+      value: 'ahmed@example.com',
+    });
+    expect(resolvePatientHoverContact(null, ' sara@example.com ')).toEqual({
+      kind: 'email',
+      value: 'sara@example.com',
+    });
+  });
+
+  it('returns null when neither phone nor email is available', () => {
+    expect(resolvePatientHoverContact(undefined, null)).toBeNull();
+    expect(resolvePatientHoverContact('', '   ')).toBeNull();
+  });
+});
+
+describe('buildPatientProfileTitle', () => {
+  it('includes name and phone in Arabic title when phone is set', () => {
+    expect(
+      buildPatientProfileTitle({
+        patientId: 'PAT-001',
+        patientName: 'أحمد محمد',
+        patientPhone: '01012345678',
+        patientEmail: 'ahmed@example.com',
+      })
+    ).toBe('عرض الملف الطبي للمريض: أحمد محمد (01012345678)');
+  });
+
+  it('falls back to email when phone is absent', () => {
+    expect(
+      buildPatientProfileTitle({
+        patientId: 'PAT-001',
+        patientName: 'أحمد محمد',
+        patientEmail: 'ahmed@example.com',
+      })
+    ).toBe('عرض الملف الطبي للمريض: أحمد محمد (ahmed@example.com)');
+  });
+
+  it('supports English locale titles', () => {
+    expect(
+      buildPatientProfileTitle({
+        patientId: 'PAT-001',
+        patientName: 'Ahmed Mohamed',
+        patientPhone: '+201012345678',
+        locale: 'en',
+      })
+    ).toBe('View medical profile: Ahmed Mohamed (+201012345678)');
+  });
+});
 
 describe('PatientProfileLink', () => {
   it('renders anchor tag with valid href to patient profile', () => {
@@ -11,6 +74,29 @@ describe('PatientProfileLink', () => {
 
     expect(html).toContain('href="/admin/patients/PAT-2026-00008"');
     expect(html).toContain('أحمد محمد');
+  });
+
+  it('includes phone in title and aria-label when provided, falling back to email', () => {
+    const withPhone = renderToStaticMarkup(
+      <PatientProfileLink
+        patientId="PAT-001"
+        patientName="أحمد محمد"
+        patientPhone="01012345678"
+        patientEmail="ahmed@example.com"
+      />
+    );
+    expect(withPhone).toContain('title="عرض الملف الطبي للمريض: أحمد محمد (01012345678)"');
+    expect(withPhone).toContain('aria-label="عرض الملف الطبي للمريض: أحمد محمد (01012345678)"');
+
+    const withEmail = renderToStaticMarkup(
+      <PatientProfileLink
+        patientId="PAT-002"
+        patientName="سارة علي"
+        patientEmail="sara@example.com"
+      />
+    );
+    expect(withEmail).toContain('title="عرض الملف الطبي للمريض: سارة علي (sara@example.com)"');
+    expect(withEmail).toContain('aria-label="عرض الملف الطبي للمريض: سارة علي (sara@example.com)"');
   });
 
   it('sets target="_blank" and rel="noopener noreferrer" by default', () => {
@@ -70,34 +156,36 @@ describe('PatientProfileLink', () => {
     warnSpy.mockRestore();
   });
 
-  it('stops event propagation when stopRowPropagation is true (default)', () => {
-    const linkElement = PatientProfileLink({
+  it('stops event propagation on the inner link when stopRowPropagation is true (default)', () => {
+    const wrapped = PatientProfileLink({
       patientId: 'PAT-777',
       patientName: 'خالد',
     });
+    const innerLink = (wrapped.props as { children: React.ReactElement }).children;
 
     const stopPropagationMock = vi.fn();
     const mockEvent = {
       stopPropagation: stopPropagationMock,
     } as unknown as React.MouseEvent<HTMLAnchorElement>;
 
-    (linkElement.props as { onClick: (e: React.MouseEvent<HTMLAnchorElement>) => void }).onClick(mockEvent);
+    (innerLink.props as { onClick: (e: React.MouseEvent<HTMLAnchorElement>) => void }).onClick(mockEvent);
     expect(stopPropagationMock).toHaveBeenCalledTimes(1);
   });
 
   it('does not stop event propagation when stopRowPropagation is false', () => {
-    const linkElement = PatientProfileLink({
+    const wrapped = PatientProfileLink({
       patientId: 'PAT-777',
       patientName: 'خالد',
       stopRowPropagation: false,
     });
+    const innerLink = (wrapped.props as { children: React.ReactElement }).children;
 
     const stopPropagationMock = vi.fn();
     const mockEvent = {
       stopPropagation: stopPropagationMock,
     } as unknown as React.MouseEvent<HTMLAnchorElement>;
 
-    (linkElement.props as { onClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void }).onClick?.(mockEvent);
+    (innerLink.props as { onClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void }).onClick?.(mockEvent);
     expect(stopPropagationMock).not.toHaveBeenCalled();
   });
 });

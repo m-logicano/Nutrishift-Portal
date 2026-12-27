@@ -235,6 +235,8 @@ export default async function AdminDashboardPage() {
                           <PatientProfileLink
                             patientId={appt.patientId}
                             patientName={appt.patientName}
+                            patientPhone={appt.patientPhone}
+                            patientEmail={appt.patientEmail}
                             className="font-bold text-sm text-slate-900"
                           />
                           <span className="text-xs font-mono text-slate-400">

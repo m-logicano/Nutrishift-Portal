@@ -607,4 +607,12 @@ export const patientProfileCopyAr: PatientProfileCopy = {
       unexpected: 'حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى.',
     },
   },
+  hoverPreview: {
+    profileTitleWithName: (name: string): string => `عرض الملف الطبي للمريض: ${name}`,
+    profileTitleWithId: (id: string): string => `عرض الملف الطبي: ${id}`,
+    profileTitleWithContact: (name: string, contact: string): string =>
+      `عرض الملف الطبي للمريض: ${name} (${contact})`,
+    noContactRecorded: 'لا يوجد هاتف أو بريد إلكتروني مسجل',
+    loadingContact: 'جاري تحميل بيانات التواصل...',
+  },
 };

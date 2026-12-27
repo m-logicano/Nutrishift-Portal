@@ -154,6 +154,7 @@ export function PaymentProofReviewDialog({
                   <PatientProfileLink
                     patientId={proof.patientId}
                     patientName={proof.patientName}
+                    patientPhone={proof.patientPhone}
                     className="font-bold text-slate-800"
                   />
                   <span className="font-mono text-slate-500 font-normal">({proof.patientId})</span>

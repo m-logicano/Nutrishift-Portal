@@ -1,10 +1,26 @@
 import { erpnext, ERPNextApiError } from '@/lib/erpnext/client';
 import { PatientDoc, PatientDocSchema } from '@/lib/erpnext/types';
 import type { PatientPrimaryGoal } from '@/config/clinical-profile';
+import { PATIENT_PROFILE_CONFIG } from '@/config/patient-profile';
 import type { UpdatePatientMedicalDataInput } from '../domain/patient.types';
 import { z } from 'zod';
 
 const PatientListSchema = z.array(PatientDocSchema);
+
+const PatientContactRowSchema = z.object({
+  name: z.string(),
+  patient_name: z.string().nullish(),
+  mobile: z.string().nullish(),
+  email: z.string().nullish(),
+});
+const PatientContactListSchema = z.array(PatientContactRowSchema);
+
+export interface PatientContactSummary {
+  readonly patientId: string;
+  readonly patientName: string | null;
+  readonly mobile: string | null;
+  readonly email: string | null;
+}
 
 const OPTIONAL_PINNED_PATIENT_FIELDS = [
   'custom_primary_goal',
@@ -166,6 +182,47 @@ export class ERPNextPatientGateway {
       console.error('[ERPNextPatientGateway] Error finding patient by code:', err);
       throw err;
     }
+  }
+
+  /**
+   * Batch-fetch lightweight contact fields (name, mobile, email) for multiple patient IDs.
+   * Deduplicates IDs and chunks requests to respect ERPNext query limits.
+   */
+  async findPatientContactsByIds(
+    patientIds: readonly string[]
+  ): Promise<Map<string, PatientContactSummary>> {
+    const uniqueIds = Array.from(
+      new Set(patientIds.map((id) => id.trim()).filter((id) => id.length > 0))
+    );
+    const result = new Map<string, PatientContactSummary>();
+    if (uniqueIds.length === 0) return result;
+
+    const chunkSize = PATIENT_PROFILE_CONFIG.hoverPreview.contactBatchChunkSize;
+    const fieldsJson = JSON.stringify(['name', 'patient_name', 'mobile', 'email']);
+
+    for (let i = 0; i < uniqueIds.length; i += chunkSize) {
+      const chunk = uniqueIds.slice(i, i + chunkSize);
+      const params = new URLSearchParams({
+        filters: JSON.stringify([['name', 'in', chunk]]),
+        fields: fieldsJson,
+        limit_page_length: String(chunk.length),
+      });
+      const rows = await erpnext.get<z.infer<typeof PatientContactListSchema>>(
+        `/api/resource/Patient?${params.toString()}`,
+        PatientContactListSchema,
+        { revalidate: 60 }
+      );
+      for (const row of rows ?? []) {
+        result.set(row.name, {
+          patientId: row.name,
+          patientName: row.patient_name?.trim() || null,
+          mobile: row.mobile?.trim() || null,
+          email: row.email?.trim() || null,
+        });
+      }
+    }
+
+    return result;
   }
 
   /**

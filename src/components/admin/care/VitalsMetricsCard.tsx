@@ -55,6 +55,7 @@ export function VitalsMetricsCard({ record }: Props) {
             <PatientProfileLink
               patientId={record.patientId}
               patientName={record.patientName}
+              patientPhone={record.patientPhone}
               className="font-bold text-sm text-slate-900 hover:text-emerald-700 truncate block transition-colors"
             />
             <div className="flex items-center gap-2 text-[11px] text-slate-500 font-mono mt-0.5 flex-wrap">

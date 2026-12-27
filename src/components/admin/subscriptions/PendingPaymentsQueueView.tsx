@@ -193,6 +193,7 @@ export function PendingPaymentsQueueView() {
                           <PatientProfileLink
                             patientId={req.patientId}
                             patientName={req.patientName}
+                            patientPhone={req.phone}
                             className="font-bold text-slate-900"
                           />
                         </div>

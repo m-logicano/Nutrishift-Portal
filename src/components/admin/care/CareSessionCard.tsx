@@ -158,6 +158,7 @@ export function CareSessionCard({ session, onUpdateStatus }: Props) {
             <PatientProfileLink
               patientId={session.patientId}
               patientName={session.patientName}
+              patientPhone={session.patientPhone}
               className="font-bold text-sm text-slate-900 hover:text-emerald-700 truncate block transition-colors"
             />
             <div className="flex items-center gap-2 text-xs text-slate-500 font-mono mt-0.5">

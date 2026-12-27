@@ -184,6 +184,7 @@ export function ClinicPlansTable({ plans, onPlanDeleted }: ClinicPlansTableProps
                             <PatientProfileLink
                               patientId={plan.patientId}
                               patientName={plan.patientName}
+                              patientPhone={plan.patientPhone}
                               className="font-bold text-sm text-slate-900"
                             />
                             <Badge variant="outline" className="text-[10px] font-mono border-slate-200 text-slate-600">

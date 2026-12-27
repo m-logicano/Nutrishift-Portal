@@ -21,6 +21,7 @@ import { QueueTimingStrip } from './QueueTimingStrip';
 import { QueueFinancialBadge } from './QueueFinancialBadge';
 import { ServiceBadge } from '@/components/ui/service-badge';
 import { PatientInfoPopover } from './PatientInfoPopover';
+import { PatientHoverPreview } from '../PatientHoverPreview';
 
 export interface QueuePatientCardProps {
   appt: TodayAppointmentItem;
@@ -131,14 +132,21 @@ export function QueuePatientCard({
         {/* Patient Details & Badges */}
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between gap-1 flex-wrap">
-            <button
-              type="button"
-              onClick={() => onPatientClick?.(appt.patientId, appt.id)}
-              className="font-black text-sm sm:text-[15px] text-slate-900 leading-snug truncate text-right hover:text-emerald-700 hover:underline cursor-pointer transition-colors focus:outline-none focus:ring-1 focus:ring-emerald-500 rounded"
-              aria-label={`عرض بطاقة المريض: ${appt.patientName}`}
+            <PatientHoverPreview
+              patientId={appt.patientId}
+              patientName={appt.patientName}
+              patientPhone={appt.patientPhone}
+              patientEmail={appt.patientEmail}
             >
-              {appt.patientName}
-            </button>
+              <button
+                type="button"
+                onClick={() => onPatientClick?.(appt.patientId, appt.id)}
+                className="font-black text-sm sm:text-[15px] text-slate-900 leading-snug truncate text-right hover:text-emerald-700 hover:underline cursor-pointer transition-colors focus:outline-none focus:ring-1 focus:ring-emerald-500 rounded"
+                aria-label={`عرض بطاقة المريض: ${appt.patientName}`}
+              >
+                {appt.patientName}
+              </button>
+            </PatientHoverPreview>
           </div>
 
           {/* Context Chips (Patient ID, Service, Doctor, Payment) */}

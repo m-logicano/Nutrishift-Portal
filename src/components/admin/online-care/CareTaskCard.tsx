@@ -104,6 +104,7 @@ export function CareTaskCard({
               <PatientProfileLink
                 patientId={task.patientId}
                 patientName={task.patientName}
+                patientPhone={task.patientPhone}
                 className="font-bold text-sm text-slate-900 truncate"
               />
             </div>
