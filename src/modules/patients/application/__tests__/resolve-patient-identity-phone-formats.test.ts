@@ -31,8 +31,10 @@ describe('Resolve Patient Identity - Dual Phone Formats (US3)', () => {
       mockGateway
     );
 
-    expect(result.status).toBe('RESOLVED_PHONE_AND_NAME');
-    expect(result.resolvedPatient?.patientId).toBe('PAT-00100');
+    expect(result.status).toBe('CONFLICT_AMBIGUOUS');
+    expect(result.conflictReason).toBe('PHONE_MATCH_REQUIRES_REVIEW');
+    expect(result.resolvedPatient).toBeNull();
+    expect(result.warnings?.some((w) => w.includes('PAT-00100'))).toBe(true);
   });
 
   it('resolves patient when input phone is dashed 010-1286-6559', async () => {
@@ -46,8 +48,10 @@ describe('Resolve Patient Identity - Dual Phone Formats (US3)', () => {
       mockGateway
     );
 
-    expect(result.status).toBe('RESOLVED_PHONE_AND_NAME');
-    expect(result.resolvedPatient?.patientId).toBe('PAT-00100');
+    expect(result.status).toBe('CONFLICT_AMBIGUOUS');
+    expect(result.conflictReason).toBe('PHONE_MATCH_REQUIRES_REVIEW');
+    expect(result.resolvedPatient).toBeNull();
+    expect(result.warnings?.some((w) => w.includes('PAT-00100'))).toBe(true);
   });
 
   it('resolves patient when input phone has Arabic-Indic digits ٠١٠١٢٨٦٦٥٥٩', async () => {
@@ -64,8 +68,10 @@ describe('Resolve Patient Identity - Dual Phone Formats (US3)', () => {
       mockGateway
     );
 
-    expect(result.status).toBe('RESOLVED_PHONE_AND_NAME');
-    expect(result.resolvedPatient?.patientId).toBe('PAT-00100');
+    expect(result.status).toBe('CONFLICT_AMBIGUOUS');
+    expect(result.conflictReason).toBe('PHONE_MATCH_REQUIRES_REVIEW');
+    expect(result.resolvedPatient).toBeNull();
+    expect(result.warnings?.some((w) => w.includes('PAT-00100'))).toBe(true);
   });
 
   it('resolves Saudi patient when phone is Saudi local 0512345678', async () => {
@@ -94,7 +100,9 @@ describe('Resolve Patient Identity - Dual Phone Formats (US3)', () => {
       mockGateway
     );
 
-    expect(result.status).toBe('RESOLVED_PHONE_AND_NAME');
-    expect(result.resolvedPatient?.patientId).toBe('PAT-SA-002');
+    expect(result.status).toBe('CONFLICT_AMBIGUOUS');
+    expect(result.conflictReason).toBe('PHONE_MATCH_REQUIRES_REVIEW');
+    expect(result.resolvedPatient).toBeNull();
+    expect(result.warnings?.some((w) => w.includes('PAT-SA-002'))).toBe(true);
   });
 });

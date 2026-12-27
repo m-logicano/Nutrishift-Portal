@@ -41,6 +41,7 @@ export interface AssessmentDetailViewProps {
   readonly patientEmail?: string | null;
   readonly version: number;
   readonly conflictReason: string | null;
+  readonly warnings?: readonly string[];
   readonly staffNotes: string | null;
   readonly rawUnmappedQuestions: readonly RawUnmappedQuestion[];
   readonly syncStatus: AssessmentSyncState | null;
@@ -76,6 +77,7 @@ export function AssessmentDetailView({
   patientEmail,
   version,
   conflictReason,
+  warnings = [],
   staffNotes,
   rawUnmappedQuestions,
   syncStatus,
@@ -177,6 +179,8 @@ export function AssessmentDetailView({
                   <PatientProfileLink
                     patientId={patientId}
                     patientName={`${patientName || patientId} (${patientId})`}
+                    patientPhone={patientPhone}
+                    patientEmail={patientEmail}
                     className="text-[#1C3B2B] hover:underline font-bold"
                   />
                 ) : (
@@ -212,6 +216,13 @@ export function AssessmentDetailView({
               <div className="text-rose-700 font-mono text-sm">
                 {copy.review.conflictReasonPrefix} {conflictReason}
               </div>
+            )}
+            {warnings.length > 0 && (
+              <ul className="list-disc list-inside text-xs text-rose-800 space-y-1 pt-1">
+                {warnings.map((warning, idx) => (
+                  <li key={`${idx}-${warning.slice(0, 24)}`}>{warning}</li>
+                ))}
+              </ul>
             )}
           </div>
         )}

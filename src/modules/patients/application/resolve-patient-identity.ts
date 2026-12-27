@@ -12,6 +12,7 @@ import type {
 export interface ResolvePatientIdentityInput {
   code?: string;
   phone?: string;
+  email?: string;
   fullName?: string;
   appointmentId?: string;
   age?: number;
@@ -32,6 +33,17 @@ export interface ResolvePatientIdentityResult {
   resolvedPatient: CandidatePatientSummary | null;
   conflictReason?: ConflictReason;
   warnings?: string[];
+}
+
+function formatCandidateHint(
+  candidates: ReadonlyArray<{ name: string; patient_name: string }>
+): string {
+  const labels = candidates.map((c) => `${c.name} (${c.patient_name})`);
+  return labels.join(', ');
+}
+
+function isSyntheticEmail(email: string): boolean {
+  return email.toLowerCase().endsWith(ASSESSMENT_CONFIG.syntheticEmailDomain);
 }
 
 function checkDiscrepancies(
@@ -93,9 +105,10 @@ export async function resolvePatientIdentity(
   input: ResolvePatientIdentityInput,
   patientGateway = new ERPNextPatientGateway()
 ): Promise<ResolvePatientIdentityResult> {
-  const { code, phone, fullName, appointmentId, age, gender } = input;
+  const { code, phone, email, fullName, appointmentId, age, gender } = input;
+  const fallbackWarnings: string[] = [];
 
-  // 1. Tier 1: Exact Patient Code Matching
+  // 1. Tier 1: Exact Patient Code Matching (auto-links subject to appointment guards)
   if (code && code.trim()) {
     const cleanCode = code.trim();
     const candidate = await patientGateway.findPatientByCode(cleanCode);
@@ -123,7 +136,6 @@ export async function resolvePatientIdentity(
           );
 
           if (appointment) {
-            // Check cancellation status
             if (appointment.status?.toLowerCase() === 'cancelled') {
               return {
                 status: 'CONFLICT_CANCELLED',
@@ -136,7 +148,6 @@ export async function resolvePatientIdentity(
               };
             }
 
-            // Cross-check patient ownership
             if (appointment.patient && appointment.patient !== candidate.name) {
               return {
                 status: 'CONFLICT_TAMPERED',
@@ -178,9 +189,11 @@ export async function resolvePatientIdentity(
         warnings: combinedWarnings.length > 0 ? combinedWarnings : undefined,
       };
     }
+
+    fallbackWarnings.push(`Supplied patient code ${cleanCode} was not found in ERPNext.`);
   }
 
-  // 2. Tier 2: Phone + First Name Search across Family Tree
+  // 2. Tier 2: Phone Match (always requires staff review to prevent unauthorized record edits)
   if (phone && phone.trim()) {
     const dual = normalizePhoneDual(phone);
     const phoneCandidates = await patientGateway.findPatientsByPhone([
@@ -194,70 +207,82 @@ export async function resolvePatientIdentity(
       const nameMatches = fullName ? areFirstNamesMatching(fullName, single.patient_name) : true;
       const discrepancies = checkDiscrepancies(single, age, gender);
 
-      const summary: CandidatePatientSummary = {
-        patientId: single.name,
-        patientName: single.patient_name,
-        mobile: single.mobile || '',
-        customer: single.customer || undefined,
-        familyRole: single.custom_family_role || undefined,
-        primaryPatientId: single.custom_primary_patient || undefined,
+      return {
+        status: 'CONFLICT_AMBIGUOUS',
+        resolvedPatient: null,
+        conflictReason: nameMatches ? 'PHONE_MATCH_REQUIRES_REVIEW' : 'NAME_MISMATCH',
+        warnings: [
+          ...fallbackWarnings,
+          nameMatches
+            ? `Phone matched candidate patient: ${formatCandidateHint([single])}. Staff review required before linking.`
+            : `Phone matched candidate patient ${formatCandidateHint([single])}, but submitted name was ${fullName}`,
+          ...discrepancies,
+        ],
       };
+    } else if (phoneCandidates.length > 1) {
+      const matchingMembers = fullName
+        ? phoneCandidates.filter((p) => areFirstNamesMatching(fullName, p.patient_name))
+        : [];
 
-      if (nameMatches) {
-        return {
-          status: 'RESOLVED_PHONE_AND_NAME',
-          resolvedPatient: summary,
-          warnings: discrepancies.length > 0 ? discrepancies : undefined,
-        };
-      } else {
+      if (matchingMembers.length === 1) {
+        const match = matchingMembers[0];
+        const discrepancies = checkDiscrepancies(match, age, gender);
         return {
           status: 'CONFLICT_AMBIGUOUS',
           resolvedPatient: null,
-          conflictReason: 'NAME_MISMATCH',
+          conflictReason: 'PHONE_MATCH_REQUIRES_REVIEW',
           warnings: [
-            `Phone matched patient ${single.patient_name}, but submitted name was ${fullName}`,
+            ...fallbackWarnings,
+            `Phone and first name matched family candidate: ${formatCandidateHint([match])}. Staff review required before linking.`,
             ...discrepancies,
           ],
         };
-      }
-    } else if (phoneCandidates.length > 1) {
-      // Multiple family members share phone
-      if (fullName) {
-        const matchingMembers = phoneCandidates.filter((p) =>
-          areFirstNamesMatching(fullName, p.patient_name)
-        );
-
-        if (matchingMembers.length === 1) {
-          const match = matchingMembers[0];
-          const discrepancies = checkDiscrepancies(match, age, gender);
-          return {
-            status: 'RESOLVED_FAMILY_MEMBER',
-            resolvedPatient: {
-              patientId: match.name,
-              patientName: match.patient_name,
-              mobile: match.mobile || '',
-              customer: match.customer || undefined,
-              familyRole: match.custom_family_role || undefined,
-            },
-            warnings: discrepancies.length > 0 ? discrepancies : undefined,
-          };
-        }
       }
 
       return {
         status: 'CONFLICT_AMBIGUOUS',
         resolvedPatient: null,
         conflictReason: 'AMBIGUOUS_FAMILY_MEMBER',
-        warnings: [`Multiple patients share phone ${dual.e164 || phone} without unambiguous name match`],
+        warnings: [
+          ...fallbackWarnings,
+          `Multiple patients share phone ${dual.e164 || phone}: ${formatCandidateHint(phoneCandidates)}`,
+        ],
       };
     }
   }
 
-  // 3. Tier 3: Conflict - Unregistered entity
+  // 3. Tier 3: Email Match (always requires staff review to prevent unauthorized record edits)
+  if (email && email.trim()) {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!isSyntheticEmail(cleanEmail)) {
+      const emailCandidates = await patientGateway.findPatientsByEmail(cleanEmail);
+      if (emailCandidates.length > 0) {
+        const discrepancies =
+          emailCandidates.length === 1
+            ? checkDiscrepancies(emailCandidates[0], age, gender)
+            : [];
+        return {
+          status: 'CONFLICT_AMBIGUOUS',
+          resolvedPatient: null,
+          conflictReason: 'EMAIL_MATCH_REQUIRES_REVIEW',
+          warnings: [
+            ...fallbackWarnings,
+            `Email matched candidate patient(s): ${formatCandidateHint(emailCandidates)}. Staff review required before linking.`,
+            ...discrepancies,
+          ],
+        };
+      }
+    }
+  }
+
+  // 4. Unregistered Fallback
   return {
     status: 'CONFLICT_UNREGISTERED',
     resolvedPatient: null,
     conflictReason: 'UNREGISTERED_PATIENT',
-    warnings: ['No patient or customer record could be resolved from submission credentials'],
+    warnings: [
+      ...fallbackWarnings,
+      'No patient or customer record could be resolved from submission credentials',
+    ],
   };
 }

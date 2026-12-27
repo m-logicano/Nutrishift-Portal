@@ -62,6 +62,9 @@ export async function POST(req: NextRequest) {
         : verification.reason === 'missing_signature_header'
         ? 'Missing webhook signature'
         : 'Invalid webhook signature';
+    console.error(
+      `[Assessment Webhook] Auth rejected status=${verification.httpStatus} reason=${verification.reason}`
+    );
     return NextResponse.json(
       { error: message, reason: verification.reason },
       { status: verification.httpStatus }
@@ -72,6 +75,7 @@ export async function POST(req: NextRequest) {
   try {
     body = JSON.parse(rawBody);
   } catch {
+    console.error('[Assessment Webhook] Rejected invalid JSON payload status=400');
     return NextResponse.json({ error: 'Invalid JSON payload' }, { status: 400 });
   }
 
@@ -88,6 +92,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const formIdHint =
+      body && typeof body === 'object' && 'formId' in body && typeof (body as { formId?: unknown }).formId === 'string'
+        ? (body as { formId: string }).formId
+        : 'unknown';
+    const issuePaths = parsed.error.issues.map((i) => i.path.join('.') || 'root').join(', ');
+    console.error(
+      `[Assessment Webhook] Schema validation failed status=400 formId=${formIdHint} paths=[${issuePaths}]`
+    );
     return NextResponse.json(
       { error: 'Invalid webhook schema', details: parsed.error.issues },
       { status: 400 }
