@@ -98,6 +98,11 @@ export const NAV_SECTIONS: NavSection[] = [
         icon: Briefcase,
       },
       {
+        href: '/admin/settings/occupations',
+        label: SETTINGS_COPY.tabs.occupations,
+        icon: Users,
+      },
+      {
         href: '/admin/settings/assessments',
         label: SETTINGS_COPY.tabs.assessments,
         icon: ClipboardCheck,

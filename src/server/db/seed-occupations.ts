@@ -12,7 +12,10 @@ export interface SeedOccupationsResult {
   readonly totalSeedDefinitions: number;
 }
 
-const MIGRATION_FILE = '056-create-occupations-catalog.sql';
+const MIGRATION_FILES = [
+  '056-create-occupations-catalog.sql',
+  '063-add-occupation-prefixes-and-form-messages.sql',
+] as const;
 
 async function ensureMigrationApplied(): Promise<void> {
   const pool = getMariaDbPool();
@@ -20,22 +23,24 @@ async function ensureMigrationApplied(): Promise<void> {
     throw new Error('[seedOccupations] MariaDB pool unavailable. Check DATABASE_URL.');
   }
 
-  const fullPath = path.join(process.cwd(), 'src/server/db/migrations', MIGRATION_FILE);
-  if (!fs.existsSync(fullPath)) {
-    throw new Error(`[seedOccupations] Missing migration file: ${fullPath}`);
-  }
+  for (const migrationFile of MIGRATION_FILES) {
+    const fullPath = path.join(process.cwd(), 'src/server/db/migrations', migrationFile);
+    if (!fs.existsSync(fullPath)) {
+      throw new Error(`[seedOccupations] Missing migration file: ${fullPath}`);
+    }
 
-  const sql = fs.readFileSync(fullPath, 'utf8');
-  const statements = sql
-    .split(/\r?\n/)
-    .filter((line) => !line.trimStart().startsWith('--'))
-    .join('\n')
-    .split(/;\s*(?:\r?\n|$)/)
-    .map((s) => s.trim())
-    .filter(Boolean);
+    const sql = fs.readFileSync(fullPath, 'utf8');
+    const statements = sql
+      .split(/\r?\n/)
+      .filter((line) => !line.trimStart().startsWith('--'))
+      .join('\n')
+      .split(/;\s*(?:\r?\n|$)/)
+      .map((s) => s.trim())
+      .filter(Boolean);
 
-  for (const statement of statements) {
-    await pool.query(statement);
+    for (const statement of statements) {
+      await pool.query(statement);
+    }
   }
 }
 

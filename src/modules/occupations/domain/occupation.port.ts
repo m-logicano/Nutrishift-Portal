@@ -1,5 +1,9 @@
 import type { OccupationSeedItem } from '@/config/occupations.seed';
-import type { CreateOccupationRepoInput, OccupationItem } from './occupation.types';
+import type {
+  CreateOccupationRepoInput,
+  OccupationItem,
+  UpdateOccupationPrefixesRepoInput,
+} from './occupation.types';
 
 /**
  * Repository Port for tenant-scoped Occupation catalog persistence (DIP).
@@ -9,6 +13,7 @@ export interface OccupationRepositoryPort {
   findByNormalizedKey(tenantId: string, normalizedKey: string): Promise<OccupationItem | null>;
   countCustom(tenantId: string): Promise<number>;
   create(input: CreateOccupationRepoInput): Promise<OccupationItem>;
+  updatePrefixes(input: UpdateOccupationPrefixesRepoInput): Promise<OccupationItem | null>;
   seedDefaults(
     tenantId: string,
     seeds: readonly OccupationSeedItem[]

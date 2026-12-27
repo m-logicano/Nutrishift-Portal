@@ -7,13 +7,24 @@ export const OccupationItemSchema = z.object({
   labelAr: z.string().min(1),
   labelEn: z.string().nullable(),
   category: z.string().nullable(),
+  prefixMaleAr: z.string().nullable().optional(),
+  prefixFemaleAr: z.string().nullable().optional(),
+  prefixMaleEn: z.string().nullable().optional(),
+  prefixFemaleEn: z.string().nullable().optional(),
   sortOrder: z.number().int(),
   isSystemDefault: z.boolean(),
 });
 
 export type OccupationItem = z.infer<typeof OccupationItemSchema>;
 
-export interface CreateOccupationRepoInput {
+export interface OccupationPrefixes {
+  readonly prefixMaleAr: string | null;
+  readonly prefixFemaleAr: string | null;
+  readonly prefixMaleEn: string | null;
+  readonly prefixFemaleEn: string | null;
+}
+
+export interface CreateOccupationRepoInput extends OccupationPrefixes {
   readonly tenantId: string;
   readonly labelAr: string;
   readonly labelEn: string | null;
@@ -21,6 +32,11 @@ export interface CreateOccupationRepoInput {
   readonly normalizedKeyEn: string | null;
   readonly category: string | null;
   readonly createdBy: string | null;
+}
+
+export interface UpdateOccupationPrefixesRepoInput extends OccupationPrefixes {
+  readonly tenantId: string;
+  readonly id: string;
 }
 
 export type OccupationActionErrorCode =
@@ -98,13 +114,29 @@ export function deriveBilingualLabels(cleanedLabel: string): {
   };
 }
 
+function optionalPrefixSchema(maxLength: number) {
+  return z
+    .string()
+    .transform(sanitizeOccupationLabel)
+    .pipe(z.string().max(maxLength))
+    .transform((val) => (val.length > 0 ? val : null))
+    .nullable()
+    .optional();
+}
+
 /**
  * Builds the localized Zod schema for creating a new occupation catalog entry.
  */
 export function createOccupationInputSchema(locale: 'ar' | 'en' = 'ar') {
   const copy = getFormFieldsCopy(locale).occupation.validation;
-  const { minLabelLength, maxLabelLength, maxCategoryLength, meaningfulLetterPattern, forbiddenUrlPattern } =
-    OCCUPATION_CONFIG.validation;
+  const {
+    minLabelLength,
+    maxLabelLength,
+    maxPrefixLength,
+    maxCategoryLength,
+    meaningfulLetterPattern,
+    forbiddenUrlPattern,
+  } = OCCUPATION_CONFIG.validation;
 
   return z.object({
     label: z
@@ -123,7 +155,28 @@ export function createOccupationInputSchema(locale: 'ar' | 'en' = 'ar') {
       .transform(sanitizeOccupationLabel)
       .pipe(z.string().max(maxCategoryLength))
       .optional(),
+    prefixMaleAr: optionalPrefixSchema(maxPrefixLength),
+    prefixFemaleAr: optionalPrefixSchema(maxPrefixLength),
+    prefixMaleEn: optionalPrefixSchema(maxPrefixLength),
+    prefixFemaleEn: optionalPrefixSchema(maxPrefixLength),
+  });
+}
+
+/**
+ * Builds the localized Zod schema for updating canonical prefixes on an existing occupation.
+ */
+export function updateOccupationPrefixesInputSchema() {
+  const { maxPrefixLength } = OCCUPATION_CONFIG.validation;
+  return z.object({
+    id: z.string().trim().min(1),
+    prefixMaleAr: optionalPrefixSchema(maxPrefixLength),
+    prefixFemaleAr: optionalPrefixSchema(maxPrefixLength),
+    prefixMaleEn: optionalPrefixSchema(maxPrefixLength),
+    prefixFemaleEn: optionalPrefixSchema(maxPrefixLength),
   });
 }
 
 export type CreateOccupationInput = z.input<ReturnType<typeof createOccupationInputSchema>>;
+export type UpdateOccupationPrefixesInput = z.input<
+  ReturnType<typeof updateOccupationPrefixesInputSchema>
+>;

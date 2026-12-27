@@ -8,7 +8,10 @@ import {
   clearOccupationMemoryStoreForTests,
   occupationRepository,
 } from '../../infrastructure/occupation.repo';
-import { createOccupationAction } from '../occupation.actions';
+import {
+  createOccupationAction,
+  updateOccupationPrefixesAction,
+} from '../occupation.actions';
 import { listOccupations } from '../occupation.service';
 
 const TENANT_ID = 'tenant-test-occ';
@@ -135,5 +138,67 @@ describe('createOccupationAction & listOccupations', () => {
       expect(result.code).toBe('LIMIT_REACHED');
     }
     expect(mockRepo.create).not.toHaveBeenCalled();
+  });
+
+  it('persists optional prefixes on create and restricts prefix updates to staff actors', async () => {
+    const auditMock = vi.fn().mockResolvedValue(undefined);
+    const staffActor = async () => ({
+      userId: 'u-staff',
+      email: 'admin@example.com',
+      kind: 'staff' as const,
+      role: 'admin',
+    });
+
+    const created = await createOccupationAction(
+      {
+        label: 'طبيب بيطري',
+        prefixMaleAr: 'د.',
+        prefixFemaleAr: 'د.',
+        prefixMaleEn: 'Dr.',
+        prefixFemaleEn: 'Dr.',
+      },
+      'ar',
+      { repo: occupationRepository, getActor: staffActor, getTenantId: () => TENANT_ID, audit: auditMock }
+    );
+    expect(created.success).toBe(true);
+    if (!created.success) return;
+    expect(created.item.prefixMaleAr).toBe('د.');
+    expect(created.item.prefixMaleEn).toBe('Dr.');
+
+    const rejected = await updateOccupationPrefixesAction(
+      { id: created.item.id, prefixMaleAr: 'أ.' },
+      'ar',
+      {
+        repo: occupationRepository,
+        getActor: async () => ({
+          userId: 'u-cust',
+          email: 'cust@example.com',
+          kind: 'portal',
+          role: 'customer',
+        }),
+        getTenantId: () => TENANT_ID,
+        audit: auditMock,
+      }
+    );
+    expect(rejected.success).toBe(false);
+    if (!rejected.success) expect(rejected.code).toBe('UNAUTHORIZED');
+
+    const updated = await updateOccupationPrefixesAction(
+      {
+        id: created.item.id,
+        prefixMaleAr: 'الدكتور',
+        prefixFemaleAr: 'الدكتورة',
+        prefixMaleEn: 'Dr.',
+        prefixFemaleEn: 'Dr.',
+      },
+      'ar',
+      { repo: occupationRepository, getActor: staffActor, getTenantId: () => TENANT_ID, audit: auditMock }
+    );
+    expect(updated.success).toBe(true);
+    if (updated.success) {
+      expect(updated.item.prefixMaleAr).toBe('الدكتور');
+      expect(updated.item.prefixFemaleAr).toBe('الدكتورة');
+    }
+    expect(auditMock).toHaveBeenCalledTimes(2);
   });
 });

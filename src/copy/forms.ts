@@ -67,6 +67,25 @@ export interface FormFieldCopy {
     retryLabel: string;
     createError: string;
     legacyBadge: string;
+    prefixes: {
+      sectionTitle: string;
+      optionalHint: string;
+      maleArLabel: string;
+      femaleArLabel: string;
+      maleEnLabel: string;
+      femaleEnLabel: string;
+      maleArPlaceholder: string;
+      femaleArPlaceholder: string;
+      maleEnPlaceholder: string;
+      femaleEnPlaceholder: string;
+      saveLabel: string;
+      savingLabel: string;
+      cancelLabel: string;
+      editAction: string;
+      updatedToast: string;
+      updateError: string;
+      defaultFallbackNote: string;
+    };
     validation: {
       tooShort: string;
       tooLong: string;
@@ -147,6 +166,25 @@ export const FORM_FIELDS_COPY: Record<'ar' | 'en', FormFieldCopy> = {
       retryLabel: 'إعادة المحاولة',
       createError: 'تعذّر إضافة المهنة الجديدة. يرجى المحاولة مرة أخرى.',
       legacyBadge: 'مسجلة سابقاً',
+      prefixes: {
+        sectionTitle: 'ألقاب المخاطبة الرسمية للمهنة (اختياري)',
+        optionalHint: 'لو سبت الحقول فاضية النظام هيستخدم أستاذ / أستاذة و Mr. / Ms. تلقائياً.',
+        maleArLabel: 'لقب الذكور (عربي)',
+        femaleArLabel: 'لقب الإناث (عربي)',
+        maleEnLabel: 'لقب الذكور (إنجليزي)',
+        femaleEnLabel: 'لقب الإناث (إنجليزي)',
+        maleArPlaceholder: 'مثال: د. / م. / أستاذ',
+        femaleArPlaceholder: 'مثال: د. / م. / أستاذة',
+        maleEnPlaceholder: 'مثال: Dr. / Eng. / Mr.',
+        femaleEnPlaceholder: 'مثال: Dr. / Eng. / Ms.',
+        saveLabel: 'حفظ المهنة والألقاب',
+        savingLabel: 'جارٍ الحفظ...',
+        cancelLabel: 'إلغاء',
+        editAction: 'تعديل الألقاب',
+        updatedToast: 'تم تحديث ألقاب المهنة بنجاح.',
+        updateError: 'تعذّر تحديث ألقاب المهنة.',
+        defaultFallbackNote: 'افتراضي (أستاذ / أستاذة)',
+      },
       validation: {
         tooShort: 'اسم المهنة يجب أن يتكون من حرفين على الأقل.',
         tooLong: 'اسم المهنة يجب ألا يتجاوز 120 حرفاً.',
@@ -225,6 +263,25 @@ export const FORM_FIELDS_COPY: Record<'ar' | 'en', FormFieldCopy> = {
       retryLabel: 'Retry',
       createError: 'Could not add the new occupation. Please try again.',
       legacyBadge: 'Existing',
+      prefixes: {
+        sectionTitle: 'Canonical Salutation Prefixes (Optional)',
+        optionalHint: 'Leave blank to fall back to أستاذ / أستاذة and Mr. / Ms. automatically.',
+        maleArLabel: 'Male Prefix (AR)',
+        femaleArLabel: 'Female Prefix (AR)',
+        maleEnLabel: 'Male Prefix (EN)',
+        femaleEnLabel: 'Female Prefix (EN)',
+        maleArPlaceholder: 'e.g. د. / م. / أستاذ',
+        femaleArPlaceholder: 'e.g. د. / م. / أستاذة',
+        maleEnPlaceholder: 'e.g. Dr. / Eng. / Mr.',
+        femaleEnPlaceholder: 'e.g. Dr. / Eng. / Ms.',
+        saveLabel: 'Save Occupation & Prefixes',
+        savingLabel: 'Saving...',
+        cancelLabel: 'Cancel',
+        editAction: 'Edit Prefixes',
+        updatedToast: 'Occupation prefixes updated successfully.',
+        updateError: 'Could not update occupation prefixes.',
+        defaultFallbackNote: 'Default (Mr. / Ms.)',
+      },
       validation: {
         tooShort: 'Occupation must be at least 2 characters.',
         tooLong: 'Occupation must not exceed 120 characters.',

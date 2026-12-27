@@ -14,6 +14,7 @@ import {
   normalizeOccupationKey,
   type CreateOccupationRepoInput,
   type OccupationItem,
+  type UpdateOccupationPrefixesRepoInput,
 } from '../domain/occupation.types';
 
 interface OccupationRow extends RowDataPacket {
@@ -24,6 +25,10 @@ interface OccupationRow extends RowDataPacket {
   normalized_key: string;
   normalized_key_en: string | null;
   category: string | null;
+  prefix_male_ar: string | null;
+  prefix_female_ar: string | null;
+  prefix_male_en: string | null;
+  prefix_female_en: string | null;
   sort_order: number;
   is_system_default: number | boolean;
   is_active: number | boolean;
@@ -48,8 +53,27 @@ function mapRowToItem(row: OccupationRow): OccupationItem {
     labelAr: row.label_ar,
     labelEn: row.label_en,
     category: row.category,
+    prefixMaleAr: row.prefix_male_ar ?? null,
+    prefixFemaleAr: row.prefix_female_ar ?? null,
+    prefixMaleEn: row.prefix_male_en ?? null,
+    prefixFemaleEn: row.prefix_female_en ?? null,
     sortOrder: Number(row.sort_order),
     isSystemDefault: Boolean(row.is_system_default),
+  };
+}
+
+function toPublicItem(rec: MemoryOccupationRecord): OccupationItem {
+  return {
+    id: rec.id,
+    labelAr: rec.labelAr,
+    labelEn: rec.labelEn,
+    category: rec.category,
+    prefixMaleAr: rec.prefixMaleAr ?? null,
+    prefixFemaleAr: rec.prefixFemaleAr ?? null,
+    prefixMaleEn: rec.prefixMaleEn ?? null,
+    prefixFemaleEn: rec.prefixFemaleEn ?? null,
+    sortOrder: rec.sortOrder,
+    isSystemDefault: rec.isSystemDefault,
   };
 }
 
@@ -78,14 +102,7 @@ function filterMemoryRecords(tenantId: string, search?: string, limit?: number):
     })
     .sort((a, b) => a.sortOrder - b.sortOrder || a.labelAr.localeCompare(b.labelAr, 'ar'))
     .slice(0, maxRows)
-    .map(({ id, labelAr, labelEn, category, sortOrder, isSystemDefault }) => ({
-      id,
-      labelAr,
-      labelEn,
-      category,
-      sortOrder,
-      isSystemDefault,
-    }));
+    .map(toPublicItem);
 }
 
 /**
@@ -108,7 +125,9 @@ export class MariaDbOccupationRepository implements OccupationRepositoryPort {
 
     if (!trimmedSearch) {
       const rows = await executeQuery<OccupationRow[]>(
-        `SELECT id, tenant_id, label_ar, label_en, normalized_key, normalized_key_en, category, sort_order, is_system_default, is_active
+        `SELECT id, tenant_id, label_ar, label_en, normalized_key, normalized_key_en, category,
+                prefix_male_ar, prefix_female_ar, prefix_male_en, prefix_female_en,
+                sort_order, is_system_default, is_active
          FROM occupations
          WHERE tenant_id = ? AND is_active = 1
          ORDER BY sort_order ASC, label_ar ASC
@@ -122,7 +141,9 @@ export class MariaDbOccupationRepository implements OccupationRepositoryPort {
     const likePattern = `%${normalizedNeedle}%`;
     const rawPattern = `%${trimmedSearch.toLowerCase()}%`;
     const rows = await executeQuery<OccupationRow[]>(
-      `SELECT id, tenant_id, label_ar, label_en, normalized_key, normalized_key_en, category, sort_order, is_system_default, is_active
+      `SELECT id, tenant_id, label_ar, label_en, normalized_key, normalized_key_en, category,
+              prefix_male_ar, prefix_female_ar, prefix_male_en, prefix_female_en,
+              sort_order, is_system_default, is_active
        FROM occupations
        WHERE tenant_id = ?
          AND is_active = 1
@@ -153,18 +174,13 @@ export class MariaDbOccupationRepository implements OccupationRepositoryPort {
           (rec.normalizedKey === normalizedKey || rec.normalizedKeyEn === normalizedKey)
       );
       if (!match) return null;
-      return {
-        id: match.id,
-        labelAr: match.labelAr,
-        labelEn: match.labelEn,
-        category: match.category,
-        sortOrder: match.sortOrder,
-        isSystemDefault: match.isSystemDefault,
-      };
+      return toPublicItem(match);
     }
 
     const rows = await executeQuery<OccupationRow[]>(
-      `SELECT id, tenant_id, label_ar, label_en, normalized_key, normalized_key_en, category, sort_order, is_system_default, is_active
+      `SELECT id, tenant_id, label_ar, label_en, normalized_key, normalized_key_en, category,
+              prefix_male_ar, prefix_female_ar, prefix_male_en, prefix_female_en,
+              sort_order, is_system_default, is_active
        FROM occupations
        WHERE tenant_id = ?
          AND is_active = 1
@@ -209,27 +225,25 @@ export class MariaDbOccupationRepository implements OccupationRepositoryPort {
         normalizedKey: input.normalizedKey,
         normalizedKeyEn: input.normalizedKeyEn,
         category: input.category,
+        prefixMaleAr: input.prefixMaleAr,
+        prefixFemaleAr: input.prefixFemaleAr,
+        prefixMaleEn: input.prefixMaleEn,
+        prefixFemaleEn: input.prefixFemaleEn,
         sortOrder: OCCUPATION_CONFIG.defaults.customSortOrder,
         isSystemDefault: false,
         isActive: true,
       };
       memoryStore.set(id, rec);
-      return {
-        id: rec.id,
-        labelAr: rec.labelAr,
-        labelEn: rec.labelEn,
-        category: rec.category,
-        sortOrder: rec.sortOrder,
-        isSystemDefault: rec.isSystemDefault,
-      };
+      return toPublicItem(rec);
     }
 
     try {
       await executeQuery<ResultSetHeader>(
         `INSERT INTO occupations (
           id, tenant_id, label_ar, label_en, normalized_key, normalized_key_en,
-          category, sort_order, is_system_default, is_active, created_by
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ?)`,
+          category, prefix_male_ar, prefix_female_ar, prefix_male_en, prefix_female_en,
+          sort_order, is_system_default, is_active, created_by
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ?)`,
         [
           id,
           input.tenantId,
@@ -238,6 +252,10 @@ export class MariaDbOccupationRepository implements OccupationRepositoryPort {
           input.normalizedKey,
           input.normalizedKeyEn,
           input.category ?? OCCUPATION_CONFIG.defaults.fallbackCategory,
+          input.prefixMaleAr,
+          input.prefixFemaleAr,
+          input.prefixMaleEn,
+          input.prefixFemaleEn,
           OCCUPATION_CONFIG.defaults.customSortOrder,
           input.createdBy,
         ]
@@ -247,6 +265,10 @@ export class MariaDbOccupationRepository implements OccupationRepositoryPort {
         labelAr: input.labelAr,
         labelEn: input.labelEn,
         category: input.category ?? OCCUPATION_CONFIG.defaults.fallbackCategory,
+        prefixMaleAr: input.prefixMaleAr,
+        prefixFemaleAr: input.prefixFemaleAr,
+        prefixMaleEn: input.prefixMaleEn,
+        prefixFemaleEn: input.prefixFemaleEn,
         sortOrder: OCCUPATION_CONFIG.defaults.customSortOrder,
         isSystemDefault: false,
       };
@@ -257,6 +279,55 @@ export class MariaDbOccupationRepository implements OccupationRepositoryPort {
       }
       throw err;
     }
+  }
+
+  async updatePrefixes(input: UpdateOccupationPrefixesRepoInput): Promise<OccupationItem | null> {
+    const pool = getMariaDbPool();
+    assertMariaDbOrTest(pool, 'MariaDbOccupationRepository.updatePrefixes');
+
+    if (!pool && isVitestRuntime()) {
+      const existing = memoryStore.get(input.id);
+      if (!existing || existing.tenantId !== input.tenantId || !existing.isActive) {
+        return null;
+      }
+      const updated: MemoryOccupationRecord = {
+        ...existing,
+        prefixMaleAr: input.prefixMaleAr,
+        prefixFemaleAr: input.prefixFemaleAr,
+        prefixMaleEn: input.prefixMaleEn,
+        prefixFemaleEn: input.prefixFemaleEn,
+      };
+      memoryStore.set(input.id, updated);
+      return toPublicItem(updated);
+    }
+
+    await executeQuery<ResultSetHeader>(
+      `UPDATE occupations
+       SET prefix_male_ar = ?,
+           prefix_female_ar = ?,
+           prefix_male_en = ?,
+           prefix_female_en = ?
+       WHERE tenant_id = ? AND id = ? AND is_active = 1`,
+      [
+        input.prefixMaleAr,
+        input.prefixFemaleAr,
+        input.prefixMaleEn,
+        input.prefixFemaleEn,
+        input.tenantId,
+        input.id,
+      ]
+    );
+
+    const rows = await executeQuery<OccupationRow[]>(
+      `SELECT id, tenant_id, label_ar, label_en, normalized_key, normalized_key_en, category,
+              prefix_male_ar, prefix_female_ar, prefix_male_en, prefix_female_en,
+              sort_order, is_system_default, is_active
+       FROM occupations
+       WHERE tenant_id = ? AND id = ? AND is_active = 1
+       LIMIT 1`,
+      [input.tenantId, input.id]
+    );
+    return rows[0] ? mapRowToItem(rows[0]) : null;
   }
 
   async seedDefaults(
@@ -285,6 +356,10 @@ export class MariaDbOccupationRepository implements OccupationRepositoryPort {
           normalizedKey,
           normalizedKeyEn: normalizeOccupationKey(seed.labelEn),
           category: seed.category,
+          prefixMaleAr: seed.prefixMaleAr,
+          prefixFemaleAr: seed.prefixFemaleAr,
+          prefixMaleEn: seed.prefixMaleEn,
+          prefixFemaleEn: seed.prefixFemaleEn,
           sortOrder: seed.sortOrder,
           isSystemDefault: true,
           isActive: true,
@@ -300,10 +375,16 @@ export class MariaDbOccupationRepository implements OccupationRepositoryPort {
       const id = `occ_seed_${crypto.createHash('sha1').update(`${tenantId}:${normalizedKey}`).digest('hex').slice(0, 16)}`;
 
       const result = await executeQuery<ResultSetHeader>(
-        `INSERT IGNORE INTO occupations (
+        `INSERT INTO occupations (
           id, tenant_id, label_ar, label_en, normalized_key, normalized_key_en,
-          category, sort_order, is_system_default, is_active, created_by
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1, 'system_seed')`,
+          category, prefix_male_ar, prefix_female_ar, prefix_male_en, prefix_female_en,
+          sort_order, is_system_default, is_active, created_by
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, 'system_seed')
+        ON DUPLICATE KEY UPDATE
+          prefix_male_ar = COALESCE(prefix_male_ar, VALUES(prefix_male_ar)),
+          prefix_female_ar = COALESCE(prefix_female_ar, VALUES(prefix_female_ar)),
+          prefix_male_en = COALESCE(prefix_male_en, VALUES(prefix_male_en)),
+          prefix_female_en = COALESCE(prefix_female_en, VALUES(prefix_female_en))`,
         [
           id,
           tenantId,
@@ -312,10 +393,14 @@ export class MariaDbOccupationRepository implements OccupationRepositoryPort {
           normalizedKey,
           normalizedKeyEn,
           seed.category,
+          seed.prefixMaleAr,
+          seed.prefixFemaleAr,
+          seed.prefixMaleEn,
+          seed.prefixFemaleEn,
           seed.sortOrder,
         ]
       );
-      if (result.affectedRows > 0) {
+      if (result.affectedRows === 1) {
         inserted += 1;
       } else {
         skipped += 1;

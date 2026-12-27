@@ -90,6 +90,11 @@ export function OccupationComboboxField({
   const [createError, setCreateError] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState<boolean>(false);
   const [reloadNonce, setReloadNonce] = useState<number>(0);
+  const [pendingCreateLabel, setPendingCreateLabel] = useState<string | null>(null);
+  const [draftPrefixMaleAr, setDraftPrefixMaleAr] = useState<string>('');
+  const [draftPrefixFemaleAr, setDraftPrefixFemaleAr] = useState<string>('');
+  const [draftPrefixMaleEn, setDraftPrefixMaleEn] = useState<string>('');
+  const [draftPrefixFemaleEn, setDraftPrefixFemaleEn] = useState<string>('');
 
   useEffect(() => {
     if (initialOptions && reloadNonce === 0) {
@@ -186,31 +191,57 @@ export function OccupationComboboxField({
     return mapped;
   }, [items, locale, value, isLoading, copy.legacyBadge]);
 
-  const handleCreateOption = useCallback(
-    async (query: string): Promise<void> => {
-      setCreateError(null);
-      setIsCreating(true);
-      try {
-        const result = await createOccupationAction({ label: query }, locale);
-        if (!result.success) {
-          setCreateError(result.error || copy.createError);
-          return;
-        }
-        setItems((prev) => {
-          const next = mergeOccupationItem(prev, result.item);
-          writeClientCache(next);
-          return next;
-        });
-        onChange(result.item.labelAr);
-      } catch (err: unknown) {
-        console.error('[OccupationComboboxField] Failed to create occupation:', err);
-        setCreateError(copy.createError);
-      } finally {
-        setIsCreating(false);
+  const handleCreateOption = useCallback(async (query: string): Promise<void> => {
+    setCreateError(null);
+    setPendingCreateLabel(query.trim());
+    setDraftPrefixMaleAr('');
+    setDraftPrefixFemaleAr('');
+    setDraftPrefixMaleEn('');
+    setDraftPrefixFemaleEn('');
+  }, []);
+
+  const handleConfirmCreate = useCallback(async (): Promise<void> => {
+    if (!pendingCreateLabel) return;
+    setCreateError(null);
+    setIsCreating(true);
+    try {
+      const result = await createOccupationAction(
+        {
+          label: pendingCreateLabel,
+          prefixMaleAr: draftPrefixMaleAr.trim() || null,
+          prefixFemaleAr: draftPrefixFemaleAr.trim() || null,
+          prefixMaleEn: draftPrefixMaleEn.trim() || null,
+          prefixFemaleEn: draftPrefixFemaleEn.trim() || null,
+        },
+        locale
+      );
+      if (!result.success) {
+        setCreateError(result.error || copy.createError);
+        return;
       }
-    },
-    [locale, onChange, copy.createError]
-  );
+      setItems((prev) => {
+        const next = mergeOccupationItem(prev, result.item);
+        writeClientCache(next);
+        return next;
+      });
+      onChange(result.item.labelAr);
+      setPendingCreateLabel(null);
+    } catch (err: unknown) {
+      console.error('[OccupationComboboxField] Failed to create occupation:', err);
+      setCreateError(copy.createError);
+    } finally {
+      setIsCreating(false);
+    }
+  }, [
+    pendingCreateLabel,
+    draftPrefixMaleAr,
+    draftPrefixFemaleAr,
+    draftPrefixMaleEn,
+    draftPrefixFemaleEn,
+    locale,
+    onChange,
+    copy.createError,
+  ]);
 
   const handleRetry = (): void => {
     occupationClientCache = null;
@@ -269,6 +300,104 @@ export function OccupationComboboxField({
         activeOptionClassName="bg-[#1C3B2B]/8 text-[#1C3B2B] font-bold"
         contentClassName="z-[120] border-slate-200/90 ring-1 ring-[#1C3B2B]/5"
       />
+
+      {pendingCreateLabel && (
+        <div
+          dir={dir}
+          className="rounded-xl border border-[#C59B48]/40 bg-[#F9F8F6] p-3 space-y-2.5 text-xs"
+        >
+          <div className="space-y-0.5">
+            <div className="font-bold text-[#1C3B2B]">
+              {copy.createPrefix} &ldquo;{pendingCreateLabel}&rdquo;
+            </div>
+            <div className="text-[11px] font-semibold text-[#56685E]">
+              {copy.prefixes.sectionTitle}
+            </div>
+            <p className="text-[10px] text-[#56685E]/80">{copy.prefixes.optionalHint}</p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <label className="space-y-1">
+              <span className="block text-[10px] font-semibold text-[#1C3B2B]">
+                {copy.prefixes.maleArLabel}
+              </span>
+              <input
+                type="text"
+                value={draftPrefixMaleAr}
+                onChange={(e) => setDraftPrefixMaleAr(e.target.value)}
+                placeholder={copy.prefixes.maleArPlaceholder}
+                maxLength={OCCUPATION_CONFIG.validation.maxPrefixLength}
+                disabled={isCreating}
+                className="w-full h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-800 focus:outline-none focus:border-[#1C3B2B] focus:ring-2 focus:ring-[#1C3B2B]/10"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block text-[10px] font-semibold text-[#1C3B2B]">
+                {copy.prefixes.femaleArLabel}
+              </span>
+              <input
+                type="text"
+                value={draftPrefixFemaleAr}
+                onChange={(e) => setDraftPrefixFemaleAr(e.target.value)}
+                placeholder={copy.prefixes.femaleArPlaceholder}
+                maxLength={OCCUPATION_CONFIG.validation.maxPrefixLength}
+                disabled={isCreating}
+                className="w-full h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-800 focus:outline-none focus:border-[#1C3B2B] focus:ring-2 focus:ring-[#1C3B2B]/10"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block text-[10px] font-semibold text-[#1C3B2B]">
+                {copy.prefixes.maleEnLabel}
+              </span>
+              <input
+                type="text"
+                value={draftPrefixMaleEn}
+                onChange={(e) => setDraftPrefixMaleEn(e.target.value)}
+                placeholder={copy.prefixes.maleEnPlaceholder}
+                maxLength={OCCUPATION_CONFIG.validation.maxPrefixLength}
+                disabled={isCreating}
+                dir="ltr"
+                className="w-full h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs text-left text-slate-800 focus:outline-none focus:border-[#1C3B2B] focus:ring-2 focus:ring-[#1C3B2B]/10"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block text-[10px] font-semibold text-[#1C3B2B]">
+                {copy.prefixes.femaleEnLabel}
+              </span>
+              <input
+                type="text"
+                value={draftPrefixFemaleEn}
+                onChange={(e) => setDraftPrefixFemaleEn(e.target.value)}
+                placeholder={copy.prefixes.femaleEnPlaceholder}
+                maxLength={OCCUPATION_CONFIG.validation.maxPrefixLength}
+                disabled={isCreating}
+                dir="ltr"
+                className="w-full h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs text-left text-slate-800 focus:outline-none focus:border-[#1C3B2B] focus:ring-2 focus:ring-[#1C3B2B]/10"
+              />
+            </label>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <button
+              type="button"
+              disabled={isCreating}
+              onClick={() => setPendingCreateLabel(null)}
+              className="h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+            >
+              {copy.prefixes.cancelLabel}
+            </button>
+            <button
+              type="button"
+              disabled={isCreating}
+              onClick={() => void handleConfirmCreate()}
+              className="inline-flex items-center gap-1 h-7 px-3 rounded-lg bg-[#1C3B2B] hover:bg-[#12251B] text-white text-[11px] font-semibold cursor-pointer disabled:opacity-60"
+            >
+              {isCreating && <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />}
+              <span>{isCreating ? copy.prefixes.savingLabel : copy.prefixes.saveLabel}</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {loadError && (
         <div

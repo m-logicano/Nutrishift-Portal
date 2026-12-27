@@ -6,6 +6,7 @@ export const OCCUPATION_CONFIG = {
   validation: {
     minLabelLength: 2,
     maxLabelLength: 120,
+    maxPrefixLength: 40,
     maxCategoryLength: 64,
     maxSearchLength: 120,
     /** Rejects numeric-only or punctuation-only gibberish */
@@ -30,10 +31,25 @@ export const OCCUPATION_CONFIG = {
   },
   audit: {
     createAction: 'occupation.catalog.create',
+    updatePrefixesAction: 'occupation.catalog.update_prefixes',
     targetType: 'OccupationCatalog',
   },
   defaults: {
     customSortOrder: 1000,
     fallbackCategory: 'other',
+    prefixes: {
+      ar: {
+        male: 'أستاذ',
+        female: 'أستاذة',
+      },
+      en: {
+        male: 'Mr.',
+        female: 'Ms.',
+      },
+    },
+    genericSalutation: {
+      ar: 'حضرتك',
+      en: 'there',
+    },
   },
 } as const;
