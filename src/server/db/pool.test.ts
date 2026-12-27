@@ -14,6 +14,7 @@ describe('Database Pool Configuration', () => {
     delete process.env.MARIADB_SSL;
     delete process.env.MYSQL_SSL;
     delete process.env.MARIADB_SSL_REJECT_UNAUTHORIZED;
+    delete process.env.MARIADB_CONNECT_TIMEOUT_MS;
     delete process.env.VERCEL;
   });
 
@@ -21,7 +22,7 @@ describe('Database Pool Configuration', () => {
     process.env = { ...originalEnv };
   });
 
-  it('uses serverless connection limit and TLS options when MARIADB_SSL=true on Vercel', () => {
+  it('uses serverless connection limit, timeout, and TLS options when MARIADB_SSL=true on Vercel', () => {
     process.env.VERCEL = '1';
     process.env.MARIADB_HOST = '83.171.249.94';
     process.env.MARIADB_PORT = '3306';
@@ -33,7 +34,7 @@ describe('Database Pool Configuration', () => {
     const config = buildPoolConfig();
     expect(config).not.toBeNull();
     expect(config?.connectionLimit).toBe(DATABASE_CONFIG.serverlessConnectionLimit);
-    expect(config?.connectTimeout).toBe(DATABASE_CONFIG.connectTimeoutMs);
+    expect(config?.connectTimeout).toBe(DATABASE_CONFIG.serverlessConnectTimeoutMs);
     expect(config?.ssl).toEqual({ rejectUnauthorized: false });
   });
 
@@ -46,11 +47,36 @@ describe('Database Pool Configuration', () => {
     expect(config?.ssl).toEqual({ rejectUnauthorized: false });
   });
 
-  it('omits SSL and keeps local connection limit when unconfigured locally', () => {
+  it('omits SSL and uses local connection limit and timeout when unconfigured locally', () => {
     process.env.MARIADB_HOST = '127.0.0.1';
     const config = buildPoolConfig();
 
     expect(config?.connectionLimit).toBe(DATABASE_CONFIG.localConnectionLimit);
+    expect(config?.connectTimeout).toBe(DATABASE_CONFIG.localConnectTimeoutMs);
     expect(config?.ssl).toBeUndefined();
+  });
+
+  it('accepts a valid MARIADB_CONNECT_TIMEOUT_MS override', () => {
+    process.env.MARIADB_HOST = '127.0.0.1';
+    process.env.MARIADB_CONNECT_TIMEOUT_MS = '15000';
+    const config = buildPoolConfig();
+
+    expect(config?.connectTimeout).toBe(15_000);
+  });
+
+  it('fails loudly when MARIADB_CONNECT_TIMEOUT_MS is non-numeric', () => {
+    process.env.MARIADB_HOST = '127.0.0.1';
+    process.env.MARIADB_CONNECT_TIMEOUT_MS = 'fast';
+
+    expect(() => buildPoolConfig()).toThrow(/MARIADB_CONNECT_TIMEOUT_MS/);
+  });
+
+  it('fails loudly when MARIADB_CONNECT_TIMEOUT_MS is out of bounds', () => {
+    process.env.MARIADB_HOST = '127.0.0.1';
+    process.env.MARIADB_CONNECT_TIMEOUT_MS = '500';
+    expect(() => buildPoolConfig()).toThrow(/MARIADB_CONNECT_TIMEOUT_MS/);
+
+    process.env.MARIADB_CONNECT_TIMEOUT_MS = '999999';
+    expect(() => buildPoolConfig()).toThrow(/MARIADB_CONNECT_TIMEOUT_MS/);
   });
 });

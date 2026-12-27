@@ -24,6 +24,35 @@ function resolveSslOptions(urlParams?: URLSearchParams): PoolOptions['ssl'] | un
   };
 }
 
+/**
+ * Resolves MariaDB connect timeout from MARIADB_CONNECT_TIMEOUT_MS or runtime defaults.
+ * Fails loudly when MARIADB_CONNECT_TIMEOUT_MS is non-numeric or out of safe bounds.
+ */
+export function resolveConnectTimeoutMs(): number {
+  const raw = process.env.MARIADB_CONNECT_TIMEOUT_MS?.trim();
+  if (raw) {
+    if (!/^\d+$/.test(raw)) {
+      throw new Error(
+        `[Database Config Error] MARIADB_CONNECT_TIMEOUT_MS must be an integer between ${DATABASE_CONFIG.minConnectTimeoutMs} and ${DATABASE_CONFIG.maxConnectTimeoutMs} (got "${raw}")`
+      );
+    }
+    const parsed = Number.parseInt(raw, 10);
+    if (
+      parsed < DATABASE_CONFIG.minConnectTimeoutMs ||
+      parsed > DATABASE_CONFIG.maxConnectTimeoutMs
+    ) {
+      throw new Error(
+        `[Database Config Error] MARIADB_CONNECT_TIMEOUT_MS must be between ${DATABASE_CONFIG.minConnectTimeoutMs} and ${DATABASE_CONFIG.maxConnectTimeoutMs} (got ${parsed})`
+      );
+    }
+    return parsed;
+  }
+
+  return process.env.VERCEL === '1'
+    ? DATABASE_CONFIG.serverlessConnectTimeoutMs
+    : DATABASE_CONFIG.localConnectTimeoutMs;
+}
+
 function buildSharedPoolDefaults(): Omit<PoolOptions, 'host' | 'port' | 'user' | 'password' | 'database'> {
   return {
     waitForConnections: true,
@@ -32,7 +61,7 @@ function buildSharedPoolDefaults(): Omit<PoolOptions, 'host' | 'port' | 'user' |
         ? DATABASE_CONFIG.serverlessConnectionLimit
         : DATABASE_CONFIG.localConnectionLimit,
     queueLimit: 0,
-    connectTimeout: DATABASE_CONFIG.connectTimeoutMs,
+    connectTimeout: resolveConnectTimeoutMs(),
     enableKeepAlive: true,
     keepAliveInitialDelay: DATABASE_CONFIG.keepAliveInitialDelayMs,
     timezone: DATABASE_CONFIG.defaultTimezoneOffset,
