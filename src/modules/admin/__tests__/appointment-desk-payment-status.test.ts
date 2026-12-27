@@ -121,6 +121,38 @@ describe('getAppointmentsList — Authoritative Payment Status Reconciliation (U
         custom_payment_status: null,
         custom_payment_mode: 'Cash',
       },
+      {
+        name: 'APT-PARTIAL-NOW-PAID',
+        patient: 'PAT-6',
+        patient_name: 'Salma',
+        practitioner: 'DOC-1',
+        practitioner_name: 'Dr. M',
+        appointment_date: '2026-11-12',
+        appointment_time: '12:30:00',
+        status: 'Open',
+        paid_amount: 350,
+        custom_fee_gross: 500,
+        custom_discount_amount: 150,
+        custom_net_amount: 350,
+        custom_payment_status: 'Partially Paid',
+        custom_payment_mode: 'Cash',
+      },
+      {
+        name: 'APT-FREE-ZERO',
+        patient: 'PAT-7',
+        patient_name: 'Ziad',
+        practitioner: 'DOC-1',
+        practitioner_name: 'Dr. M',
+        appointment_date: '2026-11-12',
+        appointment_time: '13:00:00',
+        status: 'Open',
+        paid_amount: 0,
+        custom_fee_gross: 100,
+        custom_discount_amount: 100,
+        custom_net_amount: 0,
+        custom_payment_status: 'Unpaid',
+        custom_payment_mode: 'Cash',
+      },
     ]);
 
     const items = await getAppointmentsList({ date: '2026-11-12' });
@@ -131,5 +163,7 @@ describe('getAppointmentsList — Authoritative Payment Status Reconciliation (U
     expect(byId.get('APT-INSURANCE-STALE')?.paymentStatus).toBe('Insurance');
     expect(byId.get('APT-UNPAID-REAL')?.paymentStatus).toBe('Unpaid');
     expect(byId.get('APT-NO-NET-PAID')?.paymentStatus).toBe('Partially Paid');
+    expect(byId.get('APT-PARTIAL-NOW-PAID')?.paymentStatus).toBe('Paid');
+    expect(byId.get('APT-FREE-ZERO')?.paymentStatus).toBe('Free');
   });
 });

@@ -87,6 +87,45 @@ export function resolveCollectionModalHeaderStatus(params: {
   return 'Unpaid';
 }
 
+/**
+ * Resolves effective discount and net payable amounts, honoring persisted
+ * snapshot totals in collection mode when discountType/discountValue are omitted.
+ */
+export function resolveCollectionAmounts(params: {
+  mode: 'creation' | 'collection';
+  gross: number;
+  discountType: 'none' | 'percent' | 'fixed';
+  discountValue: number;
+  initialDiscountAmount?: number;
+  initialNetAmount?: number;
+}): { discountAmount: number; netAmount: number } {
+  const gross = Math.max(0, params.gross || 0);
+  if (params.discountType === 'percent') {
+    const pct = Math.min(100, Math.max(0, params.discountValue));
+    const discountAmount = Math.round((gross * pct) / 100);
+    return { discountAmount, netAmount: Math.max(0, gross - discountAmount) };
+  }
+  if (params.discountType === 'fixed') {
+    const discountAmount = Math.min(gross, Math.max(0, params.discountValue));
+    return { discountAmount, netAmount: Math.max(0, gross - discountAmount) };
+  }
+  if (params.mode === 'collection') {
+    if (params.initialNetAmount !== undefined && Number.isFinite(params.initialNetAmount)) {
+      const netAmount = Math.max(0, params.initialNetAmount);
+      const discountAmount =
+        params.initialDiscountAmount !== undefined && Number.isFinite(params.initialDiscountAmount)
+          ? Math.max(0, params.initialDiscountAmount)
+          : Math.max(0, gross - netAmount);
+      return { discountAmount, netAmount };
+    }
+    if (params.initialDiscountAmount !== undefined && params.initialDiscountAmount > 0) {
+      const discountAmount = Math.min(gross, Math.max(0, params.initialDiscountAmount));
+      return { discountAmount, netAmount: Math.max(0, gross - discountAmount) };
+    }
+  }
+  return { discountAmount: 0, netAmount: gross };
+}
+
 export const PAYMENT_PRESET_OPTIONS: readonly PaymentPresetOption[] = [
   {
     id: 'full',
@@ -266,23 +305,35 @@ export function FinancialPaymentControl({
   // Collection-specific paid amount state
   const gross = Math.max(0, serviceFeeGross || 0);
 
-  const discountAmount = useMemo(() => {
-    if (discountType === 'percent') {
-      const pct = Math.min(100, Math.max(0, discountValue));
-      return Math.round((gross * pct) / 100);
-    }
-    if (discountType === 'fixed') {
-      return Math.min(gross, Math.max(0, discountValue));
-    }
-    return 0;
-  }, [gross, discountType, discountValue]);
-
-  const netAmount = Math.max(0, gross - discountAmount);
+  const { discountAmount, netAmount } = useMemo(
+    () =>
+      resolveCollectionAmounts({
+        mode,
+        gross,
+        discountType,
+        discountValue,
+        initialDiscountAmount: initialSnapshot?.discountAmount,
+        initialNetAmount: initialSnapshot?.netAmount,
+      }),
+    [
+      mode,
+      gross,
+      discountType,
+      discountValue,
+      initialSnapshot?.discountAmount,
+      initialSnapshot?.netAmount,
+    ]
+  );
 
   const isCustomEditedRef = React.useRef(
-    initialSnapshot?.paidAmount !== undefined && initialSnapshot.paidAmount > 0
+    mode === 'creation' &&
+      initialSnapshot?.paidAmount !== undefined &&
+      initialSnapshot.paidAmount > 0
   );
   const prevNetRef = React.useRef(netAmount);
+  const prevExpectedBalanceRef = React.useRef(
+    Math.max(0, netAmount - (initialSnapshot?.paidAmount || 0))
+  );
 
   // Amount paid input state - prefilled with service net amount (or outstanding balance in collection mode)
   const [customPaidAmount, setCustomPaidAmount] = useState<number>(() => {
@@ -304,13 +355,21 @@ export function FinancialPaymentControl({
           // eslint-disable-next-line react-hooks/set-state-in-effect
           setCustomPaidAmount(netAmount);
         }
+      } else if (customPaidAmount > netAmount) {
+        setCustomPaidAmount(netAmount);
       }
     } else if (mode === 'collection') {
       const prevPaid = initialSnapshot?.paidAmount || 0;
       const expectedBalance = Math.max(0, netAmount - prevPaid);
-      if (!isCustomEditedRef.current || customPaidAmount === 0 || customPaidAmount === prevNetRef.current) {
+      if (
+        !isCustomEditedRef.current ||
+        customPaidAmount === 0 ||
+        customPaidAmount === prevExpectedBalanceRef.current ||
+        customPaidAmount > expectedBalance
+      ) {
         setCustomPaidAmount(expectedBalance);
       }
+      prevExpectedBalanceRef.current = expectedBalance;
     }
     prevNetRef.current = netAmount;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -552,6 +611,11 @@ export function FinancialPaymentControl({
               <span className="font-mono text-base sm:text-lg font-bold text-slate-800">
                 {netAmount} <span className="text-[11px] font-sans font-normal text-slate-400">{pcCopy.amountSection.currency}</span>
               </span>
+              {discountAmount > 0 && (
+                <span className="block text-[10px] font-mono text-rose-600 mt-0.5">
+                  {copy.grossBeforeDiscountLabel(gross, discountAmount)}
+                </span>
+              )}
             </div>
 
             {/* Card 2: Already Paid */}

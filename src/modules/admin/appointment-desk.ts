@@ -37,6 +37,7 @@ import {
   type AppointmentWorkflowSummary,
 } from '@/lib/workflows/patient-workflows.service';
 import { emitExaminationCompletedEvent } from '@/modules/appointments/application/emit-examination-completed.service';
+import { erpnextPatientGateway } from '@/modules/patients/infrastructure/erpnext-patient.gateway';
 
 function toOptionalNum(val: number | string | null | undefined): number | null {
   if (val === undefined || val === null || val === '') return null;
@@ -54,6 +55,7 @@ function toDeskPrefillVitals(v: {
   bp_systolic?: number | string | null;
   bp_diastolic?: number | string | null;
   pulse?: number | string | null;
+  spo2?: number | string | null;
   respiratory_rate?: number | string | null;
   temperature?: number | string | null;
   rbs?: number | string | null;
@@ -79,6 +81,7 @@ function toDeskPrefillVitals(v: {
     bpSystolic: toOptionalNum(v.bp_systolic) ? Math.round(toOptionalNum(v.bp_systolic)!) : null,
     bpDiastolic: toOptionalNum(v.bp_diastolic) ? Math.round(toOptionalNum(v.bp_diastolic)!) : null,
     pulse: toOptionalNum(v.pulse) ? Math.round(toOptionalNum(v.pulse)!) : null,
+    spo2: toOptionalNum(v.spo2) ? Math.round(toOptionalNum(v.spo2)!) : null,
     respiratoryRate: toOptionalNum(v.respiratory_rate) ? Math.round(toOptionalNum(v.respiratory_rate)!) : null,
     temperature: toOptionalNum(v.temperature),
     rbs: toOptionalNum(v.rbs),
@@ -144,6 +147,7 @@ export interface TodayAppointmentItem {
   paymentMode?: PaymentMode;
   refSalesInvoice?: string;
   patientPhone?: string;
+  patientEmail?: string;
   patientImageUrl?: string;
   visitSubtype?: string;
   modality?: 'In-Clinic' | 'Telehealth';
@@ -169,6 +173,48 @@ export interface AppointmentFilters {
 }
 
 type DeskAppointmentDoc = z.infer<typeof DeskAppointmentDocSchema>;
+
+/**
+ * Reconciles persisted ERPNext custom_payment_status against live paid_amount and netAmount.
+ */
+export function reconcileAppointmentPaymentStatus(params: {
+  rawStatus?: FinancialPaymentStatus | null;
+  paidAmount: number;
+  netAmount?: number;
+  paymentMode?: PaymentMode;
+}): FinancialPaymentStatus {
+  const { rawStatus, paidAmount, netAmount, paymentMode } = params;
+
+  if (rawStatus === 'Under Review' || rawStatus === 'Refunded') {
+    return rawStatus;
+  }
+
+  if (netAmount !== undefined && netAmount === 0 && (rawStatus === 'Free' || rawStatus === 'Unpaid' || !rawStatus)) {
+    return 'Free';
+  }
+
+  if (paidAmount > 0) {
+    const needsReconcile =
+      !rawStatus ||
+      rawStatus === 'Unpaid' ||
+      (rawStatus === 'Partially Paid' && netAmount !== undefined && netAmount > 0 && paidAmount >= netAmount);
+
+    if (needsReconcile) {
+      if (netAmount !== undefined && netAmount > 0) {
+        return calculateAppointmentFinancials({
+          serviceFeeGross: netAmount,
+          discountType: 'none',
+          discountValue: 0,
+          paidAmount,
+          paymentMode,
+        }).paymentStatus;
+      }
+      return paymentMode === 'Insurance' ? 'Insurance' : 'Partially Paid';
+    }
+  }
+
+  return rawStatus || 'Unpaid';
+}
 
 /**
  * Retrieves all appointments scheduled for today across the clinic.
@@ -228,21 +274,24 @@ export async function getAppointmentsList(filters?: AppointmentFilters): Promise
     const filterQuery = conditions.length > 0 ? `filters=${encodeURIComponent(JSON.stringify(conditions))}&` : '';
     
     // Query verified supported fields from ERPNext Healthcare Patient Appointment
-    const records = await erpnext.get<DeskAppointmentDoc[]>(
-      `/api/resource/Patient Appointment?${filterQuery}fields=["name","patient","patient_name","appointment_date","appointment_time","practitioner","practitioner_name","status","notes","position_in_queue","paid_amount","billing_item","appointment_type","duration","custom_duration_minutes","custom_catalog_item_id","custom_price_snapshot","custom_fee_gross","custom_discount_amount","custom_net_amount","custom_payment_status","custom_payment_mode","ref_sales_invoice","custom_check_in_timestamp","custom_confirmation_status","custom_clinical_status","custom_examination_start_time","custom_examination_end_time"]&order_by=appointment_date desc, appointment_time asc&limit_page_length=${pageSize}`,
-      listSchema,
-      {
-        revalidate: APPOINTMENTS_CONFIG.cache.deskRevalidateSeconds,
-        tags: [APPOINTMENTS_CONFIG.cache.tag],
-      }
-    );
-
-    const [customizationsMap, defaults, catalogNameByCode] = await Promise.all([
+    // in parallel with independent metadata caches to avoid sequential waterfalls.
+    const [records, customizationsMap, defaults, catalogNameByCode] = await Promise.all([
+      erpnext.get<DeskAppointmentDoc[]>(
+        `/api/resource/Patient Appointment?${filterQuery}fields=["name","patient","patient_name","appointment_date","appointment_time","practitioner","practitioner_name","status","notes","position_in_queue","paid_amount","billing_item","appointment_type","duration","custom_duration_minutes","custom_catalog_item_id","custom_price_snapshot","custom_fee_gross","custom_discount_amount","custom_net_amount","custom_payment_status","custom_payment_mode","ref_sales_invoice","custom_check_in_timestamp","custom_confirmation_status","custom_clinical_status","custom_examination_start_time","custom_examination_end_time"]&order_by=appointment_date desc, appointment_time asc&limit_page_length=${pageSize}`,
+        listSchema,
+        {
+          revalidate: APPOINTMENTS_CONFIG.cache.deskRevalidateSeconds,
+          tags: [APPOINTMENTS_CONFIG.cache.tag],
+        }
+      ),
       getDoctorCustomizationsFromCache().catch((err) => {
         console.warn('[Appointment Desk] Failed to read doctor customizations from cache:', err);
         return {};
       }),
-      getClinicDefaults().catch(() => null),
+      getClinicDefaults().catch((err) => {
+        console.warn('[Appointment Desk] Failed to load clinic defaults:', err);
+        return null;
+      }),
       loadCatalogNameMap(),
     ]);
 
@@ -268,31 +317,15 @@ export async function getAppointmentsList(filters?: AppointmentFilters): Promise
       const grossFee = rec.custom_fee_gross ?? serviceOverride?.custom_rate_egp ?? undefined;
       const discountAmount = rec.custom_discount_amount ?? undefined;
       const netAmount = rec.custom_net_amount ?? (grossFee !== undefined && discountAmount !== undefined ? grossFee - discountAmount : grossFee);
-      const rawStatus = rec.custom_payment_status as FinancialPaymentStatus | undefined;
+      const rawStatus = (rec.custom_payment_status as FinancialPaymentStatus | null | undefined) ?? undefined;
       const paidAmount = rec.paid_amount ?? 0;
       const paymentMode = (rec.custom_payment_mode as PaymentMode | undefined) || undefined;
-      let paymentStatus: FinancialPaymentStatus;
-
-      if (!rawStatus || (rawStatus === 'Unpaid' && paidAmount > 0)) {
-        if (paidAmount > 0) {
-          paymentStatus =
-            netAmount !== undefined && netAmount > 0
-              ? calculateAppointmentFinancials({
-                  serviceFeeGross: netAmount,
-                  discountType: 'none',
-                  discountValue: 0,
-                  paidAmount,
-                  paymentMode,
-                }).paymentStatus
-              : paymentMode === 'Insurance'
-                ? 'Insurance'
-                : 'Partially Paid';
-        } else {
-          paymentStatus = 'Unpaid';
-        }
-      } else {
-        paymentStatus = rawStatus;
-      }
+      const paymentStatus = reconcileAppointmentPaymentStatus({
+        rawStatus,
+        paidAmount,
+        netAmount,
+        paymentMode,
+      });
 
       const isArrived = ['Checked In', 'In Examination', 'Closed'].includes(rec.status);
       const rawConfStatus = rec.custom_confirmation_status as ConfirmationStatus | undefined | null;
@@ -329,6 +362,7 @@ export async function getAppointmentsList(filters?: AppointmentFilters): Promise
         paymentMode: (rec.custom_payment_mode as PaymentMode) || undefined,
         refSalesInvoice: rec.ref_sales_invoice || undefined,
         patientPhone: rec.custom_patient_phone || rec.patient_phone || rec.contact_mobile || undefined,
+        patientEmail: undefined as string | undefined,
         patientImageUrl: rec.custom_patient_image || undefined,
         visitSubtype: rec.custom_visit_subtype || undefined,
         modality: (rec.custom_modality as 'In-Clinic' | 'Telehealth') || 'In-Clinic',
@@ -365,26 +399,50 @@ export async function getAppointmentsList(filters?: AppointmentFilters): Promise
           bp_systolic: z.union([z.number(), z.string()]).optional().nullable(),
           bp_diastolic: z.union([z.number(), z.string()]).optional().nullable(),
           pulse: z.union([z.number(), z.string()]).optional().nullable(),
+          spo2: z.union([z.number(), z.string()]).optional().nullable(),
           respiratory_rate: z.union([z.number(), z.string()]).optional().nullable(),
           temperature: z.union([z.number(), z.string()]).optional().nullable(),
           rbs: z.union([z.number(), z.string()]).optional().nullable(),
         })
       );
 
-      const [summariesRes, vitalsRes, workflowSummariesRes] = await Promise.allSettled([
-        assessmentDispatchRepository.findSummariesByAppointmentIds(appointmentIds),
-        erpnext.get<z.infer<typeof apptVitalsListSchema>>(
-          `/api/resource/Vital Signs?filters=[["appointment","in",${JSON.stringify(appointmentIds)}]]&fields=["name","appointment","weight","height","bmi","upper_waist","lower_waist","mid_waist","bp_systolic","bp_diastolic","pulse","respiratory_rate","temperature","rbs"]&limit_page_length=${appointmentIds.length}`,
-          apptVitalsListSchema,
-          { revalidate: 0 }
-        ),
-        Promise.resolve().then(() =>
-          getAppointmentWorkflowSummaries({
-            tenantId: getRequiredDefaultTenantId(),
-            appointmentIds,
-          })
-        ),
-      ]);
+      const uniquePatientIds = Array.from(
+        new Set(mapped.map((a) => a.patientId).filter(Boolean))
+      );
+
+      const [summariesRes, vitalsRes, workflowSummariesRes, primaryFormDefRes, contactsRes] =
+        await Promise.allSettled([
+          assessmentDispatchRepository.findSummariesByAppointmentIds(appointmentIds),
+          erpnext.get<z.infer<typeof apptVitalsListSchema>>(
+            `/api/resource/Vital Signs?filters=[["appointment","in",${JSON.stringify(appointmentIds)}]]&fields=["name","appointment","weight","height","bmi","upper_waist","lower_waist","mid_waist","bp_systolic","bp_diastolic","pulse","spo2","respiratory_rate","temperature","rbs"]&order_by=${encodeURIComponent('creation desc')}&limit_page_length=${appointmentIds.length * CARE_CONFIG.erpnext.vitalsQueryPageMultiplier}`,
+            apptVitalsListSchema,
+            { revalidate: 0 }
+          ),
+          Promise.resolve().then(() =>
+            getAppointmentWorkflowSummaries({
+              tenantId: getRequiredDefaultTenantId(),
+              appointmentIds,
+            })
+          ),
+          assessmentFormCatalogRepository.findByFormId(ASSESSMENT_CONFIG.primaryFormId),
+          erpnextPatientGateway.findPatientContactsByIds(uniquePatientIds),
+        ]);
+
+      if (contactsRes.status === 'fulfilled') {
+        const contacts = contactsRes.value;
+        for (const item of mapped) {
+          const contact = contacts.get(item.patientId);
+          if (!contact) continue;
+          if (!item.patientPhone && contact.mobile) {
+            item.patientPhone = contact.mobile;
+          }
+          if (!item.patientEmail && contact.email) {
+            item.patientEmail = contact.email;
+          }
+        }
+      } else {
+        console.warn('[Appointment Desk] Failed to hydrate patient contacts:', contactsRes.reason);
+      }
 
       if (summariesRes.status === 'fulfilled') {
         const summaries = summariesRes.value;
@@ -412,13 +470,18 @@ export async function getAppointmentsList(filters?: AppointmentFilters): Promise
         const vitalsList = Array.isArray(vitalsRes.value) ? vitalsRes.value : [];
         const vitalsByAppt = new Map<string, z.infer<typeof apptVitalsListSchema>[number]>();
         for (const v of vitalsList) {
-          if (v.appointment) {
+          if (v.appointment && !vitalsByAppt.has(v.appointment)) {
             vitalsByAppt.set(v.appointment, v);
           }
         }
-        const primaryFormDef = await assessmentFormCatalogRepository
-          .findByFormId(ASSESSMENT_CONFIG.primaryFormId)
-          .catch(() => null);
+        if (primaryFormDefRes.status === 'rejected') {
+          console.warn(
+            '[Appointment Desk] Failed to load primary assessment form definition:',
+            primaryFormDefRes.reason
+          );
+        }
+        const primaryFormDef =
+          primaryFormDefRes.status === 'fulfilled' ? primaryFormDefRes.value : null;
         for (const item of mapped) {
           const itemModality = item.modality === 'Telehealth' ? 'online-care' : 'physical-clinic';
           const matchedVitals = vitalsByAppt.get(item.id);

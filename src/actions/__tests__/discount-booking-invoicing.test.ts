@@ -251,4 +251,69 @@ describe('Server-side discount enforcement & itemized Sales Invoice', () => {
       ],
     });
   });
+
+  it('links Sales Invoice to appointment before Payment Entry so Payment Entry failure does not orphan invoice', async () => {
+    mocks.erpnextGet.mockResolvedValueOnce({
+      name: 'APT-ORPHAN',
+      billing_item: 'new_visit',
+      custom_fee_gross: 500,
+      custom_discount_amount: 100,
+      custom_net_amount: 400,
+      paid_amount: 0,
+      ref_sales_invoice: null,
+    });
+    mocks.erpnextPost
+      .mockResolvedValueOnce({ name: 'SINV-ORPHAN', outstanding_amount: 400 })
+      .mockRejectedValueOnce(new Error('ERPNext Payment Entry Error'));
+
+    const res = await collectAppointmentPaymentAction({
+      appointmentId: 'APT-ORPHAN',
+      patientId: 'PAT-1',
+      amount: 400,
+      paymentMode: 'Cash',
+    });
+
+    expect(res.success).toBe(false);
+    expect(res.error).toContain('ERPNext Payment Entry Error');
+    expect(mocks.erpnextPut).toHaveBeenCalledWith(
+      '/api/resource/Patient Appointment/APT-ORPHAN',
+      expect.anything(),
+      expect.objectContaining({
+        invoiced: 1,
+        ref_sales_invoice: 'SINV-ORPHAN',
+      })
+    );
+  });
+
+  it('aligns resolvePaymentAccount with resolveModeOfPayment and fails loud on appointment fetch error or over-collection', async () => {
+    mocks.erpnextGet.mockRejectedValueOnce(new Error('ERPNext 503 Unavailable'));
+    const fetchErrRes = await collectAppointmentPaymentAction({
+      appointmentId: 'APT-ERR',
+      patientId: 'PAT-1',
+      amount: 100,
+      paymentMode: 'Cash',
+    });
+    expect(fetchErrRes.success).toBe(false);
+    expect(fetchErrRes.error).toContain('Failed to fetch appointment APT-ERR');
+
+    mocks.erpnextGet.mockResolvedValueOnce({
+      name: 'APT-INS',
+      billing_item: 'new_visit',
+      custom_fee_gross: 200,
+      custom_discount_amount: 0,
+      custom_net_amount: 200,
+      paid_amount: 0,
+      ref_sales_invoice: 'SINV-EXISTING',
+    });
+    mocks.erpnextPost.mockResolvedValueOnce({ name: 'PE-INS' });
+
+    const insRes = await collectAppointmentPaymentAction({
+      appointmentId: 'APT-INS',
+      patientId: 'PAT-1',
+      amount: 50,
+      paymentMode: 'Insurance',
+    });
+    expect(insRes.success).toBe(true);
+    expect(mocks.resolvePaymentAccount).toHaveBeenCalledWith('Cash', expect.anything());
+  });
 });

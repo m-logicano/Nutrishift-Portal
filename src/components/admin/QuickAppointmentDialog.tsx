@@ -348,6 +348,9 @@ export function QuickAppointmentDialog({
       setNewPatientPhone('');
       setNewPatientSex('Female');
       setSelectedSlot(null);
+      setSelectedSlotMeta(null);
+      setFinancialSnapshot(null);
+      setIsConfirmed(true);
       setNotes('');
       setPrimaryGoal(initialPatient?.primaryGoal ?? undefined);
       setSelectedDate(initialDate || getClinicToday());
@@ -1102,7 +1105,10 @@ export function QuickAppointmentDialog({
                 {selectedItem ? (
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-emerald-950 font-mono text-sm">
-                      {selectedEffectiveItem?.effective_rate_egp ?? selectedItem.standard_rate_egp} EGP
+                      {financialSnapshot
+                        ? financialSnapshot.netAmount
+                        : (selectedEffectiveItem?.effective_rate_egp ?? selectedItem.standard_rate_egp)}{' '}
+                      EGP
                     </span>
                     <span className="text-slate-400">·</span>
                     <span className="text-slate-600 text-[11px]">

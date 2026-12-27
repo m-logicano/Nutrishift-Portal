@@ -13,6 +13,7 @@ vi.mock('@/actions/admin', () => ({
 
 import {
   FinancialPaymentControl,
+  resolveCollectionAmounts,
   resolveCollectionModalHeaderStatus,
 } from '@/components/admin/FinancialPaymentControl';
 
@@ -94,5 +95,62 @@ describe('FinancialPaymentControl — Collection Mode Header Badge & Projected P
         persistedStatus: 'Paid',
       })
     ).toBe('Paid');
+  });
+
+  it('resolveCollectionAmounts honors initialSnapshot netAmount/discountAmount when discountType is omitted in collection mode', () => {
+    expect(
+      resolveCollectionAmounts({
+        mode: 'collection',
+        gross: 500,
+        discountType: 'none',
+        discountValue: 0,
+        initialDiscountAmount: 150,
+        initialNetAmount: 350,
+      })
+    ).toEqual({ discountAmount: 150, netAmount: 350 });
+
+    expect(
+      resolveCollectionAmounts({
+        mode: 'collection',
+        gross: 500,
+        discountType: 'none',
+        discountValue: 0,
+        initialDiscountAmount: 100,
+      })
+    ).toEqual({ discountAmount: 100, netAmount: 400 });
+
+    expect(
+      resolveCollectionAmounts({
+        mode: 'creation',
+        gross: 500,
+        discountType: 'none',
+        discountValue: 0,
+        initialDiscountAmount: 150,
+        initialNetAmount: 350,
+      })
+    ).toEqual({ discountAmount: 0, netAmount: 500 });
+  });
+
+  it('renders discounted net total and prefilled collection amount even when discountType/discountValue are omitted', () => {
+    const html = renderToStaticMarkup(
+      <FinancialPaymentControl
+        mode="collection"
+        serviceFeeGross={500}
+        initialSnapshot={{
+          serviceFeeGross: 500,
+          discountAmount: 150,
+          netAmount: 350,
+          paidAmount: 0,
+          paymentStatus: 'Unpaid',
+        }}
+        appointmentId="APT-2026-061"
+        patientId="PAT-001"
+        patientName="Nour"
+      />
+    );
+
+    expect(html).toContain(APPOINTMENTS_COPY.ar.feeCollectionModal.submitBtn(350));
+    expect(html).toContain(APPOINTMENTS_COPY.ar.feeCollectionModal.grossBeforeDiscountLabel(500, 150));
+    expect(html).not.toContain(APPOINTMENTS_COPY.ar.feeCollectionModal.submitBtn(500));
   });
 });

@@ -792,9 +792,18 @@ export function PatientQuickCardModal({
                               <span className="text-xs text-slate-600 block">
                                 {PATIENT_QUICK_CARD_CONFIG.copy.financialStation.feeAmountLabel}
                               </span>
-                              <span className="text-xl font-black font-mono text-emerald-950">
-                                {financial?.serviceFeeGross !== undefined ? `${financial.serviceFeeGross} ${PATIENT_QUICK_CARD_CONFIG.copy.financialStation.currencyUnit}` : '—'}
-                              </span>
+                              <div className="flex items-baseline gap-2 flex-wrap">
+                                <span className="text-xl font-black font-mono text-emerald-950">
+                                  {(financial?.netAmount ?? financial?.serviceFeeGross) !== undefined
+                                    ? `${financial?.netAmount ?? financial?.serviceFeeGross} ${PATIENT_QUICK_CARD_CONFIG.copy.financialStation.currencyUnit}`
+                                    : '—'}
+                                </span>
+                                {(financial?.discountAmount ?? 0) > 0 && (
+                                  <span className="text-xs font-mono line-through text-slate-400">
+                                    {financial?.serviceFeeGross} {PATIENT_QUICK_CARD_CONFIG.copy.financialStation.currencyUnit}
+                                  </span>
+                                )}
+                              </div>
                             </div>
                             {isPaid ? (
                               <button

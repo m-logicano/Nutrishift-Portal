@@ -284,6 +284,25 @@ export function QuickBookingForm({
     return selectedAddonItems.reduce((acc, i) => acc + i.effective_rate_egp, 0);
   }, [selectedAddonItems]);
 
+  const combinedPromoDiscount = useMemo(() => {
+    if (usePackage && activeEntitlement) return null;
+    const discountedItems = [selectedEffectiveItem, ...selectedAddonItems].filter(
+      (item): item is EffectiveCatalogItem => Boolean(item?.applied_discount && item.applied_discount.discount_amount > 0)
+    );
+    if (discountedItems.length === 0) return null;
+    if (discountedItems.length === 1) return discountedItems[0].applied_discount!;
+    const totalPromoAmount = discountedItems.reduce(
+      (sum, item) => sum + (item.applied_discount?.discount_amount ?? 0),
+      0
+    );
+    const first = discountedItems[0].applied_discount!;
+    return {
+      ...first,
+      title: discountedItems.map((i) => i.applied_discount!.title).join(' + '),
+      discount_amount: totalPromoAmount,
+    };
+  }, [usePackage, activeEntitlement, selectedEffectiveItem, selectedAddonItems]);
+
   // Step completions
   const canProceedFromService = !!selectedPatient && !!practitionerId && !!selectedCatalogItemId;
   const canSubmit = canProceedFromService && !!selectedSlot;
@@ -1324,7 +1343,7 @@ export function QuickBookingForm({
                 <FinancialPaymentControl
                   mode="creation"
                   serviceFeeGross={effectiveFee}
-                  appliedPromoDiscount={selectedEffectiveItem?.applied_discount ?? null}
+                  appliedPromoDiscount={combinedPromoDiscount}
                   onChange={setFinancialSnapshot}
                 />
               </div>
@@ -1472,7 +1491,7 @@ export function QuickBookingForm({
                       {usePackage && activeEntitlement ? (
                         <span className="text-purple-300 font-bold">{copy.quickBooking.summary.packageCoveredNotice}</span>
                       ) : (
-                        `${effectiveFee} EGP`
+                        `${financialSnapshot ? financialSnapshot.netAmount : effectiveFee} EGP`
                       )}
                     </span>
                   </div>

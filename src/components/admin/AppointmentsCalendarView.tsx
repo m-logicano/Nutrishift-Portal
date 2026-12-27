@@ -1197,6 +1197,8 @@ export function AppointmentsCalendarView({
                             <PatientProfileLink
                               patientId={apt.patientId}
                               patientName={apt.patientName}
+                              patientPhone={apt.patientPhone}
+                              patientEmail={apt.patientEmail}
                               className="font-extrabold text-slate-900 text-sm"
                             />
                           </h4>
@@ -1320,14 +1322,22 @@ export function AppointmentsCalendarView({
                                   ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                                   : apt.paymentStatus === 'Partially Paid'
                                   ? 'bg-amber-50 text-amber-900 border-amber-200'
+                                  : apt.paymentStatus === 'Free'
+                                  ? 'bg-purple-50 text-purple-800 border-purple-200'
+                                  : apt.paymentStatus === 'Insurance'
+                                  ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
                                   : 'bg-rose-50 text-rose-800 border-rose-200'
                               )}
                             >
                               {apt.paymentStatus === 'Paid'
-                                ? `${copy.paid} (${apt.paidAmount || apt.netAmount || 0} ج.م)`
+                                ? `${copy.paid} (${apt.paidAmount ?? apt.netAmount ?? 0} ج.م)`
                                 : apt.paymentStatus === 'Partially Paid'
-                                ? `${copy.partiallyPaid} (${apt.paidAmount || 0} / ${apt.netAmount || 0} ج.م)`
-                                : `${copy.unpaid} (${apt.netAmount || apt.grossFee || 0} ج.م)`}
+                                ? `${copy.partiallyPaid} (${apt.paidAmount ?? 0} / ${apt.netAmount ?? 0} ج.م)`
+                                : apt.paymentStatus === 'Free'
+                                ? copy.free
+                                : apt.paymentStatus === 'Insurance'
+                                ? `${copy.insurance} (${apt.netAmount ?? apt.grossFee ?? 0} ج.م)`
+                                : `${copy.unpaid} (${apt.netAmount ?? apt.grossFee ?? 0} ج.م)`}
                             </span>
                             {apt.paymentMode && (
                               <span className="text-[10px] text-slate-500 bg-slate-100 px-1.5 py-0.2 rounded">
