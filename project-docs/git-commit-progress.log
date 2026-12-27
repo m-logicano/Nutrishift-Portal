@@ -3891,3 +3891,263 @@ e03ef8f feat(resources): implement Customer resource entitlements, portal librar
 9c36a4d feat(appointments): add overdue no-show sweep cron, In Examination status, and clinic-date portal partitioning
 a5744de fix(db): align communication_messages DDL schema with migration 059 columns and index
 [2026-12-26 13:10:40] [SUCCESS] Completed Execution successfully.
+
+============================================================
+NutriShift Portal - Automated Feature Commit Run
+Started At: 2026-12-27 22:53:28 | Mode: DRY-RUN
+Manifest: scratch/commits_manifest_batch13.json | Commits: 9
+============================================================
+[2026-12-27 22:53:28] [INFO] Verified manifest safety: 156 files queued, 2 excluded.
+[2026-12-27 22:53:28] [INFO] Excluded [M]: .mcp.json (Local MCP server configuration (adds zite/fillout endpoints), gitignored and excluded per repository convention)
+[2026-12-27 22:53:28] [INFO] Excluded [M]: .vscode/mcp.json (Local VS Code MCP server configuration (adds zite/fillout endpoints), gitignored and excluded per repository convention)
+[2026-12-27 22:53:28] [INFO] ------------------------------------------------------------
+[2026-12-27 22:53:28] [INFO] Step [01/09] Commit 01: fix(db): configure adaptive MariaDB connect timeouts with bounds validation (3 files)
+[2026-12-27 22:53:28] [INFO] [DRY-RUN] Verified 3 files; message has 8 lines.
+[2026-12-27 22:53:28] [INFO] ------------------------------------------------------------
+[2026-12-27 22:53:28] [INFO] Step [02/09] Commit 02: feat(patients): replace search server actions with GET API, disable stale directory cache, and centralize cache tags (22 files)
+[2026-12-27 22:53:28] [INFO] [DRY-RUN] Verified 22 files; message has 27 lines.
+[2026-12-27 22:53:28] [INFO] ------------------------------------------------------------
+[2026-12-27 22:53:28] [INFO] Step [03/09] Commit 03: feat(patients): add PatientHoverPreview with lazy contact summary API and batch contact hydration (24 files)
+[2026-12-27 22:53:28] [INFO] [DRY-RUN] Verified 24 files; message has 29 lines.
+[2026-12-27 22:53:28] [INFO] ------------------------------------------------------------
+[2026-12-27 22:53:28] [INFO] Step [04/09] Commit 04: feat(vitals): add SpO2 oxygen saturation tracking, low-SpO2 warnings, and prefill mapping (15 files)
+[2026-12-27 22:53:28] [INFO] [DRY-RUN] Verified 15 files; message has 20 lines.
+[2026-12-27 22:53:28] [INFO] ------------------------------------------------------------
+[2026-12-27 22:53:28] [INFO] Step [05/09] Commit 05: feat(occupations): add gender-aware honorific prefixes, salutation service, and admin management page (17 files)
+[2026-12-27 22:53:28] [INFO] [DRY-RUN] Verified 17 files; message has 22 lines.
+[2026-12-27 22:53:28] [INFO] ------------------------------------------------------------
+[2026-12-27 22:53:28] [INFO] Step [06/09] Commit 06: feat(assessments): require staff review on phone/email matches and add webhook rejection diagnostics (8 files)
+[2026-12-27 22:53:28] [INFO] [DRY-RUN] Verified 8 files; message has 13 lines.
+[2026-12-27 22:53:28] [INFO] ------------------------------------------------------------
+[2026-12-27 22:53:28] [INFO] Step [07/09] Commit 07: feat(assessments): add per-form dispatch messages, salutations, held-flow unlock, and strict comm reconciliation (35 files)
+[2026-12-27 22:53:28] [INFO] [DRY-RUN] Verified 35 files; message has 40 lines.
+[2026-12-27 22:53:28] [INFO] ------------------------------------------------------------
+[2026-12-27 22:53:28] [INFO] Step [08/09] Commit 08: feat(appointments): add RBAC-guarded lifecycle policy, hard delete flow, and LiveQueueBoard cleanup (23 files)
+[2026-12-27 22:53:28] [INFO] [DRY-RUN] Verified 23 files; message has 28 lines.
+[2026-12-27 22:53:28] [INFO] ------------------------------------------------------------
+[2026-12-27 22:53:28] [INFO] Step [09/09] Commit 09: fix(billing): reconcile appointment payment statuses, honor discount snapshots, and display net fees (9 files)
+[2026-12-27 22:53:28] [INFO] [DRY-RUN] Verified 9 files; message has 14 lines.
+[2026-12-27 22:53:28] [INFO] ============================================================
+[2026-12-27 22:53:28] [INFO] Remaining git status entries:
+M .mcp.json
+ M .vscode/mcp.json
+ M scripts/erpnext/setup-vitals-custom-fields.js
+ M specs/092-patient-vitals-modal/spec.md
+ M src/actions/__tests__/discount-booking-invoicing.test.ts
+ M src/actions/__tests__/inbody-capture.action.test.ts
+ M src/actions/admin.ts
+ M src/actions/inbody-capture.ts
+ M src/actions/portal-profile.ts
+ M src/actions/service-reports.ts
+ M src/app/admin/appointments/page.tsx
+ M src/app/admin/dashboard/page.tsx
+ M src/app/admin/referrals/inbound/views/InboundTriageWorkbenchView.tsx
+ M src/app/admin/referrals/outbound/views/OutboundReferralsLedgerView.tsx
+ M src/app/admin/settings/assessments/forms/views/FormDefinitionDialog.tsx
+ M src/app/api/webhooks/assessments/google-forms/route.ts
+ M src/app/api/webhooks/assessments/route.ts
+ M src/components/admin/AppointmentsCalendarView.tsx
+ M src/components/admin/AppointmentsDeskManager.tsx
+ M src/components/admin/AppointmentsDirectory.tsx
+ M src/components/admin/CommandPalette.tsx
+ M src/components/admin/FinancialPaymentControl.tsx
+ M src/components/admin/LiveQueueBoard.tsx
+ M src/components/admin/PatientDirectoryTable.tsx
+ M src/components/admin/PatientProfileLink.tsx
+ M src/components/admin/PatientQuickCardModal.tsx
+ M src/components/admin/PatientSearchCombobox.tsx
+ M src/components/admin/PatientSearchInput.tsx
+ M src/components/admin/QuickAppointmentDialog.tsx
+ M src/components/admin/QuickBookingForm.tsx
+ M src/components/admin/__tests__/AppointmentsDirectory-status-and-actions.test.tsx
+ M src/components/admin/__tests__/FinancialPaymentControl-collection.test.tsx
+ M src/components/admin/__tests__/PatientProfileLink.test.tsx
+ M src/components/admin/__tests__/PatientSearchCombobox.test.tsx
+ M src/components/admin/appointments/PaymentProofReviewDialog.tsx
+ M src/components/admin/care/AssessmentsQueueView.tsx
+ M src/components/admin/care/CareSessionCard.tsx
+ M src/components/admin/care/ClinicPlansTable.tsx
+ M src/components/admin/care/PatientVitalSignsDialog.tsx
+ M src/components/admin/care/VitalsMetricsCard.tsx
+ M src/components/admin/online-care/CareTaskCard.tsx
+ M src/components/admin/patients/PatientVitalsTable.tsx
+ M src/components/admin/queue/QueuePatientCard.tsx
+ M src/components/admin/queue/QueueRowStripCard.tsx
+ M src/components/admin/queue/QueueSplitTicketCard.tsx
+ M src/components/admin/settings/SettingsNavTabs.tsx
+ M src/components/admin/subscriptions/ActiveSubscriptionsLedgerView.tsx
+ M src/components/admin/subscriptions/PendingPaymentsQueueView.tsx
+ M src/components/assessments/AppointmentAssessmentsModal.tsx
+ M src/components/assessments/AssessmentLinkActions.tsx
+ M src/components/forms/OccupationComboboxField.tsx
+ M src/components/vitals/AppointmentVitalsModal.tsx
+ M src/components/vitals/__tests__/AppointmentVitalsModal.test.tsx
+ M src/config/appointments.ts
+ M src/config/assessments.ts
+ M src/config/cache-tags.ts
+ M src/config/care.ts
+ M src/config/database.ts
+ M src/config/forms/seed-catalog.ts
+ M src/config/occupations.seed.ts
+ M src/config/occupations.ts
+ M src/config/patient-profile.ts
+ M src/config/patient-search.ts
+ M src/config/permissions.ts
+ M src/copy/appointments.ts
+ M src/copy/assessments.ar.ts
+ M src/copy/assessments.en.ts
+ M src/copy/care.ts
+ M src/copy/forms.ts
+ M src/copy/patient-profile.ar.ts
+ M src/copy/patient-profile.en.ts
+ M src/copy/settings.ts
+ M src/lib/erpnext/services.ts
+ M src/lib/erpnext/types.ts
+ M src/lib/i18n/dictionaries.ts
+ M src/modules/admin/__tests__/appointment-desk-payment-status.test.ts
+ M src/modules/admin/__tests__/patient-directory.test.ts
+ M src/modules/admin/appointment-desk.ts
+ M src/modules/admin/patient-directory.ts
+ M src/modules/appointments/application/book-appointment.action.ts
+ M src/modules/appointments/application/cancel-appointment.action.ts
+ M src/modules/appointments/domain/appointment.types.ts
+ M src/modules/appointments/infrastructure/payment-proof.repo.ts
+ M src/modules/assessments/application/__tests__/appointment-assessments-query.service.test.ts
+ M src/modules/assessments/application/__tests__/dispatch-assessment-link.service.test.ts
+ M src/modules/assessments/application/__tests__/ingest-and-sync.test.ts
+ M src/modules/assessments/application/__tests__/resume-held-after-vitals.service.test.ts
+ M src/modules/assessments/application/appointment-assessments-query.service.ts
+ M src/modules/assessments/application/assessment-settings.service.ts
+ M src/modules/assessments/application/dispatch-assessment-link.service.ts
+ M src/modules/assessments/application/ingest-assessment.action.ts
+ M src/modules/assessments/application/ports/assessment.ports.ts
+ M src/modules/assessments/application/resolve-appointment-prefill.ts
+ M src/modules/assessments/application/resolve-conflict.action.ts
+ M src/modules/assessments/application/resume-held-after-vitals.service.ts
+ M src/modules/assessments/domain/assessment.types.ts
+ M src/modules/assessments/domain/prefill-vitals.ts
+ M src/modules/assessments/infrastructure/erpnext-template.gateway.ts
+ M src/modules/assessments/infrastructure/repositories/__tests__/assessment-ledger-ai-merge.test.ts
+ M src/modules/assessments/infrastructure/repositories/assessment-dispatch.repo.ts
+ M src/modules/assessments/infrastructure/repositories/assessment-form-catalog.repo.ts
+ M src/modules/assessments/infrastructure/repositories/assessment-ledger.repo.ts
+ M src/modules/care/domain/__tests__/vitals-calculation.test.ts
+ M src/modules/care/domain/care-gateway.interface.ts
+ M src/modules/care/domain/vitals-classifier.ts
+ M src/modules/care/domain/vitals.types.ts
+ M src/modules/care/infrastructure/erpnext-care.gateway.ts
+ M src/modules/care/infrastructure/erpnext-care.schema.ts
+ M src/modules/notifications/__tests__/templates.test.ts
+ M src/modules/notifications/templates.ts
+ M src/modules/occupations/application/__tests__/occupation.actions.test.ts
+ M src/modules/occupations/application/occupation.actions.ts
+ M src/modules/occupations/domain/occupation.port.ts
+ M src/modules/occupations/domain/occupation.types.ts
+ M src/modules/occupations/infrastructure/occupation.repo.ts
+ M src/modules/patients/application/__tests__/admin-edit-patient.actions.test.ts
+ M src/modules/patients/application/__tests__/erpnext-patient.gateway.test.ts
+ M src/modules/patients/application/__tests__/register-patient-profile.action.test.ts
+ M src/modules/patients/application/__tests__/resolve-patient-identity-phone-formats.test.ts
+ M src/modules/patients/application/__tests__/resolve-patient-identity.test.ts
+ M src/modules/patients/application/admin-edit-patient.actions.ts
+ M src/modules/patients/application/apply-as-patient.action.ts
+ M src/modules/patients/application/patient-lifecycle.actions.ts
+ M src/modules/patients/application/register-patient-profile.action.ts
+ M src/modules/patients/application/resolve-patient-identity.ts
+ M src/modules/patients/domain/patient.types.ts
+ M src/modules/patients/infrastructure/erpnext-patient.gateway.ts
+ M src/modules/resources/infrastructure/providers/assessment-form.provider.ts
+ M src/modules/service-reports/application/execute-profile-sync.service.ts
+ M src/modules/service-reports/domain/sync-adapter.port.ts
+ M src/modules/service-reports/infrastructure/sync-adapters/erpnext-vitals.adapter.ts
+ M src/server/db/pool.test.ts
+ M src/server/db/pool.ts
+ M src/server/db/seed-occupations.ts
+ M src/views/admin/care/AssessmentDetailView.tsx
+ M test/modules/appointments/action-duration-parity.test.ts
+?? src/app/admin/settings/occupations/
+?? src/app/api/admin/patients/[id]/contact/
+?? src/app/api/admin/patients/search/
+?? src/components/admin/PatientHoverPreview.tsx
+?? src/components/admin/__tests__/LiveQueueBoard-cleanup.test.tsx
+?? src/components/admin/appointments/AppointmentLifecycleMenu.tsx
+?? src/components/admin/appointments/CancelAppointmentDialog.tsx
+?? src/components/admin/appointments/DeleteAppointmentDialog.tsx
+?? src/components/admin/appointments/RescheduleAppointmentDialog.tsx
+?? src/lib/patients/patient-search.contracts.ts
+?? src/modules/appointments/application/__tests__/delete-appointment.action.test.ts
+?? src/modules/appointments/application/delete-appointment.action.ts
+?? src/modules/appointments/domain/__tests__/appointment-lifecycle-policy.test.ts
+?? src/modules/appointments/domain/appointment-lifecycle-policy.ts
+?? src/modules/occupations/application/salutation.service.ts
+?? src/modules/occupations/domain/__tests__/salutation.test.ts
+?? src/modules/occupations/domain/salutation.ts
+?? src/server/db/migrations/063-add-occupation-prefixes-and-form-messages.sql
+?? src/server/db/migrations/064-make-symptoms-form-email-optional.sql
+[2026-12-27 22:53:28] [SUCCESS] Completed Dry Run successfully.
+
+============================================================
+NutriShift Portal - Automated Feature Commit Run
+Started At: 2026-12-27 22:53:34 | Mode: EXECUTE
+Manifest: scratch/commits_manifest_batch13.json | Commits: 9
+============================================================
+[2026-12-27 22:53:34] [INFO] Verified manifest safety: 156 files queued, 2 excluded.
+[2026-12-27 22:53:34] [INFO] Excluded [M]: .mcp.json (Local MCP server configuration (adds zite/fillout endpoints), gitignored and excluded per repository convention)
+[2026-12-27 22:53:34] [INFO] Excluded [M]: .vscode/mcp.json (Local VS Code MCP server configuration (adds zite/fillout endpoints), gitignored and excluded per repository convention)
+[2026-12-27 22:53:34] [INFO] ------------------------------------------------------------
+[2026-12-27 22:53:34] [INFO] Step [01/09] Commit 01: fix(db): configure adaptive MariaDB connect timeouts with bounds validation (3 files)
+[2026-12-27 22:53:34] [ERROR] Failed staging chunk starting at index 0: fatal: Unable to create 'C:/wamp64/www/Nutrishift-Portal/.git/index.lock': File exists.
+
+Another git process seems to be running in this repository, or the lock file may be stale
+
+============================================================
+NutriShift Portal - Automated Feature Commit Run
+Started At: 2026-12-27 22:53:51 | Mode: EXECUTE
+Manifest: scratch/commits_manifest_batch13.json | Commits: 9
+============================================================
+[2026-12-27 22:53:52] [INFO] Verified manifest safety: 156 files queued, 2 excluded.
+[2026-12-27 22:53:52] [INFO] Excluded [M]: .mcp.json (Local MCP server configuration (adds zite/fillout endpoints), gitignored and excluded per repository convention)
+[2026-12-27 22:53:52] [INFO] Excluded [M]: .vscode/mcp.json (Local VS Code MCP server configuration (adds zite/fillout endpoints), gitignored and excluded per repository convention)
+[2026-12-27 22:53:52] [INFO] ------------------------------------------------------------
+[2026-12-27 22:53:52] [INFO] Step [01/09] Commit 01: fix(db): configure adaptive MariaDB connect timeouts with bounds validation (3 files)
+[2026-12-27 22:53:53] [SUCCESS] Committed 6ee724a: fix(db): configure adaptive MariaDB connect timeouts with bounds validation
+[2026-12-27 22:53:53] [INFO] ------------------------------------------------------------
+[2026-12-27 22:53:53] [INFO] Step [02/09] Commit 02: feat(patients): replace search server actions with GET API, disable stale directory cache, and centralize cache tags (22 files)
+[2026-12-27 22:53:54] [SUCCESS] Committed 8a14c15: feat(patients): replace search server actions with GET API, disable stale directory cache, and centralize cache tags
+[2026-12-27 22:53:54] [INFO] ------------------------------------------------------------
+[2026-12-27 22:53:54] [INFO] Step [03/09] Commit 03: feat(patients): add PatientHoverPreview with lazy contact summary API and batch contact hydration (24 files)
+[2026-12-27 22:53:56] [SUCCESS] Committed 0815e12: feat(patients): add PatientHoverPreview with lazy contact summary API and batch contact hydration
+[2026-12-27 22:53:56] [INFO] ------------------------------------------------------------
+[2026-12-27 22:53:56] [INFO] Step [04/09] Commit 04: feat(vitals): add SpO2 oxygen saturation tracking, low-SpO2 warnings, and prefill mapping (15 files)
+[2026-12-27 22:53:57] [SUCCESS] Committed 6f51896: feat(vitals): add SpO2 oxygen saturation tracking, low-SpO2 warnings, and prefill mapping
+[2026-12-27 22:53:57] [INFO] ------------------------------------------------------------
+[2026-12-27 22:53:57] [INFO] Step [05/09] Commit 05: feat(occupations): add gender-aware honorific prefixes, salutation service, and admin management page (17 files)
+[2026-12-27 22:53:59] [SUCCESS] Committed 455d1eb: feat(occupations): add gender-aware honorific prefixes, salutation service, and admin management page
+[2026-12-27 22:53:59] [INFO] ------------------------------------------------------------
+[2026-12-27 22:53:59] [INFO] Step [06/09] Commit 06: feat(assessments): require staff review on phone/email matches and add webhook rejection diagnostics (8 files)
+[2026-12-27 22:54:00] [SUCCESS] Committed fcac8db: feat(assessments): require staff review on phone/email matches and add webhook rejection diagnostics
+[2026-12-27 22:54:00] [INFO] ------------------------------------------------------------
+[2026-12-27 22:54:00] [INFO] Step [07/09] Commit 07: feat(assessments): add per-form dispatch messages, salutations, held-flow unlock, and strict comm reconciliation (35 files)
+[2026-12-27 22:54:03] [SUCCESS] Committed 91911b0: feat(assessments): add per-form dispatch messages, salutations, held-flow unlock, and strict comm reconciliation
+[2026-12-27 22:54:03] [INFO] ------------------------------------------------------------
+[2026-12-27 22:54:03] [INFO] Step [08/09] Commit 08: feat(appointments): add RBAC-guarded lifecycle policy, hard delete flow, and LiveQueueBoard cleanup (23 files)
+[2026-12-27 22:54:04] [SUCCESS] Committed bbdff87: feat(appointments): add RBAC-guarded lifecycle policy, hard delete flow, and LiveQueueBoard cleanup
+[2026-12-27 22:54:04] [INFO] ------------------------------------------------------------
+[2026-12-27 22:54:04] [INFO] Step [09/09] Commit 09: fix(billing): reconcile appointment payment statuses, honor discount snapshots, and display net fees (9 files)
+[2026-12-27 22:54:05] [SUCCESS] Committed 7927076: fix(billing): reconcile appointment payment statuses, honor discount snapshots, and display net fees
+[2026-12-27 22:54:05] [INFO] ============================================================
+[2026-12-27 22:54:05] [INFO] Remaining git status entries:
+M .mcp.json
+ M .vscode/mcp.json
+ M project-docs/git-commit-progress.log
+[2026-12-27 22:54:06] [INFO] Committed history:
+7927076 fix(billing): reconcile appointment payment statuses, honor discount snapshots, and display net fees
+bbdff87 feat(appointments): add RBAC-guarded lifecycle policy, hard delete flow, and LiveQueueBoard cleanup
+91911b0 feat(assessments): add per-form dispatch messages, salutations, held-flow unlock, and strict comm reconciliation
+fcac8db feat(assessments): require staff review on phone/email matches and add webhook rejection diagnostics
+455d1eb feat(occupations): add gender-aware honorific prefixes, salutation service, and admin management page
+6f51896 feat(vitals): add SpO2 oxygen saturation tracking, low-SpO2 warnings, and prefill mapping
+0815e12 feat(patients): add PatientHoverPreview with lazy contact summary API and batch contact hydration
+8a14c15 feat(patients): replace search server actions with GET API, disable stale directory cache, and centralize cache tags
+6ee724a fix(db): configure adaptive MariaDB connect timeouts with bounds validation
+[2026-12-27 22:54:06] [SUCCESS] Completed Execution successfully.
