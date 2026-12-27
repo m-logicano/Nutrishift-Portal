@@ -156,7 +156,6 @@ export class CommunicationService implements ICommunicationService {
       console.info(
         `[CommunicationService:dispatch:success] messageId=${messageId} channel=${request.channel} provider=${resolved.providerType} providerMessageId=${dispatchResult.providerMessageId}`,
         JSON.stringify({
-          rawResponse: dispatchResult.rawResponse,
           dispatchedAt: dispatchResult.dispatchedAt,
         })
       );
@@ -200,8 +199,7 @@ export class CommunicationService implements ICommunicationService {
       }
 
       console.error(
-        `[CommunicationService:dispatch:failed] messageId=${messageId} channel=${request.channel} provider=${resolved.providerType} destination="${request.destination}" error=${errMsg}`,
-        err
+        `[CommunicationService:dispatch:failed] messageId=${messageId} channel=${request.channel} provider=${resolved.providerType} errorCode=${errorCode} error=${errMsg}`
       );
 
       // Record failed usage
@@ -346,7 +344,6 @@ export class CommunicationService implements ICommunicationService {
       console.info(
         `[CommunicationService:outbox:success] messageId=${messageId} channel=${channel} provider=${providerType} providerMessageId=${dispatchResult.providerMessageId}`,
         JSON.stringify({
-          rawResponse: dispatchResult.rawResponse,
           dispatchedAt: dispatchResult.dispatchedAt,
         })
       );
@@ -383,8 +380,7 @@ export class CommunicationService implements ICommunicationService {
       });
 
       console.error(
-        `[CommunicationService:outbox:failed] messageId=${messageId} channel=${channel} provider=${providerType} destination="${destination}" error=${errMsg}`,
-        err
+        `[CommunicationService:outbox:failed] messageId=${messageId} channel=${channel} provider=${providerType} errorCode=${errorCode} error=${errMsg}`
       );
 
       throw new Error(
