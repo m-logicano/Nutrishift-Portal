@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CARE_CONFIG } from '@/config/care';
 
 export const VitalsSourceSchema = z.enum([
   'physical-clinic',
@@ -37,6 +38,13 @@ export const VitalSignsRecordSchema = z.object({
   bpSystolic: z.number().int().positive().optional().nullable(),
   bpDiastolic: z.number().int().positive().optional().nullable(),
   pulse: z.number().int().positive().optional().nullable(),
+  spo2: z
+    .number()
+    .int()
+    .min(CARE_CONFIG.vitals.spo2.min)
+    .max(CARE_CONFIG.vitals.spo2.max)
+    .optional()
+    .nullable(),
   respiratoryRate: z.number().int().positive().optional().nullable(),
   temperature: z.number().positive().optional().nullable(),
   rbs: z.number().positive().optional().nullable(),
@@ -56,6 +64,12 @@ export const QuickVitalsInputSchema = z.object({
   bpSystolic: z.number().int().positive().optional(),
   bpDiastolic: z.number().int().positive().optional(),
   pulse: z.number().int().positive().optional(),
+  spo2: z
+    .number()
+    .int()
+    .min(CARE_CONFIG.vitals.spo2.min)
+    .max(CARE_CONFIG.vitals.spo2.max)
+    .optional(),
   respiratoryRate: z.number().int().positive().optional(),
   temperature: z.number().positive().optional(),
   rbs: z.number().positive().optional(),

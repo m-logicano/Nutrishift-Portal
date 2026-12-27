@@ -3,6 +3,7 @@ import { computeClinicalMetrics } from '@/modules/clinical/formulas';
 import {
   computeVitalsPreview,
   isHighBloodPressure,
+  isLowOxygenSaturation,
   classifyVisceralRisk,
 } from '@/modules/care/domain/vitals-classifier';
 import { QuickVitalsInputSchema } from '@/modules/care/domain/vitals.types';
@@ -100,6 +101,15 @@ describe('Vitals Calculation & Risk Engine', () => {
       expect(classifyVisceralRisk(0.62)).toBe('High Risk');
       expect(classifyVisceralRisk(null)).toBe('Normal');
     });
+
+    it('detects low oxygen saturation when SpO2 is at or below 94%', () => {
+      expect(isLowOxygenSaturation(94)).toBe(true);
+      expect(isLowOxygenSaturation(88)).toBe(true);
+      expect(isLowOxygenSaturation(95)).toBe(false);
+      expect(isLowOxygenSaturation(99)).toBe(false);
+      expect(isLowOxygenSaturation(null)).toBe(false);
+      expect(isLowOxygenSaturation(undefined)).toBe(false);
+    });
   });
 
   describe('QuickVitalsInputSchema Validation', () => {
@@ -115,6 +125,7 @@ describe('Vitals Calculation & Risk Engine', () => {
         bpSystolic: 125,
         bpDiastolic: 82,
         pulse: 74,
+        spo2: 98,
         respiratoryRate: 16,
         temperature: 36.8,
         rbs: 105,
@@ -124,8 +135,20 @@ describe('Vitals Calculation & Risk Engine', () => {
       const parsed = QuickVitalsInputSchema.parse(valid);
       expect(parsed.appointmentId).toBe('APPT-2026-00123');
       expect(parsed.pulse).toBe(74);
+      expect(parsed.spo2).toBe(98);
       expect(parsed.temperature).toBe(36.8);
       expect(parsed.rbs).toBe(105);
+    });
+
+    it('rejects non-integer or out-of-range SpO2 values', () => {
+      const base = {
+        patientId: 'PAT-2026-00008',
+        weightKg: 70,
+        heightCm: 170,
+      };
+      expect(() => QuickVitalsInputSchema.parse({ ...base, spo2: 49 })).toThrow();
+      expect(() => QuickVitalsInputSchema.parse({ ...base, spo2: 101 })).toThrow();
+      expect(() => QuickVitalsInputSchema.parse({ ...base, spo2: 98.5 })).toThrow();
     });
 
     it('rejects invalid or out of range vitals', () => {

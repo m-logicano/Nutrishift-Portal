@@ -184,6 +184,7 @@ describe('US4: AppointmentVitalsTrigger & AppointmentVitalsModal Components', ()
         bpSystolic: 125,
         bpDiastolic: 82,
         pulse: 74,
+        spo2: 98,
         respiratoryRate: 16,
         temperature: 36.7,
         rbs: 108,
@@ -210,11 +211,17 @@ describe('US4: AppointmentVitalsTrigger & AppointmentVitalsModal Components', ()
       expect(html).toContain('value="125"');
       expect(html).toContain('value="82"');
       expect(html).toContain('value="74"');
+      expect(html).toContain('value="98"');
       expect(html).toContain('value="16"');
       expect(html).toContain('value="36.7"');
       expect(html).toContain('value="108"');
       expect(html).toContain('ملاحظة سابقة محفوظة');
       expect(html).toContain('value="https://example.com/inbody.pdf"');
+      expect(html.indexOf('تشبع الأكسجين (SpO₂)')).toBeGreaterThan(-1);
+      expect(html.indexOf('معدل التنفس (RR)')).toBeGreaterThan(-1);
+      expect(html.indexOf('تشبع الأكسجين (SpO₂)')).toBeLessThan(
+        html.indexOf('معدل التنفس (RR)')
+      );
     });
   });
 

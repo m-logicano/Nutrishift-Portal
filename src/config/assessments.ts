@@ -90,6 +90,7 @@ export const PREFILL_SOURCE_KEYS = [
   'bpSystolic',
   'bpDiastolic',
   'pulse',
+  'spo2',
   'respiratoryRate',
   'temperature',
   'rbs',

@@ -4,6 +4,7 @@
  * Ensures required custom fields on ERPNext 'Vital Signs' DocType exist:
  * - mid_waist (Float): Mid / Average Waist (cm)
  * - rbs (Float): Random Blood Sugar (mg/dL)
+ * - spo2 (Int): Oxygen Saturation (SpO2 %)
  *
  * Usage:
  *   node scripts/erpnext/setup-vitals-custom-fields.js           # Dry Run
@@ -40,6 +41,13 @@ const FIELDS_TO_SYNC = [
     label: 'Random Blood Sugar (RBS)',
     fieldtype: 'Float',
     insert_after: 'temperature',
+  },
+  {
+    dt: 'Vital Signs',
+    fieldname: 'spo2',
+    label: 'Oxygen Saturation (SpO2 %)',
+    fieldtype: 'Int',
+    insert_after: 'pulse',
   },
 ];
 

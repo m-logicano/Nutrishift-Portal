@@ -22,7 +22,9 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { APPOINTMENTS_COPY } from '@/copy/appointments';
+import { CARE_COPY } from '@/copy/care';
 import { getAppointmentVitalsAction } from '@/actions/care';
+import { isLowOxygenSaturation } from '@/modules/care/domain/vitals-classifier';
 import { formatDateDDMMYYYY } from '@/lib/timezone';
 import { PatientVitalSignsDialog } from '@/components/admin/care/PatientVitalSignsDialog';
 import type {
@@ -40,6 +42,7 @@ export function AppointmentVitalsModal({
 }: AppointmentVitalsModalProps) {
   const isAr = locale === 'ar';
   const copy = (isAr ? APPOINTMENTS_COPY.ar : APPOINTMENTS_COPY.en).vitals;
+  const drawerCopy = (isAr ? CARE_COPY.ar : CARE_COPY.en).vitals.drawer;
 
   const [appointmentVitals, setAppointmentVitals] = useState<VitalSignsRecord | null>(null);
   const [patientHistory, setPatientHistory] = useState<VitalSignsRecord[]>([]);
@@ -283,6 +286,35 @@ export function AppointmentVitalsModal({
                           </div>
                         )}
 
+                        {appointmentVitals.spo2 && (
+                          <div
+                            className={`p-3.5 rounded-xl border shadow-2xs ${
+                              isLowOxygenSaturation(appointmentVitals.spo2)
+                                ? 'bg-rose-50/70 border-rose-300'
+                                : 'bg-cyan-50/50 border-cyan-200'
+                            }`}
+                          >
+                            <span
+                              className={`text-xs font-bold block mb-1 ${
+                                isLowOxygenSaturation(appointmentVitals.spo2)
+                                  ? 'text-rose-800'
+                                  : 'text-cyan-800'
+                              }`}
+                            >
+                              {drawerCopy.spo2Label}
+                            </span>
+                            <span
+                              className={`font-extrabold font-mono text-base ${
+                                isLowOxygenSaturation(appointmentVitals.spo2)
+                                  ? 'text-rose-700'
+                                  : 'text-cyan-800'
+                              }`}
+                            >
+                              {appointmentVitals.spo2}%
+                            </span>
+                          </div>
+                        )}
+
                         {appointmentVitals.respiratoryRate && (
                           <div className="p-3.5 bg-slate-50/80 rounded-xl border border-slate-200 shadow-2xs">
                             <span className="text-xs font-bold text-slate-700 block mb-1">معدل التنفس</span>
@@ -371,8 +403,10 @@ export function AppointmentVitalsModal({
                                   {h.bpSystolic || h.bpDiastolic ? `${h.bpSystolic || '—'}/${h.bpDiastolic || '—'}` : '—'}
                                 </td>
                                 <td className="py-3 pe-4 text-slate-700 font-medium">
-                                  {h.pulse ? `HR:${h.pulse}` : ''} {h.rbs ? `RBS:${h.rbs}` : ''}
-                                  {!h.pulse && !h.rbs ? '—' : ''}
+                                  {h.pulse ? `HR:${h.pulse}` : ''}{' '}
+                                  {h.spo2 ? `SpO2:${h.spo2}%` : ''}{' '}
+                                  {h.rbs ? `RBS:${h.rbs}` : ''}
+                                  {!h.pulse && !h.spo2 && !h.rbs ? '—' : ''}
                                 </td>
                               </tr>
                             ))}

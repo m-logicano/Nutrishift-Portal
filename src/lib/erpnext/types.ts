@@ -183,6 +183,7 @@ export const VitalSignsDocSchema = z.object({
   bp_systolic: z.union([z.number(), z.string()]).optional().nullable(),
   bp_diastolic: z.union([z.number(), z.string()]).optional().nullable(),
   pulse: z.union([z.number(), z.string()]).optional().nullable(),
+  spo2: z.union([z.number(), z.string()]).optional().nullable(),
   respiratory_rate: z.union([z.number(), z.string()]).optional().nullable(),
   temperature: z.union([z.number(), z.string()]).optional().nullable(),
   rbs: z.union([z.number(), z.string()]).optional().nullable(),

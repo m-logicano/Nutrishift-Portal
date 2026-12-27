@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/table';
 import { formatDateDDMMYYYY } from '@/lib/timezone';
 import { PatientVitalSignsDialog } from '@/components/admin/care/PatientVitalSignsDialog';
+import { isLowOxygenSaturation } from '@/modules/care/domain/vitals-classifier';
 import type { VitalSignsRecord } from '@/modules/care/domain/vitals.types';
 
 export interface PatientVitalsTableProps {
@@ -109,7 +110,13 @@ export function PatientVitalsTable({
                     const dbp = v.bp_diastolic ? Number(v.bp_diastolic) : null;
                     const isHypertension = Boolean((sbp && sbp >= 140) || (dbp && dbp >= 90));
 
-                    const hasMedical = sbp || dbp || v.pulse || v.temperature || v.rbs;
+                    const spo2Num =
+                      v.spo2 != null && String(v.spo2).trim() !== ''
+                        ? Number(v.spo2)
+                        : null;
+                    const isLowSpo2 = isLowOxygenSaturation(spo2Num);
+                    const hasMedical =
+                      sbp || dbp || v.pulse || v.spo2 || v.respiratory_rate || v.temperature || v.rbs;
 
                     return (
                       <TableRow key={v.name} className="hover:bg-emerald-50/20">
@@ -155,6 +162,23 @@ export function PatientVitalsTable({
                               {v.pulse && (
                                 <Badge variant="outline" className="text-[11px] font-mono bg-rose-50 text-rose-800 border-rose-200 px-1.5 py-0.5">
                                   HR: {v.pulse}
+                                </Badge>
+                              )}
+                              {spo2Num !== null && Number.isFinite(spo2Num) && spo2Num > 0 && (
+                                <Badge
+                                  variant="outline"
+                                  className={`text-[11px] font-mono px-1.5 py-0.5 ${
+                                    isLowSpo2
+                                      ? 'bg-red-50 text-red-700 border-red-300 font-bold'
+                                      : 'bg-cyan-50 text-cyan-800 border-cyan-200'
+                                  }`}
+                                >
+                                  SpO₂: {Math.round(spo2Num)}%
+                                </Badge>
+                              )}
+                              {v.respiratory_rate && (
+                                <Badge variant="outline" className="text-[11px] font-mono bg-slate-50 text-slate-700 border-slate-200 px-1.5 py-0.5">
+                                  RR: {v.respiratory_rate}
                                 </Badge>
                               )}
                               {v.temperature && (

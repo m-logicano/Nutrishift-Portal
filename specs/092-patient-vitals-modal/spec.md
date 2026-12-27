@@ -39,17 +39,17 @@ As a dietitian or medical practitioner, I want to input upper abdomen (محيط 
 
 ---
 
-### User Story 3 - Medical Vitals Ingestion (BP, RBS, HR, RR, Temp) (Priority: P2)
+### User Story 3 - Medical Vitals Ingestion (BP, RBS, HR, SpO₂, RR, Temp) (Priority: P2)
 
-As a clinic staff member, I want to record vital signs including Blood Pressure (SBP/DBP), Random Blood Sugar (RBS), Heart Rate (HR/Pulse), Respiratory Rate (RR), and Body Temperature (Temp), so that full medical telemetry is tracked in the patient's clinical record and synchronized with ERPNext.
+As a clinic staff member, I want to record vital signs including Blood Pressure (SBP/DBP), Random Blood Sugar (RBS), Heart Rate (HR/Pulse), Oxygen Saturation (SpO₂ %), Respiratory Rate (RR), and Body Temperature (Temp), so that full medical telemetry is tracked in the patient's clinical record and synchronized with ERPNext.
 
 **Why this priority**: Ensures comprehensive medical assessment alongside nutritional anthropometrics during patient visits.
 
-**Independent Test**: Submit a record with BP `120/80 mmHg`, RBS `110 mg/dL`, HR `72 bpm`, RR `16 breaths/min`, Temp `37.0 °C`. Verify values are validated, persisted to ERPNext `Vital Signs`, and displayed in the patient's vitals ledger.
+**Independent Test**: Submit a record with BP `120/80 mmHg`, RBS `110 mg/dL`, HR `72 bpm`, SpO₂ `98%`, RR `16 breaths/min`, Temp `37.0 °C`. Verify values are validated, persisted to ERPNext `Vital Signs`, and displayed in the patient's vitals ledger with SpO₂ shown before RR.
 
 **Acceptance Scenarios**:
 1. **Given** BP `145/95`, **When** entered, **Then** the system flags Stage 1/2 hypertension threshold indicators.
-2. **Given** RBS `110 mg/dL`, HR `72`, RR `16`, Temp `37.0`, **When** submitted, **Then** fields are mapped to ERPNext `bp_systolic`, `bp_diastolic`, `rbs`, `pulse`, `respiratory_rate`, and `temperature`.
+2. **Given** RBS `110 mg/dL`, HR `72`, SpO₂ `98`, RR `16`, Temp `37.0`, **When** submitted, **Then** fields are mapped to ERPNext `bp_systolic`, `bp_diastolic`, `rbs`, `pulse`, `spo2`, `respiratory_rate`, and `temperature`.
 3. **Given** missing optional medical vitals, **When** only weight and height are submitted, **Then** the record saves successfully without failing boundary schemas.
 
 ---
@@ -88,8 +88,8 @@ As a clinic receptionist or doctor viewing the appointments desk (`/admin/appoin
 - **FR-001**: System MUST provide a reusable `PatientVitalSignsDialog` modal adhering to the Nutrishift light clinical theme (`#1C3B2B` forest green, `#C59B48` ochre, `#FFFFFF` surface).
 - **FR-002**: When `patient` is passed to `PatientVitalSignsDialog`, the system MUST lock the patient and hide manual search. When `patient` is omitted, the system MUST use canonical `PatientSearchCombobox`.
 - **FR-003**: System MUST compute Mid/Average Abdomen Circumference automatically when Upper and Lower Abdomen circumferences are provided: $\text{midWaist} = (\text{upperWaist} + \text{lowerWaist}) / 2$.
-- **FR-004**: System MUST accept and validate medical vitals: Systolic BP, Diastolic BP, RBS (mg/dL), HR/Pulse (bpm), RR (breaths/min), and Temp (°C).
-- **FR-005**: System MUST persist all anthropometric and medical vitals to ERPNext `Vital Signs` using standard fields (`patient`, `appointment`, `signs_date`, `signs_time`, `weight`, `height`, `bmi`, `pulse`, `respiratory_rate`, `temperature`, `bp_systolic`, `bp_diastolic`) and provisioned custom fields (`upper_waist`, `lower_waist`, `mid_waist`, `rbs`).
+- **FR-004**: System MUST accept and validate medical vitals: Systolic BP, Diastolic BP, RBS (mg/dL), HR/Pulse (bpm), Oxygen Saturation SpO₂ (integer `50–100%`, displayed before RR), RR (breaths/min), and Temp (°C).
+- **FR-005**: System MUST persist all anthropometric and medical vitals to ERPNext `Vital Signs` using standard fields (`patient`, `appointment`, `signs_date`, `signs_time`, `weight`, `height`, `bmi`, `pulse`, `respiratory_rate`, `temperature`, `bp_systolic`, `bp_diastolic`) and provisioned custom fields (`upper_waist`, `lower_waist`, `mid_waist`, `rbs`, `spo2`).
 - **FR-006**: System MUST add an "Add Vitals" button in `PatientVitalsTable` inside the patient profile workspace (`/admin/patients/[id]?section=vitals`).
 - **FR-007**: System MUST add `AppointmentVitalsTrigger` in `AppointmentsDirectory` and `PatientAppointmentsList` rows, showing appointment vitals completion status.
 - **FR-008**: System MUST provide `AppointmentVitalsModal` allowing inspection of appointment-linked vitals, review of patient historical vitals, and recording new vitals linked to `appointmentId`.

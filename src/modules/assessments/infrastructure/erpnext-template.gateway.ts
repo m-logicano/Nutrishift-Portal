@@ -21,6 +21,7 @@ const ERPNEXT_PARAMETER_PREFILL_MAP: ReadonlyArray<{
   { pattern: /systolic/i, source: 'bpSystolic', urlParamKey: 'bp_systolic' },
   { pattern: /diastolic/i, source: 'bpDiastolic', urlParamKey: 'bp_diastolic' },
   { pattern: /^(pulse|heart\s*rate|hr)$/i, source: 'pulse', urlParamKey: 'pulse' },
+  { pattern: /^(spo2|o2\s*sat(uration)?|oxygen\s*sat(uration)?)$/i, source: 'spo2', urlParamKey: 'spo2' },
   { pattern: /respiratory\s*rate/i, source: 'respiratoryRate', urlParamKey: 'respiratory_rate' },
   { pattern: /^temp(erature)?$/i, source: 'temperature', urlParamKey: 'temperature' },
   { pattern: /^(rbs|blood\s*sugar)$/i, source: 'rbs', urlParamKey: 'rbs' },

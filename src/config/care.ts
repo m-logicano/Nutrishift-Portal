@@ -46,6 +46,10 @@ export const CARE_CONFIG = {
   },
   vitals: {
     heightMetersThreshold: 3.0,
+    spo2: {
+      min: 50,
+      max: 100,
+    },
     riskThresholds: {
       whtrNormalMax: 0.49,
       whtrElevatedMax: 0.59,
@@ -57,6 +61,7 @@ export const CARE_CONFIG = {
       bpSystolicElevatedMin: 130,
       bpSystolicStage1Min: 140,
       bpDiastolicStage1Min: 90,
+      spo2LowMax: 94,
     },
   },
   erpnext: {
@@ -65,6 +70,7 @@ export const CARE_CONFIG = {
     placeholderPhone: '—',
     unassignedPractitionerId: 'unassigned',
     defaultCompanyBranch: 'الفرع الرئيسي',
+    vitalsQueryPageMultiplier: 5, // Overfetch factor per appointment since visits can record multiple vitals rows
     noteMarkers: {
       modalityPrefix: '[modality:',
       meetingPrefix: '[meeting:',

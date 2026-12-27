@@ -33,6 +33,16 @@ export function isHighBloodPressure(
 }
 
 /**
+ * Checks whether oxygen saturation (SpO2 %) falls at or below the low/hypoxemia threshold.
+ */
+export function isLowOxygenSaturation(spo2?: number | null): boolean {
+  const { spo2LowMax } = CARE_CONFIG.vitals.riskThresholds;
+  return Boolean(
+    spo2 !== null && spo2 !== undefined && spo2 > 0 && spo2 <= spo2LowMax
+  );
+}
+
+/**
  * Computes client-side anthropometric metrics and risk classification preview.
  */
 export function computeVitalsPreview(input: {

@@ -27,11 +27,13 @@ import {
   type SelectedPatient,
 } from '@/components/admin/PatientSearchCombobox';
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
+import { CARE_CONFIG } from '@/config/care';
 import { CARE_COPY } from '@/copy/care';
 import { recordQuickVitalsAction } from '@/actions/care';
 import {
   computeVitalsPreview,
   isHighBloodPressure,
+  isLowOxygenSaturation,
 } from '@/modules/care/domain/vitals-classifier';
 import type {
   VitalSignsRecord,
@@ -66,6 +68,7 @@ interface VitalsFormState {
   bpSystolic: string;
   bpDiastolic: string;
   pulse: string;
+  spo2: string;
   respiratoryRate: string;
   temperature: string;
   rbs: string;
@@ -109,6 +112,7 @@ export function buildInitialVitalsFormState(
       bpSystolic: '',
       bpDiastolic: '',
       pulse: '',
+      spo2: '',
       respiratoryRate: '',
       temperature: '',
       rbs: '',
@@ -125,6 +129,7 @@ export function buildInitialVitalsFormState(
     bpSystolic: toInputValue(initialVitals.bpSystolic),
     bpDiastolic: toInputValue(initialVitals.bpDiastolic),
     pulse: toInputValue(initialVitals.pulse),
+    spo2: toInputValue(initialVitals.spo2),
     respiratoryRate: toInputValue(initialVitals.respiratoryRate),
     temperature: toInputValue(initialVitals.temperature),
     rbs: toInputValue(initialVitals.rbs),
@@ -173,6 +178,7 @@ export function PatientVitalSignsDialog({
         mmHg: 'mmHg',
         mgDl: 'mg/dL',
         bpm: 'bpm',
+        percent: '%',
         breathsMin: locale === 'en' ? 'breaths/min' : 'نَفَس/د',
         celsius: '°C',
       },
@@ -195,6 +201,7 @@ export function PatientVitalSignsDialog({
   const [bpSystolic, setBpSystolic] = useState(initialForm.bpSystolic);
   const [bpDiastolic, setBpDiastolic] = useState(initialForm.bpDiastolic);
   const [pulse, setPulse] = useState(initialForm.pulse);
+  const [spo2, setSpo2] = useState(initialForm.spo2);
   const [respiratoryRate, setRespiratoryRate] = useState(initialForm.respiratoryRate);
   const [temperature, setTemperature] = useState(initialForm.temperature);
   const [rbs, setRbs] = useState(initialForm.rbs);
@@ -226,6 +233,7 @@ export function PatientVitalSignsDialog({
       setBpSystolic(initialForm.bpSystolic);
       setBpDiastolic(initialForm.bpDiastolic);
       setPulse(initialForm.pulse);
+      setSpo2(initialForm.spo2);
       setRespiratoryRate(initialForm.respiratoryRate);
       setTemperature(initialForm.temperature);
       setRbs(initialForm.rbs);
@@ -263,10 +271,12 @@ export function PatientVitalSignsDialog({
     });
   }, [weightKg, heightCm, upperWaistCm, lowerWaistCm, effectiveMidWaist]);
 
-  // Blood Pressure Status Check
+  // Blood Pressure & Oxygen Saturation Status Checks
   const sbpNum = parseOptionalInt(bpSystolic);
   const dbpNum = parseOptionalInt(bpDiastolic);
+  const spo2Num = parseOptionalInt(spo2);
   const hasHighBp = isHighBloodPressure(sbpNum, dbpNum);
+  const hasLowSpo2 = isLowOxygenSaturation(spo2Num);
 
   const riskLabelMap: Record<VisceralRisk, string> = {
     Normal: copy.vitals.risks.normal,
@@ -301,6 +311,7 @@ export function PatientVitalSignsDialog({
         bpSystolic: sbpNum,
         bpDiastolic: dbpNum,
         pulse: parseOptionalInt(pulse),
+        spo2: spo2Num,
         respiratoryRate: parseOptionalInt(respiratoryRate),
         temperature: parseOptionalPositive(temperature),
         rbs: parseOptionalPositive(rbs),
@@ -589,11 +600,21 @@ export function PatientVitalSignsDialog({
                   {copy.vitals.sectionMedical}
                 </span>
               </div>
-              {hasHighBp && (
-                <Badge variant="destructive" className="text-xs px-2.5 py-1 font-bold flex items-center gap-1.5 bg-rose-600 text-white shadow-2xs animate-pulse">
-                  <AlertCircle className="w-3.5 h-3.5" />
-                  <span>{copy.vitals.hypertensionWarning}</span>
-                </Badge>
+              {(hasHighBp || hasLowSpo2) && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {hasHighBp && (
+                    <Badge variant="destructive" className="text-xs px-2.5 py-1 font-bold flex items-center gap-1.5 bg-rose-600 text-white shadow-2xs animate-pulse">
+                      <AlertCircle className="w-3.5 h-3.5" />
+                      <span>{copy.vitals.hypertensionWarning}</span>
+                    </Badge>
+                  )}
+                  {hasLowSpo2 && (
+                    <Badge variant="destructive" className="text-xs px-2.5 py-1 font-bold flex items-center gap-1.5 bg-amber-600 text-white shadow-2xs animate-pulse">
+                      <AlertCircle className="w-3.5 h-3.5" />
+                      <span>{copy.vitals.lowSpo2Warning}</span>
+                    </Badge>
+                  )}
+                </div>
               )}
             </div>
 
@@ -683,6 +704,32 @@ export function PatientVitalSignsDialog({
                 </div>
               </div>
 
+              {/* O2 Saturation (SpO2) */}
+              <div>
+                <label className="block text-sm font-semibold text-slate-800 mb-1.5">
+                  {copy.vitals.spo2Label}
+                </label>
+                <div className="relative">
+                  <input
+                    type="number"
+                    step="1"
+                    min={CARE_CONFIG.vitals.spo2.min}
+                    max={CARE_CONFIG.vitals.spo2.max}
+                    placeholder="98"
+                    value={spo2}
+                    onChange={(e) => setSpo2(e.target.value)}
+                    className={`w-full h-11 px-3.5 pr-10 text-base font-mono bg-white border rounded-xl focus:outline-none focus:ring-2 text-slate-900 shadow-2xs transition-colors ${
+                      hasLowSpo2
+                        ? 'border-amber-500 focus:ring-amber-500/20 focus:border-amber-600 hover:border-amber-600'
+                        : 'border-sky-300 focus:ring-sky-500/20 focus:border-sky-600 hover:border-sky-400'
+                    }`}
+                  />
+                  <span className="absolute left-3 top-3 text-xs font-semibold text-slate-400">
+                    {copy.vitals.units.percent}
+                  </span>
+                </div>
+              </div>
+
               {/* Respiratory Rate */}
               <div>
                 <label className="block text-sm font-semibold text-slate-800 mb-1.5">
@@ -727,7 +774,7 @@ export function PatientVitalSignsDialog({
               </div>
 
               {/* InBody URL (optional) */}
-              <div className="col-span-2">
+              <div className="col-span-2 md:col-span-1">
                 <label className="block text-sm font-semibold text-slate-800 mb-1.5">
                   {copy.vitals.inbodyUrlLabel}
                 </label>
