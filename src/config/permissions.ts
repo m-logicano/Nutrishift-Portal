@@ -52,6 +52,7 @@ export const PERMISSION_KEYS = [
   'clinical:appointments:create',
   'clinical:appointments:reschedule',
   'clinical:appointments:cancel',
+  'clinical:appointments:delete',
   'clinical:queue:call',
   'clinical:queue:manage',
   'clinical:medical_records:read',
@@ -148,6 +149,13 @@ export const PERMISSION_DEFINITIONS: Record<PermissionKey, PermissionDefinition>
     resource: 'appointments',
     action: 'cancel',
     risk: 'operational',
+  },
+  'clinical:appointments:delete': {
+    key: 'clinical:appointments:delete',
+    domain: 'clinical',
+    resource: 'appointments',
+    action: 'delete',
+    risk: 'critical',
   },
   'clinical:queue:call': {
     key: 'clinical:queue:call',
@@ -510,6 +518,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     'clinical:appointments:create',
     'clinical:appointments:reschedule',
     'clinical:appointments:cancel',
+    'clinical:appointments:delete',
     'clinical:queue:call',
     'clinical:queue:manage',
     'clinical:medical_records:read',
@@ -584,6 +593,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     'clinical:appointments:create',
     'clinical:appointments:reschedule',
     'clinical:appointments:cancel',
+    'clinical:appointments:delete',
     'clinical:queue:call',
     'clinical:queue:manage',
     'clinical:medical_records:read',
@@ -664,4 +674,5 @@ export const RESTRICTED_IMPERSONATION_PERMISSIONS: PermissionKey[] = [
   'financial:closeout:audit',
   'clinical:patients:deactivate',
   'clinical:patients:delete',
+  'clinical:appointments:delete',
 ];

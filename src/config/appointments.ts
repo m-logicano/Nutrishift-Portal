@@ -117,6 +117,9 @@ export const APPOINTMENTS_CONFIG = {
     publicBooking: '/book',
     /** Reception appointments desk route */
     adminDesk: '/admin/appointments',
+    /** Reception appointments desk route filtered by status */
+    adminDeskByStatus: (status: string) =>
+      `/admin/appointments?status=${encodeURIComponent(status)}`,
     /** Dedicated full (regular) appointment booking route */
     adminNewBooking: '/admin/appointments/new',
   },

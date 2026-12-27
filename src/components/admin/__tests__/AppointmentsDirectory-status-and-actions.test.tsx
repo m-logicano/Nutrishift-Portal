@@ -18,6 +18,12 @@ vi.mock('@/actions/admin', () => ({
   getAppointmentsListAction: vi.fn(),
   updateAppointmentStatusAction: vi.fn(),
   updateConfirmationStatusAction: vi.fn(),
+  receptionCancelAppointmentAction: vi.fn(),
+  receptionDeleteAppointmentAction: vi.fn(),
+  receptionRescheduleAppointmentAction: vi.fn(),
+}));
+vi.mock('@/components/admin/ReceptionSlotGrid', () => ({
+  ReceptionSlotGrid: () => null,
 }));
 vi.mock('@/components/assessments/AppointmentAssessmentsModal', () => ({
   AppointmentAssessmentsModal: () => null,
@@ -137,5 +143,39 @@ describe('AppointmentsDirectory — Directory Actions, Status Deduplication & Co
     );
 
     expect(html).not.toContain('<span>حجز موعد</span>');
+  });
+
+  it('renders dedicated ⋮ lifecycle menu trigger, late-arrival حضر الآن for No-Show, and Rescheduled chip', () => {
+    const items = [
+      makeAppointment({ id: 'APT-SCHED', status: 'Scheduled' }),
+      makeAppointment({ id: 'APT-NOSHOW', status: 'No-Show' }),
+    ];
+
+    const html = renderToStaticMarkup(
+      <AppointmentsDirectory initialAppointments={items} defaults={baseDefaults} />
+    );
+
+    expect(html).toContain(APPOINTMENTS_COPY.ar.lifecycleActions.menuTriggerAria);
+    expect(html).toContain(APPOINTMENTS_COPY.ar.lifecycleActions.lateArrivalBtn);
+    expect(html).toContain(APPOINTMENTS_COPY.ar.directoryStatus.rescheduled);
+  });
+
+  it('respects initialStatusFilter="No-Show" and filters table rows accordingly', () => {
+    const items = [
+      makeAppointment({ id: 'APT-SCHED', status: 'Scheduled', patientName: 'مريض مجدول' }),
+      makeAppointment({ id: 'APT-NOSHOW', status: 'No-Show', patientName: 'مريض غائب' }),
+    ];
+
+    const html = renderToStaticMarkup(
+      <AppointmentsDirectory
+        initialAppointments={items}
+        defaults={baseDefaults}
+        initialStatusFilter="No-Show"
+      />
+    );
+
+    const tbodyHtml = html.slice(html.indexOf('<tbody'));
+    expect(tbodyHtml).toContain('مريض غائب');
+    expect(tbodyHtml).not.toContain('مريض مجدول');
   });
 });

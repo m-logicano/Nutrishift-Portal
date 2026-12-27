@@ -101,6 +101,18 @@ export async function getPendingAppointmentPaymentProofs(): Promise<AppointmentP
 }
 
 /**
+ * Removes any stored payment proof record and pending review index entry for an appointment.
+ */
+export async function deleteAppointmentPaymentProof(appointmentId: string): Promise<void> {
+  if (!appointmentId) return;
+  const key = `${PROOF_KEY_PREFIX}:${appointmentId}`;
+  await Promise.all([
+    redis.del(key),
+    redis.zrem(PENDING_PROOFS_ZSET, appointmentId),
+  ]);
+}
+
+/**
  * Acquires a short-lived submission lock to prevent duplicate rapid clicks by a patient.
  */
 export async function acquirePaymentProofSubmissionLock(

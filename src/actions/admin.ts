@@ -1,7 +1,10 @@
 'use server';
 
 import { requireStaff } from '@/lib/auth/guards';
+import { PATIENT_CACHE_TAGS } from '@/config/cache-tags';
 import { STAFF_ROLE_GROUPS } from '@/config/permissions';
+import { requirePermission } from '@/modules/auth/application/permission-engine';
+import { assertNotImpersonating } from '@/modules/auth/application/impersonation.service';
 import { resolveAuthorizedTenantId } from '@/modules/tenants/application/resolve-authorized-tenant';
 import type { PatientPrimaryGoal } from '@/config/clinical-profile';
 import {
@@ -29,7 +32,7 @@ import {
   QueueTimingSettings,
   PublicQueueDisplaySettings,
 } from '@/modules/admin/clinic-settings';
-import { searchPatients, searchFamilyAccounts } from '@/modules/admin/patient-directory';
+import { searchFamilyAccounts } from '@/modules/admin/patient-directory';
 import {
   overridePatientTier,
   type TierOverrideInput,
@@ -45,6 +48,7 @@ import {
 } from '@/modules/appointments/infrastructure/payment-proof.repo';
 import { bookAppointment } from '@/modules/appointments/application/book-appointment.action';
 import { cancelAppointment } from '@/modules/appointments/application/cancel-appointment.action';
+import { deleteAppointment } from '@/modules/appointments/application/delete-appointment.action';
 import { rescheduleAppointment } from '@/modules/appointments/application/reschedule-appointment.action';
 import { syncMemberWithERPNext, getPatientProfile, getPatientInvoices } from '@/lib/erpnext/services';
 import { CreateWalkInPatientInputSchema, type CreateWalkInPatientInput, AppointmentDocSchema, type AppointmentDoc } from '@/lib/erpnext/types';
@@ -321,9 +325,12 @@ export async function receptionCancelAppointmentAction(
   appointmentId: string,
   reason: string = 'حُجز بالخطأ - إلغاء فوري من موظف الاستقبال'
 ) {
-  const staff = await requireStaff(...STAFF_ROLE_GROUPS.frontdeskOps);
-
   try {
+    const [staff] = await Promise.all([
+      requireStaff(),
+      requirePermission('clinical:appointments:cancel'),
+    ]);
+
     await cancelAppointment({
       appointmentId,
       reason,
@@ -332,14 +339,57 @@ export async function receptionCancelAppointmentAction(
     });
 
     revalidatePath('/admin/appointments');
+    revalidatePath('/admin/queue');
     revalidatePath('/admin/dashboard');
 
     return { success: true as const };
   } catch (err: unknown) {
+    if (typeof err === 'object' && err !== null && 'digest' in err && String((err as { digest?: unknown }).digest).startsWith('NEXT_REDIRECT')) {
+      throw err;
+    }
     console.error('[Reception Cancel Action Error]:', err);
     return {
       success: false as const,
       error: err instanceof Error ? err.message : 'فشل إلغاء الموعد.',
+    };
+  }
+}
+
+/**
+ * Server Action: Permanently Delete a Clean, Unlinked Appointment from Reception Desk.
+ * Enforces `clinical:appointments:delete` RBAC permission and blocks execution during impersonation.
+ */
+export async function receptionDeleteAppointmentAction(
+  appointmentId: string,
+  reason?: string
+) {
+  try {
+    const [staff] = await Promise.all([
+      requireStaff(),
+      requirePermission('clinical:appointments:delete'),
+    ]);
+    await assertNotImpersonating('حذف موعد');
+
+    await deleteAppointment({
+      appointmentId,
+      reason,
+      actorEmail: staff.email,
+      actorRole: staff.staffRole || 'admin',
+    });
+
+    revalidatePath('/admin/appointments');
+    revalidatePath('/admin/queue');
+    revalidatePath('/admin/dashboard');
+
+    return { success: true as const };
+  } catch (err: unknown) {
+    if (typeof err === 'object' && err !== null && 'digest' in err && String((err as { digest?: unknown }).digest).startsWith('NEXT_REDIRECT')) {
+      throw err;
+    }
+    console.error('[Reception Delete Action Error]:', err);
+    return {
+      success: false as const,
+      error: err instanceof Error ? err.message : 'فشل حذف الموعد نهائياً.',
     };
   }
 }
@@ -355,9 +405,12 @@ export async function receptionRescheduleAppointmentAction(data: {
   reason?: string;
   patientEmail?: string;
 }) {
-  const staff = await requireStaff(...STAFF_ROLE_GROUPS.frontdeskOps);
-
   try {
+    const [staff] = await Promise.all([
+      requireStaff(),
+      requirePermission('clinical:appointments:reschedule'),
+    ]);
+
     const result = await rescheduleAppointment(
       {
         appointmentId: data.appointmentId,
@@ -373,6 +426,7 @@ export async function receptionRescheduleAppointmentAction(data: {
     );
 
     revalidatePath('/admin/appointments');
+    revalidatePath('/admin/queue');
     revalidatePath('/admin/dashboard');
 
     return {
@@ -387,6 +441,9 @@ export async function receptionRescheduleAppointmentAction(data: {
       serviceName: result.serviceName,
     };
   } catch (err: unknown) {
+    if (typeof err === 'object' && err !== null && 'digest' in err && String((err as { digest?: unknown }).digest).startsWith('NEXT_REDIRECT')) {
+      throw err;
+    }
     console.error('[Reception Reschedule Action Error]:', err);
     return {
       success: false as const,
@@ -445,7 +502,8 @@ export async function createWalkInPatientAction(input: CreateWalkInPatientInput)
       throw new Error('Failed to register patient in ERPNext.');
     }
 
-    revalidateTag('doctype-patient', { expire: 0 });
+    revalidateTag(PATIENT_CACHE_TAGS.list, { expire: 0 });
+    revalidateTag(PATIENT_CACHE_TAGS.count, { expire: 0 });
 
     return {
       success: true as const,
@@ -958,44 +1016,6 @@ export async function getIntegrationsHealthAction() {
 }
 
 /**
- * Server Action: Search Patients for Quick-Lookup and Command Palette
- */
-export async function searchPatientsAction(query: string, limit: number = 10) {
-  await requireStaff('admin', 'clinic_manager', 'receptionist', 'dietitian', 'nurse');
-
-  try {
-    const patients = await searchPatients(query, limit);
-    return { success: true as const, patients };
-  } catch (err: unknown) {
-    console.error('[Search Patients Action Error]:', err);
-    return {
-      success: false as const,
-      patients: [],
-      error: err instanceof Error ? err.message : 'فشل البحث عن المرضى.',
-    };
-  }
-}
-
-/**
- * Server Action: Get Recent Patients for Combobox Dropdown
- */
-export async function getRecentPatientsAction(limit: number = 5) {
-  await requireStaff('admin', 'clinic_manager', 'receptionist', 'dietitian', 'nurse');
-
-  try {
-    const patients = await searchPatients('', limit);
-    return { success: true as const, patients };
-  } catch (err: unknown) {
-    console.error('[Get Recent Patients Action Error]:', err);
-    return {
-      success: false as const,
-      patients: [],
-      error: err instanceof Error ? err.message : 'فشل جلب أحدث المرضى.',
-    };
-  }
-}
-
-/**
  * Server Action: Search Family Accounts for Primary Account Combobox (US6)
  */
 export async function searchFamilyAccountsAction(query: string, limit: number = 8) {
@@ -1482,8 +1502,8 @@ export async function collectAppointmentPaymentAction(
   }
 
   try {
-    // 1. Fetch current appointment details from ERPNext
-    let apptDoc: PaymentAppointmentDoc | null = null;
+    // 1. Fetch current appointment details from ERPNext (fail loud if unreachable)
+    let apptDoc: PaymentAppointmentDoc;
     try {
       apptDoc = await erpnext.get<PaymentAppointmentDoc>(
         `/api/resource/Patient Appointment/${encodeURIComponent(input.appointmentId)}`,
@@ -1491,7 +1511,12 @@ export async function collectAppointmentPaymentAction(
         { revalidate: 0 }
       );
     } catch (fetchErr) {
-      console.warn('[collectAppointmentPaymentAction] Could not fetch appointment doc:', fetchErr);
+      assertAppointmentSchemaError(fetchErr);
+      throw new Error(
+        `[collectAppointmentPaymentAction] Failed to fetch appointment ${input.appointmentId}: ${
+          fetchErr instanceof Error ? fetchErr.message : String(fetchErr)
+        }`
+      );
     }
 
     // 2. Resolve customer ID & active dynamic accounting profile
@@ -1507,14 +1532,15 @@ export async function collectAppointmentPaymentAction(
     }
 
     const today = getClinicToday();
-    const grossFee = Number(apptDoc?.custom_fee_gross ?? input.amount);
-    const discountAmount = Number(apptDoc?.custom_discount_amount ?? 0);
-    const netFee = Number(apptDoc?.custom_net_amount ?? (grossFee - discountAmount));
+    const grossFee = Number(apptDoc.custom_fee_gross ?? input.amount);
+    const discountAmount = Number(apptDoc.custom_discount_amount ?? 0);
+    const netFee = Number(apptDoc.custom_net_amount ?? (grossFee - discountAmount));
 
     // 3. Ensure linked Sales Invoice exists (100% dynamic company, cost center, and accounts)
-    let salesInvoiceName = apptDoc?.ref_sales_invoice;
+    let salesInvoiceName = apptDoc.ref_sales_invoice;
+    let invoiceTotalAmount = netFee;
     if (!salesInvoiceName) {
-      const billingItem = apptDoc?.billing_item;
+      const billingItem = apptDoc.billing_item;
       if (!billingItem) {
         throw new Error(
           `[Sales Invoice] Cannot generate invoice for appointment ${input.appointmentId}: missing billing_item master code.`
@@ -1598,17 +1624,52 @@ export async function collectAppointmentPaymentAction(
         invoicePayload.discount_amount = manualInvoiceDiscount;
       }
 
-      const invRes = await erpnext.post<{ name: string }>(
+      const invRes = await erpnext.post<{
+        name: string;
+        grand_total?: number | null;
+        rounded_total?: number | null;
+        outstanding_amount?: number | null;
+      }>(
         '/api/resource/Sales Invoice',
-        z.object({ name: z.string() }),
+        z.object({
+          name: z.string(),
+          grand_total: z.number().optional().nullable(),
+          rounded_total: z.number().optional().nullable(),
+          outstanding_amount: z.number().optional().nullable(),
+        }),
         invoicePayload
       );
       salesInvoiceName = invRes.name;
+      invoiceTotalAmount =
+        invRes.outstanding_amount ?? invRes.rounded_total ?? invRes.grand_total ?? netFee;
+
+      if (
+        invRes.outstanding_amount !== undefined &&
+        invRes.outstanding_amount !== null &&
+        input.amount - invRes.outstanding_amount > 0.01
+      ) {
+        throw new Error(
+          `[Payment Entry] Collection amount (${input.amount}) exceeds Sales Invoice ${salesInvoiceName} outstanding balance (${invRes.outstanding_amount}).`
+        );
+      }
+
+      // Link invoice immediately so a subsequent Payment Entry failure does not orphan it on retry
+      await erpnext.put(
+        `/api/resource/Patient Appointment/${encodeURIComponent(input.appointmentId)}`,
+        z.any(),
+        {
+          invoiced: 1,
+          ref_sales_invoice: salesInvoiceName,
+          company: companyProfile.companyName,
+        }
+      );
     }
 
     // 4. Create submitted ERPNext Payment Entry (docstatus = 1)
+    // Align Mode of Payment and Asset Account so ERPNext never rejects a mode/account mismatch
+    const erpModeOfPayment = resolveModeOfPayment(input.paymentMode);
     const paidToAccount = companyAccountingGateway.resolvePaymentAccount(
-      input.paymentMode,
+      erpModeOfPayment,
       companyProfile
     );
     const paymentPayload: Record<string, unknown> = {
@@ -1625,7 +1686,7 @@ export async function collectAppointmentPaymentAction(
       paid_to: paidToAccount,
       paid_to_account_currency: companyProfile.defaultCurrency,
       paid_from_account_currency: companyProfile.defaultCurrency,
-      mode_of_payment: resolveModeOfPayment(input.paymentMode),
+      mode_of_payment: erpModeOfPayment,
       set_posting_time: 1,
       posting_date: today,
       reference_no: input.referenceNumber || `RCPT-${Date.now().toString().slice(-6)}`,
@@ -1639,7 +1700,7 @@ export async function collectAppointmentPaymentAction(
         {
           reference_doctype: 'Sales Invoice',
           reference_name: salesInvoiceName,
-          total_amount: netFee,
+          total_amount: invoiceTotalAmount,
           allocated_amount: input.amount,
         },
       ];
@@ -1768,7 +1829,18 @@ function buildQuickCardFinancials(
 ): AppointmentFinancialSnapshot {
   const gross =
     appointmentDoc.custom_fee_gross ?? overrideRateEgp ?? appointmentDoc.paid_amount ?? defaultFeeEgp ?? 0;
-  const discount = appointmentDoc.custom_discount_amount ?? 0;
+  const derivedDiscount =
+    appointmentDoc.custom_discount_amount ??
+    (appointmentDoc.custom_net_amount !== undefined && appointmentDoc.custom_net_amount !== null
+      ? Math.max(0, gross - appointmentDoc.custom_net_amount)
+      : 0);
+  const discount =
+    derivedDiscount === 0 &&
+    appointmentDoc.custom_net_amount !== undefined &&
+    appointmentDoc.custom_net_amount !== null &&
+    appointmentDoc.custom_net_amount < gross
+      ? Math.max(0, gross - appointmentDoc.custom_net_amount)
+      : derivedDiscount;
   return calculateAppointmentFinancials({
     serviceFeeGross: gross,
     discountType: discount > 0 ? 'fixed' : 'none',

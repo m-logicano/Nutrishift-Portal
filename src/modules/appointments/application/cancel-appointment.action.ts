@@ -6,7 +6,15 @@ import { redis } from '@/lib/redis/client';
 import { revalidateTag } from 'next/cache';
 import { getAppointmentQueue } from '@/lib/queue/client';
 import { logAudit } from '@/lib/audit/logger';
-import { canCancelAppointment } from '../domain/appointment.types';
+import {
+  evaluateCancelEligibility,
+  normalizeAppointmentLifecycleStatus,
+} from '../domain/appointment-lifecycle-policy';
+import {
+  getAppointmentPaymentProof,
+  updateAppointmentPaymentProofStatus,
+} from '../infrastructure/payment-proof.repo';
+import { APPOINTMENTS_COPY } from '@/copy/appointments';
 import {
   MultiServicePriceSnapshotSchema,
   PatientPackageEntitlementSchema,
@@ -28,6 +36,7 @@ const ExistingAppointmentSchema = z.object({
   practitioner: z.string().optional().nullable(),
   appointment_date: z.string().optional().nullable(),
   status: z.string(),
+  custom_clinical_status: z.string().optional().nullable(),
   custom_price_snapshot: z.string().optional().nullable(),
 });
 
@@ -50,18 +59,28 @@ export async function cancelAppointment(rawInput: unknown): Promise<{ success: b
     throw new Error(`الموعد غير موجود: ${input.appointmentId}`);
   }
 
-  // 2. Lifecycle State Guard
-  if (!canCancelAppointment(existing.status)) {
-    throw new Error(`لا يمكن إلغاء الموعد لأنه في حالة: ${existing.status}`);
+  // 2. Lifecycle State Guard (staff can cancel Open/Scheduled/Checked In; patients only Open/Scheduled)
+  const isStaffActor =
+    input.actorRole === 'admin' ||
+    input.actorRole === 'clinic_manager' ||
+    input.actorRole === 'receptionist';
+  const normalizedStatus = normalizeAppointmentLifecycleStatus(
+    existing.status,
+    existing.custom_clinical_status
+  );
+  const cancelEligibility = evaluateCancelEligibility(
+    {
+      status: normalizedStatus,
+      clinicalStatus: existing.custom_clinical_status,
+    },
+    isStaffActor ? 'staff' : 'patient'
+  );
+  if (!cancelEligibility.allowed) {
+    throw new Error(APPOINTMENTS_COPY.ar.lifecycleActions.reasons[cancelEligibility.reasonCode]);
   }
 
   // 3. Ownership Validation (unless staff actor role is provided)
-  if (
-    input.patientId &&
-    existing.patient !== input.patientId &&
-    input.actorRole !== 'admin' &&
-    input.actorRole !== 'receptionist'
-  ) {
+  if (input.patientId && existing.patient !== input.patientId && !isStaffActor) {
     throw new Error('غير مصرح لك بإلغاء هذا الموعد');
   }
 
@@ -104,9 +123,23 @@ export async function cancelAppointment(rawInput: unknown): Promise<{ success: b
     AppointmentPutResponseSchema,
     {
       status: 'Cancelled',
+      custom_clinical_status: null,
       ...(input.reason ? { notes: input.reason } : {}),
     }
   );
+
+  // 5b. Automatically reject/clear any pending transfer proof so it leaves the review queue
+  try {
+    const existingProof = await getAppointmentPaymentProof(input.appointmentId);
+    if (existingProof && existingProof.status === 'pending_review') {
+      await updateAppointmentPaymentProofStatus(input.appointmentId, 'rejected', {
+        reviewedBy: input.actorEmail || input.actorRole || 'system',
+        rejectionReason: input.reason || 'تم إلغاء الموعد',
+      });
+    }
+  } catch (err) {
+    console.warn('[Cancel Appointment] Notice clearing pending payment proof:', err);
+  }
 
   // 6. Trigger Queue Recomputation (async BullMQ)
   if (practitionerId && appointmentDate) {

@@ -27,8 +27,15 @@ export const ConfirmationStatusSchema = z.enum(CONFIRMATION_STATUSES);
 export type ConfirmationStatus = z.infer<typeof ConfirmationStatusSchema>;
 export const DEFAULT_CONFIRMATION_STATUS: ConfirmationStatus = 'Unconfirmed';
 
-/** Statuses from which an appointment can be cancelled */
+/** Statuses from which a patient can cancel an appointment on the portal */
 export const CANCELLABLE_STATUSES: readonly AppointmentStatus[] = ['Scheduled', 'Open'] as const;
+
+export {
+  STAFF_CANCELLABLE_STATUSES,
+  DELETABLE_STATUSES,
+  canStaffCancelAppointment,
+  isDeletableStatus,
+} from './appointment-lifecycle-policy';
 
 /** Statuses from which an appointment can be rescheduled */
 export const RESCHEDULABLE_STATUSES: readonly AppointmentStatus[] = [
@@ -127,7 +134,11 @@ export function validateAppointmentTransition(
 
   switch (toStatus) {
     case 'Checked In': {
-      if (!canCheckInAppointment(fromStatus) && fromStatus !== 'In Examination') {
+      if (
+        !canCheckInAppointment(fromStatus) &&
+        fromStatus !== 'In Examination' &&
+        fromStatus !== 'No-Show'
+      ) {
         return {
           allowed: false,
           errorReason: 'لا يمكن تسجيل الحضور لموعد غير مجدول أو ملغي.',

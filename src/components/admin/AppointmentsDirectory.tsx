@@ -4,6 +4,13 @@ import { AppointmentAssessmentsModal } from '@/components/assessments/Appointmen
 import { AppointmentVitalsModal } from '@/components/vitals/AppointmentVitalsModal';
 import { AppointmentDataDropdown } from '@/components/admin/appointments/AppointmentDataDropdown';
 import {
+  AppointmentLifecycleMenu,
+  type AppointmentLifecyclePermissions,
+} from '@/components/admin/appointments/AppointmentLifecycleMenu';
+import { RescheduleAppointmentDialog } from '@/components/admin/appointments/RescheduleAppointmentDialog';
+import { CancelAppointmentDialog } from '@/components/admin/appointments/CancelAppointmentDialog';
+import { DeleteAppointmentDialog } from '@/components/admin/appointments/DeleteAppointmentDialog';
+import {
   PatientWorkflowsModal,
   type PatientWorkflowsModalTarget,
 } from '@/components/workflows/PatientWorkflowsModal';
@@ -94,10 +101,21 @@ interface Props {
   defaults: ClinicDefaults;
   onBookNewClick?: () => void;
   initialDate?: string;
+  initialStatusFilter?: DirectoryStatusFilter;
+  onStatusFilterChange?: (status: DirectoryStatusFilter) => void;
+  lifecyclePermissions?: AppointmentLifecyclePermissions;
 }
 
 type DatePreset = 'today' | 'tomorrow' | 'week' | 'all' | 'custom';
-type StatusFilter = 'all' | 'Scheduled' | 'Checked In' | 'Closed' | 'Cancelled' | 'No-Show';
+export type DirectoryStatusFilter =
+  | 'all'
+  | 'Scheduled'
+  | 'Checked In'
+  | 'Closed'
+  | 'Cancelled'
+  | 'No-Show'
+  | 'Rescheduled';
+type StatusFilter = DirectoryStatusFilter;
 type PaymentFilter = 'all' | 'Paid' | 'Unpaid' | 'Partially Paid' | 'Under Review' | 'Insurance' | 'Free';
 type ConfirmationFilter = 'all' | 'Confirmed' | 'Unconfirmed';
 
@@ -120,7 +138,15 @@ export function applyDirectoryPaymentReceipt(
   );
 }
 
-export function AppointmentsDirectory({ initialAppointments, defaults, onBookNewClick, initialDate }: Props) {
+export function AppointmentsDirectory({
+  initialAppointments,
+  defaults,
+  onBookNewClick,
+  initialDate,
+  initialStatusFilter = 'all',
+  onStatusFilterChange,
+  lifecyclePermissions,
+}: Props) {
   const copy = APPOINTMENTS_COPY.ar;
   const [isPending, startTransition] = useTransition();
   const [appointments, setAppointments] = useState<TodayAppointmentItem[]>(initialAppointments);
@@ -164,11 +190,25 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
       isMounted = false;
     };
   }, [initialDate]);
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
-  const [activeCardFilter, setActiveCardFilter] = useState<StatusFilter | null>('all');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(initialStatusFilter);
+  const [activeCardFilter, setActiveCardFilter] = useState<StatusFilter | null>(
+    initialStatusFilter
+  );
+  const [prevInitialStatusFilter, setPrevInitialStatusFilter] = useState(initialStatusFilter);
+  if (initialStatusFilter !== prevInitialStatusFilter) {
+    setPrevInitialStatusFilter(initialStatusFilter);
+    setStatusFilter(initialStatusFilter);
+    setActiveCardFilter(initialStatusFilter);
+  }
   const [selectedDoctor, setSelectedDoctor] = useState<string>('all');
   const [paymentFilter, setPaymentFilter] = useState<PaymentFilter>('all');
   const [confirmationFilter, setConfirmationFilter] = useState<ConfirmationFilter>('all');
+
+  // Lifecycle Action Dialog targets
+  const [rescheduleTarget, setRescheduleTarget] = useState<TodayAppointmentItem | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<TodayAppointmentItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<TodayAppointmentItem | null>(null);
+  const [lateArrivalPendingId, setLateArrivalPendingId] = useState<string | null>(null);
 
   // In-place payment dialog modal
   const [payingAppointment, setPayingAppointment] = useState<TodayAppointmentItem | null>(null);
@@ -246,33 +286,42 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
     }
   };
 
-  const handleCancelAppointment = async (id: string) => {
+  const handleLateArrivalCheckIn = async (id: string) => {
+    setLateArrivalPendingId(id);
     const prev = appointments;
     setAppointments((current) =>
-      current.map((a) => (a.id === id ? { ...a, status: 'Cancelled' } : a))
+      current.map((a) => (a.id === id ? { ...a, status: 'Checked In' } : a))
     );
     try {
-      const res = await updateAppointmentStatusAction(id, 'Cancelled');
+      const res = await updateAppointmentStatusAction(id, 'Checked In', undefined, 'No-Show');
       if (res.success) {
-        setConfirmationNotice(copy.directoryConfirmation.cancelSuccessNotice);
+        setConfirmationNotice(copy.lifecycleActions.lateArrivalSuccess);
         setTimeout(() => setConfirmationNotice(null), 4000);
       } else {
         setAppointments(prev);
-        setStatusErrorNotice(res.error || 'فشل إلغاء الموعد');
+        setStatusErrorNotice(res.error || copy.lifecycleActions.lateArrivalError);
       }
     } catch (e) {
       setAppointments(prev);
-      setStatusErrorNotice(e instanceof Error ? e.message : 'فشل إلغاء الموعد');
+      setStatusErrorNotice(e instanceof Error ? e.message : copy.lifecycleActions.lateArrivalError);
+    } finally {
+      setLateArrivalPendingId(null);
     }
+  };
+
+  const applyStatusFilter = (nextStatus: StatusFilter) => {
+    setStatusFilter(nextStatus);
+    setActiveCardFilter(nextStatus === 'all' ? 'all' : nextStatus);
+    onStatusFilterChange?.(nextStatus);
   };
 
   const handleCardClick = (status: StatusFilter) => {
     if (activeCardFilter === status) {
       setActiveCardFilter(null);
       setStatusFilter('all');
+      onStatusFilterChange?.('all');
     } else {
-      setActiveCardFilter(status);
-      setStatusFilter(status);
+      applyStatusFilter(status);
     }
   };
 
@@ -332,6 +381,7 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
     setSelectedDirPatient(null);
     setStatusFilter('all');
     setActiveCardFilter(null);
+    onStatusFilterChange?.('all');
     setSelectedDoctor('all');
     setPaymentFilter('all');
     setConfirmationFilter('all');
@@ -405,6 +455,7 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
   const completedCount = appointments.filter((a) => a.status === 'Closed').length;
   const noShowCount = appointments.filter((a) => a.status === 'No-Show').length;
   const cancelledCount = appointments.filter((a) => a.status === 'Cancelled').length;
+  const rescheduledCount = appointments.filter((a) => a.status === 'Rescheduled').length;
 
   return (
     <div className="space-y-6">
@@ -624,6 +675,7 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                   placeholder="ابحث باسم المريض، كود PAT، أو رقم الهاتف..."
                   showSelectedBadge={false}
                   allowCreate={false}
+                  includeDisabled={true}
                 />
               </div>
 
@@ -761,6 +813,7 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                   { key: 'Closed', label: 'مكتمل', count: completedCount },
                   { key: 'No-Show', label: 'لم يحضر', count: noShowCount },
                   { key: 'Cancelled', label: 'ملغي', count: cancelledCount },
+                  { key: 'Rescheduled', label: copy.directoryStatus.rescheduled, count: rescheduledCount },
                 ] as const
               ).map((tab) => {
                 const isSelected = statusFilter === tab.key;
@@ -768,10 +821,7 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                   <button
                     key={tab.key}
                     type="button"
-                    onClick={() => {
-                      setStatusFilter(tab.key);
-                      setActiveCardFilter(tab.key === 'all' ? null : tab.key);
-                    }}
+                    onClick={() => applyStatusFilter(tab.key)}
                     className={cn(
                       'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer',
                       isSelected
@@ -1023,6 +1073,8 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                                 <PatientProfileLink
                                   patientId={appt.patientId}
                                   patientName={appt.patientName}
+                                  patientPhone={appt.patientPhone}
+                                  patientEmail={appt.patientEmail}
                                   className={cn('font-bold text-sm leading-snug', isClosed ? 'text-slate-600' : 'text-slate-900')}
                                 />
                               </div>
@@ -1199,16 +1251,6 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                                   <span>{copy.directoryConfirmation.unconfirmActionBtn}</span>
                                 </DropdownMenuItem>
                               )}
-
-                              {appt.status !== 'Cancelled' && appt.status !== 'Closed' && appt.status !== 'No-Show' && (
-                                <DropdownMenuItem
-                                  onClick={() => handleCancelAppointment(appt.id)}
-                                  className="text-rose-700 font-semibold gap-2 cursor-pointer focus:bg-rose-50 border-t border-slate-100"
-                                >
-                                  <X className="w-4 h-4 text-rose-600" />
-                                  <span>{copy.directoryConfirmation.cancelActionBtn}</span>
-                                </DropdownMenuItem>
-                              )}
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </TableCell>
@@ -1221,6 +1263,36 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                         {/* Quick Action Button */}
                         <TableCell className="py-4.5 pl-6 text-left">
                           <div className="flex flex-wrap items-center gap-1.5">
+                            {isNoShow ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={lateArrivalPendingId === appt.id}
+                                onClick={() => handleLateArrivalCheckIn(appt.id)}
+                                title={copy.lifecycleActions.lateArrivalTitle}
+                                className="h-9 px-3 rounded-xl text-xs font-bold text-amber-900 border-amber-300 bg-amber-50 hover:bg-amber-100 gap-1.5 cursor-pointer shadow-2xs"
+                              >
+                                {lateArrivalPendingId === appt.id ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <UserCheck className="w-3.5 h-3.5 text-amber-700" />
+                                )}
+                                <span>{copy.lifecycleActions.lateArrivalBtn}</span>
+                              </Button>
+                            ) : (
+                              <AppointmentStatusBtn
+                                appointmentId={appt.id}
+                                currentStatus={appt.status}
+                                showStatusBadge={false}
+                                onStatusChange={(newStatus) => {
+                                  setAppointments((prev) =>
+                                    prev.map((a) => (a.id === appt.id ? { ...a, status: newStatus } : a))
+                                  );
+                                }}
+                                onError={(err) => setStatusErrorNotice(err)}
+                              />
+                            )}
                             <AppointmentDataDropdown
                               appointmentId={appt.id}
                               patientId={appt.patientId}
@@ -1250,16 +1322,22 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                               }
                               locale="ar"
                             />
-                            <AppointmentStatusBtn
-                              appointmentId={appt.id}
-                              currentStatus={appt.status}
-                              showStatusBadge={false}
-                              onStatusChange={(newStatus) => {
-                                setAppointments((prev) =>
-                                  prev.map((a) => (a.id === appt.id ? { ...a, status: newStatus } : a))
-                                );
+                            <AppointmentLifecycleMenu
+                              subject={{
+                                status: appt.status,
+                                clinicalStatus: appt.clinicalStatus,
+                                practitionerId: appt.practitionerId,
+                                paymentStatus: appt.paymentStatus,
+                                paidAmount: appt.paidAmount,
+                                refSalesInvoice: appt.refSalesInvoice,
+                                hasVitals: appt.hasVitals,
+                                completedAssessmentsCount: appt.assessmentSummary?.completedCount ?? 0,
                               }}
-                              onError={(err) => setStatusErrorNotice(err)}
+                              permissions={lifecyclePermissions}
+                              onReschedule={() => setRescheduleTarget(appt)}
+                              onCancel={() => setCancelTarget(appt)}
+                              onDelete={() => setDeleteTarget(appt)}
+                              locale="ar"
                             />
                           </div>
                         </TableCell>
@@ -1345,6 +1423,8 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
                   serviceFeeGross={effectiveGross}
                   initialSnapshot={{
                     serviceFeeGross: effectiveGross,
+                    discountType: effectiveDiscount > 0 ? 'fixed' : 'none',
+                    discountValue: effectiveDiscount,
                     discountAmount: effectiveDiscount,
                     netAmount: effectiveNet,
                     paidAmount: payingAppointment.paidAmount ?? 0,
@@ -1439,6 +1519,56 @@ export function AppointmentsDirectory({ initialAppointments, defaults, onBookNew
           locale="ar"
         />
       )}
+
+      {/* Lifecycle Action Dialogs (Reschedule / Cancel / Permanent Delete) */}
+      <RescheduleAppointmentDialog
+        appointment={rescheduleTarget}
+        onClose={() => setRescheduleTarget(null)}
+        onRescheduled={({ appointmentId, newDate }) => {
+          setAppointments((prev) =>
+            prev.map((a) => (a.id === appointmentId ? { ...a, status: 'Rescheduled' } : a))
+          );
+          setRescheduleTarget(null);
+          setConfirmationNotice(copy.lifecycleActions.rescheduleDialog.successNotice(newDate));
+          setTimeout(() => setConfirmationNotice(null), 5000);
+          fetchFilteredAppointments(customDate, datePreset);
+        }}
+        locale="ar"
+      />
+
+      <CancelAppointmentDialog
+        appointment={cancelTarget}
+        onClose={() => setCancelTarget(null)}
+        onCancelled={(appointmentId) => {
+          setAppointments((prev) =>
+            prev.map((a) =>
+              a.id === appointmentId
+                ? {
+                    ...a,
+                    status: 'Cancelled',
+                    paymentStatus: a.paymentStatus === 'Under Review' ? 'Unpaid' : a.paymentStatus,
+                  }
+                : a
+            )
+          );
+          setCancelTarget(null);
+          setConfirmationNotice(copy.lifecycleActions.cancelDialog.successNotice);
+          setTimeout(() => setConfirmationNotice(null), 5000);
+        }}
+        locale="ar"
+      />
+
+      <DeleteAppointmentDialog
+        appointment={deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onDeleted={(appointmentId) => {
+          setAppointments((prev) => prev.filter((a) => a.id !== appointmentId));
+          setDeleteTarget(null);
+          setConfirmationNotice(copy.lifecycleActions.deleteDialog.successNotice);
+          setTimeout(() => setConfirmationNotice(null), 5000);
+        }}
+        locale="ar"
+      />
 
       {/* Payment Proof Review Dialog */}
       <PaymentProofReviewDialog

@@ -76,6 +76,18 @@ vi.mock('@/lib/auth/guards', () => ({
   }),
 }));
 
+vi.mock('@/modules/auth/application/permission-engine', () => ({
+  requirePermission: vi.fn().mockResolvedValue({
+    userId: 'staff-1',
+    roleId: 'admin',
+    permissions: ['clinical:appointments:reschedule', 'clinical:appointments:cancel', 'clinical:appointments:delete'],
+  }),
+}));
+
+vi.mock('@/modules/auth/application/impersonation.service', () => ({
+  assertNotImpersonating: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock('@/lib/erpnext/client', async () => {
   const actual = await vi.importActual<typeof import('@/lib/erpnext/client')>('@/lib/erpnext/client');
   return {

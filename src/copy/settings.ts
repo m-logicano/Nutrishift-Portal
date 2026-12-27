@@ -88,6 +88,10 @@ export const PERMISSION_COPY: Record<PermissionKey, { title: string; description
     title: 'إلغاء المواعيد',
     description: 'إلغاء مواعيد المرضى مع تسجيل سبب الإلغاء في السجل',
   },
+  'clinical:appointments:delete': {
+    title: 'حذف المواعيد نهائياً',
+    description: 'الحذف النهائي للمواعيد الخالية من أي سجلات مالية أو سريرية مرتبطة (إجراء حرج)',
+  },
   'clinical:queue:call': {
     title: 'نداء المريض ودخوله للغرفة',
     description: 'تحديث حالة المريض إلى قيد الكشف وتغيير رقمه في شاشة الانتظار',
@@ -321,6 +325,7 @@ export const SETTINGS_COPY = {
     bookingPolicies: 'سياسات وقواعد الحجز',
     currencies: 'العملات وأسعار الصرف',
     companies: 'الشركات وجهات العمل',
+    occupations: 'المهن وألقاب المخاطبة',
     assessments: 'نماذج وقواعد التقييم',
     privileges: 'مصفوفة الأدوار والصلاحيات',
     staff: 'إدارة الطاقم والأدوار',

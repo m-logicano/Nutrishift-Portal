@@ -12,10 +12,11 @@ import {
   Globe,
   ChevronDown,
 } from 'lucide-react';
-import { AppointmentsDirectory } from './AppointmentsDirectory';
+import { AppointmentsDirectory, type DirectoryStatusFilter } from './AppointmentsDirectory';
 import { AppointmentsCalendarView } from './AppointmentsCalendarView';
 import { QuickAppointmentDialog } from './QuickAppointmentDialog';
 import { PublicBookingShareCard } from './PublicBookingShareCard';
+import type { AppointmentLifecyclePermissions } from './appointments/AppointmentLifecycleMenu';
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import { isArabicLocale } from '@/lib/formatters/time';
 import { APPOINTMENTS_COPY } from '@/copy/appointments';
@@ -31,9 +32,31 @@ import type { BookingSuccessData } from './BookingSuccessView';
 interface Props {
   defaults: ClinicDefaults;
   initialAppointments: TodayAppointmentItem[];
+  lifecyclePermissions?: AppointmentLifecyclePermissions;
 }
 
-export function AppointmentsDeskManager({ defaults, initialAppointments }: Props) {
+const VALID_STATUS_FILTERS: readonly DirectoryStatusFilter[] = [
+  'all',
+  'Scheduled',
+  'Checked In',
+  'Closed',
+  'Cancelled',
+  'No-Show',
+  'Rescheduled',
+];
+
+function parseStatusParam(raw: string | null): DirectoryStatusFilter {
+  if (raw && (VALID_STATUS_FILTERS as readonly string[]).includes(raw)) {
+    return raw as DirectoryStatusFilter;
+  }
+  return 'all';
+}
+
+export function AppointmentsDeskManager({
+  defaults,
+  initialAppointments,
+  lifecyclePermissions,
+}: Props) {
   const { t, locale } = useSafeLocale();
   const router = useRouter();
   const pathname = usePathname();
@@ -43,6 +66,7 @@ export function AppointmentsDeskManager({ defaults, initialAppointments }: Props
   const currentTabParam = searchParams.get('tab');
   const activeTab: 'directory' | 'calendar' =
     currentTabParam === 'calendar' ? 'calendar' : 'directory';
+  const initialStatusFilter = parseStatusParam(searchParams.get('status'));
 
   // Quick Appointment Modal state (accessible anywhere in the desk)
   const [quickDialogOpen, setQuickDialogOpen] = useState(false);
@@ -58,6 +82,17 @@ export function AppointmentsDeskManager({ defaults, initialAppointments }: Props
     const params = new URLSearchParams(searchParams.toString());
     params.set('tab', tab);
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  };
+
+  const handleStatusFilterChange = (status: DirectoryStatusFilter) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (status === 'all') {
+      params.delete('status');
+    } else {
+      params.set('status', status);
+    }
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   };
 
   const handleSwitchToDirectory = (targetDate: string) => {
@@ -200,6 +235,9 @@ export function AppointmentsDeskManager({ defaults, initialAppointments }: Props
           initialAppointments={appointments}
           defaults={defaults}
           initialDate={directoryTargetDate}
+          initialStatusFilter={initialStatusFilter}
+          onStatusFilterChange={handleStatusFilterChange}
+          lifecyclePermissions={lifecyclePermissions}
           onBookNewClick={() => setQuickDialogOpen(true)}
         />
       ) : (
