@@ -20,6 +20,8 @@ interface FormRow extends RowDataPacket {
   title_en: string;
   description_ar: string | null;
   description_en: string | null;
+  dispatch_message_ar: string | null;
+  dispatch_message_en: string | null;
   platform: AssessmentFormDefinition['platform'];
   base_url: string;
   url_params_json: string | AssessmentFormDefinition['urlParams'];
@@ -43,6 +45,8 @@ function mapFormRow(row: FormRow): AssessmentFormDefinition {
     titleEn: row.title_en,
     descriptionAr: row.description_ar,
     descriptionEn: row.description_en,
+    dispatchMessageAr: row.dispatch_message_ar ?? null,
+    dispatchMessageEn: row.dispatch_message_en ?? null,
     platform: row.platform,
     baseUrl: row.base_url,
     urlParams: parseJsonColumn(row.url_params_json, {
@@ -113,16 +117,19 @@ export class MariaDbAssessmentFormCatalogRepository {
     await executeQuery(
       `INSERT INTO assessment_forms (
         form_id, form_kind, title_ar, title_en, description_ar, description_en,
+        dispatch_message_ar, dispatch_message_en,
         platform, base_url, url_params_json, erpnext_template_name, form_schema_json,
         schema_adapter_key, allow_multiple_per_appointment, is_default_fallback,
         is_active, sort_order, updated_by, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON DUPLICATE KEY UPDATE
         form_kind = VALUES(form_kind),
         title_ar = VALUES(title_ar),
         title_en = VALUES(title_en),
         description_ar = VALUES(description_ar),
         description_en = VALUES(description_en),
+        dispatch_message_ar = VALUES(dispatch_message_ar),
+        dispatch_message_en = VALUES(dispatch_message_en),
         platform = VALUES(platform),
         base_url = VALUES(base_url),
         url_params_json = VALUES(url_params_json),
@@ -142,6 +149,8 @@ export class MariaDbAssessmentFormCatalogRepository {
         input.titleEn,
         input.descriptionAr ?? null,
         input.descriptionEn ?? null,
+        input.dispatchMessageAr ?? null,
+        input.dispatchMessageEn ?? null,
         input.platform,
         input.baseUrl,
         JSON.stringify(input.urlParams),
@@ -195,15 +204,18 @@ export class MariaDbAssessmentFormCatalogRepository {
       const res = await executeQuery<ResultSetHeader>(
         `INSERT INTO assessment_forms (
           form_id, form_kind, title_ar, title_en, description_ar, description_en,
+          dispatch_message_ar, dispatch_message_en,
           platform, base_url, url_params_json, erpnext_template_name, form_schema_json,
           schema_adapter_key, allow_multiple_per_appointment, is_default_fallback,
           is_active, sort_order, updated_by, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON DUPLICATE KEY UPDATE
           title_ar = VALUES(title_ar),
           title_en = VALUES(title_en),
           description_ar = VALUES(description_ar),
           description_en = VALUES(description_en),
+          dispatch_message_ar = COALESCE(dispatch_message_ar, VALUES(dispatch_message_ar)),
+          dispatch_message_en = COALESCE(dispatch_message_en, VALUES(dispatch_message_en)),
           platform = VALUES(platform),
           base_url = VALUES(base_url),
           url_params_json = VALUES(url_params_json),
@@ -218,6 +230,8 @@ export class MariaDbAssessmentFormCatalogRepository {
           f.titleEn,
           f.descriptionAr ?? null,
           f.descriptionEn ?? null,
+          f.dispatchMessageAr ?? null,
+          f.dispatchMessageEn ?? null,
           f.platform,
           f.baseUrl,
           JSON.stringify(f.urlParams),

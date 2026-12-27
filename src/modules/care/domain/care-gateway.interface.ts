@@ -45,6 +45,12 @@ export interface CareAssessmentListItem {
   dispatchStatus?: DispatchStatus;
   assessmentUrl?: string;
   formId?: string;
+  formTitleAr?: string | null;
+  formTitleEn?: string | null;
+  dispatchMessageAr?: string | null;
+  dispatchMessageEn?: string | null;
+  patientSalutationAr?: string | null;
+  patientSalutationEn?: string | null;
 }
 
 export interface StaffActor {

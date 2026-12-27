@@ -42,13 +42,14 @@ const TEMPLATES: Record<NotificationType, TemplateEntry> = {
     `,
   },
   assessment_invitation: {
-    subjectAr: 'استمارة التقييم الإكلينيكي قبل زيارتك — نيوتري شيفت',
-    subjectEn: 'Pre-Visit Clinical Assessment Form — Nutrishift',
+    subjectAr: '{{formTitle}} — نيوتري شيفت',
+    subjectEn: '{{formTitle}} — Nutrishift',
     bodyTemplate: `
-      <div dir="rtl" style="font-family: Arial, sans-serif; color: #1e293b; line-height: 1.6;">
-        <h2 style="color: #0f172a;">مرحباً {{patientName}}،</h2>
-        <p>لتجهيز ملفك الغذائي والطبي قبل الجلسة، يرجى تعبئة استمارة التقييم الإكلينيكي المخصصة لك من خلال الرابط التالي:</p>
-        <p style="margin: 16px 0;"><a href="{{assessmentUrl}}" style="color: #0f766e; font-weight: bold;">ابدأ التقييم الصحي الآن: {{assessmentUrl}}</a></p>
+      <div dir="rtl" style="font-family: Arial, sans-serif; color: #1e293b; line-height: 1.7;">
+        <h2 style="color: #1C3B2B;">أهلاً بحضرتك يا {{salutation}}،</h2>
+        <p>علشان نجهز لحضرتك خطة تغذية متفصلة على يومك وتاريخك الصحي بالضبط قبل الجلسة، ياريت تملى <strong>{{formTitle}}</strong> من اللينك ده:</p>
+        <p style="margin: 16px 0;"><a href="{{assessmentUrl}}" style="color: #0f766e; font-weight: bold;">ابدأ الآن: {{assessmentUrl}}</a></p>
+        <p>لو احتجت أي مساعدة وإنت بتملاها، فريق نيوتري شيفت موجود دايماً في خدمتك.</p>
       </div>
     `,
   },
@@ -117,15 +118,82 @@ export function renderTemplate(
   return { subject, body };
 }
 
-export function renderWhatsAppAssessmentMessage(data: {
-  patientName: string;
-  assessmentUrl: string;
-}): string {
-  const safeName = data.patientName.trim() || 'عزيزي المشترك';
+export interface WhatsAppAssessmentMessageInput {
+  readonly patientName: string;
+  readonly assessmentUrl: string;
+  readonly salutation?: string | null;
+  readonly formTitle?: string | null;
+  readonly customMessageTemplate?: string | null;
+  readonly locale?: 'ar' | 'en';
+}
+
+function interpolateMessageTokens(
+  template: string,
+  tokens: Record<string, string>
+): string {
+  let rendered = template;
+  for (const [key, value] of Object.entries(tokens)) {
+    const pattern = new RegExp(`\\{\\{${key}\\}\\}`, 'g');
+    rendered = rendered.replace(pattern, value);
+  }
+  return rendered.replace(/\{\{[a-zA-Z0-9_]+\}\}/g, '').trim();
+}
+
+function resolveDefaultGreetingName(input: WhatsAppAssessmentMessageInput): string {
+  const customSalutation = input.salutation?.trim();
+  if (customSalutation) return customSalutation;
+
+  const cleanName = input.patientName.trim();
+  if (!cleanName) {
+    return input.locale === 'en' ? 'there' : 'حضرتك';
+  }
+  return input.locale === 'en' ? `Mr. ${cleanName}` : `أستاذ ${cleanName}`;
+}
+
+/**
+ * Renders a personalized WhatsApp assessment invitation message.
+ * Uses the form's custom template when provided, otherwise falls back to a warm
+ * Egyptian colloquial Arabic (or polite English) default naming the specific form.
+ */
+export function renderWhatsAppAssessmentMessage(
+  data: WhatsAppAssessmentMessageInput
+): string {
+  const locale = data.locale === 'en' ? 'en' : 'ar';
+  const greetingName = resolveDefaultGreetingName(data);
+  const safeFormTitle =
+    data.formTitle?.trim() ||
+    (locale === 'en' ? 'Clinical Assessment Form' : 'استمارة التقييم');
+  const safeUrl = data.assessmentUrl.trim();
+
+  const tokens: Record<string, string> = {
+    salutation: greetingName,
+    patientName: data.patientName.trim() || greetingName,
+    formTitle: safeFormTitle,
+    assessmentUrl: safeUrl,
+  };
+
+  const customTemplate = data.customMessageTemplate?.trim();
+  if (customTemplate) {
+    const rendered = interpolateMessageTokens(customTemplate, tokens);
+    if (safeUrl && !rendered.includes(safeUrl)) {
+      return `${rendered}\n${safeUrl}`;
+    }
+    return rendered;
+  }
+
+  if (locale === 'en') {
+    return [
+      `Hello ${greetingName},`,
+      `Before your upcoming session, please complete your "${safeFormTitle}" using this personalized link:`,
+      safeUrl,
+      'Our Nutrishift team is always here if you need any help.',
+    ].join('\n');
+  }
+
   return [
-    `مرحباً ${safeName}،`,
-    'لتجهيز خطتك الغذائية بدقة قبل الموعد، يرجى تعبئة استمارة التقييم الإكلينيكي المخصصة لك عبر الرابط التالي:',
-    data.assessmentUrl,
-    'فريق نيوتري شيفت معك دائماً.',
+    `أهلاً بحضرتك يا ${greetingName}،`,
+    `علشان نجهز لحضرتك خطة تغذية دقيقة قبل الموعد، ياريت تملى "${safeFormTitle}" من اللينك ده:`,
+    safeUrl,
+    'لو احتجت أي مساعدة وإنت بتملاها، فريق نيوتري شيفت موجود دايماً في خدمتك.',
   ].join('\n');
 }

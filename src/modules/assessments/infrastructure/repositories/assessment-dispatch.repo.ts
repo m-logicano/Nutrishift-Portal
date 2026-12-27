@@ -528,6 +528,47 @@ export class MariaDbAssessmentDispatchRepository implements IAssessmentDispatchR
     return rows.map(mapDispatchRow);
   }
 
+  async listHeldByAppointment(
+    appointmentId: string
+  ): Promise<AppointmentAssessmentDispatch[]> {
+    const pool = getMariaDbPool();
+    assertMariaDbOrTest(pool, 'MariaDbAssessmentDispatchRepository');
+    if (!pool && isVitestRuntime()) {
+      return [];
+    }
+    const rows = await executeQuery<DispatchRow[]>(
+      `SELECT * FROM appointment_assessment_dispatches
+       WHERE appointment_id = ?
+         AND dispatch_status = 'awaiting_prerequisites'
+         AND submitted_assessment_id IS NULL
+       ORDER BY created_at ASC`,
+      [appointmentId]
+    );
+    return rows.map(mapDispatchRow);
+  }
+
+  async unlockHeldDispatch(
+    appointmentId: string,
+    formId: string,
+    assessmentUrl: string
+  ): Promise<boolean> {
+    assertMariaDbOrTest(getMariaDbPool(), 'MariaDbAssessmentDispatchRepository');
+    const now = formatMariaDbDateTime(new Date());
+    const result = await executeQuery<ResultSetHeader>(
+      `UPDATE appointment_assessment_dispatches
+       SET dispatch_status = 'pending',
+           assessment_url = ?,
+           auto_dispatch_when_ready = 0,
+           updated_at = ?
+       WHERE appointment_id = ?
+         AND form_id = ?
+         AND dispatch_status = 'awaiting_prerequisites'
+         AND submitted_assessment_id IS NULL`,
+      [assessmentUrl, now, appointmentId, formId]
+    );
+    return result.affectedRows === 1;
+  }
+
   async claimHeldDispatchForAutoSend(appointmentId: string, formId: string): Promise<boolean> {
     assertMariaDbOrTest(getMariaDbPool(), 'MariaDbAssessmentDispatchRepository');
     const now = formatMariaDbDateTime(new Date());
@@ -557,6 +598,18 @@ export class MariaDbAssessmentDispatchRepository implements IAssessmentDispatchR
          AND dispatch_status = 'awaiting_prerequisites'
          AND submitted_assessment_id IS NULL`,
       [now, appointmentId, formId]
+    );
+  }
+
+  async deleteUnsubmittedByAppointmentId(appointmentId: string): Promise<void> {
+    const pool = getMariaDbPool();
+    assertMariaDbOrTest(pool, 'MariaDbAssessmentDispatchRepository');
+    if (!pool && isVitestRuntime()) {
+      return;
+    }
+    await executeQuery(
+      'DELETE FROM appointment_assessment_dispatches WHERE appointment_id = ? AND submitted_assessment_id IS NULL',
+      [appointmentId]
     );
   }
 }

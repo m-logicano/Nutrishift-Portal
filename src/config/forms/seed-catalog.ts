@@ -23,6 +23,18 @@ export const SEEDED_ASSESSMENT_FORMS: SeedAssessmentForm[] = [
       'استمارة تقييم إكلينيكية شاملة للعادات الغذائية، التاريخ المرضي، والقياسات الحيوية الأولية.',
     descriptionEn:
       'Comprehensive clinical questionnaire covering nutrition history, medical conditions, and baseline vitals.',
+    dispatchMessageAr: [
+      'أهلاً بحضرتك يا {{salutation}}،',
+      'نورتنا في نيوتري شيفت 🌿 علشان نجهز لحضرتك خطة تغذية متفصلة على يومك وتاريخك الصحي بالضبط قبل الجلسة، ياريت تملى {{formTitle}} من اللينك ده:',
+      '{{assessmentUrl}}',
+      'لو احتجت أي مساعدة وإنت بتملاها، إحنا موجودين دايماً في خدمتك.',
+    ].join('\n'),
+    dispatchMessageEn: [
+      'Hello {{salutation}},',
+      'Welcome to Nutrishift! To build a nutrition plan tailored specifically to your routine and health history before your session, please complete your {{formTitle}} here:',
+      '{{assessmentUrl}}',
+      'If you need any help while filling it out, our team is always here for you.',
+    ].join('\n'),
     platform: 'fillout',
     baseUrl: 'https://forms.fillout.com/t/evu5SnvQzaus',
     urlParams: {
@@ -233,6 +245,18 @@ export const SEEDED_ASSESSMENT_FORMS: SeedAssessmentForm[] = [
       'استمارة تسجيل الوجبات الغذائية لـ 3 أيام لحساب السعرات وتوزيع الماكروز والعادات التغذوية بدقة.',
     descriptionEn:
       'Comprehensive 3-day dietary food recall questionnaire to assess daily calories, macronutrient split, and clinical nutrition patterns.',
+    dispatchMessageAr: [
+      'أهلاً بحضرتك يا {{salutation}}،',
+      'علشان الدكتور يقدر يفهم طبيعة أكلك ومواعيد وجباتك ويحسب احتياجك بدقة، ياريت تسجل معانا {{formTitle}} (أكلت وشربت إيه آخر ٣ أيام بالتفصيل) من اللينك ده:',
+      '{{assessmentUrl}}',
+      'كل تفصيلة صغيرة بتفرق جداً في دقة خطتك، ولو عندك أي سؤال ابعتلنا في أي وقت.',
+    ].join('\n'),
+    dispatchMessageEn: [
+      'Hello {{salutation}},',
+      'So your nutritionist can accurately review your meal timing and daily intake, please log your {{formTitle}} (everything you ate and drank over the past 3 days) here:',
+      '{{assessmentUrl}}',
+      'Even small details help us tailor your plan accurately. Reach out anytime if you have questions!',
+    ].join('\n'),
     platform: 'google_forms',
     baseUrl: 'https://docs.google.com/forms/d/e/1FAIpQLSdtLkQHqwsoDzsrWTx7SzO-R3wCzPOPcVvlJfdZF7kUAfY9MA/viewform',
     urlParams: {
@@ -507,6 +531,18 @@ export const SEEDED_ASSESSMENT_FORMS: SeedAssessmentForm[] = [
       'استمارة مخصصة لتقييم أهم 3 شكاوى إكلينيكية وأعراض يواجهها المريض مع قياس شدتها ومدتها.',
     descriptionEn:
       'Focused clinical intake questionnaire capturing up to 3 chief complaints, severity, duration, and aggravating factors.',
+    dispatchMessageAr: [
+      'أهلاً بحضرتك يا {{salutation}}،',
+      'علشان نركز في الجلسة على أهم حاجة مضايقـاك فعلاً ونوفر وقت حضرتك، ياريت تسجل {{formTitle}} (أهم ٣ أعراض أو شكاوى بتحس بيها حالياً) من اللينك ده:',
+      '{{assessmentUrl}}',
+      'ألف سلامة على حضرتك، وبإذن الله نساعدك توصل لأفضل نتيجة.',
+    ].join('\n'),
+    dispatchMessageEn: [
+      'Hello {{salutation}},',
+      'To focus your consultation on what matters most right now, please complete the {{formTitle}} (your top 3 current symptoms or concerns) here:',
+      '{{assessmentUrl}}',
+      'We are here to support you every step of the way.',
+    ].join('\n'),
     platform: 'fillout',
     baseUrl: 'https://forms.fillout.com/t/aevNFNY2Gcus',
     urlParams: {
@@ -586,7 +622,7 @@ export const SEEDED_ASSESSMENT_FORMS: SeedAssessmentForm[] = [
               labelEn: 'Email Address',
               originalQuestionAr: 'البريد الإلكتروني',
               type: 'text',
-              required: true,
+              required: false,
               prefillSource: 'patientEmail',
               urlParamKey: 'email',
               icon: 'Mail',

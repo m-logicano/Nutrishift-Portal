@@ -251,4 +251,129 @@ describe('AppointmentAssessmentsQueryService - Dynamic Priority Ordering', () =>
     expect(parsed.searchParams.get('gender')).toBe('Female');
     expect(parsed.searchParams.get('email')).toBe('noor@example.com');
   });
+
+  it('reconciles communication messages strictly per form (metadata or baseUrl) without leaking sent status', async () => {
+    const commRepo = await import(
+      '@/modules/communications/infrastructure/communication-message.repo'
+    );
+    const findSpy = vi
+      .spyOn(commRepo.communicationMessageRepo, 'findByCorrelationId')
+      .mockResolvedValueOnce([
+        {
+          id: 'msg-symptoms',
+          source_module: 'assessments',
+          status: 'dispatched',
+          channel: 'whatsapp',
+          provider_type: 'evolution_api',
+          body: 'https://forms.fillout.com/t/aevNFNY2Gcus?code=PAT-1&appointment=APT-300',
+          metadata_json: null,
+        } as never,
+        {
+          id: 'msg-recall',
+          source_module: 'assessments',
+          status: 'dispatched',
+          channel: 'whatsapp',
+          provider_type: 'evolution_api',
+          body: 'https://docs.google.com/forms/d/e/1FAIpQLTestFormId/viewform?entry.code=PAT-1',
+          metadata_json: null,
+        } as never,
+      ]);
+
+    const markAttemptOutcome = vi.fn().mockResolvedValue(undefined);
+    dispatchRepo = {
+      findAllByAppointmentId: vi.fn().mockResolvedValue([
+        {
+          id: 'disp-primary',
+          appointmentId: 'APT-300',
+          patientId: 'PAT-1',
+          patientName: 'مريض',
+          patientPhone: '+201012345678',
+          patientEmail: null,
+          formId: 'evu5SnvQzaus',
+          assessmentUrl: 'https://forms.fillout.com/t/evu5SnvQzaus?code=PAT-1',
+          primaryChannel: 'whatsapp',
+          dispatchStatus: 'pending',
+          assignmentSource: 'rule_auto',
+          attemptCount: 0,
+        },
+        {
+          id: 'disp-recall',
+          appointmentId: 'APT-300',
+          patientId: 'PAT-1',
+          patientName: 'مريض',
+          patientPhone: '+201012345678',
+          patientEmail: null,
+          formId: 'nutrishift-food-recall-72h',
+          assessmentUrl: 'https://docs.google.com/forms/d/e/1FAIpQLTestFormId/viewform',
+          primaryChannel: 'whatsapp',
+          dispatchStatus: 'pending',
+          assignmentSource: 'rule_auto',
+          attemptCount: 0,
+        },
+        {
+          id: 'disp-symptoms',
+          appointmentId: 'APT-300',
+          patientId: 'PAT-1',
+          patientName: 'مريض',
+          patientPhone: '+201012345678',
+          patientEmail: null,
+          formId: 'aevNFNY2Gcus',
+          assessmentUrl: 'https://forms.fillout.com/t/aevNFNY2Gcus?code=PAT-1',
+          primaryChannel: 'whatsapp',
+          dispatchStatus: 'pending',
+          assignmentSource: 'rule_auto',
+          attemptCount: 0,
+        },
+      ]),
+      markAttemptOutcome,
+    };
+
+    catalogRepo = {
+      listAll: vi.fn().mockResolvedValue([
+        mockCatalogForms[0],
+        mockCatalogForms[1],
+        {
+          ...mockCatalogForms[2],
+          baseUrl: 'https://docs.google.com/forms/d/e/1FAIpQLTestFormId/viewform',
+        },
+      ]),
+    };
+
+    const service = new AppointmentAssessmentsQueryService({
+      dispatchRepo: dispatchRepo as IAssessmentDispatchRepository,
+      ledgerRepo: ledgerRepo as IAssessmentLedgerRepository,
+      catalogRepo: catalogRepo as MariaDbAssessmentFormCatalogRepository,
+      resolveModality: vi.fn().mockResolvedValue('physical-clinic'),
+      resolvePrefill: vi.fn().mockResolvedValue({
+        vitals: { weightKg: 80, heightCm: 170 },
+        patientEmail: null,
+        patientName: 'مريض',
+        patientPhone: '+201012345678',
+      }),
+    });
+
+    const payload = await service.getAppointmentAssessmentsModalPayload('APT-300');
+    const byId = new Map(payload.pendingForms.map((f) => [f.formId, f]));
+
+    expect(byId.get('evu5SnvQzaus')?.dispatchStatus).toBe('pending');
+    expect(byId.get('nutrishift-food-recall-72h')?.dispatchStatus).toBe('sent');
+    expect(byId.get('aevNFNY2Gcus')?.dispatchStatus).toBe('sent');
+    expect(markAttemptOutcome).toHaveBeenCalledTimes(2);
+    expect(markAttemptOutcome).toHaveBeenCalledWith(
+      'APT-300',
+      'nutrishift-food-recall-72h',
+      expect.objectContaining({
+        providerMessageId: 'msg-recall',
+        channelResults: {
+          whatsapp: {
+            status: 'sent',
+            messageId: 'msg-recall',
+            providerType: 'evolution_api',
+          },
+        },
+      })
+    );
+
+    findSpy.mockRestore();
+  });
 });

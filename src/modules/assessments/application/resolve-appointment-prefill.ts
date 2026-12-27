@@ -18,6 +18,7 @@ export interface ResolvedAppointmentPrefill {
   patientEmail: string | null;
   patientName: string | null;
   patientPhone: string | null;
+  occupation?: string | null;
 }
 
 export interface ResolveAppointmentPrefillDeps {
@@ -49,6 +50,7 @@ function mapDocToPrefillVitals(
     bpSystolic: mapped.bpSystolic ?? null,
     bpDiastolic: mapped.bpDiastolic ?? null,
     pulse: mapped.pulse ?? null,
+    spo2: mapped.spo2 ?? null,
     respiratoryRate: mapped.respiratoryRate ?? null,
     temperature: mapped.temperature ?? null,
     rbs: mapped.rbs ?? null,
@@ -81,5 +83,6 @@ export async function resolveAppointmentAssessmentPrefill(
     patientEmail: demographics.patientEmail,
     patientName: demographics.patientName,
     patientPhone: demographics.patientPhone,
+    occupation: demographics.occupation,
   };
 }

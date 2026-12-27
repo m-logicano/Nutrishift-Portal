@@ -145,6 +145,7 @@ describe('MariaDbAssessmentLedgerRepository.mergeSectionAiAnalysis CAS & Concurr
       String(sql).includes('UPDATE patient_assessments')
     );
     expect(updateCalls).toHaveLength(2);
+    expect(String(updateCalls[0]?.[0])).toContain("ai_analysis_status = 'dispatched'");
     expect(String(updateCalls[0]?.[0])).toContain('WHERE id = ? AND version = ?');
     expect(updateCalls[0]?.[1]).toEqual(expect.arrayContaining(['asm-cas-1', 1]));
     expect(updateCalls[1]?.[1]).toEqual(expect.arrayContaining(['asm-cas-1', 2]));

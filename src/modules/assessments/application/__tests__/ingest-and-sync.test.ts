@@ -142,12 +142,58 @@ describe('T024 Ingestion, Identity Error Separation & ERPNext Sync Projector', (
       };
     }
 
+    it('holds phone/email-only match in Conflict with patientId = null and skips ERPNext sync', async () => {
+      const ledgerRepo = createLedgerRepoMock();
+      const dispatchRepo = createDispatchRepoMock();
+      const patientGateway = {
+        findPatientByCode: vi.fn().mockResolvedValue(null),
+        findPatientsByPhone: vi.fn().mockResolvedValue([]),
+        findPatientsByEmail: vi.fn().mockResolvedValue([
+          {
+            name: 'PAT-00400',
+            patient_name: 'منى حسن',
+            mobile: '01055556666',
+            email: 'mona@example.com',
+            status: 'Active',
+          } as unknown as PatientDoc,
+        ]),
+      } as unknown as ERPNextPatientGateway;
+
+      const result = await ingestAssessmentAction(
+        {
+          submissionId: 'sub_email_review_01',
+          formId: 'aevNFNY2Gcus',
+          submittedAt: '2026-11-11T15:00:00Z',
+          urlParameters: { email: 'mona@example.com' },
+          questions: [
+            { id: 'q_phone', name: 'رقم الهاتف', type: 'PhoneNumber', value: '01000000000' },
+          ],
+        },
+        {
+          ledgerRepo,
+          dispatchRepo,
+          patientGateway,
+          syncProjector: new ERPNextAssessmentSyncProjector(),
+        }
+      );
+
+      expect(result.success).toBe(true);
+      expect(result.status).toBe('Conflict');
+      expect(result.patientId).toBeNull();
+      expect(result.conflictReason).toBe('EMAIL_MATCH_REQUIRES_REVIEW');
+      expect(mockErpPost).not.toHaveBeenCalled();
+
+      const createCall = vi.mocked(ledgerRepo.create).mock.calls[0]?.[0];
+      expect(createCall?.warnings?.some((w) => w.includes('PAT-00400'))).toBe(true);
+    });
+
     it('persists Tier 3 Conflict to MariaDB with patientId = null and skips ERPNext sync', async () => {
       const ledgerRepo = createLedgerRepoMock();
       const dispatchRepo = createDispatchRepoMock();
       const patientGateway = {
         findPatientByCode: vi.fn().mockResolvedValue(null),
         findPatientsByPhone: vi.fn().mockResolvedValue([]),
+        findPatientsByEmail: vi.fn().mockResolvedValue([]),
       } as unknown as ERPNextPatientGateway;
 
       const projector = new ERPNextAssessmentSyncProjector();

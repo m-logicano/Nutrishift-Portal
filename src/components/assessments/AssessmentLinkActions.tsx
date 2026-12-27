@@ -22,6 +22,9 @@ export interface AssessmentLinkActionsProps {
   patientId: string;
   patientName: string;
   patientPhone?: string;
+  patientSalutation?: string | null;
+  formTitle?: string | null;
+  customMessageTemplate?: string | null;
   assessmentUrl?: string;
   dispatchStatus?: DispatchStatus;
   submittedAssessmentId?: string | null;
@@ -47,6 +50,9 @@ export function AssessmentLinkActions({
   patientId,
   patientName,
   patientPhone,
+  patientSalutation,
+  formTitle,
+  customMessageTemplate,
   assessmentUrl,
   dispatchStatus: initialStatus = 'pending',
   submittedAssessmentId,
@@ -84,9 +90,13 @@ export function AssessmentLinkActions({
   const waMessage = useMemo(() => {
     return renderWhatsAppAssessmentMessage({
       patientName,
+      salutation: patientSalutation,
+      formTitle,
+      customMessageTemplate,
       assessmentUrl: resolvedUrl,
+      locale,
     });
-  }, [patientName, resolvedUrl]);
+  }, [patientName, patientSalutation, formTitle, customMessageTemplate, resolvedUrl, locale]);
 
   const handleCopy = async () => {
     try {

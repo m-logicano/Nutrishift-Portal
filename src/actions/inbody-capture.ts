@@ -14,6 +14,7 @@ import { serviceReportRepository } from '@/modules/service-reports/infrastructur
 import { inBodyAssessmentRepository } from '@/modules/service-reports/infrastructure/inbody-assessment.repo';
 import { bodyCompositionDeviceRegistry } from '@/modules/service-reports/infrastructure/device-registry/body-composition-device.registry';
 import { erpnextPatientGateway } from '@/modules/patients/infrastructure/erpnext-patient.gateway';
+import { resumeHeldAssessmentFlowsForAppointment } from '@/modules/assessments/application/resume-held-after-vitals.service';
 import {
   type PinnedInBodySnapshot,
   PinnedInBodySnapshotSchema,
@@ -44,6 +45,7 @@ export type BatchImportScanItem = z.infer<typeof BatchImportScanItemSchema>;
 
 const BatchImportInBodyInputSchema = z.object({
   patientId: z.string().min(1),
+  appointmentId: z.string().min(1).optional(),
   scans: z.array(BatchImportScanItemSchema).min(1).max(50),
 });
 export type BatchImportInBodyInput = z.infer<typeof BatchImportInBodyInputSchema>;
@@ -141,6 +143,7 @@ export async function batchImportPatientInBodyAction(
       const createdReport = await createServiceReport(
         {
           patientId: input.patientId,
+          appointmentId: input.appointmentId,
           serviceCode: spec.serviceCode,
           billingSource: 'direct_clinical',
         },
@@ -215,6 +218,18 @@ export async function batchImportPatientInBodyAction(
           vitalsError = vitalsTarget.error;
         }
       }
+    }
+
+    if (input.appointmentId && vitalsSyncStatus === 'synced') {
+      try {
+        await resumeHeldAssessmentFlowsForAppointment(input.appointmentId, input.patientId);
+      } catch (resumeErr) {
+        console.error(
+          `[batchImportPatientInBodyAction] Failed resuming held assessment flows for appointment "${input.appointmentId}":`,
+          resumeErr
+        );
+      }
+      revalidatePath('/admin/appointments');
     }
 
     // 3. Revalidate paths & tags

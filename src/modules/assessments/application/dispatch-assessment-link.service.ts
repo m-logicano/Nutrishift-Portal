@@ -8,6 +8,10 @@ import {
   renderTemplate,
   renderWhatsAppAssessmentMessage,
 } from '@/modules/notifications/templates';
+import {
+  resolvePatientSalutationForPatient,
+  type ResolvePatientSalutationInput,
+} from '@/modules/occupations/application/salutation.service';
 import type {
   AssessmentDispatchPayload,
   AssessmentModality,
@@ -76,6 +80,7 @@ interface DispatcherDeps {
     appointmentId?: string | null;
     patientId?: string | null;
   }) => Promise<ResolvedAppointmentPrefill>;
+  resolveSalutation?: (input: ResolvePatientSalutationInput) => Promise<string>;
 }
 
 function isSyntheticEmail(email: string | null | undefined): boolean {
@@ -165,7 +170,12 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
   private async sendWhatsAppChannel(
     payload: AssessmentDispatchPayload,
     targetUrl: string,
-    tenantId: string
+    tenantId: string,
+    context: {
+      salutation: string;
+      formTitle: string | null;
+      customMessageTemplate: string | null;
+    }
   ): Promise<ChannelDeliveryOutcome> {
     const phone = payload.patientPhone.trim();
     if (!phone) {
@@ -179,12 +189,17 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
         branchId: payload.branchId ?? null,
         sourceModule: ASSESSMENT_CONFIG.dispatch.sourceModule,
         correlationId: payload.appointmentId,
+        metadata: { formId: payload.formId || ASSESSMENT_CONFIG.primaryFormId },
         recipientId: payload.patientId,
         channel: 'whatsapp',
         destination: phone,
         body: renderWhatsAppAssessmentMessage({
           patientName: payload.patientName,
+          salutation: context.salutation,
+          formTitle: context.formTitle,
+          customMessageTemplate: context.customMessageTemplate,
           assessmentUrl: targetUrl,
+          locale: 'ar',
         }),
         priority: isSync ? 1 : 5,
         dispatchMode: payload.dispatchMode ?? 'outbox',
@@ -210,7 +225,11 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
   private async sendEmailChannel(
     payload: AssessmentDispatchPayload,
     targetUrl: string,
-    tenantId: string
+    tenantId: string,
+    context: {
+      salutation: string;
+      formTitle: string | null;
+    }
   ): Promise<ChannelDeliveryOutcome> {
     const email = payload.patientEmail?.trim() ?? '';
     if (!email) {
@@ -222,6 +241,8 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
 
     const rendered = renderTemplate('assessment_invitation', {
       patientName: payload.patientName,
+      salutation: context.salutation,
+      formTitle: context.formTitle || 'استمارة التقييم الإكلينيكي',
       assessmentUrl: targetUrl,
     });
 
@@ -232,6 +253,7 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
         branchId: payload.branchId ?? null,
         sourceModule: ASSESSMENT_CONFIG.dispatch.sourceModule,
         correlationId: payload.appointmentId,
+        metadata: { formId: payload.formId || ASSESSMENT_CONFIG.primaryFormId },
         recipientId: payload.patientId,
         channel: 'email',
         destination: email,
@@ -264,7 +286,11 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
     const formId = payload.formId || ASSESSMENT_CONFIG.primaryFormId;
     const catalogRepo = this.deps.catalogRepo ?? assessmentFormCatalogRepository;
     let resolvedFormDef = null;
-    if (!payload.formSchema || !payload.baseFormUrl) {
+    if (
+      !payload.formSchema ||
+      !payload.baseFormUrl ||
+      (!payload.formTitleAr && !payload.dispatchMessageAr)
+    ) {
       try {
         resolvedFormDef = await catalogRepo.findByFormId(formId);
       } catch (err) {
@@ -275,6 +301,9 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
     const effectiveSchema = payload.formSchema ?? resolvedFormDef?.formSchema ?? null;
     const effectiveBaseUrl = payload.baseFormUrl || resolvedFormDef?.baseUrl;
     const effectiveUrlParams = payload.urlParamsMapping ?? resolvedFormDef?.urlParams;
+    const effectiveFormTitleAr = payload.formTitleAr ?? resolvedFormDef?.titleAr ?? null;
+    const effectiveDispatchMessageAr =
+      payload.dispatchMessageAr ?? resolvedFormDef?.dispatchMessageAr ?? null;
 
     const modality =
       payload.modality ??
@@ -284,7 +313,9 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
 
     let effectiveVitals = payload.vitals;
     let effectiveEmail = payload.patientEmail;
-    if (effectiveVitals === undefined) {
+    let effectiveOccupation = payload.patientOccupation ?? null;
+    let effectiveGender = payload.patientGender ?? effectiveVitals?.gender ?? null;
+    if (effectiveVitals === undefined || (effectiveOccupation === null && !this.deps.resolvePrefill)) {
       try {
         const prefill = this.deps.resolvePrefill
           ? await this.deps.resolvePrefill({
@@ -295,9 +326,17 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
               appointmentId: payload.appointmentId,
               patientId: payload.patientId,
             });
-        effectiveVitals = prefill.vitals;
+        if (effectiveVitals === undefined) {
+          effectiveVitals = prefill.vitals;
+        }
         if (!effectiveEmail && prefill.patientEmail) {
           effectiveEmail = prefill.patientEmail;
+        }
+        if (!effectiveOccupation && prefill.occupation) {
+          effectiveOccupation = prefill.occupation;
+        }
+        if (!effectiveGender && prefill.vitals?.gender) {
+          effectiveGender = prefill.vitals.gender;
         }
       } catch (err) {
         console.warn(
@@ -369,16 +408,32 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
     });
 
     const tenantId = payload.tenantId?.trim() || getRequiredDefaultTenantId();
+    const resolveSalutation = this.deps.resolveSalutation ?? resolvePatientSalutationForPatient;
+    const salutation = await resolveSalutation({
+      tenantId,
+      patientName: payload.patientName,
+      occupation: effectiveOccupation,
+      gender: effectiveGender,
+      locale: 'ar',
+    });
     const outcomes: GeneratedAssessmentUrl['channelOutcomes'] = {};
 
     if (payload.targetChannels.includes('whatsapp')) {
-      outcomes.whatsapp = await this.sendWhatsAppChannel(payload, targetUrl, tenantId);
+      outcomes.whatsapp = await this.sendWhatsAppChannel(payload, targetUrl, tenantId, {
+        salutation,
+        formTitle: effectiveFormTitleAr,
+        customMessageTemplate: effectiveDispatchMessageAr,
+      });
     }
     if (payload.targetChannels.includes('email')) {
       outcomes.email = await this.sendEmailChannel(
         { ...payload, patientEmail: effectiveEmail },
         targetUrl,
-        tenantId
+        tenantId,
+        {
+          salutation,
+          formTitle: effectiveFormTitleAr,
+        }
       );
     }
 

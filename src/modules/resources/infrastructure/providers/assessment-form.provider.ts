@@ -15,6 +15,8 @@ import {
   evaluateFormPrerequisites,
 } from '@/modules/assessments/domain/evaluate-prerequisites';
 import { assessmentFormCatalogRepository } from '@/modules/assessments/infrastructure/repositories/assessment-form-catalog.repo';
+import { renderWhatsAppAssessmentMessage } from '@/modules/notifications/templates';
+import { resolvePatientSalutationForPatient } from '@/modules/occupations/application/salutation.service';
 import type {
   IResourceProviderPort,
   ResourceCatalogQuery,
@@ -96,6 +98,7 @@ export class AssessmentFormProvider implements IResourceProviderPort {
     let modality: AssessmentModality = 'unassigned';
     let vitals: AssessmentPrefillVitals | null = null;
     let resolvedEmail = context.patientEmail ?? null;
+    let resolvedOccupation: string | null = null;
 
     if (context.appointmentId) {
       const [resolvedModality, prefill] = await Promise.all([
@@ -108,6 +111,7 @@ export class AssessmentFormProvider implements IResourceProviderPort {
       modality = resolvedModality;
       vitals = prefill.vitals;
       resolvedEmail = resolvedEmail || prefill.patientEmail;
+      resolvedOccupation = prefill.occupation ?? null;
 
       const prereqEval = evaluateFormPrerequisites({
         formSchema: form.formSchema,
@@ -140,11 +144,23 @@ export class AssessmentFormProvider implements IResourceProviderPort {
       formSchema: form.formSchema,
     });
 
-    const title = context.locale === 'en' ? form.titleEn : form.titleAr;
-    const suggestedMessage =
-      context.locale === 'en'
-        ? `Hi ${context.patientName}, please complete your "${title}" form using this personalized link:\n${url}`
-        : `أهلاً ${context.patientName}، يرجى تعبئة نموذج "${title}" عبر الرابط المخصص لك:\n${url}`;
+    const locale: 'ar' | 'en' = context.locale === 'en' ? 'en' : 'ar';
+    const title = locale === 'en' ? form.titleEn : form.titleAr;
+    const salutation = await resolvePatientSalutationForPatient({
+      patientName: context.patientName,
+      occupation: resolvedOccupation,
+      gender: vitals?.gender,
+      locale,
+    });
+    const suggestedMessage = renderWhatsAppAssessmentMessage({
+      patientName: context.patientName,
+      salutation,
+      formTitle: title,
+      customMessageTemplate:
+        locale === 'en' ? form.dispatchMessageEn : form.dispatchMessageAr,
+      assessmentUrl: url,
+      locale,
+    });
 
     return {
       ref: { providerKey: this.providerKey, resourceId: form.formId },

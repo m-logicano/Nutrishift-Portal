@@ -70,6 +70,7 @@ export class ErpNextVitalsSyncAdapter implements ISyncAdapter {
     const vitals = await gateway.recordQuickVitals(
       {
         patientId: context.patientId,
+        appointmentId: context.appointmentId ?? undefined,
         weightKg,
         heightCm,
         notes,

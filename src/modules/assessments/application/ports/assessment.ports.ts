@@ -78,8 +78,15 @@ export interface IAssessmentDispatchRepository {
   listHeldForAutoDispatchByAppointment?(
     appointmentId: string
   ): Promise<AppointmentAssessmentDispatch[]>;
+  listHeldByAppointment?(appointmentId: string): Promise<AppointmentAssessmentDispatch[]>;
+  unlockHeldDispatch?(
+    appointmentId: string,
+    formId: string,
+    assessmentUrl: string
+  ): Promise<boolean>;
   claimHeldDispatchForAutoSend?(appointmentId: string, formId: string): Promise<boolean>;
   restoreHeldDispatchAutoSend?(appointmentId: string, formId: string): Promise<void>;
+  deleteUnsubmittedByAppointmentId?(appointmentId: string): Promise<void>;
 }
 
 export type CreateAssessmentLedgerInput = Omit<

@@ -772,7 +772,15 @@ export function AppointmentAssessmentsModal({
                                   message={() =>
                                     renderWhatsAppAssessmentMessage({
                                       patientName: payload.patientName,
+                                      salutation: isAr
+                                        ? payload.patientSalutationAr
+                                        : payload.patientSalutationEn,
+                                      formTitle: isAr ? card.formTitleAr : card.formTitleEn,
+                                      customMessageTemplate: isAr
+                                        ? card.dispatchMessageAr
+                                        : card.dispatchMessageEn,
                                       assessmentUrl: card.assessmentUrl,
+                                      locale,
                                     })
                                   }
                                   onAutoSend={() => handleAutoSend(card)}

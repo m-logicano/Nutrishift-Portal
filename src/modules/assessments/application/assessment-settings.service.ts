@@ -59,6 +59,8 @@ export class AssessmentSettingsService {
       titleEn: input.titleEn.trim(),
       descriptionAr: input.descriptionAr?.trim() || null,
       descriptionEn: input.descriptionEn?.trim() || null,
+      dispatchMessageAr: input.dispatchMessageAr?.trim() || null,
+      dispatchMessageEn: input.dispatchMessageEn?.trim() || null,
       platform: input.platform,
       baseUrl: input.baseUrl.trim(),
       urlParams: input.urlParams ?? {

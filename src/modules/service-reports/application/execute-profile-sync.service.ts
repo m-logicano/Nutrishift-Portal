@@ -50,6 +50,7 @@ function buildExecutionContext(
 ): SyncExecutionContext {
   return {
     patientId: report.patientId,
+    appointmentId: report.appointmentId,
     documentId: report.documentId,
     documentProxyUrl: report.documentId
       ? `${DIAGNOSTICS_CONFIG.routes.storageFileProxy(report.documentId)}?action=view`

@@ -7,12 +7,14 @@ export interface PatientDemographicsSource {
   email?: string | null;
   mobile?: string | null;
   patient_name?: string | null;
+  occupation?: string | null;
 }
 
 export interface PatientDemographicsPrefill {
   patientEmail: string | null;
   patientName: string | null;
   patientPhone: string | null;
+  occupation: string | null;
   age: number | null;
   gender: 'Male' | 'Female' | 'Other' | null;
 }
@@ -64,6 +66,7 @@ export function extractPatientDemographicsPrefill(
     patientEmail: isSynthetic ? null : rawEmail,
     patientName: patient?.patient_name?.trim() || null,
     patientPhone: patient?.mobile?.trim() || null,
+    occupation: patient?.occupation?.trim() || null,
     age: computeAgeFromDob(patient?.dob),
     gender: normalizeGenderForPrefill(patient?.sex),
   };
@@ -123,6 +126,7 @@ export function resolvePrefillValueMap(
     bpSystolic: v?.bpSystolic,
     bpDiastolic: v?.bpDiastolic,
     pulse: v?.pulse,
+    spo2: v?.spo2,
     respiratoryRate: v?.respiratoryRate,
     temperature: v?.temperature,
     rbs: v?.rbs,

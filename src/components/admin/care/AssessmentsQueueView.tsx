@@ -316,6 +316,7 @@ export function AssessmentsQueueView({
                             <PatientProfileLink
                               patientId={item.patient}
                               patientName={item.patientName || item.patient}
+                              patientPhone={item.patientPhone}
                               className="font-semibold text-slate-800"
                             />
                             {item.patientPhone && (
@@ -433,7 +434,17 @@ export function AssessmentsQueueView({
                                 message={() =>
                                   renderWhatsAppAssessmentMessage({
                                     patientName: item.patientName || '',
+                                    salutation: isEn
+                                      ? item.patientSalutationEn
+                                      : item.patientSalutationAr,
+                                    formTitle: isEn
+                                      ? item.formTitleEn || item.assessment_name
+                                      : item.formTitleAr || item.assessment_name,
+                                    customMessageTemplate: isEn
+                                      ? item.dispatchMessageEn
+                                      : item.dispatchMessageAr,
                                     assessmentUrl: item.assessmentUrl || '',
+                                    locale: isEn ? 'en' : 'ar',
                                   })
                                 }
                                 onAutoSend={async () => {

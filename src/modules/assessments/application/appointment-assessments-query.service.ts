@@ -16,6 +16,7 @@ import {
   type MariaDbAssessmentFormCatalogRepository,
 } from '../infrastructure/repositories/assessment-form-catalog.repo';
 import { buildPersonalizedAssessmentUrl } from '@/lib/assessments/build-url';
+import { resolveBilingualPatientSalutations } from '@/modules/occupations/application/salutation.service';
 import { resolveAppointmentModality } from './resolve-appointment-modality';
 import {
   resolveAppointmentAssessmentPrefill,
@@ -31,6 +32,37 @@ export interface AppointmentAssessmentsQueryDeps {
     appointmentId?: string | null;
     patientId?: string | null;
   }) => Promise<ResolvedAppointmentPrefill>;
+}
+
+interface ReconcilableCommMessage {
+  id: string;
+  status: string;
+  channel: string;
+  provider_type: string;
+  body?: string | null;
+  metadata_json?: Record<string, unknown> | null;
+}
+
+function findMatchingCommMessageForForm(
+  messages: ReadonlyArray<ReconcilableCommMessage>,
+  formId: string,
+  baseUrl?: string | null
+): ReconcilableCommMessage | undefined {
+  const normalizedBaseUrl = baseUrl?.trim().replace(/\/+$/, '');
+  return messages.find((m) => {
+    const metaFormId = m.metadata_json?.formId;
+    if (typeof metaFormId === 'string' && metaFormId.trim()) {
+      return metaFormId.trim() === formId;
+    }
+    const body = m.body ?? '';
+    if (!body) {
+      return false;
+    }
+    if (body.includes(formId)) {
+      return true;
+    }
+    return Boolean(normalizedBaseUrl && body.includes(normalizedBaseUrl));
+  });
 }
 
 export class AppointmentAssessmentsQueryService {
@@ -83,10 +115,12 @@ export class AppointmentAssessmentsQueryService {
     const completedForms: AppointmentFormInstanceCard[] = [];
     const processedFormIds = new Set<string>();
 
-    // Auto-reconcile pending dispatches against actual communication messages
-    const hasPendingDispatches = dispatches.some((d) => d.dispatchStatus === 'pending');
-    let dispatchedCommMessages: Array<{ status: string; id: string }> = [];
-    if (hasPendingDispatches) {
+    // Auto-reconcile pending/unlocked dispatches against actual communication messages per form
+    const hasReconcilableDispatches = dispatches.some(
+      (d) => d.dispatchStatus === 'pending' || d.dispatchStatus === 'awaiting_prerequisites'
+    );
+    let dispatchedCommMessages: ReconcilableCommMessage[] = [];
+    if (hasReconcilableDispatches) {
       try {
         const { communicationMessageRepo } = await import(
           '@/modules/communications/infrastructure/communication-message.repo'
@@ -107,6 +141,8 @@ export class AppointmentAssessmentsQueryService {
 
     let prefill: ResolvedAppointmentPrefill | null = null;
     let modality: AssessmentModality = 'unassigned';
+    let patientSalutationAr: string | null = null;
+    let patientSalutationEn: string | null = null;
     if (dispatches.length > 0) {
       [prefill, modality] = await Promise.all([
         this.resolvePrefill({
@@ -115,6 +151,17 @@ export class AppointmentAssessmentsQueryService {
         }),
         this.resolveModality(appointmentId),
       ]);
+      try {
+        const salutations = await resolveBilingualPatientSalutations({
+          patientName: patientName || prefill.patientName,
+          occupation: prefill.occupation,
+          gender: prefill.vitals?.gender,
+        });
+        patientSalutationAr = salutations.ar;
+        patientSalutationEn = salutations.en;
+      } catch (err) {
+        console.warn('[AppointmentAssessmentsQueryService] Salutation resolution skipped:', err);
+      }
     }
 
     for (const d of dispatches) {
@@ -160,23 +207,26 @@ export class AppointmentAssessmentsQueryService {
       }
 
       let currentStatus = isBlockedByPrereqs ? ('awaiting_prerequisites' as const) : d.dispatchStatus;
-      if (
+      const matchedCommMsg =
         !isBlockedByPrereqs &&
-        (currentStatus === 'pending' || currentStatus === 'awaiting_prerequisites') &&
-        dispatchedCommMessages.length > 0
-      ) {
+        resolvedUrl &&
+        (currentStatus === 'pending' || currentStatus === 'awaiting_prerequisites')
+          ? findMatchingCommMessageForForm(dispatchedCommMessages, d.formId, formDef?.baseUrl)
+          : undefined;
+      if (matchedCommMsg) {
+        const channelKey = matchedCommMsg.channel === 'email' ? 'email' : 'whatsapp';
         currentStatus = 'sent';
         this.dispatchRepo
           .markAttemptOutcome(appointmentId, d.formId, {
             dispatchStatus: 'sent',
             channelResults: {
-              whatsapp: {
+              [channelKey]: {
                 status: 'sent',
-                messageId: dispatchedCommMessages[0].id,
-                providerType: 'whatsapp',
+                messageId: matchedCommMsg.id,
+                providerType: matchedCommMsg.provider_type,
               },
             },
-            providerMessageId: dispatchedCommMessages[0].id,
+            providerMessageId: matchedCommMsg.id,
             lastError: null,
           })
           .catch((err) =>
@@ -198,6 +248,8 @@ export class AppointmentAssessmentsQueryService {
         formTitleAr: formDef?.titleAr ?? 'استمارة التقييم',
         formTitleEn: formDef?.titleEn ?? 'Assessment Form',
         formDescriptionAr: formDef?.descriptionAr ?? null,
+        dispatchMessageAr: formDef?.dispatchMessageAr ?? null,
+        dispatchMessageEn: formDef?.dispatchMessageEn ?? null,
         platform: formDef?.platform ?? 'fillout',
         sortOrder: formDef?.sortOrder ?? 100,
         assignmentSource: d.assignmentSource ?? 'rule_auto',
@@ -301,6 +353,8 @@ export class AppointmentAssessmentsQueryService {
       patientId,
       patientName,
       patientPhone,
+      patientSalutationAr,
+      patientSalutationEn,
       pendingForms,
       completedForms,
       assignableForms,

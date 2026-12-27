@@ -414,6 +414,7 @@ export class MariaDbAssessmentLedgerRepository implements IAssessmentLedgerRepos
       const result = await executeQuery<ResultSetHeader>(
         `UPDATE patient_assessments
          SET sections_json = ?,
+             ai_analysis_status = 'dispatched',
              version = version + 1,
              updated_at = ?
          WHERE id = ? AND version = ?`,

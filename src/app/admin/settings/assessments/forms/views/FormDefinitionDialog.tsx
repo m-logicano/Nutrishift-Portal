@@ -56,6 +56,8 @@ export function FormDefinitionDialog({
   const [titleAr, setTitleAr] = useState('');
   const [titleEn, setTitleEn] = useState('');
   const [descriptionAr, setDescriptionAr] = useState('');
+  const [dispatchMessageAr, setDispatchMessageAr] = useState('');
+  const [dispatchMessageEn, setDispatchMessageEn] = useState('');
   const [formKind, setFormKind] = useState<FormKind>('external');
   const [platform, setPlatform] = useState<FormPlatform>('fillout');
   const [baseUrl, setBaseUrl] = useState('');
@@ -79,6 +81,8 @@ export function FormDefinitionDialog({
       setTitleAr(form.titleAr);
       setTitleEn(form.titleEn);
       setDescriptionAr(form.descriptionAr || '');
+      setDispatchMessageAr(form.dispatchMessageAr || '');
+      setDispatchMessageEn(form.dispatchMessageEn || '');
       setFormKind(form.formKind);
       setPlatform(form.platform);
       setBaseUrl(form.baseUrl || '');
@@ -96,6 +100,8 @@ export function FormDefinitionDialog({
       setTitleAr('');
       setTitleEn('');
       setDescriptionAr('');
+      setDispatchMessageAr('');
+      setDispatchMessageEn('');
       setFormKind('external');
       setPlatform('fillout');
       setBaseUrl('');
@@ -176,6 +182,8 @@ export function FormDefinitionDialog({
           titleEn: cleanTitleEn,
           descriptionAr: descriptionAr.trim() || undefined,
           descriptionEn: undefined,
+          dispatchMessageAr: dispatchMessageAr.trim() || null,
+          dispatchMessageEn: dispatchMessageEn.trim() || null,
           platform: formKind === 'internal' ? 'internal' : platform,
           baseUrl: finalBaseUrl,
           urlParams: form?.urlParams ?? {
@@ -323,6 +331,42 @@ export function FormDefinitionDialog({
                 disabled={isPending}
                 className="text-xs resize-none"
               />
+            </div>
+
+            {/* Custom Dispatch Message Templates */}
+            <div className="p-3.5 rounded-xl bg-emerald-50/40 border border-emerald-200/80 space-y-3">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-800">
+                  {copy.dispatchMessageArLabel}
+                </label>
+                <Textarea
+                  value={dispatchMessageAr}
+                  onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setDispatchMessageAr(e.target.value)}
+                  rows={4}
+                  placeholder={copy.dispatchMessagePlaceholderAr}
+                  disabled={isPending}
+                  className="text-xs bg-white resize-y"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-700">
+                  {copy.dispatchMessageEnLabel}
+                </label>
+                <Textarea
+                  value={dispatchMessageEn}
+                  onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setDispatchMessageEn(e.target.value)}
+                  rows={3}
+                  placeholder={copy.dispatchMessagePlaceholderEn}
+                  disabled={isPending}
+                  dir="ltr"
+                  className="text-xs bg-white text-left resize-y"
+                />
+              </div>
+
+              <p className="text-[11px] text-slate-600 leading-relaxed">
+                {copy.dispatchMessageHint}
+              </p>
             </div>
 
             {/* 2. Kind & Platform */}

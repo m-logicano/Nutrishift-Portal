@@ -42,6 +42,9 @@ import type { VitalSignsRecord, QuickVitalsInput } from '../domain/vitals.types'
 import { assessmentLedgerRepository } from '@/modules/assessments/infrastructure/repositories/assessment-ledger.repo';
 import { assessmentDispatchRepository } from '@/modules/assessments/infrastructure/repositories/assessment-dispatch.repo';
 import { assessmentFormCatalogRepository } from '@/modules/assessments/infrastructure/repositories/assessment-form-catalog.repo';
+import { getRequiredDefaultTenantId } from '@/config/communications';
+import { listOccupations } from '@/modules/occupations/application/occupation.service';
+import { formatPatientSalutation } from '@/modules/occupations/domain/salutation';
 import type { AssessmentStatus } from '@/modules/assessments/domain/assessment.types';
 
 export { ERPNEXT_VERIFIED_FIELDS, isOnlineAppointmentRecord };
@@ -167,6 +170,7 @@ export function mapVitalSignsDoc(r: RawVitalsDoc): VitalSignsRecord {
     bpSystolic: toPositiveInt(r.bp_systolic),
     bpDiastolic: toPositiveInt(r.bp_diastolic),
     pulse: toPositiveInt(r.pulse),
+    spo2: toPositiveInt(r.spo2),
     respiratoryRate: toPositiveInt(r.respiratory_rate),
     temperature: toPositiveNumber(r.temperature),
     rbs: toPositiveNumber(r.rbs),
@@ -400,17 +404,64 @@ export class ERPNextCareGateway implements ICareGateway {
     ]);
 
     const formTitleMap = new Map<string, string>();
-    for (const f of catalogForms || []) {
-      const preferredTitle = f.titleAr || f.titleEn || f.erpnextTemplateName || f.formId;
-      formTitleMap.set(f.formId, preferredTitle);
+    const formCatalogMap = new Map(
+      (catalogForms || []).map((f) => {
+        const preferredTitle = f.titleAr || f.titleEn || f.erpnextTemplateName || f.formId;
+        formTitleMap.set(f.formId, preferredTitle);
+        return [f.formId, f] as const;
+      })
+    );
+
+    const matchingAwaiting = (awaitingDispatches || []).filter((d) =>
+      this.matchesModalityCohort(modality, d.appointmentId, d.patientId, cohort)
+    );
+
+    const patientMetaMap = new Map<string, { sex: string | null; occupation: string | null }>();
+    let occupationCatalog: Awaited<ReturnType<typeof listOccupations>> = [];
+    if (matchingAwaiting.length > 0) {
+      const uniquePatientIds = Array.from(
+        new Set(matchingAwaiting.map((d) => d.patientId).filter(Boolean))
+      );
+      const [patientRows, loadedOccupations] = await Promise.all([
+        uniquePatientIds.length > 0
+          ? erpnext
+              .get(
+                `/api/resource/Patient?filters=${encodeURIComponent(JSON.stringify([['name', 'in', uniquePatientIds]]))}&fields=${encodeURIComponent(JSON.stringify(['name', 'sex', 'occupation']))}&limit_page_length=${uniquePatientIds.length}`,
+                z.array(
+                  z.object({
+                    name: z.string(),
+                    sex: z.string().nullable().optional(),
+                    occupation: z.string().nullable().optional(),
+                  })
+                )
+              )
+              .catch(() => [])
+          : Promise.resolve([]),
+        listOccupations(getRequiredDefaultTenantId()).catch(() => []),
+      ]);
+      occupationCatalog = loadedOccupations;
+      for (const row of patientRows) {
+        patientMetaMap.set(row.name, {
+          sex: row.sex ?? null,
+          occupation: row.occupation ?? null,
+        });
+      }
     }
 
-    const awaitingItems: CareAssessmentListItem[] = (awaitingDispatches || [])
-      .filter((d) => this.matchesModalityCohort(modality, d.appointmentId, d.patientId, cohort))
-      .map((d) => ({
+    const awaitingItems: CareAssessmentListItem[] = matchingAwaiting.map((d) => {
+      const formDef = formCatalogMap.get(d.formId);
+      const meta = patientMetaMap.get(d.patientId);
+      const normalizedGender =
+        meta?.sex === 'Female' || meta?.sex === 'Male' || meta?.sex === 'Other'
+          ? meta.sex
+          : null;
+      const preferredTitle =
+        formDef?.titleAr || formDef?.titleEn || formDef?.erpnextTemplateName || d.formId;
+
+      return {
         name: d.id,
         id: d.id,
-        assessment_name: formTitleMap.get(d.formId) || d.formId,
+        assessment_name: preferredTitle,
         assessment_date: d.createdAt.split(' ')[0],
         patient: d.patientId,
         patientName: d.patientName,
@@ -425,7 +476,26 @@ export class ERPNextCareGateway implements ICareGateway {
         dispatchStatus: d.dispatchStatus,
         assessmentUrl: d.assessmentUrl,
         formId: d.formId,
-      }));
+        formTitleAr: formDef?.titleAr ?? null,
+        formTitleEn: formDef?.titleEn ?? null,
+        dispatchMessageAr: formDef?.dispatchMessageAr ?? null,
+        dispatchMessageEn: formDef?.dispatchMessageEn ?? null,
+        patientSalutationAr: formatPatientSalutation({
+          patientName: d.patientName,
+          occupation: meta?.occupation,
+          gender: normalizedGender,
+          locale: 'ar',
+          catalog: occupationCatalog,
+        }).displayName,
+        patientSalutationEn: formatPatientSalutation({
+          patientName: d.patientName,
+          occupation: meta?.occupation,
+          gender: normalizedGender,
+          locale: 'en',
+          catalog: occupationCatalog,
+        }).displayName,
+      };
+    });
 
     if (isAwaitingStatus) {
       return awaitingItems;
@@ -647,6 +717,7 @@ export class ERPNextCareGateway implements ICareGateway {
       bp_systolic: input.bpSystolic !== undefined ? String(input.bpSystolic) : null,
       bp_diastolic: input.bpDiastolic !== undefined ? String(input.bpDiastolic) : null,
       pulse: input.pulse !== undefined ? String(input.pulse) : null,
+      spo2: input.spo2 !== undefined ? input.spo2 : null,
       respiratory_rate: input.respiratoryRate !== undefined ? String(input.respiratoryRate) : null,
       temperature: input.temperature !== undefined ? String(input.temperature) : null,
       rbs: input.rbs !== undefined ? Number(input.rbs) : null,
@@ -690,6 +761,7 @@ export class ERPNextCareGateway implements ICareGateway {
       bpSystolic: input.bpSystolic || null,
       bpDiastolic: input.bpDiastolic || null,
       pulse: input.pulse || null,
+      spo2: input.spo2 || null,
       respiratoryRate: input.respiratoryRate || null,
       temperature: input.temperature || null,
       rbs: input.rbs || null,

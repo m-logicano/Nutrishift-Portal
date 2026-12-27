@@ -1,4 +1,5 @@
 import { ASSESSMENT_CONFIG } from '@/config/assessments';
+import { buildPersonalizedAssessmentUrl } from '@/lib/assessments/build-url';
 import type {
   AssessmentModality,
   AssessmentVitals,
@@ -41,6 +42,7 @@ export interface ResumeHeldAfterVitalsDeps {
 }
 
 export interface ResumeHeldAfterVitalsResult {
+  dispatchesUnlocked: number;
   dispatchesAttempted: number;
   dispatchesSent: number;
   aiAnalysesDispatched: number;
@@ -56,7 +58,12 @@ export async function resumeHeldAssessmentFlowsForAppointment(
   deps: ResumeHeldAfterVitalsDeps = {}
 ): Promise<ResumeHeldAfterVitalsResult> {
   if (!appointmentId?.trim()) {
-    return { dispatchesAttempted: 0, dispatchesSent: 0, aiAnalysesDispatched: 0 };
+    return {
+      dispatchesUnlocked: 0,
+      dispatchesAttempted: 0,
+      dispatchesSent: 0,
+      aiAnalysesDispatched: 0,
+    };
   }
 
   const dispatchRepo = deps.dispatchRepo ?? assessmentDispatchRepository;
@@ -66,16 +73,23 @@ export async function resumeHeldAssessmentFlowsForAppointment(
   const triggerAi = deps.triggerAiWorkflow ?? dispatchAiAnalysisWorkflow;
 
   const [heldDispatches, heldAssessments] = await Promise.all([
-    dispatchRepo.listHeldForAutoDispatchByAppointment
-      ? dispatchRepo.listHeldForAutoDispatchByAppointment(appointmentId)
-      : Promise.resolve([]),
+    dispatchRepo.listHeldByAppointment
+      ? dispatchRepo.listHeldByAppointment(appointmentId)
+      : dispatchRepo.listHeldForAutoDispatchByAppointment
+        ? dispatchRepo.listHeldForAutoDispatchByAppointment(appointmentId)
+        : Promise.resolve([]),
     ledgerRepo.listHeldForAiAnalysisByAppointment
       ? ledgerRepo.listHeldForAiAnalysisByAppointment(appointmentId)
       : Promise.resolve([]),
   ]);
 
   if (heldDispatches.length === 0 && heldAssessments.length === 0) {
-    return { dispatchesAttempted: 0, dispatchesSent: 0, aiAnalysesDispatched: 0 };
+    return {
+      dispatchesUnlocked: 0,
+      dispatchesAttempted: 0,
+      dispatchesSent: 0,
+      aiAnalysesDispatched: 0,
+    };
   }
 
   const resolvedPatientId =
@@ -90,6 +104,7 @@ export async function resumeHeldAssessmentFlowsForAppointment(
       : resolveAppointmentAssessmentPrefill({ appointmentId, patientId: resolvedPatientId }),
   ]);
 
+  let dispatchesUnlocked = 0;
   let dispatchesAttempted = 0;
   let dispatchesSent = 0;
 
@@ -109,6 +124,34 @@ export async function resumeHeldAssessmentFlowsForAppointment(
     });
 
     if (!evalRes.satisfied && evalRes.blockDispatch) {
+      continue;
+    }
+
+    // Manual-send held forms transition to 'pending' with a fresh URL once vitals exist
+    if (!held.autoDispatchWhenReady) {
+      if (dispatchRepo.unlockHeldDispatch) {
+        const unlockedUrl = buildPersonalizedAssessmentUrl({
+          appointmentId: held.appointmentId,
+          patientId: held.patientId,
+          patientName: held.patientName,
+          patientPhone: held.patientPhone ?? '',
+          patientEmail: held.patientEmail ?? prefill.patientEmail,
+          vitals: prefill.vitals,
+          modality,
+          formId: held.formId,
+          baseFormUrl: formDef?.baseUrl,
+          urlParamsMapping: formDef?.urlParams,
+          formSchema: formDef?.formSchema,
+        });
+        const unlocked = await dispatchRepo.unlockHeldDispatch(
+          held.appointmentId,
+          held.formId,
+          unlockedUrl
+        );
+        if (unlocked) {
+          dispatchesUnlocked += 1;
+        }
+      }
       continue;
     }
 
@@ -212,5 +255,5 @@ export async function resumeHeldAssessmentFlowsForAppointment(
     }
   }
 
-  return { dispatchesAttempted, dispatchesSent, aiAnalysesDispatched };
+  return { dispatchesUnlocked, dispatchesAttempted, dispatchesSent, aiAnalysesDispatched };
 }

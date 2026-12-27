@@ -133,8 +133,73 @@ describe('resumeHeldAssessmentFlowsForAppointment', () => {
       })
     );
     expect(res).toEqual({
+      dispatchesUnlocked: 0,
       dispatchesAttempted: 1,
       dispatchesSent: 1,
+      aiAnalysesDispatched: 0,
+    });
+  });
+
+  it('unlocks manual-send held dispatch to pending with fresh URL once vitals exist without auto-sending', async () => {
+    const manualHeldRow: AppointmentAssessmentDispatch = {
+      id: 'disp-manual-1',
+      appointmentId: 'APT-103',
+      patientId: 'PAT-21',
+      patientName: 'ولاء',
+      patientPhone: '+201028102337',
+      patientEmail: null,
+      formId: 'evu5SnvQzaus',
+      assessmentUrl: '',
+      primaryChannel: 'whatsapp',
+      dispatchStatus: 'awaiting_prerequisites',
+      assignmentSource: 'rule_auto',
+      channelResults: {},
+      providerMessageId: null,
+      attemptCount: 0,
+      lastError: null,
+      submittedAssessmentId: null,
+      autoDispatchWhenReady: false,
+      autoDispatchChannels: null,
+      lastDispatchedAt: null,
+      createdAt: '2026-12-26',
+      updatedAt: '2026-12-26',
+    };
+
+    const unlockMock = vi.fn().mockResolvedValue(true);
+    const dispatchInvitationMock = vi.fn();
+
+    const res = await resumeHeldAssessmentFlowsForAppointment('APT-103', 'PAT-21', {
+      dispatchRepo: {
+        listHeldByAppointment: vi.fn().mockResolvedValue([manualHeldRow]),
+        unlockHeldDispatch: unlockMock,
+      } as unknown as IAssessmentDispatchRepository,
+      ledgerRepo: {
+        listHeldForAiAnalysisByAppointment: vi.fn().mockResolvedValue([]),
+      } as unknown as IAssessmentLedgerRepository,
+      catalogRepo: { findByFormId: vi.fn().mockResolvedValue(PRIMARY_FORM) },
+      dispatcher: {
+        generatePersonalizedAssessmentUrl: vi.fn(),
+        dispatchAssessmentInvitation: dispatchInvitationMock,
+      },
+      resolveModality: async () => 'physical-clinic',
+      resolvePrefill: async () => ({
+        vitals: { weightKg: 79.2, heightCm: 151, bmi: 34.74 },
+        patientEmail: null,
+        patientName: 'ولاء',
+        patientPhone: '+201028102337',
+      }),
+    });
+
+    expect(dispatchInvitationMock).not.toHaveBeenCalled();
+    expect(unlockMock).toHaveBeenCalledTimes(1);
+    const unlockedUrl = new URL(String(unlockMock.mock.calls[0]?.[2]));
+    expect(unlockedUrl.searchParams.get('modality')).toBe('physical-clinic');
+    expect(unlockedUrl.searchParams.get('weightKg')).toBeNull();
+    expect(unlockedUrl.searchParams.get('heightCm')).toBeNull();
+    expect(res).toEqual({
+      dispatchesUnlocked: 1,
+      dispatchesAttempted: 0,
+      dispatchesSent: 0,
       aiAnalysesDispatched: 0,
     });
   });

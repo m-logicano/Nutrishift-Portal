@@ -121,6 +121,7 @@ export async function ingestAssessmentAction(
     {
       code: codeParam,
       phone: phoneParam,
+      email: emailParam ?? undefined,
       fullName: nameParam,
       appointmentId: appointmentParam ?? undefined,
       age: vitals.age ?? undefined,
@@ -303,34 +304,37 @@ export async function ingestAssessmentAction(
     erpnextVitalsName: syncStatus.erpnext_vitals.remoteId ?? null,
   });
 
-  // Trigger n8n AI-Analysis only when prerequisites are satisfied; otherwise hold until vitals arrive
+  // Trigger n8n AI-Analysis only when prerequisites are satisfied; otherwise hold until vitals arrive.
+  // Awaited because n8n responds immediately (responseMode: onReceived) and Vercel freezes un-awaited work.
   if (!shouldHoldAiAnalysis) {
-    void dispatchAiAnalysisWorkflow({
-      assessmentId: createdEntry.id,
-      externalSubmissionId: createdEntry.externalSubmissionId,
-      formId: createdEntry.formId,
-      assessmentType: createdEntry.assessmentType,
-      patientId: createdEntry.patientId,
-      patientName: createdEntry.patientNameSubmitted,
-      patientPhone: createdEntry.patientPhoneSubmitted,
-      patientEmail: createdEntry.patientEmailSubmitted,
-      submittedAt: createdEntry.submittedAt,
-      vitals: effectiveVitalsForAi,
-      clinicalFlags: createdEntry.clinicalFlags,
-      sections: createdEntry.sections,
-      rawUnmappedQuestions: createdEntry.rawUnmappedQuestions,
-    })
-      .then(async (aiRes) => {
-        if (ledgerRepo.updateAiAnalysisStatus) {
-          await ledgerRepo.updateAiAnalysisStatus(
-            createdEntry.id,
-            aiRes.dispatched ? 'dispatched' : 'failed'
-          );
-        }
-      })
-      .catch((err) => {
-        console.warn('[Ingest Assessment] Async AI workflow trigger warning:', err);
+    try {
+      const aiRes = await dispatchAiAnalysisWorkflow({
+        assessmentId: createdEntry.id,
+        externalSubmissionId: createdEntry.externalSubmissionId,
+        formId: createdEntry.formId,
+        assessmentType: createdEntry.assessmentType,
+        patientId: createdEntry.patientId,
+        patientName: createdEntry.patientNameSubmitted,
+        patientPhone: createdEntry.patientPhoneSubmitted,
+        patientEmail: createdEntry.patientEmailSubmitted,
+        submittedAt: createdEntry.submittedAt,
+        vitals: effectiveVitalsForAi,
+        clinicalFlags: createdEntry.clinicalFlags,
+        sections: createdEntry.sections,
+        rawUnmappedQuestions: createdEntry.rawUnmappedQuestions,
       });
+      if (ledgerRepo.updateAiAnalysisStatus) {
+        await ledgerRepo.updateAiAnalysisStatus(
+          createdEntry.id,
+          aiRes.dispatched ? 'dispatched' : 'failed'
+        );
+      }
+    } catch (err) {
+      console.error('[Ingest Assessment] AI workflow trigger error:', err);
+      if (ledgerRepo.updateAiAnalysisStatus) {
+        await ledgerRepo.updateAiAnalysisStatus(createdEntry.id, 'failed').catch(() => {});
+      }
+    }
   }
 
   return {

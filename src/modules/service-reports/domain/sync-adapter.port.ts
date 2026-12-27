@@ -2,6 +2,7 @@ import type { InBodyCaptureMethod } from './service-report.types';
 
 export interface SyncExecutionContext {
   readonly patientId: string;
+  readonly appointmentId?: string | null;
   readonly documentId: string | null;
   readonly documentProxyUrl: string | null;
   readonly captureMethod: InBodyCaptureMethod;

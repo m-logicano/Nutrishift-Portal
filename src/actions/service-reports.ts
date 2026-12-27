@@ -19,6 +19,7 @@ import {
   executeProfileSync,
   retrySyncTarget,
 } from '@/modules/service-reports/application/execute-profile-sync.service';
+import { resumeHeldAssessmentFlowsForAppointment } from '@/modules/assessments/application/resume-held-after-vitals.service';
 import {
   submitHardwareLcdMetrics,
   submitManualReportValues,
@@ -198,6 +199,17 @@ async function runVerifyAndSync(
 
     try {
       const synced = await executeProfileSync(committed.id, actor);
+      if (synced.appointmentId && synced.syncStatus.erpnext_vital_signs?.status === 'synced') {
+        try {
+          await resumeHeldAssessmentFlowsForAppointment(synced.appointmentId, synced.patientId);
+        } catch (resumeErr) {
+          console.error(
+            `[runVerifyAndSync] Failed resuming held assessment flows for appointment "${synced.appointmentId}":`,
+            resumeErr
+          );
+        }
+        revalidatePath('/admin/appointments');
+      }
       revalidateReportPaths(synced);
       return { success: true, data: synced };
     } catch (syncError) {

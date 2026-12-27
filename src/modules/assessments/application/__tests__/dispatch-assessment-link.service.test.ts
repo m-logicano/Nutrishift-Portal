@@ -108,6 +108,36 @@ describe('AssessmentDispatcherService', () => {
     expect(mockDispatchRepo.markAttemptOutcome).toHaveBeenCalledTimes(1);
   });
 
+  it('dispatches personalized per-form WhatsApp message with canonical salutation', async () => {
+    const service = new AssessmentDispatcherService('https://forms.fillout.com/t', {
+      communicationService: mockCommService,
+      dispatchRepo: mockDispatchRepo,
+      resolveSalutation: vi.fn().mockResolvedValue('د. سارة أحمد'),
+    });
+
+    await service.dispatchAssessmentInvitation({
+      appointmentId: 'APT-2026-0099',
+      patientId: 'PAT-00199',
+      patientName: 'سارة أحمد',
+      patientPhone: '01012345678',
+      patientOccupation: 'طبيب',
+      patientGender: 'Female',
+      tenantId: 'tenant-1',
+      customerId: 'CUST-0199',
+      formId: 'nutrishift-food-recall-72h',
+      formTitleAr: 'جدول تذكر الاكل في 3 ايام ماضية',
+      dispatchMessageAr: 'أهلاً يا {{salutation}}، سجل {{formTitle}} هنا:\n{{assessmentUrl}}',
+      targetChannels: ['whatsapp'],
+    });
+
+    expect(sendMessageMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        channel: 'whatsapp',
+        body: expect.stringContaining('أهلاً يا د. سارة أحمد، سجل جدول تذكر الاكل في 3 ايام ماضية هنا:'),
+      })
+    );
+  });
+
   it('surfaces explicit skipped_no_provider status when no active provider exists instead of faking true', async () => {
     sendMessageMock.mockRejectedValueOnce(new Error('No active provider configured for whatsapp'));
     const service = new AssessmentDispatcherService('https://forms.fillout.com/t', {

@@ -10,6 +10,7 @@ import { createServiceReport } from '@/modules/service-reports/application/creat
 import { verifyServiceReport } from '@/modules/service-reports/application/verify-report.service';
 import { executeProfileSync } from '@/modules/service-reports/application/execute-profile-sync.service';
 import { erpnextPatientGateway } from '@/modules/patients/infrastructure/erpnext-patient.gateway';
+import { resumeHeldAssessmentFlowsForAppointment } from '@/modules/assessments/application/resume-held-after-vitals.service';
 
 vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
@@ -56,6 +57,15 @@ vi.mock('@/modules/patients/infrastructure/erpnext-patient.gateway', () => ({
   erpnextPatientGateway: {
     updateCustomFields: vi.fn(),
   },
+}));
+
+vi.mock('@/modules/assessments/application/resume-held-after-vitals.service', () => ({
+  resumeHeldAssessmentFlowsForAppointment: vi.fn().mockResolvedValue({
+    dispatchesUnlocked: 0,
+    dispatchesAttempted: 0,
+    dispatchesSent: 0,
+    aiAnalysesDispatched: 0,
+  }),
 }));
 
 describe('inbody-capture server actions', () => {
@@ -135,6 +145,7 @@ describe('inbody-capture server actions', () => {
 
       const result = await batchImportPatientInBodyAction({
         patientId: 'PAT-1001',
+        appointmentId: 'HLC-APP-2026-00103',
         scans: [validCandidateScan],
       });
 
@@ -142,6 +153,14 @@ describe('inbody-capture server actions', () => {
       expect(result.importedCount).toBe(1);
       expect(result.assessmentIds).toContain('assessment-uuid-1');
       expect(result.vitalsSyncStatus).toBe('synced');
+      expect(createServiceReport).toHaveBeenCalledWith(
+        expect.objectContaining({ appointmentId: 'HLC-APP-2026-00103' }),
+        expect.anything()
+      );
+      expect(resumeHeldAssessmentFlowsForAppointment).toHaveBeenCalledWith(
+        'HLC-APP-2026-00103',
+        'PAT-1001'
+      );
     });
 
     it('isolates ERPNext vitals failure while retaining successful assessment import', async () => {
