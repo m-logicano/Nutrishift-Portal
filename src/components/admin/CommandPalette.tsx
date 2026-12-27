@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useTransition } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import * as Dialog from '@radix-ui/react-dialog';
-import { Search, User, ArrowRight, ArrowLeft, Loader2, Sparkles } from 'lucide-react';
-import { searchPatientsAction } from '@/actions/admin';
+import { Search, User, ArrowRight, ArrowLeft, Loader2, Sparkles, AlertCircle, RotateCcw } from 'lucide-react';
+import { PATIENT_SEARCH_CONFIG } from '@/config/patient-search';
+import { PatientSearchResponseSchema } from '@/lib/patients/patient-search.contracts';
 import type { PatientDoc } from '@/lib/erpnext/types';
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 
@@ -21,11 +22,14 @@ export function CommandPalette() {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<PatientDoc[]>([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [isPending, startTransition] = useTransition();
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const { locale, t } = useSafeLocale();
   const isEn = locale === 'en';
+  const errorFallback = t.adminShell.topBar.commandPaletteError;
 
   // 1. Keyboard shortcut listener (Cmd+K / Ctrl+K)
   useEffect(() => {
@@ -40,39 +44,65 @@ export function CommandPalette() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // 2. Load recent/initial patients when opened
-  useEffect(() => {
-    if (open) {
-      startTransition(async () => {
-        const res = await searchPatientsAction('');
-        if (res.success) {
-          setResults(res.patients || []);
-        }
-      });
-    }
-  }, [open]);
-
-  // 3. Debounced search on query change
+  // 2. Single unified fetch effect (GET Route Handler with AbortController — Rule 15)
   useEffect(() => {
     if (!open) return;
-    const timer = setTimeout(() => {
-      startTransition(async () => {
-        const res = await searchPatientsAction(query);
-        if (res.success) {
-          setResults(res.patients || []);
+
+    const controller = new AbortController();
+    const trimmed = query.trim();
+
+    async function loadPatients(): Promise<void> {
+      setIsLoading(true);
+      setError(null);
+      try {
+        const url = PATIENT_SEARCH_CONFIG.api.searchPatients(
+          trimmed,
+          PATIENT_SEARCH_CONFIG.defaultSearchLimit
+        );
+        const res = await fetch(url, { signal: controller.signal, cache: 'no-store' });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const parsed = PatientSearchResponseSchema.parse(await res.json());
+        if (!controller.signal.aborted) {
+          setResults(parsed.patients);
           setSelectedIndex(0);
         }
-      });
-    }, 250);
+      } catch (err: unknown) {
+        if (controller.signal.aborted) return;
+        console.error('[CommandPalette] Failed to search patients:', err);
+        setResults([]);
+        setError(errorFallback);
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
+      }
+    }
 
-    return () => clearTimeout(timer);
-  }, [query, open]);
+    if (!trimmed) {
+      void loadPatients();
+      return () => {
+        controller.abort();
+      };
+    }
+
+    const timer = setTimeout(() => {
+      void loadPatients();
+    }, PATIENT_SEARCH_CONFIG.debounceMs);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [open, query, retryNonce, errorFallback]);
 
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);
     if (!nextOpen) {
       setQuery('');
       setSelectedIndex(0);
+      setError(null);
     }
   };
 
@@ -135,7 +165,7 @@ export function CommandPalette() {
                 placeholder={t.adminShell.topBar.commandPalettePlaceholder}
                 className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
               />
-              {isPending ? (
+              {isLoading ? (
                 <Loader2 className="w-4 h-4 text-emerald-600 animate-spin shrink-0" />
               ) : (
                 <kbd className="px-1.5 py-0.5 rounded bg-white text-[11px] text-slate-500 border border-slate-300 font-mono shadow-xs">
@@ -146,11 +176,26 @@ export function CommandPalette() {
 
             {/* Results List */}
             <div className="max-h-80 overflow-y-auto p-2 divide-y divide-slate-100">
-              {results.length === 0 ? (
+              {error ? (
+                <div className="text-center py-8 px-4 space-y-3" role="alert">
+                  <AlertCircle className="w-7 h-7 text-rose-500 mx-auto" />
+                  <p className="text-xs font-medium text-rose-700">{error}</p>
+                  <button
+                    type="button"
+                    onClick={() => setRetryNonce((n) => n + 1)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 transition cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>{t.adminShell.topBar.commandPaletteRetry}</span>
+                  </button>
+                </div>
+              ) : results.length === 0 ? (
                 <div className="text-center py-10 px-4 space-y-2">
                   <User className="w-8 h-8 text-slate-400 mx-auto" />
                   <p className="text-xs text-slate-500">
-                    {query ? t.adminShell.topBar.commandPaletteEmpty : t.adminShell.topBar.commandPaletteLoading}
+                    {isLoading
+                      ? t.adminShell.topBar.commandPaletteLoading
+                      : t.adminShell.topBar.commandPaletteEmpty}
                   </p>
                 </div>
               ) : (

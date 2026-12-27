@@ -68,6 +68,7 @@ export function PatientSearchInput() {
               placeholder="ابحث بالاسم، رقم الهاتف، البريد، أو معرف المريض (PAT-...)"
               showSelectedBadge={false}
               allowCreate={false}
+              includeDisabled={currentStatus !== 'Active'}
             />
           </div>
 

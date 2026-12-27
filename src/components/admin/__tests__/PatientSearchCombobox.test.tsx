@@ -12,26 +12,6 @@ vi.mock('@/lib/i18n/LocaleContext', () => ({
   }),
 }));
 
-vi.mock('@/actions/admin', () => ({
-  searchPatientsAction: vi.fn().mockResolvedValue({
-    success: true,
-    patients: [
-      { name: 'PAT-001', patient_name: 'Patient 1', mobile: '01000000001' },
-      { name: 'PAT-002', patient_name: 'Patient 2', mobile: '01000000002' },
-    ],
-  }),
-  getRecentPatientsAction: vi.fn().mockResolvedValue({
-    success: true,
-    patients: [
-      { name: 'PAT-001', patient_name: 'Patient 1', mobile: '01000000001' },
-      { name: 'PAT-002', patient_name: 'Patient 2', mobile: '01000000002' },
-      { name: 'PAT-003', patient_name: 'Patient 3', mobile: '01000000003' },
-      { name: 'PAT-004', patient_name: 'Patient 4', mobile: '01000000004' },
-      { name: 'PAT-005', patient_name: 'Patient 5', mobile: '01000000005' },
-    ],
-  }),
-}));
-
 vi.mock('../QuickPatientCreateDialog', () => ({
   QuickPatientCreateDialog: () => null,
 }));
@@ -48,7 +28,16 @@ describe('PatientSearchCombobox — Down Arrow & Load More 5 Names', () => {
     expect(PATIENT_SEARCH_CONFIG.pageSizeIncrement).toBe(5);
     expect(PATIENT_SEARCH_CONFIG.defaultSearchLimit).toBe(10);
     expect(PATIENT_SEARCH_CONFIG.maxLimit).toBe(100);
+    expect(PATIENT_SEARCH_CONFIG.maxQueryLength).toBe(120);
     expect(PATIENT_SEARCH_CONFIG.debounceMs).toBe(250);
+    expect(PATIENT_SEARCH_CONFIG.excludedDisabledStatus).toBe('Disabled');
+    expect(PATIENT_SEARCH_CONFIG.includeDisabledParam).toBe('includeDisabled');
+    expect(PATIENT_SEARCH_CONFIG.api.searchPatients('Ali Hassan', 5)).toBe(
+      '/api/admin/patients/search?q=Ali+Hassan&limit=5'
+    );
+    expect(
+      PATIENT_SEARCH_CONFIG.api.searchPatients('Ali Hassan', 5, { includeDisabled: true })
+    ).toBe('/api/admin/patients/search?q=Ali+Hassan&limit=5&includeDisabled=true');
     expect(PATIENT_SEARCH_CONFIG.maxDisplayNameLength).toBe(24);
     expect(PATIENT_SEARCH_CONFIG.truncationEllipsis).toBe('…');
     expect(PATIENT_SEARCH_CONFIG.hoverPreviewOpenDelayMs).toBeGreaterThan(0);
@@ -68,6 +57,17 @@ describe('PatientSearchCombobox — Down Arrow & Load More 5 Names', () => {
     expect(DICTIONARIES.ar.reception.allPatientsLoaded).toBe('تم تحميل جميع المرضى');
     expect(DICTIONARIES.eg.reception.allPatientsLoaded).toBe('تم تحميل كل المرضى');
     expect(DICTIONARIES.en.reception.allPatientsLoaded).toBe('All patients loaded');
+
+    expect(DICTIONARIES.ar.reception.searchPatientsError).toBeTruthy();
+    expect(DICTIONARIES.eg.reception.searchPatientsError).toBeTruthy();
+    expect(DICTIONARIES.en.reception.searchPatientsError).toBeTruthy();
+    expect(DICTIONARIES.ar.reception.retryLoadPatients).toBeTruthy();
+    expect(DICTIONARIES.eg.reception.retryLoadPatients).toBeTruthy();
+    expect(DICTIONARIES.en.reception.retryLoadPatients).toBeTruthy();
+    expect(DICTIONARIES.ar.adminShell.topBar.commandPaletteError).toBeTruthy();
+    expect(DICTIONARIES.en.adminShell.topBar.commandPaletteError).toBeTruthy();
+    expect(DICTIONARIES.ar.adminShell.topBar.commandPaletteRetry).toBeTruthy();
+    expect(DICTIONARIES.en.adminShell.topBar.commandPaletteRetry).toBeTruthy();
   });
 
   it('renders input with down arrow button and combobox attributes', () => {

@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath, revalidateTag } from 'next/cache';
+import { PATIENT_CACHE_TAGS } from '@/config/cache-tags';
 import type { AdminUiLocale } from '@/config/locale';
 import { PATIENT_PROFILE_CONFIG } from '@/config/patient-profile';
 import { PORTAL_PROFILE_CONFIG } from '@/config/portal-profile';
@@ -45,8 +46,8 @@ function isNextRedirectError(err: unknown): boolean {
 
 function invalidateLifecycleCaches(patientId: string): void {
   revalidateTag(PORTAL_PROFILE_CONFIG.cacheTags.patient(patientId), { expire: 0 });
-  revalidateTag('doctype-patient', { expire: 0 });
-  revalidateTag('doctype-patient-count', { expire: 0 });
+  revalidateTag(PATIENT_CACHE_TAGS.list, { expire: 0 });
+  revalidateTag(PATIENT_CACHE_TAGS.count, { expire: 0 });
   revalidatePath(PATIENT_PROFILE_CONFIG.routes.patientsDirectory);
   revalidatePath(PATIENT_PROFILE_CONFIG.routes.profile(patientId));
   revalidatePath('/admin/settings/portal-users');

@@ -1,5 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
+import { PATIENT_SEARCH_CONFIG } from '@/config/patient-search';
 import { erpnext } from '@/lib/erpnext/client';
 import { PatientDocSchema, type PatientDoc } from '@/lib/erpnext/types';
 
@@ -77,8 +78,7 @@ export async function listPatients(
   let patients: PatientDoc[] = [];
   try {
     const res = await erpnext.get<PatientDoc[]>(endpoint, PatientListSchema, {
-      revalidate: 30,
-      tags: ['doctype-patient'],
+      revalidate: 0,
     });
     patients = res || [];
   } catch (err) {
@@ -94,8 +94,7 @@ export async function listPatients(
       countEndpoint += `&filters=${encodeURIComponent(JSON.stringify(queryFilters))}`;
     }
     const countRes = await erpnext.get<number>(countEndpoint, z.number(), {
-      revalidate: 60,
-      tags: ['doctype-patient-count'],
+      revalidate: 0,
     });
     total = countRes;
   } catch {
@@ -115,15 +114,22 @@ export async function listPatients(
   };
 }
 
+export interface SearchPatientsOptions {
+  /** Include patients whose ERPNext status is Disabled (defaults to false). */
+  includeDisabled?: boolean;
+}
+
 /**
- * Quick search for patients by name, email, phone, or ID.
- * Returns up to `limit` matches (default: 8).
+ * Quick live search for patients by name, email, phone, or ID.
+ * Excludes Disabled patients unless `options.includeDisabled` is true.
  */
 export async function searchPatients(
   query: string,
-  limit: number = 8
+  limit: number = 8,
+  options: SearchPatientsOptions = {}
 ): Promise<PatientDoc[]> {
   const cleanQ = query.trim();
+  const includeDisabled = options.includeDisabled === true;
   const fields = JSON.stringify([
     'name',
     'patient_name',
@@ -134,15 +140,20 @@ export async function searchPatients(
     'creation',
   ]);
 
+  const statusFilterParam = includeDisabled
+    ? ''
+    : `&filters=${encodeURIComponent(
+        JSON.stringify([['status', '!=', PATIENT_SEARCH_CONFIG.excludedDisabledStatus]])
+      )}`;
+
   if (!cleanQ) {
     const endpoint = `/api/resource/Patient?fields=${encodeURIComponent(
       fields
-    )}&order_by=creation%20desc&limit_page_length=${limit}`;
+    )}${statusFilterParam}&order_by=creation%20desc&limit_page_length=${limit}`;
 
     try {
       const res = await erpnext.get<PatientDoc[]>(endpoint, PatientListSchema, {
-        revalidate: 15,
-        tags: ['doctype-patient'],
+        revalidate: 0,
       });
       return res || [];
     } catch (err) {
@@ -160,12 +171,11 @@ export async function searchPatients(
 
   const endpoint = `/api/resource/Patient?fields=${encodeURIComponent(
     fields
-  )}&or_filters=${encodeURIComponent(JSON.stringify(orFilters))}&order_by=creation desc&limit_page_length=${limit}`;
+  )}${statusFilterParam}&or_filters=${encodeURIComponent(JSON.stringify(orFilters))}&order_by=creation desc&limit_page_length=${limit}`;
 
   try {
     const res = await erpnext.get<PatientDoc[]>(endpoint, PatientListSchema, {
-      revalidate: 15,
-      tags: ['doctype-patient'],
+      revalidate: 0,
     });
     return res || [];
   } catch (err) {
@@ -204,11 +214,15 @@ export async function searchFamilyAccounts(
     'creation',
   ]);
 
+  const statusFilterParam = `&filters=${encodeURIComponent(
+    JSON.stringify([['status', '!=', PATIENT_SEARCH_CONFIG.excludedDisabledStatus]])
+  )}`;
+
   let endpoint: string;
   if (!cleanQ) {
     endpoint = `/api/resource/Patient?fields=${encodeURIComponent(
       fields
-    )}&order_by=creation%20desc&limit_page_length=${limit * 2}`;
+    )}${statusFilterParam}&order_by=creation%20desc&limit_page_length=${limit * 2}`;
   } else {
     const orFilters = [
       ['patient_name', 'like', `%${cleanQ}%`],
@@ -219,13 +233,12 @@ export async function searchFamilyAccounts(
     ];
     endpoint = `/api/resource/Patient?fields=${encodeURIComponent(
       fields
-    )}&or_filters=${encodeURIComponent(JSON.stringify(orFilters))}&order_by=creation%20desc&limit_page_length=${limit * 2}`;
+    )}${statusFilterParam}&or_filters=${encodeURIComponent(JSON.stringify(orFilters))}&order_by=creation%20desc&limit_page_length=${limit * 2}`;
   }
 
   try {
     const res = await erpnext.get<PatientDoc[]>(endpoint, PatientListSchema, {
-      revalidate: 15,
-      tags: ['doctype-patient'],
+      revalidate: 0,
     });
 
     const validPatients = (res || []).filter((p) => p.customer && p.customer.trim().length > 0).slice(0, limit);
@@ -244,7 +257,7 @@ export async function searchFamilyAccounts(
         const allFamily = await erpnext.get<Array<{ name: string; customer: string }>>(
           countEndpoint,
           z.array(z.object({ name: z.string(), customer: z.string() })),
-          { revalidate: 15, tags: ['doctype-patient'] }
+          { revalidate: 0 }
         );
 
         if (allFamily) {

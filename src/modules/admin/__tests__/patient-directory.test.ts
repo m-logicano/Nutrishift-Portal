@@ -7,13 +7,17 @@ describe('patient-directory queries & fail-loud error handling', () => {
     vi.restoreAllMocks();
   });
 
-  it('listPatients includes custom_subscription_tier in requested fields and preserves returned tier', async () => {
+  it('listPatients fetches live data with revalidate: 0 and preserves returned tier', async () => {
     let patientListEndpoint = '';
-    vi.spyOn(erpnext, 'get').mockImplementation(async (endpoint: string) => {
+    let patientListOptions: unknown;
+    let countOptions: unknown;
+    vi.spyOn(erpnext, 'get').mockImplementation(async (endpoint: string, _schema, options) => {
       if (endpoint.includes('frappe.client.get_count')) {
+        countOptions = options;
         return 1 as never;
       }
       patientListEndpoint = endpoint;
+      patientListOptions = options;
       return [
         {
           name: 'PAT-2026-00003',
@@ -31,9 +35,32 @@ describe('patient-directory queries & fail-loud error handling', () => {
 
     expect(decodeURIComponent(patientListEndpoint)).toContain('custom_subscription_tier');
     expect(decodeURIComponent(patientListEndpoint)).not.toContain('custom_subscription_expires_at');
+    expect(patientListOptions).toEqual({ revalidate: 0 });
+    expect(countOptions).toEqual({ revalidate: 0 });
     expect(result.patients).toHaveLength(1);
     expect(result.patients[0].custom_subscription_tier).toBe('vip');
     expect(result.total).toBe(1);
+  });
+
+  it('searchPatients excludes Disabled patients by default and uses revalidate: 0', async () => {
+    const calls: Array<{ endpoint: string; options: unknown }> = [];
+    vi.spyOn(erpnext, 'get').mockImplementation(async (endpoint: string, _schema, options) => {
+      calls.push({ endpoint: decodeURIComponent(endpoint), options });
+      return [] as never;
+    });
+
+    await searchPatients('', 5);
+    await searchPatients('esraa', 10);
+    await searchPatients('esraa', 10, { includeDisabled: true });
+
+    expect(calls[0].endpoint).toContain('["status","!=","Disabled"]');
+    expect(calls[0].options).toEqual({ revalidate: 0 });
+
+    expect(calls[1].endpoint).toContain('["status","!=","Disabled"]');
+    expect(calls[1].options).toEqual({ revalidate: 0 });
+
+    expect(calls[2].endpoint).not.toContain('["status","!=","Disabled"]');
+    expect(calls[2].options).toEqual({ revalidate: 0 });
   });
 
   it('listPatients throws loudly when ERPNext returns HTTP 417', async () => {

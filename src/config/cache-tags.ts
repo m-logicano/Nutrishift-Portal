@@ -21,3 +21,10 @@ export const REFERRAL_CACHE_TAGS = {
 } as const;
 
 export type ReferralCacheTag = typeof REFERRAL_CACHE_TAGS[keyof typeof REFERRAL_CACHE_TAGS];
+
+export const PATIENT_CACHE_TAGS = {
+  list: 'doctype-patient',
+  count: 'doctype-patient-count',
+} as const;
+
+export type PatientCacheTag = typeof PATIENT_CACHE_TAGS[keyof typeof PATIENT_CACHE_TAGS];

@@ -2,6 +2,7 @@
 
 import { auth } from '@/auth';
 import { revalidatePath, revalidateTag } from 'next/cache';
+import { PATIENT_CACHE_TAGS } from '@/config/cache-tags';
 import { ApplyAsPatientInputSchema, type ApplyAsPatientInput } from '../domain/patient.types';
 import { ERPNextPatientGateway } from '../infrastructure/erpnext-patient.gateway';
 import { ERPNextCustomerGateway } from '../infrastructure/erpnext-customer.gateway';
@@ -27,6 +28,8 @@ function revalidatePatientActivationCaches(userEmail: string, customerId?: strin
   revalidatePath('/book');
   revalidateTag(`customer-${userEmail}`, { expire: 0 });
   revalidateTag(`patient-email-${userEmail}`, { expire: 0 });
+  revalidateTag(PATIENT_CACHE_TAGS.list, { expire: 0 });
+  revalidateTag(PATIENT_CACHE_TAGS.count, { expire: 0 });
   if (customerId) {
     revalidateTag(`patient-cust-${customerId}`, { expire: 0 });
   }

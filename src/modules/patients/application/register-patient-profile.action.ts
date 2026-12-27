@@ -1,5 +1,7 @@
 'use server';
 
+import { revalidateTag } from 'next/cache';
+import { PATIENT_CACHE_TAGS } from '@/config/cache-tags';
 import { ERPNextPatientGateway } from '../infrastructure/erpnext-patient.gateway';
 import { z } from 'zod';
 import { FamilyRoleSchema } from '../domain/patient.types';
@@ -61,6 +63,9 @@ export async function registerPatientProfileAction(
       country,
       eventType: 'patient.created',
     });
+
+    revalidateTag(PATIENT_CACHE_TAGS.list, { expire: 0 });
+    revalidateTag(PATIENT_CACHE_TAGS.count, { expire: 0 });
 
     return {
       success: true,

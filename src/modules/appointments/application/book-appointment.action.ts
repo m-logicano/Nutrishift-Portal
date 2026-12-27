@@ -122,13 +122,13 @@ export async function bookAppointment(
   // 1. Resolve Patient (by direct ID if provided, otherwise by email identifier)
   let patient;
   if (input.patientId) {
-    const profile = await getPatientProfile(input.patientId);
+    const profile = await getPatientProfile(input.patientId, { skipCache: true });
     if (!profile) {
       throw new Error(`Patient not found for ID: ${input.patientId}`);
     }
     patient = profile;
   } else {
-    const resolved = await resolvePatientByIdentifier(patientEmail);
+    const resolved = await resolvePatientByIdentifier(patientEmail, { skipCache: true });
     if (!resolved.patient) {
       throw new Error(`Patient not found for: ${patientEmail}`);
     }

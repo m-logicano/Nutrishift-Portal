@@ -16,8 +16,35 @@ export const PATIENT_SEARCH_CONFIG = {
   /** Maximum upper bound for combobox patient limit to prevent excessive payload */
   maxLimit: 100,
 
+  /** Maximum character length accepted for search queries */
+  maxQueryLength: 120,
+
   /** Debounce delay in milliseconds for typed search queries */
   debounceMs: 250,
+
+  /** ERPNext Patient status value excluded when includeDisabled is false */
+  excludedDisabledStatus: 'Disabled',
+
+  /** Query parameter name controlling disabled patient inclusion in search API */
+  includeDisabledParam: 'includeDisabled',
+
+  /** Canonical read API endpoints (Rule 15: GET Route Handlers for client-side reads) */
+  api: {
+    searchPatients: (
+      query: string,
+      limit: number,
+      options?: { includeDisabled?: boolean }
+    ): string => {
+      const params = new URLSearchParams({
+        q: query,
+        limit: String(limit),
+      });
+      if (options?.includeDisabled) {
+        params.set('includeDisabled', 'true');
+      }
+      return `/api/admin/patients/search?${params.toString()}`;
+    },
+  },
 
   /** Maximum characters rendered for a patient full name before appending ellipsis */
   maxDisplayNameLength: 24,

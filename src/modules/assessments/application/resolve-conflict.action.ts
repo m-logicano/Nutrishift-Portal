@@ -1,8 +1,9 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { z } from 'zod';
 import { ASSESSMENT_CONFIG } from '@/config/assessments';
+import { PATIENT_CACHE_TAGS } from '@/config/cache-tags';
 import { logAudit } from '@/lib/audit/logger';
 import { requireStaff } from '@/lib/auth/guards';
 import { resolvePatientIdentity } from '@/modules/patients/application/resolve-patient-identity';
@@ -150,6 +151,8 @@ export async function resolveAssessmentConflictAction(
         eventType: 'patient.created',
         hydrateFromErpNext: true,
       });
+      revalidateTag(PATIENT_CACHE_TAGS.list, { expire: 0 });
+      revalidateTag(PATIENT_CACHE_TAGS.count, { expire: 0 });
     }
 
     const existing = await ledgerRepo.findById(assessmentId);

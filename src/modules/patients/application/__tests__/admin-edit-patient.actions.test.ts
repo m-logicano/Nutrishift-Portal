@@ -142,6 +142,8 @@ describe('admin-edit-patient.actions RBAC & cache invalidation', () => {
 
     expect(res.success).toBe(true);
     expect(mocks.revalidateTag).toHaveBeenCalledWith('patient-PAT-1', { expire: 0 });
+    expect(mocks.revalidateTag).toHaveBeenCalledWith('doctype-patient', { expire: 0 });
+    expect(mocks.revalidateTag).toHaveBeenCalledWith('doctype-patient-count', { expire: 0 });
     expect(mocks.revalidatePath).toHaveBeenCalledWith('/admin/patients/PAT-1');
     expect(mocks.revalidatePath).toHaveBeenCalledWith('/admin/patients');
   });

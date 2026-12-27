@@ -3,6 +3,7 @@
 import { revalidatePath, revalidateTag } from 'next/cache';
 import type { Session } from 'next-auth';
 import { auth } from '@/auth';
+import { PATIENT_CACHE_TAGS } from '@/config/cache-tags';
 import { PORTAL_PROFILE_CONFIG } from '@/config/portal-profile';
 import { getPortalProfileCopy } from '@/copy/portal-profile';
 import { checkRateLimit } from '@/lib/redis/rate-limit';
@@ -70,6 +71,8 @@ function invalidateProfileCaches(identity: SessionIdentity, updated: PortalProfi
   if (updated.patientId) {
     revalidateTag(cacheTags.patient(updated.patientId), { expire: 0 });
   }
+  revalidateTag(PATIENT_CACHE_TAGS.list, { expire: 0 });
+  revalidateTag(PATIENT_CACHE_TAGS.count, { expire: 0 });
   revalidatePath('/');
 }
 

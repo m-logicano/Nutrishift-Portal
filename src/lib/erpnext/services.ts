@@ -254,17 +254,22 @@ export async function resolvePatientByIdentifier(
 /**
  * Retrieves the Patient record by patient ID (e.g. PAT-0001 or Name)
  */
-export async function getPatientProfile(patientId: string): Promise<PatientDoc | null> {
+export async function getPatientProfile(
+  patientId: string,
+  options?: { skipCache?: boolean }
+): Promise<PatientDoc | null> {
   if (!patientId) return null;
 
   try {
     return await erpnext.get<PatientDoc>(
       `/api/resource/Patient/${encodeURIComponent(patientId)}`,
       PatientDocSchema,
-      {
-        tags: [`patient-${patientId}`],
-        revalidate: 300,
-      }
+      options?.skipCache
+        ? { revalidate: 0 }
+        : {
+            tags: [`patient-${patientId}`],
+            revalidate: 300,
+          }
     );
   } catch (err) {
     if (err instanceof ERPNextApiError && err.status === 404) {
@@ -325,7 +330,7 @@ export async function getPatientVitalSigns(patientId: string): Promise<VitalSign
 
   try {
     return await erpnext.get<VitalSignsDoc[]>(
-      `/api/resource/Vital Signs?filters=[["patient","=","${encodeURIComponent(patientId)}"]]&fields=["name","patient","appointment","signs_date","signs_time","weight","height","bmi","upper_waist","lower_waist","mid_waist","waist_to_height_ratio","bmi_class","body_mass_classification","bp_systolic","bp_diastolic","pulse","respiratory_rate","temperature","rbs","vital_signs_note","nutrition_note","creation"]&order_by=signs_date desc,creation desc&limit_page_length=30`,
+      `/api/resource/Vital Signs?filters=[["patient","=","${encodeURIComponent(patientId)}"]]&fields=["name","patient","appointment","signs_date","signs_time","weight","height","bmi","upper_waist","lower_waist","mid_waist","waist_to_height_ratio","bmi_class","body_mass_classification","bp_systolic","bp_diastolic","pulse","spo2","respiratory_rate","temperature","rbs","vital_signs_note","nutrition_note","creation"]&order_by=signs_date desc,creation desc&limit_page_length=30`,
       vitalsListSchema,
       {
         tags: [`patient-${patientId}`, 'doctype-vital_signs'],
@@ -346,7 +351,7 @@ export async function getAppointmentVitalSigns(appointmentId: string): Promise<V
   const vitalsListSchema = z.array(VitalSignsDocSchema);
   try {
     const list = await erpnext.get<VitalSignsDoc[]>(
-      `/api/resource/Vital Signs?filters=[["appointment","=","${encodeURIComponent(appointmentId)}"]]&fields=["name","patient","appointment","signs_date","signs_time","weight","height","bmi","upper_waist","lower_waist","mid_waist","waist_to_height_ratio","bmi_class","body_mass_classification","bp_systolic","bp_diastolic","pulse","respiratory_rate","temperature","rbs","vital_signs_note","nutrition_note","creation"]&order_by=signs_date desc,creation desc&limit_page_length=1`,
+      `/api/resource/Vital Signs?filters=[["appointment","=","${encodeURIComponent(appointmentId)}"]]&fields=["name","patient","appointment","signs_date","signs_time","weight","height","bmi","upper_waist","lower_waist","mid_waist","waist_to_height_ratio","bmi_class","body_mass_classification","bp_systolic","bp_diastolic","pulse","spo2","respiratory_rate","temperature","rbs","vital_signs_note","nutrition_note","creation"]&order_by=signs_date desc,creation desc&limit_page_length=1`,
       vitalsListSchema,
       { revalidate: 0 }
     );
@@ -716,6 +721,7 @@ export async function recordPatientVitalSigns(data: {
   bpSystolic?: number | string;
   bpDiastolic?: number | string;
   pulse?: number | string;
+  spo2?: number | string;
   respiratoryRate?: number | string;
   temperature?: number | string;
   rbs?: number | string;
@@ -733,6 +739,7 @@ export async function recordPatientVitalSigns(data: {
     bpSystolic,
     bpDiastolic,
     pulse,
+    spo2,
     respiratoryRate,
     temperature,
     rbs,
@@ -776,6 +783,10 @@ export async function recordPatientVitalSigns(data: {
     bp_systolic: bpSystolic != null ? String(bpSystolic) : null,
     bp_diastolic: bpDiastolic != null ? String(bpDiastolic) : null,
     pulse: pulse != null ? String(pulse) : null,
+    spo2:
+      spo2 != null && String(spo2).trim() !== '' && Number.isFinite(Number(spo2))
+        ? Math.round(Number(spo2))
+        : null,
     respiratory_rate: respiratoryRate != null ? String(respiratoryRate) : null,
     temperature: temperature != null ? String(temperature) : null,
     rbs: rbs != null ? parseFloat(rbs as string) : null,

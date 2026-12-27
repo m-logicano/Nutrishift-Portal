@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState, useCallback, useRef, useEffect, useTransition } from 'react';
-import { Search, User, Phone, Plus, Loader2, X, Clock, AlertCircle, ChevronDown } from 'lucide-react';
-import { searchPatientsAction, getRecentPatientsAction } from '@/actions/admin';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
+import { Search, User, Phone, Plus, Loader2, X, Clock, AlertCircle, ChevronDown, RotateCcw } from 'lucide-react';
 import type { PatientDoc } from '@/lib/erpnext/types';
+import { PatientSearchResponseSchema } from '@/lib/patients/patient-search.contracts';
 import type { PatientPrimaryGoal } from '@/config/clinical-profile';
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import { PATIENT_SEARCH_CONFIG } from '@/config/patient-search';
@@ -120,6 +120,12 @@ export interface PatientSearchComboboxProps {
    * before truncating with ellipsis (full name appears on hover).
    */
   maxDisplayNameLength?: number;
+
+  /**
+   * Whether to include ERPNext Disabled patients in dropdown options.
+   * Defaults to false so booking and clinical action pickers only show active accounts.
+   */
+  includeDisabled?: boolean;
 }
 
 interface PatientNameHoverPreviewProps {
@@ -263,6 +269,7 @@ export function PatientSearchCombobox({
   name,
   id,
   maxDisplayNameLength = PATIENT_SEARCH_CONFIG.maxDisplayNameLength,
+  includeDisabled = false,
 }: PatientSearchComboboxProps) {
   const { t, locale } = useSafeLocale();
   const isRtl = locale !== 'en';
@@ -278,25 +285,41 @@ export function PatientSearchCombobox({
   const [currentRecentLimit, setCurrentRecentLimit] = useState(recentLimit);
   const [currentSearchLimit, setCurrentSearchLimit] = useState(searchLimit);
   const [isLoadingRecent, setIsLoadingRecent] = useState(false);
+  const [isSearching, setIsSearching] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [hasMoreRecent, setHasMoreRecent] = useState(true);
   const [hasMoreSearch, setHasMoreSearch] = useState(true);
   const [isOpen, setIsOpen] = useState(false);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [isPending, startTransition] = useTransition();
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const requestAbortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const prevSelectedPatientRef = useRef<SelectedPatient | null>(selectedPatient);
+  const isOpenRef = useRef(false);
   const [activeIndex, setActiveIndex] = useState(-1);
+  const [prevIncludeDisabled, setPrevIncludeDisabled] = useState(includeDisabled);
+
+  if (prevIncludeDisabled !== includeDisabled) {
+    setPrevIncludeDisabled(includeDisabled);
+    setRecentPatients([]);
+    setSearchResults([]);
+    setCurrentRecentLimit(recentLimit);
+    setCurrentSearchLimit(searchLimit);
+    setHasMoreRecent(true);
+    setHasMoreSearch(true);
+    setFetchError(null);
+  }
 
   const canCreate = allowCreate ?? (Boolean(onCreateNew) || Boolean(enableQuickCreate));
   // Mode: Only search mode if user has actively typed a search query
   const isSearchMode = hasUserTyped && query.trim().length > 0;
   const currentList = isSearchMode ? searchResults : recentPatients;
-  const isListLoading = isSearchMode ? isPending : (isLoadingRecent && recentPatients.length === 0);
+  const isListLoading = isSearchMode ? isSearching : (isLoadingRecent && recentPatients.length === 0);
   const hasMore = isSearchMode ? hasMoreSearch : hasMoreRecent;
+  const searchErrorFallback = t.reception.searchPatientsError;
 
   // Sizing definitions
   const sizeStyles = {
@@ -335,89 +358,146 @@ export function PatientSearchCombobox({
     },
   }[size];
 
-  // Fetch the latest N created patients
+  const beginRequest = useCallback((): AbortController => {
+    requestAbortRef.current?.abort();
+    const controller = new AbortController();
+    requestAbortRef.current = controller;
+    return controller;
+  }, []);
+
+  const requestPatients = useCallback(
+    async (searchText: string, limitToFetch: number, signal: AbortSignal): Promise<PatientDoc[]> => {
+      const url = PATIENT_SEARCH_CONFIG.api.searchPatients(searchText, limitToFetch, {
+        includeDisabled,
+      });
+      const res = await fetch(url, { signal, cache: 'no-store' });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const parsed = PatientSearchResponseSchema.parse(await res.json());
+      return parsed.patients;
+    },
+    [includeDisabled]
+  );
+
+  // Fetch the latest N created patients (decoupled from currentRecentLimit to prevent duplicate fetches)
   const fetchRecentPatients = useCallback(
-    async (limitToFetch: number = currentRecentLimit) => {
+    async (limitToFetch: number) => {
+      const controller = beginRequest();
       setIsLoadingRecent(true);
+      setFetchError(null);
       try {
-        const res = await getRecentPatientsAction(limitToFetch);
-        if (res.success && res.patients) {
-          setRecentPatients(res.patients);
+        const patients = await requestPatients('', limitToFetch, controller.signal);
+        if (!controller.signal.aborted) {
+          setRecentPatients(patients);
           setHasMoreRecent(
-            res.patients.length >= limitToFetch && limitToFetch < PATIENT_SEARCH_CONFIG.maxLimit
+            patients.length >= limitToFetch && limitToFetch < PATIENT_SEARCH_CONFIG.maxLimit
           );
-        } else {
-          setHasMoreRecent(false);
         }
       } catch (err) {
+        if (controller.signal.aborted) return;
         console.error('[PatientSearchCombobox] Error loading recent patients:', err);
+        setFetchError(searchErrorFallback);
       } finally {
-        setIsLoadingRecent(false);
+        if (!controller.signal.aborted) {
+          setIsLoadingRecent(false);
+        }
       }
     },
-    [currentRecentLimit]
+    [beginRequest, requestPatients, searchErrorFallback]
   );
 
   // Load 5 more patients (in recent mode or search mode)
   const handleLoadMore = useCallback(async () => {
-    if (isLoadingMore || isPending) return;
+    if (isLoadingMore || isSearching) return;
+    const controller = beginRequest();
     setIsLoadingMore(true);
+    setFetchError(null);
 
     try {
       if (!isSearchMode) {
-        const nextLimit = currentRecentLimit + PATIENT_SEARCH_CONFIG.pageSizeIncrement;
-        const res = await getRecentPatientsAction(nextLimit);
-        if (res.success && res.patients) {
-          setRecentPatients(res.patients);
+        const nextLimit = Math.min(
+          currentRecentLimit + PATIENT_SEARCH_CONFIG.pageSizeIncrement,
+          PATIENT_SEARCH_CONFIG.maxLimit
+        );
+        const patients = await requestPatients('', nextLimit, controller.signal);
+        if (!controller.signal.aborted) {
+          setRecentPatients(patients);
           setCurrentRecentLimit(nextLimit);
           setHasMoreRecent(
-            res.patients.length >= nextLimit && nextLimit < PATIENT_SEARCH_CONFIG.maxLimit
+            patients.length >= nextLimit && nextLimit < PATIENT_SEARCH_CONFIG.maxLimit
           );
-        } else {
-          setHasMoreRecent(false);
         }
       } else {
-        const nextLimit = currentSearchLimit + PATIENT_SEARCH_CONFIG.pageSizeIncrement;
-        const res = await searchPatientsAction(query.trim(), nextLimit);
-        if (res.success && res.patients) {
-          setSearchResults(res.patients);
+        const nextLimit = Math.min(
+          currentSearchLimit + PATIENT_SEARCH_CONFIG.pageSizeIncrement,
+          PATIENT_SEARCH_CONFIG.maxLimit
+        );
+        const patients = await requestPatients(query.trim(), nextLimit, controller.signal);
+        if (!controller.signal.aborted) {
+          setSearchResults(patients);
           setCurrentSearchLimit(nextLimit);
           setHasMoreSearch(
-            res.patients.length >= nextLimit && nextLimit < PATIENT_SEARCH_CONFIG.maxLimit
+            patients.length >= nextLimit && nextLimit < PATIENT_SEARCH_CONFIG.maxLimit
           );
-        } else {
-          setHasMoreSearch(false);
         }
       }
     } catch (err) {
+      if (controller.signal.aborted) return;
       console.error('[PatientSearchCombobox] Error loading more patients:', err);
+      setFetchError(searchErrorFallback);
     } finally {
-      setIsLoadingMore(false);
+      if (!controller.signal.aborted) {
+        setIsLoadingMore(false);
+      }
     }
-  }, [isLoadingMore, isPending, isSearchMode, currentRecentLimit, currentSearchLimit, query]);
+  }, [
+    isLoadingMore,
+    isSearching,
+    beginRequest,
+    isSearchMode,
+    currentRecentLimit,
+    requestPatients,
+    currentSearchLimit,
+    query,
+    searchErrorFallback,
+  ]);
+
+  const setDropdownOpen = useCallback((nextOpen: boolean) => {
+    isOpenRef.current = nextOpen;
+    setIsOpen(nextOpen);
+  }, []);
+
+  const openDropdownAndRefresh = useCallback(() => {
+    if (isOpenRef.current) return;
+    setDropdownOpen(true);
+    setActiveIndex(-1);
+    if (!isSearchMode) {
+      void fetchRecentPatients(currentRecentLimit);
+    }
+  }, [setDropdownOpen, isSearchMode, fetchRecentPatients, currentRecentLimit]);
 
   // Click handler for down arrow button on input
   const handleDownArrowClick = (e: React.MouseEvent) => {
     e.preventDefault();
     if (disabled) return;
 
-    if (!isOpen) {
-      setIsOpen(true);
-      if (recentPatients.length === 0 && !isLoadingRecent) {
-        fetchRecentPatients(currentRecentLimit);
-      }
+    if (!isOpenRef.current) {
+      openDropdownAndRefresh();
       inputRef.current?.focus();
     } else {
       // If already open, clicking down arrow loads 5 more names
-      handleLoadMore();
+      void handleLoadMore();
     }
   };
 
-  // Pre-load recent patients on mount so click/focus opens instantaneously
+  // Cleanup debounce timer and abort any in-flight request on unmount
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchRecentPatients();
-  }, [fetchRecentPatients]);
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      requestAbortRef.current?.abort();
+    };
+  }, []);
 
   // Synchronize when selectedPatient changes externally (e.g. cleared or created via modal)
   useEffect(() => {
@@ -433,25 +513,98 @@ export function PatientSearchCombobox({
     prevSelectedPatientRef.current = selectedPatient;
   }, [selectedPatient]);
 
+  // Abort in-flight requests and refetch only when includeDisabled changes while open
+  const lastFetchedIncludeDisabledRef = useRef(includeDisabled);
+  const latestQueryRef = useRef(query);
+  const latestHasUserTypedRef = useRef(hasUserTyped);
+
+  useEffect(() => {
+    latestQueryRef.current = query;
+    latestHasUserTypedRef.current = hasUserTyped;
+  }, [query, hasUserTyped]);
+
+  useEffect(() => {
+    if (lastFetchedIncludeDisabledRef.current === includeDisabled) return;
+    lastFetchedIncludeDisabledRef.current = includeDisabled;
+    if (!isOpenRef.current) return;
+
+    const currentQuery = latestQueryRef.current.trim();
+    const isActiveSearch = latestHasUserTypedRef.current && currentQuery.length > 0;
+    const searchText = isActiveSearch ? currentQuery : '';
+    const limitToFetch = isActiveSearch ? searchLimit : recentLimit;
+    const controller = beginRequest();
+
+    void (async () => {
+      try {
+        const patients = await requestPatients(searchText, limitToFetch, controller.signal);
+        if (controller.signal.aborted) return;
+        const hasMoreItems =
+          patients.length >= limitToFetch && limitToFetch < PATIENT_SEARCH_CONFIG.maxLimit;
+        if (isActiveSearch) {
+          setSearchResults(patients);
+          setHasMoreSearch(hasMoreItems);
+        } else {
+          setRecentPatients(patients);
+          setHasMoreRecent(hasMoreItems);
+        }
+        setFetchError(null);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        console.error('[PatientSearchCombobox] Error refreshing filtered patients:', err);
+        setFetchError(searchErrorFallback);
+      }
+    })();
+
+    return () => {
+      controller.abort();
+    };
+  }, [includeDisabled, recentLimit, searchLimit, beginRequest, requestPatients, searchErrorFallback]);
+
   // Debounced search for matching results
   const doSearch = useCallback(
     (q: string) => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
+      requestAbortRef.current?.abort();
+      setIsSearching(true);
+      setFetchError(null);
       debounceRef.current = setTimeout(() => {
-        startTransition(async () => {
-          const res = await searchPatientsAction(q, searchLimit);
-          setSearchResults(res.patients ?? []);
-          setCurrentSearchLimit(searchLimit);
-          setHasMoreSearch(
-            (res.patients?.length ?? 0) >= searchLimit && searchLimit < PATIENT_SEARCH_CONFIG.maxLimit
-          );
-          setIsOpen(true);
-          setActiveIndex(-1);
-        });
+        const controller = beginRequest();
+        void (async () => {
+          try {
+            const patients = await requestPatients(q, searchLimit, controller.signal);
+            if (!controller.signal.aborted) {
+              setSearchResults(patients);
+              setCurrentSearchLimit(searchLimit);
+              setHasMoreSearch(
+                patients.length >= searchLimit && searchLimit < PATIENT_SEARCH_CONFIG.maxLimit
+              );
+              setDropdownOpen(true);
+              setActiveIndex(-1);
+            }
+          } catch (err) {
+            if (controller.signal.aborted) return;
+            console.error('[PatientSearchCombobox] Error searching patients:', err);
+            setSearchResults([]);
+            setFetchError(searchErrorFallback);
+            setDropdownOpen(true);
+          } finally {
+            if (!controller.signal.aborted) {
+              setIsSearching(false);
+            }
+          }
+        })();
       }, PATIENT_SEARCH_CONFIG.debounceMs);
     },
-    [searchLimit]
+    [beginRequest, requestPatients, searchLimit, searchErrorFallback, setDropdownOpen]
   );
+
+  const handleRetry = useCallback(() => {
+    if (isSearchMode) {
+      doSearch(query.trim());
+    } else {
+      void fetchRecentPatients(currentRecentLimit);
+    }
+  }, [isSearchMode, doSearch, query, fetchRecentPatients, currentRecentLimit]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const v = e.target.value;
@@ -463,13 +616,16 @@ export function PatientSearchCombobox({
       setHasUserTyped(false);
       setInternalSelectedName(null);
       if (debounceRef.current) clearTimeout(debounceRef.current);
+      requestAbortRef.current?.abort();
+      setIsSearching(false);
+      setFetchError(null);
       setSearchResults([]);
       setCurrentSearchLimit(searchLimit);
       setHasMoreSearch(true);
-      setIsOpen(true);
+      setDropdownOpen(true);
       setActiveIndex(-1);
       if (recentPatients.length === 0 && !isLoadingRecent) {
-        fetchRecentPatients(currentRecentLimit);
+        void fetchRecentPatients(currentRecentLimit);
       }
       return;
     }
@@ -483,13 +639,7 @@ export function PatientSearchCombobox({
   const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
     if (disabled) return;
     setIsFocused(true);
-    setIsOpen(true);
-    setActiveIndex(-1);
-
-    // Load recent patients if not yet loaded
-    if (recentPatients.length === 0 && !isLoadingRecent) {
-      fetchRecentPatients(currentRecentLimit);
-    }
+    openDropdownAndRefresh();
 
     // If text already exists, select it so typing immediately replaces it
     if (query.trim()) {
@@ -503,12 +653,7 @@ export function PatientSearchCombobox({
 
   const handleClick = () => {
     if (disabled) return;
-    if (!isOpen) {
-      setIsOpen(true);
-      if (recentPatients.length === 0 && !isLoadingRecent) {
-        fetchRecentPatients(currentRecentLimit);
-      }
-    }
+    openDropdownAndRefresh();
   };
 
   const handleSelect = (patient: PatientDoc) => {
@@ -520,16 +665,24 @@ export function PatientSearchCombobox({
       customFamilyRole: patient.custom_family_role ?? null,
       primaryGoal: patient.custom_primary_goal ?? null,
     };
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    requestAbortRef.current?.abort();
+    setIsSearching(false);
+    setFetchError(null);
     onSelect(selected);
     onQueryChange?.(selected.patientName);
     setQuery(selected.patientName);
     setInternalSelectedName(selected.patientName);
     setHasUserTyped(false);
-    setIsOpen(false);
+    setDropdownOpen(false);
   };
 
   const handleClear = () => {
     if (disabled) return;
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    requestAbortRef.current?.abort();
+    setIsSearching(false);
+    setFetchError(null);
     onSelect(null);
     onQueryChange?.('');
     onClear?.();
@@ -539,11 +692,9 @@ export function PatientSearchCombobox({
     setSearchResults([]);
     setCurrentSearchLimit(searchLimit);
     setHasMoreSearch(true);
-    setIsOpen(true);
+    setDropdownOpen(true);
     setActiveIndex(-1);
-    if (recentPatients.length === 0 && !isLoadingRecent) {
-      fetchRecentPatients(currentRecentLimit);
-    }
+    void fetchRecentPatients(currentRecentLimit);
     inputRef.current?.focus();
   };
 
@@ -553,7 +704,7 @@ export function PatientSearchCombobox({
     } else if (enableQuickCreate) {
       setIsCreateOpen(true);
     }
-    setIsOpen(false);
+    setDropdownOpen(false);
   };
 
   const handleInternalCreated = (p: SelectedPatient) => {
@@ -594,7 +745,7 @@ export function PatientSearchCombobox({
         onSubmitQuery?.(query);
       }
     } else if (e.key === 'Escape') {
-      setIsOpen(false);
+      setDropdownOpen(false);
     }
   };
 
@@ -607,12 +758,12 @@ export function PatientSearchCombobox({
         inputRef.current &&
         !inputRef.current.contains(e.target as Node)
       ) {
-        setIsOpen(false);
+        setDropdownOpen(false);
       }
     };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
-  }, []);
+  }, [setDropdownOpen]);
 
   const activeSelectedName = selectedPatient?.patientName ?? (!hasUserTyped ? internalSelectedName : null);
   const selectedNameFormat = activeSelectedName
@@ -706,7 +857,7 @@ export function PatientSearchCombobox({
               sizeStyles.actionPos
             )}
           >
-            {isPending && (
+            {isSearching && (
               <Loader2
                 className={cn(
                   sizeStyles.iconSize,
@@ -714,7 +865,7 @@ export function PatientSearchCombobox({
                 )}
               />
             )}
-            {!isPending && !disabled && (selectedPatient || query) && (
+            {!isSearching && !disabled && (selectedPatient || query) && (
               <button
                 type="button"
                 onMouseDown={(e) => {
@@ -780,8 +931,24 @@ export function PatientSearchCombobox({
               </div>
             )}
 
-            {/* List / Loader / Empty State */}
-            {isListLoading ? (
+            {/* List / Loader / Error / Empty State */}
+            {fetchError ? (
+              <div className="px-4 py-4 space-y-2.5 text-center" role="alert">
+                <AlertCircle className="w-5 h-5 text-rose-500 mx-auto" />
+                <p className="text-xs font-medium text-rose-700">{fetchError}</p>
+                <button
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    handleRetry();
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>{t.reception.retryLoadPatients}</span>
+                </button>
+              </div>
+            ) : isListLoading ? (
               <div className="px-4 py-6 text-center space-y-2">
                 <Loader2 className="w-5 h-5 text-emerald-600 animate-spin mx-auto" />
                 <p className="text-xs text-slate-500">

@@ -1,6 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { revalidateTag } from 'next/cache';
 import { registerPatientProfileAction } from '../register-patient-profile.action';
 import { ERPNextPatientGateway } from '../../infrastructure/erpnext-patient.gateway';
+
+vi.mock('next/cache', () => ({
+  revalidateTag: vi.fn(),
+}));
 
 describe('registerPatientProfileAction', () => {
   let mockGateway: ERPNextPatientGateway;
@@ -32,6 +37,8 @@ describe('registerPatientProfileAction', () => {
 
     expect(res.success).toBe(true);
     expect(res.patientId).toBe('PAT-00100');
+    expect(revalidateTag).toHaveBeenCalledWith('doctype-patient', { expire: 0 });
+    expect(revalidateTag).toHaveBeenCalledWith('doctype-patient-count', { expire: 0 });
     expect(mockGateway.createPatient).toHaveBeenCalledWith(
       expect.objectContaining({
         customer: 'CUST-0020',

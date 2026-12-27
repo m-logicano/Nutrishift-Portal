@@ -116,6 +116,8 @@ export interface AdminShellTranslations {
     commandPaletteTitle: string;
     commandPaletteEmpty: string;
     commandPaletteLoading: string;
+    commandPaletteError: string;
+    commandPaletteRetry: string;
     languageToggleAria: string;
     languageArabic: string;
     languageEnglish: string;
@@ -533,6 +535,8 @@ export interface PortalTranslations {
     loadMorePatients: string;
     loadingMorePatients: string;
     allPatientsLoaded: string;
+    searchPatientsError: string;
+    retryLoadPatients: string;
     bookNewAppointment: string;
     bookingSubtitle: string;
     defaultDurationPrefix: string;
@@ -1086,6 +1090,8 @@ const saTranslations: PortalTranslations = {
     loadMorePatients: 'تحميل 5 مرضى إضافيين',
     loadingMorePatients: 'جاري تحميل المزيد...',
     allPatientsLoaded: 'تم تحميل جميع المرضى',
+    searchPatientsError: 'تعذر تحميل قائمة المرضى. يرجى المحاولة مرة أخرى.',
+    retryLoadPatients: 'إعادة المحاولة',
     bookNewAppointment: 'حجز موعد جديد في العيادة',
     bookingSubtitle: 'تسجيل حضور فوري، كشوفات أولى، أو متابعات لفرع',
     defaultDurationPrefix: 'مدة الكشف الافتراضية:',
@@ -1328,6 +1334,8 @@ const saTranslations: PortalTranslations = {
       commandPaletteTitle: 'بحث سريع عن مريض (Ctrl+K)',
       commandPaletteEmpty: 'لم يتم العثور على مريض يطابق هذا البحث.',
       commandPaletteLoading: 'جاري تحميل سجل المرضى...',
+      commandPaletteError: 'تعذر تحميل سجل المرضى. يرجى المحاولة مرة أخرى.',
+      commandPaletteRetry: 'إعادة المحاولة',
       languageToggleAria: 'تغيير اللغة',
       languageArabic: 'العربية',
       languageEnglish: 'English',
@@ -1771,6 +1779,8 @@ const egTranslations: PortalTranslations = {
     loadMorePatients: 'تحميل 5 مرضى كمان',
     loadingMorePatients: 'بيحمّل الباقي...',
     allPatientsLoaded: 'تم تحميل كل المرضى',
+    searchPatientsError: 'حصلت مشكلة في تحميل المرضى. جرب تاني.',
+    retryLoadPatients: 'جرب تاني',
     bookNewAppointment: 'حجز ميعاد جديد في العيادة',
     bookingSubtitle: 'تسجيل حضور فوري أو كشوفات أولى أو استشارات لفرع',
     defaultDurationPrefix: 'مدة الكشف الافتراضية:',
@@ -2013,6 +2023,8 @@ const egTranslations: PortalTranslations = {
       commandPaletteTitle: 'بحث سريع عن مريض (Ctrl+K)',
       commandPaletteEmpty: 'لم يتم العثور على مريض يطابق هذا البحث.',
       commandPaletteLoading: 'جاري تحميل سجل المرضى...',
+      commandPaletteError: 'تعذر تحميل سجل المرضى. يرجى المحاولة مرة أخرى.',
+      commandPaletteRetry: 'إعادة المحاولة',
       languageToggleAria: 'تغيير اللغة',
       languageArabic: 'العربية',
       languageEnglish: 'English',
@@ -2651,6 +2663,8 @@ const enTranslations: PortalTranslations = {
     loadMorePatients: 'Load 5 more patients',
     loadingMorePatients: 'Loading more...',
     allPatientsLoaded: 'All patients loaded',
+    searchPatientsError: 'Failed to load patients. Please try again.',
+    retryLoadPatients: 'Retry',
     bookNewAppointment: 'Book New Clinic Appointment',
     bookingSubtitle: 'Instant walk-in registration, initial consultations, or follow-ups for branch',
     defaultDurationPrefix: 'Default appointment duration:',
@@ -2893,6 +2907,8 @@ const enTranslations: PortalTranslations = {
       commandPaletteTitle: 'Quick Patient Search (Ctrl+K)',
       commandPaletteEmpty: 'No patients found matching this search.',
       commandPaletteLoading: 'Loading patient registry...',
+      commandPaletteError: 'Failed to load patient registry. Please try again.',
+      commandPaletteRetry: 'Retry',
       languageToggleAria: 'Change Language',
       languageArabic: 'العربية',
       languageEnglish: 'English',
