@@ -71,7 +71,9 @@ export const FRAPPE_ROLE_PRIORITY_MAP: ReadonlyArray<{
 
 export const UNASSIGNED_STAFF_ROLE_ID = 'unassigned' as const;
 
-export const CUSTOMER_ONLY_FRAPPE_ROLES = ['customer', 'all', 'website user'] as const;
+export const CUSTOMER_ONLY_FRAPPE_ROLES = ['customer', 'patient', 'all', 'website user'] as const;
+
+export const PORTAL_IDENTITY_FRAPPE_ROLES = ['customer', 'patient'] as const;
 
 export const STAFF_MANAGEMENT_ROUTES = {
   list: '/admin/settings/staff',
@@ -83,6 +85,7 @@ export const STAFF_MANAGEMENT_ROUTES = {
 export const STAFF_DIRECTORY_CONFIG = {
   systemUserType: 'System User' as const,
   websiteUserType: 'Website User' as const,
+  patientRoleName: 'Patient' as const,
   excludedUserIds: ['Guest'] as readonly string[],
   protectedUserIds: ['administrator'] as readonly string[],
   userFetchBatchSize: 5,
@@ -93,14 +96,15 @@ export const STAFF_DIRECTORY_CONFIG = {
 } as const;
 
 /**
- * Returns true when a Frappe user's assigned roles represent a Customer/Website user only
- * (i.e. contains 'Customer' or consists exclusively of Customer/All/Website User roles).
+ * Returns true when a Frappe user's assigned roles represent a Customer/Patient/Website user only
+ * (i.e. contains 'Customer' or 'Patient' and consists exclusively of non-staff portal roles).
  */
 export function isCustomerOnlyFrappeUser(roles: readonly string[]): boolean {
   const normalized = roles.map((role) => role.trim().toLowerCase()).filter(Boolean);
   if (normalized.length === 0) return false;
   const allowedSet = new Set<string>(CUSTOMER_ONLY_FRAPPE_ROLES);
-  return normalized.includes('customer') && normalized.every((role) => allowedSet.has(role));
+  const hasPortalIdentity = PORTAL_IDENTITY_FRAPPE_ROLES.some((role) => normalized.includes(role));
+  return hasPortalIdentity && normalized.every((role) => allowedSet.has(role));
 }
 
 export const USER_PROVISIONING_CONFIG = {

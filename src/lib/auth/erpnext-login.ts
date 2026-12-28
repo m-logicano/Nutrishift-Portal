@@ -5,6 +5,7 @@ import { resolvePatientByIdentifier } from '@/lib/erpnext/services';
 import { isStaffRoleId } from '@/config/permissions';
 import {
   inferPortalRoleFromFrappeRoles,
+  isCustomerOnlyFrappeUser,
   STAFF_DIRECTORY_CONFIG,
 } from '@/config/staff-management';
 import { erpnextUserAdminGateway } from '@/modules/auth/infrastructure/erpnext-user-admin.gateway';
@@ -37,7 +38,10 @@ export async function checkERPNextStaffRole(identifier: string): Promise<StaffRo
     return null;
   }
 
-  if (erpUser.userType === STAFF_DIRECTORY_CONFIG.websiteUserType) {
+  if (
+    erpUser.userType === STAFF_DIRECTORY_CONFIG.websiteUserType ||
+    isCustomerOnlyFrappeUser(erpUser.roles)
+  ) {
     return null;
   }
 

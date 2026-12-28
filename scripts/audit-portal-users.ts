@@ -18,6 +18,11 @@ async function main(): Promise<void> {
       '[audit-portal-users] WARNING: ERPNext Role "Customer" has desk_access=1. Set desk_access=0 in ERPNext Role settings.'
     );
   }
+  if (report.patientRoleHasDeskAccess) {
+    console.warn(
+      '[audit-portal-users] WARNING: ERPNext Role "Patient" has desk_access=1. Set desk_access=0 in ERPNext Role settings and Portal Settings.default_role="Customer".'
+    );
+  }
 }
 
 main().catch((err: unknown) => {

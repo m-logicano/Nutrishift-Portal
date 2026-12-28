@@ -88,6 +88,35 @@ function splitFirstAndLastName(fullName: string): { firstName: string; lastName?
   };
 }
 
+function computeMergedFrappeRoles(
+  existingRoles: readonly string[],
+  options: {
+    readonly stripRoles?: readonly string[];
+    readonly ensureRoles?: readonly string[];
+    readonly replaceManagedRoles?: boolean;
+  }
+): Array<{ role: string }> {
+  const managedLower = new Set(MANAGED_FRAPPE_PORTAL_ROLES.map((r) => r.trim().toLowerCase()));
+  const stripLower = new Set((options.stripRoles ?? []).map((r) => r.trim().toLowerCase()));
+  const retainedRoles = existingRoles.filter((role) => {
+    const lower = role.trim().toLowerCase();
+    if (stripLower.has(lower)) return false;
+    if (options.replaceManagedRoles && managedLower.has(lower)) return false;
+    return true;
+  });
+
+  const retainedLower = new Set(retainedRoles.map((r) => r.trim().toLowerCase()));
+  const mergedRoles = [...retainedRoles];
+  for (const role of options.ensureRoles ?? []) {
+    const lower = role.trim().toLowerCase();
+    if (!retainedLower.has(lower)) {
+      mergedRoles.push(role);
+      retainedLower.add(lower);
+    }
+  }
+  return mergedRoles.map((role) => ({ role }));
+}
+
 /**
  * Typed ERPNext REST gateway for managing Frappe Users, Roles, and Healthcare Practitioners.
  */
@@ -346,6 +375,7 @@ export class ERPNextUserAdminGateway {
    * Updates a Frappe User record.
    * When `replaceManagedRoles` is true, strips stale portal-managed Frappe roles before applying `ensureRoles`,
    * preserving unrelated ERPNext Desk roles (e.g. HR Manager, Stock User).
+   * When `stripRoles` is supplied, removes those roles case-insensitively before applying `ensureRoles`.
    */
   async updateFrappeUser(
     identifier: string,
@@ -353,6 +383,7 @@ export class ERPNextUserAdminGateway {
       enabled?: boolean;
       newPassword?: string;
       userType?: typeof STAFF_DIRECTORY_CONFIG.systemUserType | typeof STAFF_DIRECTORY_CONFIG.websiteUserType;
+      stripRoles?: readonly string[];
       ensureRoles?: readonly string[];
       replaceManagedRoles?: boolean;
     }
@@ -372,25 +403,16 @@ export class ERPNextUserAdminGateway {
       payload.user_type = updates.userType;
     }
 
-    if (updates.ensureRoles && updates.ensureRoles.length > 0) {
+    const hasRoleUpdates = Boolean(
+      (updates.ensureRoles && updates.ensureRoles.length > 0) ||
+        (updates.stripRoles && updates.stripRoles.length > 0)
+    );
+    if (hasRoleUpdates) {
       const existing = await this.getUserWithRoles(cleanId);
       if (!existing) {
         throw new ERPNextApiError(404, `/api/resource/User/${encodeURIComponent(cleanId)}`, 'User not found');
       }
-      const managedLower = new Set(MANAGED_FRAPPE_PORTAL_ROLES.map((r) => r.trim().toLowerCase()));
-      const retainedRoles = updates.replaceManagedRoles
-        ? existing.roles.filter((r) => !managedLower.has(r.trim().toLowerCase()))
-        : [...existing.roles];
-
-      const retainedLower = new Set(retainedRoles.map((r) => r.trim().toLowerCase()));
-      const mergedRoles = [...retainedRoles];
-      for (const role of updates.ensureRoles) {
-        if (!retainedLower.has(role.trim().toLowerCase())) {
-          mergedRoles.push(role);
-          retainedLower.add(role.trim().toLowerCase());
-        }
-      }
-      payload.roles = mergedRoles.map((role) => ({ role }));
+      payload.roles = computeMergedFrappeRoles(existing.roles, updates);
     }
 
     const updated = await erpnext.put<z.infer<typeof RawFrappeUserDocSchema>>(
@@ -411,6 +433,31 @@ export class ERPNextUserAdminGateway {
     }
 
     return normalized;
+  }
+
+  /**
+   * Renames an existing Frappe User document (e.g., migrating a synthetic phone-only email
+   * to a real Gmail) so the user's password hash and login credentials remain intact.
+   */
+  async renameFrappeUser(oldEmail: string, newEmail: string): Promise<string> {
+    const cleanOld = oldEmail.trim().toLowerCase();
+    const cleanNew = newEmail.trim().toLowerCase();
+    if (!cleanOld || !cleanNew || cleanOld === cleanNew) {
+      throw new Error('[ERPNextUserAdminGateway] Distinct oldEmail and newEmail are required');
+    }
+
+    const result = await erpnext.post<unknown>(
+      '/api/method/frappe.client.rename_doc',
+      z.unknown(),
+      {
+        doctype: 'User',
+        old_name: cleanOld,
+        new_name: cleanNew,
+        merge: 0,
+      },
+      { revalidate: 0 }
+    );
+    return typeof result === 'string' && result.trim() ? result.trim() : cleanNew;
   }
 
   /**

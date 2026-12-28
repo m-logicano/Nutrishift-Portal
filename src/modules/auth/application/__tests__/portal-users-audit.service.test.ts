@@ -30,7 +30,9 @@ import { auditPortalUsers } from '../portal-users-audit.service';
 describe('portal-users-audit.service', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.getRoleDeskAccess.mockResolvedValue(true);
+    mocks.getRoleDeskAccess.mockImplementation(async (role: string) =>
+      role === 'Customer' || role === 'Patient'
+    );
     mocks.listWebsiteAndPortalUsers.mockResolvedValue([
       {
         name: 'mona@gmail.com',
@@ -47,6 +49,14 @@ describe('portal-users-audit.service', () => {
         enabled: true,
         userType: 'System User',
         roles: ['Customer', 'All'],
+      },
+      {
+        name: 'pat.khaled@gmail.com',
+        email: 'pat.khaled@gmail.com',
+        fullName: 'Khaled Patient',
+        enabled: true,
+        userType: 'System User',
+        roles: ['Patient', 'Customer'],
       },
     ]);
     const overrides = {
@@ -77,9 +87,13 @@ describe('portal-users-audit.service', () => {
 
     expect(report.dryRun).toBe(true);
     expect(report.customerRoleHasDeskAccess).toBe(true);
-    expect(report.totalPortalUsers).toBe(2);
-    expect(report.misclassifiedSystemUsers).toHaveLength(1);
-    expect(report.misclassifiedSystemUsers[0]?.email).toBe('lead.omar@gmail.com');
+    expect(report.patientRoleHasDeskAccess).toBe(true);
+    expect(report.totalPortalUsers).toBe(3);
+    expect(report.misclassifiedSystemUsers).toHaveLength(2);
+    expect(report.misclassifiedSystemUsers.map((u) => u.email)).toEqual([
+      'lead.omar@gmail.com',
+      'pat.khaled@gmail.com',
+    ]);
     expect(report.staleOverrideKeys).toEqual(['lead.omar@gmail.com']);
     expect(report.demotedUsers).toEqual([]);
     expect(report.removedOverrideKeys).toEqual([]);
@@ -89,19 +103,28 @@ describe('portal-users-audit.service', () => {
     expect(mocks.setStaffRevocationState).not.toHaveBeenCalled();
   });
 
-  it('demotes misclassified Customer System Users and removes stale Customer overrides only when apply is true', async () => {
+  it('demotes misclassified Customer/Patient System Users, strips Patient role, and removes stale overrides only when apply is true', async () => {
     const report = await auditPortalUsers({ apply: true });
 
     expect(report.dryRun).toBe(false);
-    expect(report.demotedUsers).toEqual(['lead.omar@gmail.com']);
+    expect(report.demotedUsers).toEqual(['lead.omar@gmail.com', 'pat.khaled@gmail.com']);
     expect(report.removedOverrideKeys).toEqual(['lead.omar@gmail.com']);
 
-    expect(mocks.updateFrappeUser).toHaveBeenCalledTimes(1);
+    expect(mocks.updateFrappeUser).toHaveBeenCalledTimes(2);
     expect(mocks.updateFrappeUser).toHaveBeenCalledWith('lead.omar@gmail.com', {
       userType: 'Website User',
     });
+    expect(mocks.updateFrappeUser).toHaveBeenCalledWith('pat.khaled@gmail.com', {
+      userType: 'Website User',
+      stripRoles: ['Patient'],
+      ensureRoles: ['Customer'],
+    });
     expect(mocks.setStaffRevocationState).toHaveBeenCalledWith(
       ['lead.omar@gmail.com'],
+      true
+    );
+    expect(mocks.setStaffRevocationState).toHaveBeenCalledWith(
+      ['pat.khaled@gmail.com'],
       true
     );
     expect(mocks.saveStaffOverrides).toHaveBeenCalledTimes(1);

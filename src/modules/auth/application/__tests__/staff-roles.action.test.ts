@@ -392,5 +392,20 @@ describe('staff-roles.action', () => {
     });
     expect(toggleCustomerInStaff.success).toBe(false);
     expect(toggleCustomerInStaff.error).toContain('ERR_PORTAL_USER_NOT_STAFF');
+
+    mocks.getUserWithRoles.mockResolvedValueOnce({
+      name: 'leaked.patient@gmail.com',
+      email: 'leaked.patient@gmail.com',
+      fullName: 'Leaked Patient',
+      enabled: true,
+      userType: 'System User',
+      roles: ['Patient', 'Customer'],
+    });
+    const togglePatientInStaff = await toggleStaffActiveAction({
+      userId: 'leaked.patient@gmail.com',
+      active: false,
+    });
+    expect(togglePatientInStaff.success).toBe(false);
+    expect(togglePatientInStaff.error).toContain('ERR_PORTAL_USER_NOT_STAFF');
   });
 });

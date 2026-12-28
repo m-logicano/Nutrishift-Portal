@@ -225,6 +225,40 @@ describe('ERPNextUserAdminGateway', () => {
     expect(portalUsers.find((u) => u.email === 'lead@gmail.com')?.userType).toBe('System User');
   });
 
+  it('strips specified roles before ensuring replacement roles in updateFrappeUser', async () => {
+    mocks.get.mockResolvedValueOnce({
+      name: 'pat@gmail.com',
+      email: 'pat@gmail.com',
+      full_name: 'Patient',
+      enabled: 1,
+      user_type: 'System User',
+      roles: [{ role: 'Patient' }],
+    });
+    mocks.put.mockResolvedValueOnce({
+      name: 'pat@gmail.com',
+      email: 'pat@gmail.com',
+      full_name: 'Patient',
+      enabled: 1,
+      user_type: 'Website User',
+      roles: [{ role: 'Customer' }],
+    });
+
+    await gateway.updateFrappeUser('pat@gmail.com', {
+      userType: 'Website User',
+      stripRoles: ['Patient'],
+      ensureRoles: ['Customer'],
+    });
+
+    expect(mocks.put).toHaveBeenCalledWith(
+      '/api/resource/User/pat%40gmail.com',
+      expect.anything(),
+      {
+        user_type: 'Website User',
+        roles: [{ role: 'Customer' }],
+      }
+    );
+  });
+
   it('throws ConfigurationError in updateFrappeUser if Website User demotion is coerced back to System User', async () => {
     mocks.put.mockResolvedValueOnce({
       name: 'lead@gmail.com',

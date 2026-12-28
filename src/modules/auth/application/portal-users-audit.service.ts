@@ -1,6 +1,7 @@
 import 'server-only';
 import { AUTH_CONFIG } from '@/config/auth';
 import { isCustomerOnlyFrappeUser, STAFF_DIRECTORY_CONFIG } from '@/config/staff-management';
+import { buildPortalUserDemotionUpdates } from '../domain/portal-user-safety';
 import {
   erpnextUserAdminGateway,
   type ERPNextUserWithRoles,
@@ -19,6 +20,7 @@ export interface PortalUsersAuditOptions {
 export interface PortalUsersAuditReport {
   readonly dryRun: boolean;
   readonly customerRoleHasDeskAccess: boolean;
+  readonly patientRoleHasDeskAccess: boolean;
   readonly totalPortalUsers: number;
   readonly misclassifiedSystemUsers: ReadonlyArray<{
     readonly name: string;
@@ -49,9 +51,10 @@ async function applyRemediation(
   const demotedUsers: string[] = [];
 
   for (const user of misclassified) {
-    await erpnextUserAdminGateway.updateFrappeUser(user.name, {
-      userType: STAFF_DIRECTORY_CONFIG.websiteUserType,
-    });
+    await erpnextUserAdminGateway.updateFrappeUser(
+      user.name,
+      buildPortalUserDemotionUpdates(user)
+    );
     const revIds = Array.from(
       new Set([user.name.trim().toLowerCase(), user.email.trim().toLowerCase()].filter(Boolean))
     );
@@ -89,11 +92,13 @@ export async function auditPortalUsers(
 ): Promise<PortalUsersAuditReport> {
   const apply = options.apply === true;
 
-  const [customerRoleHasDeskAccess, portalUsers, overrides] = await Promise.all([
-    erpnextUserAdminGateway.getRoleDeskAccess(AUTH_CONFIG.erpnext.defaultUserRole),
-    erpnextUserAdminGateway.listWebsiteAndPortalUsers(),
-    getStaffOverrides(),
-  ]);
+  const [customerRoleHasDeskAccess, patientRoleHasDeskAccess, portalUsers, overrides] =
+    await Promise.all([
+      erpnextUserAdminGateway.getRoleDeskAccess(AUTH_CONFIG.erpnext.defaultUserRole),
+      erpnextUserAdminGateway.getRoleDeskAccess(STAFF_DIRECTORY_CONFIG.patientRoleName),
+      erpnextUserAdminGateway.listWebsiteAndPortalUsers(),
+      getStaffOverrides(),
+    ]);
 
   const misclassifiedSystemUsers = portalUsers.filter(
     (user) =>
@@ -118,6 +123,7 @@ export async function auditPortalUsers(
   return {
     dryRun: !apply,
     customerRoleHasDeskAccess,
+    patientRoleHasDeskAccess,
     totalPortalUsers: portalUsers.length,
     misclassifiedSystemUsers: misclassifiedSystemUsers.map((user) => ({
       name: user.name,

@@ -132,6 +132,22 @@ describe('staff-directory.service', () => {
         roles: ['Customer'],
       },
       {
+        name: 'leaked.patient@gmail.com',
+        email: 'leaked.patient@gmail.com',
+        fullName: 'Leaked Patient',
+        enabled: true,
+        userType: 'System User',
+        roles: ['Patient', 'Customer'],
+      },
+      {
+        name: 'dual.physician@nutri-shift.com',
+        email: 'dual.physician@nutri-shift.com',
+        fullName: 'Dual Physician',
+        enabled: true,
+        userType: 'System User',
+        roles: ['Patient', 'Customer', 'Physician'],
+      },
+      {
         name: 'hr.user@nutri-shift.com',
         email: 'hr.user@nutri-shift.com',
         fullName: 'HR User',
@@ -175,7 +191,11 @@ describe('staff-directory.service', () => {
 
     expect(staff.find((s) => s.userId === 'lead.customer@gmail.com')).toBeUndefined();
     expect(staff.find((s) => s.userId === 'leaked.with.override@gmail.com')).toBeUndefined();
+    expect(staff.find((s) => s.userId === 'leaked.patient@gmail.com')).toBeUndefined();
     expect(staff.find((s) => s.userId === 'patient.web@gmail.com')).toBeUndefined();
+
+    const dualPhys = staff.find((s) => s.userId === 'dual.physician@nutri-shift.com');
+    expect(dualPhys?.roleId).toBe('dietitian');
 
     const hrRow = staff.find((s) => s.userId === 'hr.user@nutri-shift.com');
     expect(hrRow?.roleId).toBe('unassigned');

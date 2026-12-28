@@ -79,6 +79,28 @@ describe('checkERPNextStaffRole', () => {
     expect(role).toBeNull();
   });
 
+  it('rejects misclassified Patient/Customer-only System User accounts even if a stale StaffOverride exists', async () => {
+    mocks.getStaffOverrides.mockResolvedValue({
+      'pat@gmail.com': {
+        userId: 'pat@gmail.com',
+        roleId: 'receptionist',
+        customGranted: [],
+        customRevoked: [],
+      },
+    });
+    mocks.getUserWithRoles.mockResolvedValueOnce({
+      name: 'pat@gmail.com',
+      email: 'pat@gmail.com',
+      fullName: 'Patient',
+      enabled: true,
+      userType: 'System User',
+      roles: ['Patient', 'Customer'],
+    });
+
+    const role = await checkERPNextStaffRole('pat@gmail.com');
+    expect(role).toBeNull();
+  });
+
   it('returns null when ERPNext user is disabled even if StaffOverride exists', async () => {
     mocks.getStaffOverrides.mockResolvedValue({
       'disabled@nutri-shift.com': {
