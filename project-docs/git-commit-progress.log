@@ -4151,3 +4151,175 @@ fcac8db feat(assessments): require staff review on phone/email matches and add w
 8a14c15 feat(patients): replace search server actions with GET API, disable stale directory cache, and centralize cache tags
 6ee724a fix(db): configure adaptive MariaDB connect timeouts with bounds validation
 [2026-12-27 22:54:06] [SUCCESS] Completed Execution successfully.
+
+============================================================
+NutriShift Portal - Automated Feature Commit Run
+Started At: 2026-12-28 03:24:45 | Mode: DRY-RUN
+Manifest: scratch/commits_manifest_batch14.json | Commits: 5
+============================================================
+[2026-12-28 03:24:45] [INFO] Verified manifest safety: 96 files queued, 2 excluded.
+[2026-12-28 03:24:45] [INFO] Excluded [M]: .mcp.json (Local MCP server configuration (adds zite/fillout endpoints); gitignored and excluded per repository convention)
+[2026-12-28 03:24:45] [INFO] Excluded [M]: .vscode/mcp.json (Local VS Code MCP server configuration (adds zite/fillout endpoints); gitignored and excluded per repository convention)
+[2026-12-28 03:24:45] [INFO] ------------------------------------------------------------
+[2026-12-28 03:24:45] [INFO] Step [01/05] Commit 01: fix(auth): prevent Patient/Customer System Users from leaking into staff and strip Desk roles (12 files)
+[2026-12-28 03:24:45] [INFO] [DRY-RUN] Verified 12 files; message has 17 lines.
+[2026-12-28 03:24:45] [INFO] ------------------------------------------------------------
+[2026-12-28 03:24:45] [INFO] Step [02/05] Commit 02: feat(patients): canonicalize synthetic portal emails, disable invite_user, and resolve active customers (7 files)
+[2026-12-28 03:24:45] [INFO] [DRY-RUN] Verified 7 files; message has 12 lines.
+[2026-12-28 03:24:45] [INFO] ------------------------------------------------------------
+[2026-12-28 03:24:45] [INFO] Step [03/05] Commit 03: refactor(billing): centralize appointment pricing resolver and canonical billing/patient UI primitives (30 files)
+[2026-12-28 03:24:45] [INFO] [DRY-RUN] Verified 30 files; message has 35 lines.
+[2026-12-28 03:24:45] [INFO] ------------------------------------------------------------
+[2026-12-28 03:24:45] [INFO] Step [04/05] Commit 04: feat(patients): add passwordless Gmail linking and audited patient/lead account merge workflow (27 files)
+[2026-12-28 03:24:45] [INFO] [DRY-RUN] Verified 27 files; message has 32 lines.
+[2026-12-28 03:24:45] [INFO] ------------------------------------------------------------
+[2026-12-28 03:24:45] [INFO] Step [05/05] Commit 05: feat(auth): add phone-first registration conflict guards and WhatsApp OTP self-service flows (20 files)
+[2026-12-28 03:24:45] [INFO] [DRY-RUN] Verified 20 files; message has 25 lines.
+[2026-12-28 03:24:46] [INFO] ============================================================
+[2026-12-28 03:24:46] [INFO] Remaining git status entries:
+M .agents/rules/code-patterns.md
+ M .mcp.json
+ M .vscode/mcp.json
+ M scripts/audit-portal-users.ts
+ M src/actions/admin.ts
+ M src/actions/financial.ts
+ M src/app/api/auth/register/__tests__/register.route.test.ts
+ M src/app/api/auth/register/route.ts
+ M src/components/admin/AppointmentsCalendarView.tsx
+ M src/components/admin/AppointmentsDirectory.tsx
+ M src/components/admin/BookingSuccessView.tsx
+ M src/components/admin/FinancialPaymentControl.tsx
+ M src/components/admin/PatientQuickCardModal.tsx
+ M src/components/admin/QuickAppointmentDialog.tsx
+ M src/components/admin/QuickPatientCreateDialog.tsx
+ M src/components/admin/__tests__/AppointmentsDirectory-payment-presets.test.tsx
+ M src/components/admin/__tests__/AppointmentsDirectory-status-and-actions.test.tsx
+ M src/components/admin/__tests__/FinancialPaymentControl-collection.test.tsx
+ M src/components/admin/__tests__/QuickPatientCreateDialog.test.tsx
+ M src/components/admin/patients/PatientProfileHeaderActions.tsx
+ M src/components/admin/patients/edit/EditPatientIdentityDialog.tsx
+ M src/components/admin/queue/QueueFinancialBadge.tsx
+ M src/components/admin/queue/QueuePatientCard.tsx
+ M src/components/admin/queue/QueueRowStripCard.tsx
+ M src/components/admin/queue/QueueSplitTicketCard.tsx
+ M src/components/admin/settings/ProvisionPortalAccountDialog.tsx
+ M src/components/assessments/AppointmentAssessmentsModal.tsx
+ M src/components/portal/ApplyAsPatientDialog.tsx
+ M src/components/portal/NutriAuthModal.tsx
+ M src/components/vitals/AppointmentVitalsModal.tsx
+ M src/components/workflows/PatientWorkflowsModal.tsx
+ M src/config/auth.ts
+ M src/config/patient-profile.ts
+ M src/config/patient-quick-card.ts
+ M src/config/staff-management.ts
+ M src/copy/auth.ts
+ M src/copy/patient-profile.ar.ts
+ M src/copy/patient-profile.en.ts
+ M src/copy/portal-customer.ar.ts
+ M src/copy/portal-customer.en.ts
+ M src/copy/staff-management.ts
+ M src/lib/auth/__tests__/erpnext-login.test.ts
+ M src/lib/auth/erpnext-login.ts
+ M src/lib/erpnext/services.ts
+ M src/modules/admin/__tests__/appointment-desk-payment-status.test.ts
+ M src/modules/admin/appointment-desk.ts
+ M src/modules/appointments/application/reschedule-appointment.action.ts
+ M src/modules/auth/application/__tests__/portal-users-audit.service.test.ts
+ M src/modules/auth/application/__tests__/portal-users.action.test.ts
+ M src/modules/auth/application/__tests__/staff-directory.service.test.ts
+ M src/modules/auth/application/__tests__/staff-roles.action.test.ts
+ M src/modules/auth/application/portal-users-audit.service.ts
+ M src/modules/auth/application/portal-users.action.ts
+ M src/modules/auth/domain/portal-user-safety.ts
+ M src/modules/auth/domain/staff-user-schemas.ts
+ M src/modules/auth/infrastructure/__tests__/erpnext-user-admin.gateway.test.ts
+ M src/modules/auth/infrastructure/erpnext-user-admin.gateway.ts
+ M src/modules/patients/application/__tests__/apply-as-patient.action.test.ts
+ M src/modules/patients/application/__tests__/erpnext-patient.gateway.test.ts
+ M src/modules/patients/application/admin-edit-patient.actions.ts
+ M src/modules/patients/application/admin-edit-patient.service.ts
+ M src/modules/patients/application/apply-as-patient.action.ts
+ M src/modules/patients/domain/admin-patient-edit.types.ts
+ M src/modules/patients/infrastructure/erpnext-patient.gateway.ts
+ M src/views/admin/settings/PortalUsersDirectoryView.tsx
+ M test/quick-patient-dialog-helpers.test.ts
+?? src/app/api/admin/patients/leads-search/
+?? src/app/api/admin/patients/merge-preflight/
+?? src/app/api/auth/otp/
+?? src/components/admin/appointments/AppointmentFeeDisplay.tsx
+?? src/components/admin/appointments/AppointmentPatientTrigger.tsx
+?? src/components/admin/appointments/AppointmentPaymentStatusBadge.tsx
+?? src/components/admin/appointments/__tests__/appointment-billing-ui.test.tsx
+?? src/components/admin/patients/MergePatientAccountDialog.tsx
+?? src/config/appointment-billing-ui.ts
+?? src/copy/patient-merge.ts
+?? src/modules/auth/application/__tests__/check-registration-conflicts.service.test.ts
+?? src/modules/auth/application/__tests__/otp-account-flows.service.test.ts
+?? src/modules/auth/application/__tests__/whatsapp-otp.service.test.ts
+?? src/modules/auth/application/check-registration-conflicts.service.ts
+?? src/modules/auth/application/otp-account-flows.service.ts
+?? src/modules/auth/application/whatsapp-otp.service.ts
+?? src/modules/auth/domain/__tests__/portal-user-safety.test.ts
+?? src/modules/billing/appointment-pricing-resolver.test.ts
+?? src/modules/billing/appointment-pricing-resolver.ts
+?? src/modules/patients/application/__tests__/link-patient-email.service.test.ts
+?? src/modules/patients/application/__tests__/merge-patients.service.test.ts
+?? src/modules/patients/application/link-patient-email.service.ts
+?? src/modules/patients/application/merge-patients.actions.ts
+?? src/modules/patients/application/merge-patients.service.ts
+?? src/modules/patients/domain/patient-edit.errors.ts
+?? src/modules/patients/domain/patient-merge.types.ts
+?? src/modules/patients/domain/synthetic-email.ts
+?? src/modules/patients/infrastructure/erpnext-patient-merge.gateway.ts
+?? src/modules/patients/infrastructure/patient-merge-local.repo.ts
+[2026-12-28 03:24:46] [SUCCESS] Completed Dry Run successfully.
+
+============================================================
+NutriShift Portal - Automated Feature Commit Run
+Started At: 2026-12-28 03:24:51 | Mode: EXECUTE
+Manifest: scratch/commits_manifest_batch14.json | Commits: 5
+============================================================
+[2026-12-28 03:24:51] [INFO] Verified manifest safety: 96 files queued, 2 excluded.
+[2026-12-28 03:24:51] [INFO] Excluded [M]: .mcp.json (Local MCP server configuration (adds zite/fillout endpoints); gitignored and excluded per repository convention)
+[2026-12-28 03:24:51] [INFO] Excluded [M]: .vscode/mcp.json (Local VS Code MCP server configuration (adds zite/fillout endpoints); gitignored and excluded per repository convention)
+[2026-12-28 03:24:51] [INFO] ------------------------------------------------------------
+[2026-12-28 03:24:51] [INFO] Step [01/05] Commit 01: fix(auth): prevent Patient/Customer System Users from leaking into staff and strip Desk roles (12 files)
+[2026-12-28 03:24:51] [ERROR] Failed staging chunk starting at index 0: fatal: Unable to create 'C:/wamp64/www/Nutrishift-Portal/.git/index.lock': File exists.
+
+Another git process seems to be running in this repository, or the lock file may be stale
+
+============================================================
+NutriShift Portal - Automated Feature Commit Run
+Started At: 2026-12-28 03:25:06 | Mode: EXECUTE
+Manifest: scratch/commits_manifest_batch14.json | Commits: 5
+============================================================
+[2026-12-28 03:25:07] [INFO] Verified manifest safety: 96 files queued, 2 excluded.
+[2026-12-28 03:25:07] [INFO] Excluded [M]: .mcp.json (Local MCP server configuration (adds zite/fillout endpoints); gitignored and excluded per repository convention)
+[2026-12-28 03:25:07] [INFO] Excluded [M]: .vscode/mcp.json (Local VS Code MCP server configuration (adds zite/fillout endpoints); gitignored and excluded per repository convention)
+[2026-12-28 03:25:07] [INFO] ------------------------------------------------------------
+[2026-12-28 03:25:07] [INFO] Step [01/05] Commit 01: fix(auth): prevent Patient/Customer System Users from leaking into staff and strip Desk roles (12 files)
+[2026-12-28 03:25:08] [SUCCESS] Committed dbb801c: fix(auth): prevent Patient/Customer System Users from leaking into staff and strip Desk roles
+[2026-12-28 03:25:08] [INFO] ------------------------------------------------------------
+[2026-12-28 03:25:08] [INFO] Step [02/05] Commit 02: feat(patients): canonicalize synthetic portal emails, disable invite_user, and resolve active customers (7 files)
+[2026-12-28 03:25:09] [SUCCESS] Committed a500d87: feat(patients): canonicalize synthetic portal emails, disable invite_user, and resolve active customers
+[2026-12-28 03:25:09] [INFO] ------------------------------------------------------------
+[2026-12-28 03:25:09] [INFO] Step [03/05] Commit 03: refactor(billing): centralize appointment pricing resolver and canonical billing/patient UI primitives (30 files)
+[2026-12-28 03:25:11] [SUCCESS] Committed 8445634: refactor(billing): centralize appointment pricing resolver and canonical billing/patient UI primitives
+[2026-12-28 03:25:11] [INFO] ------------------------------------------------------------
+[2026-12-28 03:25:11] [INFO] Step [04/05] Commit 04: feat(patients): add passwordless Gmail linking and audited patient/lead account merge workflow (27 files)
+[2026-12-28 03:25:12] [SUCCESS] Committed 9121b96: feat(patients): add passwordless Gmail linking and audited patient/lead account merge workflow
+[2026-12-28 03:25:12] [INFO] ------------------------------------------------------------
+[2026-12-28 03:25:12] [INFO] Step [05/05] Commit 05: feat(auth): add phone-first registration conflict guards and WhatsApp OTP self-service flows (20 files)
+[2026-12-28 03:25:14] [SUCCESS] Committed 87b6acd: feat(auth): add phone-first registration conflict guards and WhatsApp OTP self-service flows
+[2026-12-28 03:25:14] [INFO] ============================================================
+[2026-12-28 03:25:14] [INFO] Remaining git status entries:
+M .mcp.json
+ M .vscode/mcp.json
+ M project-docs/git-commit-progress.log
+[2026-12-28 03:25:14] [INFO] Committed history:
+87b6acd feat(auth): add phone-first registration conflict guards and WhatsApp OTP self-service flows
+9121b96 feat(patients): add passwordless Gmail linking and audited patient/lead account merge workflow
+8445634 refactor(billing): centralize appointment pricing resolver and canonical billing/patient UI primitives
+a500d87 feat(patients): canonicalize synthetic portal emails, disable invite_user, and resolve active customers
+dbb801c fix(auth): prevent Patient/Customer System Users from leaking into staff and strip Desk roles
+[2026-12-28 03:25:14] [SUCCESS] Completed Execution successfully.
