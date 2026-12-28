@@ -6,6 +6,7 @@ import {
   Check,
   Copy,
   FileUp,
+  GitMerge,
   KeyRound,
   MessageCircle,
   Pencil,
@@ -19,6 +20,7 @@ import { PATIENT_PROFILE_CONFIG } from '@/config/patient-profile';
 import type { AdminUiLocale } from '@/config/locale';
 import { STAFF_ROLE_GROUPS } from '@/config/permissions';
 import { getPatientProfileCopy } from '@/copy/patient-profile';
+import { getPatientMergeCopy } from '@/copy/patient-merge';
 import { getStaffManagementCopy } from '@/copy/staff-management';
 import type { PatientDoc } from '@/lib/erpnext/types';
 import { buildWhatsAppUrl } from '@/lib/whatsapp/url-builder';
@@ -28,6 +30,11 @@ import { Button } from '@/components/ui/button';
 import { PatientDocumentUploadDialog } from './PatientDocumentUploadDialog';
 import { EditPatientIdentityDialog } from './edit/EditPatientIdentityDialog';
 import { DeactivatePatientDialog } from './DeactivatePatientDialog';
+import { MergePatientAccountDialog } from './MergePatientAccountDialog';
+import type { LinkPatientEmailConflict } from '@/modules/patients/application/link-patient-email.service';
+import type { AccountMergeMode } from '@/modules/patients/domain/patient-merge.types';
+import type { OrphanLeadSearchItem } from '@/app/api/admin/patients/leads-search/route';
+import type { SelectedPatient } from '@/components/admin/PatientSearchCombobox';
 
 export interface PatientIdCopyChipProps {
   readonly patientId: string;
@@ -111,13 +118,48 @@ export function PatientProfileHeaderActions({
   const [isPortalAccountOpen, setIsPortalAccountOpen] = useState(false);
   const [isEditIdentityOpen, setIsEditIdentityOpen] = useState(false);
   const [isDeactivateOpen, setIsDeactivateOpen] = useState(false);
+  const [mergeState, setMergeState] = useState<{
+    open: boolean;
+    mode: AccountMergeMode;
+    sourceLead?: OrphanLeadSearchItem | null;
+    sourcePatient?: SelectedPatient | null;
+  }>({ open: false, mode: 'absorb_lead' });
   const profileCopy = getPatientProfileCopy(locale);
+  const mergeCopy = getPatientMergeCopy(locale);
   const copy = profileCopy.header;
   const editCopy = profileCopy.dossier.edit;
   const lifecycleCopy = profileCopy.lifecycle.actions;
   const isPatientDisabled = (profile?.status || '').trim().toLowerCase() === 'disabled';
   const staffCopy = getStaffManagementCopy(locale === 'en' ? 'en' : 'ar');
   const canProvisionPortalAccount = staffRole === 'admin' || staffRole === 'clinic_manager';
+
+  const handleOpenMergeFromConflict = (conflict: LinkPatientEmailConflict): void => {
+    if (conflict.kind === 'orphan_customer') {
+      setMergeState({
+        open: true,
+        mode: 'absorb_lead',
+        sourceLead: {
+          customerId: conflict.conflictCustomerId,
+          customerName: conflict.conflictCustomerName,
+          email: conflict.email,
+          mobile: null,
+        },
+        sourcePatient: null,
+      });
+    } else if (conflict.kind === 'other_patient') {
+      setMergeState({
+        open: true,
+        mode: 'merge_patients',
+        sourceLead: null,
+        sourcePatient: {
+          patientId: conflict.conflictPatientId,
+          patientName: conflict.conflictPatientName,
+          email: conflict.email,
+          phone: '',
+        },
+      });
+    }
+  };
   const canEditIdentity =
     Boolean(profile) &&
     Boolean(staffRole) &&
@@ -210,6 +252,26 @@ export function PatientProfileHeaderActions({
           </Button>
         )}
 
+        {canManageStatus && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() =>
+              setMergeState({
+                open: true,
+                mode: 'absorb_lead',
+                sourceLead: null,
+                sourcePatient: null,
+              })
+            }
+            className="h-8.5 px-3 gap-1.5 bg-white/12 hover:bg-white/20 text-white border border-white/20 font-semibold cursor-pointer"
+          >
+            <GitMerge className="w-3.5 h-3.5 text-[#E7C67A]" />
+            <span>{mergeCopy.headerQuickButton}</span>
+          </Button>
+        )}
+
         {canDeactivatePatient && (
           <Button
             type="button"
@@ -247,6 +309,8 @@ export function PatientProfileHeaderActions({
           open={isPortalAccountOpen}
           onOpenChange={setIsPortalAccountOpen}
           locale={locale === 'en' ? 'en' : 'ar'}
+          onProvisioned={() => router.refresh()}
+          onRequestMerge={handleOpenMergeFromConflict}
           initialPatient={{
             patientId,
             patientName,
@@ -263,6 +327,25 @@ export function PatientProfileHeaderActions({
           profile={profile}
           canManageStatus={canManageStatus}
           locale={locale}
+          onRequestMerge={handleOpenMergeFromConflict}
+        />
+      )}
+
+      {canManageStatus && (
+        <MergePatientAccountDialog
+          open={mergeState.open}
+          onOpenChange={(nextOpen) => setMergeState((prev) => ({ ...prev, open: nextOpen }))}
+          initialTargetPatient={{
+            patientId,
+            patientName,
+            email: patientEmail || '',
+            phone: mobile || '',
+          }}
+          initialMode={mergeState.mode}
+          initialSourceLead={mergeState.sourceLead}
+          initialSourcePatient={mergeState.sourcePatient}
+          locale={locale}
+          onMerged={() => router.refresh()}
         />
       )}
 

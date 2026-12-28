@@ -67,12 +67,14 @@ export const PATIENT_EDIT_CONFIG = {
   },
   auditActions: {
     identityUpdate: 'patient.identity.update',
+    emailLink: 'patient.email.link',
     insuranceUpdate: 'patient.insurance.update',
     clinicalUpdate: 'patient.clinical.update',
     nutritionSectionUpdate: 'patient.nutrition_section.update',
     accountDeactivate: 'patient.account.deactivate',
     accountReactivate: 'patient.account.reactivate',
     accountDelete: 'patient.account.delete',
+    accountMerge: 'patient.account.merge',
   },
   cacheTags: {
     practitionersList: 'practitioners-list',
@@ -185,6 +187,8 @@ export const PATIENT_PROFILE_CONFIG = {
       `/api/admin/patients/${encodeURIComponent(patientId)}/lifecycle-preflight`,
     contactSummary: (patientId: string): string =>
       `/api/admin/patients/${encodeURIComponent(patientId.trim())}/contact`,
+    mergePreflight: '/api/admin/patients/merge-preflight',
+    orphanLeadsSearch: '/api/admin/patients/leads-search',
   },
   appointmentStatusStyles: {
     Scheduled: 'bg-sky-50 text-sky-800 border-sky-200',

@@ -113,9 +113,10 @@ export function buildProvisionPortalAccountSchema(locale: StaffCopyLocale = 'ar'
 
   const existingPatientSchema = z.object({
     mode: z.literal('existing_patient'),
+    authMethod: z.enum(['google_email_only', 'email_password']).default('email_password'),
     patientId: z.string().trim().min(1, copy.validation.patientRequired),
     email: z.string().trim().email(copy.validation.emailInvalid),
-    password: z.string().min(USER_PROVISIONING_CONFIG.minPasswordLength, copy.validation.passwordWeak),
+    password: z.string().optional().default(''),
     resetPasswordIfExists: z.boolean().default(false),
     fullNameHint: z.string().optional().default(''),
   });
@@ -133,17 +134,30 @@ export function buildProvisionPortalAccountSchema(locale: StaffCopyLocale = 'ar'
   return z
     .discriminatedUnion('mode', [existingPatientSchema, newCustomerSchema])
     .superRefine((data, ctx) => {
-      const nameHint = data.mode === 'new_customer' ? data.fullName : data.fullNameHint;
-      const strength = evaluatePasswordStrength(data.password, {
-        email: data.email,
-        name: nameHint,
-      });
-      if (!strength.isAcceptable) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['password'],
-          message: copy.validation.passwordWeak,
-        });
+      const requiresPassword =
+        data.mode === 'new_customer' || data.authMethod === 'email_password';
+
+      if (requiresPassword) {
+        const nameHint = data.mode === 'new_customer' ? data.fullName : data.fullNameHint;
+        if (!data.password || data.password.length < USER_PROVISIONING_CONFIG.minPasswordLength) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['password'],
+            message: copy.validation.passwordWeak,
+          });
+        } else {
+          const strength = evaluatePasswordStrength(data.password, {
+            email: data.email,
+            name: nameHint,
+          });
+          if (!strength.isAcceptable) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: ['password'],
+              message: copy.validation.passwordWeak,
+            });
+          }
+        }
       }
 
       if (data.mode === 'new_customer') {

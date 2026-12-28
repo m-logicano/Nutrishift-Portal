@@ -6,11 +6,14 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   AlertTriangle,
+  CheckCircle2,
   Eye,
   EyeOff,
+  GitMerge,
   Info,
   KeyRound,
   Loader2,
+  Mail,
   Sparkles,
   UserCheck,
   X,
@@ -34,6 +37,7 @@ import {
   provisionPortalAccountAction,
   type ProvisionPortalAccountResult,
 } from '@/modules/auth/application/portal-users.action';
+import type { LinkPatientEmailConflict } from '@/modules/patients/application/link-patient-email.service';
 import { CredentialsReceiptCard } from './CredentialsReceiptCard';
 
 export interface ProvisionPortalAccountInitialPatient {
@@ -49,6 +53,7 @@ export interface ProvisionPortalAccountDialogProps {
   readonly onOpenChange: (open: boolean) => void;
   readonly initialPatient?: ProvisionPortalAccountInitialPatient;
   readonly onProvisioned?: (result: ProvisionPortalAccountResult) => void;
+  readonly onRequestMerge?: (conflict: LinkPatientEmailConflict) => void;
   readonly locale?: StaffCopyLocale;
 }
 
@@ -69,12 +74,14 @@ export function ProvisionPortalAccountDialog({
   onOpenChange,
   initialPatient,
   onProvisioned,
+  onRequestMerge,
   locale = 'ar',
 }: ProvisionPortalAccountDialogProps): React.ReactElement | null {
   const copy = getStaffManagementCopy(locale);
   const schema = useMemo(() => buildProvisionPortalAccountSchema(locale), [locale]);
   const [isPending, startTransition] = useTransition();
   const [serverError, setServerError] = useState<string | null>(null);
+  const [emailConflict, setEmailConflict] = useState<LinkPatientEmailConflict | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState<SelectedPatient | null>(() =>
     initialPatient
@@ -100,6 +107,9 @@ export function ProvisionPortalAccountDialog({
     defaultValues: initialPatient
       ? {
           mode: 'existing_patient',
+          authMethod: initialEmailMeta.isSynthetic || !initialEmailMeta.editableEmail
+            ? 'google_email_only'
+            : 'email_password',
           patientId: initialPatient.patientId,
           email: initialEmailMeta.editableEmail,
           password: '',
@@ -108,6 +118,7 @@ export function ProvisionPortalAccountDialog({
         }
       : {
           mode: 'existing_patient',
+          authMethod: 'google_email_only',
           patientId: '',
           email: '',
           password: '',
@@ -117,6 +128,9 @@ export function ProvisionPortalAccountDialog({
   });
 
   const activeMode = useWatch({ control: form.control, name: 'mode' });
+  const watchedAuthMethod = useWatch({ control: form.control, name: 'authMethod' });
+  const isGoogleEmailOnly =
+    activeMode === 'existing_patient' && watchedAuthMethod === 'google_email_only';
   const watchedEmail = useWatch({ control: form.control, name: 'email' });
   const watchedPassword = useWatch({ control: form.control, name: 'password' });
   const watchedFullName = useWatch({
@@ -136,12 +150,14 @@ export function ProvisionPortalAccountDialog({
   const handleClose = (nextOpen: boolean): void => {
     if (!nextOpen) {
       setServerError(null);
+      setEmailConflict(null);
       setReceipt(null);
       setShowPassword(false);
       if (!initialPatient) {
         setSelectedPatient(null);
         form.reset({
           mode: 'existing_patient',
+          authMethod: 'google_email_only',
           patientId: '',
           email: '',
           password: '',
@@ -158,9 +174,11 @@ export function ProvisionPortalAccountDialog({
   const handleModeSwitch = (nextMode: 'existing_patient' | 'new_customer'): void => {
     if (isLockedToPatient) return;
     setServerError(null);
+    setEmailConflict(null);
     if (nextMode === 'existing_patient') {
       form.reset({
         mode: 'existing_patient',
+        authMethod: 'google_email_only',
         patientId: selectedPatient?.patientId || '',
         email: activeEmailMeta.editableEmail,
         password: '',
@@ -200,14 +218,18 @@ export function ProvisionPortalAccountDialog({
 
   const onSubmit = (values: ProvisionPortalAccountInput): void => {
     setServerError(null);
+    setEmailConflict(null);
     startTransition(async () => {
       const res = await provisionPortalAccountAction(values);
       if (!res.success || !res.data) {
         setServerError(res.error || 'فشل في توفير حساب البوابة');
+        if (res.conflict) {
+          setEmailConflict(res.conflict);
+        }
         return;
       }
       onProvisioned?.(res.data);
-      setReceipt({ result: res.data, password: values.password });
+      setReceipt({ result: res.data, password: values.password || '' });
     });
   };
 
@@ -245,34 +267,81 @@ export function ProvisionPortalAccountDialog({
 
           <div className="p-6">
             {receipt ? (
-              <CredentialsReceiptCard
-                title={
-                  receipt.result.actionTaken === 'password_reset'
-                    ? copy.provisionPortalDialog.successResetTitle
-                    : copy.provisionPortalDialog.successCreatedTitle
-                }
-                subtitle={copy.provisionPortalDialog.successSubtitle}
-                email={receipt.result.email}
-                password={receipt.password}
-                extraLine={
-                  receipt.result.patientId
-                    ? `Patient: ${receipt.result.patientId} | Customer: ${receipt.result.customerId || '-'}`
-                    : `Customer: ${receipt.result.customerId || '-'}`
-                }
-                copyLabel={copy.provisionPortalDialog.copyCredentialsBtn}
-                copiedLabel={copy.provisionPortalDialog.copiedCredentialsBtn}
-                doneLabel={copy.provisionPortalDialog.doneBtn}
-                onDone={() => handleClose(false)}
-              />
+              receipt.result.actionTaken === 'email_linked' ? (
+                <div className="space-y-4 text-center py-2">
+                  <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center mx-auto">
+                    <CheckCircle2 className="w-6 h-6" />
+                  </div>
+                  <div className="space-y-1">
+                    <h3 className="text-base font-extrabold text-[#1C3B2B]">
+                      {copy.provisionPortalDialog.successEmailLinkedTitle}
+                    </h3>
+                    <p className="text-xs text-slate-600">
+                      {copy.provisionPortalDialog.successEmailLinkedSubtitle}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-emerald-200 bg-[#F9F8F6] px-4 py-3 font-mono text-sm font-bold text-[#1C3B2B]" dir="ltr">
+                    {receipt.result.email}
+                  </div>
+                  <div className="text-[11px] font-mono text-slate-500">
+                    Patient: {receipt.result.patientId || '-'} | Customer: {receipt.result.customerId || '-'}
+                  </div>
+                  <Button
+                    type="button"
+                    onClick={() => handleClose(false)}
+                    className="w-full bg-[#1C3B2B] hover:bg-[#12251B] text-white text-xs font-bold"
+                  >
+                    {copy.provisionPortalDialog.doneBtn}
+                  </Button>
+                </div>
+              ) : (
+                <CredentialsReceiptCard
+                  title={
+                    receipt.result.actionTaken === 'password_reset'
+                      ? copy.provisionPortalDialog.successResetTitle
+                      : copy.provisionPortalDialog.successCreatedTitle
+                  }
+                  subtitle={copy.provisionPortalDialog.successSubtitle}
+                  email={receipt.result.email}
+                  password={receipt.password}
+                  extraLine={
+                    receipt.result.patientId
+                      ? `Patient: ${receipt.result.patientId} | Customer: ${receipt.result.customerId || '-'}`
+                      : `Customer: ${receipt.result.customerId || '-'}`
+                  }
+                  copyLabel={copy.provisionPortalDialog.copyCredentialsBtn}
+                  copiedLabel={copy.provisionPortalDialog.copiedCredentialsBtn}
+                  doneLabel={copy.provisionPortalDialog.doneBtn}
+                  onDone={() => handleClose(false)}
+                />
+              )
             ) : (
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
                 {serverError && (
                   <div
                     role="alert"
-                    className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800 flex items-start gap-2"
+                    className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800 space-y-2"
                   >
-                    <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                    <span>{serverError}</span>
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                      <span>{serverError}</span>
+                    </div>
+                    {emailConflict &&
+                      (emailConflict.kind === 'orphan_customer' ||
+                        emailConflict.kind === 'other_patient') &&
+                      onRequestMerge && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            handleClose(false);
+                            onRequestMerge(emailConflict);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1C3B2B] hover:bg-[#12251B] text-white text-xs font-bold transition cursor-pointer"
+                        >
+                          <GitMerge className="w-3.5 h-3.5 text-[#E7C67A]" />
+                          <span>{copy.provisionPortalDialog.conflictMergeCta}</span>
+                        </button>
+                      )}
                   </div>
                 )}
 
@@ -410,6 +479,42 @@ export function ProvisionPortalAccountDialog({
                   </div>
                 )}
 
+                {activeMode === 'existing_patient' && (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#F9F8F6] border border-slate-200">
+                      <button
+                        type="button"
+                        onClick={() => form.setValue('authMethod', 'google_email_only')}
+                        className={`py-2 px-2.5 rounded-lg text-[11px] font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                          isGoogleEmailOnly
+                            ? 'bg-emerald-700 text-white shadow-2xs'
+                            : 'text-slate-600 hover:text-[#1C3B2B]'
+                        }`}
+                      >
+                        <Mail className="w-3.5 h-3.5" />
+                        <span>{copy.provisionPortalDialog.authMethodGoogleOnly}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => form.setValue('authMethod', 'email_password')}
+                        className={`py-2 px-2.5 rounded-lg text-[11px] font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                          !isGoogleEmailOnly
+                            ? 'bg-[#1C3B2B] text-white shadow-2xs'
+                            : 'text-slate-600 hover:text-[#1C3B2B]'
+                        }`}
+                      >
+                        <KeyRound className="w-3.5 h-3.5" />
+                        <span>{copy.provisionPortalDialog.authMethodEmailPassword}</span>
+                      </button>
+                    </div>
+                    {isGoogleEmailOnly && (
+                      <p className="text-[11px] text-[#56685E] bg-emerald-50/60 border border-emerald-200/70 rounded-xl px-3 py-2">
+                        {copy.provisionPortalDialog.googleOnlyHint}
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-[#1C3B2B]">
                     {copy.provisionPortalDialog.emailLabel} <span className="text-rose-500">*</span>
@@ -428,50 +533,52 @@ export function ProvisionPortalAccountDialog({
                   )}
                 </div>
 
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <label className="text-xs font-bold text-[#1C3B2B]">
-                      {copy.provisionPortalDialog.passwordLabel} <span className="text-rose-500">*</span>
-                    </label>
-                    <button
-                      type="button"
-                      onClick={handleGeneratePassword}
-                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[#1C3B2B] hover:text-[#C59B48] transition cursor-pointer"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 text-[#C59B48]" />
-                      <span>{copy.provisionPortalDialog.generatePasswordBtn}</span>
-                    </button>
-                  </div>
-                  <div className="relative">
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      dir="ltr"
-                      {...form.register('password')}
-                      placeholder={copy.provisionPortalDialog.passwordPlaceholder}
-                      className="w-full text-xs rounded-xl border border-slate-200 bg-[#F9F8F6] focus:bg-white px-3 py-2.5 pe-9 font-mono focus:outline-none focus:ring-2 focus:ring-[#1C3B2B]/20 focus:border-[#1C3B2B]"
+                {!isGoogleEmailOnly && (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-xs font-bold text-[#1C3B2B]">
+                        {copy.provisionPortalDialog.passwordLabel} <span className="text-rose-500">*</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={handleGeneratePassword}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#1C3B2B] hover:text-[#C59B48] transition cursor-pointer"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-[#C59B48]" />
+                        <span>{copy.provisionPortalDialog.generatePasswordBtn}</span>
+                      </button>
+                    </div>
+                    <div className="relative">
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        dir="ltr"
+                        {...form.register('password')}
+                        placeholder={copy.provisionPortalDialog.passwordPlaceholder}
+                        className="w-full text-xs rounded-xl border border-slate-200 bg-[#F9F8F6] focus:bg-white px-3 py-2.5 pe-9 font-mono focus:outline-none focus:ring-2 focus:ring-[#1C3B2B]/20 focus:border-[#1C3B2B]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        className="absolute inset-y-0 end-2.5 flex items-center text-slate-400 hover:text-slate-700"
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                    {form.formState.errors.password && (
+                      <p className="text-[11px] font-semibold text-rose-600">
+                        {form.formState.errors.password.message}
+                      </p>
+                    )}
+                    <PasswordStrengthMeter
+                      password={watchedPassword || ''}
+                      email={watchedEmail}
+                      name={typeof watchedFullName === 'string' ? watchedFullName : undefined}
+                      locale={locale}
                     />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      className="absolute inset-y-0 end-2.5 flex items-center text-slate-400 hover:text-slate-700"
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
                   </div>
-                  {form.formState.errors.password && (
-                    <p className="text-[11px] font-semibold text-rose-600">
-                      {form.formState.errors.password.message}
-                    </p>
-                  )}
-                  <PasswordStrengthMeter
-                    password={watchedPassword || ''}
-                    email={watchedEmail}
-                    name={typeof watchedFullName === 'string' ? watchedFullName : undefined}
-                    locale={locale}
-                  />
-                </div>
+                )}
 
-                {activeMode === 'existing_patient' && (
+                {activeMode === 'existing_patient' && !isGoogleEmailOnly && (
                   <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-[#F9F8F6] p-3 cursor-pointer">
                     <input
                       type="checkbox"

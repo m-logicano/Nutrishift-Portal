@@ -9,9 +9,11 @@ const mocks = vi.hoisted(() => ({
   findPatientsByEmail: vi.fn(),
   updatePatientEmailAndCustomer: vi.fn(),
   getCustomerById: vi.fn(),
+  findCustomerByIdentifier: vi.fn(),
   createCustomer: vi.fn(),
   updateCustomerEmail: vi.fn(),
   getUserWithRoles: vi.fn(),
+  renameFrappeUser: vi.fn(),
   createFrappeUser: vi.fn(),
   updateFrappeUser: vi.fn(),
   deleteFrappeUser: vi.fn(),
@@ -43,6 +45,7 @@ vi.mock('../../infrastructure/portal-revocation.repo', () => ({
 vi.mock('../../infrastructure/erpnext-user-admin.gateway', () => ({
   erpnextUserAdminGateway: {
     getUserWithRoles: mocks.getUserWithRoles,
+    renameFrappeUser: mocks.renameFrappeUser,
     createFrappeUser: mocks.createFrappeUser,
     updateFrappeUser: mocks.updateFrappeUser,
     deleteFrappeUser: mocks.deleteFrappeUser,
@@ -59,6 +62,7 @@ vi.mock('@/modules/patients/infrastructure/erpnext-patient.gateway', () => ({
 vi.mock('@/modules/patients/infrastructure/erpnext-customer.gateway', () => ({
   ERPNextCustomerGateway: class {
     getCustomerById = mocks.getCustomerById;
+    findCustomerByIdentifier = mocks.findCustomerByIdentifier;
     createCustomer = mocks.createCustomer;
     updateCustomerEmail = mocks.updateCustomerEmail;
   },
@@ -89,6 +93,7 @@ describe('portal-users.action', () => {
     });
     mocks.assertNotImpersonating.mockResolvedValue(undefined);
     mocks.findPatientsByEmail.mockResolvedValue([]);
+    mocks.findCustomerByIdentifier.mockResolvedValue(null);
     mocks.deleteFrappeUser.mockResolvedValue(undefined);
     mocks.findOrCreateGhostMember.mockResolvedValue({ id: 'ghost-1' });
     mocks.recordSecurityAuditEvent.mockResolvedValue(undefined);
@@ -360,6 +365,64 @@ describe('portal-users.action', () => {
       newPassword: 'Heal7h#Login92',
       enabled: true,
       userType: 'Website User',
+    });
+  });
+
+  it('strips Patient role and ensures Customer role when repairing a misclassified Patient/Customer System User across portal actions', async () => {
+    mocks.getUserWithRoles.mockResolvedValueOnce({
+      name: 'pat.khaled@gmail.com',
+      email: 'pat.khaled@gmail.com',
+      fullName: 'Khaled',
+      enabled: true,
+      userType: 'System User',
+      roles: ['Patient', 'Customer'],
+    });
+    mocks.updateFrappeUser.mockResolvedValueOnce({
+      name: 'pat.khaled@gmail.com',
+      email: 'pat.khaled@gmail.com',
+      fullName: 'Khaled',
+      enabled: false,
+      userType: 'Website User',
+      roles: ['Customer'],
+    });
+    const toggleRes = await togglePortalUserActiveAction({
+      userId: 'pat.khaled@gmail.com',
+      active: false,
+    });
+    expect(toggleRes.success).toBe(true);
+    expect(mocks.updateFrappeUser).toHaveBeenCalledWith('pat.khaled@gmail.com', {
+      enabled: false,
+      userType: 'Website User',
+      stripRoles: ['Patient'],
+      ensureRoles: ['Customer'],
+    });
+
+    mocks.getUserWithRoles.mockResolvedValueOnce({
+      name: 'pat.khaled@gmail.com',
+      email: 'pat.khaled@gmail.com',
+      fullName: 'Khaled',
+      enabled: true,
+      userType: 'System User',
+      roles: ['Patient', 'Customer'],
+    });
+    mocks.updateFrappeUser.mockResolvedValueOnce({
+      name: 'pat.khaled@gmail.com',
+      email: 'pat.khaled@gmail.com',
+      fullName: 'Khaled',
+      enabled: true,
+      userType: 'Website User',
+      roles: ['Customer'],
+    });
+    const resetRes = await resetPortalUserPasswordAction({
+      userId: 'pat.khaled@gmail.com',
+      newPassword: 'Heal7h#Login92',
+    });
+    expect(resetRes.success).toBe(true);
+    expect(mocks.updateFrappeUser).toHaveBeenCalledWith('pat.khaled@gmail.com', {
+      newPassword: 'Heal7h#Login92',
+      userType: 'Website User',
+      stripRoles: ['Patient'],
+      ensureRoles: ['Customer'],
     });
   });
 

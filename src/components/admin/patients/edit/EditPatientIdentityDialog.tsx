@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Controller, useForm, useWatch, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Country } from 'country-state-city';
-import { AlertCircle, Info, UserRound } from 'lucide-react';
+import { AlertCircle, GitMerge, Info, Mail, UserRound } from 'lucide-react';
 import type { AdminUiLocale } from '@/config/locale';
 import {
   PATIENT_EDITABLE_STATUSES,
@@ -30,6 +30,8 @@ import {
   type AdminUpdateIdentityParsed,
 } from '@/modules/patients/domain/admin-patient-edit.types';
 import { updatePatientIdentityAction } from '@/modules/patients/application/admin-edit-patient.actions';
+import type { LinkPatientEmailConflict } from '@/modules/patients/application/link-patient-email.service';
+import { isSyntheticPortalEmail } from '@/modules/patients/domain/synthetic-email';
 import {
   dispatchPatientProfileRefreshEvent,
   PatientEditDialogShell,
@@ -42,6 +44,7 @@ export interface EditPatientIdentityDialogProps {
   readonly canManageStatus: boolean;
   readonly locale: AdminUiLocale;
   readonly onSaved?: () => void;
+  readonly onRequestMerge?: (conflict: LinkPatientEmailConflict) => void;
 }
 
 const INPUT_CLASS =
@@ -77,10 +80,14 @@ function buildDefaultValues(profile: PatientDoc): AdminUpdateIdentityParsed {
     ? (profile.status as AdminUpdateIdentityParsed['status'])
     : 'Active';
 
+  const rawEmail = (profile.email || '').trim().toLowerCase();
+  const initialEditableEmail = rawEmail && !isSyntheticPortalEmail(rawEmail) ? rawEmail : '';
+
   return {
     patientId: profile.name,
     expectedModified: profile.modified ?? undefined,
     patientName: profile.patient_name || profile.name,
+    email: initialEditableEmail || null,
     mobile: profile.mobile || '',
     phoneCountry,
     country: profile.country || (countryCode ? getCountryEnglishName(countryCode) : ''),
@@ -105,10 +112,13 @@ export function EditPatientIdentityDialog({
   canManageStatus,
   locale,
   onSaved,
+  onRequestMerge,
 }: EditPatientIdentityDialogProps): React.ReactElement {
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
   const [serverErrorCode, setServerErrorCode] = useState<AdminPatientEditErrorCode | null>(null);
+  const [emailConflict, setEmailConflict] = useState<LinkPatientEmailConflict | null>(null);
+  const hasSyntheticEmail = isSyntheticPortalEmail(profile.email);
 
   const copy = getPatientProfileCopy(locale);
   const editCopy = copy.dossier.edit;
@@ -153,14 +163,18 @@ export function EditPatientIdentityDialog({
   const onSubmit = form.handleSubmit(async (values) => {
     setServerError(null);
     setServerErrorCode(null);
+    setEmailConflict(null);
     const payload: AdminUpdateIdentityInput = canManageStatus
       ? values
-      : { ...values, status: undefined };
+      : { ...values, status: undefined, email: undefined };
     const result = await updatePatientIdentityAction(payload, locale);
 
     if (!result.success) {
       setServerError(result.error);
       setServerErrorCode(result.code);
+      if (result.emailConflict) {
+        setEmailConflict(result.emailConflict);
+      }
       if (result.fieldErrors) {
         for (const [field, message] of Object.entries(result.fieldErrors)) {
           form.setError(field as keyof AdminUpdateIdentityParsed, { message });
@@ -430,10 +444,61 @@ export function EditPatientIdentityDialog({
         )}
       </div>
 
-      <div className="rounded-xl bg-[#F9F8F6] border border-slate-200/80 px-3.5 py-2.5 flex items-start gap-2 text-[11px] text-[#56685E]">
-        <Info className="w-4 h-4 text-[#C59B48] shrink-0 mt-0.5" />
-        <span>{dialogCopy.emailReadOnlyHint}</span>
-      </div>
+      {canManageStatus ? (
+        <div className="rounded-2xl border border-emerald-200/80 bg-[#F9F8F6] p-4 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label
+              htmlFor="edit-patient-email"
+              className="flex items-center gap-1.5 text-[13px] font-bold text-[#1C3B2B]"
+            >
+              <Mail className="w-4 h-4 text-[#C59B48]" />
+              <span>{dialogCopy.emailLabel}</span>
+            </label>
+            {hasSyntheticEmail && profile.email && (
+              <span className="text-[11px] font-mono font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
+                {profile.email}
+              </span>
+            )}
+          </div>
+          <input
+            id="edit-patient-email"
+            type="email"
+            dir="ltr"
+            placeholder={dialogCopy.emailPlaceholder}
+            {...form.register('email')}
+            className={INPUT_CLASS}
+          />
+          {form.formState.errors.email?.message && (
+            <p role="alert" className="flex items-center gap-1.5 text-xs font-semibold text-rose-600">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+              <span>{form.formState.errors.email.message}</span>
+            </p>
+          )}
+          <p className="text-[11px] text-[#56685E] leading-relaxed">
+            {hasSyntheticEmail ? dialogCopy.emailSyntheticNotice : dialogCopy.emailEditHint}
+          </p>
+          {emailConflict &&
+            (emailConflict.kind === 'orphan_customer' || emailConflict.kind === 'other_patient') &&
+            onRequestMerge && (
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenChange(false);
+                  onRequestMerge(emailConflict);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1C3B2B] hover:bg-[#12251B] text-white text-xs font-bold transition cursor-pointer"
+              >
+                <GitMerge className="w-3.5 h-3.5 text-[#E7C67A]" />
+                <span>{dialogCopy.emailConflictMergeCta}</span>
+              </button>
+            )}
+        </div>
+      ) : (
+        <div className="rounded-xl bg-[#F9F8F6] border border-slate-200/80 px-3.5 py-2.5 flex items-start gap-2 text-[11px] text-[#56685E]">
+          <Info className="w-4 h-4 text-[#C59B48] shrink-0 mt-0.5" />
+          <span>{dialogCopy.emailReadOnlyHint}</span>
+        </div>
+      )}
     </PatientEditDialogShell>
   );
 }

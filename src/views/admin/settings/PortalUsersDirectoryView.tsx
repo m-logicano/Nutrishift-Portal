@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   ExternalLink,
+  GitMerge,
   Key,
   KeyRound,
   Power,
@@ -26,6 +27,8 @@ import {
 } from '@/modules/auth/application/portal-users.action';
 import { ProvisionPortalAccountDialog } from '@/components/admin/settings/ProvisionPortalAccountDialog';
 import { ResetStaffPasswordDialog } from '@/components/admin/settings/ResetStaffPasswordDialog';
+import { MergePatientAccountDialog } from '@/components/admin/patients/MergePatientAccountDialog';
+import type { OrphanLeadSearchItem } from '@/app/api/admin/patients/leads-search/route';
 
 type StageFilter = 'all' | 'patient' | 'lead' | 'disabled';
 
@@ -102,12 +105,14 @@ function PortalUserRow({
   isPending,
   onResetPassword,
   onToggleActive,
+  onMergeLead,
 }: {
   readonly user: PortalUserItem;
   readonly copy: ReturnType<typeof getStaffManagementCopy>;
   readonly isPending: boolean;
   readonly onResetPassword: (user: PortalUserItem) => void;
   readonly onToggleActive: (user: PortalUserItem) => void;
+  readonly onMergeLead: (user: PortalUserItem) => void;
 }) {
   const dir = copy.portalUsersDirectory;
   const patientHref = user.patientId ? `/admin/patients/${encodeURIComponent(user.patientId)}` : null;
@@ -167,6 +172,19 @@ function PortalUserRow({
               <span>{dir.viewMedicalProfileBtn}</span>
             </Link>
           )}
+          {user.stage === 'lead' && user.customerId && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isPending}
+              onClick={() => onMergeLead(user)}
+              className="h-7 px-2.5 text-[11px] font-bold gap-1 border-[#C59B48]/50 bg-[#C59B48]/10 text-[#1C3B2B] hover:bg-[#C59B48]/20 cursor-pointer"
+            >
+              <GitMerge className="w-3 h-3 text-[#9E7830]" />
+              <span>{dir.linkMergeLeadBtn}</span>
+            </Button>
+          )}
           <Button
             type="button"
             variant="outline"
@@ -212,6 +230,7 @@ export function PortalUsersDirectoryView({
   const [stageFilter, setStageFilter] = useState<StageFilter>('all');
   const [isProvisionOpen, setIsProvisionOpen] = useState(false);
   const [resetTarget, setResetTarget] = useState<PortalUserItem | null>(null);
+  const [mergeLeadTarget, setMergeLeadTarget] = useState<OrphanLeadSearchItem | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -371,6 +390,15 @@ export function PortalUsersDirectoryView({
                     isPending={isPending}
                     onResetPassword={setResetTarget}
                     onToggleActive={handleToggleActive}
+                    onMergeLead={(leadUser) => {
+                      if (!leadUser.customerId) return;
+                      setMergeLeadTarget({
+                        customerId: leadUser.customerId,
+                        customerName: leadUser.customerName || leadUser.fullName,
+                        email: leadUser.email,
+                        mobile: leadUser.mobile,
+                      });
+                    }}
                   />
                 ))
               )}
@@ -395,6 +423,24 @@ export function PortalUsersDirectoryView({
         onSubmitReset={resetPortalUserPasswordAction}
         title={dir.resetPasswordTitle}
         locale={locale}
+      />
+
+      <MergePatientAccountDialog
+        open={Boolean(mergeLeadTarget)}
+        onOpenChange={(open) => {
+          if (!open) setMergeLeadTarget(null);
+        }}
+        initialMode="absorb_lead"
+        initialSourceLead={mergeLeadTarget}
+        locale={locale}
+        onMerged={(merged) => {
+          setFeedback({
+            type: 'success',
+            message: copy.feedback.portalAccountProvisioned(merged.winningEmail || merged.targetPatientId),
+          });
+          setMergeLeadTarget(null);
+          router.refresh();
+        }}
       />
     </div>
   );

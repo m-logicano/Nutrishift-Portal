@@ -273,7 +273,14 @@ export const patientProfileCopyAr: PatientProfileCopy = {
         occupationPlaceholder: 'مثال: مهندس برمجيات، معلمة...',
         otherSexNotice: 'هذا الملف مسجل حالياً بنوع «آخر». اختيار ذكر أو أنثى سيقوم بتحديثه.',
         unrecordedSexOption: 'غير محدد',
-        emailReadOnlyHint: 'يُدار البريد الإلكتروني من نافذة تفعيل حساب البوابة للحفاظ على مزامنة بيانات الدخول.',
+        emailLabel: 'البريد الإلكتروني / دخول Google',
+        emailPlaceholder: 'name@gmail.com',
+        emailSyntheticNotice:
+          'هذا الملف يستخدم حالياً بريداً تلقائياً مؤقتاً. أدخل بريد Gmail الحقيقي للمريض لتفعيل الدخول عبر Google فوراً (دون الحاجة لكلمة مرور).',
+        emailEditHint:
+          'تغيير البريد الإلكتروني هنا يربط تسجيل الدخول بـ Google مباشرة دون إجبارك على تعيين كلمة مرور.',
+        emailConflictMergeCta: 'فتح أداة دمج الحسابات',
+        emailReadOnlyHint: 'تعديل البريد الإلكتروني متاح لمدير العيادة أو المشرف للحفاظ على مزامنة بيانات الدخول.',
       },
       insuranceDialog: {
         title: 'تعديل بيانات التأمين الطبي',
@@ -330,6 +337,7 @@ export const patientProfileCopyAr: PatientProfileCopy = {
         genericSaveError: 'تعذر حفظ التعديلات. يرجى مراجعة الحقول المميزة والمحاولة مجدداً.',
         nameRequired: 'يجب ألا يقل اسم المريض عن حرفين.',
         nameTooLong: 'يجب ألا يتجاوز اسم المريض 120 حرفاً.',
+        invalidEmail: 'يرجى إدخال بريد إلكتروني صحيح.',
         invalidPhone: 'يرجى إدخال رقم هاتف صحيح.',
         invalidDob: 'تاريخ الميلاد يجب أن يكون تاريخاً صحيحاً في الماضي.',
         invalidExpiryDate: 'تاريخ انتهاء التأمين غير صحيح (DD/MM/YYYY).',

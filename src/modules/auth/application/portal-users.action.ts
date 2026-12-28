@@ -9,12 +9,19 @@ import {
   USER_PROVISIONING_CONFIG,
   STAFF_DIRECTORY_CONFIG,
 } from '@/config/staff-management';
-import { isStaffPortalConflict } from '../domain/portal-user-safety';
+import {
+  buildPortalUserDemotionUpdates,
+  isStaffPortalConflict,
+} from '../domain/portal-user-safety';
 import { setPortalAccountRevocationState } from '../infrastructure/portal-revocation.repo';
 import { createERPNextUserWithPassword } from '@/lib/erpnext/services';
 import { findOrCreateGhostMember } from '@/lib/ghost/admin';
 import { erpnextPatientGateway } from '@/modules/patients/infrastructure/erpnext-patient.gateway';
 import { ERPNextCustomerGateway } from '@/modules/patients/infrastructure/erpnext-customer.gateway';
+import {
+  linkPatientEmailByStaff,
+  type LinkPatientEmailConflict,
+} from '@/modules/patients/application/link-patient-email.service';
 import { requirePermission } from './permission-engine';
 import { assertNotImpersonating } from './impersonation.service';
 import { recordSecurityAuditEvent } from './security-audit.service';
@@ -33,10 +40,11 @@ export interface ProvisionPortalAccountResult {
   readonly email: string;
   readonly fullName: string;
   readonly mode: 'existing_patient' | 'new_customer';
-  readonly actionTaken: 'created' | 'password_reset';
+  readonly actionTaken: 'created' | 'password_reset' | 'email_linked';
   readonly patientId?: string;
   readonly customerId?: string;
   readonly preservedPrimaryCustomerEmail?: boolean;
+  readonly frappeUserMigrated?: boolean;
 }
 
 function shouldUpdateCustomerEmail(
@@ -113,10 +121,76 @@ function triggerGhostProvisionBackground(params: {
   }).catch((err) => console.warn('[Portal Users Action] Ghost member sync notice:', err));
 }
 
+function revalidateLinkedPatientTags(params: {
+  patientId: string;
+  customerId?: string;
+  newEmail: string;
+  oldEmail?: string | null;
+}): void {
+  revalidateTag(`patient-${params.patientId}`, { expire: 0 });
+  revalidateTag('doctype-patient', { expire: 0 });
+  revalidateTag(`customer-${params.newEmail}`, { expire: 0 });
+  revalidateTag(`patient-email-${params.newEmail}`, { expire: 0 });
+  if (params.oldEmail && params.oldEmail !== params.newEmail) {
+    revalidateTag(`customer-${params.oldEmail}`, { expire: 0 });
+    revalidateTag(`patient-email-${params.oldEmail}`, { expire: 0 });
+  }
+  if (params.customerId) {
+    revalidateTag(`customer-id-${params.customerId}`, { expire: 0 });
+    revalidateTag(`patients-cust-${params.customerId}`, { expire: 0 });
+    revalidateTag(`patient-cust-${params.customerId}`, { expire: 0 });
+  }
+  revalidatePath('/admin/settings/portal-users');
+  revalidatePath('/admin/settings/staff');
+  revalidatePath(`/admin/patients/${encodeURIComponent(params.patientId)}`);
+}
+
 async function provisionForExistingPatient(
-  input: Extract<ReturnType<ReturnType<typeof buildProvisionPortalAccountSchema>['parse']>, { mode: 'existing_patient' }>
-): Promise<{ success: true; data: ProvisionPortalAccountResult } | { success: false; error: string }> {
+  input: Extract<ReturnType<ReturnType<typeof buildProvisionPortalAccountSchema>['parse']>, { mode: 'existing_patient' }>,
+  actor: { readonly email: string; readonly staffRole: string }
+): Promise<
+  | { success: true; data: ProvisionPortalAccountResult }
+  | { success: false; error: string; conflict?: LinkPatientEmailConflict }
+> {
   const cleanEmail = input.email.trim().toLowerCase();
+
+  // Passwordless Google / Email-only linking path
+  if (input.authMethod === 'google_email_only') {
+    const linkResult = await linkPatientEmailByStaff(actor, {
+      patientId: input.patientId,
+      newEmail: cleanEmail,
+      locale: 'ar',
+    });
+    if (!linkResult.ok) {
+      return {
+        success: false,
+        error: linkResult.error,
+        conflict: linkResult.conflict,
+      };
+    }
+
+    revalidateLinkedPatientTags({
+      patientId: linkResult.patientId,
+      customerId: linkResult.customerId,
+      newEmail: linkResult.newEmail,
+      oldEmail: linkResult.oldEmail,
+    });
+
+    return {
+      success: true,
+      data: {
+        email: linkResult.newEmail,
+        fullName: input.fullNameHint || linkResult.newEmail,
+        mode: 'existing_patient',
+        actionTaken: 'email_linked',
+        patientId: linkResult.patientId,
+        customerId: linkResult.customerId,
+        preservedPrimaryCustomerEmail: linkResult.preservedPrimaryCustomerEmail,
+        frappeUserMigrated: linkResult.frappeUserMigrated,
+      },
+    };
+  }
+
   const [patient, existingEmailPatients] = await Promise.all([
     erpnextPatientGateway.findPatientByCode(input.patientId, { skipCache: true }),
     erpnextPatientGateway.findPatientsByEmail(cleanEmail),
@@ -130,6 +204,32 @@ async function provisionForExistingPatient(
     return {
       success: false,
       error: `ERR_EMAIL_BELONGS_TO_OTHER_PATIENT: البريد [${cleanEmail}] مستخدم بالفعل لملف مريض آخر (${emailOwner.name})`,
+      conflict: {
+        kind: 'other_patient',
+        email: cleanEmail,
+        conflictPatientId: emailOwner.name,
+        conflictPatientName: emailOwner.patient_name || emailOwner.name,
+      },
+    };
+  }
+
+  const customerGateway = new ERPNextCustomerGateway();
+  const existingEmailCustomer = await customerGateway.findCustomerByIdentifier(cleanEmail, {
+    skipCache: true,
+  });
+  if (
+    existingEmailCustomer &&
+    existingEmailCustomer.name !== (patient.customer || '').trim()
+  ) {
+    return {
+      success: false,
+      error: `ERR_EMAIL_OWNED_BY_ORPHAN_CUSTOMER: البريد [${cleanEmail}] مسجل مسبقاً كحساب عميل منفصل (${existingEmailCustomer.name}). استخدم أداة دمج الحسابات لربطه بهذا المريض دون ازدواجية.`,
+      conflict: {
+        kind: 'orphan_customer',
+        email: cleanEmail,
+        conflictCustomerId: existingEmailCustomer.name,
+        conflictCustomerName: existingEmailCustomer.customer_name || existingEmailCustomer.name,
+      },
     };
   }
 
@@ -148,7 +248,6 @@ async function provisionForExistingPatient(
     };
   }
 
-  const customerGateway = new ERPNextCustomerGateway();
   const { customer } = await resolveOrCreateCustomerForPatient(patient, cleanEmail, customerGateway);
 
   let actionTaken: 'created' | 'password_reset' = 'created';
@@ -157,9 +256,7 @@ async function provisionForExistingPatient(
     await erpnextUserAdminGateway.updateFrappeUser(cleanEmail, {
       newPassword: input.password,
       enabled: true,
-      ...(existingUser.userType !== STAFF_DIRECTORY_CONFIG.websiteUserType
-        ? { userType: STAFF_DIRECTORY_CONFIG.websiteUserType }
-        : {}),
+      ...buildPortalUserDemotionUpdates(existingUser),
     });
     actionTaken = 'password_reset';
   } else {
@@ -204,16 +301,12 @@ async function provisionForExistingPatient(
     customerId: customer.name,
   });
 
-  revalidateTag(`patient-${patient.name}`, { expire: 0 });
-  revalidateTag('doctype-patient', { expire: 0 });
-  revalidateTag(`customer-id-${customer.name}`, { expire: 0 });
-  revalidateTag(`customer-${cleanEmail}`, { expire: 0 });
-  revalidateTag(`patient-email-${cleanEmail}`, { expire: 0 });
-  revalidateTag(`patients-cust-${customer.name}`, { expire: 0 });
-  revalidateTag(`patient-cust-${customer.name}`, { expire: 0 });
-  revalidatePath('/admin/settings/portal-users');
-  revalidatePath('/admin/settings/staff');
-  revalidatePath(`/admin/patients/${encodeURIComponent(patient.name)}`);
+  revalidateLinkedPatientTags({
+    patientId: patient.name,
+    customerId: customer.name,
+    newEmail: cleanEmail,
+    oldEmail: patient.email,
+  });
 
   return {
     success: true,
@@ -278,13 +371,21 @@ async function provisionForNewCustomer(
  */
 export async function provisionPortalAccountAction(
   rawInput: ProvisionPortalAccountInput
-): Promise<{ success: boolean; data?: ProvisionPortalAccountResult; error?: string }> {
+): Promise<{
+  success: boolean;
+  data?: ProvisionPortalAccountResult;
+  error?: string;
+  conflict?: LinkPatientEmailConflict;
+}> {
   try {
     await requirePermission('admin:settings:staff_roles');
     await assertNotImpersonating('توفير حساب بوابة لمريض أو عميل');
 
     const session = await auth();
     const actorEmail = ((session?.user?.email as string) || '').trim().toLowerCase();
+    const actorRole = ((session?.user as { staffRole?: string; role?: string } | undefined)?.staffRole ||
+      (session?.user as { role?: string } | undefined)?.role ||
+      'admin');
     if (!actorEmail) {
       throw new Error('ERR_ACTOR_IDENTITY_MISSING: تعذر التحقق من هوية المستخدم الحالي');
     }
@@ -293,7 +394,7 @@ export async function provisionPortalAccountAction(
 
     const outcome =
       parsed.mode === 'existing_patient'
-        ? await provisionForExistingPatient(parsed)
+        ? await provisionForExistingPatient(parsed, { email: actorEmail, staffRole: actorRole })
         : await provisionForNewCustomer(parsed);
 
     if (!outcome.success) {
@@ -359,9 +460,7 @@ export async function togglePortalUserActiveAction(
 
     await erpnextUserAdminGateway.updateFrappeUser(frappeTarget, {
       enabled: parsed.active,
-      ...(erpUser.userType !== STAFF_DIRECTORY_CONFIG.websiteUserType
-        ? { userType: STAFF_DIRECTORY_CONFIG.websiteUserType }
-        : {}),
+      ...buildPortalUserDemotionUpdates(erpUser),
     });
 
     await setPortalAccountRevocationState([targetKey], !parsed.active);
@@ -408,9 +507,7 @@ export async function resetPortalUserPasswordAction(
 
     await erpnextUserAdminGateway.updateFrappeUser(frappeTarget, {
       newPassword: parsed.newPassword,
-      ...(erpUser.userType !== STAFF_DIRECTORY_CONFIG.websiteUserType
-        ? { userType: STAFF_DIRECTORY_CONFIG.websiteUserType }
-        : {}),
+      ...buildPortalUserDemotionUpdates(erpUser),
     });
 
     await recordSecurityAuditEvent(

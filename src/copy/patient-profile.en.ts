@@ -271,7 +271,14 @@ export const patientProfileCopyEn = {
         occupationPlaceholder: 'e.g., Software Engineer, Teacher...',
         otherSexNotice: 'This record currently uses "Other" for gender. Selecting Male or Female will update it.',
         unrecordedSexOption: 'Not recorded',
-        emailReadOnlyHint: 'Portal email is managed via Provision Portal Account to keep login credentials synced.',
+        emailLabel: 'Portal Email / Google Login',
+        emailPlaceholder: 'name@gmail.com',
+        emailSyntheticNotice:
+          'Currently using a temporary auto-generated email. Enter the patient\'s real Gmail to enable Google Sign-In directly (no password required).',
+        emailEditHint:
+          'Replacing this email links Google Sign-In directly without forcing a password reset.',
+        emailConflictMergeCta: 'Open Account Merge Tool',
+        emailReadOnlyHint: 'Portal email is managed by clinic managers via Edit Identity or Provision Portal Account.',
       },
       insuranceDialog: {
         title: 'Edit Medical Insurance',
@@ -328,6 +335,7 @@ export const patientProfileCopyEn = {
         genericSaveError: 'Unable to save patient changes. Please check the highlighted fields and try again.',
         nameRequired: 'Patient name must be at least 2 characters.',
         nameTooLong: 'Patient name cannot exceed 120 characters.',
+        invalidEmail: 'Please enter a valid email address.',
         invalidPhone: 'Please enter a valid phone number.',
         invalidDob: 'Date of birth must be a valid past date.',
         invalidExpiryDate: 'Insurance expiry must be a valid date (DD/MM/YYYY).',
@@ -885,6 +893,11 @@ export type PatientProfileCopy = {
         readonly occupationPlaceholder: string;
         readonly otherSexNotice: string;
         readonly unrecordedSexOption: string;
+        readonly emailLabel: string;
+        readonly emailPlaceholder: string;
+        readonly emailSyntheticNotice: string;
+        readonly emailEditHint: string;
+        readonly emailConflictMergeCta: string;
         readonly emailReadOnlyHint: string;
       };
       readonly insuranceDialog: {
@@ -930,6 +943,7 @@ export type PatientProfileCopy = {
         readonly genericSaveError: string;
         readonly nameRequired: string;
         readonly nameTooLong: string;
+        readonly invalidEmail: string;
         readonly invalidPhone: string;
         readonly invalidDob: string;
         readonly invalidExpiryDate: string;

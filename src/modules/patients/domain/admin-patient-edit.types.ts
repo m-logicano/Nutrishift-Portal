@@ -26,6 +26,7 @@ import {
 import { getPatientProfileCopy } from '@/copy/patient-profile';
 import { validatePhoneNumber } from '@/lib/phoneUtils';
 import { isValidPortalBirthDate } from './portal-profile.types';
+import type { LinkPatientEmailConflict } from '../application/link-patient-email.service';
 
 export type { NutritionEditableSectionKey, PatientEditableSex, PatientEditableStatus };
 
@@ -53,6 +54,7 @@ export type AdminPatientEditErrorCode =
   | 'VALIDATION'
   | 'NOT_FOUND'
   | 'CONFLICT'
+  | 'EMAIL_CONFLICT'
   | 'UNEXPECTED';
 
 export type AdminPatientEditActionResult =
@@ -66,6 +68,7 @@ export type AdminPatientEditActionResult =
       readonly code: AdminPatientEditErrorCode;
       readonly error: string;
       readonly fieldErrors?: Readonly<Record<string, string>>;
+      readonly emailConflict?: LinkPatientEmailConflict;
     };
 
 function stripControlChars(value: string): string {
@@ -142,6 +145,12 @@ export function createAdminUpdateIdentitySchema(locale: AdminUiLocale = 'ar') {
             .min(validation.minNameLength, errCopy.nameRequired)
             .max(validation.maxNameLength, errCopy.nameTooLong)
         ),
+      email: z
+        .preprocess(
+          preprocessOptionalNullableString,
+          z.string().email(errCopy.invalidEmail).nullable().optional()
+        )
+        .optional(),
       mobile: z
         .string()
         .transform((val) => val.trim())

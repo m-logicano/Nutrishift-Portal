@@ -34,6 +34,8 @@ import {
   updatePatientNutritionSectionByStaff,
   type AdminEditPatientDeps,
 } from './admin-edit-patient.service';
+import { linkPatientEmailByStaff } from './link-patient-email.service';
+import { isSyntheticPortalEmail } from '../domain/synthetic-email';
 
 function invalidatePatientCaches(patientId: string, includeDirectory: boolean): void {
   revalidateTag(PORTAL_PROFILE_CONFIG.cacheTags.patient(patientId), { expire: 0 });
@@ -87,9 +89,30 @@ function mapActionError(
   };
 }
 
+function invalidatePatientEmailCaches(
+  patientId: string,
+  emails: ReadonlyArray<string | null | undefined>,
+  customerId?: string | null
+): void {
+  revalidateTag(PORTAL_PROFILE_CONFIG.cacheTags.patient(patientId), { expire: 0 });
+  revalidateTag('doctype-patient', { expire: 0 });
+  for (const raw of emails) {
+    const clean = (raw || '').trim().toLowerCase();
+    if (!clean) continue;
+    revalidateTag(`customer-${clean}`, { expire: 0 });
+    revalidateTag(`patient-email-${clean}`, { expire: 0 });
+  }
+  if (customerId?.trim()) {
+    revalidateTag(`customer-id-${customerId.trim()}`, { expire: 0 });
+    revalidateTag(`patient-cust-${customerId.trim()}`, { expire: 0 });
+    revalidateTag(`patients-cust-${customerId.trim()}`, { expire: 0 });
+  }
+  revalidatePath('/admin/settings/portal-users');
+}
+
 /**
  * Staff Server Action: Updates patient identity, contact, and non-clinical metadata.
- * Restricted to frontdeskOps (admin, clinic_manager, receptionist); status changes require clinicManagement.
+ * Restricted to frontdeskOps (admin, clinic_manager, receptionist); status & email changes require clinicManagement.
  */
 export async function updatePatientIdentityAction(
   rawInput: AdminUpdateIdentityInput,
@@ -114,18 +137,58 @@ export async function updatePatientIdentityAction(
       };
     }
 
-    const result = await updatePatientIdentityByStaff(
-      { email: staff.email, staffRole: staff.staffRole },
-      parsed.data,
-      deps
-    );
-    if (!result.noChanges) {
+    const actor = { email: staff.email, staffRole: staff.staffRole };
+    const result = await updatePatientIdentityByStaff(actor, parsed.data, deps);
+    const changedFields = [...result.changedFields];
+
+    const requestedEmail = parsed.data.email?.trim().toLowerCase() || null;
+    const currentEmail = (result.patient.email || '').trim().toLowerCase() || null;
+    const emailChanged =
+      Boolean(requestedEmail) &&
+      requestedEmail !== currentEmail &&
+      !isSyntheticPortalEmail(requestedEmail);
+
+    if (emailChanged && requestedEmail) {
+      const canManageEmail = (STAFF_ROLE_GROUPS.clinicManagement as readonly string[]).includes(
+        staff.staffRole
+      );
+      if (!canManageEmail) {
+        return { success: false, code: 'UNAUTHORIZED', error: errCopy.statusForbidden };
+      }
+
+      const linkOutcome = await linkPatientEmailByStaff(actor, {
+        patientId: parsed.data.patientId,
+        newEmail: requestedEmail,
+        locale: locale === 'en' ? 'en' : 'ar',
+      });
+      if (!linkOutcome.ok) {
+        if (changedFields.length > 0) {
+          invalidatePatientCaches(parsed.data.patientId, true);
+        }
+        return {
+          success: false,
+          code: 'EMAIL_CONFLICT',
+          error: linkOutcome.error,
+          emailConflict: linkOutcome.conflict,
+        };
+      }
+      if (!linkOutcome.noChanges) {
+        changedFields.push('email');
+        invalidatePatientEmailCaches(
+          parsed.data.patientId,
+          [linkOutcome.oldEmail, linkOutcome.newEmail],
+          linkOutcome.customerId
+        );
+      }
+    }
+
+    if (changedFields.length > 0) {
       invalidatePatientCaches(parsed.data.patientId, true);
     }
     return {
       success: true,
-      changedFields: result.changedFields,
-      noChanges: result.noChanges,
+      changedFields,
+      noChanges: changedFields.length === 0,
     };
   } catch (err: unknown) {
     return mapActionError(err, locale, 'updatePatientIdentityAction');

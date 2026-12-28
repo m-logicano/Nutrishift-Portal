@@ -108,6 +108,12 @@ export interface StaffManagementCopy {
     readonly headerQuickButton: string;
     readonly modeExistingPatient: string;
     readonly modeNewCustomer: string;
+    readonly authMethodGoogleOnly: string;
+    readonly authMethodEmailPassword: string;
+    readonly googleOnlyHint: string;
+    readonly successEmailLinkedTitle: string;
+    readonly successEmailLinkedSubtitle: string;
+    readonly conflictMergeCta: string;
     readonly searchPatientLabel: string;
     readonly selectedPatientBanner: (name: string, id: string) => string;
     readonly fullNameLabel: string;
@@ -196,6 +202,7 @@ export interface StaffManagementCopy {
     readonly leadBadge: string;
     readonly misclassifiedBadge: string;
     readonly viewMedicalProfileBtn: string;
+    readonly linkMergeLeadBtn: string;
     readonly emptySearch: string;
     readonly loadErrorTitle: string;
     readonly resetPasswordTitle: string;
@@ -311,6 +318,12 @@ const AR_COPY: StaffManagementCopy = {
     headerQuickButton: 'حساب البوابة',
     modeExistingPatient: 'مريض مسجل بالعيادة',
     modeNewCustomer: 'عميل بوابة جديد',
+    authMethodGoogleOnly: 'ربط Gmail (دخول Google فقط)',
+    authMethodEmailPassword: 'بريد + كلمة مرور',
+    googleOnlyHint: 'يربط بريد Gmail مباشرة بملف المريض لتسجيل الدخول بحساب Google فوراً دون الحاجة لإنشاء كلمة مرور.',
+    successEmailLinkedTitle: 'تم ربط البريد الإلكتروني بملف المريض بنجاح',
+    successEmailLinkedSubtitle: 'يمكن للمريض الآن تسجيل الدخول فوراً عبر Google باستخدام البريد التالي:',
+    conflictMergeCta: 'فتح أداة دمج الحسابات',
     searchPatientLabel: 'اختر ملف المريض',
     selectedPatientBanner: (name, id) => `المريض المحدد: ${name} (${id})`,
     fullNameLabel: 'الاسم الكامل',
@@ -401,6 +414,7 @@ const AR_COPY: StaffManagementCopy = {
     leadBadge: 'عميل مسجل بدون ملف طبي',
     misclassifiedBadge: 'يتطلب تصحيح إلى Website User',
     viewMedicalProfileBtn: 'فتح الملف الطبي',
+    linkMergeLeadBtn: 'ربط / دمج بمريض',
     emptySearch: 'لا توجد حسابات بوابة مطابقة لنتائج البحث الحالية',
     loadErrorTitle: 'تعذر تحميل دليل حسابات البوابة',
     resetPasswordTitle: 'تحديث كلمة مرور حساب البوابة',
@@ -516,6 +530,12 @@ const EN_COPY: StaffManagementCopy = {
     headerQuickButton: 'Portal Login',
     modeExistingPatient: 'Existing Clinic Patient',
     modeNewCustomer: 'New Portal Customer',
+    authMethodGoogleOnly: 'Link Gmail (Google Login Only)',
+    authMethodEmailPassword: 'Email + Password',
+    googleOnlyHint: 'Links the patient\'s Gmail directly for instant Google Sign-In without requiring a password.',
+    successEmailLinkedTitle: 'Google Email Linked Successfully',
+    successEmailLinkedSubtitle: 'The patient can now sign in directly with Google using this email:',
+    conflictMergeCta: 'Open Account Merge Tool',
     searchPatientLabel: 'Select Patient File',
     selectedPatientBanner: (name, id) => `Selected Patient: ${name} (${id})`,
     fullNameLabel: 'Full Name',
@@ -606,6 +626,7 @@ const EN_COPY: StaffManagementCopy = {
     leadBadge: 'Registered Lead (No Medical Profile)',
     misclassifiedBadge: 'Needs Website User Fix',
     viewMedicalProfileBtn: 'Open Medical Profile',
+    linkMergeLeadBtn: 'Link / Merge to Patient',
     emptySearch: 'No portal accounts match your current filters',
     loadErrorTitle: 'Failed to load portal users directory',
     resetPasswordTitle: 'Reset Portal Account Password',
