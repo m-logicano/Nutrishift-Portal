@@ -66,6 +66,13 @@ export interface PortalCustomerCopy {
     successDescription: string;
     successTierNote: string;
     successCta: string;
+    existingClinicFileTitle: string;
+    existingClinicFileDescription: string;
+    existingClinicFileFamilyDescription: string;
+    existingClinicFileEmailHint: string;
+    otpClaimSendBtn: string;
+    otpClaimVerifyBtn: string;
+    otpClaimSuccessTitle: string;
   };
 }
 
@@ -140,5 +147,14 @@ export const PORTAL_CUSTOMER_COPY_AR: PortalCustomerCopy = {
       'تم تسجيل ملفك في قاعدة بيانات عيادات نيوتري شيفت وتخصيص رقم الملف الطبي التالي لك:',
     successTierNote: 'تم ربطك بالباقة الأساسية المجانية ومتابعة القياسات الحيوية.',
     successCta: 'الدخول للملف الطبي وتطور المقاسات الآن',
+    existingClinicFileTitle: 'يوجد لك ملف طبي مسجل بالفعل بالعيادة',
+    existingClinicFileDescription:
+      'رقم الهاتف هذا مرتبط بملف طبي حالي لدينا (مواعيدك وبياناتك محفوظة). يمكنك تأكيد ملكية الرقم عبر رمز واتساب لربط ملفك الطبي فوراً، أو التواصل مع الاستقبال.',
+    existingClinicFileFamilyDescription:
+      'رقم الهاتف هذا مشترك بين أكثر من فرد في نفس الحساب العائلي. يرجى التواصل مع استقبال العيادة لربط بريدك بملفك المحدد دون خلط بين أفراد العائلة.',
+    existingClinicFileEmailHint: 'شارك هذا البريد مع العيادة لإتمام الربط:',
+    otpClaimSendBtn: 'إرسال رمز التحقق عبر واتساب لربط ملفي الآن',
+    otpClaimVerifyBtn: 'تأكيد الرمز وربط ملفي الطبي',
+    otpClaimSuccessTitle: 'تم ربط ملفك الطبي بنجاح!',
   },
 };

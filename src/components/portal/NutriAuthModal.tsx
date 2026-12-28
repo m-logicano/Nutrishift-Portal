@@ -7,7 +7,6 @@ import {
   Mail,
   Lock,
   User,
-  Phone,
   Globe,
   Sparkles,
   ShieldCheck,
@@ -15,12 +14,15 @@ import {
   ArrowLeft,
   Loader2,
   ChevronDown,
+  MessageCircle,
 } from 'lucide-react';
 import { AUTH_CONFIG, resolveDefaultCountryForLocale } from '@/config/auth';
 import { resolveSafeCallbackPath } from '@/lib/auth/callback-url';
 import { AuthCopyLocale, getAuthCopy } from '@/copy/auth';
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import { evaluatePasswordStrength } from '@/lib/auth/password-strength';
+import { validatePhoneNumber } from '@/lib/phoneUtils';
+import { PhoneNumberField } from '@/components/forms/PhoneNumberField';
 import { AuthFeedbackBanner } from './auth/AuthFeedbackBanner';
 import { AuthIconInput } from './auth/AuthIconInput';
 import { PasswordStrengthMeter } from './auth/PasswordStrengthMeter';
@@ -119,6 +121,26 @@ interface NutriAuthModalContentProps {
   onClose: () => void;
 }
 
+const COUNTRY_VALUE_TO_ISO2: Record<string, string> = {
+  'مصر': 'eg',
+  'السعودية': 'sa',
+  'الإمارات': 'ae',
+  'الكويت': 'kw',
+  'قطر': 'qa',
+  'عمان': 'om',
+  'البحرين': 'bh',
+};
+
+const ISO2_TO_COUNTRY_VALUE: Record<string, string> = {
+  eg: 'مصر',
+  sa: 'السعودية',
+  ae: 'الإمارات',
+  kw: 'الكويت',
+  qa: 'قطر',
+  om: 'عمان',
+  bh: 'البحرين',
+};
+
 function NutriAuthModalContent({
   initialTab,
   onClose,
@@ -141,8 +163,33 @@ function NutriAuthModalContent({
   const [signUpPassword, setSignUpPassword] = useState('');
   const [signUpPhone, setSignUpPhone] = useState('');
   const [signUpCountry, setSignUpCountry] = useState(() => resolveDefaultCountryForLocale(locale));
+  const [signUpPhoneCountry, setSignUpPhoneCountry] = useState(
+    () => COUNTRY_VALUE_TO_ISO2[resolveDefaultCountryForLocale(locale)] || 'eg'
+  );
 
   const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotMode, setForgotMode] = useState<'phone' | 'email'>('phone');
+  const [forgotPhone, setForgotPhone] = useState('');
+  const [forgotPhoneCountry, setForgotPhoneCountry] = useState(
+    () => COUNTRY_VALUE_TO_ISO2[resolveDefaultCountryForLocale(locale)] || 'eg'
+  );
+  const [forgotOtpSent, setForgotOtpSent] = useState(false);
+  const [forgotOtpCode, setForgotOtpCode] = useState('');
+  const [forgotNewPassword, setForgotNewPassword] = useState('');
+
+  // Phase 2: Inline WhatsApp OTP activation for existing walk-in clinic patient during Sign Up
+  const [signupOtpMode, setSignupOtpMode] = useState(false);
+  const [signupOtpSent, setSignupOtpSent] = useState(false);
+  const [signupOtpCode, setSignupOtpCode] = useState('');
+  const [otpCooldown, setOtpCooldown] = useState(0);
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setOtpCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [otpCooldown]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -156,10 +203,14 @@ function NutriAuthModalContent({
     setActiveTab(nextTab);
     setErrorMsg(null);
     setSuccessMsg(null);
+    setSignupOtpMode(false);
+    setSignupOtpSent(false);
+    setSignupOtpCode('');
+    setForgotOtpSent(false);
+    setForgotOtpCode('');
+    setForgotNewPassword('');
   }, []);
 
-  const selectedCountryMeta =
-    AUTH_CONFIG.countries.find((c) => c.value === signUpCountry) || AUTH_CONFIG.countries[0];
   const SubmitArrow = isRtl ? ArrowLeft : ArrowRight;
 
   const handleSignIn = async (e: React.FormEvent) => {
@@ -196,7 +247,20 @@ function NutriAuthModalContent({
 
     const cleanEmail = signUpEmail.trim().toLowerCase();
     const cleanName = signUpName.trim();
-    const strength = evaluatePasswordStrength(signUpPassword, { email: cleanEmail, name: cleanName });
+    const phoneCheck = validatePhoneNumber(signUpPhone, undefined, signUpPhoneCountry);
+    if (!phoneCheck.isValid) {
+      setErrorMsg(
+        authLocale === 'en'
+          ? copy.errors.invalidPhone
+          : phoneCheck.error || copy.errors.invalidPhone
+      );
+      return;
+    }
+
+    const strength = evaluatePasswordStrength(signUpPassword, {
+      email: cleanEmail || undefined,
+      name: cleanName,
+    });
 
     if (!strength.isAcceptable) {
       setErrorMsg(copy.passwordStrength.weakRejectWarning);
@@ -210,29 +274,44 @@ function NutriAuthModalContent({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: cleanName,
-          email: cleanEmail,
+          phone: phoneCheck.formatted || signUpPhone.trim(),
+          phoneCountry: signUpPhoneCountry,
+          email: cleanEmail || undefined,
           password: signUpPassword,
-          phone: signUpPhone.trim(),
           country: signUpCountry,
           locale: authLocale,
         }),
       });
 
-      const data = (await res.json()) as { success?: boolean; error?: string };
+      const data = (await res.json()) as {
+        success?: boolean;
+        code?: string;
+        error?: string;
+        user?: { email?: string; phone?: string };
+      };
       if (!res.ok || !data.success) {
+        if (data.code === 'EXISTING_CLINIC_PHONE_CLAIMABLE') {
+          setSignupOtpMode(true);
+          setSignupOtpSent(false);
+          setSignupOtpCode('');
+          setErrorMsg(null);
+          return;
+        }
         setErrorMsg(data.error || copy.errors.signupGeneric);
         return;
       }
 
+      const loginIdentifier =
+        data.user?.email || cleanEmail || phoneCheck.formatted || signUpPhone.trim();
       const loginRes = await signIn('credentials', {
-        email: cleanEmail,
+        email: loginIdentifier,
         password: signUpPassword,
         redirect: false,
       });
 
       if (!loginRes || loginRes.error) {
         setErrorMsg(copy.errors.autoLoginFailedAfterSignup);
-        setSignInEmail(cleanEmail);
+        setSignInEmail(cleanEmail || phoneCheck.formatted || signUpPhone.trim());
         setActiveTab('signin');
         return;
       }
@@ -298,6 +377,179 @@ function NutriAuthModalContent({
       await signIn('google', { callbackUrl: AUTH_CONFIG.routes.home });
     } catch {
       setErrorMsg(copy.errors.googleGeneric);
+      setLoading(false);
+    }
+  };
+
+  const handleSendSignupActivateOtp = async () => {
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setLoading(true);
+    try {
+      const res = await fetch(AUTH_CONFIG.endpoints.otpSend, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: signUpPhone,
+          phoneCountry: signUpPhoneCountry,
+          purpose: 'activate_clinic_phone',
+          locale: authLocale,
+        }),
+      });
+      const data = (await res.json()) as {
+        success?: boolean;
+        error?: string;
+        cooldownSeconds?: number;
+        retryAfterSeconds?: number;
+      };
+      if (!res.ok || !data.success) {
+        setErrorMsg(data.error || copy.otp.errors.dispatchFailed);
+        if (data.retryAfterSeconds) setOtpCooldown(data.retryAfterSeconds);
+        return;
+      }
+      setSignupOtpSent(true);
+      setOtpCooldown(data.cooldownSeconds || AUTH_CONFIG.otp.resendCooldownSeconds);
+      setSuccessMsg(copy.otp.codeSentSuccess);
+    } catch {
+      setErrorMsg(copy.errors.networkError);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifySignupActivateOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setLoading(true);
+    try {
+      const cleanEmail = signUpEmail.trim().toLowerCase();
+      const res = await fetch(AUTH_CONFIG.endpoints.otpVerifyActivate, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: signUpPhone,
+          phoneCountry: signUpPhoneCountry,
+          code: signupOtpCode.trim(),
+          password: signUpPassword,
+          email: cleanEmail || undefined,
+          locale: authLocale,
+        }),
+      });
+      const data = (await res.json()) as {
+        success?: boolean;
+        error?: string;
+        user?: { email?: string };
+      };
+      if (!res.ok || !data.success || !data.user?.email) {
+        setErrorMsg(data.error || copy.otp.errors.invalidOrExpiredCode);
+        return;
+      }
+      const loginRes = await signIn('credentials', {
+        email: data.user.email,
+        password: signUpPassword,
+        redirect: false,
+      });
+      if (!loginRes || loginRes.error) {
+        setErrorMsg(copy.errors.autoLoginFailedAfterSignup);
+        setSignInEmail(signUpPhone);
+        setActiveTab('signin');
+        return;
+      }
+      setSuccessMsg(copy.messages.signupSuccessRedirecting);
+      navigateAfterAuth();
+    } catch {
+      setErrorMsg(copy.errors.networkError);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSendForgotOtp = async () => {
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    const phoneCheck = validatePhoneNumber(forgotPhone, undefined, forgotPhoneCountry);
+    if (!phoneCheck.isValid) {
+      setErrorMsg(
+        authLocale === 'en'
+          ? copy.errors.invalidPhone
+          : phoneCheck.error || copy.errors.invalidPhone
+      );
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch(AUTH_CONFIG.endpoints.otpSend, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: phoneCheck.formatted || forgotPhone.trim(),
+          phoneCountry: forgotPhoneCountry,
+          purpose: 'reset_password_phone',
+          locale: authLocale,
+        }),
+      });
+      const data = (await res.json()) as {
+        success?: boolean;
+        error?: string;
+        cooldownSeconds?: number;
+        retryAfterSeconds?: number;
+      };
+      if (!res.ok || !data.success) {
+        setErrorMsg(data.error || copy.otp.errors.dispatchFailed);
+        if (data.retryAfterSeconds) setOtpCooldown(data.retryAfterSeconds);
+        return;
+      }
+      setForgotOtpSent(true);
+      setOtpCooldown(data.cooldownSeconds || AUTH_CONFIG.otp.resendCooldownSeconds);
+      setSuccessMsg(copy.otp.codeSentSuccess);
+    } catch {
+      setErrorMsg(copy.errors.networkError);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyForgotResetOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    const strength = evaluatePasswordStrength(forgotNewPassword);
+    if (!strength.isAcceptable) {
+      setErrorMsg(copy.passwordStrength.weakRejectWarning);
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch(AUTH_CONFIG.endpoints.otpVerifyResetPassword, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: forgotPhone,
+          phoneCountry: forgotPhoneCountry,
+          code: forgotOtpCode.trim(),
+          newPassword: forgotNewPassword,
+          locale: authLocale,
+        }),
+      });
+      const data = (await res.json()) as {
+        success?: boolean;
+        message?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.success) {
+        setErrorMsg(data.error || copy.otp.errors.invalidOrExpiredCode);
+        return;
+      }
+      setSignInEmail(forgotPhone);
+      setForgotOtpSent(false);
+      setForgotOtpCode('');
+      setForgotNewPassword('');
+      setActiveTab('signin');
+      setSuccessMsg(data.message || copy.otp.resetSuccess);
+    } catch {
+      setErrorMsg(copy.errors.networkError);
+    } finally {
       setLoading(false);
     }
   };
@@ -528,8 +780,95 @@ function NutriAuthModalContent({
             </form>
           )}
 
-          {/* Sign Up Form */}
-          {activeTab === 'signup' && (
+          {/* Sign Up Form (Phone + Password default, Email optional + WhatsApp OTP activation for existing walk-in patients) */}
+          {activeTab === 'signup' && signupOtpMode && (
+            <form onSubmit={handleVerifySignupActivateOtp} className="space-y-3.5">
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-1.5 text-xs">
+                <div className="font-extrabold text-[#1C3B2B] flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
+                  <span>{copy.otp.activateTitle}</span>
+                </div>
+                <p className="text-slate-700 leading-relaxed">{copy.otp.activateDescription}</p>
+                <div className="font-mono font-bold text-[#1C3B2B]" dir="ltr">
+                  {signUpPhone}
+                </div>
+              </div>
+
+              {!signupOtpSent ? (
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={handleSendSignupActivateOtp}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl py-3 px-5 text-sm font-extrabold text-white bg-[#1C3B2B] hover:bg-[#12251B] transition disabled:opacity-60 cursor-pointer"
+                >
+                  {loading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <MessageCircle className="w-4 h-4 text-[#E7C67A]" />
+                  )}
+                  <span>{loading ? copy.otp.sendingCodeBtn : copy.otp.sendCodeBtn}</span>
+                </button>
+              ) : (
+                <>
+                  <div className="space-y-1.5">
+                    <label htmlFor="signup-otp-code" className="block text-[13px] font-bold text-[#1C3B2B]">
+                      {copy.otp.codeLabel}
+                    </label>
+                    <input
+                      id="signup-otp-code"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      dir="ltr"
+                      required
+                      value={signupOtpCode}
+                      onChange={(e) => setSignupOtpCode(e.target.value.replace(/\D/g, ''))}
+                      placeholder={copy.otp.codePlaceholder}
+                      className="w-full h-11 rounded-xl border border-slate-300 px-3 text-center font-mono text-lg font-extrabold tracking-[0.4em] text-[#1C3B2B] focus:border-[#1C3B2B] focus:outline-none focus:ring-4 focus:ring-[#1C3B2B]/10"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={loading || signupOtpCode.length !== 6}
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl py-3 px-5 text-sm font-extrabold text-white bg-[#1C3B2B] hover:bg-[#12251B] transition disabled:opacity-60 cursor-pointer"
+                  >
+                    {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                    <span>{loading ? copy.otp.verifyingBtn : copy.otp.verifyActivateBtn}</span>
+                  </button>
+                  <div className="text-center text-xs text-slate-500">
+                    {otpCooldown > 0 ? (
+                      <span>{copy.otp.resendWait(otpCooldown)}</span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={handleSendSignupActivateOtp}
+                        className="font-bold text-[#1C3B2B] hover:underline cursor-pointer"
+                      >
+                        {copy.otp.resendCodeBtn}
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSignupOtpMode(false);
+                  setSignupOtpSent(false);
+                  setSignupOtpCode('');
+                  setErrorMsg(null);
+                  setSuccessMsg(null);
+                }}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-4 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+              >
+                {copy.otp.cancelOtpBtn}
+              </button>
+            </form>
+          )}
+
+          {activeTab === 'signup' && !signupOtpMode && (
             <form id="ns-form-signup" onSubmit={handleSignUp} className="space-y-3">
               <AuthIconInput
                 id="signup-name"
@@ -545,18 +884,30 @@ function NutriAuthModalContent({
                 dataI18n="lbl_full_name"
               />
 
-              <AuthIconInput
-                id="signup-email"
-                type="email"
-                required
-                autoComplete="email"
-                placeholder={copy.fields.emailPlaceholder}
-                label={copy.fields.emailLabel}
-                icon={<Mail className="w-4 h-4" />}
-                value={signUpEmail}
-                onChange={(e) => setSignUpEmail(e.target.value)}
-                dataI18n="lbl_email"
-              />
+              <div className="space-y-1">
+                <PhoneNumberField
+                  id="signup-phone"
+                  label={copy.fields.phoneLabel}
+                  value={signUpPhone}
+                  countryCode={signUpPhoneCountry}
+                  required
+                  disabled={loading}
+                  locale={authLocale}
+                  onChange={(cleaned, iso2) => {
+                    setSignUpPhone(cleaned);
+                    if (iso2 !== signUpPhoneCountry) {
+                      setSignUpPhoneCountry(iso2);
+                      const mappedCountry = ISO2_TO_COUNTRY_VALUE[iso2];
+                      if (mappedCountry) {
+                        setSignUpCountry(mappedCountry);
+                      }
+                    }
+                  }}
+                />
+                <p className="text-[11px] font-medium text-slate-500">
+                  {copy.fields.phoneRequiredHint}
+                </p>
+              </div>
 
               <div className="space-y-2">
                 <AuthIconInput
@@ -582,51 +933,56 @@ function NutriAuthModalContent({
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <AuthIconInput
-                  id="signup-phone"
-                  type="tel"
-                  autoComplete="tel"
-                  placeholder={selectedCountryMeta.phonePlaceholder}
-                  label={copy.fields.phoneLabel}
-                  icon={<Phone className="w-4 h-4" />}
-                  value={signUpPhone}
-                  onChange={(e) => setSignUpPhone(e.target.value)}
-                  dataI18n="lbl_phone"
-                />
+              <AuthIconInput
+                id="signup-email"
+                type="email"
+                autoComplete="email"
+                placeholder={copy.fields.emailPlaceholder}
+                label={copy.fields.emailOptionalLabel}
+                icon={<Mail className="w-4 h-4" />}
+                value={signUpEmail}
+                onChange={(e) => setSignUpEmail(e.target.value)}
+                dataI18n="lbl_email"
+              />
 
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="signup-country"
-                    className="block text-[13px] font-bold text-[#1C3B2B] tracking-tight"
-                    data-ns-i18n="lbl_country"
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="signup-country"
+                  className="block text-[13px] font-bold text-[#1C3B2B] tracking-tight"
+                  data-ns-i18n="lbl_country"
+                >
+                  {copy.fields.countryLabel}
+                </label>
+                <div className="relative flex items-center group">
+                  <span
+                    className="pointer-events-none absolute start-3.5 flex items-center text-slate-400 group-focus-within:text-[#1C3B2B]"
+                    aria-hidden="true"
                   >
-                    {copy.fields.countryLabel}
-                  </label>
-                  <div className="relative flex items-center group">
-                    <span
-                      className="pointer-events-none absolute start-3.5 flex items-center text-slate-400 group-focus-within:text-[#1C3B2B]"
-                      aria-hidden="true"
-                    >
-                      <Globe className="w-4 h-4" />
-                    </span>
-                    <select
-                      id="signup-country"
-                      value={signUpCountry}
-                      onChange={(e) => setSignUpCountry(e.target.value)}
-                      className="w-full appearance-none rounded-xl border border-slate-200/90 bg-slate-50/75 py-2.5 ps-10 pe-8 text-[13.5px] font-medium text-slate-900 transition-all duration-200 focus:bg-white focus:border-[#1C3B2B] focus:outline-none focus:ring-4 focus:ring-[#1C3B2B]/10 cursor-pointer"
-                    >
-                      {AUTH_CONFIG.countries.map((country) => (
-                        <option key={country.value} value={country.value}>
-                          {country.flag} {authLocale === 'en' ? country.labelEn : country.labelAr}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown
-                      className="pointer-events-none absolute end-2.5 w-4 h-4 text-slate-400"
-                      aria-hidden="true"
-                    />
-                  </div>
+                    <Globe className="w-4 h-4" />
+                  </span>
+                  <select
+                    id="signup-country"
+                    value={signUpCountry}
+                    onChange={(e) => {
+                      const nextCountry = e.target.value;
+                      setSignUpCountry(nextCountry);
+                      const mappedIso = COUNTRY_VALUE_TO_ISO2[nextCountry];
+                      if (mappedIso) {
+                        setSignUpPhoneCountry(mappedIso);
+                      }
+                    }}
+                    className="w-full appearance-none rounded-xl border border-slate-200/90 bg-slate-50/75 py-2.5 ps-10 pe-8 text-[13.5px] font-medium text-slate-900 transition-all duration-200 focus:bg-white focus:border-[#1C3B2B] focus:outline-none focus:ring-4 focus:ring-[#1C3B2B]/10 cursor-pointer"
+                  >
+                    {AUTH_CONFIG.countries.map((country) => (
+                      <option key={country.value} value={country.value}>
+                        {country.flag} {authLocale === 'en' ? country.labelEn : country.labelAr}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    className="pointer-events-none absolute end-2.5 w-4 h-4 text-slate-400"
+                    aria-hidden="true"
+                  />
                 </div>
               </div>
 
@@ -654,40 +1010,174 @@ function NutriAuthModalContent({
             </form>
           )}
 
-          {/* Forgot Password Form */}
+          {/* Forgot Password Form (WhatsApp OTP by Phone default + Email Reset option) */}
           {activeTab === 'forgot' && (
-            <form id="ns-form-forgot" onSubmit={handleForgotPassword} className="space-y-4">
-              <AuthIconInput
-                id="forgot-email"
-                type="email"
-                required
-                autoComplete="email"
-                placeholder={copy.fields.emailPlaceholder}
-                label={copy.fields.emailLabel}
-                icon={<Mail className="w-4 h-4" />}
-                value={forgotEmail}
-                onChange={(e) => setForgotEmail(e.target.value)}
-                dataI18n="lbl_email"
-              />
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForgotMode('phone');
+                    setErrorMsg(null);
+                    setSuccessMsg(null);
+                  }}
+                  className={`py-2 px-2.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                    forgotMode === 'phone'
+                      ? 'bg-[#1C3B2B] text-white shadow-2xs'
+                      : 'text-slate-600 hover:text-[#1C3B2B]'
+                  }`}
+                >
+                  {copy.otp.forgotModePhone}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForgotMode('email');
+                    setErrorMsg(null);
+                    setSuccessMsg(null);
+                  }}
+                  className={`py-2 px-2.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                    forgotMode === 'email'
+                      ? 'bg-[#1C3B2B] text-white shadow-2xs'
+                      : 'text-slate-600 hover:text-[#1C3B2B]'
+                  }`}
+                >
+                  {copy.otp.forgotModeEmail}
+                </button>
+              </div>
 
-              <button
-                type="submit"
-                id="btn-submit-forgot"
-                disabled={loading}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl py-3 px-5 text-[14.5px] font-extrabold text-white shadow-lg shadow-[#1C3B2B]/20 hover:-translate-y-0.5 transition-all duration-200 disabled:opacity-65 disabled:pointer-events-none cursor-pointer"
-                style={{
-                  background: 'linear-gradient(135deg, #1C3B2B 0%, #26503B 100%)',
-                }}
-              >
-                {loading ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                    <span data-ns-i18n="btn_reset_send">{copy.actions.submittingForgot}</span>
-                  </>
-                ) : (
-                  <span data-ns-i18n="btn_reset_send">{copy.actions.submitForgot}</span>
-                )}
-              </button>
+              {forgotMode === 'phone' ? (
+                <form id="ns-form-forgot-phone" onSubmit={handleVerifyForgotResetOtp} className="space-y-3.5">
+                  <PhoneNumberField
+                    id="forgot-phone"
+                    label={copy.fields.phoneLabel}
+                    value={forgotPhone}
+                    countryCode={forgotPhoneCountry}
+                    required
+                    disabled={loading || forgotOtpSent}
+                    locale={authLocale}
+                    onChange={(cleaned, iso2) => {
+                      setForgotPhone(cleaned);
+                      if (iso2 !== forgotPhoneCountry) setForgotPhoneCountry(iso2);
+                    }}
+                  />
+
+                  {!forgotOtpSent ? (
+                    <button
+                      type="button"
+                      disabled={loading || !forgotPhone.trim()}
+                      onClick={handleSendForgotOtp}
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-xl py-3 px-5 text-sm font-extrabold text-white bg-[#1C3B2B] hover:bg-[#12251B] transition disabled:opacity-60 cursor-pointer"
+                    >
+                      {loading ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <MessageCircle className="w-4 h-4 text-[#E7C67A]" />
+                      )}
+                      <span>{loading ? copy.otp.sendingCodeBtn : copy.otp.sendCodeBtn}</span>
+                    </button>
+                  ) : (
+                    <>
+                      <div className="space-y-1.5">
+                        <label htmlFor="forgot-otp-code" className="block text-[13px] font-bold text-[#1C3B2B]">
+                          {copy.otp.codeLabel}
+                        </label>
+                        <input
+                          id="forgot-otp-code"
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={6}
+                          dir="ltr"
+                          required
+                          value={forgotOtpCode}
+                          onChange={(e) => setForgotOtpCode(e.target.value.replace(/\D/g, ''))}
+                          placeholder={copy.otp.codePlaceholder}
+                          className="w-full h-11 rounded-xl border border-slate-300 px-3 text-center font-mono text-lg font-extrabold tracking-[0.4em] text-[#1C3B2B] focus:border-[#1C3B2B] focus:outline-none focus:ring-4 focus:ring-[#1C3B2B]/10"
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <AuthIconInput
+                          id="forgot-new-password"
+                          type="password"
+                          required
+                          minLength={AUTH_CONFIG.password.minLength}
+                          autoComplete="new-password"
+                          placeholder={copy.fields.passwordPlaceholder}
+                          label={copy.otp.newPasswordLabel}
+                          icon={<Lock className="w-4 h-4" />}
+                          value={forgotNewPassword}
+                          onChange={(e) => setForgotNewPassword(e.target.value)}
+                          showPasswordLabel={copy.fields.showPasswordAria}
+                          hidePasswordLabel={copy.fields.hidePasswordAria}
+                        />
+                        <PasswordStrengthMeter
+                          password={forgotNewPassword}
+                          locale={authLocale}
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={loading || forgotOtpCode.length !== 6}
+                        className="w-full inline-flex items-center justify-center gap-2 rounded-xl py-3 px-5 text-sm font-extrabold text-white bg-[#1C3B2B] hover:bg-[#12251B] transition disabled:opacity-60 cursor-pointer"
+                      >
+                        {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+                        <span>{loading ? copy.otp.verifyingBtn : copy.otp.verifyResetBtn}</span>
+                      </button>
+
+                      <div className="text-center text-xs text-slate-500">
+                        {otpCooldown > 0 ? (
+                          <span>{copy.otp.resendWait(otpCooldown)}</span>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={loading}
+                            onClick={handleSendForgotOtp}
+                            className="font-bold text-[#1C3B2B] hover:underline cursor-pointer"
+                          >
+                            {copy.otp.resendCodeBtn}
+                          </button>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </form>
+              ) : (
+                <form id="ns-form-forgot" onSubmit={handleForgotPassword} className="space-y-4">
+                  <AuthIconInput
+                    id="forgot-email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    placeholder={copy.fields.emailPlaceholder}
+                    label={copy.fields.emailLabel}
+                    icon={<Mail className="w-4 h-4" />}
+                    value={forgotEmail}
+                    onChange={(e) => setForgotEmail(e.target.value)}
+                    dataI18n="lbl_email"
+                  />
+
+                  <button
+                    type="submit"
+                    id="btn-submit-forgot"
+                    disabled={loading}
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl py-3 px-5 text-[14.5px] font-extrabold text-white shadow-lg shadow-[#1C3B2B]/20 hover:-translate-y-0.5 transition-all duration-200 disabled:opacity-65 disabled:pointer-events-none cursor-pointer"
+                    style={{
+                      background: 'linear-gradient(135deg, #1C3B2B 0%, #26503B 100%)',
+                    }}
+                  >
+                    {loading ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                        <span data-ns-i18n="btn_reset_send">{copy.actions.submittingForgot}</span>
+                      </>
+                    ) : (
+                      <span data-ns-i18n="btn_reset_send">{copy.actions.submitForgot}</span>
+                    )}
+                  </button>
+                </form>
+              )}
 
               <button
                 type="button"
@@ -697,7 +1187,7 @@ function NutriAuthModalContent({
               >
                 {copy.actions.backToSignin}
               </button>
-            </form>
+            </div>
           )}
 
           {/* Clinical Security Footer */}

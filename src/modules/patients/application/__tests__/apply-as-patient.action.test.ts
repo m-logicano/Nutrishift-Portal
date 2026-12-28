@@ -18,6 +18,7 @@ vi.mock('../../infrastructure/erpnext-patient.gateway', () => {
   const ERPNextPatientGateway = vi.fn();
   ERPNextPatientGateway.prototype.createPatient = vi.fn();
   ERPNextPatientGateway.prototype.findPatientsByCustomer = vi.fn();
+  ERPNextPatientGateway.prototype.findPatientsByPhone = vi.fn().mockResolvedValue([]);
   return { ERPNextPatientGateway };
 });
 
@@ -224,5 +225,41 @@ describe('applyAsPatientAction (US2)', () => {
     expect(revalidatePath).toHaveBeenCalledWith('/');
     expect(revalidatePath).toHaveBeenCalledWith('/book');
     expect(revalidateTag).toHaveBeenCalledWith('patient-cust-CUST-555', { expire: 0 });
+  });
+
+  it('blocks duplicate Patient creation when submitted phone already matches an existing clinic patient', async () => {
+    vi.mocked(auth).mockResolvedValueOnce({
+      user: { email: 'newgmail@gmail.com', name: 'Sara' },
+    } as never);
+
+    vi.mocked(resolvePatientByIdentifier).mockResolvedValueOnce({
+      customer: { name: 'CUST-GMAIL' } as never,
+      patient: null,
+    });
+
+    ERPNextPatientGateway.prototype.findPatientsByPhone = vi.fn().mockResolvedValueOnce([
+      {
+        name: 'PAT-EXISTING-001',
+        patient_name: 'سارة أحمد',
+        mobile: '+201012345678',
+        status: 'Active',
+      },
+    ]);
+
+    const createPatientMock = vi.fn();
+    ERPNextPatientGateway.prototype.createPatient = createPatientMock;
+
+    const result = await applyAsPatientAction({
+      customerId: 'CUST-GMAIL',
+      patientName: 'سارة أحمد',
+      sex: 'Female',
+      dob: '1995-04-12',
+      mobile: '01012345678',
+      country: 'Egypt',
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.code).toBe('EXISTING_CLINIC_PATIENT');
+    expect(createPatientMock).not.toHaveBeenCalled();
   });
 });

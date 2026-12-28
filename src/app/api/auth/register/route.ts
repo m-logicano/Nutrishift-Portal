@@ -5,19 +5,27 @@ import { findOrCreateGhostMember } from '@/lib/ghost/admin';
 import { publishDomainEvent } from '@/modules/workflows/infrastructure/event-bus.listener';
 import { AUTH_CONFIG } from '@/config/auth';
 import { AuthCopyLocale, getAuthCopy } from '@/copy/auth';
+import { validatePhoneNumber } from '@/lib/phoneUtils';
+import { buildSyntheticPortalEmail } from '@/modules/patients/domain/synthetic-email';
+import { checkRegistrationConflicts } from '@/modules/auth/application/check-registration-conflicts.service';
 
 const RegisterSchema = z.object({
   name: z.string().trim().min(AUTH_CONFIG.password.minNameLength),
-  email: z.string().trim().email(),
+  phone: z.string().trim().min(8),
+  phoneCountry: z.string().trim().min(2).max(2).optional().default('eg'),
+  email: z.string().trim().email().optional().or(z.literal('')),
   password: z.string().min(AUTH_CONFIG.password.minLength),
-  phone: z.string().optional().default(''),
   country: z.string().optional().default('مصر'),
   locale: z.enum(['ar', 'en']).optional().default('ar'),
 });
 
-function resolveSchemaErrorMessage(issuePath: PropertyKey | undefined, locale: AuthCopyLocale): string {
+function resolveSchemaErrorMessage(
+  issuePath: PropertyKey | undefined,
+  locale: AuthCopyLocale
+): string {
   const copy = getAuthCopy(locale);
   if (issuePath === 'name') return copy.errors.invalidName;
+  if (issuePath === 'phone') return copy.errors.invalidPhone;
   if (issuePath === 'email') return copy.errors.invalidEmail;
   if (issuePath === 'password') return copy.errors.invalidPasswordLength;
   return copy.errors.signupGeneric;
@@ -27,7 +35,12 @@ export async function POST(request: NextRequest) {
   let requestedLocale: AuthCopyLocale = 'ar';
   try {
     const rawBody: unknown = await request.json();
-    if (rawBody && typeof rawBody === 'object' && 'locale' in rawBody && (rawBody as { locale?: unknown }).locale === 'en') {
+    if (
+      rawBody &&
+      typeof rawBody === 'object' &&
+      'locale' in rawBody &&
+      (rawBody as { locale?: unknown }).locale === 'en'
+    ) {
       requestedLocale = 'en';
     }
 
@@ -40,15 +53,49 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { name, email, password, phone, country, locale } = parsed.data;
+    const { name, phone, phoneCountry, email, password, country, locale } = parsed.data;
     const copy = getAuthCopy(locale);
 
-    // 1. Create Frappe User & Customer in ERPNext (Source of Truth — fail-loud)
+    const phoneValidation = validatePhoneNumber(phone, undefined, phoneCountry.toLowerCase());
+    if (!phoneValidation.isValid) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: locale === 'en' ? copy.errors.invalidPhone : phoneValidation.error || copy.errors.invalidPhone,
+        },
+        { status: 400 }
+      );
+    }
+
+    const normalizedPhone = phoneValidation.formatted || phone.trim();
+    const cleanEmail = (email || '').trim().toLowerCase();
+    const resolvedEmail = cleanEmail || buildSyntheticPortalEmail(normalizedPhone);
+    if (!resolvedEmail) {
+      return NextResponse.json(
+        { success: false, error: copy.errors.invalidPhone },
+        { status: 400 }
+      );
+    }
+
+    // 1. Pre-registration security & duplicate guard (blocks takeover of existing clinic records)
+    const conflict = await checkRegistrationConflicts({
+      email: cleanEmail || undefined,
+      phone: normalizedPhone,
+      locale,
+    });
+    if (!conflict.ok) {
+      return NextResponse.json(
+        { success: false, code: conflict.code, error: conflict.error },
+        { status: conflict.statusCode }
+      );
+    }
+
+    // 2. Create Frappe User & Customer in ERPNext (Source of Truth — fail-loud)
     const erpResult = await createERPNextUserWithPassword({
       name,
-      email,
+      email: resolvedEmail,
       password,
-      phone,
+      phone: normalizedPhone,
       country,
       locale,
     });
@@ -60,21 +107,23 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 2. Provision or sync Member in Ghost CMS (Background non-blocking)
-    findOrCreateGhostMember({
-      email,
-      name,
-      note: `الهاتف: ${phone || 'غير مسجل'} | الدولة: ${country} | عميل: ${erpResult.customer?.name || 'جديد'}`,
-      labels: ['Portal-User', 'Website-Signup', 'Customer', country],
-    }).catch((e) => console.warn('[Register Route] Ghost member provision notice:', e));
+    // 3. Provision or sync Member in Ghost CMS (Background non-blocking, only for real email)
+    if (cleanEmail) {
+      findOrCreateGhostMember({
+        email: cleanEmail,
+        name,
+        note: `الهاتف: ${normalizedPhone} | الدولة: ${country} | عميل: ${erpResult.customer?.name || 'جديد'}`,
+        labels: ['Portal-User', 'Website-Signup', 'Customer', country],
+      }).catch((e) => console.warn('[Register Route] Ghost member provision notice:', e));
+    }
 
-    // 3. Publish domain event to Workflows Center
+    // 4. Publish domain event to Workflows Center
     publishDomainEvent('auth.user_registered', {
       customerId: erpResult.customer?.name || '',
       patientId: '',
       patientName: name,
-      email,
-      phone,
+      email: resolvedEmail,
+      phone: normalizedPhone,
       country,
     }).catch((e) => console.error('[Register Route] Workflow dispatch notice:', e));
 
@@ -82,7 +131,8 @@ export async function POST(request: NextRequest) {
       success: true,
       message: copy.messages.signupSuccessRedirecting,
       user: {
-        email,
+        email: resolvedEmail,
+        phone: normalizedPhone,
         name,
         kind: 'customer',
         patient_id: '',

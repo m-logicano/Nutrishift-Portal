@@ -12,10 +12,12 @@ import { validatePhoneNumber } from '@/lib/phoneUtils';
 import { getCountryEnglishName } from '@/lib/locations/location-helpers';
 import { formatZodError, extractZodFieldErrors } from '@/lib/validation/zod-error';
 import { triggerPatientExternalSyncSafe } from '@/modules/integrations/application/patient-external-sync.service';
+import { normalizePhoneDual } from '../domain/phone-normalizer';
 
 export interface ApplyAsPatientResult {
   success: boolean;
   patientId?: string;
+  code?: 'EXISTING_CLINIC_PATIENT' | 'EXISTING_CLINIC_PATIENT_FAMILY';
   error?: string;
   fieldErrors?: Record<string, string>;
 }
@@ -112,6 +114,30 @@ export async function applyAsPatientAction(
     }
 
     const patientGateway = new ERPNextPatientGateway();
+
+    // Prevent creating a duplicate Patient chart when this phone already belongs to a clinic Patient
+    if (typeof patientGateway.findPatientsByPhone === 'function') {
+      const dualPhone = normalizePhoneDual(normalizedPhone);
+      const phoneCandidates = await patientGateway.findPatientsByPhone([
+        dualPhone.e164,
+        dualPhone.rawLocal,
+        dualPhone.digitsOnly,
+      ]);
+      if (phoneCandidates.length > 0) {
+        const activeMatches = phoneCandidates.filter(
+          (p) => (p.status || 'Active').trim().toLowerCase() !== 'disabled'
+        );
+        const isFamilyShared = activeMatches.length > 1;
+        return {
+          success: false,
+          code: isFamilyShared ? 'EXISTING_CLINIC_PATIENT_FAMILY' : 'EXISTING_CLINIC_PATIENT',
+          error: isFamilyShared
+            ? 'رقم الهاتف هذا مشترك بين أكثر من فرد في نفس العائلة. يرجى التواصل مع استقبال العيادة لربط ملفك المحدد.'
+            : 'رقم الهاتف هذا مسجل بالفعل لملف طبي في العيادة. يمكنك تأكيد ملكية الرقم عبر رمز واتساب لربط ملفك الآن.',
+        };
+      }
+    }
+
     const fullPatientName = input.patientName.trim();
 
     const patientDoc = await patientGateway.createPatient({

@@ -71,5 +71,14 @@ export const PORTAL_CUSTOMER_COPY_EN: PortalCustomerCopy = {
       'Your clinical record has been registered at Nutrishift Clinics with your official Medical File ID:',
     successTierNote: 'You have been enrolled in the free baseline tier with body measurement tracking.',
     successCta: 'Enter Medical File & Measurements Hub',
+    existingClinicFileTitle: 'You Already Have a Clinic Medical File',
+    existingClinicFileDescription:
+      'This phone number already matches an existing medical chart at Nutrishift (your appointments and records are safe). Verify ownership via WhatsApp code to link your chart immediately, or contact clinic reception.',
+    existingClinicFileFamilyDescription:
+      'This phone number is shared by multiple family members on one account. Please contact clinic reception so we connect your email to the exact family member chart.',
+    existingClinicFileEmailHint: 'Share this email with the clinic to link your account:',
+    otpClaimSendBtn: 'Send WhatsApp Code to Link My File Now',
+    otpClaimVerifyBtn: 'Verify Code & Link Medical File',
+    otpClaimSuccessTitle: 'Your Medical File Is Now Linked!',
   },
 };

@@ -12,12 +12,35 @@ export interface AuthCountryOption {
   readonly phonePlaceholder: string;
 }
 
+export const OTP_PURPOSES = [
+  'claim_medical_file',
+  'activate_clinic_phone',
+  'reset_password_phone',
+] as const;
+
+export type OtpPurpose = (typeof OTP_PURPOSES)[number];
+
 export const AUTH_CONFIG = {
   endpoints: {
     register: '/api/auth/register',
     forgotPassword: '/api/auth/forgot-password',
     authConfig: '/api/auth/config',
     googleGsiScript: 'https://accounts.google.com/gsi/client',
+    otpSend: '/api/auth/otp/send',
+    otpVerifyClaim: '/api/auth/otp/verify-claim',
+    otpVerifyActivate: '/api/auth/otp/verify-activate',
+    otpVerifyResetPassword: '/api/auth/otp/verify-reset-password',
+  },
+  otp: {
+    codeLength: 6,
+    ttlSeconds: 300, // 5 minutes
+    resendCooldownSeconds: 60,
+    maxVerifyAttempts: 5,
+    maxSendsPerHourPerPhone: 5,
+    hourlyWindowSeconds: 3600,
+    redisKeyPrefix: 'nutrishift:auth:otp',
+    cooldownKeyPrefix: 'nutrishift:auth:otp-cooldown',
+    channel: 'whatsapp' as const,
   },
   routes: {
     home: '/',

@@ -17,8 +17,10 @@ import {
   GenderSelectorField,
   type LocationCascadeValue,
 } from '@/components/forms';
-import { Sparkles, CheckCircle2, AlertCircle, Loader2, User } from 'lucide-react';
+import { Sparkles, CheckCircle2, AlertCircle, Loader2, User, MessageCircle, ShieldCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { AUTH_CONFIG } from '@/config/auth';
+import { getAuthCopy } from '@/copy/auth';
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import { getCountryEnglishName } from '@/lib/locations/location-helpers';
 import {
@@ -99,7 +101,14 @@ export function ApplyAsPatientDialog({
   const schema = useMemo(() => createApplyAsPatientSchema(activeLang), [activeLang]);
 
   const [serverError, setServerError] = useState<string | null>(null);
+  const [existingClinicState, setExistingClinicState] = useState<null | 'claimable' | 'family'>(null);
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [otpBusy, setOtpBusy] = useState(false);
+  const [otpCooldown, setOtpCooldown] = useState(0);
+  const [otpFeedback, setOtpFeedback] = useState<string | null>(null);
   const [createdPatientId, setCreatedPatientId] = useState<string | null>(null);
+  const authCopy = getAuthCopy(activeLang);
 
   const {
     register,
@@ -129,8 +138,17 @@ export function ApplyAsPatientDialog({
 
   const watchedCountryCode = useWatch({ control, name: 'countryCode' }) || 'EG';
   const watchedPhoneCountry = useWatch({ control, name: 'phoneCountry' }) || 'eg';
+  const watchedMobile = useWatch({ control, name: 'mobile' }) || '';
   const watchedGovernorate = useWatch({ control, name: 'governorate' }) || '';
   const watchedCity = useWatch({ control, name: 'city' }) || '';
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setOtpCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [otpCooldown]);
 
   useEffect(() => {
     setValue('customerId', customerId || '', { shouldValidate: false });
@@ -174,12 +192,86 @@ export function ApplyAsPatientDialog({
 
   const handleClose = () => {
     setServerError(null);
+    setExistingClinicState(null);
+    setOtpSent(false);
+    setOtpCode('');
+    setOtpFeedback(null);
+    setOtpCooldown(0);
     if (createdPatientId) {
       handleFinishAndReload();
       return;
     }
     setCreatedPatientId(null);
     onClose();
+  };
+
+  const handleSendClaimOtp = async () => {
+    setServerError(null);
+    setOtpFeedback(null);
+    setOtpBusy(true);
+    try {
+      const res = await fetch(AUTH_CONFIG.endpoints.otpSend, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: watchedMobile,
+          phoneCountry: watchedPhoneCountry,
+          purpose: 'claim_medical_file',
+          locale: activeLang,
+        }),
+      });
+      const data = (await res.json()) as {
+        success?: boolean;
+        error?: string;
+        cooldownSeconds?: number;
+        retryAfterSeconds?: number;
+      };
+      if (!res.ok || !data.success) {
+        setServerError(data.error || authCopy.otp.errors.dispatchFailed);
+        if (data.retryAfterSeconds) setOtpCooldown(data.retryAfterSeconds);
+        return;
+      }
+      setOtpSent(true);
+      setOtpCooldown(data.cooldownSeconds || AUTH_CONFIG.otp.resendCooldownSeconds);
+      setOtpFeedback(authCopy.otp.codeSentSuccess);
+    } catch {
+      setServerError(authCopy.errors.networkError);
+    } finally {
+      setOtpBusy(false);
+    }
+  };
+
+  const handleVerifyClaimOtp = async () => {
+    setServerError(null);
+    setOtpBusy(true);
+    try {
+      const res = await fetch(AUTH_CONFIG.endpoints.otpVerifyClaim, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: watchedMobile,
+          phoneCountry: watchedPhoneCountry,
+          code: otpCode.trim(),
+          locale: activeLang,
+        }),
+      });
+      const data = (await res.json()) as {
+        success?: boolean;
+        patientId?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.success || !data.patientId) {
+        setServerError(data.error || authCopy.otp.errors.invalidOrExpiredCode);
+        return;
+      }
+      await refreshPortalSession();
+      setCreatedPatientId(data.patientId);
+      onSuccess?.(data.patientId);
+    } catch {
+      setServerError(authCopy.errors.networkError);
+    } finally {
+      setOtpBusy(false);
+    }
   };
 
   const handleLocationChange = (next: LocationCascadeValue) => {
@@ -194,12 +286,25 @@ export function ApplyAsPatientDialog({
 
   const onValidSubmit = async (data: ApplyAsPatientInput) => {
     setServerError(null);
+    setExistingClinicState(null);
+    setOtpSent(false);
+    setOtpCode('');
+    setOtpFeedback(null);
     try {
       const res = await applyAsPatientAction(data);
       if (res.success && res.patientId) {
         await refreshPortalSession();
         setCreatedPatientId(res.patientId);
         onSuccess?.(res.patientId);
+        return;
+      }
+
+      if (res.code === 'EXISTING_CLINIC_PATIENT') {
+        setExistingClinicState('claimable');
+        return;
+      }
+      if (res.code === 'EXISTING_CLINIC_PATIENT_FAMILY') {
+        setExistingClinicState('family');
         return;
       }
 
@@ -285,6 +390,113 @@ export function ApplyAsPatientDialog({
               className="p-6 sm:p-7 space-y-5 text-start bg-white"
             >
               {(() => {
+                if (existingClinicState) {
+                  return (
+                    <div
+                      role="alert"
+                      className="p-4 rounded-2xl bg-amber-50/90 border border-amber-300 text-amber-950 text-xs space-y-3"
+                    >
+                      <div className="flex items-center gap-2 font-extrabold text-amber-900">
+                        <ShieldCheck className="w-4 h-4 shrink-0 text-[#1C3B2B]" />
+                        <span>{copy.existingClinicFileTitle}</span>
+                      </div>
+                      <p className="leading-relaxed text-amber-900/90">
+                        {existingClinicState === 'family'
+                          ? copy.existingClinicFileFamilyDescription
+                          : copy.existingClinicFileDescription}
+                      </p>
+
+                      {existingClinicState === 'claimable' && (
+                        <div className="space-y-2.5 pt-1">
+                          {otpFeedback && (
+                            <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-emerald-900 font-semibold">
+                              {otpFeedback}
+                            </div>
+                          )}
+                          {serverError && (
+                            <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-rose-800 font-semibold">
+                              {serverError}
+                            </div>
+                          )}
+
+                          {!otpSent ? (
+                            <button
+                              type="button"
+                              disabled={otpBusy}
+                              onClick={handleSendClaimOtp}
+                              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1C3B2B] hover:bg-[#12251B] text-white text-xs font-bold transition disabled:opacity-50 cursor-pointer"
+                            >
+                              {otpBusy ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <MessageCircle className="w-3.5 h-3.5 text-[#E7C67A]" />
+                              )}
+                              <span>
+                                {otpBusy ? authCopy.otp.sendingCodeBtn : copy.otpClaimSendBtn}
+                              </span>
+                            </button>
+                          ) : (
+                            <div className="space-y-2.5 rounded-xl bg-white border border-amber-200 p-3">
+                              <label
+                                htmlFor="claim-otp-input"
+                                className="block text-xs font-bold text-[#1C3B2B]"
+                              >
+                                {authCopy.otp.codeLabel}
+                              </label>
+                              <div className="flex flex-col sm:flex-row gap-2">
+                                <input
+                                  id="claim-otp-input"
+                                  type="text"
+                                  inputMode="numeric"
+                                  maxLength={6}
+                                  dir="ltr"
+                                  value={otpCode}
+                                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
+                                  placeholder={authCopy.otp.codePlaceholder}
+                                  className="flex-1 h-10 rounded-xl border border-slate-300 px-3 text-center font-mono text-base font-extrabold tracking-[0.35em] text-[#1C3B2B] focus:border-[#1C3B2B] focus:outline-none focus:ring-2 focus:ring-[#1C3B2B]/15"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={otpBusy || otpCode.length !== 6}
+                                  onClick={handleVerifyClaimOtp}
+                                  className="px-4 py-2 rounded-xl bg-[#1C3B2B] hover:bg-[#12251B] text-white text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                                >
+                                  {otpBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                                  <span>
+                                    {otpBusy ? authCopy.otp.verifyingBtn : copy.otpClaimVerifyBtn}
+                                  </span>
+                                </button>
+                              </div>
+                              <div className="flex items-center justify-between text-[11px] text-slate-500">
+                                {otpCooldown > 0 ? (
+                                  <span>{authCopy.otp.resendWait(otpCooldown)}</span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={otpBusy}
+                                    onClick={handleSendClaimOtp}
+                                    className="font-bold text-[#1C3B2B] hover:underline cursor-pointer"
+                                  >
+                                    {authCopy.otp.resendCodeBtn}
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {defaultEmail && (
+                        <div className="pt-1 flex flex-wrap items-center gap-1.5 font-semibold text-[#1C3B2B]">
+                          <span>{copy.existingClinicFileEmailHint}</span>
+                          <span className="font-mono bg-white border border-amber-200 px-2 py-0.5 rounded-md">
+                            {defaultEmail}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
                 const bannerError = serverError || errors.customerId?.message;
                 if (!bannerError) return null;
                 return (
