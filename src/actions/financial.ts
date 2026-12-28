@@ -19,6 +19,10 @@ import { erpnext } from '@/lib/erpnext/client';
 import { getClinicToday } from '@/lib/timezone';
 import { companyAccountingGateway } from '@/modules/billing/infrastructure/company-accounting.gateway';
 import { resolveModeOfPayment } from '@/modules/billing/service';
+import {
+  buildAppointmentSalesInvoicePayload,
+  resolvePersistedAppointmentAmounts,
+} from '@/modules/billing/appointment-pricing-resolver';
 import { getPatientProfile } from '@/lib/erpnext/services';
 import { revalidatePath, revalidateTag } from 'next/cache';
 
@@ -150,14 +154,32 @@ export async function invoiceUnbilledAppointmentAction(appointmentId: string): P
     }
 
     const postingDate = String(apptDoc.appointment_date || getClinicToday());
-    const grossFee = Number(apptDoc.custom_fee_gross ?? apptDoc.paid_amount);
+    const toOptNum = (v: unknown): number | null => {
+      if (typeof v === 'number' && Number.isFinite(v)) return v;
+      if (typeof v === 'string' && v.trim() !== '') {
+        const parsed = Number(v);
+        return Number.isFinite(parsed) ? parsed : null;
+      }
+      return null;
+    };
+    const resolvedAmounts = resolvePersistedAppointmentAmounts({
+      custom_fee_gross: toOptNum(apptDoc.custom_fee_gross),
+      custom_discount_amount: toOptNum(apptDoc.custom_discount_amount),
+      custom_net_amount: toOptNum(apptDoc.custom_net_amount),
+      custom_price_snapshot:
+        typeof apptDoc.custom_price_snapshot === 'string' ? apptDoc.custom_price_snapshot : null,
+      custom_payment_status:
+        typeof apptDoc.custom_payment_status === 'string' ? apptDoc.custom_payment_status : null,
+      fallbackGrossFee: toOptNum(apptDoc.paid_amount),
+    });
+    const grossFee = resolvedAmounts.grossFee ?? 0;
     if (!Number.isFinite(grossFee) || grossFee <= 0) {
       throw new Error(
         `[Sales Invoice] Cannot generate invoice for appointment ${appointmentId}: gross fee is missing or non-positive (${apptDoc.custom_fee_gross}).`
       );
     }
-    const discountAmount = Number(apptDoc.custom_discount_amount ?? 0);
-    const netFee = Number(apptDoc.custom_net_amount ?? (grossFee - discountAmount));
+    const discountAmount = resolvedAmounts.discountAmount ?? 0;
+    const netFee = resolvedAmounts.netAmount ?? Math.max(0, grossFee - discountAmount);
     if (!Number.isFinite(netFee) || netFee <= 0) {
       throw new Error(
         `[Sales Invoice] Cannot generate invoice for appointment ${appointmentId}: net fee is non-positive (${netFee}).`
@@ -171,37 +193,27 @@ export async function invoiceUnbilledAppointmentAction(appointmentId: string): P
       );
     }
 
-    const incomeAccount = companyAccountingGateway.resolveIncomeAccount(
+    const invoicePayload = buildAppointmentSalesInvoicePayload({
+      companyName: companyProfile.companyName,
+      defaultCostCenter: companyProfile.defaultCostCenter,
+      defaultCurrency: companyProfile.defaultCurrency,
+      customerId,
+      patientId: patientName,
+      postingDate,
       billingItem,
-      companyProfile
-    );
+      grossFee,
+      discountAmount,
+      netFee,
+      parsedSnapshot: resolvedAmounts.parsedSnapshot,
+      resolveIncomeAccount: (itemCode) =>
+        companyAccountingGateway.resolveIncomeAccount(itemCode, companyProfile),
+    });
 
-    // 4. Create submitted Sales Invoice
+    // 4. Create submitted Sales Invoice (prevent ERPNext Pricing Rules from double-discounting)
     const invRes = await erpnext.post<{ name: string }>(
       '/api/resource/Sales Invoice',
       z.object({ name: z.string() }),
-      {
-        company: companyProfile.companyName,
-        cost_center: companyProfile.defaultCostCenter,
-        customer: customerId,
-        patient: patientName,
-        set_posting_time: 1,
-        posting_date: postingDate,
-        due_date: postingDate,
-        currency: companyProfile.defaultCurrency,
-        items: [
-          {
-            item_code: billingItem,
-            item_name: billingItem,
-            income_account: incomeAccount,
-            cost_center: companyProfile.defaultCostCenter,
-            qty: 1,
-            rate: netFee,
-            amount: netFee,
-          },
-        ],
-        docstatus: 1,
-      }
+      invoicePayload
     );
 
     const salesInvoiceName = invRes.name;

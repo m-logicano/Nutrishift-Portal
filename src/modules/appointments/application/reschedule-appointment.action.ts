@@ -38,6 +38,7 @@ import {
   resolveBaseAppointmentType,
   verifyPersistedDurationOrRollback,
 } from '../infrastructure/appointment-persistence-guard';
+import { resolvePersistedAppointmentAmounts } from '@/modules/billing/appointment-pricing-resolver';
 import {
   resolveAppointmentServiceLabel,
   resolvePersistedAppointmentDuration,
@@ -282,6 +283,14 @@ export async function rescheduleAppointment(
       nextSnapshotJson = JSON.stringify(updatedSnapshot);
     }
 
+    const normalizedAmounts = resolvePersistedAppointmentAmounts({
+      custom_fee_gross: oldAppointment.custom_fee_gross,
+      custom_discount_amount: oldAppointment.custom_discount_amount,
+      custom_net_amount: oldAppointment.custom_net_amount,
+      parsedSnapshot: resolvedDuration.parsedSnapshot,
+      custom_payment_status: oldAppointment.custom_payment_status,
+    });
+
     let createdNew;
     try {
       createdNew = await erpnext.post(
@@ -304,9 +313,9 @@ export async function rescheduleAppointment(
           custom_catalog_item_id: primaryCatalogItemId,
           billing_item: oldAppointment.billing_item || primaryCatalogItemId,
           custom_price_snapshot: nextSnapshotJson,
-          custom_fee_gross: oldAppointment.custom_fee_gross ?? undefined,
-          custom_discount_amount: oldAppointment.custom_discount_amount ?? undefined,
-          custom_net_amount: oldAppointment.custom_net_amount ?? undefined,
+          custom_fee_gross: normalizedAmounts.grossFee,
+          custom_discount_amount: normalizedAmounts.discountAmount,
+          custom_net_amount: normalizedAmounts.netAmount,
           custom_payment_status: oldAppointment.custom_payment_status ?? 'Unpaid',
           paid_amount: oldAppointment.paid_amount ?? 0,
           service_unit: oldAppointment.service_unit || resolveServiceUnit(practitioner) || undefined,

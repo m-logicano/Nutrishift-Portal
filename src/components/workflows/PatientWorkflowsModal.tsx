@@ -22,6 +22,7 @@ import type { AdminUiLocale } from '@/config/locale';
 import { WORKFLOW_API_ROUTES, type WorkflowStatus } from '@/config/workflows';
 import { APPOINTMENTS_COPY } from '@/copy/appointments';
 import { retryPatientWorkflowAction } from '@/actions/workflows';
+import { AppointmentPatientTrigger } from '@/components/admin/appointments/AppointmentPatientTrigger';
 import type {
   PatientWorkflowInstanceDTO,
   WorkflowStepTraceDTO,
@@ -186,8 +187,15 @@ export function PatientWorkflowsModal({
                 <Dialog.Title className="text-base font-extrabold truncate">
                   {copy.title}
                 </Dialog.Title>
-                <Dialog.Description className="text-xs text-emerald-100/90 truncate">
-                  {target.patientName} · {target.appointmentId}
+                <Dialog.Description className="text-xs text-emerald-100/90 truncate flex items-center gap-1.5">
+                  <AppointmentPatientTrigger
+                    patientId={target.patientId}
+                    patientName={target.patientName}
+                    locale={locale}
+                    className="text-emerald-100 hover:text-[#E7C67A] font-semibold"
+                  />
+                  <span>·</span>
+                  <span className="font-mono">{target.appointmentId}</span>
                 </Dialog.Description>
               </div>
             </div>

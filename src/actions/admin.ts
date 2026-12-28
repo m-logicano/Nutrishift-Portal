@@ -74,9 +74,13 @@ import {
   type PatientQuickCardData,
   type AppointmentFinancialSnapshot,
   type FinancialPaymentStatus,
-  type PaymentMode,
 } from '@/modules/billing/types';
 import { calculateAppointmentFinancials } from '@/modules/billing/financial-calculator';
+import {
+  buildAppointmentSalesInvoicePayload,
+  resolvePersistedAppointmentAmounts,
+  resolvePersistedAppointmentFinancialSnapshot,
+} from '@/modules/billing/appointment-pricing-resolver';
 import { resolveModeOfPayment } from '@/modules/billing/service';
 import { companyAccountingGateway } from '@/modules/billing/infrastructure/company-accounting.gateway';
 import { z } from 'zod';
@@ -92,8 +96,8 @@ import {
   resolveAppointmentServiceLabel,
   resolvePersistedAppointmentDuration,
 } from '@/modules/appointments/domain/appointment-duration-snapshot';
-import { MultiServicePriceSnapshotSchema } from '@/modules/catalog/domain/catalog.types';
 import { loadCatalogNameMap } from '@/modules/catalog/infrastructure/catalog-name-map';
+import { buildSyntheticPortalEmail } from '@/modules/patients/domain/synthetic-email';
 
 /**
  * Receptionist Booking Input (new clean-architecture schema)
@@ -468,9 +472,9 @@ export async function createWalkInPatientAction(input: CreateWalkInPatientInput)
     };
   }
 
-  // Build a deterministic email if none provided (phone-based, portal subdomain)
-  const cleanPhone = validated.phone.replace(/[^0-9]/g, '');
-  const resolvedEmail = validated.email?.trim() || `${cleanPhone}@portal.nutri-shift.com`;
+  // Build a canonical E.164 synthetic email if none provided (portal subdomain)
+  const resolvedEmail =
+    validated.email?.trim().toLowerCase() || buildSyntheticPortalEmail(validated.phone);
 
   try {
     const syncResult = await syncMemberWithERPNext({
@@ -1459,6 +1463,7 @@ const PaymentAppointmentDocSchema = z
     custom_discount_amount: z.number().optional().nullable(),
     custom_net_amount: z.number().optional().nullable(),
     custom_price_snapshot: z.string().optional().nullable(),
+    custom_payment_status: z.string().optional().nullable(),
     ref_sales_invoice: z.string().optional().nullable(),
     billing_item: z.string().optional().nullable(),
     paid_amount: z.number().optional().nullable(),
@@ -1532,9 +1537,17 @@ export async function collectAppointmentPaymentAction(
     }
 
     const today = getClinicToday();
-    const grossFee = Number(apptDoc.custom_fee_gross ?? input.amount);
-    const discountAmount = Number(apptDoc.custom_discount_amount ?? 0);
-    const netFee = Number(apptDoc.custom_net_amount ?? (grossFee - discountAmount));
+    const resolvedAmounts = resolvePersistedAppointmentAmounts({
+      custom_fee_gross: apptDoc.custom_fee_gross,
+      custom_discount_amount: apptDoc.custom_discount_amount,
+      custom_net_amount: apptDoc.custom_net_amount,
+      custom_price_snapshot: apptDoc.custom_price_snapshot,
+      custom_payment_status: apptDoc.custom_payment_status,
+      fallbackGrossFee: input.amount,
+    });
+    const grossFee = resolvedAmounts.grossFee ?? input.amount;
+    const discountAmount = resolvedAmounts.discountAmount ?? 0;
+    const netFee = resolvedAmounts.netAmount ?? Math.max(0, grossFee - discountAmount);
 
     // 3. Ensure linked Sales Invoice exists (100% dynamic company, cost center, and accounts)
     let salesInvoiceName = apptDoc.ref_sales_invoice;
@@ -1551,78 +1564,21 @@ export async function collectAppointmentPaymentAction(
           `[Sales Invoice] Invalid payable amount for appointment ${input.appointmentId}: netFee is 0 or negative.`
         );
       }
-      const incomeAccount = companyAccountingGateway.resolveIncomeAccount(
+      const invoicePayload = buildAppointmentSalesInvoicePayload({
+        companyName: companyProfile.companyName,
+        defaultCostCenter: companyProfile.defaultCostCenter,
+        defaultCurrency: companyProfile.defaultCurrency,
+        customerId,
+        patientId: input.patientId,
+        postingDate: today,
         billingItem,
-        companyProfile
-      );
-      const parsedSnapshot = (() => {
-        if (!apptDoc?.custom_price_snapshot) return null;
-        try {
-          return MultiServicePriceSnapshotSchema.parse(JSON.parse(apptDoc.custom_price_snapshot));
-        } catch {
-          return null;
-        }
-      })();
-
-      const invoiceItems =
-        parsedSnapshot && parsedSnapshot.lines.length > 0
-          ? parsedSnapshot.lines.map((line) => {
-              const lineIncomeAccount = companyAccountingGateway.resolveIncomeAccount(
-                line.service_id,
-                companyProfile
-              );
-              const lineGross = line.base_unit_rate_egp ?? line.unit_rate_egp;
-              const linePromoDiscount = line.promo_discount_amount_egp ?? 0;
-              return {
-                item_code: line.service_id,
-                item_name: line.service_name || line.service_id,
-                income_account: lineIncomeAccount,
-                cost_center: companyProfile.defaultCostCenter,
-                qty: line.quantity,
-                price_list_rate: lineGross,
-                discount_amount: linePromoDiscount,
-                rate: line.unit_rate_egp,
-                amount: line.unit_rate_egp * line.quantity,
-              };
-            })
-          : [
-              {
-                item_code: billingItem,
-                item_name: billingItem,
-                income_account: incomeAccount,
-                cost_center: companyProfile.defaultCostCenter,
-                qty: 1,
-                price_list_rate: grossFee,
-                discount_amount: discountAmount,
-                rate: netFee,
-                amount: netFee,
-              },
-            ];
-
-      const manualInvoiceDiscount =
-        parsedSnapshot && parsedSnapshot.lines.length > 0
-          ? Math.max(0, parsedSnapshot.manual_discount_amount_egp ?? 0)
-          : 0;
-
-      const invoicePayload: Record<string, unknown> = {
-        company: companyProfile.companyName,
-        cost_center: companyProfile.defaultCostCenter,
-        customer: customerId,
-        patient: input.patientId,
-        set_posting_time: 1,
-        posting_date: today,
-        due_date: today,
-        currency: companyProfile.defaultCurrency,
-        // Prevent ERPNext from re-applying Pricing Rules on top of the locked booking snapshot
-        ignore_pricing_rule: 1,
-        items: invoiceItems,
-        docstatus: 1,
-      };
-
-      if (manualInvoiceDiscount > 0) {
-        invoicePayload.apply_discount_on = 'Grand Total';
-        invoicePayload.discount_amount = manualInvoiceDiscount;
-      }
+        grossFee,
+        discountAmount,
+        netFee,
+        parsedSnapshot: resolvedAmounts.parsedSnapshot,
+        resolveIncomeAccount: (itemCode) =>
+          companyAccountingGateway.resolveIncomeAccount(itemCode, companyProfile),
+      });
 
       const invRes = await erpnext.post<{
         name: string;
@@ -1827,27 +1783,16 @@ function buildQuickCardFinancials(
   defaultFeeEgp: number | null | undefined,
   insurance: { company?: string; plan?: string; policyNo?: string }
 ): AppointmentFinancialSnapshot {
-  const gross =
-    appointmentDoc.custom_fee_gross ?? overrideRateEgp ?? appointmentDoc.paid_amount ?? defaultFeeEgp ?? 0;
-  const derivedDiscount =
-    appointmentDoc.custom_discount_amount ??
-    (appointmentDoc.custom_net_amount !== undefined && appointmentDoc.custom_net_amount !== null
-      ? Math.max(0, gross - appointmentDoc.custom_net_amount)
-      : 0);
-  const discount =
-    derivedDiscount === 0 &&
-    appointmentDoc.custom_net_amount !== undefined &&
-    appointmentDoc.custom_net_amount !== null &&
-    appointmentDoc.custom_net_amount < gross
-      ? Math.max(0, gross - appointmentDoc.custom_net_amount)
-      : derivedDiscount;
-  return calculateAppointmentFinancials({
-    serviceFeeGross: gross,
-    discountType: discount > 0 ? 'fixed' : 'none',
-    discountValue: discount,
-    paidAmount: appointmentDoc.paid_amount ?? 0,
-    paymentMode: appointmentDoc.custom_payment_mode as PaymentMode | undefined,
-    salesInvoiceId: appointmentDoc.ref_sales_invoice || undefined,
+  return resolvePersistedAppointmentFinancialSnapshot({
+    custom_fee_gross: appointmentDoc.custom_fee_gross,
+    custom_discount_amount: appointmentDoc.custom_discount_amount,
+    custom_net_amount: appointmentDoc.custom_net_amount,
+    custom_price_snapshot: appointmentDoc.custom_price_snapshot,
+    custom_payment_status: appointmentDoc.custom_payment_status,
+    custom_payment_mode: appointmentDoc.custom_payment_mode,
+    paid_amount: appointmentDoc.paid_amount,
+    ref_sales_invoice: appointmentDoc.ref_sales_invoice,
+    fallbackGrossFee: overrideRateEgp ?? appointmentDoc.paid_amount ?? defaultFeeEgp ?? 0,
     insuranceCompany: insurance.company,
     insurancePlan: insurance.plan,
     insurancePolicyNo: insurance.policyNo,

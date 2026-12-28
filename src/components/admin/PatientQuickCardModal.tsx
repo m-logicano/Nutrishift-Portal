@@ -33,8 +33,35 @@ import { cn } from '@/lib/utils';
 import { formatTime12h } from '@/lib/formatters/time';
 import { formatDateDDMMYYYY } from '@/lib/timezone';
 import { timeStringToMinutes, timestampToMinutes } from '@/modules/appointments/domain/queue-card-timing';
-import type { PatientQuickCardData, AppointmentFinancialSnapshot } from '@/modules/billing/types';
+import type {
+  PatientQuickCardData,
+  AppointmentFinancialSnapshot,
+  FinancialPaymentStatus,
+} from '@/modules/billing/types';
 import { buildWhatsAppUrl } from '@/lib/whatsapp/url-builder';
+
+import {
+  resolveAppointmentPaymentStatusPresentation,
+  type AppointmentPaymentStatusPresentation,
+} from '@/config/appointment-billing-ui';
+import { AppointmentFeeDisplay } from './appointments/AppointmentFeeDisplay';
+import { AppointmentPaymentStatusBadge } from './appointments/AppointmentPaymentStatusBadge';
+import { AppointmentPatientTrigger } from './appointments/AppointmentPatientTrigger';
+
+export type QuickCardPaymentBadgePresentation = Pick<
+  AppointmentPaymentStatusPresentation,
+  'label' | 'badgeClass' | 'showCollectAction'
+>;
+
+/**
+ * Delegates to the canonical appointment payment status presentation map so Quick Card
+ * stays strictly aligned with all other appointment views.
+ */
+export function resolveQuickCardPaymentBadge(
+  status: FinancialPaymentStatus | undefined
+): QuickCardPaymentBadgePresentation {
+  return resolveAppointmentPaymentStatusPresentation(status, 'ar');
+}
 
 export function applyQuickCardPaymentReceipt(
   currentData: PatientQuickCardData,
@@ -209,7 +236,9 @@ export function PatientQuickCardModal({
 
   const currentAppt = data?.currentAppointment;
   const financial = currentAppt?.financial;
+  const paymentBadge = resolveQuickCardPaymentBadge(financial?.paymentStatus);
   const isPaid = financial?.paymentStatus === 'Paid';
+  const isSettled = financial?.paymentStatus === 'Paid' || financial?.paymentStatus === 'Free';
 
   // Normalized WhatsApp link via centralized utility
   const whatsappUrl = buildWhatsAppUrl(data?.phone);
@@ -265,9 +294,13 @@ export function PatientQuickCardModal({
                     </div>
                     <div className="space-y-1">
                       <div className="flex items-center gap-2.5 flex-wrap">
-                        <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-                          {data.patientName}
-                        </h2>
+                        <AppointmentPatientTrigger
+                          patientId={data.patientId}
+                          patientName={data.patientName}
+                          patientPhone={data.phone}
+                          patientEmail={data.email}
+                          className="text-xl sm:text-2xl font-black text-white tracking-tight hover:text-emerald-200 hover:underline transition-colors"
+                        />
                         <SubscriptionStatusBadge
                           tier={data.subscriptionTier || 'free'}
                           size="md"
@@ -395,7 +428,7 @@ export function PatientQuickCardModal({
               >
                 <Coins className="w-4 h-4 text-emerald-600" />
                 <span>{PATIENT_QUICK_CARD_CONFIG.copy.tabs.financial}</span>
-                {financial && !isPaid && (
+                {financial && !isSettled && (
                   <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse" />
                 )}
               </button>
@@ -772,58 +805,51 @@ export function PatientQuickCardModal({
                               <Coins className="w-4 h-4 text-emerald-600" />
                               <span>{PATIENT_QUICK_CARD_CONFIG.copy.financialStation.currentFeeTitle}</span>
                             </h3>
-                            <Badge
-                              variant="outline"
-                              className={cn(
-                                'text-xs font-bold font-mono px-2.5 py-0.5',
-                                isPaid
-                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                                  : 'bg-amber-50 text-amber-800 border-amber-300'
-                              )}
-                            >
-                              {isPaid
-                                ? PATIENT_QUICK_CARD_CONFIG.copy.financialStation.feePaid
-                                : PATIENT_QUICK_CARD_CONFIG.copy.financialStation.feeUnpaid}
-                            </Badge>
+                            <AppointmentPaymentStatusBadge
+                              status={financial?.paymentStatus}
+                              locale="ar"
+                              variant="full"
+                            />
                           </div>
 
-                          <div className="flex items-baseline justify-between p-3.5 bg-emerald-50/60 rounded-xl border border-emerald-100">
-                            <div>
+                          <div className="flex items-baseline justify-between gap-3 p-3.5 bg-emerald-50/60 rounded-xl border border-emerald-100">
+                            <div className="space-y-1">
                               <span className="text-xs text-slate-600 block">
                                 {PATIENT_QUICK_CARD_CONFIG.copy.financialStation.feeAmountLabel}
                               </span>
-                              <div className="flex items-baseline gap-2 flex-wrap">
-                                <span className="text-xl font-black font-mono text-emerald-950">
-                                  {(financial?.netAmount ?? financial?.serviceFeeGross) !== undefined
-                                    ? `${financial?.netAmount ?? financial?.serviceFeeGross} ${PATIENT_QUICK_CARD_CONFIG.copy.financialStation.currencyUnit}`
-                                    : '—'}
-                                </span>
-                                {(financial?.discountAmount ?? 0) > 0 && (
-                                  <span className="text-xs font-mono line-through text-slate-400">
-                                    {financial?.serviceFeeGross} {PATIENT_QUICK_CARD_CONFIG.copy.financialStation.currencyUnit}
-                                  </span>
-                                )}
-                              </div>
+                              <AppointmentFeeDisplay
+                                grossFee={financial?.serviceFeeGross}
+                                discountAmount={financial?.discountAmount}
+                                netAmount={financial?.netAmount}
+                                paidAmount={financial?.paidAmount}
+                                paymentStatus={financial?.paymentStatus}
+                                currency={financial?.currency}
+                                locale="ar"
+                                size="lg"
+                                showDiscountBadge
+                                showPaidBreakdown
+                                netClassName="text-emerald-950"
+                              />
                             </div>
                             {isPaid ? (
                               <button
                                 type="button"
                                 onClick={() => setActiveTab('financial')}
-                                className="px-3 py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-800 text-xs font-bold hover:bg-emerald-50 transition-colors shadow-2xs flex items-center gap-1 cursor-pointer"
+                                className="px-3 py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-800 text-xs font-bold hover:bg-emerald-50 transition-colors shadow-2xs flex items-center gap-1 cursor-pointer shrink-0"
                               >
                                 <Printer className="w-3.5 h-3.5" />
                                 <span>{PATIENT_QUICK_CARD_CONFIG.copy.financialStation.printReceipt}</span>
                               </button>
-                            ) : (
+                            ) : paymentBadge.showCollectAction ? (
                               <button
                                 type="button"
                                 onClick={() => setActiveTab('financial')}
-                                className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition-colors shadow-xs flex items-center gap-1 cursor-pointer"
+                                className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition-colors shadow-xs flex items-center gap-1 cursor-pointer shrink-0"
                               >
                                 <span>تحصيل الرسوم</span>
                                 <ChevronLeft className="w-3.5 h-3.5" />
                               </button>
-                            )}
+                            ) : null}
                           </div>
                         </div>
                       )}
@@ -972,12 +998,15 @@ export function PatientQuickCardModal({
                     {currentAppt ? (
                       <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs">
                         <FinancialPaymentControl
+                          key={currentAppt.id}
                           mode="collection"
                           serviceFeeGross={financial?.serviceFeeGross ?? 0}
                           initialSnapshot={financial}
                           appointmentId={currentAppt.id}
                           patientId={data.patientId}
                           patientName={data.patientName}
+                          serviceName={currentAppt.serviceName}
+                          practitionerName={currentAppt.practitionerName}
                           onPaymentSuccess={handlePaymentSuccess}
                         />
                       </div>

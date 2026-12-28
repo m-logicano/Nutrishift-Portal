@@ -291,3 +291,21 @@ if (affectedRows === 0) {
   - *Expected domain failure* (unreadable document, unparseable output): transition record to an explicit failed/manual state and prompt the operator.
   - *Transient infrastructure failure*: 5xx/timeout retries strictly bounded with backoff; **HTTP 429 / quota exhaustion MUST NOT retry immediately** — fail loud or enqueue deferred job and alert Sentry.
   - *Unexpected schema/invariant error*: throw with full structured context and capture in Sentry.
+
+---
+
+## Appointment Billing & Patient Identity Primitives (Single Source of Truth)
+
+Never hand-roll ad-hoc fee/discount math (`custom_fee_gross ?? ...`), ERPNext Sales Invoice payloads, payment status badge switch blocks, or non-clickable plain-text patient names in appointment views or modals. Always import the canonical primitives:
+
+| Concern | Canonical Primitive | Location |
+|---|---|---|
+| Persisted gross / discount / net resolution | `resolvePersistedAppointmentAmounts`, `resolvePersistedAppointmentFinancialSnapshot` | `src/modules/billing/appointment-pricing-resolver.ts` |
+| Payment status reconciliation | `reconcileAppointmentPaymentStatus` | `src/modules/billing/appointment-pricing-resolver.ts` |
+| ERPNext Sales Invoice payload builder | `buildAppointmentSalesInvoicePayload` | `src/modules/billing/appointment-pricing-resolver.ts` |
+| UI fee display (post-discount net + strikethrough gross) | `<AppointmentFeeDisplay />` + `resolveAppointmentFeeDisplayModel` | `src/components/admin/appointments/AppointmentFeeDisplay.tsx` |
+| UI payment status badge (all 7 statuses, AR/EN) | `<AppointmentPaymentStatusBadge />` + `resolveAppointmentPaymentStatusPresentation` | `src/components/admin/appointments/AppointmentPaymentStatusBadge.tsx` |
+| Clickable patient name (Quick Card or Profile Link + hover preview) | `<AppointmentPatientTrigger />` | `src/components/admin/appointments/AppointmentPatientTrigger.tsx` |
+
+- **Top-level appointment views** (Directory, Calendar, Live Queue): pass `onOpenQuickCard` to `<AppointmentPatientTrigger />` so clicking opens `PatientQuickCardModal` with full patient & appointment data.
+- **Appointment modals & confirmations** (Fee Collection, Vitals, Assessments, Workflows, Booking Success): omit `onOpenQuickCard` so `<AppointmentPatientTrigger />` renders `<PatientProfileLink />` with hover preview.

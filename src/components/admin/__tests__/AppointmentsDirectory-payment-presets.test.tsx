@@ -196,4 +196,16 @@ describe('AppointmentsDirectory & PatientQuickCardModal — Presets & Payment Sy
     expect(updatedData.lifetimeStats.outstandingBalanceEGP).toBe(0);
     expect(updatedData.lifetimeStats.hasOutstandingDebt).toBe(false);
   });
+
+  it('resolveQuickCardPaymentBadge maps Free, Partially Paid, Insurance, Under Review, Refunded, Paid, and Unpaid accurately', () => {
+    const resolveQuickCardPaymentBadge = QuickCardModule.resolveQuickCardPaymentBadge;
+    expect(resolveQuickCardPaymentBadge('Paid').showCollectAction).toBe(false);
+    expect(resolveQuickCardPaymentBadge('Free').showCollectAction).toBe(false);
+    expect(resolveQuickCardPaymentBadge('Free').label).toContain('مجاني');
+    expect(resolveQuickCardPaymentBadge('Partially Paid').showCollectAction).toBe(true);
+    expect(resolveQuickCardPaymentBadge('Partially Paid').label).toContain('جزئياً');
+    expect(resolveQuickCardPaymentBadge('Insurance').label).toContain('تأمين');
+    expect(resolveQuickCardPaymentBadge('Under Review').showCollectAction).toBe(false);
+    expect(resolveQuickCardPaymentBadge('Unpaid').showCollectAction).toBe(true);
+  });
 });

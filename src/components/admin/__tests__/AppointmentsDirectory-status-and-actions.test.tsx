@@ -18,9 +18,14 @@ vi.mock('@/actions/admin', () => ({
   getAppointmentsListAction: vi.fn(),
   updateAppointmentStatusAction: vi.fn(),
   updateConfirmationStatusAction: vi.fn(),
+  getPatientQuickCardDataAction: vi.fn(),
   receptionCancelAppointmentAction: vi.fn(),
   receptionDeleteAppointmentAction: vi.fn(),
   receptionRescheduleAppointmentAction: vi.fn(),
+}));
+vi.mock('@/actions/catalog', () => ({
+  getPatientPackageEntitlementsAction: vi.fn(),
+  getCompositePackagesAction: vi.fn(),
 }));
 vi.mock('@/components/admin/ReceptionSlotGrid', () => ({
   ReceptionSlotGrid: () => null,
@@ -177,5 +182,30 @@ describe('AppointmentsDirectory — Directory Actions, Status Deduplication & Co
     const tbodyHtml = html.slice(html.indexOf('<tbody'));
     expect(tbodyHtml).toContain('مريض غائب');
     expect(tbodyHtml).not.toContain('مريض مجدول');
+  });
+
+  it('renders clickable patient quick-card button and displays discounted net fee with strikethrough gross', () => {
+    const items = [
+      makeAppointment({
+        id: 'APT-DISC',
+        patientId: 'PAT-DISC',
+        patientName: 'سلمى أحمد',
+        grossFee: 500,
+        discountAmount: 150,
+        netAmount: 350,
+        paidAmount: 0,
+        paymentStatus: 'Unpaid',
+      }),
+    ];
+
+    const html = renderToStaticMarkup(
+      <AppointmentsDirectory initialAppointments={items} defaults={baseDefaults} />
+    );
+
+    const tbodyHtml = html.slice(html.indexOf('<tbody'));
+    expect(tbodyHtml).toContain('عرض بطاقة المريض: سلمى أحمد');
+    expect(tbodyHtml).toContain('350 ج.م');
+    expect(tbodyHtml).toContain('line-through');
+    expect(tbodyHtml).toContain('>500<');
   });
 });

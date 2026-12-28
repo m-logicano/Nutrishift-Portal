@@ -33,6 +33,8 @@ import { formatTime12h } from '@/lib/formatters/time';
 import { validateEgyptianPhone } from './QuickPatientCreateDialog';
 import type { BookingSuccessData } from './BookingSuccessView';
 import { FinancialPaymentControl } from './FinancialPaymentControl';
+import { AppointmentFeeDisplay } from './appointments/AppointmentFeeDisplay';
+import { AppointmentPatientTrigger } from './appointments/AppointmentPatientTrigger';
 import type { AppointmentFinancialSnapshot } from '@/modules/billing/types';
 import { APPOINTMENTS_COPY } from '@/copy/appointments';
 import { AssessmentLinkActions } from '@/components/assessments/AssessmentLinkActions';
@@ -163,7 +165,14 @@ export function QuickBookingConfirmationPanel({
         <div className="grid grid-cols-2 gap-3 text-xs">
           <div>
             <span className="text-slate-500 block text-[11px]">المريض:</span>
-            <span className="font-bold text-slate-900">{result.patientName}</span>
+            <AppointmentPatientTrigger
+              patientId={result.patientId}
+              patientName={result.patientName}
+              patientPhone={result.patientPhone}
+              patientEmail={result.patientEmail}
+              locale={locale === 'en' ? 'en' : 'ar'}
+              className="font-bold text-slate-900"
+            />
           </div>
           <div>
             <span className="text-slate-500 block text-[11px]">الطبيب:</span>
@@ -184,9 +193,23 @@ export function QuickBookingConfirmationPanel({
             <span className="text-slate-500 block text-[11px]">
               {hasWarning ? `${warningCopy.feeLabel}:` : 'الرسوم:'}
             </span>
-            <span className={cn('font-bold font-mono', hasWarning ? 'text-amber-800' : 'text-emerald-800')}>
-              {result.paidAmount ?? 0} {result.currency}
-            </span>
+            {hasWarning ? (
+              <span className="font-bold font-mono text-amber-800">
+                {result.paidAmount ?? 0} {result.currency}
+              </span>
+            ) : (
+              <AppointmentFeeDisplay
+                grossFee={result.financialSnapshot?.serviceFeeGross}
+                discountAmount={result.financialSnapshot?.discountAmount}
+                netAmount={result.financialSnapshot?.netAmount ?? result.paidAmount ?? 0}
+                paidAmount={result.financialSnapshot?.paidAmount ?? result.paidAmount ?? 0}
+                paymentStatus={result.financialSnapshot?.paymentStatus}
+                currencyLabel={result.currency}
+                locale={locale === 'en' ? 'en' : 'ar'}
+                size="sm"
+                netClassName="text-emerald-800"
+              />
+            )}
           </div>
         </div>
       </div>

@@ -87,8 +87,12 @@ import type { TodayAppointmentItem } from '@/modules/admin/appointment-desk';
 import type { AppointmentFinancialSnapshot } from '@/modules/billing/types';
 import type { ClinicDefaults } from '@/modules/admin/clinic-settings.types';
 import { PatientSearchCombobox, type SelectedPatient } from '@/components/admin/PatientSearchCombobox';
-import { PatientProfileLink } from './PatientProfileLink';
+import { PatientQuickCardModal } from './PatientQuickCardModal';
 import { FinancialPaymentControl } from './FinancialPaymentControl';
+import { AppointmentFeeDisplay } from './appointments/AppointmentFeeDisplay';
+import { AppointmentPaymentStatusBadge } from './appointments/AppointmentPaymentStatusBadge';
+import { AppointmentPatientTrigger } from './appointments/AppointmentPatientTrigger';
+import { resolvePersistedAppointmentAmounts } from '@/modules/billing/appointment-pricing-resolver';
 import { ServiceBadge } from '@/components/ui/service-badge';
 import { resolveServicePresentation } from '@/modules/catalog/domain/service-presentation';
 import { resolveDoctorCustomization } from '@/modules/catalog/domain/practitioner-customization-resolver';
@@ -210,8 +214,12 @@ export function AppointmentsDirectory({
   const [deleteTarget, setDeleteTarget] = useState<TodayAppointmentItem | null>(null);
   const [lateArrivalPendingId, setLateArrivalPendingId] = useState<string | null>(null);
 
-  // In-place payment dialog modal
+  // In-place payment dialog modal & patient quick card modal
   const [payingAppointment, setPayingAppointment] = useState<TodayAppointmentItem | null>(null);
+  const [quickCardTarget, setQuickCardTarget] = useState<{
+    patientId: string;
+    appointmentId: string;
+  } | null>(null);
   const [paymentSuccessNotice, setPaymentSuccessNotice] = useState<string | null>(null);
   const [statusErrorNotice, setStatusErrorNotice] = useState<string | null>(null);
   const [confirmationNotice, setConfirmationNotice] = useState<string | null>(null);
@@ -1070,12 +1078,19 @@ export function AppointmentsDirectory({
                             )}
                             <div>
                               <div>
-                                <PatientProfileLink
+                                <AppointmentPatientTrigger
                                   patientId={appt.patientId}
                                   patientName={appt.patientName}
+                                  appointmentId={appt.id}
                                   patientPhone={appt.patientPhone}
                                   patientEmail={appt.patientEmail}
-                                  className={cn('font-bold text-sm leading-snug', isClosed ? 'text-slate-600' : 'text-slate-900')}
+                                  onOpenQuickCard={(patientId, appointmentId) =>
+                                    setQuickCardTarget({ patientId, appointmentId })
+                                  }
+                                  className={cn(
+                                    'font-bold text-sm leading-snug',
+                                    isClosed ? 'text-slate-600' : 'text-slate-900'
+                                  )}
                                 />
                               </div>
                               <div className="flex items-center gap-2 mt-0.5 flex-wrap">
@@ -1136,8 +1151,17 @@ export function AppointmentsDirectory({
                             />
                           </div>
                           <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                            <Badge
-                              variant="outline"
+                            <AppointmentPaymentStatusBadge
+                              status={appt.paymentStatus}
+                              locale="ar"
+                              variant="compact"
+                              labelOverride={
+                                appt.paymentStatus === 'Partially Paid'
+                                  ? `جزئي (${appt.paidAmount || 0} ج.م)`
+                                  : appt.paymentStatus === 'Under Review'
+                                  ? 'إثبات دفع مرفق 💳'
+                                  : undefined
+                              }
                               onClick={() => {
                                 if (appt.paymentStatus === 'Under Review') {
                                   handleOpenProofReview(appt.id);
@@ -1145,24 +1169,22 @@ export function AppointmentsDirectory({
                                   setPayingAppointment(appt);
                                 }
                               }}
-                              className={cn(
-                                'font-mono text-[10px] font-bold px-2 py-0.5 cursor-pointer transition-transform hover:scale-105',
-                                appt.paymentStatus === 'Paid' && 'border-emerald-500 bg-emerald-50 text-emerald-800',
-                                appt.paymentStatus === 'Partially Paid' && 'border-blue-500 bg-blue-50 text-blue-800',
-                                appt.paymentStatus === 'Under Review' && 'border-purple-500 bg-purple-50 text-purple-800 animate-pulse',
-                                (appt.paymentStatus === 'Unpaid' || !appt.paymentStatus) && 'border-amber-500 bg-amber-50 text-amber-800',
-                                appt.paymentStatus === 'Insurance' && 'border-indigo-500 bg-indigo-50 text-indigo-800',
-                                appt.paymentStatus === 'Free' && 'border-purple-500 bg-purple-50 text-purple-800'
-                              )}
+                              className="text-[10px] px-2 py-0.5"
                               title={appt.paymentStatus === 'Under Review' ? 'انقر لمراجعة إثبات التحويل المرفق' : 'اضغط لتفاصيل وسداد الرسوم'}
-                            >
-                              {appt.paymentStatus === 'Paid' && 'مدفوع ✓'}
-                              {appt.paymentStatus === 'Partially Paid' && `جزئي (${appt.paidAmount || 0} ج.م)`}
-                              {appt.paymentStatus === 'Under Review' && 'إثبات دفع مرفق 💳'}
-                              {(appt.paymentStatus === 'Unpaid' || !appt.paymentStatus) && 'مستحق السداد'}
-                              {appt.paymentStatus === 'Insurance' && 'تأمين طبي'}
-                              {appt.paymentStatus === 'Free' && 'مجاني'}
-                            </Badge>
+                            />
+                            {(appt.netAmount ?? appt.grossFee) !== undefined && (
+                              <AppointmentFeeDisplay
+                                grossFee={appt.grossFee}
+                                discountAmount={appt.discountAmount}
+                                netAmount={appt.netAmount}
+                                paidAmount={appt.paidAmount}
+                                paymentStatus={appt.paymentStatus}
+                                locale="ar"
+                                size="xs"
+                                showCurrencyOnGross={false}
+                                netClassName="text-slate-700"
+                              />
+                            )}
                             {appt.paymentStatus === 'Under Review' ? (
                               <button
                                 type="button"
@@ -1408,17 +1430,22 @@ export function AppointmentsDirectory({
                 ? docCust.service_overrides[payingAppointment.billingItem]?.custom_rate_egp
                 : undefined;
 
+              const resolvedAmounts = resolvePersistedAppointmentAmounts({
+                custom_fee_gross: payingAppointment.grossFee,
+                custom_discount_amount: payingAppointment.discountAmount,
+                custom_net_amount: payingAppointment.netAmount,
+                custom_payment_status: payingAppointment.paymentStatus,
+                fallbackGrossFee: docOverrideRate ?? defaults.consultationFees.initialEGP,
+              });
               const effectiveGross =
-                payingAppointment.grossFee ??
-                payingAppointment.netAmount ??
-                docOverrideRate ??
-                defaults.consultationFees.initialEGP;
-
-              const effectiveDiscount = payingAppointment.discountAmount ?? 0;
-              const effectiveNet = payingAppointment.netAmount ?? (effectiveGross - effectiveDiscount);
+                resolvedAmounts.grossFee ?? docOverrideRate ?? defaults.consultationFees.initialEGP;
+              const effectiveDiscount = resolvedAmounts.discountAmount ?? 0;
+              const effectiveNet =
+                resolvedAmounts.netAmount ?? Math.max(0, effectiveGross - effectiveDiscount);
 
               return (
                 <FinancialPaymentControl
+                  key={payingAppointment.id}
                   mode="collection"
                   serviceFeeGross={effectiveGross}
                   initialSnapshot={{
@@ -1429,6 +1456,7 @@ export function AppointmentsDirectory({
                     netAmount: effectiveNet,
                     paidAmount: payingAppointment.paidAmount ?? 0,
                     paymentStatus: payingAppointment.paymentStatus,
+                    paymentMode: payingAppointment.paymentMode,
                   }}
                   appointmentId={payingAppointment.id}
                   patientId={payingAppointment.patientId}
@@ -1568,6 +1596,15 @@ export function AppointmentsDirectory({
           setTimeout(() => setConfirmationNotice(null), 5000);
         }}
         locale="ar"
+      />
+
+      {/* Patient Quick Card Modal (opened on clicking patient name in directory) */}
+      <PatientQuickCardModal
+        open={Boolean(quickCardTarget)}
+        onOpenChange={(open) => !open && setQuickCardTarget(null)}
+        patientId={quickCardTarget?.patientId || null}
+        appointmentId={quickCardTarget?.appointmentId || null}
+        onStatusUpdated={() => fetchFilteredAppointments(customDate, datePreset)}
       />
 
       {/* Payment Proof Review Dialog */}

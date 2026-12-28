@@ -7,7 +7,12 @@ import { AppointmentDocSchema } from '@/lib/erpnext/types';
 import { formatClinicDateTime } from '@/lib/timezone';
 import { APPOINTMENTS_CONFIG } from '@/config/appointments';
 import type { FinancialPaymentStatus, PaymentMode } from '@/modules/billing/types';
-import { calculateAppointmentFinancials } from '@/modules/billing/financial-calculator';
+import {
+  reconcileAppointmentPaymentStatus,
+  resolvePersistedAppointmentAmounts,
+} from '@/modules/billing/appointment-pricing-resolver';
+
+export { reconcileAppointmentPaymentStatus };
 import type { ConfirmationStatus } from '@/modules/appointments/domain/appointment.types';
 import { getDoctorCustomizationsFromCache } from '@/modules/catalog/infrastructure/redis-catalog.repo';
 import { resolveDoctorCustomization } from '@/modules/catalog/domain/practitioner-customization-resolver';
@@ -175,48 +180,6 @@ export interface AppointmentFilters {
 type DeskAppointmentDoc = z.infer<typeof DeskAppointmentDocSchema>;
 
 /**
- * Reconciles persisted ERPNext custom_payment_status against live paid_amount and netAmount.
- */
-export function reconcileAppointmentPaymentStatus(params: {
-  rawStatus?: FinancialPaymentStatus | null;
-  paidAmount: number;
-  netAmount?: number;
-  paymentMode?: PaymentMode;
-}): FinancialPaymentStatus {
-  const { rawStatus, paidAmount, netAmount, paymentMode } = params;
-
-  if (rawStatus === 'Under Review' || rawStatus === 'Refunded') {
-    return rawStatus;
-  }
-
-  if (netAmount !== undefined && netAmount === 0 && (rawStatus === 'Free' || rawStatus === 'Unpaid' || !rawStatus)) {
-    return 'Free';
-  }
-
-  if (paidAmount > 0) {
-    const needsReconcile =
-      !rawStatus ||
-      rawStatus === 'Unpaid' ||
-      (rawStatus === 'Partially Paid' && netAmount !== undefined && netAmount > 0 && paidAmount >= netAmount);
-
-    if (needsReconcile) {
-      if (netAmount !== undefined && netAmount > 0) {
-        return calculateAppointmentFinancials({
-          serviceFeeGross: netAmount,
-          discountType: 'none',
-          discountValue: 0,
-          paidAmount,
-          paymentMode,
-        }).paymentStatus;
-      }
-      return paymentMode === 'Insurance' ? 'Insurance' : 'Partially Paid';
-    }
-  }
-
-  return rawStatus || 'Unpaid';
-}
-
-/**
  * Retrieves all appointments scheduled for today across the clinic.
  */
 export async function getTodayAppointments(
@@ -314,9 +277,17 @@ export async function getAppointmentsList(filters?: AppointmentFilters): Promise
         catalogNameByCode,
       });
 
-      const grossFee = rec.custom_fee_gross ?? serviceOverride?.custom_rate_egp ?? undefined;
-      const discountAmount = rec.custom_discount_amount ?? undefined;
-      const netAmount = rec.custom_net_amount ?? (grossFee !== undefined && discountAmount !== undefined ? grossFee - discountAmount : grossFee);
+      const resolvedAmounts = resolvePersistedAppointmentAmounts({
+        custom_fee_gross: rec.custom_fee_gross,
+        custom_discount_amount: rec.custom_discount_amount,
+        custom_net_amount: rec.custom_net_amount,
+        parsedSnapshot: resolvedDuration.parsedSnapshot,
+        custom_payment_status: rec.custom_payment_status,
+        fallbackGrossFee: serviceOverride?.custom_rate_egp,
+      });
+      const grossFee = resolvedAmounts.grossFee;
+      const discountAmount = resolvedAmounts.discountAmount;
+      const netAmount = resolvedAmounts.netAmount;
       const rawStatus = (rec.custom_payment_status as FinancialPaymentStatus | null | undefined) ?? undefined;
       const paidAmount = rec.paid_amount ?? 0;
       const paymentMode = (rec.custom_payment_mode as PaymentMode | undefined) || undefined;

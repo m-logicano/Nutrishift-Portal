@@ -121,6 +121,17 @@ describe('FinancialPaymentControl — Collection Mode Header Badge & Projected P
 
     expect(
       resolveCollectionAmounts({
+        mode: 'collection',
+        gross: 500,
+        discountType: 'none',
+        discountValue: 0,
+        initialDiscountAmount: 0,
+        initialNetAmount: 350,
+      })
+    ).toEqual({ discountAmount: 150, netAmount: 350 });
+
+    expect(
+      resolveCollectionAmounts({
         mode: 'creation',
         gross: 500,
         discountType: 'none',
@@ -152,5 +163,27 @@ describe('FinancialPaymentControl — Collection Mode Header Badge & Projected P
     expect(html).toContain(APPOINTMENTS_COPY.ar.feeCollectionModal.submitBtn(350));
     expect(html).toContain(APPOINTMENTS_COPY.ar.feeCollectionModal.grossBeforeDiscountLabel(500, 150));
     expect(html).not.toContain(APPOINTMENTS_COPY.ar.feeCollectionModal.submitBtn(500));
+    expect(html).toContain('/admin/patients/PAT-001');
+  });
+
+  it('displays true pre-promo gross and promo discount in creation mode ledger without altering net payable', () => {
+    const html = renderToStaticMarkup(
+      <FinancialPaymentControl
+        mode="creation"
+        serviceFeeGross={400}
+        appliedPromoDiscount={{
+          rule_id: 'PRLE-1',
+          title: 'Ramadan 20%',
+          kind: 'percent',
+          value: 20,
+          valid_upto: '2026-12-31',
+          discount_amount: 100,
+        }}
+      />
+    );
+
+    expect(html).toContain('500 ج.م');
+    expect(html).toContain('-100 ج.م');
+    expect(html).toContain('400 ج.م');
   });
 });

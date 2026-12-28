@@ -153,6 +153,22 @@ describe('getAppointmentsList — Authoritative Payment Status Reconciliation (U
         custom_payment_status: 'Unpaid',
         custom_payment_mode: 'Cash',
       },
+      {
+        name: 'APT-STALE-NET-DISCOUNT',
+        patient: 'PAT-8',
+        patient_name: 'Mona',
+        practitioner: 'DOC-1',
+        practitioner_name: 'Dr. M',
+        appointment_date: '2026-11-12',
+        appointment_time: '13:30:00',
+        status: 'Open',
+        paid_amount: 350,
+        custom_fee_gross: 500,
+        custom_discount_amount: 150,
+        custom_net_amount: 500, // stale net equal to gross
+        custom_payment_status: 'Partially Paid',
+        custom_payment_mode: 'Cash',
+      },
     ]);
 
     const items = await getAppointmentsList({ date: '2026-11-12' });
@@ -165,5 +181,9 @@ describe('getAppointmentsList — Authoritative Payment Status Reconciliation (U
     expect(byId.get('APT-NO-NET-PAID')?.paymentStatus).toBe('Partially Paid');
     expect(byId.get('APT-PARTIAL-NOW-PAID')?.paymentStatus).toBe('Paid');
     expect(byId.get('APT-FREE-ZERO')?.paymentStatus).toBe('Free');
+    expect(byId.get('APT-STALE-NET-DISCOUNT')?.grossFee).toBe(500);
+    expect(byId.get('APT-STALE-NET-DISCOUNT')?.discountAmount).toBe(150);
+    expect(byId.get('APT-STALE-NET-DISCOUNT')?.netAmount).toBe(350);
+    expect(byId.get('APT-STALE-NET-DISCOUNT')?.paymentStatus).toBe('Paid');
   });
 });

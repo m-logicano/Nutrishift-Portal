@@ -33,6 +33,8 @@ import { cn } from '@/lib/utils';
 import { useSafeLocale } from '@/lib/i18n/LocaleContext';
 import { APPOINTMENTS_COPY } from '@/copy/appointments';
 import { ReceptionSlotGrid } from './ReceptionSlotGrid';
+import { AppointmentFeeDisplay } from './appointments/AppointmentFeeDisplay';
+import { AppointmentPatientTrigger } from './appointments/AppointmentPatientTrigger';
 import { formatTime12h } from '@/lib/formatters/time';
 import {
   receptionCancelAppointmentAction,
@@ -431,7 +433,13 @@ export function BookingSuccessView({
                   </div>
                   <div>
                     <div className="font-bold text-sm sm:text-base text-slate-900 leading-snug">
-                      {booking.patientName}
+                      <AppointmentPatientTrigger
+                        patientId={booking.patientId}
+                        patientName={booking.patientName}
+                        patientPhone={booking.patientPhone}
+                        patientEmail={booking.patientEmail}
+                        className="font-bold text-sm sm:text-base text-slate-900 leading-snug"
+                      />
                     </div>
                     <div className="text-[11px] font-mono text-slate-600 mt-1 flex items-center gap-2">
                       <span>{booking.patientPhone || 'لا يوجد هاتف مسجل'}</span>
@@ -546,7 +554,30 @@ export function BookingSuccessView({
                         booking.paymentWarning ? 'text-amber-800' : 'text-emerald-700'
                       )}
                     >
-                      {booking.paidAmount !== undefined ? `${booking.paidAmount} ${booking.currency}` : (t.reception?.perCatalog ?? 'حسب التسعيرة')}
+                      {booking.paymentWarning ? (
+                        <span>
+                          {booking.paidAmount !== undefined
+                            ? `${booking.paidAmount} ${booking.currency}`
+                            : (t.reception?.perCatalog ?? 'حسب التسعيرة')}
+                        </span>
+                      ) : booking.financialSnapshot ? (
+                        <AppointmentFeeDisplay
+                          grossFee={booking.financialSnapshot.serviceFeeGross}
+                          discountAmount={booking.financialSnapshot.discountAmount}
+                          netAmount={booking.financialSnapshot.netAmount}
+                          paidAmount={booking.financialSnapshot.paidAmount}
+                          paymentStatus={booking.financialSnapshot.paymentStatus}
+                          currencyLabel={booking.currency}
+                          size="lg"
+                          netClassName="text-emerald-700"
+                        />
+                      ) : (
+                        <span>
+                          {booking.paidAmount !== undefined
+                            ? `${booking.paidAmount} ${booking.currency}`
+                            : (t.reception?.perCatalog ?? 'حسب التسعيرة')}
+                        </span>
+                      )}
                     </div>
                     <div
                       className={cn(

@@ -24,7 +24,7 @@ import { QUEUE_CONFIG } from '@/config/queue';
 import { buildQueueCardTimingDisplayModel } from './QueueCardTimingTiles';
 import { QueueDelayHoverTile } from './QueueDelayHoverTile';
 import { PatientInfoPopover } from './PatientInfoPopover';
-import { PatientHoverPreview } from '../PatientHoverPreview';
+import { AppointmentPatientTrigger } from '../appointments/AppointmentPatientTrigger';
 
 export function QueueRowStripCard({
   appt,
@@ -114,21 +114,15 @@ export function QueueRowStripCard({
             />
           </div>
 
-          <PatientHoverPreview
+          <AppointmentPatientTrigger
             patientId={appt.patientId}
             patientName={appt.patientName}
+            appointmentId={appt.id}
             patientPhone={appt.patientPhone}
             patientEmail={appt.patientEmail}
-          >
-            <button
-              type="button"
-              onClick={() => onPatientClick?.(appt.patientId, appt.id)}
-              className="font-black text-sm sm:text-[15px] text-slate-900 leading-tight truncate text-right hover:text-emerald-700 hover:underline cursor-pointer transition-colors block w-full mt-0.5"
-              aria-label={`عرض بطاقة المريض: ${appt.patientName}`}
-            >
-              {appt.patientName}
-            </button>
-          </PatientHoverPreview>
+            onOpenQuickCard={onPatientClick}
+            className="font-black text-sm sm:text-[15px] text-slate-900 leading-tight truncate text-right block w-full mt-0.5"
+          />
 
           {doctorCleanName && (
             <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">

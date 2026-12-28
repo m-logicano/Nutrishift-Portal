@@ -101,7 +101,14 @@ export const PATIENT_QUICK_CARD_CONFIG = {
       feePaid: 'مدفوع بالكامل ✓',
       feeUnpaid: 'غير مسدد ⚠️',
       feePartial: 'مسدد جزئياً',
-      feeAmountLabel: 'رسوم الكشف المسددة:',
+      feeFree: 'مجاني ✓',
+      feeInsurance: 'تأمين طبي',
+      feeUnderReview: 'قيد المراجعة 💳',
+      feeRefunded: 'مسترد',
+      feeAmountLabel: 'رسوم الكشف الصافية:',
+      discountSavedLabel: (amount: number) => `خصم -${amount} ج.م`,
+      paidBreakdownLabel: (paid: number, remaining: number) =>
+        `مدفوع ${paid} ج.م · متبقي ${remaining} ج.م`,
       printReceipt: 'طباعة الإيصال',
       debtAlertTitle: 'تنبيه مديونية سابقة مستحقة على المريض!',
       debtAlertBody: (debt: number) =>

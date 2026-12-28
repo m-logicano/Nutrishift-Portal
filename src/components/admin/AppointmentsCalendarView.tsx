@@ -37,7 +37,10 @@ import { getClinicToday } from '@/lib/timezone';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { ServiceBadge } from '@/components/ui/service-badge';
-import { PatientProfileLink } from './PatientProfileLink';
+import { PatientQuickCardModal } from './PatientQuickCardModal';
+import { AppointmentFeeDisplay } from './appointments/AppointmentFeeDisplay';
+import { AppointmentPaymentStatusBadge } from './appointments/AppointmentPaymentStatusBadge';
+import { AppointmentPatientTrigger } from './appointments/AppointmentPatientTrigger';
 import type { DayStatusMap } from '@/modules/appointments/domain/appointment.types';
 import type { ClinicDefaults } from '@/modules/admin/clinic-settings.types';
 import type { TodayAppointmentItem } from '@/modules/admin/appointment-desk';
@@ -117,6 +120,11 @@ export function AppointmentsCalendarView({
   const [prevDayDateForFilter, setPrevDayDateForFilter] = useState<string | null>(null);
   const [prevDoctorIdForFilter, setPrevDoctorIdForFilter] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const [quickCardTarget, setQuickCardTarget] = useState<{
+    patientId: string;
+    appointmentId: string;
+  } | null>(null);
+  const [dayReloadToken, setDayReloadToken] = useState(0);
 
   // Reset override during render when day or doctor changes (React recommended pattern)
   if (selectedDayDate !== prevDayDateForFilter || selectedDoctorId !== prevDoctorIdForFilter) {
@@ -224,7 +232,7 @@ export function AppointmentsCalendarView({
     return () => {
       isMounted = false;
     };
-  }, [selectedDayDate]);
+  }, [selectedDayDate, dayReloadToken]);
 
   // Reset selected day if user switches month cursor beyond view
   const handlePrev = () => {
@@ -1194,11 +1202,16 @@ export function AppointmentsCalendarView({
                         <div>
                           <h4 className="font-extrabold text-slate-900 text-sm flex items-center gap-1.5">
                             <User className="w-3.5 h-3.5 text-slate-400" />
-                            <PatientProfileLink
+                            <AppointmentPatientTrigger
                               patientId={apt.patientId}
                               patientName={apt.patientName}
+                              appointmentId={apt.id}
                               patientPhone={apt.patientPhone}
                               patientEmail={apt.patientEmail}
+                              locale={isAr ? 'ar' : 'en'}
+                              onOpenQuickCard={(patientId, appointmentId) =>
+                                setQuickCardTarget({ patientId, appointmentId })
+                              }
                               className="font-extrabold text-slate-900 text-sm"
                             />
                           </h4>
@@ -1314,31 +1327,30 @@ export function AppointmentsCalendarView({
                             <Coins className="w-3 h-3 text-slate-400" />
                             <span>{copy.financialStatus}:</span>
                           </span>
-                          <div className="flex items-center gap-1.5">
-                            <span
-                              className={cn(
-                                'px-2 py-0.5 rounded-full text-[10px] font-bold border',
-                                apt.paymentStatus === 'Paid'
-                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                  : apt.paymentStatus === 'Partially Paid'
-                                  ? 'bg-amber-50 text-amber-900 border-amber-200'
-                                  : apt.paymentStatus === 'Free'
-                                  ? 'bg-purple-50 text-purple-800 border-purple-200'
-                                  : apt.paymentStatus === 'Insurance'
-                                  ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
-                                  : 'bg-rose-50 text-rose-800 border-rose-200'
-                              )}
-                            >
-                              {apt.paymentStatus === 'Paid'
-                                ? `${copy.paid} (${apt.paidAmount ?? apt.netAmount ?? 0} ج.م)`
-                                : apt.paymentStatus === 'Partially Paid'
-                                ? `${copy.partiallyPaid} (${apt.paidAmount ?? 0} / ${apt.netAmount ?? 0} ج.م)`
-                                : apt.paymentStatus === 'Free'
-                                ? copy.free
-                                : apt.paymentStatus === 'Insurance'
-                                ? `${copy.insurance} (${apt.netAmount ?? apt.grossFee ?? 0} ج.م)`
-                                : `${copy.unpaid} (${apt.netAmount ?? apt.grossFee ?? 0} ج.م)`}
-                            </span>
+                          <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                            <AppointmentPaymentStatusBadge
+                              status={apt.paymentStatus}
+                              locale={isAr ? 'ar' : 'en'}
+                              variant="compact"
+                              labelOverride={
+                                apt.paymentStatus === 'Partially Paid'
+                                  ? `${copy.partiallyPaid} (${apt.paidAmount ?? 0} / ${apt.netAmount ?? 0} ج.م)`
+                                  : undefined
+                              }
+                              className="text-[10px] px-2 py-0.5 rounded-full"
+                            />
+                            {apt.paymentStatus !== 'Free' && apt.paymentStatus !== 'Partially Paid' && (
+                              <AppointmentFeeDisplay
+                                grossFee={apt.grossFee}
+                                discountAmount={apt.discountAmount}
+                                netAmount={apt.netAmount}
+                                paidAmount={apt.paidAmount}
+                                paymentStatus={apt.paymentStatus}
+                                locale={isAr ? 'ar' : 'en'}
+                                size="xs"
+                                netClassName="text-slate-700"
+                              />
+                            )}
                             {apt.paymentMode && (
                               <span className="text-[10px] text-slate-500 bg-slate-100 px-1.5 py-0.2 rounded">
                                 {apt.paymentMode}
@@ -1390,6 +1402,14 @@ export function AppointmentsCalendarView({
           )}
         </div>
       )}
+      {/* Patient Quick Card Modal (opened on clicking patient name in day inspector) */}
+      <PatientQuickCardModal
+        open={Boolean(quickCardTarget)}
+        onOpenChange={(open) => !open && setQuickCardTarget(null)}
+        patientId={quickCardTarget?.patientId || null}
+        appointmentId={quickCardTarget?.appointmentId || null}
+        onStatusUpdated={() => setDayReloadToken((n) => n + 1)}
+      />
     </div>
   );
 }

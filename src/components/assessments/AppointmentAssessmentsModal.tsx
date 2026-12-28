@@ -33,6 +33,7 @@ import { assessmentsCopyEn } from '@/copy/assessments.en';
 import { renderWhatsAppAssessmentMessage } from '@/modules/notifications/templates';
 import { WhatsAppSendButton } from '@/components/communications/WhatsAppSendButton';
 import { PatientVitalSignsDialog } from '@/components/admin/care/PatientVitalSignsDialog';
+import { AppointmentPatientTrigger } from '@/components/admin/appointments/AppointmentPatientTrigger';
 import type { PrefillSourceKey } from '@/config/assessments';
 import {
   getAppointmentAssessmentFormsAction,
@@ -355,7 +356,13 @@ export function AppointmentAssessmentsModal({
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 mt-3 pt-3 border-t border-slate-200/60 font-medium">
               <div>
                 <span className="text-slate-400 ml-1">{copy.patientLabel}</span>
-                <span className="font-semibold text-slate-800">{payload.patientName}</span>
+                <AppointmentPatientTrigger
+                  patientId={payload.patientId}
+                  patientName={payload.patientName}
+                  patientPhone={payload.patientPhone}
+                  locale={locale}
+                  className="font-semibold text-slate-800"
+                />
                 {payload.patientPhone && (
                   <span className="text-slate-400 font-mono mr-1.5 dir-ltr">
                     ({payload.patientPhone})

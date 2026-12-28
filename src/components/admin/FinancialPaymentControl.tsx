@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { ServiceBadge } from '@/components/ui/service-badge';
+import { AppointmentPatientTrigger } from './appointments/AppointmentPatientTrigger';
 import { SearchableCombobox } from '@/components/ui/searchable-combobox';
 import { cn } from '@/lib/utils';
 import type {
@@ -112,10 +113,12 @@ export function resolveCollectionAmounts(params: {
   if (params.mode === 'collection') {
     if (params.initialNetAmount !== undefined && Number.isFinite(params.initialNetAmount)) {
       const netAmount = Math.max(0, params.initialNetAmount);
-      const discountAmount =
+      const impliedDiscount = Math.max(0, gross - netAmount);
+      const explicitDiscount =
         params.initialDiscountAmount !== undefined && Number.isFinite(params.initialDiscountAmount)
           ? Math.max(0, params.initialDiscountAmount)
-          : Math.max(0, gross - netAmount);
+          : 0;
+      const discountAmount = Math.max(explicitDiscount, impliedDiscount);
       return { discountAmount, netAmount };
     }
     if (params.initialDiscountAmount !== undefined && params.initialDiscountAmount > 0) {
@@ -542,7 +545,16 @@ export function FinancialPaymentControl({
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="font-extrabold text-slate-900 text-base sm:text-lg leading-tight truncate">
-                  {patientName || copy.title}
+                  {patientId ? (
+                    <AppointmentPatientTrigger
+                      patientId={patientId}
+                      patientName={patientName || copy.title}
+                      locale={isAr ? 'ar' : 'en'}
+                      className="font-extrabold text-slate-900 text-base sm:text-lg leading-tight"
+                    />
+                  ) : (
+                    patientName || copy.title
+                  )}
                 </h3>
                 {patientId && (
                   <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded-md bg-white text-slate-600 border border-slate-200/80 shadow-2xs">
@@ -1031,40 +1043,50 @@ export function FinancialPaymentControl({
       )}
 
       {/* Pricing & Discount Controls */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 bg-muted/30 p-3 rounded-lg border border-border/50 text-center">
-        <div>
-          <span className="block text-xs text-muted-foreground mb-0.5">{pcCopy.ledger.grossLabel}</span>
-          <span className="font-mono text-base font-bold text-foreground">
-            {gross} {pcCopy.amountSection.currency}
-          </span>
-        </div>
+      {(() => {
+        const promoDiscount =
+          mode === 'creation' && appliedPromoDiscount && appliedPromoDiscount.discount_amount > 0
+            ? appliedPromoDiscount.discount_amount
+            : 0;
+        const displayGross = gross + promoDiscount;
+        const displayDiscount = discountAmount + promoDiscount;
+        return (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 bg-muted/30 p-3 rounded-lg border border-border/50 text-center">
+            <div>
+              <span className="block text-xs text-muted-foreground mb-0.5">{pcCopy.ledger.grossLabel}</span>
+              <span className="font-mono text-base font-bold text-foreground">
+                {displayGross} {pcCopy.amountSection.currency}
+              </span>
+            </div>
 
-        <div>
-          <span className="block text-xs text-muted-foreground mb-0.5">{pcCopy.ledger.discountLabel}</span>
-          <span className="font-mono text-base font-semibold text-rose-600">
-            {discountAmount > 0 ? `-${discountAmount}` : '0'} {pcCopy.amountSection.currency}
-          </span>
-        </div>
+            <div>
+              <span className="block text-xs text-muted-foreground mb-0.5">{pcCopy.ledger.discountLabel}</span>
+              <span className="font-mono text-base font-semibold text-rose-600">
+                {displayDiscount > 0 ? `-${displayDiscount}` : '0'} {pcCopy.amountSection.currency}
+              </span>
+            </div>
 
-        <div>
-          <span className="block text-xs text-muted-foreground mb-0.5">{pcCopy.ledger.netLabel}</span>
-          <span className="font-mono text-base font-bold text-emerald-700">
-            {netAmount} {pcCopy.amountSection.currency}
-          </span>
-        </div>
+            <div>
+              <span className="block text-xs text-muted-foreground mb-0.5">{pcCopy.ledger.netLabel}</span>
+              <span className="font-mono text-base font-bold text-emerald-700">
+                {netAmount} {pcCopy.amountSection.currency}
+              </span>
+            </div>
 
-        <div>
-          <span className="block text-xs text-muted-foreground mb-0.5">{pcCopy.ledger.remainingLabel}</span>
-          <span
-            className={cn(
-              'font-mono text-base font-bold',
-              remainingBalance > 0 ? 'text-amber-700' : 'text-muted-foreground'
-            )}
-          >
-            {remainingBalance} {pcCopy.amountSection.currency}
-          </span>
-        </div>
-      </div>
+            <div>
+              <span className="block text-xs text-muted-foreground mb-0.5">{pcCopy.ledger.remainingLabel}</span>
+              <span
+                className={cn(
+                  'font-mono text-base font-bold',
+                  remainingBalance > 0 ? 'text-amber-700' : 'text-muted-foreground'
+                )}
+              >
+                {remainingBalance} {pcCopy.amountSection.currency}
+              </span>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Discount Configuration (Modern Segmented Design) */}
       {mode === 'creation' && (

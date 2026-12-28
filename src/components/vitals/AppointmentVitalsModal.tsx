@@ -27,6 +27,7 @@ import { getAppointmentVitalsAction } from '@/actions/care';
 import { isLowOxygenSaturation } from '@/modules/care/domain/vitals-classifier';
 import { formatDateDDMMYYYY } from '@/lib/timezone';
 import { PatientVitalSignsDialog } from '@/components/admin/care/PatientVitalSignsDialog';
+import { AppointmentPatientTrigger } from '@/components/admin/appointments/AppointmentPatientTrigger';
 import type {
   AppointmentVitalsModalProps,
 } from '../../../specs/092-patient-vitals-modal/contracts/appointment-vitals.contract';
@@ -134,7 +135,12 @@ export function AppointmentVitalsModal({
             <div className="mt-5 pt-3.5 border-t border-white/10 grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
               <div className="flex items-center gap-2 text-emerald-100">
                 <User className="w-4 h-4 text-[#C59B48] shrink-0" />
-                <span className="font-bold text-white text-base truncate">{target.patientName}</span>
+                <AppointmentPatientTrigger
+                  patientId={target.patientId}
+                  patientName={target.patientName}
+                  locale={locale}
+                  className="font-bold text-white hover:text-[#E7C67A] text-base truncate"
+                />
               </div>
               <div className="flex items-center gap-2 text-emerald-100">
                 <span className="font-mono text-xs font-bold text-[#C59B48] bg-white/15 px-2.5 py-1 rounded-md border border-white/10">
