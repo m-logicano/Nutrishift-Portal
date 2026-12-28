@@ -81,4 +81,21 @@ describe('QuickPatientCreateDialog canonical address cascade', () => {
     expect(html).toContain('مصر');
     expect(html).not.toContain('مصر • القاهرة');
   });
+
+  it('renders Email / Google Login input directly above Primary Goal inside Section 1', () => {
+    const html = renderToStaticMarkup(
+      <QuickPatientCreateDialog
+        open
+        onOpenChange={vi.fn()}
+        onCreated={vi.fn()}
+        initialMode="quick"
+      />
+    );
+
+    const emailIdx = html.indexOf('id="patient-email-input"');
+    const goalIdx = html.indexOf('id="walk-in-patient-primary-goal"');
+    expect(emailIdx).toBeGreaterThan(-1);
+    expect(goalIdx).toBeGreaterThan(-1);
+    expect(emailIdx).toBeLessThan(goalIdx);
+  });
 });

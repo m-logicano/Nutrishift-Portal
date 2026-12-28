@@ -67,6 +67,7 @@ const CUSTOMER_LOOKUP_FIELDS = JSON.stringify([
   'email_id',
   'mobile_no',
   'customer_group',
+  'disabled',
   'creation',
 ]);
 
@@ -140,6 +141,12 @@ function buildErpNextQueryUrl(
     : `/api/resource/${resource}?${params.toString()}`;
 }
 
+function pickActiveCustomer(customers: CustomerDoc[] | null | undefined): CustomerDoc | null {
+  if (!Array.isArray(customers) || customers.length === 0) return null;
+  const active = customers.find((c) => c.disabled !== 1 && c.disabled !== true);
+  return active ?? customers[0] ?? null;
+}
+
 async function resolveByEmail(
   emailLower: string,
   skipCache?: boolean
@@ -149,7 +156,7 @@ async function resolveByEmail(
     CUSTOMER_LIST_SCHEMA,
     buildLookupCacheOpt(`customer-${emailLower}`, skipCache)
   );
-  const directCustomer = custRes?.[0] ?? null;
+  const directCustomer = pickActiveCustomer(custRes);
   if (directCustomer) {
     return { customer: directCustomer, patient: null };
   }
@@ -181,7 +188,8 @@ async function resolveByPhone(
     CUSTOMER_LIST_SCHEMA,
     buildLookupCacheOpt(`customer-phone-${searchDigits}`, skipCache)
   );
-  if (custRes && custRes.length > 0) return { customer: custRes[0], patient: null };
+  const activeCustomer = pickActiveCustomer(custRes);
+  if (activeCustomer) return { customer: activeCustomer, patient: null };
 
   const patRes = await erpnext.get<PatientDoc[]>(
     buildErpNextQueryUrl('Patient', [['mobile', 'like', `%${searchDigits}%`]], PATIENT_LOOKUP_FIELDS, true),
@@ -238,6 +246,28 @@ export async function resolvePatientByIdentifier(
           buildLookupCacheOpt(`patient-email-${emailLower}`, options.skipCache)
         );
         patient = pickPrimaryPatient(patByEmail || [], emailLower);
+        if (patient?.customer && patient.customer !== customer.name) {
+          const patientCustomer = await fetchLinkedCustomerById(patient.customer, options.skipCache);
+          if (patientCustomer) {
+            customer = patientCustomer;
+          }
+        }
+      } else if (!patient && !isEmail) {
+        const searchDigits = normalizePhoneForSearch(cleanId);
+        if (searchDigits) {
+          const patByPhone = await erpnext.get<PatientDoc[]>(
+            buildErpNextQueryUrl('Patient', [['mobile', 'like', `%${searchDigits}%`]], PATIENT_LOOKUP_FIELDS, true),
+            PATIENT_LIST_SCHEMA,
+            buildLookupCacheOpt(`patient-phone-${searchDigits}`, options.skipCache)
+          );
+          patient = pickPrimaryPatient(patByPhone || []);
+          if (patient?.customer && patient.customer !== customer.name) {
+            const patientCustomer = await fetchLinkedCustomerById(patient.customer, options.skipCache);
+            if (patientCustomer) {
+              customer = patientCustomer;
+            }
+          }
+        }
       }
     }
 

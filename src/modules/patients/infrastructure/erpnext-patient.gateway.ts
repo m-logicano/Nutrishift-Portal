@@ -383,6 +383,7 @@ export class ERPNextPatientGateway {
         occupation: data.occupation || undefined,
         mobile: data.mobile || undefined,
         email: data.email || undefined,
+        invite_user: 0,
         custom_family_role: data.custom_family_role || 'Primary Account Holder',
         ...(data.custom_primary_goal ? { custom_primary_goal: data.custom_primary_goal } : {}),
         custom_primary_patient: data.custom_primary_patient || undefined,
@@ -666,7 +667,10 @@ export class ERPNextPatientGateway {
       throw new Error('[ERPNextPatientGateway] patientId and email are required');
     }
 
-    const payload: Record<string, unknown> = { email: cleanEmail };
+    const payload: Record<string, unknown> = {
+      email: cleanEmail,
+      invite_user: 0,
+    };
     if (customerId?.trim()) {
       payload.customer = customerId.trim();
     }

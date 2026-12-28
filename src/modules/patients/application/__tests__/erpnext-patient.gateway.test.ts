@@ -169,7 +169,7 @@ describe('ERPNextPatientGateway fail-loud behavior', () => {
     );
   });
 
-  it('createPatient preserves full patient_name in first_name and resets middle_name/last_name', async () => {
+  it('createPatient preserves full patient_name in first_name, resets middle_name/last_name, and sets invite_user=0', async () => {
     const postSpy = vi.spyOn(erpnext, 'post').mockResolvedValueOnce({
       name: 'PAT-2026-00123',
       patient_name: 'سالم جميل حسن',
@@ -191,7 +191,30 @@ describe('ERPNextPatientGateway fail-loud behavior', () => {
         middle_name: '',
         last_name: '',
         patient_name: 'سالم جميل حسن',
+        invite_user: 0,
       })
+    );
+  });
+
+  it('updatePatientEmailAndCustomer always sends invite_user=0', async () => {
+    const putSpy = vi.spyOn(erpnext, 'put').mockResolvedValueOnce({
+      name: 'PAT-2026-00123',
+      patient_name: 'سالم جميل حسن',
+      email: 'salem@gmail.com',
+      status: 'Active',
+      custom_subscription_tier: 'free',
+    });
+
+    await gateway.updatePatientEmailAndCustomer('PAT-2026-00123', 'Salem@gmail.com', 'CUST-123');
+
+    expect(putSpy).toHaveBeenCalledWith(
+      '/api/resource/Patient/PAT-2026-00123',
+      expect.anything(),
+      {
+        email: 'salem@gmail.com',
+        customer: 'CUST-123',
+        invite_user: 0,
+      }
     );
   });
 
