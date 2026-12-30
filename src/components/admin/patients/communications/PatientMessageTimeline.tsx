@@ -2,15 +2,12 @@
 
 import React, { useMemo, useState } from 'react';
 import {
-  AlertCircle,
-  Check,
-  CheckCheck,
-  Clock,
   ExternalLink,
   GitFork,
   Loader2,
   Paperclip,
 } from 'lucide-react';
+import { DeliveryStatusIcon } from '@/components/communications/MessageDeliveryStatusBadge';
 import { Button } from '@/components/ui/button';
 import { getResourcesCopy } from '@/copy/resources';
 import type {
@@ -30,19 +27,7 @@ export interface PatientMessageTimelineProps {
 type OriginFilter = 'all' | 'direct' | 'automated' | 'inbound';
 
 function renderStatusIcon(status: PatientTimelineMessageDTO['status']): React.ReactElement {
-  switch (status) {
-    case 'read':
-      return <CheckCheck className="h-3 w-3 text-sky-600" />;
-    case 'delivered':
-      return <CheckCheck className="h-3 w-3 text-emerald-600" />;
-    case 'dispatched':
-      return <Check className="h-3 w-3 text-slate-500" />;
-    case 'queued':
-      return <Clock className="h-3 w-3 text-amber-600" />;
-    case 'failed':
-    case 'bounced':
-      return <AlertCircle className="h-3 w-3 text-rose-600" />;
-  }
+  return <DeliveryStatusIcon status={status} className="h-3 w-3 shrink-0" />;
 }
 
 function getOriginBadgeClass(origin: PatientTimelineOrigin): string {

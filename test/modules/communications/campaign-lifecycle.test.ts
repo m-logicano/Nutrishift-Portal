@@ -1,4 +1,25 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+
+vi.mock('next/cache', () => ({
+  revalidatePath: vi.fn(),
+}));
+
+vi.mock('@/lib/auth/guards', () => ({
+  requireStaff: vi.fn().mockResolvedValue({ userId: 'admin_1', email: 'admin@delta.com' }),
+}));
+
+vi.mock('@/modules/auth/application/permission-engine', () => ({
+  requirePermission: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock('@/config/communications', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/config/communications')>();
+  return {
+    ...actual,
+    getRequiredDefaultTenantId: () => 'clinic_delta',
+  };
+});
+
 import { campaignRepo } from '@/modules/communications/infrastructure/campaign.repo';
 import { providerAccountRepo } from '@/modules/communications/infrastructure/provider-account.repo';
 import { createAndScheduleCampaignAction } from '@/actions/campaigns';

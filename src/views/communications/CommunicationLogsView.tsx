@@ -114,7 +114,7 @@ export const CommunicationLogsView: React.FC<CommunicationLogsViewProps> = ({
                 <tr>
                   <th className="py-3 px-4">المستلم / الوجهة</th>
                   <th className="py-3 px-4">القناة</th>
-                  <th className="py-3 px-4">المصدر</th>
+                  <th className="py-3 px-4">المصدر / القالب</th>
                   <th className="py-3 px-4">حالة التسليم</th>
                   <th className="py-3 px-4">ملاحظات / الخطأ</th>
                   <th className="py-3 px-4">التاريخ والوقت</th>
@@ -128,7 +128,15 @@ export const CommunicationLogsView: React.FC<CommunicationLogsViewProps> = ({
                       <div className="text-[10px] text-slate-400 font-mono">{log.recipient_id}</div>
                     </td>
                     <td className="py-3 px-4 uppercase text-[10px] font-bold text-slate-600">{log.channel}</td>
-                    <td className="py-3 px-4 text-slate-600">{log.source_module}</td>
+                    <td className="py-3 px-4">
+                      <div className="text-slate-600">{log.source_module}</div>
+                      {(log.template_key || log.template_id) && (
+                        <div className="mt-0.5 inline-flex items-center gap-1 rounded bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 text-[10px] font-mono text-[#1C3B2B]">
+                          <span>{log.template_key || log.template_id}</span>
+                          {log.template_version && <span>v{log.template_version}</span>}
+                        </div>
+                      )}
+                    </td>
                     <td className="py-3 px-4">{getStatusBadge(log.status)}</td>
                     <td className="py-3 px-4 text-[11px] text-red-600 font-mono max-w-xs truncate">
                       {log.error_message || '—'}

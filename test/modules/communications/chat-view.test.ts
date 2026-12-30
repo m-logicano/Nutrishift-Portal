@@ -1,6 +1,23 @@
 import crypto from 'crypto';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
+
+vi.mock('@/lib/auth/guards', () => ({
+  requireStaff: vi.fn().mockResolvedValue({ userId: 'dr_ahmed', email: 'dr_ahmed@nutrishift.com' }),
+}));
+
+vi.mock('@/modules/auth/application/permission-engine', () => ({
+  requirePermission: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock('@/config/communications', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/config/communications')>();
+  return {
+    ...actual,
+    getRequiredDefaultTenantId: () => 'clinic_main',
+  };
+});
+
 import {
   getConversationsAction,
   getConversationThreadAction,

@@ -56,6 +56,10 @@ export const COMMUNICATION_CONFIG = {
     idempotency: 'comm:idempotency',
     templateCatalog: 'comm:templates',
   },
+  api: {
+    chatThread: (patientId: string): string =>
+      `/api/admin/communications/chat/${encodeURIComponent(patientId)}`,
+  },
   attachments: {
     allowedMimeTypes: [
       'application/pdf',

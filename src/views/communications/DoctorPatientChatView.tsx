@@ -2,9 +2,14 @@
 
 import React, { useState, useEffect } from 'react';
 import { MessageSquareText } from 'lucide-react';
+import { COMMUNICATION_CONFIG } from '@/config/communications';
 import { ChatConversationList } from '@/components/communications/ChatConversationList';
-import { ChatMessageThread } from '@/components/communications/ChatMessageThread';
-import { getConversationThreadAction, sendChatMessageAction } from '@/actions/communications';
+import {
+  ChatMessageThread,
+  type ChatTemplateProvenance,
+} from '@/components/communications/ChatMessageThread';
+import { sendChatMessageAction } from '@/actions/communications';
+import type { MessageTemplateDTO } from '@/modules/communications/domain/templates/message-template.types';
 import type {
   ChatConversationSummary,
   ChatMessageItem,
@@ -14,11 +19,15 @@ import type {
 interface DoctorPatientChatViewProps {
   tenantId: string;
   initialConversations: ChatConversationSummary[];
+  templates?: readonly MessageTemplateDTO[];
+  locale?: 'ar' | 'en';
 }
 
 export const DoctorPatientChatView: React.FC<DoctorPatientChatViewProps> = ({
   tenantId,
   initialConversations,
+  templates = [],
+  locale = 'ar',
 }) => {
   const [conversations, setConversations] = useState<ChatConversationSummary[]>(initialConversations);
   const [activePatientId, setActivePatientId] = useState<string | null>(
@@ -30,30 +39,38 @@ export const DoctorPatientChatView: React.FC<DoctorPatientChatViewProps> = ({
 
   const activeConversation = conversations.find((c) => c.patientId === activePatientId) || null;
 
-  // Load message thread when active patient changes
+  // Load message thread via HTTP GET Route Handler (Rule #15 — never call Server Actions in useEffect)
   useEffect(() => {
-    let isCancelled = false;
-
     if (!activePatientId) {
       return;
     }
 
-    void getConversationThreadAction(tenantId, activePatientId)
-      .then((thread) => {
-        if (!isCancelled) {
-          setMessages(thread);
+    const controller = new AbortController();
+
+    async function loadThread(patientId: string): Promise<void> {
+      try {
+        const res = await fetch(COMMUNICATION_CONFIG.api.chatThread(patientId), {
+          signal: controller.signal,
+        });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
         }
-      })
-      .catch((err) => {
-        if (!isCancelled) {
-          console.error('[DoctorPatientChatView] Failed to load message thread:', err);
+        const data = (await res.json()) as { ok?: boolean; messages?: ChatMessageItem[] };
+        if (!controller.signal.aborted && data.ok && Array.isArray(data.messages)) {
+          setMessages(data.messages);
         }
-      });
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        console.error('[DoctorPatientChatView] Failed to load message thread:', err);
+      }
+    }
+
+    void loadThread(activePatientId);
 
     return () => {
-      isCancelled = true;
+      controller.abort();
     };
-  }, [tenantId, activePatientId]);
+  }, [activePatientId]);
 
   // Connect to SSE live feed for incoming patient replies
   useEffect(() => {
@@ -117,17 +134,23 @@ export const DoctorPatientChatView: React.FC<DoctorPatientChatViewProps> = ({
     };
   }, [tenantId, activePatientId]);
 
-  const handleSendMessage = async (text: string, channel: 'whatsapp' | 'sms') => {
-    if (!activeConversation) return;
+  const handleSendMessage = async (
+    text: string,
+    channel: 'whatsapp' | 'sms',
+    template?: ChatTemplateProvenance | null
+  ): Promise<{ readonly ok: boolean; readonly error?: string }> => {
+    if (!activeConversation) return { ok: false, error: 'No active conversation' };
 
     setIsSending(true);
     try {
       const res = await sendChatMessageAction({
-        tenantId,
         patientId: activeConversation.patientId,
         destination: activeConversation.patientPhone,
         channel,
         text,
+        sourceTemplateId: template?.id ?? null,
+        sourceTemplateKey: template?.templateKey ?? null,
+        sourceTemplateVersion: template?.version ?? null,
       });
 
       const newMsg: ChatMessageItem = {
@@ -150,8 +173,11 @@ export const DoctorPatientChatView: React.FC<DoctorPatientChatViewProps> = ({
             : c
         )
       );
+      return { ok: true };
     } catch (err) {
+      const errMsg = err instanceof Error ? err.message : 'Failed to send message';
       console.error('[DoctorPatientChatView] Failed to dispatch chat message:', err);
+      return { ok: false, error: errMsg };
     } finally {
       setIsSending(false);
     }
@@ -180,6 +206,8 @@ export const DoctorPatientChatView: React.FC<DoctorPatientChatViewProps> = ({
         <ChatMessageThread
           conversation={activeConversation}
           messages={messages}
+          templates={templates}
+          locale={locale}
           onSendMessage={handleSendMessage}
           isSending={isSending}
         />

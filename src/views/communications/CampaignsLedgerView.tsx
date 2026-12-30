@@ -1,20 +1,25 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Megaphone, Plus, MessageSquare, Smartphone, Mail, Sparkles, Filter } from 'lucide-react';
 import { CampaignComposerModal } from '@/components/communications/CampaignComposerModal';
 import { Badge } from '@/components/ui/badge';
+import type { MessageTemplateDTO } from '@/modules/communications/domain/templates/message-template.types';
 import type { CommunicationCampaignEntity } from '@/server/db/schema';
 
 interface CampaignsLedgerViewProps {
   tenantId: string;
   initialCampaigns: CommunicationCampaignEntity[];
+  messageTemplates?: readonly MessageTemplateDTO[];
 }
 
 export const CampaignsLedgerView: React.FC<CampaignsLedgerViewProps> = ({
   tenantId,
   initialCampaigns,
+  messageTemplates = [],
 }) => {
+  const router = useRouter();
   const [campaigns] = useState<CommunicationCampaignEntity[]>(initialCampaigns);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [filterChannel, setFilterChannel] = useState<string>('all');
@@ -173,9 +178,10 @@ export const CampaignsLedgerView: React.FC<CampaignsLedgerViewProps> = ({
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         tenantId={tenantId}
+        unifiedTemplates={messageTemplates}
         onCreated={() => {
           setIsModalOpen(false);
-          // Refresh list
+          router.refresh();
         }}
       />
     </div>

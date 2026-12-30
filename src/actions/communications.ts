@@ -5,7 +5,13 @@ import { providerAccountRepo } from '@/modules/communications/infrastructure/pro
 import { providerHealthService } from '@/modules/communications/application/provider-health.service';
 import { communicationMessageRepo } from '@/modules/communications/infrastructure/communication-message.repo';
 import { communicationService } from '@/modules/communications/application/communication.service';
-import type { CommunicationChannel, CommunicationProviderType } from '@/config/communications';
+import { getRequiredDefaultTenantId, type CommunicationChannel, type CommunicationProviderType } from '@/config/communications';
+import { requireStaff } from '@/lib/auth/guards';
+import { requirePermission } from '@/modules/auth/application/permission-engine';
+import {
+  getConversationThread,
+  listChatConversations,
+} from '@/modules/communications/application/chat-thread.service';
 import type {
   ChatConversationSummary,
   ChatMessageItem,
@@ -88,58 +94,24 @@ export async function listCommunicationLogsAction(tenantId: string) {
 // ============================================================================
 
 const SendChatMessageSchema = z.object({
-  tenantId: z.string().min(1),
+  tenantId: z.string().min(1).optional(),
   patientId: z.string().min(1),
   destination: z.string().min(3),
   channel: z.enum(['whatsapp', 'sms']),
   text: z.string().min(1),
   authorUserId: z.string().nullable().optional(),
+  sourceTemplateId: z.string().max(64).nullable().optional(),
+  sourceTemplateKey: z.string().max(96).nullable().optional(),
+  sourceTemplateVersion: z.number().int().positive().nullable().optional(),
 });
 
 /**
  * Retrieves the list of active patient conversation threads for a tenant.
  */
 export async function getConversationsAction(tenantId: string): Promise<ChatConversationSummary[]> {
-  const rawList = await communicationMessageRepo.findByTenant(tenantId);
-  // Group messages by recipientId / destination
-  const conversationsMap = new Map<string, ChatConversationSummary>();
-
-  for (const msg of rawList) {
-    if (msg.tenant_id !== tenantId) {
-      continue;
-    }
-
-    const key = msg.recipient_id;
-    const existing = conversationsMap.get(key);
-
-    const isIncoming = msg.direction === 'inbound';
-    const previewText = msg.body || 'رسالة صادرة';
-    const messageTime = msg.dispatched_at || msg.created_at;
-
-    if (!existing) {
-      conversationsMap.set(key, {
-        patientId: key,
-        patientName: key,
-        patientPhone: msg.destination,
-        lastMessage: previewText,
-        lastMessageTime: messageTime,
-        unreadCount: isIncoming && msg.status !== 'read' ? 1 : 0,
-        channel: msg.channel === 'sms' ? 'sms' : 'whatsapp',
-      });
-    } else {
-      if (messageTime.localeCompare(existing.lastMessageTime) > 0) {
-        existing.lastMessage = previewText;
-        existing.lastMessageTime = messageTime;
-      }
-      if (isIncoming && msg.status !== 'read') {
-        existing.unreadCount++;
-      }
-    }
-  }
-
-  return Array.from(conversationsMap.values()).sort((a, b) =>
-    b.lastMessageTime.localeCompare(a.lastMessageTime)
-  );
+  await requireStaff();
+  await requirePermission('clinical:communications:read');
+  return listChatConversations(tenantId);
 }
 
 /**
@@ -149,43 +121,32 @@ export async function getConversationThreadAction(
   tenantId: string,
   patientId: string
 ): Promise<ChatMessageItem[]> {
-  const records = await communicationMessageRepo.findByRecipient(patientId);
-
-  const items: ChatMessageItem[] = records
-    .filter((rec) => rec.tenant_id === tenantId)
-    .map((rec) => {
-      const isPatient = rec.direction === 'inbound';
-      const bodyText = rec.body || 'رسالة صادرة من العيادة';
-
-      return {
-        id: rec.id,
-        conversationId: patientId,
-        sender: isPatient ? 'patient' : 'doctor',
-        channel: rec.channel === 'sms' ? 'sms' : 'whatsapp',
-        text: bodyText,
-        status: rec.status === 'bounced' ? 'failed' : rec.status,
-        timestamp: rec.dispatched_at || rec.created_at,
-        providerMessageId: rec.provider_message_id,
-      };
-    });
-
-  return items.sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+  await requireStaff();
+  await requirePermission('clinical:communications:read');
+  return getConversationThread(tenantId, patientId);
 }
 
 /**
  * Dispatches an outbound chat message/reply from doctor/staff to a patient.
+ * Enforces staff auth, RBAC (`clinical:communications:send`), and server-resolved tenant ID.
  */
 export async function sendChatMessageAction(rawInput: unknown): Promise<SendChatMessageResponse> {
+  const staff = await requireStaff();
+  await requirePermission('clinical:communications:send');
   const input = SendChatMessageSchema.parse(rawInput);
+  const tenantId = getRequiredDefaultTenantId();
 
   const res = await communicationService.sendMessage({
-    tenantId: input.tenantId,
+    tenantId,
     sourceModule: 'chat',
     recipientId: input.patientId,
     channel: input.channel,
     destination: input.destination,
     body: input.text,
-    authorUserId: input.authorUserId ?? undefined,
+    sourceTemplateId: input.sourceTemplateId ?? null,
+    sourceTemplateKey: input.sourceTemplateKey ?? null,
+    sourceTemplateVersion: input.sourceTemplateVersion ?? null,
+    authorUserId: input.authorUserId ?? staff.email ?? staff.userId,
     priority: 1, // Urgent direct chat priority
   });
 
