@@ -47,6 +47,10 @@ import { ReceptionSlotGrid } from '@/components/admin/ReceptionSlotGrid';
 import { APPOINTMENTS_COPY } from '@/copy/appointments';
 import { buildWhatsAppUrl, resolveClinicWhatsapp } from '@/lib/whatsapp/url-builder';
 import {
+  renderPortalInboundTemplate,
+  type SerializedPortalTemplatesMap,
+} from '@/lib/templates/render-client';
+import {
   getPublicAvailableSlotsAction,
   acquirePublicSlotLeaseAction,
   publicBookAppointmentAction,
@@ -96,6 +100,7 @@ export interface PortalBookingViewProps {
     service?: string;
     date?: string;
   };
+  portalTemplates?: SerializedPortalTemplatesMap;
   locale?: string;
 }
 
@@ -106,6 +111,7 @@ export function PortalBookingView({
   customerId,
   patientProfile,
   initialParams,
+  portalTemplates,
   locale: propLocale,
 }: PortalBookingViewProps) {
   const { locale: contextLocale } = useLocale();
@@ -572,25 +578,18 @@ export function PortalBookingView({
       ? defaults.clinicProfile?.nameAr || 'عيادات نوتري شفت'
       : defaults.clinicProfile?.nameEn || 'NutriShift Clinics';
 
-    const whatsappMessage = isAr
-      ? `مرحباً ${clinicName}، قمت بحجز موعد بالعيادة:
-- الاسم: ${successData.patientName}
-- الطبيب: ${successData.practitionerName}
-- الخدمة: ${successData.serviceName}
-- التاريخ: ${formatDateDDMMYYYY(successData.appointmentDate)}
-- الموعد: ${successData.formattedTime12h}
-- رقم التسلسل: #${successData.queueToken}
-- الرمز المرجعي: ${successData.appointmentId}
-بانتظار مراجعة وتأكيد العيادة للزيارة.`
-      : `Hello ${clinicName}, I booked an appointment online:
-- Name: ${successData.patientName}
-- Doctor: ${successData.practitionerName}
-- Service: ${successData.serviceName}
-- Date: ${formatDateDDMMYYYY(successData.appointmentDate)}
-- Time: ${successData.formattedTime12h}
-- Queue Token: #${successData.queueToken}
-- Reference ID: ${successData.appointmentId}
-Awaiting clinic confirmation for my visit.`;
+    const activeLocale: 'ar' | 'en' = isAr ? 'ar' : 'en';
+    const whatsappMessage =
+      renderPortalInboundTemplate(portalTemplates, 'portal.booking_wa_confirm', activeLocale, {
+        clinicName,
+        patientName: successData.patientName,
+        practitionerName: successData.practitionerName,
+        serviceName: successData.serviceName,
+        date: formatDateDDMMYYYY(successData.appointmentDate),
+        time: successData.formattedTime12h,
+        queueToken: successData.queueToken ? String(successData.queueToken) : '',
+        appointmentId: successData.appointmentId,
+      }) ?? '';
 
     const whatsappUrl = buildWhatsAppUrl(clinicWhatsappNumber, whatsappMessage) || '#';
 
@@ -601,9 +600,13 @@ Awaiting clinic confirmation for my visit.`;
       : [];
     const canAdvancePay = fee > 0 && activeChannels.length > 0;
 
-    const receiptWhatsappMessage = isAr
-      ? `مرحباً ${clinicName}، قمت بتحويل رسوم حجز الموعد (${successData.appointmentId}). مرفق صورة إيصال التحويل للاعتماد.`
-      : `Hello ${clinicName}, I transferred the fee for booking (${successData.appointmentId}). Attached is my transfer receipt.`;
+    const receiptWhatsappMessage =
+      renderPortalInboundTemplate(portalTemplates, 'portal.booking_wa_receipt', activeLocale, {
+        clinicName,
+        appointmentId: successData.appointmentId,
+        amount: fee > 0 ? String(fee) : '',
+        currency: fee > 0 ? 'EGP' : '',
+      }) ?? '';
     const receiptWhatsappUrl = buildWhatsAppUrl(clinicWhatsappNumber, receiptWhatsappMessage) || '#';
 
     return (
@@ -1713,7 +1716,16 @@ Awaiting clinic confirmation for my visit.`;
           href={
             buildWhatsAppUrl(
               resolveClinicWhatsapp(defaults.clinicProfile?.whatsapp),
-              isAr ? 'مرحباً، أحتاج مساعدة في حجز موعد طبي' : 'Hello, I need help booking a medical appointment'
+              renderPortalInboundTemplate(
+                portalTemplates,
+                'portal.support_wa',
+                isAr ? 'ar' : 'en',
+                {
+                  clinicName: isAr
+                    ? defaults.clinicProfile?.nameAr || ''
+                    : defaults.clinicProfile?.nameEn || '',
+                }
+              ) ?? undefined
             ) || '#'
           }
           target="_blank"

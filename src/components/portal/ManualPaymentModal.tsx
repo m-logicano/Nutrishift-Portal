@@ -7,6 +7,12 @@ import { PLANS } from '@/modules/subscriptions/plans';
 import type { PlanTier } from '@/modules/subscriptions/types';
 import { submitManualPaymentAction } from '@/actions/billing';
 import { CARE_MANUAL_PAYMENT_CONFIG } from '@/config/care-pricing';
+import {
+  fetchRenderedPortalTemplate,
+  renderPortalInboundTemplate,
+  type SerializedPortalTemplatesMap,
+} from '@/lib/templates/render-client';
+import { useLocale } from '@/lib/i18n/LocaleContext';
 
 export interface SelectedCarePackageInfo {
   id: string;
@@ -23,6 +29,7 @@ interface ManualPaymentModalProps {
   onClose: () => void;
   defaultPlanId?: PlanTier;
   selectedPackage?: SelectedCarePackageInfo | null;
+  portalTemplates?: SerializedPortalTemplatesMap;
 }
 
 export function ManualPaymentModal({
@@ -30,7 +37,10 @@ export function ManualPaymentModal({
   onClose,
   defaultPlanId = 'starter',
   selectedPackage = null,
+  portalTemplates,
 }: ManualPaymentModalProps) {
+  const { locale } = useLocale();
+  const activeLocale: 'ar' | 'en' = locale === 'en' ? 'en' : 'ar';
   const [selectedPlanId, setSelectedPlanId] = useState<PlanTier>(defaultPlanId);
   const [paymentMethod, setPaymentMethod] = useState<'instapay' | 'vodafone_cash' | 'bank_transfer'>('instapay');
   const [transactionRef, setTransactionRef] = useState('');
@@ -55,12 +65,39 @@ export function ManualPaymentModal({
     setTimeout(() => setCopiedKey(null), 2000);
   };
 
-  const handleWhatsAppConfirm = () => {
+  const handleWhatsAppConfirm = async () => {
     const phone = CARE_MANUAL_PAYMENT_CONFIG.whatsappPhone.replace(/[^\d]/g, '');
-    const refText = transactionRef.trim() ? `رقم العملية / المرجع: ${transactionRef.trim()}` : 'مرفق صورة إيصال التحويل.';
-    const methodLabel = paymentMethod === 'instapay' ? 'إنستاباي' : paymentMethod === 'vodafone_cash' ? 'فودافون كاش' : 'تحويل بنكي';
-    const text = `مرحباً د. أحمد، قمت بالتحويل عبر (${methodLabel}) للاشتراك في "${currentTitle}" - مدة (${currentDurationLabel}) بمبلغ ${currentPriceFormatted}.\n${refText}\nأرجو التحقق وتفعيل الحساب.`;
-    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`, '_blank');
+    const isEn = activeLocale === 'en';
+    const methodLabel =
+      paymentMethod === 'instapay'
+        ? isEn
+          ? 'InstaPay'
+          : 'إنستاباي'
+        : paymentMethod === 'vodafone_cash'
+          ? isEn
+            ? 'Vodafone Cash'
+            : 'فودافون كاش'
+          : isEn
+            ? 'Bank Transfer'
+            : 'تحويل بنكي';
+    const vars = {
+      paymentMethod: methodLabel,
+      planTitle: currentTitle,
+      durationLabel: currentDurationLabel,
+      priceFormatted: currentPriceFormatted,
+      transactionRef: transactionRef.trim(),
+    };
+    const rendered =
+      renderPortalInboundTemplate(portalTemplates, 'portal.manual_payment_wa', activeLocale, vars) ??
+      (await fetchRenderedPortalTemplate({
+        key: 'portal.manual_payment_wa',
+        locale: activeLocale,
+        variables: vars,
+      }));
+    if (!rendered) {
+      return;
+    }
+    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(rendered)}`, '_blank', 'noopener,noreferrer');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {

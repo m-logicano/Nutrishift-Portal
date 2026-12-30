@@ -8,13 +8,18 @@ import { Header } from '@/components/layout/Header';
 import { PublicHomeAuthBox } from '@/components/portal/PublicHomeAuthBox';
 import { useLocale } from '@/lib/i18n/LocaleContext';
 import { buildWhatsAppUrl, resolveClinicWhatsapp } from '@/lib/whatsapp/url-builder';
+import {
+  renderPortalInboundTemplate,
+  type SerializedPortalTemplatesMap,
+} from '@/lib/templates/render-client';
 
 export interface LoginViewProps {
   clinicWhatsapp?: string;
+  portalTemplates?: SerializedPortalTemplatesMap;
   reason?: string;
 }
 
-export function LoginView({ clinicWhatsapp, reason }: LoginViewProps) {
+export function LoginView({ clinicWhatsapp, portalTemplates, reason }: LoginViewProps) {
   const { locale, config, t } = useLocale();
   const isEn = locale === 'en';
   const activeWhatsapp = resolveClinicWhatsapp(clinicWhatsapp);
@@ -29,7 +34,7 @@ export function LoginView({ clinicWhatsapp, reason }: LoginViewProps) {
   return (
     <div className="min-h-screen" style={{ backgroundColor: 'var(--ns-sand-bg)' }}>
       {/* Header */}
-      <Header user={null} clinicWhatsapp={clinicWhatsapp} />
+      <Header user={null} clinicWhatsapp={clinicWhatsapp} portalTemplates={portalTemplates} />
 
       {/* Main Container */}
       <main className="gh-main gh-portal-main" id="portal-root" dir={config.dir} style={{ padding: '2rem 0' }}>
@@ -71,9 +76,11 @@ export function LoginView({ clinicWhatsapp, reason }: LoginViewProps) {
                   href={
                     buildWhatsAppUrl(
                       activeWhatsapp,
-                      isEn
-                        ? 'Hello, I want to subscribe to the NutriShift portal.'
-                        : 'أريد الاشتراك في بوابة نيوتري شيفت'
+                      renderPortalInboundTemplate(
+                        portalTemplates,
+                        'portal.support_wa',
+                        isEn ? 'en' : 'ar'
+                      ) ?? undefined
                     ) || `https://wa.me/${activeWhatsapp}`
                   }
                   target="_blank"

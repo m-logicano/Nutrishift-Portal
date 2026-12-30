@@ -12,6 +12,7 @@ import {
 import { Button } from '@/components/ui/button';
 import type { ReceiptData } from '@/modules/admin/financial-types';
 import { buildWhatsAppUrl } from '@/lib/whatsapp/url-builder';
+import { fetchRenderedTemplateForAdmin } from '@/lib/templates/render-client';
 
 interface Props {
   open: boolean;
@@ -26,9 +27,27 @@ export function ReceiptPrintModal({ open, onOpenChange, receipt }: Props) {
     window.print();
   };
 
-  const handleWhatsAppShare = () => {
-    const message = `مرحباً ${receipt.patientName}،\nتم تسجيل سداد مبلغ ${receipt.amount} ${receipt.currency} لعيادة نيوتري شيفت.\n\nرقم الإيصال: ${receipt.receiptNumber}\nالخدمة: ${receipt.serviceDescription}\nطريقة السداد: ${receipt.paymentMethod}\nالتاريخ: ${receipt.date} ${receipt.time}\nالفرع: ${receipt.clinicBranch}\n\nشكراً لثقتكم بنا! 🌿`;
-    const url = buildWhatsAppUrl(receipt.patientPhone, message);
+  const handleWhatsAppShare = async () => {
+    const rendered = await fetchRenderedTemplateForAdmin({
+      keyOrId: 'billing.manual_receipt_share',
+      channel: 'whatsapp',
+      locale: 'ar',
+      variables: {
+        patientName: receipt.patientName,
+        amount: String(receipt.amount),
+        currency: receipt.currency,
+        receiptNumber: receipt.receiptNumber,
+        serviceDescription: receipt.serviceDescription ?? '',
+        paymentMethod: receipt.paymentMethod ?? '',
+        date: receipt.date ?? '',
+        time: receipt.time ?? '',
+        clinicBranch: receipt.clinicBranch ?? '',
+      },
+    });
+    if (!rendered) {
+      return;
+    }
+    const url = buildWhatsAppUrl(receipt.patientPhone, rendered);
     if (url) {
       window.open(url, '_blank', 'noopener,noreferrer');
     }

@@ -32,6 +32,7 @@ import { getClinicToday } from '@/lib/timezone';
 import { mapClinicalFilesToPortalItems } from '@/modules/storage/domain/portal-file.mapper';
 import { loadCatalogNameMap } from '@/modules/catalog/infrastructure/catalog-name-map';
 import { getClinicDefaults, type ClinicDefaults } from '@/modules/admin/clinic-settings';
+import { loadPortalInboundTemplates } from '@/modules/communications/application/templates/portal-inbound-templates.service';
 import { getPortalProfileSnapshot } from '@/modules/patients/application/portal-profile.service';
 import type { PortalProfileSnapshot } from '@/modules/patients/domain/portal-profile.types';
 import { getRequiredDefaultTenantId } from '@/config/communications';
@@ -334,6 +335,8 @@ export default async function HomePage() {
     }
   }
 
+  const portalTemplates = await loadPortalInboundTemplates().catch(() => ({}));
+
   return (
     <UnifiedPortalApp
       sessionUser={session?.user || null}
@@ -354,6 +357,7 @@ export default async function HomePage() {
       clinicToday={clinicToday}
       clinicWhatsapp={clinicDefaults?.clinicProfile?.whatsapp}
       clinicEmail={clinicDefaults?.clinicProfile?.supportEmail || clinicDefaults?.clinicProfile?.email}
+      portalTemplates={portalTemplates}
       practitioners={clinicDefaults?.activePractitioners.filter((p) => p.active) ?? []}
     />
   );

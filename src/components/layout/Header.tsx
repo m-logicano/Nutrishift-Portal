@@ -6,6 +6,10 @@ import { useRouter, usePathname } from 'next/navigation';
 import { useLocale } from '@/lib/i18n/LocaleContext';
 import type { SupportedLocale } from '@/lib/i18n/types';
 import { buildWhatsAppUrl, resolveClinicWhatsapp } from '@/lib/whatsapp/url-builder';
+import {
+  renderPortalInboundTemplate,
+  type SerializedPortalTemplatesMap,
+} from '@/lib/templates/render-client';
 import { WHATSAPP_CONFIG } from '@/config/communications';
 import { isStaffRoleId } from '@/config/permissions';
 
@@ -26,6 +30,7 @@ interface HeaderProps {
   onOpenMeasurementModal?: () => void;
   onSignOut?: () => void;
   clinicWhatsapp?: string;
+  portalTemplates?: SerializedPortalTemplatesMap;
 }
 
 const NS_LOCALE_LABELS: Record<string, string> = {
@@ -63,6 +68,7 @@ export function Header({
   onOpenMeasurementModal,
   onSignOut,
   clinicWhatsapp,
+  portalTemplates,
 }: HeaderProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -699,7 +705,11 @@ export function Header({
                 href={
                   buildWhatsAppUrl(
                     resolveClinicWhatsapp(clinicWhatsapp),
-                    'مرحباً، أود التواصل مع عيادات نوتري شفت'
+                    renderPortalInboundTemplate(
+                      portalTemplates,
+                      'portal.support_wa',
+                      currentLang === 'en' ? 'en' : 'ar'
+                    ) ?? undefined
                   ) || `https://wa.me/${WHATSAPP_CONFIG.defaultClinicWhatsapp}`
                 }
                 target="_blank"

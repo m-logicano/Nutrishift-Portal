@@ -1,6 +1,7 @@
 import { Metadata } from 'next';
 import { auth } from '@/auth';
 import { getClinicDefaults } from '@/modules/admin/clinic-settings';
+import { loadPortalInboundTemplates } from '@/modules/communications/application/templates/portal-inbound-templates.service';
 import { getPatientProfile, resolvePatientByIdentifier } from '@/lib/erpnext/services';
 import { getPortalProfileSnapshot } from '@/modules/patients/application/portal-profile.service';
 import { isStaffRoleId } from '@/config/permissions';
@@ -22,10 +23,11 @@ interface BookPageProps {
 }
 
 export default async function PublicBookingPage({ searchParams }: BookPageProps) {
-  const [session, defaults, resolvedParams] = await Promise.all([
+  const [session, defaults, resolvedParams, portalTemplates] = await Promise.all([
     auth(),
     getClinicDefaults(),
     searchParams,
+    loadPortalInboundTemplates().catch(() => ({})),
   ]);
 
   const rawUser = session?.user as Record<string, unknown> | undefined;
@@ -91,6 +93,7 @@ export default async function PublicBookingPage({ searchParams }: BookPageProps)
         user={session?.user || null}
         activeTab="book"
         clinicWhatsapp={defaults.clinicProfile?.whatsapp}
+        portalTemplates={portalTemplates}
       />
       <main className="gh-main grow pt-6 pb-24 sm:pt-10 lg:pb-10">
         <div className="gh-portal-container">
@@ -105,6 +108,7 @@ export default async function PublicBookingPage({ searchParams }: BookPageProps)
               service: resolvedParams?.service,
               date: resolvedParams?.date,
             }}
+            portalTemplates={portalTemplates}
             locale="ar"
           />
         </div>
@@ -113,6 +117,7 @@ export default async function PublicBookingPage({ searchParams }: BookPageProps)
         clinicWhatsapp={defaults.clinicProfile?.whatsapp}
         clinicPhone={defaults.clinicProfile?.phone}
         clinicEmail={defaults.clinicProfile?.supportEmail || defaults.clinicProfile?.email}
+        portalTemplates={portalTemplates}
       />
     </div>
   );

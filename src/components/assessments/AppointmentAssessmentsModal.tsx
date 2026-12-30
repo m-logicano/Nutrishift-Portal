@@ -30,7 +30,7 @@ import {
 import { cn } from '@/lib/utils';
 import { assessmentsCopyAr } from '@/copy/assessments.ar';
 import { assessmentsCopyEn } from '@/copy/assessments.en';
-import { renderWhatsAppAssessmentMessage } from '@/modules/notifications/templates';
+import { interpolateAssessmentPreviewMessage } from '@/lib/templates/render-client';
 import { WhatsAppSendButton } from '@/components/communications/WhatsAppSendButton';
 import { PatientVitalSignsDialog } from '@/components/admin/care/PatientVitalSignsDialog';
 import { AppointmentPatientTrigger } from '@/components/admin/appointments/AppointmentPatientTrigger';
@@ -777,15 +777,15 @@ export function AppointmentAssessmentsModal({
                                 <WhatsAppSendButton
                                   phone={payload.patientPhone}
                                   message={() =>
-                                    renderWhatsAppAssessmentMessage({
+                                    interpolateAssessmentPreviewMessage({
+                                      templateBody: isAr
+                                        ? card.dispatchMessageAr
+                                        : card.dispatchMessageEn,
                                       patientName: payload.patientName,
                                       salutation: isAr
                                         ? payload.patientSalutationAr
                                         : payload.patientSalutationEn,
                                       formTitle: isAr ? card.formTitleAr : card.formTitleEn,
-                                      customMessageTemplate: isAr
-                                        ? card.dispatchMessageAr
-                                        : card.dispatchMessageEn,
                                       assessmentUrl: card.assessmentUrl,
                                       locale,
                                     })

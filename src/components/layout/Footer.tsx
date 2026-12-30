@@ -4,6 +4,10 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale } from '@/lib/i18n/LocaleContext';
 import { buildWhatsAppUrl, resolveClinicWhatsapp } from '@/lib/whatsapp/url-builder';
+import {
+  renderPortalInboundTemplate,
+  type SerializedPortalTemplatesMap,
+} from '@/lib/templates/render-client';
 
 export interface FooterProps {
   onTabChange?: (tabId: string) => void;
@@ -11,6 +15,7 @@ export interface FooterProps {
   clinicWhatsapp?: string;
   clinicPhone?: string;
   clinicEmail?: string;
+  portalTemplates?: SerializedPortalTemplatesMap;
 }
 
 export function Footer({
@@ -18,6 +23,7 @@ export function Footer({
   currentLang: propCurrentLang,
   clinicWhatsapp,
   clinicEmail,
+  portalTemplates,
 }: FooterProps) {
   const router = useRouter();
   const { locale, t } = useLocale();
@@ -27,7 +33,10 @@ export function Footer({
   const [subscribed, setSubscribed] = useState(false);
 
   const activeWhatsapp = resolveClinicWhatsapp(clinicWhatsapp);
-  const footerWaUrl = buildWhatsAppUrl(activeWhatsapp, t.contactTab.waContactMsg) || `https://wa.me/${activeWhatsapp}`;
+  const supportMessage =
+    renderPortalInboundTemplate(portalTemplates, 'portal.support_wa', isEn ? 'en' : 'ar') ??
+    t.contactTab.waContactMsg;
+  const footerWaUrl = buildWhatsAppUrl(activeWhatsapp, supportMessage) || `https://wa.me/${activeWhatsapp}`;
   const displayEmail = clinicEmail || 'info@nutrishift.com';
 
   const handleTabClick = (tabId: string) => {

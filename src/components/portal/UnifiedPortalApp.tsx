@@ -5,6 +5,11 @@ import { useRouter } from 'next/navigation';
 import { signOut } from 'next-auth/react';
 import { useLocale } from '@/lib/i18n/LocaleContext';
 import type { SupportedLocale } from '@/lib/i18n/types';
+import {
+  renderPortalInboundTemplate,
+  type SerializedPortalTemplatesMap,
+} from '@/lib/templates/render-client';
+import { buildWhatsAppUrl, resolveClinicWhatsapp } from '@/lib/whatsapp/url-builder';
 import { formatDateDDMMYYYY, getClinicToday } from '@/lib/timezone';
 import { isUpcomingPortalAppointment } from '@/modules/appointments/domain/portal-appointment-pathway';
 import { Header } from '@/components/layout/Header';
@@ -136,6 +141,7 @@ interface UnifiedPortalAppProps {
   clinicToday?: string;
   clinicWhatsapp?: string;
   clinicEmail?: string;
+  portalTemplates?: SerializedPortalTemplatesMap;
   practitioners?: PractitionerConfig[];
 }
 
@@ -155,6 +161,9 @@ export function UnifiedPortalApp({
   subscriptionTelemetry: initialSubscriptionTelemetry = null,
   pendingAssessment = null,
   clinicToday,
+  clinicWhatsapp,
+  clinicEmail,
+  portalTemplates,
   practitioners = [],
 }: UnifiedPortalAppProps) {
   const resolvedClinicToday = clinicToday ?? getClinicToday();
@@ -473,6 +482,8 @@ export function UnifiedPortalApp({
           }
         }}
         onSignOut={handleSignOut}
+        clinicWhatsapp={clinicWhatsapp}
+        portalTemplates={portalTemplates}
       />
 
       {/* 2. Main Portal Root */}
@@ -1519,7 +1530,16 @@ export function UnifiedPortalApp({
                     
                     {/* 1. Direct Clinic WhatsApp */}
                     <a
-                      href="https://wa.me/nutrishift?text=مرحباً%20دكتور،%20أنا%20مشترك%20في%20بوابة%20نيوتري%20شيفت%20وأحتاج%20استشارة%20بخصوص%20خطتي"
+                      href={
+                        buildWhatsAppUrl(
+                          resolveClinicWhatsapp(clinicWhatsapp),
+                          renderPortalInboundTemplate(
+                            portalTemplates,
+                            'portal.support_wa',
+                            currentLang === 'en' ? 'en' : 'ar'
+                          ) ?? undefined
+                        ) || `https://wa.me/${resolveClinicWhatsapp(clinicWhatsapp)}`
+                      }
                       target="_blank"
                       rel="noopener noreferrer"
                       className="contact-channel-card whatsapp"
@@ -1598,7 +1618,13 @@ export function UnifiedPortalApp({
       </main>
 
       {/* 3. Footer */}
-      <Footer onTabChange={handleTabChange} currentLang={currentLang} />
+      <Footer
+        onTabChange={handleTabChange}
+        currentLang={currentLang}
+        clinicWhatsapp={clinicWhatsapp}
+        clinicEmail={clinicEmail}
+        portalTemplates={portalTemplates}
+      />
 
       {/* 4. Modals */}
       <MeasurementModal
