@@ -196,10 +196,11 @@ describe('PatientInBodyCaptureModal & Child Components', () => {
   });
 
   describe('PatientInBodyCaptureModal', () => {
-    it('renders modal dialog in open state with tabs and dropzone', () => {
+    it('renders modal dialog in open state with tabs, dropzone, and optional appointmentId', () => {
       const html = renderToStaticMarkup(
         <PatientInBodyCaptureModal
           patientId="PAT-1001"
+          appointmentId="HLC-APP-2026-00104"
           isOpen={true}
           onClose={vi.fn()}
           locale="en"

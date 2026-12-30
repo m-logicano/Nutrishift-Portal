@@ -227,7 +227,10 @@ export function AppointmentsDirectory({
   const [activeWorkflowsTarget, setActiveWorkflowsTarget] =
     useState<PatientWorkflowsModalTarget | null>(null);
   const [activeVitalsTarget, setActiveVitalsTarget] = useState<AppointmentVitalsModalTarget | null>(null);
-  const [activeInBodyPatientId, setActiveInBodyPatientId] = useState<string | null>(null);
+  const [activeInBodyTarget, setActiveInBodyTarget] = useState<{
+    patientId: string;
+    appointmentId: string;
+  } | null>(null);
   const [vitalsReturnTarget, setVitalsReturnTarget] = useState<AppointmentVitalsModalTarget | null>(null);
 
   // Advance Payment Proof Review State
@@ -1333,7 +1336,12 @@ export function AppointmentsDirectory({
                                   doctorName: appt.practitionerName,
                                 })
                               }
-                              onOpenInBody={() => setActiveInBodyPatientId(appt.patientId)}
+                              onOpenInBody={() =>
+                                setActiveInBodyTarget({
+                                  patientId: appt.patientId,
+                                  appointmentId: appt.id,
+                                })
+                              }
                               onOpenAssessments={() => setActiveAssessmentsApptId(appt.id)}
                               onOpenWorkflows={() =>
                                 setActiveWorkflowsTarget({
@@ -1509,26 +1517,30 @@ export function AppointmentsDirectory({
           onVitalsUpdated={() => fetchFilteredAppointments(customDate, datePreset)}
           onOpenInBody={() => {
             setVitalsReturnTarget(activeVitalsTarget);
-            setActiveInBodyPatientId(activeVitalsTarget.patientId);
+            setActiveInBodyTarget({
+              patientId: activeVitalsTarget.patientId,
+              appointmentId: activeVitalsTarget.appointmentId,
+            });
             setActiveVitalsTarget(null);
           }}
         />
       )}
 
       {/* Patient InBody Capture Modal */}
-      {activeInBodyPatientId && (
+      {activeInBodyTarget && (
         <PatientInBodyCaptureModal
-          patientId={activeInBodyPatientId}
-          isOpen={Boolean(activeInBodyPatientId)}
+          patientId={activeInBodyTarget.patientId}
+          appointmentId={activeInBodyTarget.appointmentId}
+          isOpen={Boolean(activeInBodyTarget)}
           onClose={() => {
-            setActiveInBodyPatientId(null);
+            setActiveInBodyTarget(null);
             setVitalsReturnTarget(null);
           }}
           onBack={
             vitalsReturnTarget
               ? () => {
                   const target = vitalsReturnTarget;
-                  setActiveInBodyPatientId(null);
+                  setActiveInBodyTarget(null);
                   setVitalsReturnTarget(null);
                   setActiveVitalsTarget(target);
                 }
@@ -1539,7 +1551,7 @@ export function AppointmentsDirectory({
             fetchFilteredAppointments(customDate, datePreset);
             if (vitalsReturnTarget) {
               const target = vitalsReturnTarget;
-              setActiveInBodyPatientId(null);
+              setActiveInBodyTarget(null);
               setVitalsReturnTarget(null);
               setActiveVitalsTarget(target);
             }

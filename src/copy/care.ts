@@ -186,6 +186,8 @@ export const CARE_COPY = {
       drawer: {
         title: 'تسجيل قياسات حيوية سريعة',
         subtitle: 'إدخال قياسات المريض وحساب مؤشرات الخطر تلقائياً وحفظها في الملف الطبي',
+        editTitle: 'تعديل القياسات الحيوية',
+        editSubtitle: 'تحديث قراءات القياس الحالي وإعادة حساب مؤشرات الخطر تلقائياً',
         patientSelect: 'المريض',
         weightLabel: 'الوزن الحالي (كجم)',
         heightLabel: 'الطول (سم)',
@@ -205,6 +207,8 @@ export const CARE_COPY = {
         inbodyUrlLabel: 'رابط ملف InBody (اختياري)',
         saveBtn: 'حفظ القياسات في الملف',
         saving: 'جاري الحفظ...',
+        updateBtn: 'تحديث القياسات',
+        updating: 'جاري التحديث...',
         cancelBtn: 'إلغاء',
         calculatedPreview: 'المؤشرات المحسوبة تلقائياً:',
         bmiResult: 'مؤشر كتلة الجسم (BMI):',
@@ -217,6 +221,8 @@ export const CARE_COPY = {
       toasts: {
         vitalsSavedSuccess: 'تم حفظ القياسات الحيوية بنجاح.',
         vitalsSavedError: 'فشل حفظ القياسات الحيوية. يرجى التحقق من البيانات والمحاولة مجدداً.',
+        vitalsUpdatedSuccess: 'تم تحديث القياسات الحيوية بنجاح.',
+        vitalsUpdatedError: 'فشل تحديث القياسات الحيوية. يرجى التحقق من البيانات والمحاولة مجدداً.',
       },
     },
     statuses: {
@@ -238,6 +244,9 @@ export const CARE_COPY = {
       updateStatusFailed: 'فشل تحديث حالة الجلسة. يرجى إعادة المحاولة.',
       patientNotFound: 'المريض المحدد غير موجود.',
       requiredFields: 'يرجى إكمال جميع الحقول الإلزامية.',
+      submittedVitalsImmutable: 'لا يمكن تعديل سجل قياسات معتمد أو ملغي في النظام الطبي.',
+      vitalSignsPatientMismatch: 'سجل القياسات المحدد لا ينتمي لهذا المريض.',
+      vitalSignsConflict: 'تم تعديل هذا القياس بواسطة مستخدم آخر. يرجى تحديث النافذة والمحاولة مجدداً.',
     },
   },
   en: {
@@ -422,6 +431,8 @@ export const CARE_COPY = {
       drawer: {
         title: 'Quick Vitals Capture',
         subtitle: 'Log current biometric readings with automatic WHO BMI & WHtR calculation',
+        editTitle: 'Edit Vital Signs',
+        editSubtitle: 'Update existing biometric readings with automatic WHO BMI & WHtR recalculation',
         patientSelect: 'Patient',
         weightLabel: 'Current Weight (kg)',
         heightLabel: 'Height (cm)',
@@ -441,6 +452,8 @@ export const CARE_COPY = {
         inbodyUrlLabel: 'InBody File URL (Optional)',
         saveBtn: 'Save to Medical Record',
         saving: 'Saving...',
+        updateBtn: 'Update Vitals',
+        updating: 'Updating...',
         cancelBtn: 'Cancel',
         calculatedPreview: 'Automatically Computed Metrics:',
         bmiResult: 'Body Mass Index (BMI):',
@@ -453,6 +466,8 @@ export const CARE_COPY = {
       toasts: {
         vitalsSavedSuccess: 'Vital signs saved successfully.',
         vitalsSavedError: 'Failed to save vital signs. Please verify inputs and try again.',
+        vitalsUpdatedSuccess: 'Vital signs updated successfully.',
+        vitalsUpdatedError: 'Failed to update vital signs. Please verify inputs and try again.',
       },
     },
     statuses: {
@@ -474,6 +489,9 @@ export const CARE_COPY = {
       updateStatusFailed: 'Failed to update session status. Please retry.',
       patientNotFound: 'The selected patient was not found.',
       requiredFields: 'Please fill in all required fields.',
+      submittedVitalsImmutable: 'Cannot edit a submitted or cancelled vital signs record.',
+      vitalSignsPatientMismatch: 'The selected vital signs record does not belong to this patient.',
+      vitalSignsConflict: 'This vital signs record was updated by another user. Please refresh and try again.',
     },
   },
 } as const;

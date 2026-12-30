@@ -19,7 +19,12 @@ import {
   executeProfileSync,
   retrySyncTarget,
 } from '@/modules/service-reports/application/execute-profile-sync.service';
-import { resumeHeldAssessmentFlowsForAppointment } from '@/modules/assessments/application/resume-held-after-vitals.service';
+import { ASSESSMENT_CONFIG } from '@/config/assessments';
+import {
+  resumeHeldAssessmentFlowsForAppointment,
+  resumeHeldAssessmentFlowsForPatient,
+} from '@/modules/assessments/application/resume-held-after-vitals.service';
+import { revalidateVitalsCaches } from '@/lib/care/revalidate-vitals-caches';
 import {
   submitHardwareLcdMetrics,
   submitManualReportValues,
@@ -199,16 +204,20 @@ async function runVerifyAndSync(
 
     try {
       const synced = await executeProfileSync(committed.id, actor);
-      if (synced.appointmentId && synced.syncStatus.erpnext_vital_signs?.status === 'synced') {
+      if (synced.syncStatus.erpnext_vital_signs?.status === 'synced') {
         try {
-          await resumeHeldAssessmentFlowsForAppointment(synced.appointmentId, synced.patientId);
+          if (synced.appointmentId) {
+            await resumeHeldAssessmentFlowsForAppointment(synced.appointmentId, synced.patientId);
+          } else if (ASSESSMENT_CONFIG.prerequisites.vitalsFallbackPolicy !== 'appointment_only') {
+            await resumeHeldAssessmentFlowsForPatient(synced.patientId);
+          }
         } catch (resumeErr) {
           console.error(
-            `[runVerifyAndSync] Failed resuming held assessment flows for appointment "${synced.appointmentId}":`,
+            `[runVerifyAndSync] Failed resuming held assessment flows for ${synced.appointmentId ? `appointment "${synced.appointmentId}"` : `patient "${synced.patientId}"`}:`,
             resumeErr
           );
         }
-        revalidatePath('/admin/appointments');
+        revalidateVitalsCaches(synced.patientId, synced.appointmentId);
       }
       revalidateReportPaths(synced);
       return { success: true, data: synced };
@@ -251,6 +260,24 @@ export async function retryServiceReportSyncTargetAction(input: {
   try {
     const actor = await resolveAuthorizedActor('clinical:service_reports:sync');
     const updated = await retrySyncTarget(input.reportId, input.targetId, actor);
+    if (
+      input.targetId === DIAGNOSTICS_CONFIG.sync.targetIds.erpnextVitalSigns &&
+      updated.syncStatus.erpnext_vital_signs?.status === 'synced'
+    ) {
+      try {
+        if (updated.appointmentId) {
+          await resumeHeldAssessmentFlowsForAppointment(updated.appointmentId, updated.patientId);
+        } else if (ASSESSMENT_CONFIG.prerequisites.vitalsFallbackPolicy !== 'appointment_only') {
+          await resumeHeldAssessmentFlowsForPatient(updated.patientId);
+        }
+      } catch (resumeErr) {
+        console.error(
+          `[retryServiceReportSyncTargetAction] Failed resuming held assessment flows for ${updated.appointmentId ? `appointment "${updated.appointmentId}"` : `patient "${updated.patientId}"`}:`,
+          resumeErr
+        );
+      }
+      revalidateVitalsCaches(updated.patientId, updated.appointmentId);
+    }
     revalidateReportPaths(updated);
     return { success: true, data: updated };
   } catch (error) {

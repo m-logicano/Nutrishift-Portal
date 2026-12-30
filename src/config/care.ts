@@ -26,6 +26,10 @@ export const CARE_CONFIG = {
       root: '/admin/vitals',
     },
   },
+  api: {
+    appointmentVitals: (appointmentId: string, patientId: string): string =>
+      `/api/admin/appointments/${encodeURIComponent(appointmentId)}/vitals?patientId=${encodeURIComponent(patientId)}`,
+  },
   meetingProviders: {
     default: 'google_meet' as const,
     fallbackUrlTemplate: 'https://meet.google.com/new',

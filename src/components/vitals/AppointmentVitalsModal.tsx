@@ -23,7 +23,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { APPOINTMENTS_COPY } from '@/copy/appointments';
 import { CARE_COPY } from '@/copy/care';
-import { getAppointmentVitalsAction } from '@/actions/care';
+import { CARE_CONFIG } from '@/config/care';
 import { isLowOxygenSaturation } from '@/modules/care/domain/vitals-classifier';
 import { formatDateDDMMYYYY } from '@/lib/timezone';
 import { PatientVitalSignsDialog } from '@/components/admin/care/PatientVitalSignsDialog';
@@ -53,59 +53,57 @@ export function AppointmentVitalsModal({
   // Sub-dialog state for recording/updating vitals
   const [isEntryDialogOpen, setIsEntryDialogOpen] = useState(false);
 
-  // Load vitals handler
-  const loadVitals = useCallback(async (apptId: string, patId: string) => {
-    setIsLoading(true);
-    setErrorMsg(null);
-    try {
-      const res = await getAppointmentVitalsAction(apptId, patId);
-      if (res.success && res.data) {
-        setAppointmentVitals(res.data.appointmentVitals);
-        setPatientHistory(res.data.patientHistory);
-      } else {
-        setErrorMsg(res.error || 'Failed to load appointment vitals');
+  // Load vitals handler (HTTP GET Route Handler — Rule 15 compliant, never triggers RSC revalidation loops)
+  const loadVitals = useCallback(
+    async (apptId: string, patId: string, signal?: AbortSignal) => {
+      setIsLoading(true);
+      setErrorMsg(null);
+      try {
+        const response = await fetch(
+          CARE_CONFIG.api.appointmentVitals(apptId, patId),
+          { signal, cache: 'no-store' }
+        );
+        const res = (await response.json()) as {
+          success?: boolean;
+          data?: {
+            appointmentVitals: VitalSignsRecord | null;
+            patientHistory: VitalSignsRecord[];
+          };
+          error?: string;
+        };
+        if (signal?.aborted) return;
+        if (response.ok && res.success && res.data) {
+          setAppointmentVitals(res.data.appointmentVitals);
+          setPatientHistory(res.data.patientHistory);
+        } else {
+          setErrorMsg(res.error || 'Failed to load appointment vitals');
+        }
+      } catch (err) {
+        if (signal?.aborted) return;
+        console.error('[AppointmentVitalsModal] Error fetching vitals:', err);
+        setErrorMsg(err instanceof Error ? err.message : 'Error fetching vitals');
+      } finally {
+        if (!signal?.aborted) {
+          setIsLoading(false);
+        }
       }
-    } catch (err) {
-      console.error('[AppointmentVitalsModal] Error fetching vitals:', err);
-      setErrorMsg(err instanceof Error ? err.message : 'Error fetching vitals');
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+    },
+    []
+  );
 
   useEffect(() => {
     if (!isOpen || !target) {
       return;
     }
 
-    let active = true;
+    const controller = new AbortController();
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setIsLoading(true);
-    setErrorMsg(null);
-
-    getAppointmentVitalsAction(target.appointmentId, target.patientId)
-      .then((res) => {
-        if (!active) return;
-        if (res.success && res.data) {
-          setAppointmentVitals(res.data.appointmentVitals);
-          setPatientHistory(res.data.patientHistory);
-        } else {
-          setErrorMsg(res.error || 'Failed to load appointment vitals');
-        }
-      })
-      .catch((err) => {
-        if (!active) return;
-        console.error('[AppointmentVitalsModal] Error fetching vitals:', err);
-        setErrorMsg(err instanceof Error ? err.message : 'Error fetching vitals');
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
-      });
+    void loadVitals(target.appointmentId, target.patientId, controller.signal);
 
     return () => {
-      active = false;
+      controller.abort();
     };
-  }, [isOpen, target]);
+  }, [isOpen, target, loadVitals]);
 
   if (!isOpen || !target) return null;
 
@@ -209,7 +207,7 @@ export function AppointmentVitalsModal({
                         <Plus className="w-4 h-4 text-[#C59B48]" />
                         <span>
                           {appointmentVitals
-                            ? (isAr ? 'تعديل قياسات الموعد' : 'Update Vitals')
+                            ? copy.updateAppointmentVitals
                             : copy.recordAppointmentVitalsNow}
                         </span>
                       </Button>
@@ -448,8 +446,9 @@ export function AppointmentVitalsModal({
         patient={{ id: target.patientId, name: target.patientName }}
         appointmentId={target.appointmentId}
         initialVitals={appointmentVitals}
-        onSaved={async () => {
+        onSaved={async (savedRecord) => {
           setIsEntryDialogOpen(false);
+          setAppointmentVitals(savedRecord);
           await loadVitals(target.appointmentId, target.patientId);
           onVitalsUpdated?.();
         }}

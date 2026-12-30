@@ -26,6 +26,7 @@ export interface PatientVitalsTableProps {
   readonly locale: AdminUiLocale;
   readonly patientId?: string;
   readonly patientName?: string;
+  readonly defaultAppointmentId?: string | null;
   readonly onVitalsSaved?: (record: VitalSignsRecord) => void;
 }
 
@@ -37,6 +38,7 @@ export function PatientVitalsTable({
   locale,
   patientId,
   patientName,
+  defaultAppointmentId = null,
   onVitalsSaved,
 }: PatientVitalsTableProps): React.ReactElement {
   const copy = getPatientProfileCopy(locale).subRoutes.vitals;
@@ -209,6 +211,7 @@ export function PatientVitalsTable({
         isOpen={isAddDialogOpen}
         onClose={() => setIsAddDialogOpen(false)}
         patient={patientId ? { id: patientId, name: patientName || patientId } : null}
+        appointmentId={defaultAppointmentId}
         onSaved={(record) => {
           setIsAddDialogOpen(false);
           onVitalsSaved?.(record);

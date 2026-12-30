@@ -50,6 +50,7 @@ export const VitalSignsRecordSchema = z.object({
   rbs: z.number().positive().optional().nullable(),
   notes: z.string().optional().nullable(),
   inbodyAttachmentUrl: z.string().url().optional().nullable(),
+  modified: z.string().optional().nullable(),
 });
 export type VitalSignsRecord = z.infer<typeof VitalSignsRecordSchema>;
 
@@ -77,3 +78,12 @@ export const QuickVitalsInputSchema = z.object({
   inbodyFileUrl: z.string().url().optional(),
 });
 export type QuickVitalsInput = z.infer<typeof QuickVitalsInputSchema>;
+
+/**
+ * Validated payload for updating an existing ERPNext Vital Signs record in place.
+ */
+export const UpdateQuickVitalsInputSchema = QuickVitalsInputSchema.extend({
+  vitalSignsId: z.string().min(1, 'Vital Signs ID is required'),
+  expectedModified: z.string().min(1).optional(),
+});
+export type UpdateQuickVitalsInput = z.infer<typeof UpdateQuickVitalsInputSchema>;

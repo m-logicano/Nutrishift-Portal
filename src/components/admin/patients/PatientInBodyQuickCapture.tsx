@@ -4,12 +4,14 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, Scale, Upload } from 'lucide-react';
 import type { AdminUiLocale } from '@/config/locale';
+import { PATIENT_PROFILE_CONFIG } from '@/config/patient-profile';
 import { getDiagnosticsCopy } from '@/copy/diagnostics';
 import { Button } from '@/components/ui/button';
 import { PatientInBodyCaptureModal } from './inbody/PatientInBodyCaptureModal';
 
 export interface PatientInBodyQuickCaptureProps {
   readonly patientId: string;
+  readonly appointmentId?: string | null;
   readonly locale: AdminUiLocale;
   readonly serviceCode?: string;
 }
@@ -21,6 +23,7 @@ export interface PatientInBodyQuickCaptureProps {
  */
 export function PatientInBodyQuickCapture({
   patientId,
+  appointmentId = null,
   locale,
 }: PatientInBodyQuickCaptureProps): React.ReactElement {
   const router = useRouter();
@@ -65,9 +68,19 @@ export function PatientInBodyQuickCapture({
 
       <PatientInBodyCaptureModal
         patientId={patientId}
+        appointmentId={appointmentId}
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        onSuccess={() => router.refresh()}
+        onSuccess={() => {
+          router.refresh();
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(
+              new CustomEvent(PATIENT_PROFILE_CONFIG.events.refreshRequested, {
+                detail: { patientId },
+              })
+            );
+          }
+        }}
         locale={locale}
       />
     </div>

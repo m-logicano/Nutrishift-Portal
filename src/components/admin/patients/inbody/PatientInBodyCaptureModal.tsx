@@ -44,6 +44,7 @@ import {
 
 export interface PatientInBodyCaptureModalProps {
   readonly patientId: string;
+  readonly appointmentId?: string | null;
   readonly isOpen: boolean;
   readonly onClose: () => void;
   readonly onBack?: () => void;
@@ -59,6 +60,7 @@ type ManualDeviceModel = 'H40' | 'H30' | 'OMRON_BF511';
 
 export function PatientInBodyCaptureModal({
   patientId,
+  appointmentId = null,
   isOpen,
   onClose,
   onBack,
@@ -253,6 +255,7 @@ export function PatientInBodyCaptureModal({
     startTransition(async () => {
       const res = await batchImportPatientInBodyAction({
         patientId,
+        appointmentId: appointmentId ?? undefined,
         scans: reviewScans,
       });
 
@@ -362,6 +365,7 @@ export function PatientInBodyCaptureModal({
     startTransition(async () => {
       const res = await batchImportPatientInBodyAction({
         patientId,
+        appointmentId: appointmentId ?? undefined,
         scans: [scanItem],
       });
 

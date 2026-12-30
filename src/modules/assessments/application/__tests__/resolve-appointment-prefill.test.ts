@@ -65,4 +65,82 @@ describe('resolveAppointmentAssessmentPrefill', () => {
     expect(res.vitals).toBeNull();
     expect(res.patientEmail).toBeNull();
   });
+
+  it('falls back to same-day unlinked patient vitals under same_day_unlinked policy', async () => {
+    const getAppointmentVitalSigns = vi.fn().mockResolvedValue(null);
+    const getPatientVitalSigns = vi.fn().mockResolvedValue([
+      {
+        name: 'VS-UNLINKED-TODAY',
+        patient: 'PAT-001',
+        appointment: null,
+        signs_date: '2026-12-29',
+        signs_time: '19:30:00',
+        weight: 80.1,
+        height: 1.6,
+        bmi: 31.29,
+      } satisfies VitalSignsDoc,
+    ]);
+    const getAppointmentDate = vi.fn().mockResolvedValue('2026-12-29');
+    const getPatientProfile = vi.fn().mockResolvedValue({
+      dob: '1995-01-01',
+      sex: 'Female',
+      email: null,
+    });
+
+    const res = await resolveAppointmentAssessmentPrefill(
+      { appointmentId: 'APT-TODAY', patientId: 'PAT-001' },
+      {
+        getAppointmentVitalSigns,
+        getPatientVitalSigns,
+        getAppointmentDate,
+        getPatientProfile,
+        fallbackPolicy: 'same_day_unlinked',
+      }
+    );
+
+    expect(getPatientVitalSigns).toHaveBeenCalledWith('PAT-001');
+    expect(res.vitals).toMatchObject({
+      weightKg: 80.1,
+      heightCm: 160,
+      bmi: 31.29,
+      gender: 'Female',
+    });
+  });
+
+  it('ignores previous-day unlinked vitals and prior-appointment vitals under same_day_unlinked policy', async () => {
+    const getAppointmentVitalSigns = vi.fn().mockResolvedValue(null);
+    const getPatientVitalSigns = vi.fn().mockResolvedValue([
+      {
+        name: 'VS-PRIOR-APPT',
+        patient: 'PAT-001',
+        appointment: 'APT-106',
+        signs_date: '2026-12-29',
+        weight: 81.3,
+        height: 1.6,
+      } satisfies VitalSignsDoc,
+      {
+        name: 'VS-YESTERDAY-UNLINKED',
+        patient: 'PAT-001',
+        appointment: null,
+        signs_date: '2026-12-28',
+        weight: 81.0,
+        height: 1.6,
+      } satisfies VitalSignsDoc,
+    ]);
+    const getAppointmentDate = vi.fn().mockResolvedValue('2026-12-29');
+    const getPatientProfile = vi.fn().mockResolvedValue({ dob: null, sex: null, email: null });
+
+    const res = await resolveAppointmentAssessmentPrefill(
+      { appointmentId: 'APT-107', patientId: 'PAT-001' },
+      {
+        getAppointmentVitalSigns,
+        getPatientVitalSigns,
+        getAppointmentDate,
+        getPatientProfile,
+        fallbackPolicy: 'same_day_unlinked',
+      }
+    );
+
+    expect(res.vitals).toBeNull();
+  });
 });

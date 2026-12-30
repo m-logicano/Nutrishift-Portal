@@ -257,3 +257,46 @@ export async function resumeHeldAssessmentFlowsForAppointment(
 
   return { dispatchesUnlocked, dispatchesAttempted, dispatchesSent, aiAnalysesDispatched };
 }
+
+/**
+ * Resumes held assessment dispatches across a patient's appointments after unlinked vitals
+ * are recorded (when fallback policy allows unlinked vitals to satisfy prerequisites).
+ */
+export async function resumeHeldAssessmentFlowsForPatient(
+  patientId: string,
+  deps: ResumeHeldAfterVitalsDeps = {}
+): Promise<ResumeHeldAfterVitalsResult> {
+  const empty: ResumeHeldAfterVitalsResult = {
+    dispatchesUnlocked: 0,
+    dispatchesAttempted: 0,
+    dispatchesSent: 0,
+    aiAnalysesDispatched: 0,
+  };
+  if (
+    !patientId?.trim() ||
+    ASSESSMENT_CONFIG.prerequisites.vitalsFallbackPolicy === 'appointment_only'
+  ) {
+    return empty;
+  }
+
+  const dispatchRepo = deps.dispatchRepo ?? assessmentDispatchRepository;
+  const dispatches = await dispatchRepo.findByPatientId(patientId.trim());
+  const heldAppointmentIds = Array.from(
+    new Set(
+      dispatches
+        .filter((d) => d.dispatchStatus === 'awaiting_prerequisites' && !d.submittedAssessmentId)
+        .map((d) => d.appointmentId)
+        .filter(Boolean)
+    )
+  );
+
+  const totals = { ...empty };
+  for (const appointmentId of heldAppointmentIds) {
+    const res = await resumeHeldAssessmentFlowsForAppointment(appointmentId, patientId, deps);
+    totals.dispatchesUnlocked += res.dispatchesUnlocked;
+    totals.dispatchesAttempted += res.dispatchesAttempted;
+    totals.dispatchesSent += res.dispatchesSent;
+    totals.aiAnalysesDispatched += res.aiAnalysesDispatched;
+  }
+  return totals;
+}

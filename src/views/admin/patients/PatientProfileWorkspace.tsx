@@ -16,7 +16,8 @@ import {
   Scale,
   UserRound,
 } from 'lucide-react';
-import type { PatientDoc } from '@/lib/erpnext/types';
+import type { AppointmentDoc, PatientDoc } from '@/lib/erpnext/types';
+import { getClinicToday } from '@/lib/timezone';
 import type { AdminUiLocale } from '@/config/locale';
 import {
   PATIENT_PROFILE_CONFIG,
@@ -76,6 +77,18 @@ interface WorkspaceTabMeta {
   readonly label: string;
   readonly icon: React.ComponentType<{ className?: string }>;
   readonly accentClass: string;
+}
+
+function resolveTodayActiveAppointmentId(appointments: readonly AppointmentDoc[]): string | null {
+  const today = getClinicToday();
+  const excluded: readonly string[] = PATIENT_PROFILE_CONFIG.appointmentStatusBuckets.cancelledOrNoShow;
+  const todaysActive = appointments.filter((appt) => {
+    const apptDate = (appt.appointment_date || appt.encounter_date || '').trim().slice(0, 10);
+    return apptDate === today && !excluded.includes(appt.status);
+  });
+  if (todaysActive.length === 0) return null;
+  const openVisit = todaysActive.find((a) => a.status !== 'Closed');
+  return (openVisit ?? todaysActive[0]).name;
 }
 
 function getSectionCount(
@@ -324,6 +337,9 @@ export function PatientProfileWorkspace({
   const criticalInvestigationAlerts = bundle?.investigations.ok
     ? bundle.investigations.data.criticalAlerts
     : [];
+  const todayActiveAppointmentId = bundle?.appointments.ok
+    ? resolveTodayActiveAppointmentId(bundle.appointments.data.appointments)
+    : null;
 
   return (
     <div dir={dir} className="space-y-4">
@@ -479,6 +495,7 @@ export function PatientProfileWorkspace({
               bundle?.appointments && !bundle.appointments.ok ? bundle.appointments.error : null
             }
             formCatalog={data.formCatalog}
+            recommendationDispatchByAssessmentId={data.recommendationDispatchByAssessmentId}
             locale={locale}
           />
         ))}
@@ -491,6 +508,7 @@ export function PatientProfileWorkspace({
             locale={locale}
             patientId={profile.name}
             patientName={profile.patient_name || profile.name}
+            defaultAppointmentId={todayActiveAppointmentId}
             onVitalsSaved={() => void handleRefreshBundle()}
           />
         ))}
@@ -503,7 +521,11 @@ export function PatientProfileWorkspace({
               <h2 className="text-lg font-bold text-slate-900">{diagCopy.patientInBody.title}</h2>
               <p className="text-xs text-slate-500">{diagCopy.patientInBody.subtitle}</p>
             </header>
-            <PatientInBodyQuickCapture patientId={profile.name} locale={locale} />
+            <PatientInBodyQuickCapture
+              patientId={profile.name}
+              appointmentId={todayActiveAppointmentId}
+              locale={locale}
+            />
             <PatientInBodyTrendsCard assessments={assessments} locale={locale} />
             <PatientInBodyHistoryTable
               assessments={assessments}

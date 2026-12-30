@@ -190,6 +190,7 @@ export const VitalSignsDocSchema = z.object({
   vital_signs_note: z.string().optional().nullable(),
   nutrition_note: z.string().optional().nullable(),
   creation: z.string().optional(),
+  modified: z.string().optional().nullable(),
 });
 
 export type VitalSignsDoc = z.infer<typeof VitalSignsDocSchema>;

@@ -10,7 +10,11 @@ import { createServiceReport } from '@/modules/service-reports/application/creat
 import { verifyServiceReport } from '@/modules/service-reports/application/verify-report.service';
 import { executeProfileSync } from '@/modules/service-reports/application/execute-profile-sync.service';
 import { erpnextPatientGateway } from '@/modules/patients/infrastructure/erpnext-patient.gateway';
-import { resumeHeldAssessmentFlowsForAppointment } from '@/modules/assessments/application/resume-held-after-vitals.service';
+import { revalidateTag } from 'next/cache';
+import {
+  resumeHeldAssessmentFlowsForAppointment,
+  resumeHeldAssessmentFlowsForPatient,
+} from '@/modules/assessments/application/resume-held-after-vitals.service';
 
 vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
@@ -61,6 +65,12 @@ vi.mock('@/modules/patients/infrastructure/erpnext-patient.gateway', () => ({
 
 vi.mock('@/modules/assessments/application/resume-held-after-vitals.service', () => ({
   resumeHeldAssessmentFlowsForAppointment: vi.fn().mockResolvedValue({
+    dispatchesUnlocked: 0,
+    dispatchesAttempted: 0,
+    dispatchesSent: 0,
+    aiAnalysesDispatched: 0,
+  }),
+  resumeHeldAssessmentFlowsForPatient: vi.fn().mockResolvedValue({
     dispatchesUnlocked: 0,
     dispatchesAttempted: 0,
     dispatchesSent: 0,
@@ -161,6 +171,41 @@ describe('inbody-capture server actions', () => {
         'HLC-APP-2026-00103',
         'PAT-1001'
       );
+      expect(revalidateTag).toHaveBeenCalledWith('patient-PAT-1001', { expire: 0 });
+      expect(revalidateTag).toHaveBeenCalledWith('doctype-vital_signs', { expire: 0 });
+    });
+
+    it('resumes patient-level held flows and invalidates vitals cache when appointmentId is omitted', async () => {
+      vi.mocked(inBodyAssessmentRepository.checkExistingScanOwnership).mockResolvedValueOnce({});
+      vi.mocked(createServiceReport).mockResolvedValueOnce({ id: 'report-3', version: 1 } as never);
+      vi.mocked(serviceReportRepository.updateExtractionResult).mockResolvedValueOnce({
+        id: 'report-3',
+        version: 2,
+      } as never);
+      vi.mocked(verifyServiceReport).mockResolvedValueOnce({ id: 'report-3', version: 3 } as never);
+      vi.mocked(executeProfileSync).mockResolvedValueOnce({
+        id: 'report-3',
+        syncStatus: {
+          inbody_assessments: {
+            targetId: 'inbody_assessments',
+            status: 'synced',
+            externalRecordId: 'assessment-uuid-3',
+          },
+          erpnext_vital_signs: {
+            targetId: 'erpnext_vital_signs',
+            status: 'synced',
+          },
+        },
+      } as never);
+
+      const result = await batchImportPatientInBodyAction({
+        patientId: 'PAT-1001',
+        scans: [validCandidateScan],
+      });
+
+      expect(result.success).toBe(true);
+      expect(resumeHeldAssessmentFlowsForPatient).toHaveBeenCalledWith('PAT-1001');
+      expect(revalidateTag).toHaveBeenCalledWith('doctype-vital_signs', { expire: 0 });
     });
 
     it('isolates ERPNext vitals failure while retaining successful assessment import', async () => {

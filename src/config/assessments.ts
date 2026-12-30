@@ -41,6 +41,19 @@ export const DISPATCH_STATUSES = [
   'failed',
 ] as const;
 
+export const RECOMMENDATION_DISPATCH_STATUSES = [
+  'not_sent',
+  'queued',
+  'dispatched',
+  'delivered',
+  'read',
+  'failed',
+  'bounced',
+  'manual',
+] as const;
+
+export type RecommendationDispatchStatus = (typeof RECOMMENDATION_DISPATCH_STATUSES)[number];
+
 export const SYNC_TARGET_STATUSES = [
   'pending',
   'synced',
@@ -98,6 +111,14 @@ export const PREFILL_SOURCE_KEYS = [
 
 export type PrefillSourceKey = (typeof PREFILL_SOURCE_KEYS)[number];
 
+export const VITALS_PREFILL_FALLBACK_POLICIES = [
+  'appointment_only',
+  'same_day_unlinked',
+  'latest_patient',
+] as const;
+
+export type VitalsPrefillFallbackPolicy = (typeof VITALS_PREFILL_FALLBACK_POLICIES)[number];
+
 export const ASSESSMENT_CONFIG = {
   vitals: {
     heightMinCm: 50,
@@ -106,6 +127,9 @@ export const ASSESSMENT_CONFIG = {
     weightMaxKg: 350,
     ageMin: 1,
     ageMax: 120,
+  },
+  prerequisites: {
+    vitalsFallbackPolicy: 'same_day_unlinked' as VitalsPrefillFallbackPolicy,
   },
   idempotencyTtlSeconds: 86400, // 24 hours
   primaryFormId: 'evu5SnvQzaus',
@@ -144,6 +168,24 @@ export const ASSESSMENT_CONFIG = {
   review: {
     maxStaffNotesLength: 4000,
     defaultQueueLimit: 100,
+  },
+  recommendations: {
+    defaultTemplateSlug: 'assessment-public-recommendations',
+    messageKind: 'assessment_recommendations',
+    manualProviderType: 'manual_whatsapp',
+    manualDeliveryPath: 'manual_wa_me',
+    autoDeliveryPath: 'auto',
+    maxPrivateConclusionsLength: 8000,
+    maxPublicRecommendationsLength: 4000,
+    maxSubjectLength: 255,
+    templateVariables: [
+      'salutation',
+      'patientName',
+      'formTitle',
+      'recommendations',
+      'practitionerName',
+      'assessmentDate',
+    ] as const,
   },
   patientTimeline: {
     defaultPageSize: 6,

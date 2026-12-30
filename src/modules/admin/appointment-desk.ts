@@ -34,6 +34,10 @@ import type {
   DispatchStatus,
 } from '@/modules/assessments/domain/assessment.types';
 import { evaluateFormPrerequisites } from '@/modules/assessments/domain/evaluate-prerequisites';
+import {
+  hasCoreVitalsMeasurements,
+  selectPrefillVitalsDoc,
+} from '@/modules/assessments/domain/prefill-vitals';
 import { assessmentDispatchRepository } from '@/modules/assessments/infrastructure/repositories/assessment-dispatch.repo';
 import { assessmentFormCatalogRepository } from '@/modules/assessments/infrastructure/repositories/assessment-form-catalog.repo';
 import { getRequiredDefaultTenantId } from '@/config/communications';
@@ -360,7 +364,9 @@ export async function getAppointmentsList(filters?: AppointmentFilters): Promise
       const apptVitalsListSchema = z.array(
         z.object({
           name: z.string(),
+          patient: z.string().optional().nullable(),
           appointment: z.string().optional().nullable(),
+          signs_date: z.string().optional().nullable(),
           weight: z.union([z.number(), z.string()]).optional().nullable(),
           height: z.union([z.number(), z.string()]).optional().nullable(),
           bmi: z.union([z.number(), z.string()]).optional().nullable(),
@@ -385,7 +391,7 @@ export async function getAppointmentsList(filters?: AppointmentFilters): Promise
         await Promise.allSettled([
           assessmentDispatchRepository.findSummariesByAppointmentIds(appointmentIds),
           erpnext.get<z.infer<typeof apptVitalsListSchema>>(
-            `/api/resource/Vital Signs?filters=[["appointment","in",${JSON.stringify(appointmentIds)}]]&fields=["name","appointment","weight","height","bmi","upper_waist","lower_waist","mid_waist","bp_systolic","bp_diastolic","pulse","spo2","respiratory_rate","temperature","rbs"]&order_by=${encodeURIComponent('creation desc')}&limit_page_length=${appointmentIds.length * CARE_CONFIG.erpnext.vitalsQueryPageMultiplier}`,
+            `/api/resource/Vital Signs?filters=[["appointment","in",${JSON.stringify(appointmentIds)}]]&fields=["name","patient","appointment","signs_date","weight","height","bmi","upper_waist","lower_waist","mid_waist","bp_systolic","bp_diastolic","pulse","spo2","respiratory_rate","temperature","rbs"]&order_by=${encodeURIComponent('creation desc')}&limit_page_length=${appointmentIds.length * CARE_CONFIG.erpnext.vitalsQueryPageMultiplier}`,
             apptVitalsListSchema,
             { revalidate: 0 }
           ),
@@ -445,6 +451,37 @@ export async function getAppointmentsList(filters?: AppointmentFilters): Promise
             vitalsByAppt.set(v.appointment, v);
           }
         }
+
+        const fallbackPolicy = ASSESSMENT_CONFIG.prerequisites.vitalsFallbackPolicy;
+        const fallbackPatientVitals = new Map<string, z.infer<typeof apptVitalsListSchema>>();
+        if (fallbackPolicy !== 'appointment_only') {
+          const missingPatientIds = Array.from(
+            new Set(
+              mapped
+                .filter((item) => !hasCoreVitalsMeasurements(vitalsByAppt.get(item.id)))
+                .map((item) => item.patientId)
+                .filter(Boolean)
+            )
+          );
+          if (missingPatientIds.length > 0) {
+            try {
+              const patientVitalsRows = await erpnext.get<z.infer<typeof apptVitalsListSchema>>(
+                `/api/resource/Vital Signs?filters=[["patient","in",${JSON.stringify(missingPatientIds)}]]&fields=["name","patient","appointment","signs_date","weight","height","bmi","upper_waist","lower_waist","mid_waist","bp_systolic","bp_diastolic","pulse","spo2","respiratory_rate","temperature","rbs"]&order_by=${encodeURIComponent('signs_date desc,creation desc')}&limit_page_length=${missingPatientIds.length * CARE_CONFIG.erpnext.vitalsQueryPageMultiplier}`,
+                apptVitalsListSchema,
+                { revalidate: 0 }
+              );
+              for (const row of patientVitalsRows || []) {
+                if (!row.patient) continue;
+                const bucket = fallbackPatientVitals.get(row.patient) ?? [];
+                bucket.push(row);
+                fallbackPatientVitals.set(row.patient, bucket);
+              }
+            } catch (fallbackErr) {
+              console.warn('[Appointment Desk] Patient vitals fallback lookup warning:', fallbackErr);
+            }
+          }
+        }
+
         if (primaryFormDefRes.status === 'rejected') {
           console.warn(
             '[Appointment Desk] Failed to load primary assessment form definition:',
@@ -455,7 +492,16 @@ export async function getAppointmentsList(filters?: AppointmentFilters): Promise
           primaryFormDefRes.status === 'fulfilled' ? primaryFormDefRes.value : null;
         for (const item of mapped) {
           const itemModality = item.modality === 'Telehealth' ? 'online-care' : 'physical-clinic';
-          const matchedVitals = vitalsByAppt.get(item.id);
+          const directVitals = vitalsByAppt.get(item.id);
+          const candidateDocs = [
+            ...(directVitals ? [directVitals] : []),
+            ...(fallbackPatientVitals.get(item.patientId) ?? []),
+          ];
+          const matchedVitals = selectPrefillVitalsDoc(candidateDocs, {
+            appointmentId: item.id,
+            policy: fallbackPolicy,
+            targetDate: item.appointmentDate,
+          });
           const prefillVitals = matchedVitals ? toDeskPrefillVitals(matchedVitals) : null;
           if (matchedVitals) {
             item.hasVitals = true;

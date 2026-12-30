@@ -2,8 +2,12 @@
 
 import { revalidatePath } from 'next/cache';
 import { requireStaff } from '@/lib/auth/guards';
+import { revalidateVitalsCaches } from '@/lib/care/revalidate-vitals-caches';
 import { careGateway } from '@/modules/care/infrastructure/erpnext-care.gateway';
-import { QuickVitalsInputSchema } from '@/modules/care/domain/vitals.types';
+import {
+  QuickVitalsInputSchema,
+  UpdateQuickVitalsInputSchema,
+} from '@/modules/care/domain/vitals.types';
 import type {
   CareSession,
   CareSessionStatus,
@@ -12,6 +16,7 @@ import type {
 import type {
   VitalSignsRecord,
   QuickVitalsInput,
+  UpdateQuickVitalsInput,
 } from '@/modules/care/domain/vitals.types';
 import type {
   CareSessionFilter,
@@ -27,8 +32,8 @@ import { assessmentsCopyAr } from '@/copy/assessments.ar';
 import { resolveAuthorizedTenantId } from '@/modules/tenants/application/resolve-authorized-tenant';
 import { z } from 'zod';
 import { erpnext } from '@/lib/erpnext/client';
-import { getPatientProfile, getAppointmentVitalSigns, getPatientVitalSigns } from '@/lib/erpnext/services';
-import { mapVitalSignsDoc } from '@/modules/care/infrastructure/erpnext-care.gateway';
+import { getPatientProfile } from '@/lib/erpnext/services';
+import { formatZodError } from '@/lib/validation/zod-error';
 import { AssessmentDispatcherService } from '@/modules/assessments/application/dispatch-assessment-link.service';
 import type {
   AppointmentAssessmentsModalPayload,
@@ -42,7 +47,10 @@ import { assessmentFormCatalogRepository } from '@/modules/assessments/infrastru
 import { appointmentAssessmentsQueryService } from '@/modules/assessments/application/appointment-assessments-query.service';
 import { resolveAppointmentModality } from '@/modules/assessments/application/resolve-appointment-modality';
 import { resolveAppointmentAssessmentPrefill } from '@/modules/assessments/application/resolve-appointment-prefill';
-import { resumeHeldAssessmentFlowsForAppointment } from '@/modules/assessments/application/resume-held-after-vitals.service';
+import {
+  resumeHeldAssessmentFlowsForAppointment,
+  resumeHeldAssessmentFlowsForPatient,
+} from '@/modules/assessments/application/resume-held-after-vitals.service';
 import { buildPersonalizedAssessmentUrl } from '@/lib/assessments/build-url';
 
 function formatPrerequisitesBlockedError(missingKeys: PrefillSourceKey[]): string {
@@ -118,6 +126,25 @@ export async function getVitalsLedgerAction(
   }
 }
 
+async function tryResumeHeldFlows(
+  actionName: string,
+  appointmentId: string | null | undefined,
+  patientId: string
+): Promise<void> {
+  try {
+    if (appointmentId) {
+      await resumeHeldAssessmentFlowsForAppointment(appointmentId, patientId);
+    } else if (ASSESSMENT_CONFIG.prerequisites.vitalsFallbackPolicy !== 'appointment_only') {
+      await resumeHeldAssessmentFlowsForPatient(patientId);
+    }
+  } catch (resumeErr) {
+    console.error(
+      `[${actionName}] Failed resuming held assessment flows for ${appointmentId ? `appointment "${appointmentId}"` : `patient "${patientId}"`}:`,
+      resumeErr
+    );
+  }
+}
+
 /**
  * Records quick vitals with automatic clinical metric computation
  */
@@ -134,74 +161,51 @@ export async function recordQuickVitalsAction(
       role: staff.staffRole,
     });
 
-    if (validatedInput.appointmentId) {
-      try {
-        await resumeHeldAssessmentFlowsForAppointment(
-          validatedInput.appointmentId,
-          validatedInput.patientId
-        );
-      } catch (resumeErr) {
-        console.error(
-          `[recordQuickVitalsAction] Failed resuming held assessment flows for appointment "${validatedInput.appointmentId}":`,
-          resumeErr
-        );
-      }
-      revalidatePath('/admin/appointments');
-      revalidatePath(`/admin/patients/${encodeURIComponent(validatedInput.patientId)}`);
-    }
-
-    revalidatePath(CARE_CONFIG.routes.vitals.root);
+    await tryResumeHeldFlows(
+      'recordQuickVitalsAction',
+      validatedInput.appointmentId,
+      validatedInput.patientId
+    );
+    revalidateVitalsCaches(validatedInput.patientId, validatedInput.appointmentId);
     return { success: true, data: created };
   } catch (error: unknown) {
     console.error('[recordQuickVitalsAction] Error:', error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : CARE_COPY.ar.errors.fetchFailed,
+      error: formatZodError(error, CARE_COPY.ar.vitals.toasts.vitalsSavedError),
     };
   }
 }
 
 /**
- * Retrieves visit-specific vitals and patient historical records for an appointment
+ * Updates an existing Vital Signs record in place instead of inserting a duplicate row
  */
-export async function getAppointmentVitalsAction(
-  appointmentId: string,
-  patientId: string
-): Promise<{
-  success: boolean;
-  data?: {
-    appointmentVitals: VitalSignsRecord | null;
-    patientHistory: VitalSignsRecord[];
-  };
-  error?: string;
-}> {
+export async function updateQuickVitalsAction(
+  rawInput: UpdateQuickVitalsInput
+): Promise<{ success: boolean; data?: VitalSignsRecord; error?: string }> {
   try {
-    await requireStaff(...STAFF_ROLE_GROUPS.clinicalTeam);
+    const validatedInput = UpdateQuickVitalsInputSchema.parse(rawInput);
+    const staff = await requireStaff(...STAFF_ROLE_GROUPS.clinicalTeam);
 
-    if (!appointmentId && !patientId) {
-      return { success: false, error: 'Appointment ID or Patient ID is required' };
-    }
+    const updated = await careGateway.updateQuickVitals(validatedInput, {
+      email: staff.email,
+      name: staff.name || staff.email,
+      role: staff.staffRole,
+    });
 
-    const [apptDoc, historyDocs] = await Promise.all([
-      appointmentId ? getAppointmentVitalSigns(appointmentId) : Promise.resolve(null),
-      patientId ? getPatientVitalSigns(patientId) : Promise.resolve([]),
-    ]);
-
-    const appointmentVitals = apptDoc ? mapVitalSignsDoc(apptDoc) : null;
-    const patientHistory = (historyDocs || []).map(mapVitalSignsDoc);
-
-    return {
-      success: true,
-      data: {
-        appointmentVitals,
-        patientHistory,
-      },
-    };
+    const linkedAppointmentId = updated.appointmentId || validatedInput.appointmentId;
+    await tryResumeHeldFlows(
+      'updateQuickVitalsAction',
+      linkedAppointmentId,
+      validatedInput.patientId
+    );
+    revalidateVitalsCaches(validatedInput.patientId, linkedAppointmentId);
+    return { success: true, data: updated };
   } catch (error: unknown) {
-    console.error('[getAppointmentVitalsAction] Error:', error);
+    console.error('[updateQuickVitalsAction] Error:', error);
     return {
       success: false,
-      error: error instanceof Error ? error.message : CARE_COPY.ar.errors.fetchFailed,
+      error: formatZodError(error, CARE_COPY.ar.vitals.toasts.vitalsUpdatedError),
     };
   }
 }
@@ -247,6 +251,7 @@ export async function getCareTaskboardAction(
 
 const ManualDispatchActionInputSchema = z.object({
   appointmentId: z.string().min(1),
+  formId: z.string().trim().min(1).optional(),
   channel: z.enum(['whatsapp', 'email']).default('whatsapp'),
   forceResend: z.boolean().default(true),
 });
@@ -279,17 +284,22 @@ export async function dispatchAssessmentLinkAction(rawInput: unknown): Promise<{
   let patientName = '';
   let patientPhone = '';
   let patientEmail: string | null = null;
-  let formId: string = ASSESSMENT_CONFIG.primaryFormId;
+  let formId: string = parsed.formId ?? ASSESSMENT_CONFIG.primaryFormId;
 
   // 1. Try finding existing dispatch record in MariaDB (if DB is available)
   try {
-    const existing = await assessmentDispatchRepository.findByAppointmentId(parsed.appointmentId);
+    const existing = parsed.formId
+      ? await assessmentDispatchRepository.findByAppointmentAndForm(
+          parsed.appointmentId,
+          parsed.formId
+        )
+      : await assessmentDispatchRepository.findByAppointmentId(parsed.appointmentId);
     if (existing) {
       patientId = existing.patientId;
       patientName = existing.patientName;
       patientPhone = existing.patientPhone ?? '';
       patientEmail = existing.patientEmail ?? null;
-      formId = existing.formId ?? formId;
+      formId = parsed.formId ?? existing.formId ?? formId;
     }
   } catch (dbError) {
     console.warn('[dispatchAssessmentLinkAction] MariaDB read fallback:', dbError);

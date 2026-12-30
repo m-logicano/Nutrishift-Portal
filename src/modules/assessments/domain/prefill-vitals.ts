@@ -1,4 +1,8 @@
-import { ASSESSMENT_CONFIG, type PrefillSourceKey } from '@/config/assessments';
+import {
+  ASSESSMENT_CONFIG,
+  type PrefillSourceKey,
+  type VitalsPrefillFallbackPolicy,
+} from '@/config/assessments';
 import type { AssessmentPrefillVitals, InternalFormSchemaDefinition } from './assessment.types';
 
 export interface PatientDemographicsSource {
@@ -165,4 +169,77 @@ export function collectSchemaPrefillBindings(
     bindings.push(b);
   }
   return bindings;
+}
+
+export interface VitalsFallbackCandidate {
+  appointment?: string | null;
+  signs_date?: string | null;
+  weight?: number | string | null;
+  height?: number | string | null;
+}
+
+export interface SelectPrefillVitalsDocOptions {
+  appointmentId?: string | null;
+  policy?: VitalsPrefillFallbackPolicy;
+  targetDate?: string | null;
+}
+
+function toPositiveNumeric(raw: number | string | null | undefined): number | null {
+  if (raw === null || raw === undefined || raw === '') return null;
+  const num = typeof raw === 'number' ? raw : Number(raw);
+  return Number.isFinite(num) && num > 0 ? num : null;
+}
+
+/**
+ * Checks whether a Vital Signs document contains both positive weight and positive height.
+ */
+export function hasCoreVitalsMeasurements(doc: VitalsFallbackCandidate | null | undefined): boolean {
+  if (!doc) return false;
+  return toPositiveNumeric(doc.weight) !== null && toPositiveNumeric(doc.height) !== null;
+}
+
+/**
+ * Selects the authoritative Vital Signs document for assessment prefill/prerequisites
+ * according to the centralized vitals fallback policy.
+ */
+export function selectPrefillVitalsDoc<T extends VitalsFallbackCandidate>(
+  docs: readonly T[],
+  options: SelectPrefillVitalsDocOptions
+): T | null {
+  const policy = options.policy ?? ASSESSMENT_CONFIG.prerequisites.vitalsFallbackPolicy;
+  const apptId = options.appointmentId?.trim() || null;
+
+  if (apptId) {
+    const apptDocs = docs.filter((d) => d.appointment?.trim() === apptId);
+    const completeApptDoc = apptDocs.find(hasCoreVitalsMeasurements);
+    if (completeApptDoc) return completeApptDoc;
+    if (policy === 'appointment_only') return apptDocs[0] ?? null;
+    if (apptDocs.length > 0) {
+      const fallback = findPolicyFallbackDoc(docs, policy, options.targetDate);
+      return fallback ?? apptDocs[0];
+    }
+  }
+
+  if (policy === 'appointment_only') return null;
+  return findPolicyFallbackDoc(docs, policy, options.targetDate);
+}
+
+function findPolicyFallbackDoc<T extends VitalsFallbackCandidate>(
+  docs: readonly T[],
+  policy: Exclude<VitalsPrefillFallbackPolicy, 'appointment_only'>,
+  targetDate?: string | null
+): T | null {
+  if (policy === 'latest_patient') {
+    return docs.find(hasCoreVitalsMeasurements) ?? null;
+  }
+  const normalizedTarget = targetDate?.trim().slice(0, 10) || null;
+  if (!normalizedTarget) return null;
+  return (
+    docs.find(
+      (d) =>
+        !d.appointment?.trim() &&
+        d.signs_date?.trim().slice(0, 10) === normalizedTarget &&
+        hasCoreVitalsMeasurements(d)
+    ) ?? null
+  );
 }

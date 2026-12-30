@@ -67,9 +67,22 @@ export function PatientAppointmentsList({
   const [selectedWorkflowsTarget, setSelectedWorkflowsTarget] =
     useState<PatientWorkflowsModalTarget | null>(null);
   const [selectedVitalsTarget, setSelectedVitalsTarget] = useState<AppointmentVitalsModalTarget | null>(null);
-  const [selectedInBodyPatientId, setSelectedInBodyPatientId] = useState<string | null>(null);
+  const [selectedInBodyTarget, setSelectedInBodyTarget] = useState<{
+    patientId: string;
+    appointmentId: string;
+  } | null>(null);
   const [vitalsReturnTarget, setVitalsReturnTarget] = useState<AppointmentVitalsModalTarget | null>(null);
   const copy = getPatientProfileCopy(locale).appointments;
+
+  const emitProfileRefresh = (targetPatientId?: string): void => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent(PATIENT_PROFILE_CONFIG.events.refreshRequested, {
+          detail: { patientId: targetPatientId || patientId },
+        })
+      );
+    }
+  };
 
   return (
     <Card className="bg-white rounded-2xl border-slate-200/90 shadow-2xs overflow-hidden">
@@ -157,7 +170,12 @@ export function PatientAppointmentsList({
                           doctorName: appt.practitioner_name || undefined,
                         })
                       }
-                      onOpenInBody={() => setSelectedInBodyPatientId(patientId || appt.patient)}
+                      onOpenInBody={() =>
+                        setSelectedInBodyTarget({
+                          patientId: patientId || appt.patient,
+                          appointmentId: appt.name,
+                        })
+                      }
                       onOpenAssessments={() => setSelectedApptId(appt.name)}
                       onOpenWorkflows={() =>
                         setSelectedWorkflowsTarget({
@@ -182,6 +200,7 @@ export function PatientAppointmentsList({
           appointmentId={selectedApptId}
           isOpen={Boolean(selectedApptId)}
           onClose={() => setSelectedApptId(null)}
+          onSummaryUpdated={() => emitProfileRefresh()}
           locale={locale}
         />
       )}
@@ -200,28 +219,42 @@ export function PatientAppointmentsList({
           target={selectedVitalsTarget}
           isOpen={Boolean(selectedVitalsTarget)}
           onClose={() => setSelectedVitalsTarget(null)}
+          onVitalsUpdated={() => emitProfileRefresh(selectedVitalsTarget.patientId)}
           locale={locale}
           onOpenInBody={() => {
             setVitalsReturnTarget(selectedVitalsTarget);
-            setSelectedInBodyPatientId(selectedVitalsTarget.patientId);
+            setSelectedInBodyTarget({
+              patientId: selectedVitalsTarget.patientId,
+              appointmentId: selectedVitalsTarget.appointmentId,
+            });
             setSelectedVitalsTarget(null);
           }}
         />
       )}
 
-      {selectedInBodyPatientId && (
+      {selectedInBodyTarget && (
         <PatientInBodyCaptureModal
-          patientId={selectedInBodyPatientId}
-          isOpen={Boolean(selectedInBodyPatientId)}
+          patientId={selectedInBodyTarget.patientId}
+          appointmentId={selectedInBodyTarget.appointmentId}
+          isOpen={Boolean(selectedInBodyTarget)}
           onClose={() => {
-            setSelectedInBodyPatientId(null);
+            setSelectedInBodyTarget(null);
             setVitalsReturnTarget(null);
+          }}
+          onSuccess={() => {
+            emitProfileRefresh(selectedInBodyTarget.patientId);
+            if (vitalsReturnTarget) {
+              const target = vitalsReturnTarget;
+              setSelectedInBodyTarget(null);
+              setVitalsReturnTarget(null);
+              setSelectedVitalsTarget(target);
+            }
           }}
           onBack={
             vitalsReturnTarget
               ? () => {
                   const target = vitalsReturnTarget;
-                  setSelectedInBodyPatientId(null);
+                  setSelectedInBodyTarget(null);
                   setVitalsReturnTarget(null);
                   setSelectedVitalsTarget(target);
                 }

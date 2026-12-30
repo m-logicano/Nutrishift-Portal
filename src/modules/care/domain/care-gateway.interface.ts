@@ -1,7 +1,15 @@
 import type { CareSession, CareModality, CareSessionStatus } from './care-session.types';
-import type { VitalSignsRecord, QuickVitalsInput } from './vitals.types';
+import type {
+  VitalSignsRecord,
+  QuickVitalsInput,
+  UpdateQuickVitalsInput,
+} from './vitals.types';
 import type { CareTaskboardResponse } from '@/modules/online-care/contracts/online-care.contract';
-import type { ClinicalFlags, DispatchStatus } from '@/modules/assessments/domain/assessment.types';
+import type {
+  ClinicalFlags,
+  DispatchStatus,
+  RecommendationDispatchSummary,
+} from '@/modules/assessments/domain/assessment.types';
 
 export interface CareSessionFilter {
   date?: string;
@@ -39,6 +47,8 @@ export interface CareAssessmentListItem {
   version?: number;
   reviewedBy?: string | null;
   reviewedAt?: string | null;
+  hasPublicRecommendations?: boolean;
+  recommendationDispatch?: RecommendationDispatchSummary | null;
 
   // Dispatched awaiting fields
   isDispatchedAwaiting?: boolean;
@@ -66,4 +76,5 @@ export interface ICareGateway {
   getCareTaskboard(modality: CareModality): Promise<CareTaskboardResponse>;
   getVitalsLedger(filter: CareVitalsFilter): Promise<VitalSignsRecord[]>;
   recordQuickVitals(input: QuickVitalsInput, actor: StaffActor): Promise<VitalSignsRecord>;
+  updateQuickVitals(input: UpdateQuickVitalsInput, actor: StaffActor): Promise<VitalSignsRecord>;
 }

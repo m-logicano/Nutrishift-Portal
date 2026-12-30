@@ -14,7 +14,12 @@ import { serviceReportRepository } from '@/modules/service-reports/infrastructur
 import { inBodyAssessmentRepository } from '@/modules/service-reports/infrastructure/inbody-assessment.repo';
 import { bodyCompositionDeviceRegistry } from '@/modules/service-reports/infrastructure/device-registry/body-composition-device.registry';
 import { erpnextPatientGateway } from '@/modules/patients/infrastructure/erpnext-patient.gateway';
-import { resumeHeldAssessmentFlowsForAppointment } from '@/modules/assessments/application/resume-held-after-vitals.service';
+import { ASSESSMENT_CONFIG } from '@/config/assessments';
+import {
+  resumeHeldAssessmentFlowsForAppointment,
+  resumeHeldAssessmentFlowsForPatient,
+} from '@/modules/assessments/application/resume-held-after-vitals.service';
+import { revalidateVitalsCaches } from '@/lib/care/revalidate-vitals-caches';
 import {
   type PinnedInBodySnapshot,
   PinnedInBodySnapshotSchema,
@@ -220,16 +225,20 @@ export async function batchImportPatientInBodyAction(
       }
     }
 
-    if (input.appointmentId && vitalsSyncStatus === 'synced') {
+    if (vitalsSyncStatus === 'synced') {
       try {
-        await resumeHeldAssessmentFlowsForAppointment(input.appointmentId, input.patientId);
+        if (input.appointmentId) {
+          await resumeHeldAssessmentFlowsForAppointment(input.appointmentId, input.patientId);
+        } else if (ASSESSMENT_CONFIG.prerequisites.vitalsFallbackPolicy !== 'appointment_only') {
+          await resumeHeldAssessmentFlowsForPatient(input.patientId);
+        }
       } catch (resumeErr) {
         console.error(
-          `[batchImportPatientInBodyAction] Failed resuming held assessment flows for appointment "${input.appointmentId}":`,
+          `[batchImportPatientInBodyAction] Failed resuming held assessment flows for ${input.appointmentId ? `appointment "${input.appointmentId}"` : `patient "${input.patientId}"`}:`,
           resumeErr
         );
       }
-      revalidatePath('/admin/appointments');
+      revalidateVitalsCaches(input.patientId, input.appointmentId);
     }
 
     // 3. Revalidate paths & tags

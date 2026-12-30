@@ -6,19 +6,14 @@ import { AppointmentVitalsModal } from '../AppointmentVitalsModal';
 import {
   PatientVitalSignsDialog,
   buildInitialVitalsFormState,
+  submitVitalSignsPayload,
 } from '@/components/admin/care/PatientVitalSignsDialog';
 import type { VitalSignsRecord } from '@/modules/care/domain/vitals.types';
 import { PatientInBodyCaptureModal } from '@/components/admin/patients/inbody/PatientInBodyCaptureModal';
 
 vi.mock('@/actions/care', () => ({
-  getAppointmentVitalsAction: vi.fn().mockResolvedValue({
-    success: true,
-    data: {
-      appointmentVitals: null,
-      patientHistory: [],
-    },
-  }),
   recordQuickVitalsAction: vi.fn(),
+  updateQuickVitalsAction: vi.fn(),
 }));
 
 vi.mock('@/actions/inbody-capture', () => ({
@@ -222,6 +217,83 @@ describe('US4: AppointmentVitalsTrigger & AppointmentVitalsModal Components', ()
       expect(html.indexOf('تشبع الأكسجين (SpO₂)')).toBeLessThan(
         html.indexOf('معدل التنفس (RR)')
       );
+      expect(html).toContain('تعديل القياسات الحيوية');
+      expect(html).toContain('تحديث القياسات');
+    });
+
+    it('renders create-mode title and save button when initialVitals is null', () => {
+      const html = renderToStaticMarkup(
+        <PatientVitalSignsDialog
+          isOpen={true}
+          onClose={() => {}}
+          patient={{ id: 'PAT-00001', name: 'سارة أحمد' }}
+          appointmentId="APPT-2026-0001"
+          initialVitals={null}
+          locale="ar"
+        />
+      );
+
+      expect(html).toContain('تسجيل قياسات حيوية سريعة');
+      expect(html).toContain('حفظ القياسات في الملف');
+    });
+  });
+
+  describe('submitVitalSignsPayload', () => {
+    it('invokes updateQuickVitalsAction with vitalSignsId and expectedModified in edit mode (never recordQuickVitalsAction)', async () => {
+      const record = vi.fn();
+      const update = vi.fn().mockResolvedValue({ success: true });
+
+      const existingVitals: VitalSignsRecord = {
+        id: 'HLC-VTS-2026-00039',
+        patientId: 'PAT-00001',
+        patientName: 'سارة أحمد',
+        appointmentId: 'APPT-2026-0001',
+        recordedDate: '2026-12-29',
+        source: 'physical-clinic',
+        weightKg: 81,
+        heightCm: 160,
+        modified: '2026-12-29 19:18:41.000000',
+      };
+
+      await submitVitalSignsPayload(
+        {
+          patientId: 'PAT-00001',
+          appointmentId: 'APPT-2026-0001',
+          weightKg: 79.5,
+          heightCm: 160,
+        },
+        existingVitals,
+        { record, update }
+      );
+
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          vitalSignsId: 'HLC-VTS-2026-00039',
+          expectedModified: '2026-12-29 19:18:41.000000',
+          weightKg: 79.5,
+          heightCm: 160,
+        })
+      );
+      expect(record).not.toHaveBeenCalled();
+    });
+
+    it('invokes recordQuickVitalsAction in create mode (never updateQuickVitalsAction)', async () => {
+      const record = vi.fn().mockResolvedValue({ success: true });
+      const update = vi.fn();
+
+      await submitVitalSignsPayload(
+        {
+          patientId: 'PAT-00001',
+          appointmentId: 'APPT-2026-0001',
+          weightKg: 79.5,
+          heightCm: 160,
+        },
+        null,
+        { record, update }
+      );
+
+      expect(record).toHaveBeenCalledTimes(1);
+      expect(update).not.toHaveBeenCalled();
     });
   });
 
@@ -241,6 +313,54 @@ describe('US4: AppointmentVitalsTrigger & AppointmentVitalsModal Components', ()
       expect(state.upperWaistCm).toBe('80');
       expect(state.lowerWaistCm).toBe('90');
       expect(state.manualMidWaistCm).toBe('');
+    });
+
+    it('leaves manualMidWaistCm empty when only a single waist bound was recorded and copied into midWaistCm', () => {
+      const upperOnly = buildInitialVitalsFormState({
+        id: 'VS-4',
+        patientId: 'PAT-1',
+        patientName: 'Test',
+        recordedDate: '2026-11-25',
+        source: 'physical-clinic',
+        upperWaistCm: 80,
+        midWaistCm: 80,
+      });
+      expect(upperOnly.upperWaistCm).toBe('80');
+      expect(upperOnly.manualMidWaistCm).toBe('');
+
+      const lowerOnly = buildInitialVitalsFormState({
+        id: 'VS-5',
+        patientId: 'PAT-1',
+        patientName: 'Test',
+        recordedDate: '2026-11-25',
+        source: 'physical-clinic',
+        lowerWaistCm: 92,
+        midWaistCm: 92,
+      });
+      expect(lowerOnly.lowerWaistCm).toBe('92');
+      expect(lowerOnly.manualMidWaistCm).toBe('');
+    });
+
+    it('clears auto-generated summary boilerplate from notes while preserving custom clinical notes', () => {
+      const autoSummary = buildInitialVitalsFormState({
+        id: 'VS-6',
+        patientId: 'PAT-1',
+        patientName: 'Test',
+        recordedDate: '2026-11-25',
+        source: 'physical-clinic',
+        notes: 'خصر علوي: 80 | متوسط: 85 | سفلي: 90 سم | ضغط: 120/80 | نبض: 72 | سكر: - | حرارة: - | تصنيف: Overweight',
+      });
+      expect(autoSummary.notes).toBe('');
+
+      const customNote = buildInitialVitalsFormState({
+        id: 'VS-7',
+        patientId: 'PAT-1',
+        patientName: 'Test',
+        recordedDate: '2026-11-25',
+        source: 'physical-clinic',
+        notes: 'المريضة صائمة 8 ساعات',
+      });
+      expect(customNote.notes).toBe('المريضة صائمة 8 ساعات');
     });
 
     it('preserves manualMidWaistCm when it differs from auto-calculated average or bounds are missing', () => {

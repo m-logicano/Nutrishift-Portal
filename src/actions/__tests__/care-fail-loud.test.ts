@@ -5,11 +5,16 @@ const mockErpGet = vi.fn();
 const mockErpPut = vi.fn();
 const mockLogAudit = vi.fn();
 const mockRevalidatePath = vi.fn();
+const mockRevalidateTag = vi.fn();
 const mockGatewayGetSessions = vi.fn();
 const mockGatewayGetVitals = vi.fn();
+const mockGatewayRecordVitals = vi.fn();
+const mockGatewayUpdateVitals = vi.fn();
+const mockResumeHeldFlows = vi.fn();
 
 vi.mock('next/cache', () => ({
   revalidatePath: (...args: unknown[]) => mockRevalidatePath(...args),
+  revalidateTag: (...args: unknown[]) => mockRevalidateTag(...args),
 }));
 
 vi.mock('@/lib/auth/guards', () => ({
@@ -32,15 +37,30 @@ vi.mock('@/modules/care/infrastructure/erpnext-care.gateway', () => ({
     getSessions: (...args: unknown[]) => mockGatewayGetSessions(...args),
     updateSessionStatus: vi.fn(),
     getVitalsLedger: (...args: unknown[]) => mockGatewayGetVitals(...args),
-    recordQuickVitals: vi.fn(),
+    recordQuickVitals: (...args: unknown[]) => mockGatewayRecordVitals(...args),
+    updateQuickVitals: (...args: unknown[]) => mockGatewayUpdateVitals(...args),
   },
+}));
+
+vi.mock('@/modules/assessments/application/resume-held-after-vitals.service', () => ({
+  resumeHeldAssessmentFlowsForAppointment: (...args: unknown[]) => mockResumeHeldFlows(...args),
+  resumeHeldAssessmentFlowsForPatient: vi.fn().mockResolvedValue({
+    dispatchesUnlocked: 0,
+    dispatchesAttempted: 0,
+    dispatchesSent: 0,
+    aiAnalysesDispatched: 0,
+  }),
 }));
 
 import {
   getOnlineCareTaskboardAction,
   approveAssessmentAction,
 } from '@/actions/online-care';
-import { getCareSessionsAction, getVitalsLedgerAction } from '@/actions/care';
+import {
+  getCareSessionsAction,
+  getVitalsLedgerAction,
+  updateQuickVitalsAction,
+} from '@/actions/care';
 import { UNPROVISIONED_ERPNEXT_QUERY_FIELDS } from '@/modules/care/infrastructure/erpnext-care.schema';
 
 describe('Care & Online-Care Actions — Fail Loud & Zero Mock Guarantees', () => {
@@ -122,5 +142,68 @@ describe('Care & Online-Care Actions — Fail Loud & Zero Mock Guarantees', () =
     const vitalsRes = await getVitalsLedgerAction();
     expect(vitalsRes.success).toBe(false);
     expect(vitalsRes.error).toContain('ERPNext Vital Signs read error');
+  });
+
+  it('updates existing vitals in place via updateQuickVitalsAction, busts cache tags, and resumes held flows', async () => {
+    const updatedRecord = {
+      id: 'HLC-VTS-2026-00039',
+      patientId: 'PAT-2026-00024',
+      patientName: 'سارة أحمد',
+      appointmentId: 'HLC-APP-2026-00106',
+      recordedDate: '2026-12-29',
+      source: 'physical-clinic' as const,
+      weightKg: 79.5,
+      heightCm: 160,
+      bmi: 31.05,
+    };
+    mockGatewayUpdateVitals.mockResolvedValueOnce(updatedRecord);
+
+    const res = await updateQuickVitalsAction({
+      vitalSignsId: 'HLC-VTS-2026-00039',
+      expectedModified: '2026-12-29 19:18:41.000000',
+      patientId: 'PAT-2026-00024',
+      appointmentId: 'HLC-APP-2026-00106',
+      weightKg: 79.5,
+      heightCm: 160,
+    });
+
+    expect(res.success).toBe(true);
+    expect(res.data).toEqual(updatedRecord);
+    expect(mockGatewayUpdateVitals).toHaveBeenCalledTimes(1);
+    expect(mockGatewayRecordVitals).not.toHaveBeenCalled();
+    expect(mockResumeHeldFlows).toHaveBeenCalledWith('HLC-APP-2026-00106', 'PAT-2026-00024');
+    expect(mockRevalidateTag).toHaveBeenCalledWith('patient-PAT-2026-00024', { expire: 0 });
+    expect(mockRevalidateTag).toHaveBeenCalledWith('doctype-vital_signs', { expire: 0 });
+    expect(mockRevalidateTag).toHaveBeenCalledWith('care-hub', { expire: 0 });
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/admin/appointments');
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/admin/patients/PAT-2026-00024');
+  });
+
+  it('rejects missing vitalSignsId loudly with formatted error (never raw Zod JSON)', async () => {
+    const res = await updateQuickVitalsAction({
+      vitalSignsId: '',
+      patientId: 'PAT-2026-00024',
+      weightKg: 79.5,
+      heightCm: 160,
+    });
+
+    expect(res.success).toBe(false);
+    expect(res.error).toContain('Vital Signs ID is required');
+    expect(res.error).not.toContain('"code":');
+    expect(mockGatewayUpdateVitals).not.toHaveBeenCalled();
+  });
+
+  it('surfaces gateway errors loudly on updateQuickVitalsAction', async () => {
+    mockGatewayUpdateVitals.mockRejectedValueOnce(new Error('Conflict: modified by another user'));
+
+    const res = await updateQuickVitalsAction({
+      vitalSignsId: 'HLC-VTS-2026-00039',
+      patientId: 'PAT-2026-00024',
+      weightKg: 79.5,
+      heightCm: 160,
+    });
+
+    expect(res.success).toBe(false);
+    expect(res.error).toContain('Conflict: modified by another user');
   });
 });
