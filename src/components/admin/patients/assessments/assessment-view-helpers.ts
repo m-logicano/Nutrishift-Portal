@@ -21,6 +21,7 @@ import type {
   AssessmentFormDefinition,
   AssessmentType,
   PatientAssessmentLedgerEntry,
+  RecommendationDispatchSummary,
   SectionAiAnalysisEntry,
 } from '@/modules/assessments/domain/assessment.types';
 import type { UnifiedFoodRecallAnalysis } from '@/modules/assessments/domain/food-recall.types';
@@ -101,6 +102,7 @@ export interface EnrichedAssessmentEntry extends PatientAssessmentLedgerEntry {
   readonly linkedAppointment: LinkedAppointmentSummary | null;
   readonly submittedDateKey: string | null;
   readonly submittedTimeStr: string | null;
+  readonly recommendationDispatch?: RecommendationDispatchSummary | null;
 }
 
 const LOCAL_MARIADB_REGEX = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}(?::\d{2})?))?$/;
@@ -394,7 +396,8 @@ export function calculateAssessmentTrajectories(
   assessments: readonly PatientAssessmentLedgerEntry[],
   locale: AdminUiLocale = 'ar',
   formCatalog?: Readonly<Record<string, AssessmentFormDefinition>>,
-  appointments: readonly AppointmentDoc[] = []
+  appointments: readonly AppointmentDoc[] = [],
+  recommendationDispatchByAssessmentId?: Readonly<Record<string, RecommendationDispatchSummary>>
 ): EnrichedAssessmentEntry[] {
   if (assessments.length === 0) return [];
 
@@ -459,6 +462,7 @@ export function calculateAssessmentTrajectories(
       linkedAppointment: entry.appointmentId ? appointmentMap.get(entry.appointmentId) ?? null : null,
       submittedDateKey: toClinicCalendarDate(entry.submittedAt),
       submittedTimeStr: toClinicDisplayTime(entry.submittedAt),
+      recommendationDispatch: recommendationDispatchByAssessmentId?.[entry.id] ?? null,
     } satisfies EnrichedAssessmentEntry;
   });
 

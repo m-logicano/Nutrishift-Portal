@@ -702,4 +702,39 @@ export const assessmentsCopyEn = {
     recallTag: 'Meal Recall',
     itemsCountLabel: (count: number): string => `${count} item${count === 1 ? '' : 's'}`,
   },
+  conclusions: {
+    sectionTitle: 'Clinical Conclusions & Patient Recommendations',
+    sectionSubtitle:
+      'Record private clinician notes for your own reference and prepare public recommendations to send to the patient.',
+    privateTitle: 'Private Conclusions',
+    privateBadge: 'Staff Only • Never Sent',
+    privateDescription:
+      'Internal clinical thoughts, follow-up reminders, and case impressions visible only to authorized clinical staff.',
+    privatePlaceholder:
+      'Write private clinical conclusions, red flags to remember next visit, or internal hypotheses...',
+    publicTitle: 'Public Recommendations',
+    publicBadge: 'Patient-Facing',
+    publicDescription:
+      'Clear, actionable guidance written for the patient. You can preview and adjust the message before sending.',
+    publicPlaceholder:
+      'Write the dietary and lifestyle recommendations you want to share with the patient...',
+    insertFromAiBtn: 'Insert from AI Suggested Actions',
+    insertFromAiConfirmReplace: 'Append AI suggested actions to Public Recommendations?',
+    saveBtn: 'Save Conclusions',
+    savingBtn: 'Saving...',
+    savedToast: 'Conclusions and recommendations saved successfully.',
+    saveFailed: 'Failed to save conclusions.',
+    unsavedChangesBadge: 'Unsaved changes',
+    autoSaveBeforeSendError: 'Please fix or resolve save conflict before sending recommendations.',
+    lastUpdatedBy: (actor: string, date: string) => `Last updated by ${actor} • ${date}`,
+    unlinkedSendDisabledHint: 'Link this assessment to a verified patient before sending recommendations.',
+    emptyPublicDisabledHint: 'Write public recommendations first to enable preview & sending.',
+    archivedReadOnlyNotice: 'This assessment is archived. Conclusions are read-only.',
+    legacyErpReadOnlyNotice:
+      'This legacy ERPNext-only assessment does not have a Portal ledger record; conclusions cannot be saved here.',
+    noEditPermissionNotice: 'You have read-only access to assessment conclusions.',
+    privateHiddenNotice: 'Private clinical conclusions are restricted to clinical practitioners.',
+    recommendationColumnLabel: 'Recommendations',
+    recommendationsWrittenBadge: 'Drafted',
+  },
 };

@@ -7,6 +7,7 @@ import type { AdminUiLocale } from '@/config/locale';
 import { assessmentsCopyAr } from '@/copy/assessments.ar';
 import { assessmentsCopyEn } from '@/copy/assessments.en';
 import { AssessmentClinicalAlerts } from '@/components/admin/assessments/AssessmentClinicalAlerts';
+import { AssessmentConclusionsPanel } from '@/components/admin/assessments/AssessmentConclusionsPanel';
 import { AssessmentReviewActionsBar } from '@/components/admin/assessments/AssessmentReviewActionsBar';
 import { PatientProfileLink } from '@/components/admin/PatientProfileLink';
 import { AssessmentSyncStatusCard } from '@/components/admin/assessments/AssessmentSyncStatusCard';
@@ -19,6 +20,7 @@ import {
 import { ClinicalTriageSummaryCard } from '@/components/admin/assessments/ClinicalTriageSummaryCard';
 import { FoodRecallTelemetryBanner } from '@/components/admin/assessments/FoodRecallTelemetryBanner';
 import { resolveAnalysisUiConfig } from '@/modules/assessments/application/resolve-analysis-config';
+import type { ChannelReadinessDTO } from '@/lib/communications/channel-readiness.service';
 import type {
   AssessmentSyncState,
   AssessmentType,
@@ -26,8 +28,10 @@ import type {
   FormAnalysisConfig,
   InternalFormSection,
   RawUnmappedQuestion,
+  RecommendationDispatchSummary,
 } from '@/modules/assessments/domain/assessment.types';
 import type { FoodRecallScope, UnifiedFoodRecallAnalysis } from '@/modules/assessments/domain/food-recall.types';
+import type { MessageTemplateDTO } from '@/modules/communications/domain/templates/message-template.types';
 
 export interface AssessmentDetailViewProps {
   readonly assessmentId: string;
@@ -54,6 +58,20 @@ export interface AssessmentDetailViewProps {
   readonly schemaSections?: readonly InternalFormSection[];
   readonly allSectionsData?: Record<string, unknown>;
   readonly missingSchemaFormId?: string | null;
+  readonly hasLedgerEntry?: boolean;
+  readonly privateConclusions?: string | null;
+  readonly publicRecommendations?: string | null;
+  readonly conclusionsUpdatedBy?: string | null;
+  readonly conclusionsUpdatedAt?: string | null;
+  readonly patientSalutation?: string | null;
+  readonly practitionerName?: string | null;
+  readonly communicationChannels?: readonly ChannelReadinessDTO[];
+  readonly messageTemplates?: readonly MessageTemplateDTO[];
+  readonly recommendationDispatch?: RecommendationDispatchSummary | null;
+  readonly canViewPrivateConclusions?: boolean;
+  readonly canEditConclusions?: boolean;
+  readonly canSendRecommendations?: boolean;
+  readonly canManageTemplates?: boolean;
 }
 
 const STATUS_BADGES: Readonly<Record<string, string>> = {
@@ -90,6 +108,20 @@ export function AssessmentDetailView({
   schemaSections = [],
   allSectionsData = {},
   missingSchemaFormId,
+  hasLedgerEntry = true,
+  privateConclusions = null,
+  publicRecommendations = null,
+  conclusionsUpdatedBy = null,
+  conclusionsUpdatedAt = null,
+  patientSalutation = null,
+  practitionerName = null,
+  communicationChannels = [],
+  messageTemplates = [],
+  recommendationDispatch = null,
+  canViewPrivateConclusions = true,
+  canEditConclusions = false,
+  canSendRecommendations = false,
+  canManageTemplates = false,
 }: AssessmentDetailViewProps): React.ReactElement {
   const isEn = locale === 'en';
   const copy = isEn ? assessmentsCopyEn : assessmentsCopyAr;
@@ -258,6 +290,35 @@ export function AssessmentDetailView({
         panels={uiConfig.panels}
         locale={locale}
       />
+
+      {/* Private Conclusions & Public Recommendations (with Communication Center Dispatch) */}
+      {recommendationDispatch && (
+        <AssessmentConclusionsPanel
+          assessmentId={assessmentId}
+          formTitle={formTitle}
+          dateLabel={dateLabel}
+          docStatus={docStatus}
+          version={version}
+          hasLedgerEntry={hasLedgerEntry}
+          patientId={patientId}
+          patientName={patientName || patientId || displayTitle}
+          patientSalutation={patientSalutation || patientName || patientId || ''}
+          practitionerName={practitionerName || ''}
+          initialPrivateConclusions={canViewPrivateConclusions ? privateConclusions : null}
+          initialPublicRecommendations={publicRecommendations}
+          conclusionsUpdatedBy={conclusionsUpdatedBy}
+          conclusionsUpdatedAt={conclusionsUpdatedAt}
+          allSectionsData={allSectionsData}
+          channels={communicationChannels}
+          templates={messageTemplates}
+          dispatchSummary={recommendationDispatch}
+          canViewPrivateConclusions={canViewPrivateConclusions}
+          canEditConclusions={canEditConclusions}
+          canSendRecommendations={canSendRecommendations}
+          canManageTemplates={canManageTemplates}
+          locale={locale}
+        />
+      )}
 
       {/* Config-Driven Telemetry Overlay (e.g. Food Recall Macros) */}
       {showFoodRecallTelemetry && foodRecallAnalysis && (

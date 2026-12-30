@@ -23,8 +23,9 @@ import { CARE_COPY } from '@/copy/care';
 import type { CareAssessmentListItem } from '@/modules/care/domain/care-gateway.interface';
 import { ConflictResolveButton } from '@/components/admin/assessments/ConflictResolveButton';
 import { PatientProfileLink } from '@/components/admin/PatientProfileLink';
+import { MessageDeliveryStatusBadge } from '@/components/communications/MessageDeliveryStatusBadge';
 import { WhatsAppSendButton } from '@/components/communications/WhatsAppSendButton';
-import { renderWhatsAppAssessmentMessage } from '@/modules/notifications/templates';
+import { interpolateAssessmentPreviewMessage } from '@/lib/templates/render-client';
 import { dispatchAssessmentFormAction } from '@/actions/care';
 
 interface Props {
@@ -379,6 +380,19 @@ export function AssessmentsQueueView({
                             ? copy.queue.filters.sentAwaiting
                             : item.status}
                         </span>
+                        {!isAwaiting &&
+                          ((item.recommendationDispatch &&
+                            item.recommendationDispatch.attemptCount > 0) ||
+                            item.hasPublicRecommendations) && (
+                            <div className="mt-1">
+                              <MessageDeliveryStatusBadge
+                                status={item.recommendationDispatch?.status ?? 'not_sent'}
+                                isOutdated={item.recommendationDispatch?.isOutdated ?? false}
+                                size="xs"
+                                locale={locale === 'en' ? 'en' : 'ar'}
+                              />
+                            </div>
+                          )}
                         {item.reviewedBy && (
                           <span
                             className="block text-[10px] text-slate-400 font-mono mt-0.5 truncate max-w-[130px]"
@@ -432,7 +446,10 @@ export function AssessmentsQueueView({
                               <WhatsAppSendButton
                                 phone={item.patientPhone}
                                 message={() =>
-                                  renderWhatsAppAssessmentMessage({
+                                  interpolateAssessmentPreviewMessage({
+                                    templateBody: isEn
+                                      ? item.dispatchMessageEn
+                                      : item.dispatchMessageAr,
                                     patientName: item.patientName || '',
                                     salutation: isEn
                                       ? item.patientSalutationEn
@@ -440,9 +457,6 @@ export function AssessmentsQueueView({
                                     formTitle: isEn
                                       ? item.formTitleEn || item.assessment_name
                                       : item.formTitleAr || item.assessment_name,
-                                    customMessageTemplate: isEn
-                                      ? item.dispatchMessageEn
-                                      : item.dispatchMessageAr,
                                     assessmentUrl: item.assessmentUrl || '',
                                     locale: isEn ? 'en' : 'ar',
                                   })

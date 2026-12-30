@@ -3,6 +3,7 @@ import {
   getAppointmentAssessmentFormsAction,
   assignAssessmentFormAction,
   confirmManualAssessmentDispatchAction,
+  dispatchAssessmentLinkAction,
 } from '../care';
 import { resolveAppointmentModality } from '@/modules/assessments/application/resolve-appointment-modality';
 import { appointmentAssessmentsQueryService } from '@/modules/assessments/application/appointment-assessments-query.service';
@@ -213,5 +214,86 @@ describe('US2: Care Assessment Modal Server Actions (T017)', () => {
 
     expect(confirmRes.success).toBe(false);
     expect(confirmRes.dispatchStatus).toBe('awaiting_prerequisites');
+  });
+
+  it('dispatchAssessmentLinkAction queries exact appointment/form row when formId is supplied', async () => {
+    vi.mocked(resolveAppointmentModality).mockResolvedValueOnce('physical-clinic');
+    vi.mocked(resolveAppointmentAssessmentPrefill).mockResolvedValueOnce({
+      vitals: null,
+      patientEmail: null,
+      patientName: 'أسماء عطية',
+      patientPhone: '01011112222',
+    });
+
+    const findByApptAndFormSpy = vi
+      .spyOn(assessmentDispatchRepository, 'findByAppointmentAndForm')
+      .mockResolvedValueOnce({
+        id: 'disp-primary',
+        appointmentId: 'APT-300',
+        patientId: 'PAT-300',
+        patientName: 'أسماء عطية',
+        patientPhone: '01011112222',
+        patientEmail: null,
+        formId: 'evu5SnvQzaus',
+        assessmentUrl: '',
+        primaryChannel: 'whatsapp',
+        dispatchStatus: 'awaiting_prerequisites',
+        assignmentSource: 'rule_auto',
+        channelResults: {},
+        providerMessageId: null,
+        attemptCount: 0,
+        lastError: null,
+        submittedAssessmentId: null,
+        lastDispatchedAt: null,
+        createdAt: '2026-12-27 18:00:00',
+        updatedAt: '2026-12-27 18:00:00',
+      });
+    const findByApptSpy = vi.spyOn(assessmentDispatchRepository, 'findByAppointmentId');
+
+    vi.spyOn(assessmentFormCatalogRepository, 'findByFormId').mockResolvedValueOnce({
+      formId: 'evu5SnvQzaus',
+      formKind: 'external',
+      titleAr: 'تقييم حالة التغذية الأساسي',
+      titleEn: 'Primary Nutritional Assessment',
+      descriptionAr: null,
+      descriptionEn: null,
+      platform: 'fillout',
+      baseUrl: 'https://forms.fillout.com/t/evu5SnvQzaus',
+      urlParams: { codeKey: 'code', appointmentKey: 'appointment', phoneKey: 'phone', nameKey: 'name' },
+      erpnextTemplateName: null,
+      formSchema: {
+        sections: [],
+        dispatchRequirements: {
+          rules: [
+            {
+              modalities: ['physical-clinic'],
+              requiredKeys: ['weightKg', 'heightCm'],
+              blockDispatch: true,
+              holdAiAnalysisIfMissing: true,
+            },
+          ],
+        },
+      },
+      schemaAdapterKey: 'generic_qa_v1',
+      allowMultiplePerAppointment: false,
+      isDefaultFallback: true,
+      isActive: true,
+      sortOrder: 1,
+      updatedBy: null,
+      createdAt: '2026-11-12',
+      updatedAt: '2026-11-12',
+    });
+
+    const res = await dispatchAssessmentLinkAction({
+      appointmentId: 'APT-300',
+      formId: 'evu5SnvQzaus',
+      channel: 'whatsapp',
+    });
+
+    expect(findByApptAndFormSpy).toHaveBeenCalledWith('APT-300', 'evu5SnvQzaus');
+    expect(findByApptSpy).not.toHaveBeenCalled();
+    expect(res.success).toBe(false);
+    expect(res.dispatchStatus).toBe('awaiting_prerequisites');
+    expect(res.missingPrerequisites).toEqual(['weightKg', 'heightCm']);
   });
 });

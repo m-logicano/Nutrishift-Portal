@@ -73,4 +73,40 @@ describe('AssessmentLinkActions', () => {
     expect(html).not.toContain(copy.startSurveyNow);
     expect(html).not.toContain(copy.copyLink);
   });
+
+  it('renders Record Vitals action in inline variant when awaiting_prerequisites without leaking link or send buttons', () => {
+    const html = renderToStaticMarkup(
+      <AssessmentLinkActions
+        appointmentId="APT-005"
+        formId="evu5SnvQzaus"
+        patientId="PAT-005"
+        patientName="أسماء عطية"
+        variant="inline"
+        dispatchStatus="awaiting_prerequisites"
+        onRecordVitals={() => {}}
+      />
+    );
+
+    expect(html).toContain(copy.statuses.awaiting_prerequisites);
+    expect(html).toContain(assessmentsCopyAr.modal.prerequisites.recordVitalsCta);
+    expect(html).not.toContain('forms.fillout.com');
+    expect(html).not.toContain(copy.copyLink);
+    expect(html).not.toContain(copy.sendWhatsApp);
+  });
+
+  it('never renders Record Vitals staff CTA in patient-cta variant even if onRecordVitals is passed', () => {
+    const html = renderToStaticMarkup(
+      <AssessmentLinkActions
+        appointmentId="APT-006"
+        patientId="PAT-006"
+        patientName="مريض"
+        variant="patient-cta"
+        dispatchStatus="awaiting_prerequisites"
+        onRecordVitals={() => {}}
+      />
+    );
+
+    expect(html).not.toContain('<button');
+    expect(html).not.toContain('forms.fillout.com');
+  });
 });

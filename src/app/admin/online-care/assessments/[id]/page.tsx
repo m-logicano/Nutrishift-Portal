@@ -1,8 +1,22 @@
 import React from 'react';
 import { notFound } from 'next/navigation';
+import { ASSESSMENT_CONFIG } from '@/config/assessments';
+import { getRequiredDefaultTenantId } from '@/config/communications';
 import { erpnext } from '@/lib/erpnext/client';
 import { requireStaff } from '@/lib/auth/guards';
 import { resolveAdminLocale } from '@/lib/i18n/server-locale';
+import {
+  createEmptyRecommendationDispatchSummary,
+  summarizeRecommendationDispatches,
+} from '@/lib/assessments/recommendation-dispatch-summary';
+import { resolvePatientChannelReadiness } from '@/lib/communications/channel-readiness.service';
+import {
+  hasPermission,
+  resolveEffectivePermissions,
+} from '@/modules/auth/application/permission-engine';
+import { communicationMessageRepo } from '@/modules/communications/infrastructure/communication-message.repo';
+import { resolveBilingualPatientSalutations } from '@/modules/occupations/application/salutation.service';
+import { messageTemplateService } from '@/modules/communications/application/templates/message-template.service';
 import { z } from 'zod';
 import { assessmentLedgerRepository } from '@/modules/assessments/infrastructure/repositories/assessment-ledger.repo';
 import { assessmentFormCatalogRepository } from '@/modules/assessments/infrastructure/repositories/assessment-form-catalog.repo';
@@ -53,11 +67,22 @@ function safeParseJson(str?: string): Record<string, unknown> {
 }
 
 export default async function AssessmentDetailPage(props: PageProps): Promise<React.ReactElement> {
-  const [, { locale }, { id }] = await Promise.all([
+  const [staff, { locale }, { id }] = await Promise.all([
     requireStaff('admin', 'clinic_manager', 'dietitian', 'nurse', 'receptionist'),
     resolveAdminLocale(),
     props.params,
   ]);
+
+  const effectivePerms = await resolveEffectivePermissions(
+    staff.userId,
+    staff.staffRole,
+    false,
+    staff.email
+  );
+  const canViewPrivateConclusions = hasPermission(effectivePerms, 'clinical:medical_records:write');
+  const canEditConclusions = canViewPrivateConclusions;
+  const canSendRecommendations = hasPermission(effectivePerms, 'clinical:communications:send');
+  const canManageTemplates = hasPermission(effectivePerms, 'catalog:resources:manage');
 
   const decodedId = decodeURIComponent(id);
 
@@ -178,6 +203,39 @@ export default async function AssessmentDetailPage(props: PageProps): Promise<Re
     ? extractFieldIconsFromSchema(formDef.formSchema)
     : {};
 
+  const tenantId = getRequiredDefaultTenantId();
+  const [readinessRes, messageTemplates, recMessages] = await Promise.all([
+    patientId
+      ? resolvePatientChannelReadiness({ tenantId, patientId }).catch(() => ({
+          channels: [],
+          patient: null,
+        }))
+      : Promise.resolve({ channels: [], patient: null }),
+    messageTemplateService.listTemplates(tenantId, { activeOnly: true }).catch(() => []),
+    ledgerEntry
+      ? communicationMessageRepo
+          .findByCorrelationIds(tenantId, ASSESSMENT_CONFIG.dispatch.sourceModule, [ledgerEntry.id])
+          .catch(() => [])
+      : Promise.resolve([]),
+  ]);
+
+  const resolvedPatientName =
+    readinessRes.patient?.patient_name || patientName || patientId || displayTitle;
+  const patientGenderRaw = readinessRes.patient?.sex ?? vitals.gender ?? null;
+  const salutations = await resolveBilingualPatientSalutations({
+    tenantId,
+    patientName: resolvedPatientName,
+    occupation: readinessRes.patient?.occupation ?? null,
+    gender:
+      patientGenderRaw === 'Male' || patientGenderRaw === 'Female'
+        ? patientGenderRaw
+        : null,
+  });
+
+  const recommendationDispatch = ledgerEntry
+    ? summarizeRecommendationDispatches(recMessages, ledgerEntry.publicRecommendations)
+    : createEmptyRecommendationDispatchSummary();
+
   return (
     <AssessmentDetailView
       assessmentId={decodedId}
@@ -187,9 +245,9 @@ export default async function AssessmentDetailPage(props: PageProps): Promise<Re
       docStatus={docStatus}
       dateLabel={dateLabel}
       patientId={patientId}
-      patientName={patientName}
-      patientPhone={patientPhone}
-      patientEmail={patientEmail}
+      patientName={resolvedPatientName}
+      patientPhone={readinessRes.patient?.mobile || patientPhone}
+      patientEmail={readinessRes.patient?.email || patientEmail}
       version={version}
       conflictReason={conflictReason}
       staffNotes={staffNotes}
@@ -203,6 +261,22 @@ export default async function AssessmentDetailPage(props: PageProps): Promise<Re
       schemaSections={schemaSections}
       allSectionsData={allSectionsData}
       missingSchemaFormId={missingSchemaFormId}
+      hasLedgerEntry={Boolean(ledgerEntry)}
+      privateConclusions={
+        canViewPrivateConclusions ? (ledgerEntry?.privateConclusions ?? null) : null
+      }
+      publicRecommendations={ledgerEntry?.publicRecommendations ?? null}
+      conclusionsUpdatedBy={ledgerEntry?.conclusionsUpdatedBy ?? null}
+      conclusionsUpdatedAt={ledgerEntry?.conclusionsUpdatedAt ?? null}
+      patientSalutation={locale === 'en' ? salutations.en : salutations.ar}
+      practitionerName={staff.name || staff.email}
+      communicationChannels={readinessRes.channels}
+      messageTemplates={messageTemplates}
+      recommendationDispatch={recommendationDispatch}
+      canViewPrivateConclusions={canViewPrivateConclusions}
+      canEditConclusions={canEditConclusions}
+      canSendRecommendations={canSendRecommendations}
+      canManageTemplates={canManageTemplates}
     />
   );
 }

@@ -23,15 +23,23 @@ import {
 import { erpnextSubscriptionGateway } from '@/modules/subscriptions/infrastructure/erpnext-subscription.gateway';
 import { hasPermission } from '@/modules/auth/application/permission-engine';
 import { getPatientAuditLogs, type AuditEntry } from '@/lib/audit/logger';
+import { ASSESSMENT_CONFIG } from '@/config/assessments';
 import { PATIENT_PROFILE_CONFIG } from '@/config/patient-profile';
+import { buildPersonalizedAssessmentUrl } from '@/lib/assessments/build-url';
+import { groupRecommendationDispatchesByAssessmentId } from '@/lib/assessments/recommendation-dispatch-summary';
+import { resolveAppointmentModality } from '@/modules/assessments/application/resolve-appointment-modality';
+import { resolveAppointmentAssessmentPrefill } from '@/modules/assessments/application/resolve-appointment-prefill';
+import { evaluateFormPrerequisites } from '@/modules/assessments/domain/evaluate-prerequisites';
 import { assessmentDispatchRepository } from '@/modules/assessments/infrastructure/repositories/assessment-dispatch.repo';
 import { assessmentFormCatalogRepository } from '@/modules/assessments/infrastructure/repositories/assessment-form-catalog.repo';
 import { assessmentLedgerRepository } from '@/modules/assessments/infrastructure/repositories/assessment-ledger.repo';
+import { communicationMessageRepo } from '@/modules/communications/infrastructure/communication-message.repo';
 import type {
   AppointmentAssessmentDispatch,
   AppointmentAssessmentSummary,
   AssessmentFormDefinition,
   PatientAssessmentLedgerEntry,
+  RecommendationDispatchSummary,
 } from '@/modules/assessments/domain/assessment.types';
 import { inBodyAssessmentRepository } from '@/modules/service-reports/infrastructure/inbody-assessment.repo';
 import type { PatientInBodyAssessmentRecord } from '@/modules/service-reports/domain/service-report.types';
@@ -63,6 +71,7 @@ export interface PatientAssessmentsSectionData {
   readonly assessments: PatientAssessmentLedgerEntry[];
   readonly dispatches: AppointmentAssessmentDispatch[];
   readonly formCatalog?: Record<string, AssessmentFormDefinition>;
+  readonly recommendationDispatchByAssessmentId?: Record<string, RecommendationDispatchSummary>;
 }
 
 export interface PatientResourcesSectionData {
@@ -125,10 +134,100 @@ async function fetchAppointmentsSection(
   return { appointments, summariesByAppointment };
 }
 
+async function reconcileHeldPatientDispatches(
+  patientId: string,
+  dispatches: AppointmentAssessmentDispatch[],
+  formCatalog: Readonly<Record<string, AssessmentFormDefinition>>
+): Promise<AppointmentAssessmentDispatch[]> {
+  const heldDispatches = dispatches.filter(
+    (d) => d.dispatchStatus === 'awaiting_prerequisites' && !d.submittedAssessmentId
+  );
+  if (heldDispatches.length === 0) {
+    return dispatches;
+  }
+
+  const uniqueHeldApptIds = Array.from(
+    new Set(heldDispatches.map((d) => d.appointmentId).filter(Boolean))
+  );
+  const contextByAppt = new Map<
+    string,
+    {
+      modality: Awaited<ReturnType<typeof resolveAppointmentModality>>;
+      prefill: Awaited<ReturnType<typeof resolveAppointmentAssessmentPrefill>>;
+    }
+  >();
+
+  await Promise.all(
+    uniqueHeldApptIds.map(async (appointmentId) => {
+      try {
+        const [modality, prefill] = await Promise.all([
+          resolveAppointmentModality(appointmentId),
+          resolveAppointmentAssessmentPrefill({ appointmentId, patientId }),
+        ]);
+        contextByAppt.set(appointmentId, { modality, prefill });
+      } catch (err) {
+        console.warn(
+          `[getPatientProfileSectionsBundle] Held dispatch reconciliation skipped for appointment="${appointmentId}":`,
+          err
+        );
+      }
+    })
+  );
+
+  return dispatches.map((d) => {
+    if (d.dispatchStatus !== 'awaiting_prerequisites' || d.submittedAssessmentId) {
+      return d;
+    }
+    const ctx = contextByAppt.get(d.appointmentId);
+    const formDef = formCatalog[d.formId];
+    if (!ctx || !formDef) {
+      return d;
+    }
+    const effectiveEmail = d.patientEmail || ctx.prefill.patientEmail;
+    const prereqEval = evaluateFormPrerequisites({
+      formSchema: formDef.formSchema,
+      modality: ctx.modality,
+      prefill: {
+        patientCode: d.patientId,
+        appointmentId: d.appointmentId,
+        patientPhone: d.patientPhone,
+        patientName: d.patientName,
+        patientEmail: effectiveEmail,
+        vitals: ctx.prefill.vitals,
+      },
+    });
+    if (!prereqEval.satisfied && prereqEval.blockDispatch) {
+      return { ...d, assessmentUrl: '' };
+    }
+    const freshUrl = buildPersonalizedAssessmentUrl({
+      appointmentId: d.appointmentId,
+      patientId: d.patientId,
+      patientName: d.patientName,
+      patientPhone: d.patientPhone ?? '',
+      patientEmail: effectiveEmail,
+      vitals: ctx.prefill.vitals,
+      modality: ctx.modality,
+      formId: d.formId,
+      baseFormUrl: formDef.baseUrl,
+      urlParamsMapping: formDef.urlParams,
+      formSchema: formDef.formSchema,
+    });
+    assessmentDispatchRepository
+      .unlockHeldDispatch?.(d.appointmentId, d.formId, freshUrl)
+      .catch((err) =>
+        console.warn(
+          `[getPatientProfileSectionsBundle] Held dispatch DB unlock warning for ${d.appointmentId}/${d.formId}:`,
+          err
+        )
+      );
+    return { ...d, dispatchStatus: 'pending', assessmentUrl: freshUrl };
+  });
+}
+
 async function fetchAssessmentsSection(
   patientId: string
 ): Promise<PatientAssessmentsSectionData> {
-  const [assessments, dispatches, catalogForms] = await Promise.all([
+  const [assessments, rawDispatches, catalogForms] = await Promise.all([
     assessmentLedgerRepository.findByPatientId(patientId),
     assessmentDispatchRepository.findByPatientId(patientId),
     assessmentFormCatalogRepository.listAll().catch((err) => {
@@ -143,7 +242,35 @@ async function fetchAssessmentsSection(
   for (const form of catalogForms) {
     formCatalog[form.formId] = form;
   }
-  return { assessments, dispatches, formCatalog };
+
+  const dispatches = await reconcileHeldPatientDispatches(patientId, rawDispatches, formCatalog);
+
+  let recommendationDispatchByAssessmentId: Record<string, RecommendationDispatchSummary> = {};
+  if (assessments.length > 0) {
+    try {
+      const tenantId = getRequiredDefaultTenantId();
+      const recMessages = await communicationMessageRepo.findByCorrelationIds(
+        tenantId,
+        ASSESSMENT_CONFIG.dispatch.sourceModule,
+        assessments.map((a) => a.id)
+      );
+      const publicById: Record<string, string | null | undefined> = {};
+      for (const a of assessments) {
+        publicById[a.id] = a.publicRecommendations;
+      }
+      recommendationDispatchByAssessmentId = groupRecommendationDispatchesByAssessmentId(
+        recMessages,
+        publicById
+      );
+    } catch (err) {
+      console.warn(
+        `[getPatientProfileSectionsBundle] Recommendation dispatch hydration warning for patientId="${patientId}":`,
+        err
+      );
+    }
+  }
+
+  return { assessments, dispatches, formCatalog, recommendationDispatchByAssessmentId };
 }
 
 async function fetchCommunicationsSection(

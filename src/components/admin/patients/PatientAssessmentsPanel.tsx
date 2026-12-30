@@ -24,8 +24,10 @@ import type {
   AppointmentAssessmentDispatch,
   AssessmentFormDefinition,
   PatientAssessmentLedgerEntry,
+  RecommendationDispatchSummary,
 } from '@/modules/assessments/domain/assessment.types';
 import { AssessmentLinkActions } from '@/components/assessments/AssessmentLinkActions';
+import { PatientVitalSignsDialog } from '@/components/admin/care/PatientVitalSignsDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -75,6 +77,9 @@ export interface PatientAssessmentsPanelProps {
   readonly appointments?: readonly AppointmentDoc[];
   readonly appointmentsError?: string | null;
   readonly formCatalog?: Readonly<Record<string, AssessmentFormDefinition>>;
+  readonly recommendationDispatchByAssessmentId?: Readonly<
+    Record<string, RecommendationDispatchSummary>
+  >;
   readonly locale?: AdminUiLocale;
   readonly initialTimelineExpanded?: boolean;
   readonly initialLedgerExpanded?: boolean;
@@ -212,6 +217,7 @@ export function PatientAssessmentsPanel({
   appointments = [],
   appointmentsError = null,
   formCatalog,
+  recommendationDispatchByAssessmentId,
   locale = 'ar',
   initialTimelineExpanded = false,
   initialLedgerExpanded = false,
@@ -265,6 +271,7 @@ export function PatientAssessmentsPanel({
   const [activeEntry, setActiveEntry] = useState<EnrichedAssessmentEntry | null>(null);
   const [actionType, setActionType] = useState<'archive' | 'restore'>('archive');
   const [actionError, setActionError] = useState<string | null>(null);
+  const [vitalsTargetApptId, setVitalsTargetApptId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const handleArchiveToggle = (entry: EnrichedAssessmentEntry): void => {
@@ -302,8 +309,15 @@ export function PatientAssessmentsPanel({
   };
 
   const enrichedEntries = useMemo(
-    () => calculateAssessmentTrajectories(assessments, locale, formCatalog, appointments),
-    [assessments, locale, formCatalog, appointments]
+    () =>
+      calculateAssessmentTrajectories(
+        assessments,
+        locale,
+        formCatalog,
+        appointments,
+        recommendationDispatchByAssessmentId
+      ),
+    [assessments, locale, formCatalog, appointments, recommendationDispatchByAssessmentId]
   );
 
   const overallWeightSummary = useMemo(
@@ -523,12 +537,16 @@ export function PatientAssessmentsPanel({
                   <AssessmentLinkActions
                     variant="inline"
                     appointmentId={dispatch.appointmentId}
+                    formId={dispatch.formId}
                     patientId={patientId}
                     patientName={patientName || dispatch.patientName}
                     patientPhone={patientPhone || dispatch.patientPhone || undefined}
+                    formTitle={formMeta.title}
                     assessmentUrl={dispatch.assessmentUrl}
                     dispatchStatus={dispatch.dispatchStatus}
                     submittedAssessmentId={dispatch.submittedAssessmentId}
+                    onRecordVitals={() => setVitalsTargetApptId(dispatch.appointmentId)}
+                    locale={locale}
                   />
                 </div>
               );
@@ -613,6 +631,30 @@ export function PatientAssessmentsPanel({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {vitalsTargetApptId && (
+        <PatientVitalSignsDialog
+          isOpen={Boolean(vitalsTargetApptId)}
+          onClose={() => setVitalsTargetApptId(null)}
+          patient={{
+            id: patientId,
+            name: patientName || patientId,
+            phone: patientPhone || undefined,
+          }}
+          appointmentId={vitalsTargetApptId}
+          locale={locale}
+          onSaved={() => {
+            setVitalsTargetApptId(null);
+            if (typeof window !== 'undefined') {
+              window.dispatchEvent(
+                new CustomEvent(PATIENT_PROFILE_CONFIG.events.refreshRequested, {
+                  detail: { patientId },
+                })
+              );
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

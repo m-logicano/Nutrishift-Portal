@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import {
+  Activity,
   Check,
   Copy,
   ExternalLink,
@@ -12,13 +13,14 @@ import { dispatchAssessmentLinkAction } from '@/actions/care';
 import { assessmentsCopyAr } from '@/copy/assessments.ar';
 import { assessmentsCopyEn } from '@/copy/assessments.en';
 import { buildPersonalizedAssessmentUrl } from '@/lib/assessments/build-url';
-import { renderWhatsAppAssessmentMessage } from '@/modules/notifications/templates';
+import { interpolateAssessmentPreviewMessage } from '@/lib/templates/render-client';
 import type { DispatchStatus } from '@/modules/assessments/domain/assessment.types';
 import { cn } from '@/lib/utils';
 import { WhatsAppSendButton } from '@/components/communications/WhatsAppSendButton';
 
 export interface AssessmentLinkActionsProps {
   appointmentId: string;
+  formId?: string;
   patientId: string;
   patientName: string;
   patientPhone?: string;
@@ -31,6 +33,7 @@ export interface AssessmentLinkActionsProps {
   variant?: 'card' | 'inline' | 'patient-cta';
   theme?: 'light' | 'dark';
   allowWhatsAppDispatch?: boolean;
+  onRecordVitals?: () => void;
   locale?: 'ar' | 'en';
   className?: string;
 }
@@ -47,6 +50,7 @@ const BADGE_CLASSES: Readonly<Record<DispatchStatus | 'submitted', string>> = {
 
 export function AssessmentLinkActions({
   appointmentId,
+  formId,
   patientId,
   patientName,
   patientPhone,
@@ -59,13 +63,24 @@ export function AssessmentLinkActions({
   variant = 'card',
   theme = 'light',
   allowWhatsAppDispatch = true,
+  onRecordVitals,
   locale = 'ar',
   className,
 }: AssessmentLinkActionsProps) {
-  const copy = (locale === 'en' ? assessmentsCopyEn : assessmentsCopyAr).dispatch;
-  const [status, setStatus] = useState<DispatchStatus>(initialStatus);
+  const fullCopy = locale === 'en' ? assessmentsCopyEn : assessmentsCopyAr;
+  const copy = fullCopy.dispatch;
+  const recordVitalsLabel = fullCopy.modal.prerequisites.recordVitalsCta;
+  const [statusOverride, setStatusOverride] = useState<{
+    readonly base: DispatchStatus;
+    readonly value: DispatchStatus;
+  } | null>(null);
   const [copied, setCopied] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const status: DispatchStatus =
+    statusOverride && statusOverride.base === initialStatus
+      ? statusOverride.value
+      : initialStatus;
 
   const isBlockedAwaitingPrerequisites = status === 'awaiting_prerequisites';
 
@@ -88,11 +103,11 @@ export function AssessmentLinkActions({
   const statusLabel = copy.statuses[statusKey];
 
   const waMessage = useMemo(() => {
-    return renderWhatsAppAssessmentMessage({
+    return interpolateAssessmentPreviewMessage({
+      templateBody: customMessageTemplate,
       patientName,
       salutation: patientSalutation,
       formTitle,
-      customMessageTemplate,
       assessmentUrl: resolvedUrl,
       locale,
     });
@@ -113,10 +128,11 @@ export function AssessmentLinkActions({
     try {
       const res = await dispatchAssessmentLinkAction({
         appointmentId,
+        formId,
         channel: 'whatsapp',
         forceResend: true,
       });
-      setStatus(res.dispatchStatus);
+      setStatusOverride({ base: initialStatus, value: res.dispatchStatus });
       if (res.success) {
         setFeedback({ type: 'ok', text: copy.whatsappSentToast });
         return { success: true };
@@ -125,7 +141,7 @@ export function AssessmentLinkActions({
       setFeedback({ type: 'err', text: errText });
       return { success: false, error: errText };
     } catch (err) {
-      setStatus('failed');
+      setStatusOverride({ base: initialStatus, value: 'failed' });
       const errText = err instanceof Error ? err.message : copy.whatsappFailedToast;
       setFeedback({ type: 'err', text: errText });
       return { success: false, error: errText };
@@ -216,7 +232,18 @@ export function AssessmentLinkActions({
         >
           {statusLabel}
         </span>
-        {!isBlockedAwaitingPrerequisites && (
+        {isBlockedAwaitingPrerequisites ? (
+          onRecordVitals && (
+            <button
+              type="button"
+              onClick={onRecordVitals}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#1C3B2B] hover:bg-[#152e22] text-white text-[11px] font-bold cursor-pointer transition-colors"
+            >
+              <Activity className="w-3 h-3 text-[#C59B48]" />
+              <span>{recordVitalsLabel}</span>
+            </button>
+          )
+        ) : (
           <>
             <button
               type="button"
@@ -288,8 +315,18 @@ export function AssessmentLinkActions({
       </div>
 
       {isBlockedAwaitingPrerequisites ? (
-        <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] font-medium text-amber-900">
-          {copy.awaitingPrerequisitesNotice}
+        <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium text-amber-900">
+          <span>{copy.awaitingPrerequisitesNotice}</span>
+          {onRecordVitals && (
+            <button
+              type="button"
+              onClick={onRecordVitals}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1C3B2B] hover:bg-[#152e22] text-white text-xs font-bold cursor-pointer transition-colors"
+            >
+              <Activity className="w-3.5 h-3.5 text-[#C59B48]" />
+              <span>{recordVitalsLabel}</span>
+            </button>
+          )}
         </div>
       ) : (
         <>

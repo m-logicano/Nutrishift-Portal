@@ -9,6 +9,7 @@ import { assessmentsCopyAr } from '@/copy/assessments.ar';
 import { assessmentsCopyEn } from '@/copy/assessments.en';
 import { getPatientProfileCopy } from '@/copy/patient-profile';
 import { formatDateDDMMYYYY } from '@/lib/formatters/date';
+import { MessageDeliveryStatusBadge } from '@/components/communications/MessageDeliveryStatusBadge';
 import { AssessmentPeekDialog } from './AssessmentPeekDialog';
 import type { EnrichedAssessmentEntry } from './assessment-view-helpers';
 
@@ -183,6 +184,18 @@ export function PatientAssessmentsLedgerView({
                       >
                         {entry.status}
                       </span>
+                      {((entry.recommendationDispatch &&
+                        entry.recommendationDispatch.attemptCount > 0) ||
+                        Boolean(entry.publicRecommendations?.trim())) && (
+                        <div className="pt-1">
+                          <MessageDeliveryStatusBadge
+                            status={entry.recommendationDispatch?.status ?? 'not_sent'}
+                            isOutdated={entry.recommendationDispatch?.isOutdated ?? false}
+                            size="xs"
+                            locale={locale}
+                          />
+                        </div>
+                      )}
                       {entry.reviewedBy && (
                         <span className="text-[10px] text-slate-500 block pt-0.5 truncate max-w-[100px]">
                           {entry.reviewedBy}

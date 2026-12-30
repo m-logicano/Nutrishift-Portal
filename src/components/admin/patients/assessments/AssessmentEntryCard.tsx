@@ -23,6 +23,7 @@ import { extractAssessmentAiMeta } from '@/components/admin/assessments/dynamic'
 import { formatDateDDMMYYYY } from '@/lib/formatters/date';
 import { formatTime12h } from '@/lib/formatters/time';
 import { Badge } from '@/components/ui/badge';
+import { MessageDeliveryStatusBadge } from '@/components/communications/MessageDeliveryStatusBadge';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -197,6 +198,15 @@ function CardTitleBlock({
         <Badge variant="outline" className="text-[10px] font-bold text-slate-600 bg-slate-50">
           {entry.formBadge}
         </Badge>
+        {(entry.recommendationDispatch && entry.recommendationDispatch.attemptCount > 0) ||
+        Boolean(entry.publicRecommendations?.trim()) ? (
+          <MessageDeliveryStatusBadge
+            status={entry.recommendationDispatch?.status ?? 'not_sent'}
+            isOutdated={entry.recommendationDispatch?.isOutdated ?? false}
+            size="xs"
+            locale={locale}
+          />
+        ) : null}
         {formattedTimestamp && (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50/70 border border-emerald-200/70 text-[11px] font-semibold text-emerald-800">
             <Clock className="w-3 h-3 shrink-0" />

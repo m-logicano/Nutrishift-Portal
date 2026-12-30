@@ -1,4 +1,3 @@
-import { ASSESSMENT_CONFIG } from '@/config/assessments';
 import { getRequiredDefaultTenantId } from '@/config/communications';
 import {
   RESOURCE_CONFIG,
@@ -6,7 +5,10 @@ import {
   type PatientCommunicationChannel,
 } from '@/config/resources';
 import { getPatientProfile } from '@/lib/erpnext/services';
-import { cleanPhoneNumber } from '@/lib/phoneUtils';
+import {
+  buildPatientChannelReadiness,
+  type ChannelReadinessDTO,
+} from '@/lib/communications/channel-readiness.service';
 import {
   listPatientWorkflowInstances,
   type PatientWorkflowInstanceDTO,
@@ -29,12 +31,7 @@ export type PatientTimelineOrigin =
   | 'assessment'
   | 'notification';
 
-export interface ChannelReadinessDTO {
-  readonly channel: PatientCommunicationChannel;
-  readonly ready: boolean;
-  readonly destination: string | null;
-  readonly unavailableReason: 'no_phone' | 'synthetic_email' | 'no_email' | 'telegram_unlinked' | 'no_provider' | null;
-}
+export type { ChannelReadinessDTO };
 
 export interface PatientTimelineMessageDTO {
   readonly id: string;
@@ -71,11 +68,6 @@ export interface PatientCommunicationsSectionData {
   readonly manualWorkflows: readonly ManualWorkflowOptionDTO[];
   readonly canSendDirect: boolean;
   readonly canTriggerWorkflows: boolean;
-}
-
-function isSyntheticEmail(email: string | null | undefined): boolean {
-  if (!email) return false;
-  return email.trim().toLowerCase().endsWith(ASSESSMENT_CONFIG.syntheticEmailDomain);
 }
 
 function classifyOrigin(msg: CommunicationMessageEntity): PatientTimelineOrigin {
@@ -165,45 +157,15 @@ export async function getPatientCommunicationsSection(params: {
   const enabledChannels = new Set(
     providerAccounts.filter((a) => a.isEnabled).map((a) => a.channel)
   );
-  const cleanedPhone = cleanPhoneNumber(patient?.mobile ?? '');
-  const hasValidPhone = Boolean(cleanedPhone && cleanedPhone.length >= 8);
-  const rawEmail = (patient?.email ?? '').trim();
-  const emailSynthetic = isSyntheticEmail(rawEmail);
-
-  const channels: ChannelReadinessDTO[] = [
-    {
-      channel: 'whatsapp',
-      ready: hasValidPhone,
-      destination: hasValidPhone ? cleanedPhone : null,
-      unavailableReason: !hasValidPhone ? 'no_phone' : enabledChannels.has('whatsapp') ? null : 'no_provider',
-    },
-    {
-      channel: 'email',
-      ready: Boolean(rawEmail && !emailSynthetic),
-      destination: rawEmail && !emailSynthetic ? rawEmail : null,
-      unavailableReason: !rawEmail ? 'no_email' : emailSynthetic ? 'synthetic_email' : null,
-    },
-    {
-      channel: 'sms',
-      ready: hasValidPhone,
-      destination: hasValidPhone ? cleanedPhone : null,
-      unavailableReason: !hasValidPhone ? 'no_phone' : null,
-    },
-    {
-      channel: 'telegram',
-      ready: Boolean(telegramLink?.chat_id),
-      destination: telegramLink?.telegram_username
-        ? `@${telegramLink.telegram_username}`
-        : telegramLink?.chat_id ?? null,
-      unavailableReason: telegramLink?.chat_id ? null : 'telegram_unlinked',
-    },
-    {
-      channel: 'in_app',
-      ready: true,
-      destination: patientId,
-      unavailableReason: null,
-    },
-  ];
+  const channels = buildPatientChannelReadiness({
+    patient: patient
+      ? { patientId: patient.name, mobile: patient.mobile, email: patient.email }
+      : null,
+    patientId,
+    telegramChatId: telegramLink?.chat_id ?? null,
+    telegramUsername: telegramLink?.telegram_username ?? null,
+    enabledChannels,
+  });
 
   const messages = messagesPage.items
     .map(mapMessageToTimelineDto)

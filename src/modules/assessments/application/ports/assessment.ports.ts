@@ -136,6 +136,14 @@ export interface UpdateSectionAiAnalysisInput {
   analysisEntry: SectionAiAnalysisEntry;
 }
 
+export interface UpdateAssessmentConclusionsInput {
+  id: string;
+  expectedVersion: number;
+  privateConclusions?: string | null;
+  publicRecommendations?: string | null;
+  updatedBy: string;
+}
+
 export interface IAssessmentLedgerRepository {
   existsByExternalSubmissionId(submissionId: string): Promise<boolean>;
   create(entry: CreateAssessmentLedgerInput): Promise<PatientAssessmentLedgerEntry>;
@@ -162,6 +170,9 @@ export interface IAssessmentLedgerRepository {
   ): Promise<PatientAssessmentLedgerEntry>;
   updateSectionAiAnalysisWithLock?(
     input: UpdateSectionAiAnalysisInput
+  ): Promise<PatientAssessmentLedgerEntry>;
+  updateConclusionsWithLock?(
+    input: UpdateAssessmentConclusionsInput
   ): Promise<PatientAssessmentLedgerEntry>;
   updateSyncStatus(
     id: string,

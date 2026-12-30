@@ -702,4 +702,39 @@ export const assessmentsCopyAr = {
     recallTag: 'تحليل الوجبات',
     itemsCountLabel: (count: number): string => (count === 1 ? 'بند واحد' : `${count} بنود`),
   },
+  conclusions: {
+    sectionTitle: 'الخلاصة الإكلينيكية والتوصيات للمريض',
+    sectionSubtitle:
+      'سجّل استنتاجاتك السرية للمتابعة الداخلية، واكتب التوصيات العامة المخصصة لإرسالها للمريض عبر مركز الاتصالات.',
+    privateTitle: 'الاستنتاجات الخاصة (سرية)',
+    privateBadge: 'للفريق الطبي فقط • لا تُرسل للمريض',
+    privateDescription:
+      'ملاحظاتك واستنتاجاتك الإكلينيكية الداخلية لتذكر تفاصيل الحالة والانتباه لها في الجلسات القادمة.',
+    privatePlaceholder:
+      'اكتب استنتاجاتك الخاصة عن الحالة، النقاط المهمة للتذكر في المتابعة القادمة، أو الملاحظات الإكلينيكية الداخلية...',
+    publicTitle: 'التوصيات العامة للمريض',
+    publicBadge: 'موجّهة للمريض',
+    publicDescription:
+      'توصيات واضحة وقابلة للتطبيق ستصل للمريض. يمكنك معاينة الرسالة وتعديلها قبل الإرسال.',
+    publicPlaceholder:
+      'اكتب التوصيات الغذائية والصحية التي ترغب في إرسالها للمريض...',
+    insertFromAiBtn: 'إدراج من اقتراحات الذكاء الاصطناعي',
+    insertFromAiConfirmReplace: 'إضافة الإجراءات المقترحة من التحليل الآلي إلى التوصيات العامة؟',
+    saveBtn: 'حفظ الخلاصة والتوصيات',
+    savingBtn: 'جاري الحفظ...',
+    savedToast: 'تم حفظ الاستنتاجات والتوصيات بنجاح.',
+    saveFailed: 'تعذر حفظ الاستنتاجات والتوصيات.',
+    unsavedChangesBadge: 'تغييرات غير محفوظة',
+    autoSaveBeforeSendError: 'تعذر حفظ التعديلات قبل الإرسال. يرجى المراجعة والمحاولة مجدداً.',
+    lastUpdatedBy: (actor: string, date: string) => `آخر تحديث بواسطة ${actor} • ${date}`,
+    unlinkedSendDisabledHint: 'يرجى ربط هذا التقييم بملف مريض موثّق أولاً قبل إرسال التوصيات.',
+    emptyPublicDisabledHint: 'اكتب التوصيات العامة أولاً لتفعيل المعاينة والإرسال.',
+    archivedReadOnlyNotice: 'هذا التقييم مؤرشف — الاستنتاجات والتوصيات للعرض فقط.',
+    legacyErpReadOnlyNotice:
+      'هذا التقييم مسجل في ERPNext فقط بدون سجل في لوحة البوابة، لذا لا يمكن حفظ التوصيات هنا.',
+    noEditPermissionNotice: 'صلاحيتك الحالية للعرض فقط بالنسبة للاستنتاجات والتوصيات.',
+    privateHiddenNotice: 'الاستنتاجات الإكلينيكية الخاصة مقتصرة على الفريق الطبي المخوّل.',
+    recommendationColumnLabel: 'التوصيات',
+    recommendationsWrittenBadge: 'مسودة محفوظة',
+  },
 };

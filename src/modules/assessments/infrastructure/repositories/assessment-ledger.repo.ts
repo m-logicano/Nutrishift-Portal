@@ -24,6 +24,7 @@ import type {
   ListAssessmentQueueFilters,
   MergeSectionAiAnalysisInput,
   TransitionAssessmentWithLockInput,
+  UpdateAssessmentConclusionsInput,
   UpdateSectionAiAnalysisInput,
   UpdateSectionDoctorNoteInput,
 } from '../../application/ports/assessment.ports';
@@ -55,6 +56,10 @@ interface AssessmentLedgerRow extends RowDataPacket {
   erpnext_assessment_name: string | null;
   erpnext_vitals_name: string | null;
   staff_notes: string | null;
+  private_conclusions?: string | null;
+  public_recommendations?: string | null;
+  conclusions_updated_by?: string | null;
+  conclusions_updated_at?: string | Date | null;
   reviewed_by: string | null;
   reviewed_at: string | Date | null;
   version: number;
@@ -103,6 +108,12 @@ function mapLedgerRow(row: AssessmentLedgerRow): PatientAssessmentLedgerEntry {
     erpnextAssessmentName: row.erpnext_assessment_name,
     erpnextVitalsName: row.erpnext_vitals_name,
     staffNotes: row.staff_notes,
+    privateConclusions: row.private_conclusions ?? null,
+    publicRecommendations: row.public_recommendations ?? null,
+    conclusionsUpdatedBy: row.conclusions_updated_by ?? null,
+    conclusionsUpdatedAt: row.conclusions_updated_at
+      ? formatMariaDbDateTime(row.conclusions_updated_at)
+      : null,
     reviewedBy: row.reviewed_by,
     reviewedAt: row.reviewed_at ? formatMariaDbDateTime(row.reviewed_at) : null,
     version: row.version,
@@ -138,8 +149,9 @@ export class MariaDbAssessmentLedgerRepository implements IAssessmentLedgerRepos
         status, modality, assessment_type, recall_scope, identity_tier, conflict_reason,
         warnings_json, vitals_json, clinical_flags_json, sections_json,
         raw_unmapped_json, sync_status_json, ai_analysis_status, erpnext_assessment_name, erpnext_vitals_name,
-        staff_notes, reviewed_by, reviewed_at, version, submitted_at, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        staff_notes, private_conclusions, public_recommendations, conclusions_updated_by, conclusions_updated_at,
+        reviewed_by, reviewed_at, version, submitted_at, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         entry.id,
         entry.externalSubmissionId,
@@ -166,6 +178,10 @@ export class MariaDbAssessmentLedgerRepository implements IAssessmentLedgerRepos
         entry.erpnextAssessmentName,
         entry.erpnextVitalsName,
         entry.staffNotes,
+        entry.privateConclusions ?? null,
+        entry.publicRecommendations ?? null,
+        entry.conclusionsUpdatedBy ?? null,
+        entry.conclusionsUpdatedAt ? formatMariaDbDateTime(entry.conclusionsUpdatedAt) : null,
         entry.reviewedBy,
         entry.reviewedAt ? formatMariaDbDateTime(entry.reviewedAt) : null,
         entry.version,
@@ -507,6 +523,50 @@ export class MariaDbAssessmentLedgerRepository implements IAssessmentLedgerRepos
       entry: input.analysisEntry,
       conflictLabel: 'section AI analysis',
     });
+  }
+
+  async updateConclusionsWithLock(
+    input: UpdateAssessmentConclusionsInput
+  ): Promise<PatientAssessmentLedgerEntry> {
+    assertMariaDbOrTest(getMariaDbPool(), 'MariaDbAssessmentLedgerRepository');
+    const existing = await this.findById(input.id);
+    if (!existing) {
+      throw new Error(`AssessmentLedgerRepository: assessment "${input.id}" not found`);
+    }
+
+    const nextPrivate =
+      input.privateConclusions !== undefined
+        ? input.privateConclusions
+        : (existing.privateConclusions ?? null);
+    const nextPublic =
+      input.publicRecommendations !== undefined
+        ? input.publicRecommendations
+        : (existing.publicRecommendations ?? null);
+    const now = formatMariaDbDateTime(new Date());
+
+    const result = await executeQuery<ResultSetHeader>(
+      `UPDATE patient_assessments
+       SET private_conclusions = ?,
+           public_recommendations = ?,
+           conclusions_updated_by = ?,
+           conclusions_updated_at = ?,
+           version = version + 1,
+           updated_at = ?
+       WHERE id = ? AND version = ?`,
+      [nextPrivate, nextPublic, input.updatedBy, now, now, existing.id, input.expectedVersion]
+    );
+
+    if (result.affectedRows === 0) {
+      throw new AssessmentConflictError(
+        `Optimistic lock conflict updating conclusions on "${existing.id}" at version ${input.expectedVersion}`
+      );
+    }
+
+    const updated = await this.findById(existing.id);
+    if (!updated) {
+      throw new Error(`AssessmentLedgerRepository: failed reading updated assessment "${existing.id}"`);
+    }
+    return updated;
   }
 
   async updateSyncStatus(

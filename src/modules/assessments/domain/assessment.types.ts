@@ -2,11 +2,14 @@ import { z } from 'zod';
 import {
   AI_ANALYSIS_STATUSES,
   ANALYSIS_STRUCTURE_BUCKETS,
+  ASSESSMENT_CONFIG,
   ASSESSMENT_TYPES,
   DISPATCH_STATUSES,
   PREFILL_SOURCE_KEYS,
+  RECOMMENDATION_DISPATCH_STATUSES,
   SYNC_TARGET_STATUSES,
 } from '@/config/assessments';
+import { TEMPLATE_CHANNELS } from '@/config/resources';
 
 export const AssessmentStatusSchema = z.enum([
   'Submitted',
@@ -307,6 +310,7 @@ export const AssessmentDispatchPayloadSchema = z.object({
   formTitleEn: z.string().nullable().optional(),
   dispatchMessageAr: z.string().nullable().optional(),
   dispatchMessageEn: z.string().nullable().optional(),
+  defaultTemplateId: z.string().nullable().optional(),
   baseFormUrl: z.string().optional(),
   urlParamsMapping: UrlParamsMappingSchema.partial().optional(),
   formSchema: InternalFormSchemaDefinitionSchema.nullable().optional(),
@@ -458,6 +462,10 @@ export const PatientAssessmentLedgerEntrySchema = z.object({
   erpnextAssessmentName: z.string().nullable(),
   erpnextVitalsName: z.string().nullable(),
   staffNotes: z.string().nullable(),
+  privateConclusions: z.string().nullable().optional(),
+  publicRecommendations: z.string().nullable().optional(),
+  conclusionsUpdatedBy: z.string().nullable().optional(),
+  conclusionsUpdatedAt: z.string().nullable().optional(),
   reviewedBy: z.string().nullable(),
   reviewedAt: z.string().nullable(),
   version: z.number().int().positive(),
@@ -476,6 +484,104 @@ export const TransitionAssessmentReviewInputSchema = z.object({
 });
 
 export type TransitionAssessmentReviewInput = z.infer<typeof TransitionAssessmentReviewInputSchema>;
+
+export const RecommendationDispatchStatusSchema = z.enum(RECOMMENDATION_DISPATCH_STATUSES);
+export type RecommendationDispatchStatus = z.infer<typeof RecommendationDispatchStatusSchema>;
+
+export const RecommendationDispatchAttemptSchema = z.object({
+  messageId: z.string().min(1),
+  channel: z.enum(TEMPLATE_CHANNELS),
+  status: RecommendationDispatchStatusSchema,
+  deliveryPath: z.enum(['auto', 'manual_wa_me']),
+  destination: z.string(),
+  subject: z.string().nullable().optional(),
+  body: z.string(),
+  templateSlug: z.string().nullable().optional(),
+  sentBy: z.string().nullable().optional(),
+  sentAt: z.string(),
+  deliveredAt: z.string().nullable().optional(),
+  errorMessage: z.string().nullable().optional(),
+  contentHash: z.string().nullable().optional(),
+});
+export type RecommendationDispatchAttempt = z.infer<typeof RecommendationDispatchAttemptSchema>;
+
+export const RecommendationDispatchSummarySchema = z.object({
+  status: RecommendationDispatchStatusSchema,
+  isOutdated: z.boolean().default(false),
+  attemptCount: z.number().int().nonnegative(),
+  latestChannel: z.enum(TEMPLATE_CHANNELS).nullable(),
+  latestMessageId: z.string().nullable(),
+  latestSentAt: z.string().nullable(),
+  latestDeliveredAt: z.string().nullable(),
+  latestSentBy: z.string().nullable(),
+  latestError: z.string().nullable(),
+  history: z.array(RecommendationDispatchAttemptSchema).default([]),
+});
+export type RecommendationDispatchSummary = z.infer<typeof RecommendationDispatchSummarySchema>;
+
+export const AssessmentConclusionsFormSchema = z.object({
+  privateConclusions: z
+    .string()
+    .max(ASSESSMENT_CONFIG.recommendations.maxPrivateConclusionsLength),
+  publicRecommendations: z
+    .string()
+    .max(ASSESSMENT_CONFIG.recommendations.maxPublicRecommendationsLength),
+});
+export type AssessmentConclusionsFormValues = z.infer<typeof AssessmentConclusionsFormSchema>;
+
+export const SaveAssessmentConclusionsInputSchema = z.object({
+  assessmentId: z.string().trim().min(1),
+  expectedVersion: z.number().int().positive(),
+  privateConclusions: z
+    .string()
+    .max(ASSESSMENT_CONFIG.recommendations.maxPrivateConclusionsLength)
+    .nullable()
+    .optional(),
+  publicRecommendations: z
+    .string()
+    .max(ASSESSMENT_CONFIG.recommendations.maxPublicRecommendationsLength)
+    .nullable()
+    .optional(),
+});
+export type SaveAssessmentConclusionsInput = z.infer<typeof SaveAssessmentConclusionsInputSchema>;
+
+export const SendAssessmentRecommendationsInputSchema = z.object({
+  assessmentId: z.string().trim().min(1),
+  channel: z.enum(TEMPLATE_CHANNELS),
+  subject: z
+    .string()
+    .trim()
+    .max(ASSESSMENT_CONFIG.recommendations.maxSubjectLength)
+    .nullable()
+    .optional(),
+  body: z
+    .string()
+    .trim()
+    .min(1)
+    .max(ASSESSMENT_CONFIG.recommendations.maxPublicRecommendationsLength),
+  templateId: z.string().trim().max(64).nullable().optional(),
+  templateSlug: z.string().trim().max(96).nullable().optional(),
+  idempotencyNonce: z.string().trim().min(8).max(80),
+  locale: z.enum(['ar', 'en']).optional().default('ar'),
+});
+export type SendAssessmentRecommendationsInput = z.infer<
+  typeof SendAssessmentRecommendationsInputSchema
+>;
+
+export const ConfirmManualRecommendationSendInputSchema = z.object({
+  assessmentId: z.string().trim().min(1),
+  body: z
+    .string()
+    .trim()
+    .min(1)
+    .max(ASSESSMENT_CONFIG.recommendations.maxPublicRecommendationsLength),
+  templateId: z.string().trim().max(64).nullable().optional(),
+  templateSlug: z.string().trim().max(96).nullable().optional(),
+  locale: z.enum(['ar', 'en']).optional().default('ar'),
+});
+export type ConfirmManualRecommendationSendInput = z.infer<
+  typeof ConfirmManualRecommendationSendInputSchema
+>;
 
 export class AssessmentConflictError extends Error {
   constructor(message: string) {
@@ -509,6 +615,7 @@ export const AssessmentFormDefinitionSchema = z.object({
   descriptionEn: z.string().nullable().optional(),
   dispatchMessageAr: z.string().nullable().optional(),
   dispatchMessageEn: z.string().nullable().optional(),
+  defaultTemplateId: z.string().nullable().optional(),
   platform: FormPlatformSchema,
   baseUrl: z.string().min(1).max(512),
   urlParams: UrlParamsMappingSchema,
@@ -534,6 +641,7 @@ export const UpsertAssessmentFormInputSchema = z.object({
   descriptionEn: z.string().trim().max(1000).nullable().optional(),
   dispatchMessageAr: z.string().trim().max(2000).nullable().optional(),
   dispatchMessageEn: z.string().trim().max(2000).nullable().optional(),
+  defaultTemplateId: z.string().trim().max(64).nullable().optional(),
   platform: FormPlatformSchema,
   baseUrl: z.string().trim().min(1).max(512),
   urlParams: UrlParamsMappingSchema.default({
@@ -632,6 +740,7 @@ export const AppointmentFormInstanceCardSchema = z.object({
   formDescriptionAr: z.string().nullable().optional(),
   dispatchMessageAr: z.string().nullable().optional(),
   dispatchMessageEn: z.string().nullable().optional(),
+  defaultTemplateId: z.string().nullable().optional(),
   platform: FormPlatformSchema,
   assignmentSource: AssignmentSourceSchema,
   assignmentRuleId: z.string().nullable().optional(),
