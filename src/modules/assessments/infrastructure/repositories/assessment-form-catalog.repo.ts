@@ -22,6 +22,7 @@ interface FormRow extends RowDataPacket {
   description_en: string | null;
   dispatch_message_ar: string | null;
   dispatch_message_en: string | null;
+  default_template_id?: string | null;
   platform: AssessmentFormDefinition['platform'];
   base_url: string;
   url_params_json: string | AssessmentFormDefinition['urlParams'];
@@ -47,6 +48,7 @@ function mapFormRow(row: FormRow): AssessmentFormDefinition {
     descriptionEn: row.description_en,
     dispatchMessageAr: row.dispatch_message_ar ?? null,
     dispatchMessageEn: row.dispatch_message_en ?? null,
+    defaultTemplateId: row.default_template_id ?? null,
     platform: row.platform,
     baseUrl: row.base_url,
     urlParams: parseJsonColumn(row.url_params_json, {
@@ -117,11 +119,11 @@ export class MariaDbAssessmentFormCatalogRepository {
     await executeQuery(
       `INSERT INTO assessment_forms (
         form_id, form_kind, title_ar, title_en, description_ar, description_en,
-        dispatch_message_ar, dispatch_message_en,
+        dispatch_message_ar, dispatch_message_en, default_template_id,
         platform, base_url, url_params_json, erpnext_template_name, form_schema_json,
         schema_adapter_key, allow_multiple_per_appointment, is_default_fallback,
         is_active, sort_order, updated_by, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON DUPLICATE KEY UPDATE
         form_kind = VALUES(form_kind),
         title_ar = VALUES(title_ar),
@@ -130,6 +132,7 @@ export class MariaDbAssessmentFormCatalogRepository {
         description_en = VALUES(description_en),
         dispatch_message_ar = VALUES(dispatch_message_ar),
         dispatch_message_en = VALUES(dispatch_message_en),
+        default_template_id = VALUES(default_template_id),
         platform = VALUES(platform),
         base_url = VALUES(base_url),
         url_params_json = VALUES(url_params_json),
@@ -151,6 +154,7 @@ export class MariaDbAssessmentFormCatalogRepository {
         input.descriptionEn ?? null,
         input.dispatchMessageAr ?? null,
         input.dispatchMessageEn ?? null,
+        input.defaultTemplateId ?? null,
         input.platform,
         input.baseUrl,
         JSON.stringify(input.urlParams),

@@ -1,5 +1,9 @@
+import { interpolateTemplateString } from '@/lib/templates/interpolate';
 import { notificationBroadcastRepo } from '../infrastructure/notification-broadcast.repo';
-import { inAppNotificationRepo, type CreateInAppNotificationInput } from '../infrastructure/in-app-notification.repo';
+import {
+  inAppNotificationRepo,
+  type CreateInAppNotificationInput,
+} from '../infrastructure/in-app-notification.repo';
 import { cohortFilterService } from './cohort-filter.service';
 import { notificationSseBroker } from '../infrastructure/sse-broker';
 import type { SendBroadcastInput } from '../domain/broadcast.types';
@@ -14,13 +18,15 @@ export interface SendBroadcastResult {
 
 export class NotificationBroadcastService {
   /**
-   * Dispatches a broadcast notification to all recipients resolved from the criteria.
+   * Dispatches a personalized broadcast notification to all recipients resolved from criteria.
+   * Interpolates `{{patientName}}`, `{{salutation}}`, and `{{recipientId}}` per recipient
+   * and fans out each recipient's own personalized DTO over SSE.
    */
   async sendBroadcast(input: SendBroadcastInput): Promise<SendBroadcastResult> {
-    // 1. Resolve recipients
-    const targetUserIds = await cohortFilterService.resolveTargetUserIds(input.criteria);
+    // 1. Resolve target recipients (with patientName for per-recipient personalization)
+    const targetRecipients = await cohortFilterService.resolveTargetRecipients(input.criteria);
 
-    if (targetUserIds.length === 0) {
+    if (targetRecipients.length === 0) {
       throw new Error('لم يتم العثور على أي مرضى يطابقون المعايير المحددة.');
     }
 
@@ -34,59 +40,75 @@ export class NotificationBroadcastService {
       priority: input.priority,
       actionUrl: input.actionUrl || null,
       criteriaJson: input.criteria as unknown as Record<string, unknown>,
-      totalRecipients: targetUserIds.length,
+      totalRecipients: targetRecipients.length,
     });
 
-    // 3. Prepare batch inputs for in_app_notifications
-    const notificationInputs: CreateInAppNotificationInput[] = targetUserIds.map((userId) => ({
-      tenantId: input.tenantId,
-      recipientUserId: userId,
-      broadcastId: broadcast.id,
-      category: input.category,
-      priority: input.priority,
-      title: input.title,
-      message: input.message,
-      actionUrl: input.actionUrl || null,
-      metadataJson: { broadcastId: broadcast.id },
-    }));
+    // 3. Prepare personalized batch inputs for in_app_notifications
+    const notificationInputs: CreateInAppNotificationInput[] = targetRecipients.map((target) => {
+      const vars = {
+        patientName: target.patientName,
+        salutation: target.patientName,
+        recipientId: target.userId,
+      };
+      return {
+        tenantId: input.tenantId,
+        recipientUserId: target.userId,
+        broadcastId: broadcast.id,
+        category: input.category,
+        priority: input.priority,
+        title: interpolateTemplateString(input.title, vars).trim(),
+        message: interpolateTemplateString(input.message, vars).trim(),
+        actionUrl: input.actionUrl || null,
+        metadataJson: {
+          broadcastId: broadcast.id,
+          ...(input.templateId ? { templateId: input.templateId } : {}),
+        },
+      };
+    });
 
     // 4. Batch insert into MariaDB
     const createdRecords = await inAppNotificationRepo.createBatch(notificationInputs);
 
-    // 5. Asynchronously fan-out via Redis SSE broker without blocking caller
-    void this.fanOutSse(targetUserIds, createdRecords[0]);
+    // 5. Asynchronously fan-out each user's OWN personalized record via Redis SSE broker
+    void this.fanOutSse(createdRecords);
 
     return {
       success: true,
       broadcastId: broadcast.id,
-      recipientsCount: targetUserIds.length,
+      recipientsCount: targetRecipients.length,
       dispatchedAt: broadcast.created_at,
     };
   }
 
   /**
-   * Non-blocking SSE fan-out helper.
+   * Non-blocking per-recipient SSE fan-out helper.
    */
   private async fanOutSse(
-    userIds: string[],
-    templateRecord?: { id: string; category: string; priority: string; title: string; message: string; action_url?: string | null; created_at: string }
+    createdRecords: ReadonlyArray<{
+      id: string;
+      recipient_user_id: string;
+      category: string;
+      priority: string;
+      title: string;
+      message: string;
+      action_url?: string | null;
+      created_at: string;
+    }>
   ) {
-    if (!templateRecord) return;
-
-    for (const userId of userIds) {
+    for (const record of createdRecords) {
       const dto: InAppNotificationDTO = {
-        id: templateRecord.id,
-        category: templateRecord.category as 'appointment' | 'clinical' | 'billing' | 'system' | 'general',
-        priority: templateRecord.priority as 'low' | 'normal' | 'high' | 'urgent',
-        title: templateRecord.title,
-        message: templateRecord.message,
-        actionUrl: templateRecord.action_url || undefined,
+        id: record.id,
+        category: record.category as 'appointment' | 'clinical' | 'billing' | 'system' | 'general',
+        priority: record.priority as 'low' | 'normal' | 'high' | 'urgent',
+        title: record.title,
+        message: record.message,
+        actionUrl: record.action_url || undefined,
         isRead: false,
-        createdAt: templateRecord.created_at,
+        createdAt: record.created_at,
       };
 
       try {
-        await notificationSseBroker.publish(userId, {
+        await notificationSseBroker.publish(record.recipient_user_id, {
           type: 'NOTIFICATION_RECEIVED',
           data: dto,
         });

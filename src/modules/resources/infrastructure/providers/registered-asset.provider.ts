@@ -18,7 +18,7 @@ import type {
   ResourceVariantDTO,
   UnifiedResourceCatalogItem,
 } from '../../domain/resource.types';
-import { messageTemplateRepo } from '../repos/message-template.repo';
+import { messageTemplateService } from '@/modules/communications/application/templates/message-template.service';
 import { registeredAssetRepo } from '../repos/registered-asset.repo';
 import { resourceCategoryRepo } from '../repos/resource-category.repo';
 import { resourceEntitlementRepo } from '../repos/resource-entitlement.repo';
@@ -182,7 +182,10 @@ export class RegisteredAssetProvider implements IResourceProviderPort {
     let suggestedSubject: string | null = null;
     let suggestedMessage: string | null = null;
     if (asset.defaultTemplateId) {
-      const tpl = await messageTemplateRepo.findById(context.tenantId, asset.defaultTemplateId);
+      const tpl = await messageTemplateService.findByIdOrSlug(
+        context.tenantId,
+        asset.defaultTemplateId
+      );
       if (tpl && tpl.isActive) {
         const templateVars: Record<string, unknown> = {
           patientName: context.patientName,

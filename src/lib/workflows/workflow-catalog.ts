@@ -3,12 +3,12 @@ import { ensureResourceProvidersBootstrapped } from '@/lib/bootstrap/register-re
 import { ensureWorkflowActionsBootstrapped } from '@/lib/bootstrap/register-workflow-actions';
 import { aiRoutingProfileRepository } from '@/modules/ai/infrastructure/repos/ai-routing-profile.repo';
 import { resourceCatalogService } from '@/modules/resources/application/resource-catalog.service';
+import { messageTemplateService } from '@/modules/communications/application/templates/message-template.service';
+import type { MessageTemplateDTO } from '@/modules/communications/domain/templates/message-template.types';
 import type {
-  MessageTemplateDTO,
   ResourceCategoryDTO,
   UnifiedResourceCatalogItem,
 } from '@/modules/resources/domain/resource.types';
-import { messageTemplateRepo } from '@/modules/resources/infrastructure/repos/message-template.repo';
 import { resourceCategoryRepo } from '@/modules/resources/infrastructure/repos/resource-category.repo';
 import { workflowRegistry } from '@/modules/workflows/application/workflow-registry.service';
 
@@ -61,7 +61,7 @@ export async function buildWorkflowCatalogForTenant(
     aiRoutingProfileRepository.listProfilesForTenant(tenantId),
     resourceCatalogService.listUnifiedCatalog({ tenantId, activeOnly: true }).catch(() => []),
     resourceCategoryRepo.list(tenantId, { activeOnly: true }).catch(() => []),
-    messageTemplateRepo.list(tenantId, { activeOnly: true }).catch(() => []),
+    messageTemplateService.listTemplates(tenantId, { activeOnly: true }).catch(() => []),
   ]);
 
   const actions: WorkflowActionCatalogEntry[] = workflowRegistry.listActions().map((action) => ({

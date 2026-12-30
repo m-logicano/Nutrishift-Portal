@@ -12,8 +12,8 @@ import {
   VARIANT_MATCH_DIMENSIONS,
 } from '@/config/resources';
 import { getResourcesCopy } from '@/copy/resources';
+import type { MessageTemplateDTO } from '@/modules/communications/domain/templates/message-template.types';
 import type {
-  MessageTemplateDTO,
   RegisteredAssetDTO,
   ResourceCategoryDTO,
 } from '@/modules/resources/domain/resource.types';

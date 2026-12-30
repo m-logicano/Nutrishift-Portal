@@ -5,23 +5,29 @@ import type {
 } from '../domain/contracts/notification-orchestrator.contract';
 import type { ICommunicationService } from '@/modules/communications/domain/contracts/communication-service';
 import type { ChannelType } from '@/modules/communications/domain/contracts/channel-adapter';
+import type { IMessageTemplatePort } from '@/modules/communications/domain/contracts/message-template.port';
+import type { PatientCommunicationChannel } from '@/config/resources';
 import { inAppFeedService } from './in-app-feed.service';
 import { userPreferenceRepo } from '../infrastructure/user-preference.repo';
 import { preferenceEngine } from '../domain/preference-engine';
 
 export class NotificationOrchestrator implements INotificationOrchestrator {
   constructor(
-    private readonly defaultCommService?: ICommunicationService
+    private readonly defaultCommService?: ICommunicationService,
+    private readonly defaultTemplatePort?: IMessageTemplatePort
   ) {}
 
   async notify(
     event: NotificationEvent,
-    commServiceOverride?: ICommunicationService
+    commServiceOverride?: ICommunicationService,
+    templatePortOverride?: IMessageTemplatePort
   ): Promise<OrchestrationResult> {
     const commService = commServiceOverride || this.defaultCommService;
     if (!commService) {
       throw new Error('[NotificationOrchestrator] ICommunicationService is required for external delivery');
     }
+    const templatePort = templatePortOverride || this.defaultTemplatePort;
+    const locale = event.locale === 'en' ? 'en' : 'ar';
 
     // 1. Fetch user preferences
     const preferences = await userPreferenceRepo.getPreferences(
@@ -38,14 +44,25 @@ export class NotificationOrchestrator implements INotificationOrchestrator {
     let notificationId = event.eventId;
 
     if (targetChannels.includes('in_app')) {
+      const renderedInApp =
+        event.templateKey && templatePort
+          ? await templatePort.renderByKey({
+              tenantId: event.tenantId,
+              templateKey: event.templateKey,
+              channel: 'in_app',
+              locale,
+              variables: event.templateVariables ?? {},
+            })
+          : null;
+
       const inAppRecord = await inAppFeedService.createNotification({
         id: event.eventId,
         tenantId: event.tenantId,
         recipientUserId: event.recipientUserId,
         category: event.category,
         priority: event.priority,
-        title: event.title,
-        message: event.message,
+        title: renderedInApp?.subject || event.title,
+        message: renderedInApp?.auditBody || event.message,
         actionUrl: event.actionUrl,
         metadataJson: event.metadata,
       });
@@ -76,6 +93,17 @@ export class NotificationOrchestrator implements INotificationOrchestrator {
         continue;
       }
 
+      const renderedExternal =
+        event.templateKey && templatePort && channel !== 'push'
+          ? await templatePort.renderByKey({
+              tenantId: event.tenantId,
+              templateKey: event.templateKey,
+              channel: channel as PatientCommunicationChannel,
+              locale,
+              variables: event.templateVariables ?? {},
+            })
+          : null;
+
       const commRes = await commService.sendMessage({
         tenantId: event.tenantId,
         sourceModule: 'notifications',
@@ -84,8 +112,13 @@ export class NotificationOrchestrator implements INotificationOrchestrator {
         recipientId: event.recipientUserId,
         channel: channel as ChannelType,
         destination,
-        subject: event.title,
-        body: event.message,
+        subject: renderedExternal?.subject || event.title,
+        body: renderedExternal?.body || event.message,
+        auditBody: renderedExternal?.auditBody ?? null,
+        sourceTemplateId: renderedExternal?.sourceTemplateId ?? null,
+        sourceTemplateKey: renderedExternal?.sourceTemplateKey ?? null,
+        sourceTemplateVersion: renderedExternal?.sourceTemplateVersion ?? null,
+        metaHsm: renderedExternal?.metaHsm ?? null,
         priority: event.priority === 'urgent' ? 1 : event.priority === 'high' ? 5 : 10,
       });
 

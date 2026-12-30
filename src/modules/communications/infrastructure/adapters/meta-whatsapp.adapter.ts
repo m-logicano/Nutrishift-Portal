@@ -63,7 +63,15 @@ export class MetaWhatsAppAdapter implements IChannelAdapter<MetaWhatsAppConfig> 
         });
       }
 
-      if (payload.templateVariables) {
+      if (payload.templatePositionalParams && payload.templatePositionalParams.length > 0) {
+        components.push({
+          type: 'body',
+          parameters: payload.templatePositionalParams.map((val) => ({
+            type: 'text',
+            text: String(val),
+          })),
+        });
+      } else if (payload.templateVariables) {
         components.push({
           type: 'body',
           parameters: Object.entries(payload.templateVariables).map(([, val]) => ({
@@ -75,7 +83,7 @@ export class MetaWhatsAppAdapter implements IChannelAdapter<MetaWhatsAppConfig> 
 
       requestBody.template = {
         name: payload.templateKey,
-        language: { code: 'ar' },
+        language: { code: payload.templateLanguageCode || 'ar' },
         components,
       };
     } else if (primaryAttachment) {

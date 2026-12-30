@@ -1,9 +1,12 @@
 'use client';
 
 import React, { useState, useEffect, useTransition } from 'react';
-import { Send, AlertCircle, CheckCircle2, Link2, Bell } from 'lucide-react';
+import Link from 'next/link';
+import { Send, AlertCircle, CheckCircle2, Link2, Bell, FileText, ExternalLink } from 'lucide-react';
+import { MESSAGE_TEMPLATES_CONFIG } from '@/config/message-templates';
 import { CohortFilterSelector } from './CohortFilterSelector';
 import type { CohortFilterCriteria, SendBroadcastInput } from '@/modules/notifications/domain/broadcast.types';
+import type { MessageTemplateDTO } from '@/modules/communications/domain/templates/message-template.types';
 import {
   NOTIFICATION_CATEGORIES,
   type NotificationCategory,
@@ -16,12 +19,14 @@ import { useRouter } from 'next/navigation';
 interface NotificationBroadcastFormProps {
   tenantId?: string;
   senderUserId?: string;
+  templates?: readonly MessageTemplateDTO[];
   onSuccess?: (broadcastId: string) => void;
 }
 
 export const NotificationBroadcastForm: React.FC<NotificationBroadcastFormProps> = ({
   tenantId = 'nutrishift',
   senderUserId = 'admin',
+  templates = [],
   onSuccess,
 }) => {
   const router = useRouter();
@@ -30,6 +35,8 @@ export const NotificationBroadcastForm: React.FC<NotificationBroadcastFormProps>
   const [criteria, setCriteria] = useState<CohortFilterCriteria>({
     audienceType: 'active_subscribers',
   });
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
+  const [templateLocale, setTemplateLocale] = useState<'ar' | 'en'>('ar');
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [category, setCategory] = useState<NotificationCategory>('general');
@@ -92,6 +99,7 @@ export const NotificationBroadcastForm: React.FC<NotificationBroadcastFormProps>
           priority,
           actionUrl: actionUrl.trim() || null,
           criteria,
+          templateId: selectedTemplateId || null,
         };
 
         const res = await sendNotificationBroadcastAction(payload);
@@ -133,6 +141,76 @@ export const NotificationBroadcastForm: React.FC<NotificationBroadcastFormProps>
             <p className="text-xs text-slate-500">صياغة محتوى التنبيه التفاعلي داخل المنصة</p>
           </div>
         </div>
+
+        {/* Start From Unified Template */}
+        {templates.length > 0 && (
+          <div className="rounded-xl border border-slate-200 bg-[#F9F8F6] p-3.5 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#1C3B2B]">
+                <FileText className="w-3.5 h-3.5 text-[#C59B48]" />
+                <span>البدء من قالب رسالة موحّد (يدعم {'{{patientName}}'} لكل مستلم)</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="flex rounded-lg bg-slate-200/70 p-0.5 text-[10px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setTemplateLocale('ar')}
+                    className={`px-2 py-0.5 rounded cursor-pointer ${
+                      templateLocale === 'ar' ? 'bg-white text-[#1C3B2B]' : 'text-slate-600'
+                    }`}
+                  >
+                    AR
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTemplateLocale('en')}
+                    className={`px-2 py-0.5 rounded cursor-pointer ${
+                      templateLocale === 'en' ? 'bg-white text-[#1C3B2B]' : 'text-slate-600'
+                    }`}
+                  >
+                    EN
+                  </button>
+                </div>
+                <Link
+                  href={MESSAGE_TEMPLATES_CONFIG.routes.catalog}
+                  target="_blank"
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#9A7428] hover:text-[#1C3B2B]"
+                >
+                  <span>إدارة القوالب</span>
+                  <ExternalLink className="w-3 h-3" />
+                </Link>
+              </div>
+            </div>
+            <select
+              value={selectedTemplateId}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                setSelectedTemplateId(nextId);
+                const tpl = templates.find((t) => t.id === nextId);
+                if (tpl) {
+                  const isEn = templateLocale === 'en';
+                  const ov = tpl.channelOverrides.find((o) => o.channel === 'in_app' && o.isActive);
+                  const nextTitle = isEn
+                    ? (ov?.subjectEn?.trim() ? ov.subjectEn : tpl.subjectEn) || tpl.titleEn
+                    : (ov?.subjectAr?.trim() ? ov.subjectAr : tpl.subjectAr) || tpl.titleAr;
+                  const nextMsg = isEn
+                    ? (ov?.bodyEn?.trim() ? ov.bodyEn : tpl.bodyEn)
+                    : (ov?.bodyAr?.trim() ? ov.bodyAr : tpl.bodyAr);
+                  setTitle(nextTitle);
+                  setMessage(nextMsg);
+                }
+              }}
+              className="w-full px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-white text-slate-800"
+            >
+              <option value="">— كتابة إشعار مخصص —</option>
+              {templates.map((tpl) => (
+                <option key={tpl.id} value={tpl.id}>
+                  {templateLocale === 'en' ? tpl.titleEn : tpl.titleAr} ({tpl.templateKey || tpl.slug}) • v{tpl.version}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         {/* Title */}
         <div>

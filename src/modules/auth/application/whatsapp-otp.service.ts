@@ -7,6 +7,9 @@ import { isRedisAvailable, redis } from '@/lib/redis/client';
 import { checkRateLimit } from '@/lib/redis/rate-limit';
 import { normalizePhoneDual } from '@/modules/patients/domain/phone-normalizer';
 import { communicationService } from '@/modules/communications/application/communication.service';
+import { messageTemplateService } from '@/modules/communications/application/templates/message-template.service';
+import type { IMessageTemplatePort } from '@/modules/communications/domain/contracts/message-template.port';
+import type { MetaHsmDispatchPayload } from '@/modules/communications/domain/templates/message-template.types';
 
 interface StoredOtpChallenge {
   readonly hash: string;
@@ -63,8 +66,14 @@ export interface WhatsAppOtpDeps {
     readonly tenantId: string;
     readonly destination: string;
     readonly body: string;
+    readonly auditBody?: string;
+    readonly sourceTemplateId?: string | null;
+    readonly sourceTemplateKey?: string | null;
+    readonly sourceTemplateVersion?: number | null;
+    readonly metaHsm?: MetaHsmDispatchPayload | null;
     readonly purpose: OtpPurpose;
   }) => Promise<{ messageId: string }>;
+  readonly templateService?: Pick<IMessageTemplatePort, 'renderByKey'>;
   readonly getTenantId: () => string;
   readonly getSecret: () => string;
   readonly generateCode: () => string;
@@ -78,7 +87,17 @@ function createDefaultDeps(): WhatsAppOtpDeps {
     delKey: (key) => redis.del(key),
     ttlKey: (key) => redis.ttl(key),
     rateLimit: (key, max, win) => checkRateLimit(key, max, win),
-    sendWhatsApp: async ({ tenantId, destination, body, purpose }) => {
+    sendWhatsApp: async ({
+      tenantId,
+      destination,
+      body,
+      auditBody,
+      sourceTemplateId,
+      sourceTemplateKey,
+      sourceTemplateVersion,
+      metaHsm,
+      purpose,
+    }) => {
       const res = await communicationService.sendMessage({
         tenantId,
         sourceModule: 'auth',
@@ -87,12 +106,18 @@ function createDefaultDeps(): WhatsAppOtpDeps {
         channel: AUTH_CONFIG.otp.channel,
         destination,
         body,
+        auditBody: auditBody ?? null,
+        sourceTemplateId: sourceTemplateId ?? null,
+        sourceTemplateKey: sourceTemplateKey ?? null,
+        sourceTemplateVersion: sourceTemplateVersion ?? null,
+        metaHsm: metaHsm ?? null,
         priority: 1,
         dispatchMode: 'sync',
         metadata: { otpPurpose: purpose },
       });
       return { messageId: res.messageId };
     },
+    templateService: messageTemplateService,
     getTenantId: getRequiredDefaultTenantId,
     getSecret: () => {
       const secret = (process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || '').trim();
@@ -208,11 +233,26 @@ export async function sendWhatsAppOtpChallenge(
 
   try {
     const ttlMinutes = Math.max(1, Math.round(AUTH_CONFIG.otp.ttlSeconds / 60));
-    const messageBody = copy.otp.whatsappMessage(code, ttlMinutes);
+    const tenantId = deps.getTenantId();
+    const rendered = await (deps.templateService ?? messageTemplateService).renderByKey({
+      tenantId,
+      templateKey: 'auth.whatsapp_otp',
+      channel: AUTH_CONFIG.otp.channel,
+      locale: input.locale,
+      variables: {
+        code,
+        ttlMinutes: String(ttlMinutes),
+      },
+    });
     const dispatchRes = await deps.sendWhatsApp({
-      tenantId: deps.getTenantId(),
+      tenantId,
       destination: dual.e164,
-      body: messageBody,
+      body: rendered.body,
+      auditBody: rendered.auditBody,
+      sourceTemplateId: rendered.sourceTemplateId,
+      sourceTemplateKey: rendered.sourceTemplateKey,
+      sourceTemplateVersion: rendered.sourceTemplateVersion,
+      metaHsm: rendered.metaHsm ?? null,
       purpose: input.purpose,
     });
 

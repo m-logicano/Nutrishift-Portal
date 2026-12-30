@@ -2,6 +2,7 @@
 'use client';
 
 import React, { useState, useEffect, useTransition } from 'react';
+import Link from 'next/link';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
   X,
@@ -10,9 +11,13 @@ import {
   Save,
   CheckCircle,
   Download,
+  ExternalLink,
   Loader2,
+  MessageSquareText,
   ShieldCheck,
 } from 'lucide-react';
+import { MESSAGE_TEMPLATES_CONFIG } from '@/config/message-templates';
+import type { MessageTemplateDTO } from '@/modules/communications/domain/templates/message-template.types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -40,6 +45,8 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   form: AssessmentFormDefinition | null;
+  assessmentTemplates?: readonly MessageTemplateDTO[];
+  locale?: 'ar' | 'en';
   onSaved: () => void;
 }
 
@@ -47,17 +54,19 @@ export function FormDefinitionDialog({
   open,
   onOpenChange,
   form,
+  assessmentTemplates = [],
+  locale = 'ar',
   onSaved,
 }: Props) {
   const isEditing = Boolean(form);
+  const isEn = locale === 'en';
   const copy = assessmentsCopyAr.settings.catalog.dialog;
 
   const [formId, setFormId] = useState('');
   const [titleAr, setTitleAr] = useState('');
   const [titleEn, setTitleEn] = useState('');
   const [descriptionAr, setDescriptionAr] = useState('');
-  const [dispatchMessageAr, setDispatchMessageAr] = useState('');
-  const [dispatchMessageEn, setDispatchMessageEn] = useState('');
+  const [defaultTemplateId, setDefaultTemplateId] = useState<string>('');
   const [formKind, setFormKind] = useState<FormKind>('external');
   const [platform, setPlatform] = useState<FormPlatform>('fillout');
   const [baseUrl, setBaseUrl] = useState('');
@@ -81,8 +90,7 @@ export function FormDefinitionDialog({
       setTitleAr(form.titleAr);
       setTitleEn(form.titleEn);
       setDescriptionAr(form.descriptionAr || '');
-      setDispatchMessageAr(form.dispatchMessageAr || '');
-      setDispatchMessageEn(form.dispatchMessageEn || '');
+      setDefaultTemplateId(form.defaultTemplateId || '');
       setFormKind(form.formKind);
       setPlatform(form.platform);
       setBaseUrl(form.baseUrl || '');
@@ -100,8 +108,7 @@ export function FormDefinitionDialog({
       setTitleAr('');
       setTitleEn('');
       setDescriptionAr('');
-      setDispatchMessageAr('');
-      setDispatchMessageEn('');
+      setDefaultTemplateId('');
       setFormKind('external');
       setPlatform('fillout');
       setBaseUrl('');
@@ -182,8 +189,7 @@ export function FormDefinitionDialog({
           titleEn: cleanTitleEn,
           descriptionAr: descriptionAr.trim() || undefined,
           descriptionEn: undefined,
-          dispatchMessageAr: dispatchMessageAr.trim() || null,
-          dispatchMessageEn: dispatchMessageEn.trim() || null,
+          defaultTemplateId: defaultTemplateId.trim() || null,
           platform: formKind === 'internal' ? 'internal' : platform,
           baseUrl: finalBaseUrl,
           urlParams: form?.urlParams ?? {
@@ -333,40 +339,62 @@ export function FormDefinitionDialog({
               />
             </div>
 
-            {/* Custom Dispatch Message Templates */}
-            <div className="p-3.5 rounded-xl bg-emerald-50/40 border border-emerald-200/80 space-y-3">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-800">
-                  {copy.dispatchMessageArLabel}
+            {/* Linked Unified Message Template Selector */}
+            <div className="p-3.5 rounded-xl bg-emerald-50/40 border border-emerald-200/80 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="text-xs font-extrabold text-[#1C3B2B] flex items-center gap-1.5">
+                  <MessageSquareText className="w-3.5 h-3.5 text-[#C59B48]" />
+                  <span>{isEn ? 'Linked Invitation Message Template' : 'قالب رسالة دعوة التقييم الموحّد'}</span>
                 </label>
-                <Textarea
-                  value={dispatchMessageAr}
-                  onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setDispatchMessageAr(e.target.value)}
-                  rows={4}
-                  placeholder={copy.dispatchMessagePlaceholderAr}
-                  disabled={isPending}
-                  className="text-xs bg-white resize-y"
-                />
+                <Link
+                  href={
+                    defaultTemplateId
+                      ? MESSAGE_TEMPLATES_CONFIG.routes.detail(defaultTemplateId)
+                      : MESSAGE_TEMPLATES_CONFIG.routes.catalog
+                  }
+                  target="_blank"
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#9A7428] hover:text-[#1C3B2B]"
+                >
+                  <span>{isEn ? 'Edit in Template Studio' : 'تحرير في استوديو القوالب'}</span>
+                  <ExternalLink className="w-3 h-3" />
+                </Link>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700">
-                  {copy.dispatchMessageEnLabel}
-                </label>
-                <Textarea
-                  value={dispatchMessageEn}
-                  onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setDispatchMessageEn(e.target.value)}
-                  rows={3}
-                  placeholder={copy.dispatchMessagePlaceholderEn}
-                  disabled={isPending}
-                  dir="ltr"
-                  className="text-xs bg-white text-left resize-y"
-                />
-              </div>
+              <select
+                value={defaultTemplateId}
+                onChange={(e) => setDefaultTemplateId(e.target.value)}
+                disabled={isPending}
+                className="w-full text-xs h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-slate-800 font-semibold focus:outline-none focus:ring-2 focus:ring-[#1C3B2B]"
+              >
+                <option value="">
+                  {isEn
+                    ? '— Default System Invitation (assessments.invitation) —'
+                    : '— القالب الافتراضي للنظام (assessments.invitation) —'}
+                </option>
+                {assessmentTemplates.map((tpl) => (
+                  <option key={tpl.id} value={tpl.id}>
+                    {isEn ? tpl.titleEn : tpl.titleAr} ({tpl.templateKey || tpl.slug}) • v{tpl.version}
+                  </option>
+                ))}
+              </select>
 
-              <p className="text-[11px] text-slate-600 leading-relaxed">
-                {copy.dispatchMessageHint}
-              </p>
+              {(() => {
+                const selected =
+                  assessmentTemplates.find((t) => t.id === defaultTemplateId) ??
+                  assessmentTemplates.find((t) => t.templateKey === 'assessments.invitation') ??
+                  null;
+                if (!selected) return null;
+                return (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                    <pre className="whitespace-pre-wrap rounded-lg bg-white border border-slate-200/80 p-2 text-[11px] text-slate-700 font-sans max-h-24 overflow-y-auto" dir="rtl">
+                      {selected.bodyAr}
+                    </pre>
+                    <pre className="whitespace-pre-wrap rounded-lg bg-white border border-slate-200/80 p-2 text-[11px] text-slate-700 font-sans max-h-24 overflow-y-auto" dir="ltr">
+                      {selected.bodyEn}
+                    </pre>
+                  </div>
+                );
+              })()}
             </div>
 
             {/* 2. Kind & Platform */}

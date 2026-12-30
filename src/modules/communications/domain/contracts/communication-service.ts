@@ -25,6 +25,18 @@ export interface SendMessageRequest {
   destination: string; // phone number (+20/966/etc.), email address, or push token
   subject?: string;
   body: string;
+  /** Optional audit-safe body stored in `communication_messages.body` (e.g. masked OTP codes). */
+  auditBody?: string | null;
+  /** Internal Unified Message Template provenance (never confused with Meta HSM templateKey). */
+  sourceTemplateId?: string | null;
+  sourceTemplateKey?: string | null;
+  sourceTemplateVersion?: number | null;
+  /** Explicit Meta WhatsApp Cloud API HSM dispatch descriptor. */
+  metaHsm?: {
+    readonly templateName: string;
+    readonly languageCode: string;
+    readonly positionalParameters: readonly string[];
+  } | null;
   templateKey?: string;
   templateVariables?: Record<string, string>;
   mediaUrls?: string[];

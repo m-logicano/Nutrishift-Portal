@@ -6,6 +6,8 @@ import type { IWorkflowRegistry } from '@/modules/workflows/domain/contracts/wor
 import { communicationMessageRepo } from '../infrastructure/communication-message.repo';
 import { communicationService } from './communication.service';
 import { patientDispatchService } from './patient-dispatch.service';
+import { messageTemplateService } from './templates/message-template.service';
+import { resolveRecipientLocale } from './templates/recipient-locale.resolver';
 
 const SendPatientMessageInputSchema = z.object({
   patientId: z.string().trim().min(1).describe('Patient ID or $patientId'),
@@ -19,6 +21,11 @@ const SendPatientMessageInputSchema = z.object({
     .trim()
     .optional()
     .describe('Message text supporting {{variable}} placeholders (defaults to connected resource suggestedMessage)'),
+  templateKeyOrId: z
+    .string()
+    .trim()
+    .optional()
+    .describe('Optional Unified Message Template key, slug, or ID to render centrally'),
   connectedResourceNamespace: z
     .string()
     .trim()
@@ -236,21 +243,39 @@ export function registerCommunicationsWorkflowActions(registry: IWorkflowRegistr
               | undefined)
           : undefined;
 
+        const locale = resolveRecipientLocale({
+          explicitLocale: typeof mergedVars.locale === 'string' ? mergedVars.locale : undefined,
+        });
+        const renderedFromTemplate = input.templateKeyOrId
+          ? await messageTemplateService.renderByIdOrSlug({
+              tenantId: context.tenantId,
+              idOrSlug: input.templateKeyOrId,
+              channel: input.channel,
+              locale,
+              variables: mergedVars,
+            })
+          : null;
+
         const rawBody =
-          input.messageBody && input.messageBody.trim().length > 0
+          renderedFromTemplate?.body ||
+          (input.messageBody && input.messageBody.trim().length > 0
             ? input.messageBody
-            : connected?.suggestedMessage || '';
+            : connected?.suggestedMessage || '');
         if (!rawBody) {
           return {
             success: false,
-            error: 'No messageBody provided and no suggestedMessage available from connected resource.',
+            error: 'No templateKeyOrId, messageBody, or connected resource suggestedMessage available.',
           };
         }
 
-        const renderedBody = interpolateTemplateString(rawBody, mergedVars);
-        const renderedSubject = input.subject
-          ? interpolateTemplateString(input.subject, mergedVars)
-          : connected?.suggestedSubject ?? null;
+        const renderedBody = renderedFromTemplate
+          ? renderedFromTemplate.body
+          : interpolateTemplateString(rawBody, mergedVars);
+        const renderedSubject = renderedFromTemplate
+          ? renderedFromTemplate.subject || null
+          : input.subject
+            ? interpolateTemplateString(input.subject, mergedVars)
+            : connected?.suggestedSubject ?? null;
 
         const resolvedResource =
           connected?.matched && connected.ref
@@ -284,6 +309,11 @@ export function registerCommunicationsWorkflowActions(registry: IWorkflowRegistr
           channel: input.channel,
           subject: renderedSubject,
           body: renderedBody,
+          auditBody: renderedFromTemplate?.auditBody ?? null,
+          sourceTemplateId: renderedFromTemplate?.sourceTemplateId ?? null,
+          sourceTemplateKey: renderedFromTemplate?.sourceTemplateKey ?? null,
+          sourceTemplateVersion: renderedFromTemplate?.sourceTemplateVersion ?? null,
+          metaHsm: renderedFromTemplate?.metaHsm ?? null,
           resolvedResource,
           grantEntitlement: input.grantEntitlement,
           sendAsDocument: input.sendAsDocument,

@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, FolderTree, Library, MessageSquareText } from 'lucide-react';
+import { BookOpen, FolderTree, Library } from 'lucide-react';
 import { NavLink } from '@/components/admin/NavLink';
 import { Badge } from '@/components/ui/badge';
 import { RESOURCE_CONFIG } from '@/config/resources';
@@ -54,14 +54,6 @@ export default async function ResourcesLayout({ children }: ResourcesLayoutProps
         >
           <FolderTree className="w-4 h-4 text-[#C59B48]" />
           <span>{copy.nav.tabCategories}</span>
-        </NavLink>
-
-        <NavLink
-          href={RESOURCE_CONFIG.routes.templates}
-          activeClassName="bg-emerald-50 text-[#1C3B2B] border-[#1C3B2B]/30 font-bold shadow-sm"
-        >
-          <MessageSquareText className="w-4 h-4 text-indigo-600" />
-          <span>{copy.nav.tabTemplates}</span>
         </NavLink>
       </div>
 

@@ -6,6 +6,8 @@
 
 import type { ChannelType } from '@/modules/communications/domain/contracts/channel-adapter';
 import type { ICommunicationService } from '@/modules/communications/domain/contracts/communication-service';
+import type { IMessageTemplatePort } from '@/modules/communications/domain/contracts/message-template.port';
+import type { SystemTemplateKey } from '@/config/message-templates';
 
 export type NotificationPriority = 'low' | 'normal' | 'high' | 'urgent';
 
@@ -26,6 +28,10 @@ export interface NotificationEvent {
   eventType: string;
   title: string;
   message: string;
+  /** Optional centralized template key rendered per target channel when `templatePort` is provided. */
+  templateKey?: SystemTemplateKey;
+  templateVariables?: Record<string, unknown>;
+  locale?: 'ar' | 'en';
   actionUrl?: string;
   targetChannels?: ChannelType[];
   metadata?: Record<string, unknown>;
@@ -52,6 +58,7 @@ export interface INotificationOrchestrator {
    */
   notify(
     event: NotificationEvent,
-    commService?: ICommunicationService
+    commService?: ICommunicationService,
+    templatePort?: IMessageTemplatePort
   ): Promise<OrchestrationResult>;
 }

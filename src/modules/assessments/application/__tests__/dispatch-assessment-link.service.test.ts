@@ -1,14 +1,23 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { ICommunicationService } from '@/modules/communications/domain/contracts/communication-service';
 import type { IAssessmentDispatchRepository } from '../ports/assessment.ports';
+import { MessageTemplateService } from '@/modules/communications/application/templates/message-template.service';
+import {
+  MessageTemplateRepository,
+  seedInMemorySystemTemplates,
+} from '@/modules/communications/infrastructure/templates/message-template.repo';
 import { AssessmentDispatcherService } from '../dispatch-assessment-link.service';
 
 describe('AssessmentDispatcherService', () => {
   let sendMessageMock: ReturnType<typeof vi.fn<ICommunicationService['sendMessage']>>;
   let mockCommService: ICommunicationService;
   let mockDispatchRepo: IAssessmentDispatchRepository;
+  let mockTemplatePort: MessageTemplateService;
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    const tplRepo = new MessageTemplateRepository();
+    await seedInMemorySystemTemplates('tenant-1', tplRepo);
+    mockTemplatePort = new MessageTemplateService(tplRepo);
     sendMessageMock = vi.fn<ICommunicationService['sendMessage']>().mockResolvedValue({
       messageId: 'msg-123',
       status: 'dispatched',
@@ -57,6 +66,7 @@ describe('AssessmentDispatcherService', () => {
   it('generates personalized pre-filled URL with proper query parameters', () => {
     const service = new AssessmentDispatcherService('https://forms.fillout.com/t', {
       communicationService: mockCommService,
+      templatePort: mockTemplatePort,
       dispatchRepo: mockDispatchRepo,
     });
 
@@ -78,6 +88,7 @@ describe('AssessmentDispatcherService', () => {
   it('dispatches WhatsApp via CommunicationService and skips synthetic @portal.nutri-shift.com email', async () => {
     const service = new AssessmentDispatcherService('https://forms.fillout.com/t', {
       communicationService: mockCommService,
+      templatePort: mockTemplatePort,
       dispatchRepo: mockDispatchRepo,
     });
 
@@ -109,8 +120,32 @@ describe('AssessmentDispatcherService', () => {
   });
 
   it('dispatches personalized per-form WhatsApp message with canonical salutation', async () => {
+    const tplRepo = new MessageTemplateRepository();
+    await seedInMemorySystemTemplates('tenant-1', tplRepo);
+    const { template: customFormTpl } = await tplRepo.upsert(
+      'tenant-1',
+      {
+        slug: 'food-recall-72h-custom',
+        templateKey: null,
+        ownerModule: 'assessments',
+        direction: 'outbound_clinic_to_patient',
+        titleAr: 'دعوة تذكر الأكل',
+        titleEn: 'Food Recall Invite',
+        supportedChannels: ['whatsapp'],
+        bodyAr: 'أهلاً يا {{salutation}}، سجل {{formTitle}} هنا:\n{{assessmentUrl}}',
+        bodyEn: 'Hello {{salutation}}, complete {{formTitle}} here:\n{{assessmentUrl}}',
+        variablesHint: ['salutation', 'formTitle', 'assessmentUrl'],
+        requiredVariables: ['salutation', 'formTitle', 'assessmentUrl'],
+        channelOverrides: [],
+        isActive: true,
+      },
+      { actorId: 'admin', actorRole: 'admin' }
+    );
+    const customTemplatePort = new MessageTemplateService(tplRepo);
+
     const service = new AssessmentDispatcherService('https://forms.fillout.com/t', {
       communicationService: mockCommService,
+      templatePort: customTemplatePort,
       dispatchRepo: mockDispatchRepo,
       resolveSalutation: vi.fn().mockResolvedValue('د. سارة أحمد'),
     });
@@ -126,13 +161,15 @@ describe('AssessmentDispatcherService', () => {
       customerId: 'CUST-0199',
       formId: 'nutrishift-food-recall-72h',
       formTitleAr: 'جدول تذكر الاكل في 3 ايام ماضية',
-      dispatchMessageAr: 'أهلاً يا {{salutation}}، سجل {{formTitle}} هنا:\n{{assessmentUrl}}',
+      defaultTemplateId: customFormTpl.id,
       targetChannels: ['whatsapp'],
     });
 
     expect(sendMessageMock).toHaveBeenCalledWith(
       expect.objectContaining({
         channel: 'whatsapp',
+        sourceTemplateId: customFormTpl.id,
+        sourceTemplateVersion: 1,
         body: expect.stringContaining('أهلاً يا د. سارة أحمد، سجل جدول تذكر الاكل في 3 ايام ماضية هنا:'),
       })
     );
@@ -142,6 +179,7 @@ describe('AssessmentDispatcherService', () => {
     sendMessageMock.mockRejectedValueOnce(new Error('No active provider configured for whatsapp'));
     const service = new AssessmentDispatcherService('https://forms.fillout.com/t', {
       communicationService: mockCommService,
+      templatePort: mockTemplatePort,
       dispatchRepo: mockDispatchRepo,
     });
 

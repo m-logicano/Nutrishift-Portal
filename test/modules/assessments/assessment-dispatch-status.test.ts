@@ -1,9 +1,13 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { AssessmentDispatcherService } from '@/modules/assessments/application/dispatch-assessment-link.service';
 import type { ICommunicationService } from '@/modules/communications/domain/contracts/communication-service';
 import type { IAssessmentDispatchRepository } from '@/modules/assessments/application/ports/assessment.ports';
+import { seedInMemorySystemTemplates } from '@/modules/communications/infrastructure/templates/message-template.repo';
 
 describe('AssessmentDispatcherService Status Mapping (US4 - T020)', () => {
+  beforeEach(async () => {
+    await seedInMemorySystemTemplates('nutrishift');
+  });
   const mockDispatchRepo: IAssessmentDispatchRepository = {
     upsertInitial: vi.fn().mockResolvedValue({} as never),
     upsertForAppointmentForm: vi.fn().mockResolvedValue({} as never),

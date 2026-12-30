@@ -7,7 +7,11 @@ import { Worker, Queue, DelayedError, UnrecoverableError, type Job } from 'bullm
 import Redis from 'ioredis';
 import { queueConnection, getAppointmentQueue } from './client';
 import { APPOINTMENTS_CONFIG } from '@/config/appointments';
-import { COMMUNICATION_QUEUES, DEFAULT_NOTIFICATION_SUBJECT } from '@/config/communications';
+import {
+  COMMUNICATION_QUEUES,
+  DEFAULT_NOTIFICATION_SUBJECT,
+} from '@/config/communications';
+import { NOTIFICATION_TYPE_TO_TEMPLATE_KEY } from '@/config/message-templates';
 import { CLINIC_TIMEZONE } from '@/lib/timezone';
 import { EXTERNAL_SYNC_CONFIG } from '@/config/integrations';
 import {
@@ -19,8 +23,10 @@ import {
   type ExternalSyncJobPayload,
 } from '@/modules/integrations/application/patient-external-sync.service';
 import { NotificationPayloadSchema, type NotificationPayload } from '@/modules/notifications/types';
-import { renderTemplate } from '@/modules/notifications/templates';
+import { messageTemplateService } from '@/modules/communications/application/templates/message-template.service';
+import { resolveRecipientLocale } from '@/modules/communications/application/templates/recipient-locale.resolver';
 import { communicationService } from '@/modules/communications/application/communication.service';
+import type { RenderedMessageDTO } from '@/modules/communications/domain/templates/message-template.types';
 import type { SendMessageRequest } from '@/modules/communications/domain/contracts/communication-service';
 import { ensureWorkflowActionsBootstrapped } from '@/lib/bootstrap/register-workflow-actions';
 import { outboxPollerService } from '@/lib/outbox/outbox-poller.service';
@@ -30,7 +36,11 @@ import { startWorkflowWorker } from '@/modules/workflows/infrastructure/worker';
 export function notificationPayloadToSendRequest(
   payload: NotificationPayload,
   subject: string,
-  body: string
+  body: string,
+  rendered?: Pick<
+    RenderedMessageDTO,
+    'auditBody' | 'sourceTemplateId' | 'sourceTemplateKey' | 'sourceTemplateVersion' | 'metaHsm'
+  >
 ): SendMessageRequest {
   const validated = NotificationPayloadSchema.parse(payload);
   return {
@@ -42,6 +52,11 @@ export function notificationPayloadToSendRequest(
     destination: validated.to,
     subject,
     body,
+    auditBody: rendered?.auditBody ?? null,
+    sourceTemplateId: rendered?.sourceTemplateId ?? null,
+    sourceTemplateKey: rendered?.sourceTemplateKey ?? null,
+    sourceTemplateVersion: rendered?.sourceTemplateVersion ?? null,
+    metaHsm: rendered?.metaHsm ?? null,
     priority: validated.priority ?? 5,
     dispatchMode: 'sync',
   };
@@ -63,12 +78,27 @@ export function startWorkers() {
       const payload = NotificationPayloadSchema.parse(job.data);
       console.log(`[Worker] Processing ${payload.type} for ${payload.to} via ${payload.channel}...`);
 
-      const { subject, body } = renderTemplate(payload.type, payload.templateData || {});
-      const emailSubject = subject || payload.subject || DEFAULT_NOTIFICATION_SUBJECT;
-      const messageContent = body || payload.body || '';
+      const templateKey = NOTIFICATION_TYPE_TO_TEMPLATE_KEY[payload.type];
+      const locale = resolveRecipientLocale({
+        explicitLocale: payload.locale ?? payload.templateData?.locale,
+      });
+      const rendered = await messageTemplateService.renderByKey({
+        tenantId: payload.tenantId,
+        templateKey,
+        channel: payload.channel,
+        locale,
+        variables: payload.templateData ?? {},
+      });
+      const emailSubject = rendered.subject || payload.subject || DEFAULT_NOTIFICATION_SUBJECT;
+      const messageContent = rendered.body || payload.body || '';
 
-      // Route to vault-aware CommunicationService
-      const request = notificationPayloadToSendRequest(payload, emailSubject, messageContent);
+      // Route to vault-aware CommunicationService with full template provenance & audit redaction
+      const request = notificationPayloadToSendRequest(
+        payload,
+        emailSubject,
+        messageContent,
+        rendered
+      );
       const result = await communicationService.sendMessage(request);
 
       return {

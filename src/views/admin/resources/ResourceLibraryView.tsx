@@ -19,8 +19,8 @@ import { ResourceFormDialog } from '@/components/admin/resources/ResourceFormDia
 import { Button } from '@/components/ui/button';
 import { RESOURCE_PROVIDER_KEYS, type ResourceProviderKey } from '@/config/resources';
 import { getResourcesCopy } from '@/copy/resources';
+import type { MessageTemplateDTO } from '@/modules/communications/domain/templates/message-template.types';
 import type {
-  MessageTemplateDTO,
   RegisteredAssetDTO,
   ResourceCategoryDTO,
   UnifiedResourceCatalogItem,

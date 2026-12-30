@@ -294,6 +294,10 @@ export const PERMISSION_COPY: Record<PermissionKey, { title: string; description
     title: 'إدارة ملفات توجيه الذكاء الاصطناعي والبدائل',
     description: 'إعداد سلاسل البدائل الافتراضية وتخصيص نماذج الاستخراج والمحادثة للعيادة',
   },
+  'admin:communications:templates_manage': {
+    title: 'إدارة قوالب الرسائل الموحدة',
+    description: 'تعديل قوالب الرسائل الأساسية والمخصصة، القنوات المتعددة، واستعادة النسخ السابقة',
+  },
 };
 
 export const SETTINGS_COPY = {

@@ -76,8 +76,6 @@ export const AUTH_COPY = {
       securityFootNote: 'بياناتك الطبية مشفرة ومحمية وفق معايير الخصوصية السريرية',
     },
     otp: {
-      whatsappMessage: (code: string, ttlMinutes: number) =>
-        `رمز التحقق الخاص بك في عيادات نيوتري شيفت هو: ${code}\nصالح لمدة ${ttlMinutes} دقائق. لا تشارك هذا الرمز مع أي شخص.`,
       activateTitle: 'تأكيد ملكية رقم الهاتف عبر واتساب',
       activateDescription:
         'يوجد لك ملف طبي مسجل بالفعل بالعيادة بهذا الرقم. أرسل رمز تحقق عبر واتساب لتفعيل دخولك الفوري على ملفك ومواعيدك.',
@@ -210,8 +208,6 @@ export const AUTH_COPY = {
       securityFootNote: 'Your clinical data is encrypted under medical privacy standards',
     },
     otp: {
-      whatsappMessage: (code: string, ttlMinutes: number) =>
-        `Your NutriShift Clinics verification code is: ${code}\nValid for ${ttlMinutes} minutes. Never share this code with anyone.`,
       activateTitle: 'Verify Your Phone Number via WhatsApp',
       activateDescription:
         'A clinic medical profile already exists for this phone number. Send a WhatsApp verification code to activate portal access to your existing chart and appointments.',

@@ -1,24 +1,31 @@
 import React from 'react';
-import { headers } from 'next/headers';
+import { getRequiredDefaultTenantId } from '@/config/communications';
 import { requireStaff } from '@/lib/auth/guards';
+import { messageTemplateService } from '@/modules/communications/application/templates/message-template.service';
 import { NotificationBroadcastView } from '@/views/notifications/NotificationBroadcastView';
-import { tenantResolverService } from '@/modules/tenants/application/tenant-resolver.service';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminNotificationBroadcastPage() {
   const staff = await requireStaff();
-  const reqHeaders = await headers();
-  let tenantId = (staff as unknown as { tenantId?: string })?.tenantId;
-  if (!tenantId) {
-    const resolved = await tenantResolverService.resolveFromRequest(reqHeaders);
-    tenantId = resolved.tenantId;
-  }
+  const tenantId = getRequiredDefaultTenantId();
   const senderUserId = staff.userId || staff.email || 'admin';
+
+  const inAppTemplates = await messageTemplateService
+    .listTemplates(tenantId, {
+      activeOnly: true,
+      channel: 'in_app',
+      direction: 'outbound_clinic_to_patient',
+    })
+    .catch(() => []);
 
   return (
     <div className="w-full max-w-5xl mx-auto py-2">
-      <NotificationBroadcastView tenantId={tenantId} senderUserId={senderUserId} />
+      <NotificationBroadcastView
+        tenantId={tenantId}
+        senderUserId={senderUserId}
+        templates={inAppTemplates}
+      />
     </div>
   );
 }

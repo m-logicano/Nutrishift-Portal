@@ -4,7 +4,7 @@ import { resourceAdminService } from '../application/resource-admin.service';
 import { validateSafeResourceUrl } from '../domain/resource-url.validator';
 import { ResourceInUseError, ResourceProviderError } from '../domain/resource.errors';
 import { registeredAssetProvider } from '../infrastructure/providers/registered-asset.provider';
-import { messageTemplateRepo } from '../infrastructure/repos/message-template.repo';
+import { messageTemplateRepo } from '@/modules/communications/infrastructure/templates/message-template.repo';
 import { registeredAssetRepo } from '../infrastructure/repos/registered-asset.repo';
 import { resourceCategoryRepo } from '../infrastructure/repos/resource-category.repo';
 import { ResourceProviderRegistry } from '../infrastructure/resource-provider.registry';
@@ -61,19 +61,24 @@ describe('RegisteredAssetProvider & Archive Guard', () => {
       'admin'
     );
 
-    const tpl = await messageTemplateRepo.upsert(
+    const { template: tpl } = await messageTemplateRepo.upsert(
       TENANT_ID,
       {
         slug: 'tips-intro',
+        templateKey: null,
+        ownerModule: 'resources',
+        direction: 'outbound_clinic_to_patient',
         titleAr: 'قالب',
         titleEn: 'Template',
         supportedChannels: ['whatsapp'],
         bodyAr: 'أهلاً {{patientName}}، رابط {{resourceTitle}}: {{resourceUrl}}',
         bodyEn: 'Hi {{patientName}}, {{resourceTitle}}: {{resourceUrl}}',
         variablesHint: ['patientName', 'resourceTitle', 'resourceUrl'],
+        requiredVariables: [],
+        channelOverrides: [],
         isActive: true,
       },
-      'admin'
+      { actorId: 'admin', actorRole: 'admin' }
     );
 
     const asset = await registeredAssetRepo.upsert(

@@ -1,14 +1,11 @@
 import { getClinicToday } from '@/lib/timezone';
 import { ResourceInUseError } from '../domain/resource.errors';
 import {
-  UpsertMessageTemplateInputSchema,
   UpsertRegisteredAssetInputSchema,
   UpsertResourceCategoryInputSchema,
-  type MessageTemplateDTO,
   type RegisteredAssetDTO,
   type ResourceCategoryDTO,
 } from '../domain/resource.types';
-import { messageTemplateRepo } from '../infrastructure/repos/message-template.repo';
 import { registeredAssetRepo } from '../infrastructure/repos/registered-asset.repo';
 import { resourceCategoryRepo } from '../infrastructure/repos/resource-category.repo';
 import { resourceEntitlementRepo } from '../infrastructure/repos/resource-entitlement.repo';
@@ -73,37 +70,6 @@ export class ResourceAdminService {
       }
     }
     return registeredAssetRepo.setActive(tenantId, assetId, false, actorId);
-  }
-
-  async saveTemplate(
-    tenantId: string,
-    rawInput: unknown,
-    actorId: string
-  ): Promise<MessageTemplateDTO> {
-    const input = UpsertMessageTemplateInputSchema.parse(rawInput);
-    return messageTemplateRepo.upsert(tenantId, input, actorId);
-  }
-
-  async archiveTemplate(
-    tenantId: string,
-    templateId: string,
-    actorId: string,
-    options?: { readonly force?: boolean }
-  ): Promise<MessageTemplateDTO> {
-    if (!options?.force) {
-      const usages = await resourceCatalogService.findWorkflowUsagesForResource(tenantId, {
-        providerKey: 'message_template',
-        resourceId: templateId,
-      });
-      const activeUsages = usages.filter((u) => u.isActive);
-      if (activeUsages.length > 0) {
-        throw new ResourceInUseError(
-          templateId,
-          activeUsages.map((u) => u.workflowName)
-        );
-      }
-    }
-    return messageTemplateRepo.setActive(tenantId, templateId, false, actorId);
   }
 }
 

@@ -5,15 +5,18 @@ import Link from 'next/link';
 import { Radio, History, ArrowRight } from 'lucide-react';
 import { NotificationBroadcastForm } from '@/components/notifications/NotificationBroadcastForm';
 import { NOTIFICATIONS_COPY_AR } from '@/copy/notifications.ar';
+import type { MessageTemplateDTO } from '@/modules/communications/domain/templates/message-template.types';
 
 interface NotificationBroadcastViewProps {
   tenantId: string;
   senderUserId?: string;
+  templates?: readonly MessageTemplateDTO[];
 }
 
 export const NotificationBroadcastView: React.FC<NotificationBroadcastViewProps> = ({
   tenantId,
   senderUserId = 'admin',
+  templates = [],
 }) => {
   const copy = NOTIFICATIONS_COPY_AR.broadcast;
 
@@ -52,7 +55,11 @@ export const NotificationBroadcastView: React.FC<NotificationBroadcastViewProps>
       </div>
 
       {/* Main Broadcast Form Studio */}
-      <NotificationBroadcastForm tenantId={tenantId} senderUserId={senderUserId} />
+      <NotificationBroadcastForm
+        tenantId={tenantId}
+        senderUserId={senderUserId}
+        templates={templates}
+      />
     </div>
   );
 };

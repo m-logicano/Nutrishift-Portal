@@ -33,6 +33,7 @@ export const SendBroadcastInputSchema = z.object({
     .nullable()
     .optional(),
   criteria: CohortFilterCriteriaSchema,
+  templateId: z.string().max(64).nullable().optional(),
 });
 export type SendBroadcastInput = z.infer<typeof SendBroadcastInputSchema>;
 

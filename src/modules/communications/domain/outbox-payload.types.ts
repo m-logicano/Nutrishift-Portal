@@ -28,6 +28,8 @@ export const ChannelDispatchPayloadSchema = z.object({
   body: z.string().min(1),
   templateKey: z.string().optional(),
   templateVariables: z.record(z.string(), z.string()).optional(),
+  templateLanguageCode: z.string().optional(),
+  templatePositionalParams: z.array(z.string()).optional(),
   mediaUrls: z.array(z.string()).optional(),
   attachments: z.array(MessageAttachmentPayloadSchema).optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),

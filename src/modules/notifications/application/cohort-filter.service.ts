@@ -32,18 +32,36 @@ export class CohortFilterService {
    * Resolves all target user IDs (`recipient_user_id`) for actual broadcast dispatch.
    */
   async resolveTargetUserIds(criteria: CohortFilterCriteria): Promise<string[]> {
+    const targets = await this.resolveTargetRecipients(criteria);
+    return targets.map((t) => t.userId);
+  }
+
+  /**
+   * Resolves target recipients with both `userId` and `patientName` for personalized broadcast interpolation.
+   */
+  async resolveTargetRecipients(
+    criteria: CohortFilterCriteria
+  ): Promise<Array<{ readonly userId: string; readonly patientName: string }>> {
     if (criteria.audienceType === 'staff') {
-      // Clinic staff recipients
-      return ['admin', 'doctor_main', 'reception_main'];
+      return [
+        { userId: 'admin', patientName: 'Admin' },
+        { userId: 'doctor_main', patientName: 'Doctor' },
+        { userId: 'reception_main', patientName: 'Reception' },
+      ];
     }
 
     if (criteria.audienceType === 'custom_selection') {
-      return criteria.specificPatientIds || [];
+      return (criteria.specificPatientIds || []).map((id) => ({
+        userId: id,
+        patientName: id,
+      }));
     }
 
     const { recipients } = await this.resolveRecipients(criteria, 500);
-    // User IDs for portal notifications are primarily mapped to patient email or patient ID (name)
-    return recipients.map((p) => p.email || p.name);
+    return recipients.map((p) => ({
+      userId: p.email || p.name,
+      patientName: p.patient_name || p.name,
+    }));
   }
 
   /**

@@ -18,12 +18,19 @@ import { assessmentsCopyAr } from '@/copy/assessments.ar';
 import { toggleAssessmentFormActiveAction } from '@/actions/assessment-settings';
 import { FormDefinitionDialog } from './FormDefinitionDialog';
 import type { AssessmentFormDefinition } from '@/modules/assessments/domain/assessment.types';
+import type { MessageTemplateDTO } from '@/modules/communications/domain/templates/message-template.types';
 
 interface Props {
   initialForms: AssessmentFormDefinition[];
+  assessmentTemplates?: readonly MessageTemplateDTO[];
+  locale?: 'ar' | 'en';
 }
 
-export function FormsCatalogView({ initialForms }: Props) {
+export function FormsCatalogView({
+  initialForms,
+  assessmentTemplates = [],
+  locale = 'ar',
+}: Props) {
   const router = useRouter();
   const copy = assessmentsCopyAr.settings.catalog;
 
@@ -186,15 +193,25 @@ export function FormsCatalogView({ initialForms }: Props) {
                         </div>
                       </td>
 
-                      {/* ERPNext Template */}
-                      <td className="py-3.5 px-4 text-slate-600">
+                      {/* ERPNext Template & Linked Message Template */}
+                      <td className="py-3.5 px-4 text-slate-600 space-y-1">
                         {item.erpnextTemplateName ? (
-                          <span className="font-mono text-[11px] text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200">
+                          <div className="font-mono text-[11px] text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200 w-fit">
                             {item.erpnextTemplateName}
-                          </span>
+                          </div>
                         ) : (
                           <span className="text-slate-400 text-[11px]">—</span>
                         )}
+                        {item.defaultTemplateId && (() => {
+                          const linked = assessmentTemplates.find((t) => t.id === item.defaultTemplateId);
+                          return (
+                            <div className="text-[10px] font-semibold text-[#1C3B2B] bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded w-fit">
+                              {linked
+                                ? `${locale === 'en' ? linked.titleEn : linked.titleAr} (v${linked.version})`
+                                : item.defaultTemplateId}
+                            </div>
+                          );
+                        })()}
                       </td>
 
                       {/* Active Toggle */}
@@ -233,6 +250,8 @@ export function FormsCatalogView({ initialForms }: Props) {
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
         form={selectedForm}
+        assessmentTemplates={assessmentTemplates}
+        locale={locale}
         onSaved={handleSaved}
       />
     </div>

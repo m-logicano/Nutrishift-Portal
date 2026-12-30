@@ -133,6 +133,9 @@ export const CommunicationMessageEntitySchema = z.object({
   subject: z.string().max(255).nullable().optional(),
   body: z.string().nullable().optional(),
   metadata_json: z.record(z.string(), z.unknown()).nullable().optional(),
+  template_id: z.string().max(64).nullable().optional(),
+  template_key: z.string().max(96).nullable().optional(),
+  template_version: z.number().int().positive().nullable().optional(),
   status: z.enum(['queued', 'dispatched', 'delivered', 'failed', 'bounced', 'read']),
   provider_message_id: z.string().max(128).nullable().optional(),
   error_code: z.string().max(64).nullable().optional(),
@@ -159,6 +162,9 @@ CREATE TABLE IF NOT EXISTS communication_messages (
   subject VARCHAR(255) NULL,
   body TEXT NULL,
   metadata_json JSON NULL,
+  template_id VARCHAR(64) NULL,
+  template_key VARCHAR(96) NULL,
+  template_version INT NULL,
   status ENUM('queued', 'dispatched', 'delivered', 'failed', 'bounced', 'read') NOT NULL DEFAULT 'queued',
   provider_message_id VARCHAR(128) NULL,
   error_code VARCHAR(64) NULL,
@@ -171,7 +177,8 @@ CREATE TABLE IF NOT EXISTS communication_messages (
   INDEX idx_comm_tenant_recipient_created (tenant_id, recipient_id, created_at),
   INDEX idx_comm_status (status, channel),
   INDEX idx_tenant_created (tenant_id, created_at),
-  INDEX idx_comm_provider_msg_id (provider_type, provider_message_id)
+  INDEX idx_comm_provider_msg_id (provider_type, provider_message_id),
+  INDEX idx_comm_msg_template (tenant_id, template_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 `;
 

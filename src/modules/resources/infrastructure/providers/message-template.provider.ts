@@ -8,13 +8,13 @@ import type {
   ResourceCatalogQuery,
 } from '../../domain/contracts/resource-provider.port';
 import { ResourceNotFoundError } from '../../domain/resource.errors';
+import type { MessageTemplateDTO } from '@/modules/communications/domain/templates/message-template.types';
+import { messageTemplateService } from '@/modules/communications/application/templates/message-template.service';
 import type {
-  MessageTemplateDTO,
   ResolvedResourcePayload,
   ResourceResolutionContext,
   UnifiedResourceCatalogItem,
 } from '../../domain/resource.types';
-import { messageTemplateRepo } from '../repos/message-template.repo';
 import { resourceProviderRegistry } from '../resource-provider.registry';
 
 function mapTemplateToItem(tpl: MessageTemplateDTO): UnifiedResourceCatalogItem {
@@ -47,7 +47,7 @@ export class MessageTemplateProvider implements IResourceProviderPort {
     if (query.categorySlug && query.categorySlug !== RESOURCE_DEFAULT_CATEGORIES.messageTemplates) {
       return [];
     }
-    const templates = await messageTemplateRepo.list(query.tenantId, {
+    const templates = await messageTemplateService.listTemplates(query.tenantId, {
       activeOnly: query.activeOnly,
     });
     return templates
@@ -71,9 +71,7 @@ export class MessageTemplateProvider implements IResourceProviderPort {
     tenantId: string,
     resourceId: string
   ): Promise<UnifiedResourceCatalogItem | null> {
-    const tpl =
-      (await messageTemplateRepo.findById(tenantId, resourceId)) ??
-      (await messageTemplateRepo.findBySlug(tenantId, resourceId));
+    const tpl = await messageTemplateService.findByIdOrSlug(tenantId, resourceId);
     return tpl ? mapTemplateToItem(tpl) : null;
   }
 
@@ -81,9 +79,7 @@ export class MessageTemplateProvider implements IResourceProviderPort {
     resourceId: string,
     context: ResourceResolutionContext
   ): Promise<ResolvedResourcePayload> {
-    const tpl =
-      (await messageTemplateRepo.findById(context.tenantId, resourceId)) ??
-      (await messageTemplateRepo.findBySlug(context.tenantId, resourceId));
+    const tpl = await messageTemplateService.findByIdOrSlug(context.tenantId, resourceId);
     if (!tpl) {
       throw new ResourceNotFoundError(this.providerKey, resourceId);
     }

@@ -18,7 +18,6 @@ import {
 } from '@/modules/resources/domain/resource.errors';
 import { resourceEntitlementRepo } from '@/modules/resources/infrastructure/repos/resource-entitlement.repo';
 import type {
-  MessageTemplateDTO,
   RegisteredAssetDTO,
   ResourceCategoryDTO,
 } from '@/modules/resources/domain/resource.types';
@@ -125,46 +124,6 @@ export async function archiveRegisteredAssetAction(
     const data = await resourceAdminService.archiveAsset(
       tenantId,
       assetId,
-      staff.email || staff.userId,
-      options
-    );
-    revalidateResourcePaths();
-    return { ok: true, data };
-  } catch (err) {
-    return mapResourceActionError(err);
-  }
-}
-
-export async function saveMessageTemplateAction(
-  rawInput: unknown
-): Promise<ResourceActionResult<MessageTemplateDTO>> {
-  try {
-    const staff = await requireStaff();
-    await requirePermission('catalog:resources:manage');
-    const tenantId = getRequiredDefaultTenantId();
-    const data = await resourceAdminService.saveTemplate(
-      tenantId,
-      rawInput,
-      staff.email || staff.userId
-    );
-    revalidateResourcePaths();
-    return { ok: true, data };
-  } catch (err) {
-    return mapResourceActionError(err);
-  }
-}
-
-export async function archiveMessageTemplateAction(
-  templateId: string,
-  options?: { readonly force?: boolean }
-): Promise<ResourceActionResult<MessageTemplateDTO>> {
-  try {
-    const staff = await requireStaff();
-    await requirePermission('catalog:resources:manage');
-    const tenantId = getRequiredDefaultTenantId();
-    const data = await resourceAdminService.archiveTemplate(
-      tenantId,
-      templateId,
       staff.email || staff.userId,
       options
     );

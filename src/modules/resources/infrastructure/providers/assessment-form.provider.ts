@@ -15,7 +15,7 @@ import {
   evaluateFormPrerequisites,
 } from '@/modules/assessments/domain/evaluate-prerequisites';
 import { assessmentFormCatalogRepository } from '@/modules/assessments/infrastructure/repositories/assessment-form-catalog.repo';
-import { renderWhatsAppAssessmentMessage } from '@/modules/notifications/templates';
+import { messageTemplateService } from '@/modules/communications/application/templates/message-template.service';
 import { resolvePatientSalutationForPatient } from '@/modules/occupations/application/salutation.service';
 import type {
   IResourceProviderPort,
@@ -152,15 +152,32 @@ export class AssessmentFormProvider implements IResourceProviderPort {
       gender: vitals?.gender,
       locale,
     });
-    const suggestedMessage = renderWhatsAppAssessmentMessage({
-      patientName: context.patientName,
-      salutation,
-      formTitle: title,
-      customMessageTemplate:
-        locale === 'en' ? form.dispatchMessageEn : form.dispatchMessageAr,
-      assessmentUrl: url,
-      locale,
-    });
+    const rendered = form.defaultTemplateId
+      ? await messageTemplateService.renderByIdOrSlug({
+          tenantId: context.tenantId,
+          idOrSlug: form.defaultTemplateId,
+          channel: 'whatsapp',
+          locale,
+          variables: {
+            salutation,
+            patientName: context.patientName,
+            formTitle: title,
+            assessmentUrl: url,
+          },
+        })
+      : await messageTemplateService.renderByKey({
+          tenantId: context.tenantId,
+          templateKey: 'assessments.invitation',
+          channel: 'whatsapp',
+          locale,
+          variables: {
+            salutation,
+            patientName: context.patientName,
+            formTitle: title,
+            assessmentUrl: url,
+          },
+        });
+    const suggestedMessage = rendered.body;
 
     return {
       ref: { providerKey: this.providerKey, resourceId: form.formId },

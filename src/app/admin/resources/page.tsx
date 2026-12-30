@@ -5,7 +5,7 @@ import { resolveAdminLocale } from '@/lib/i18n/server-locale';
 import { requireStaff } from '@/lib/auth/guards';
 import { resolveEffectivePermissions } from '@/modules/auth/application/permission-engine';
 import { resourceCatalogService } from '@/modules/resources/application/resource-catalog.service';
-import { messageTemplateRepo } from '@/modules/resources/infrastructure/repos/message-template.repo';
+import { messageTemplateService } from '@/modules/communications/application/templates/message-template.service';
 import { registeredAssetRepo } from '@/modules/resources/infrastructure/repos/registered-asset.repo';
 import { resourceCategoryRepo } from '@/modules/resources/infrastructure/repos/resource-category.repo';
 import { ResourceLibraryView } from '@/views/admin/resources/ResourceLibraryView';
@@ -23,7 +23,7 @@ export default async function AdminResourcesLibraryPage() {
       resourceCatalogService.listUnifiedCatalog({ tenantId, activeOnly: false }),
       resourceCategoryRepo.list(tenantId),
       registeredAssetRepo.list(tenantId),
-      messageTemplateRepo.list(tenantId),
+      messageTemplateService.listTemplates(tenantId),
       resourceCatalogService.buildWorkflowUsageMap(tenantId),
     ]);
   const canManage = effectivePerms.permissions.includes('catalog:resources:manage');

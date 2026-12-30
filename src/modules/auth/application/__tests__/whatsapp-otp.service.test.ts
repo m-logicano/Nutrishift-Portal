@@ -1,16 +1,25 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { MessageTemplateService } from '@/modules/communications/application/templates/message-template.service';
+import {
+  MessageTemplateRepository,
+  seedInMemorySystemTemplates,
+} from '@/modules/communications/infrastructure/templates/message-template.repo';
 import {
   sendWhatsAppOtpChallenge,
   verifyAndConsumeWhatsAppOtp,
   type WhatsAppOtpDeps,
 } from '../whatsapp-otp.service';
 
-function createInMemoryDeps(code = '482913'): WhatsAppOtpDeps & { store: Map<string, string> } {
+async function createInMemoryDeps(code = '482913'): Promise<WhatsAppOtpDeps & { store: Map<string, string> }> {
   const store = new Map<string, string>();
   const ttls = new Map<string, number>();
+  const tplRepo = new MessageTemplateRepository();
+  await seedInMemorySystemTemplates('tenant-main', tplRepo);
+  const templateService = new MessageTemplateService(tplRepo);
 
   return {
     store,
+    templateService,
     isStorageAvailable: vi.fn().mockReturnValue(true),
     getKey: vi.fn(async (key: string) => store.get(key) ?? null),
     setKeyEx: vi.fn(async (key: string, ttl: number, val: string) => {
@@ -36,7 +45,7 @@ describe('WhatsApp OTP Service (HMAC, Cooldown, Rate Limit, Single-Use)', () => 
   });
 
   it('stores HMAC hash (never plaintext code), sends WhatsApp, and verifies once (single-use)', async () => {
-    const deps = createInMemoryDeps('739204');
+    const deps = await createInMemoryDeps('739204');
 
     const sendRes = await sendWhatsAppOtpChallenge(
       {
@@ -52,6 +61,9 @@ describe('WhatsApp OTP Service (HMAC, Cooldown, Rate Limit, Single-Use)', () => 
       expect.objectContaining({
         destination: '+201012345678',
         purpose: 'claim_medical_file',
+        sourceTemplateKey: 'auth.whatsapp_otp',
+        sourceTemplateVersion: 1,
+        auditBody: expect.not.stringContaining('739204'),
       })
     );
 
@@ -100,7 +112,7 @@ describe('WhatsApp OTP Service (HMAC, Cooldown, Rate Limit, Single-Use)', () => 
   });
 
   it('enforces resend cooldown and hourly rate limit', async () => {
-    const deps = createInMemoryDeps('111222');
+    const deps = await createInMemoryDeps('111222');
 
     const first = await sendWhatsAppOtpChallenge(
       { phone: '01012345678', purpose: 'activate_clinic_phone', locale: 'en' },
@@ -120,7 +132,7 @@ describe('WhatsApp OTP Service (HMAC, Cooldown, Rate Limit, Single-Use)', () => 
   });
 
   it('fails closed when Redis storage is unavailable', async () => {
-    const deps = createInMemoryDeps('111222');
+    const deps = await createInMemoryDeps('111222');
     vi.mocked(deps.isStorageAvailable).mockReturnValue(false);
 
     const res = await sendWhatsAppOtpChallenge(
@@ -135,7 +147,7 @@ describe('WhatsApp OTP Service (HMAC, Cooldown, Rate Limit, Single-Use)', () => 
   });
 
   it('invalidates challenge after max failed verification attempts', async () => {
-    const deps = createInMemoryDeps('555888');
+    const deps = await createInMemoryDeps('555888');
     await sendWhatsAppOtpChallenge(
       { phone: '01012345678', purpose: 'reset_password_phone', locale: 'en' },
       deps

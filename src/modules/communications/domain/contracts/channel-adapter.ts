@@ -28,6 +28,8 @@ export interface ChannelDispatchPayload {
   body: string;
   templateKey?: string;
   templateVariables?: Record<string, string>;
+  templateLanguageCode?: string;
+  templatePositionalParams?: readonly string[];
   mediaUrls?: string[];
   attachments?: MessageAttachmentPayload[];
   metadata?: Record<string, unknown>;

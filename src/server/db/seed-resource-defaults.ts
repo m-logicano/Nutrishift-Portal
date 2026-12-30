@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { getRequiredDefaultTenantId } from '@/config/communications';
 import { RESOURCE_DEFAULT_CATEGORIES } from '@/config/resources';
-import { messageTemplateRepo } from '@/modules/resources/infrastructure/repos/message-template.repo';
+import { messageTemplateRepo } from '@/modules/communications/infrastructure/templates/message-template.repo';
 import { registeredAssetRepo } from '@/modules/resources/infrastructure/repos/registered-asset.repo';
 import { resourceCategoryRepo } from '@/modules/resources/infrastructure/repos/resource-category.repo';
 import { getMariaDbPool } from '@/server/db/pool';
@@ -119,35 +119,97 @@ export async function seedResourceDefaults(): Promise<void> {
   const existingTpl = await messageTemplateRepo.findBySlug(tenantId, 'weight-loss-25-tips-intro');
   const template =
     existingTpl ??
-    (await messageTemplateRepo.upsert(
+    (
+      await messageTemplateRepo.upsert(
+        tenantId,
+        {
+          slug: 'weight-loss-25-tips-intro',
+          templateKey: 'resources.weight_loss_25_tips',
+          isSystem: true,
+          ownerModule: 'resources',
+          direction: 'outbound_clinic_to_patient',
+          categoryId: tplCatId,
+          titleAr: 'إرسال دليل 25 نصيحة قبل بدء الدايت',
+          titleEn: '25 Tips Before Starting Diet Delivery',
+          supportedChannels: ['whatsapp', 'email', 'telegram', 'in_app'],
+          subjectAr: 'دليلك المخصص: {{resourceTitle}}',
+          subjectEn: 'Your Guide: {{resourceTitle}}',
+          bodyAr: [
+            'أهلاً {{patientName}}، شكراً لثقتك في عيادات نوتري شفت!',
+            'جهزنالك "{{resourceTitle}}" المخصص لك قبل بدء الدايت.',
+            'اضغط على الرابط التالي لبدء التحميل المباشر:',
+            '{{resourceUrl}}',
+            'نتمنى لك رحلة صحية موفقة!',
+          ].join('\n'),
+          bodyEn: [
+            'Hi {{patientName}}, thank you for choosing NutriShift!',
+            'Here is your personalized guide "{{resourceTitle}}" before starting your diet.',
+            'Direct download link:',
+            '{{resourceUrl}}',
+            'Wishing you a healthy journey!',
+          ].join('\n'),
+          variablesHint: ['patientName', 'resourceTitle', 'resourceUrl'],
+          requiredVariables: ['patientName', 'resourceTitle', 'resourceUrl'],
+          channelOverrides: [],
+          isActive: true,
+        },
+        { actorId: 'system_seed', actorRole: 'system' }
+      )
+    ).template;
+
+  // Seed default bilingual template for sending Assessment Public Recommendations
+  const existingRecTpl = await messageTemplateRepo.findBySlug(
+    tenantId,
+    'assessment-public-recommendations'
+  );
+  if (!existingRecTpl) {
+    await messageTemplateRepo.upsert(
       tenantId,
       {
-        slug: 'weight-loss-25-tips-intro',
+        slug: 'assessment-public-recommendations',
+        templateKey: 'assessments.public_recommendations',
+        isSystem: true,
+        ownerModule: 'assessments',
+        direction: 'outbound_clinic_to_patient',
         categoryId: tplCatId,
-        titleAr: 'إرسال دليل 25 نصيحة قبل بدء الدايت',
-        titleEn: '25 Tips Before Starting Diet Delivery',
-        supportedChannels: ['whatsapp', 'email', 'telegram', 'in_app'],
-        subjectAr: 'دليلك المخصص: {{resourceTitle}}',
-        subjectEn: 'Your Guide: {{resourceTitle}}',
+        titleAr: 'توصيات التقييم الإكلينيكي للمريض',
+        titleEn: 'Clinical Assessment Recommendations',
+        supportedChannels: ['whatsapp', 'email', 'telegram', 'sms', 'in_app'],
+        subjectAr: 'توصيات التقييم الإكلينيكي — {{formTitle}}',
+        subjectEn: 'Your Clinical Assessment Recommendations — {{formTitle}}',
         bodyAr: [
-          'أهلاً {{patientName}}، شكراً لثقتك في عيادات نوتري شفت!',
-          'جهزنالك "{{resourceTitle}}" المخصص لك قبل بدء الدايت.',
-          'اضغط على الرابط التالي لبدء التحميل المباشر:',
-          '{{resourceUrl}}',
-          'نتمنى لك رحلة صحية موفقة!',
+          'أهلاً بحضرتك يا {{salutation}}،',
+          '',
+          'بناءً على مراجعة {{formTitle}}، إليك أهم التوصيات الإكلينيكية والغذائية المخصصة لك:',
+          '',
+          '{{recommendations}}',
+          '',
+          'مع أطيب التمنيات بدوام الصحة — فريق نيوتري شيفت 🌿',
         ].join('\n'),
         bodyEn: [
-          'Hi {{patientName}}, thank you for choosing NutriShift!',
-          'Here is your personalized guide "{{resourceTitle}}" before starting your diet.',
-          'Direct download link:',
-          '{{resourceUrl}}',
-          'Wishing you a healthy journey!',
+          'Hello {{salutation}},',
+          '',
+          'Following the clinical review of your {{formTitle}}, here are your personalized recommendations:',
+          '',
+          '{{recommendations}}',
+          '',
+          'Wishing you continued health — NutriShift Care Team 🌿',
         ].join('\n'),
-        variablesHint: ['patientName', 'resourceTitle', 'resourceUrl'],
+        variablesHint: [
+          'salutation',
+          'patientName',
+          'formTitle',
+          'recommendations',
+          'practitionerName',
+          'assessmentDate',
+        ],
+        requiredVariables: ['salutation', 'formTitle', 'recommendations'],
+        channelOverrides: [],
         isActive: true,
       },
-      'system_seed'
-    ));
+      { actorId: 'system_seed', actorRole: 'system' }
+    );
+  }
 
   // Seed the canonical registered book asset with male/female variants
   const existingBook = await registeredAssetRepo.findBySlug(tenantId, 'weight-loss-25-tips');

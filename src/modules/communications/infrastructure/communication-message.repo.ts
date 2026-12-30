@@ -23,6 +23,9 @@ export type CreateMessageAuditInput = {
   subject?: string | null;
   body?: string | null;
   metadataJson?: Record<string, unknown> | null;
+  templateId?: string | null;
+  templateKey?: string | null;
+  templateVersion?: number | null;
   status?: 'queued' | 'dispatched' | 'delivered' | 'failed' | 'bounced' | 'read';
   providerMessageId?: string | null;
   errorCode?: string | null;
@@ -101,6 +104,12 @@ class CommunicationMessageRepository {
       subject: row.subject ? String(row.subject) : null,
       body: row.body ? String(row.body) : null,
       metadata_json: parsedMetadata,
+      template_id: row.template_id ? String(row.template_id) : null,
+      template_key: row.template_key ? String(row.template_key) : null,
+      template_version:
+        row.template_version !== null && row.template_version !== undefined
+          ? Number(row.template_version)
+          : null,
       status: row.status,
       provider_message_id: row.provider_message_id ? String(row.provider_message_id) : null,
       error_code: row.error_code ? String(row.error_code) : null,
@@ -135,6 +144,9 @@ class CommunicationMessageRepository {
       subject: input.subject || null,
       body: input.body || null,
       metadata_json: input.metadataJson ?? null,
+      template_id: input.templateId ?? null,
+      template_key: input.templateKey ?? null,
+      template_version: input.templateVersion ?? null,
       status: input.status || 'queued',
       provider_message_id: input.providerMessageId || null,
       error_code: input.errorCode || null,
@@ -149,9 +161,10 @@ class CommunicationMessageRepository {
       const sql = `
         INSERT INTO communication_messages (
           id, tenant_id, branch_id, correlation_id, source_module, direction, recipient_id, channel,
-          provider_account_id, provider_type, destination, subject, body, metadata_json, status,
+          provider_account_id, provider_type, destination, subject, body, metadata_json,
+          template_id, template_key, template_version, status,
           provider_message_id, error_code, error_message, dispatched_at, delivered_at, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `;
       const params = [
         record.id,
@@ -168,6 +181,9 @@ class CommunicationMessageRepository {
         record.subject ?? null,
         record.body ?? null,
         record.metadata_json ? JSON.stringify(record.metadata_json) : null,
+        record.template_id ?? null,
+        record.template_key ?? null,
+        record.template_version ?? null,
         record.status,
         record.provider_message_id ?? null,
         record.error_code ?? null,
@@ -320,6 +336,45 @@ class CommunicationMessageRepository {
       }
     }
     return results;
+  }
+
+  /**
+   * Batched lookup of communication audit rows for a set of correlation IDs within a tenant & sourceModule.
+   * Uses the composite index `idx_comm_correlation (correlation_id, source_module)` to prevent N+1 queries.
+   */
+  async findByCorrelationIds(
+    tenantId: string,
+    sourceModule: string,
+    correlationIds: readonly string[]
+  ): Promise<CommunicationMessageEntity[]> {
+    requireTenantId(tenantId, 'CommunicationMessageRepository.findByCorrelationIds');
+    const uniqueIds = Array.from(
+      new Set(correlationIds.map((id) => id.trim()).filter(Boolean))
+    );
+    if (uniqueIds.length === 0) return [];
+
+    const pool = getMariaDbPool();
+    if (pool) {
+      const placeholders = uniqueIds.map(() => '?').join(', ');
+      const [rows] = await pool.query<RowDataPacket[]>(
+        `SELECT * FROM communication_messages
+         WHERE tenant_id = ? AND source_module = ? AND correlation_id IN (${placeholders})
+         ORDER BY created_at DESC`,
+        [tenantId, sourceModule, ...uniqueIds]
+      );
+      return rows.map((r) => this.mapRowToEntity(r as Record<string, unknown>));
+    }
+
+    assertMariaDbOrTest(pool, 'CommunicationMessageRepository');
+    const idSet = new Set(uniqueIds);
+    return Array.from(this.inMemoryStore.values())
+      .filter(
+        (m) =>
+          m.tenant_id === tenantId &&
+          m.source_module === sourceModule &&
+          Boolean(m.correlation_id && idSet.has(m.correlation_id))
+      )
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
   }
 
   async findNonFailedByCorrelationAndDestination(

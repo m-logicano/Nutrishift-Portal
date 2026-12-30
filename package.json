@@ -16,6 +16,7 @@
         "seed:comms": "tsx --env-file=.env.local src/server/db/seed-platform-defaults.ts",
         "seed:inbody": "tsx --conditions=react-server --env-file=.env.local src/modules/service-reports/templates/inbody-catalog.seed.ts",
         "seed:occupations": "tsx --conditions=react-server --env-file=.env.local src/server/db/seed-occupations.ts",
+        "seed:templates": "tsx --env-file=.env.local src/server/db/seed-message-templates.ts",
         "seed:workflows": "tsx --env-file=.env.local src/server/db/seed-workflows.ts"
     },
     "dependencies": {

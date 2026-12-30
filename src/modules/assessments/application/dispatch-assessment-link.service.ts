@@ -3,11 +3,10 @@ import { ASSESSMENT_CONFIG } from '@/config/assessments';
 import { buildPersonalizedAssessmentUrl } from '@/lib/assessments/build-url';
 import { getRequiredDefaultTenantId } from '@/config/communications';
 import { CommunicationService } from '@/modules/communications/application/communication.service';
+import { messageTemplateService } from '@/modules/communications/application/templates/message-template.service';
+import { resolveRecipientLocale } from '@/modules/communications/application/templates/recipient-locale.resolver';
 import type { ICommunicationService } from '@/modules/communications/domain/contracts/communication-service';
-import {
-  renderTemplate,
-  renderWhatsAppAssessmentMessage,
-} from '@/modules/notifications/templates';
+import type { IMessageTemplatePort } from '@/modules/communications/domain/contracts/message-template.port';
 import {
   resolvePatientSalutationForPatient,
   type ResolvePatientSalutationInput,
@@ -73,6 +72,7 @@ export interface IAssessmentDispatcherService {
 
 interface DispatcherDeps {
   communicationService?: ICommunicationService;
+  templatePort?: Pick<IMessageTemplatePort, 'renderByKey' | 'renderByIdOrSlug'>;
   dispatchRepo?: IAssessmentDispatchRepository;
   catalogRepo?: Pick<IAssessmentFormCatalogRepository, 'findByFormId'>;
   resolveModality?: (appointmentId?: string | null) => Promise<AssessmentModality>;
@@ -144,6 +144,10 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
     return this.deps.communicationService ?? new CommunicationService();
   }
 
+  private getTemplatePort(): Pick<IMessageTemplatePort, 'renderByKey' | 'renderByIdOrSlug'> {
+    return this.deps.templatePort ?? messageTemplateService;
+  }
+
   private getDispatchRepository(): IAssessmentDispatchRepository {
     return this.deps.dispatchRepo ?? assessmentDispatchRepository;
   }
@@ -174,7 +178,8 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
     context: {
       salutation: string;
       formTitle: string | null;
-      customMessageTemplate: string | null;
+      defaultTemplateId: string | null;
+      locale: 'ar' | 'en';
     }
   ): Promise<ChannelDeliveryOutcome> {
     const phone = payload.patientPhone.trim();
@@ -184,6 +189,31 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
 
     try {
       const isSync = payload.dispatchMode === 'sync';
+      const vars = {
+        patientName: payload.patientName,
+        salutation: context.salutation,
+        formTitle:
+          context.formTitle ||
+          (context.locale === 'en' ? 'Clinical Assessment Form' : 'استمارة التقييم الإكلينيكي'),
+        assessmentUrl: targetUrl,
+      };
+      const templatePort = this.getTemplatePort();
+      const rendered = context.defaultTemplateId
+        ? await templatePort.renderByIdOrSlug({
+            tenantId,
+            idOrSlug: context.defaultTemplateId,
+            channel: 'whatsapp',
+            locale: context.locale,
+            variables: vars,
+          })
+        : await templatePort.renderByKey({
+            tenantId,
+            templateKey: 'assessments.invitation',
+            channel: 'whatsapp',
+            locale: context.locale,
+            variables: vars,
+          });
+
       const response = await this.getCommunicationService().sendMessage({
         tenantId,
         branchId: payload.branchId ?? null,
@@ -193,14 +223,12 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
         recipientId: payload.patientId,
         channel: 'whatsapp',
         destination: phone,
-        body: renderWhatsAppAssessmentMessage({
-          patientName: payload.patientName,
-          salutation: context.salutation,
-          formTitle: context.formTitle,
-          customMessageTemplate: context.customMessageTemplate,
-          assessmentUrl: targetUrl,
-          locale: 'ar',
-        }),
+        body: rendered.body,
+        auditBody: rendered.auditBody,
+        sourceTemplateId: rendered.sourceTemplateId,
+        sourceTemplateKey: rendered.sourceTemplateKey,
+        sourceTemplateVersion: rendered.sourceTemplateVersion,
+        metaHsm: rendered.metaHsm ?? null,
         priority: isSync ? 1 : 5,
         dispatchMode: payload.dispatchMode ?? 'outbox',
         idempotencyKey: `assess:${payload.appointmentId}:${payload.formId || 'default'}:whatsapp:${payload.attemptKey ?? 'initial'}`,
@@ -229,6 +257,8 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
     context: {
       salutation: string;
       formTitle: string | null;
+      defaultTemplateId: string | null;
+      locale: 'ar' | 'en';
     }
   ): Promise<ChannelDeliveryOutcome> {
     const email = payload.patientEmail?.trim() ?? '';
@@ -239,14 +269,32 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
       return { status: 'skipped_synthetic_email' };
     }
 
-    const rendered = renderTemplate('assessment_invitation', {
-      patientName: payload.patientName,
-      salutation: context.salutation,
-      formTitle: context.formTitle || 'استمارة التقييم الإكلينيكي',
-      assessmentUrl: targetUrl,
-    });
-
     try {
+      const vars = {
+        patientName: payload.patientName,
+        salutation: context.salutation,
+        formTitle:
+          context.formTitle ||
+          (context.locale === 'en' ? 'Clinical Assessment Form' : 'استمارة التقييم الإكلينيكي'),
+        assessmentUrl: targetUrl,
+      };
+      const templatePort = this.getTemplatePort();
+      const rendered = context.defaultTemplateId
+        ? await templatePort.renderByIdOrSlug({
+            tenantId,
+            idOrSlug: context.defaultTemplateId,
+            channel: 'email',
+            locale: context.locale,
+            variables: vars,
+          })
+        : await templatePort.renderByKey({
+            tenantId,
+            templateKey: 'assessments.invitation',
+            channel: 'email',
+            locale: context.locale,
+            variables: vars,
+          });
+
       const isSync = payload.dispatchMode === 'sync';
       const response = await this.getCommunicationService().sendMessage({
         tenantId,
@@ -259,6 +307,10 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
         destination: email,
         subject: rendered.subject,
         body: rendered.body,
+        auditBody: rendered.auditBody,
+        sourceTemplateId: rendered.sourceTemplateId,
+        sourceTemplateKey: rendered.sourceTemplateKey,
+        sourceTemplateVersion: rendered.sourceTemplateVersion,
         priority: isSync ? 1 : 5,
         dispatchMode: payload.dispatchMode ?? 'outbox',
         idempotencyKey: `assess:${payload.appointmentId}:${payload.formId || 'default'}:email:${payload.attemptKey ?? 'initial'}`,
@@ -302,8 +354,9 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
     const effectiveBaseUrl = payload.baseFormUrl || resolvedFormDef?.baseUrl;
     const effectiveUrlParams = payload.urlParamsMapping ?? resolvedFormDef?.urlParams;
     const effectiveFormTitleAr = payload.formTitleAr ?? resolvedFormDef?.titleAr ?? null;
-    const effectiveDispatchMessageAr =
-      payload.dispatchMessageAr ?? resolvedFormDef?.dispatchMessageAr ?? null;
+    const effectiveDefaultTemplateId =
+      payload.defaultTemplateId ?? resolvedFormDef?.defaultTemplateId ?? null;
+    const effectiveLocale = resolveRecipientLocale({});
 
     const modality =
       payload.modality ??
@@ -422,7 +475,8 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
       outcomes.whatsapp = await this.sendWhatsAppChannel(payload, targetUrl, tenantId, {
         salutation,
         formTitle: effectiveFormTitleAr,
-        customMessageTemplate: effectiveDispatchMessageAr,
+        defaultTemplateId: effectiveDefaultTemplateId,
+        locale: effectiveLocale,
       });
     }
     if (payload.targetChannels.includes('email')) {
@@ -433,6 +487,8 @@ export class AssessmentDispatcherService implements IAssessmentDispatcherService
         {
           salutation,
           formTitle: effectiveFormTitleAr,
+          defaultTemplateId: effectiveDefaultTemplateId,
+          locale: effectiveLocale,
         }
       );
     }

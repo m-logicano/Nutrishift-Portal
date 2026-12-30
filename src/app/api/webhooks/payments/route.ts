@@ -135,6 +135,22 @@ export async function POST(req: NextRequest) {
           // Grace period state: keep patient flagged as past_due for 3-day dunning
           await updatePatientTier(patientId, 'past_due');
           revalidateTag(`patient-${patientId}`, { expire: 0 });
+          const failedEmail = invoice.customer_email;
+          if (failedEmail) {
+            const { getRequiredDefaultTenantId } = await import('@/config/communications');
+            const tenantId = invoice.metadata?.tenant_id?.trim() || getRequiredDefaultTenantId();
+            await sendNotification({
+              tenantId,
+              channel: 'email',
+              type: 'payment_failed',
+              to: failedEmail,
+              patientId,
+              templateData: {
+                patientName: invoice.customer_name || 'Customer',
+                gracePeriodDays: '3',
+              },
+            });
+          }
         }
         break;
       }

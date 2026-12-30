@@ -108,6 +108,7 @@ export const PERMISSION_KEYS = [
   'admin:ai:manage_accounts',
   'admin:ai:manage_shared_vault',
   'admin:ai:manage_profiles',
+  'admin:communications:templates_manage',
 ] as const;
 
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
@@ -506,6 +507,13 @@ export const PERMISSION_DEFINITIONS: Record<PermissionKey, PermissionDefinition>
     action: 'manage_profiles',
     risk: 'operational',
   },
+  'admin:communications:templates_manage': {
+    key: 'admin:communications:templates_manage',
+    domain: 'admin',
+    resource: 'communications',
+    action: 'templates_manage',
+    risk: 'critical',
+  },
 };
 
 /**
@@ -562,6 +570,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     'admin:ai:read',
     'admin:ai:manage_accounts',
     'admin:ai:manage_profiles',
+    'admin:communications:templates_manage',
   ],
   dietitian: [
     'clinical:appointments:read',

@@ -120,6 +120,50 @@ describe('US3: AssessmentSettingsService Unit Tests (T024)', () => {
     );
   });
 
+  it('persists defaultTemplateId without silently dropping it and normalizes blank values to null', async () => {
+    const saved = await service.saveForm(
+      {
+        formId: 'form_with_template',
+        formKind: 'external',
+        titleAr: 'استمارة مرتبطة بقالب',
+        titleEn: 'Template-linked Form',
+        platform: 'fillout',
+        baseUrl: 'https://forms.fillout.com/t/linked123',
+        defaultTemplateId: '  mtpl_custom_99  ',
+      },
+      'admin@nutrishift.com'
+    );
+
+    expect(saved.defaultTemplateId).toBe('mtpl_custom_99');
+    expect(mockCatalogRepo.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        formId: 'form_with_template',
+        defaultTemplateId: 'mtpl_custom_99',
+      })
+    );
+
+    const savedCleared = await service.saveForm(
+      {
+        formId: 'form_without_template',
+        formKind: 'external',
+        titleAr: 'استمارة بدون قالب',
+        titleEn: 'Default Template Form',
+        platform: 'fillout',
+        baseUrl: 'https://forms.fillout.com/t/default123',
+        defaultTemplateId: '   ',
+      },
+      'admin@nutrishift.com'
+    );
+
+    expect(savedCleared.defaultTemplateId).toBeNull();
+    expect(mockCatalogRepo.upsert).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        formId: 'form_without_template',
+        defaultTemplateId: null,
+      })
+    );
+  });
+
   it('seedPlatformDefaults triggers seeding for both forms and rules', async () => {
     const result = await service.seedPlatformDefaults();
     expect(result.formsSeeded).toBe(2);

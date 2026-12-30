@@ -231,6 +231,7 @@ export function AdminSidebar({
           color: 'text-blue-600',
           subItems: [
             { href: '/admin/communications/chat', label: t.adminShell.nav.commsChat },
+            { href: '/admin/communications/templates', label: isEn ? 'Message Templates' : 'قوالب الرسائل' },
             { href: '/admin/communications/campaigns', label: t.adminShell.nav.commsCampaigns },
             { href: '/admin/communications/logs', label: t.adminShell.nav.commsLogs },
             { href: '/admin/communications/providers', label: t.adminShell.nav.commsProviders },

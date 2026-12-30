@@ -32,13 +32,23 @@ export interface PatientDispatchRequest {
   readonly channel: PatientCommunicationChannel;
   readonly subject?: string | null;
   readonly body: string;
+  readonly auditBody?: string | null;
+  readonly sourceTemplateId?: string | null;
+  readonly sourceTemplateKey?: string | null;
+  readonly sourceTemplateVersion?: number | null;
+  readonly metaHsm?: {
+    readonly templateName: string;
+    readonly languageCode: string;
+    readonly positionalParameters: readonly string[];
+  } | null;
   readonly resourceRef?: ResourceRef | null;
   readonly resolvedResource?: ResolvedResourcePayload | null;
   readonly grantEntitlement?: boolean;
   readonly sendAsDocument?: boolean;
   readonly authorUserId?: string | null;
-  readonly sourceModule: 'chat' | 'workflows' | 'notifications';
+  readonly sourceModule: 'chat' | 'workflows' | 'notifications' | 'assessments';
   readonly correlationId?: string | null;
+  readonly metadata?: Record<string, unknown> | null;
   readonly idempotencyKey?: string | null;
   readonly workflowInstanceId?: string | null;
   readonly dispatchMode?: 'sync' | 'outbox';
@@ -129,6 +139,7 @@ export class PatientDispatchService {
     const finalUrl = resolvedResource?.directDownloadUrl ?? resolvedResource?.url ?? null;
     const finalSubject = request.subject?.trim() || resolvedResource?.suggestedSubject || null;
     const metadata: Record<string, unknown> = {
+      ...(request.metadata ?? {}),
       ...(resolvedResource ? { resourceRef: resolvedResource.ref, resourceTitle: resolvedResource.title, resourceUrl: finalUrl, matchedVariantKey: resolvedResource.matchedVariantKey } : {}),
       ...(request.workflowInstanceId ? { workflowInstanceId: request.workflowInstanceId } : {}),
       ...(entitlementGranted ? { entitlementGranted: true } : {}),
@@ -163,8 +174,11 @@ export class PatientDispatchService {
         providerType: 'internal_in_app',
         destination: patient.name,
         subject: finalSubject,
-        body: request.body,
+        body: request.auditBody ?? request.body,
         metadataJson: metadata,
+        templateId: request.sourceTemplateId ?? null,
+        templateKey: request.sourceTemplateKey ?? null,
+        templateVersion: request.sourceTemplateVersion ?? null,
         status: 'dispatched',
         dispatchedAt: undefined,
       });
@@ -208,6 +222,11 @@ export class PatientDispatchService {
       destination,
       subject: finalSubject ?? undefined,
       body: request.body,
+      auditBody: request.auditBody ?? null,
+      sourceTemplateId: request.sourceTemplateId ?? null,
+      sourceTemplateKey: request.sourceTemplateKey ?? null,
+      sourceTemplateVersion: request.sourceTemplateVersion ?? null,
+      metaHsm: request.metaHsm ?? null,
       metadata,
       attachments,
       priority: request.sourceModule === 'chat' ? 1 : 5,
