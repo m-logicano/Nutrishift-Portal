@@ -4323,3 +4323,243 @@ M .mcp.json
 a500d87 feat(patients): canonicalize synthetic portal emails, disable invite_user, and resolve active customers
 dbb801c fix(auth): prevent Patient/Customer System Users from leaking into staff and strip Desk roles
 [2026-12-28 03:25:14] [SUCCESS] Completed Execution successfully.
+
+============================================================
+NutriShift Portal - Automated Feature Commit Run
+Started At: 2026-12-30 18:59:17 | Mode: DRY-RUN
+Manifest: scratch/commits_manifest_batch15.json | Commits: 6
+============================================================
+[2026-12-30 18:59:17] [INFO] Verified manifest safety: 190 files queued, 2 excluded.
+[2026-12-30 18:59:17] [INFO] Excluded [M]: .mcp.json (Local MCP server configuration (adds zite/fillout endpoints); gitignored and excluded per repository convention)
+[2026-12-30 18:59:17] [INFO] Excluded [M]: .vscode/mcp.json (Local VS Code MCP server configuration (adds zite/fillout endpoints); gitignored and excluded per repository convention)
+[2026-12-30 18:59:17] [INFO] ------------------------------------------------------------
+[2026-12-30 18:59:17] [INFO] Step [01/06] Commit 01: docs(appointments): add next-appointment follow-up plans design spec (1 files)
+[2026-12-30 18:59:17] [INFO] [DRY-RUN] Verified 1 files; message has 6 lines.
+[2026-12-30 18:59:17] [INFO] ------------------------------------------------------------
+[2026-12-30 18:59:17] [INFO] Step [02/06] Commit 02: feat(vitals): add in-place vital signs editing, HTTP GET vitals loading, and same-day vitals prefill (36 files)
+[2026-12-30 18:59:17] [INFO] [DRY-RUN] Verified 36 files; message has 41 lines.
+[2026-12-30 18:59:17] [INFO] ------------------------------------------------------------
+[2026-12-30 18:59:17] [INFO] Step [03/06] Commit 03: feat(templates): build unified message templates platform, studio UI, revision history, and DIP usage registry (93 files)
+[2026-12-30 18:59:17] [INFO] [DRY-RUN] Verified 93 files; message has 98 lines.
+[2026-12-30 18:59:17] [INFO] ------------------------------------------------------------
+[2026-12-30 18:59:17] [INFO] Step [04/06] Commit 04: feat(templates): wire portal, booking, auth, and admin share modals to unified templates (12 files)
+[2026-12-30 18:59:17] [INFO] [DRY-RUN] Verified 12 files; message has 17 lines.
+[2026-12-30 18:59:17] [INFO] ------------------------------------------------------------
+[2026-12-30 18:59:17] [INFO] Step [05/06] Commit 05: feat(assessments): add private conclusions, public recommendations, and delivery tracking UI (30 files)
+[2026-12-30 18:59:17] [INFO] [DRY-RUN] Verified 30 files; message has 35 lines.
+[2026-12-30 18:59:17] [INFO] ------------------------------------------------------------
+[2026-12-30 18:59:17] [INFO] Step [06/06] Commit 06: feat(communications): migrate chat threads to HTTP GET route and upgrade campaign composer with template attribution (18 files)
+[2026-12-30 18:59:17] [INFO] [DRY-RUN] Verified 18 files; message has 23 lines.
+[2026-12-30 18:59:18] [INFO] ============================================================
+[2026-12-30 18:59:18] [INFO] Remaining git status entries:
+M .mcp.json
+ M .vscode/mcp.json
+ M package.json
+ M src/actions/__tests__/care-assessment-modal-actions.test.ts
+ M src/actions/__tests__/care-fail-loud.test.ts
+ M src/actions/__tests__/inbody-capture.action.test.ts
+ M src/actions/campaigns.ts
+ M src/actions/care.ts
+ M src/actions/communications.ts
+ M src/actions/inbody-capture.ts
+ M src/actions/resources.ts
+ M src/actions/service-reports.ts
+ M src/app/(auth)/login/page.tsx
+ M src/app/admin/communications/campaigns/page.tsx
+ M src/app/admin/communications/chat/page.tsx
+ M src/app/admin/notifications/broadcast/page.tsx
+ M src/app/admin/online-care/assessments/[id]/page.tsx
+ M src/app/admin/resources/layout.tsx
+ M src/app/admin/resources/page.tsx
+ M src/app/admin/resources/templates/page.tsx
+ M src/app/admin/settings/assessments/forms/page.tsx
+ M src/app/admin/settings/assessments/forms/views/FormDefinitionDialog.tsx
+ M src/app/admin/settings/assessments/forms/views/FormsCatalogView.tsx
+ M src/app/api/webhooks/payments/route.ts
+ M src/app/book/page.tsx
+ M src/app/page.tsx
+ M src/components/admin/AdminSidebar.tsx
+ M src/components/admin/AppointmentsDirectory.tsx
+ M src/components/admin/PublicBookingShareCard.tsx
+ M src/components/admin/care/AssessmentsQueueView.tsx
+ M src/components/admin/care/PatientVitalSignsDialog.tsx
+ M src/components/admin/financial/ReceiptPrintModal.tsx
+ M src/components/admin/patients/PatientAppointmentsList.tsx
+ M src/components/admin/patients/PatientAssessmentsPanel.tsx
+ M src/components/admin/patients/PatientInBodyQuickCapture.tsx
+ M src/components/admin/patients/PatientVitalsTable.tsx
+ M src/components/admin/patients/assessments/AssessmentEntryCard.tsx
+ M src/components/admin/patients/assessments/PatientAssessmentsLedgerView.tsx
+ M src/components/admin/patients/assessments/assessment-view-helpers.ts
+ M src/components/admin/patients/communications/PatientMessageTimeline.tsx
+ M src/components/admin/patients/inbody/PatientInBodyCaptureModal.tsx
+ M src/components/admin/patients/inbody/__tests__/PatientInBodyCaptureModal.test.tsx
+ D src/components/admin/resources/MessageTemplateDialog.tsx
+ M src/components/admin/resources/ResourceFormDialog.tsx
+ M src/components/assessments/AppointmentAssessmentsModal.tsx
+ M src/components/assessments/AssessmentLinkActions.test.tsx
+ M src/components/assessments/AssessmentLinkActions.tsx
+ M src/components/communications/CampaignComposerModal.tsx
+ M src/components/communications/ChatMessageThread.tsx
+ M src/components/layout/Footer.tsx
+ M src/components/layout/Header.tsx
+ M src/components/notifications/NotificationBroadcastForm.tsx
+ M src/components/portal/ManualPaymentModal.tsx
+ M src/components/portal/UnifiedPortalApp.tsx
+ M src/components/vitals/AppointmentVitalsModal.tsx
+ M src/components/vitals/__tests__/AppointmentVitalsModal.test.tsx
+ M src/config/assessments.ts
+ M src/config/care.ts
+ M src/config/communications.ts
+ M src/config/permissions.ts
+ M src/copy/appointments.ts
+ M src/copy/assessments.ar.ts
+ M src/copy/assessments.en.ts
+ M src/copy/auth.ts
+ M src/copy/care.ts
+ M src/copy/notifications.ar.ts
+ M src/copy/notifications.en.ts
+ M src/copy/settings.ts
+ M src/lib/communications/patient-communications.service.ts
+ M src/lib/erpnext/services.ts
+ M src/lib/erpnext/types.ts
+ M src/lib/patients/patient-profile-sections.service.ts
+ M src/lib/queue/workers.ts
+ M src/lib/templates/interpolate.test.ts
+ M src/lib/templates/interpolate.ts
+ M src/lib/workflows/workflow-catalog.ts
+ M src/modules/admin/appointment-desk.ts
+ M src/modules/assessments/application/__tests__/assessment-settings.service.test.ts
+ M src/modules/assessments/application/__tests__/dispatch-assessment-link.service.test.ts
+ M src/modules/assessments/application/__tests__/resolve-appointment-prefill.test.ts
+ M src/modules/assessments/application/assessment-settings.service.ts
+ M src/modules/assessments/application/dispatch-assessment-link.service.ts
+ M src/modules/assessments/application/ports/assessment.ports.ts
+ M src/modules/assessments/application/resolve-appointment-prefill.ts
+ M src/modules/assessments/application/resume-held-after-vitals.service.ts
+ M src/modules/assessments/domain/assessment.types.ts
+ M src/modules/assessments/domain/prefill-vitals.ts
+ M src/modules/assessments/infrastructure/repositories/assessment-form-catalog.repo.ts
+ M src/modules/assessments/infrastructure/repositories/assessment-ledger.repo.ts
+ M src/modules/auth/application/__tests__/whatsapp-otp.service.test.ts
+ M src/modules/auth/application/whatsapp-otp.service.ts
+ M src/modules/care/domain/care-gateway.interface.ts
+ M src/modules/care/domain/vitals-classifier.ts
+ M src/modules/care/domain/vitals.types.ts
+ M src/modules/care/infrastructure/erpnext-care.gateway.ts
+ M src/modules/care/infrastructure/erpnext-care.schema.ts
+ M src/modules/communications/application/campaign-runner.service.ts
+ M src/modules/communications/application/communication.service.ts
+ M src/modules/communications/application/patient-dispatch.service.ts
+ M src/modules/communications/application/workflow-actions.ts
+ M src/modules/communications/domain/contracts/channel-adapter.ts
+ M src/modules/communications/domain/contracts/communication-service.ts
+ M src/modules/communications/domain/outbox-payload.types.ts
+ M src/modules/communications/infrastructure/adapters/meta-whatsapp.adapter.ts
+ M src/modules/communications/infrastructure/communication-message.repo.ts
+ D src/modules/notifications/__tests__/templates.test.ts
+ M src/modules/notifications/application/broadcast.service.ts
+ M src/modules/notifications/application/cohort-filter.service.ts
+ M src/modules/notifications/application/orchestrator.service.ts
+ M src/modules/notifications/domain/broadcast.types.ts
+ M src/modules/notifications/domain/contracts/notification-orchestrator.contract.ts
+ D src/modules/notifications/templates.ts
+ M src/modules/resources/__tests__/resource-registry-and-url.test.ts
+ M src/modules/resources/application/resource-admin.service.ts
+ M src/modules/resources/infrastructure/providers/assessment-form.provider.ts
+ M src/modules/resources/infrastructure/providers/message-template.provider.ts
+ M src/modules/resources/infrastructure/providers/registered-asset.provider.ts
+ D src/modules/resources/infrastructure/repos/message-template.repo.ts
+ M src/server/db/schema.ts
+ M src/server/db/seed-resource-defaults.ts
+ M src/views/admin/care/AssessmentDetailView.tsx
+ M src/views/admin/patients/PatientProfileWorkspace.tsx
+ D src/views/admin/resources/MessageTemplatesView.tsx
+ M src/views/admin/resources/ResourceLibraryView.tsx
+ M src/views/auth/LoginView.tsx
+ M src/views/communications/CampaignsLedgerView.tsx
+ M src/views/communications/CommunicationLogsView.tsx
+ M src/views/communications/DoctorPatientChatView.tsx
+ M src/views/notifications/NotificationBroadcastView.tsx
+ M src/views/portal/PortalBookingView.tsx
+ M test/modules/assessments/assessment-dispatch-status.test.ts
+ M test/modules/communications/campaign-lifecycle.test.ts
+ M test/modules/communications/chat-view.test.ts
+?? docs/superpowers/specs/2026-12-29-next-appointment-follow-up-plans-design.md
+?? src/actions/__tests__/assessment-recommendations.test.ts
+?? src/actions/assessment-recommendations.ts
+?? src/actions/message-templates.ts
+?? src/app/admin/communications/templates/
+?? src/app/api/admin/appointments/
+?? src/app/api/admin/communications/
+?? src/app/api/portal/message-templates/
+?? src/components/admin/assessments/AssessmentConclusionsPanel.tsx
+?? src/components/admin/assessments/__tests__/AssessmentConclusionsPanel.test.tsx
+?? src/components/communications/MessageDeliveryStatusBadge.tsx
+?? src/components/communications/PatientMessageDispatchControl.tsx
+?? src/components/communications/PatientMessagePreviewModal.tsx
+?? src/config/message-templates.ts
+?? src/copy/message-templates.ar.ts
+?? src/copy/message-templates.en.ts
+?? src/copy/message-templates.ts
+?? src/lib/assessments/recommendation-dispatch-summary.test.ts
+?? src/lib/assessments/recommendation-dispatch-summary.ts
+?? src/lib/bootstrap/register-template-usage-providers.ts
+?? src/lib/care/
+?? src/lib/communications/channel-readiness.service.ts
+?? src/lib/templates/render-client.ts
+?? src/modules/care/infrastructure/__tests__/erpnext-care-vitals-update.test.ts
+?? src/modules/communications/application/__tests__/campaign-runner.service.test.ts
+?? src/modules/communications/application/chat-thread.service.ts
+?? src/modules/communications/application/templates/
+?? src/modules/communications/domain/contracts/message-template.port.ts
+?? src/modules/communications/domain/contracts/template-usage.port.ts
+?? src/modules/communications/domain/templates/
+?? src/modules/communications/infrastructure/templates/
+?? src/modules/notifications/application/__tests__/
+?? src/server/db/migrations/065-assessment-conclusions-and-recommendations.sql
+?? src/server/db/migrations/066-unified-message-templates-platform.sql
+?? src/server/db/seed-message-templates.ts
+?? src/views/communications/MessageTemplateStudioView.tsx
+?? src/views/communications/MessageTemplatesCatalogView.tsx
+[2026-12-30 18:59:18] [SUCCESS] Completed Dry Run successfully.
+
+============================================================
+NutriShift Portal - Automated Feature Commit Run
+Started At: 2026-12-30 18:59:23 | Mode: EXECUTE
+Manifest: scratch/commits_manifest_batch15.json | Commits: 6
+============================================================
+[2026-12-30 18:59:24] [INFO] Verified manifest safety: 190 files queued, 2 excluded.
+[2026-12-30 18:59:24] [INFO] Excluded [M]: .mcp.json (Local MCP server configuration (adds zite/fillout endpoints); gitignored and excluded per repository convention)
+[2026-12-30 18:59:24] [INFO] Excluded [M]: .vscode/mcp.json (Local VS Code MCP server configuration (adds zite/fillout endpoints); gitignored and excluded per repository convention)
+[2026-12-30 18:59:24] [INFO] ------------------------------------------------------------
+[2026-12-30 18:59:24] [INFO] Step [01/06] Commit 01: docs(appointments): add next-appointment follow-up plans design spec (1 files)
+[2026-12-30 18:59:24] [SUCCESS] Committed ec08ac8: docs(appointments): add next-appointment follow-up plans design spec
+[2026-12-30 18:59:24] [INFO] ------------------------------------------------------------
+[2026-12-30 18:59:24] [INFO] Step [02/06] Commit 02: feat(vitals): add in-place vital signs editing, HTTP GET vitals loading, and same-day vitals prefill (36 files)
+[2026-12-30 18:59:27] [SUCCESS] Committed 7e8051d: feat(vitals): add in-place vital signs editing, HTTP GET vitals loading, and same-day vitals prefill
+[2026-12-30 18:59:27] [INFO] ------------------------------------------------------------
+[2026-12-30 18:59:27] [INFO] Step [03/06] Commit 03: feat(templates): build unified message templates platform, studio UI, revision history, and DIP usage registry (93 files)
+[2026-12-30 18:59:30] [SUCCESS] Committed c6538af: feat(templates): build unified message templates platform, studio UI, revision history, and DIP usage registry
+[2026-12-30 18:59:30] [INFO] ------------------------------------------------------------
+[2026-12-30 18:59:30] [INFO] Step [04/06] Commit 04: feat(templates): wire portal, booking, auth, and admin share modals to unified templates (12 files)
+[2026-12-30 18:59:31] [SUCCESS] Committed 758c67a: feat(templates): wire portal, booking, auth, and admin share modals to unified templates
+[2026-12-30 18:59:31] [INFO] ------------------------------------------------------------
+[2026-12-30 18:59:31] [INFO] Step [05/06] Commit 05: feat(assessments): add private conclusions, public recommendations, and delivery tracking UI (30 files)
+[2026-12-30 18:59:33] [SUCCESS] Committed e1c7e19: feat(assessments): add private conclusions, public recommendations, and delivery tracking UI
+[2026-12-30 18:59:33] [INFO] ------------------------------------------------------------
+[2026-12-30 18:59:33] [INFO] Step [06/06] Commit 06: feat(communications): migrate chat threads to HTTP GET route and upgrade campaign composer with template attribution (18 files)
+[2026-12-30 18:59:34] [SUCCESS] Committed 162619a: feat(communications): migrate chat threads to HTTP GET route and upgrade campaign composer with template attribution
+[2026-12-30 18:59:35] [INFO] ============================================================
+[2026-12-30 18:59:35] [INFO] Remaining git status entries:
+M .mcp.json
+ M .vscode/mcp.json
+ M project-docs/git-commit-progress.log
+[2026-12-30 18:59:35] [INFO] Committed history:
+162619a feat(communications): migrate chat threads to HTTP GET route and upgrade campaign composer with template attribution
+e1c7e19 feat(assessments): add private conclusions, public recommendations, and delivery tracking UI
+758c67a feat(templates): wire portal, booking, auth, and admin share modals to unified templates
+c6538af feat(templates): build unified message templates platform, studio UI, revision history, and DIP usage registry
+7e8051d feat(vitals): add in-place vital signs editing, HTTP GET vitals loading, and same-day vitals prefill
+ec08ac8 docs(appointments): add next-appointment follow-up plans design spec
+[2026-12-30 18:59:35] [SUCCESS] Completed Execution successfully.
