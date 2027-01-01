@@ -86,6 +86,118 @@ export async function requirePatient(): Promise<PatientSession> {
   };
 }
 
+export type ApiStaffAuthResult =
+  | { readonly ok: true; readonly staff: StaffSession }
+  | { readonly ok: false; readonly status: 401 | 403; readonly error: string };
+
+async function resolveStaffSessionFromUser(
+  user: Record<string, unknown>,
+  allowedRoles: readonly StaffRole[]
+): Promise<ApiStaffAuthResult | { readonly ok: false; readonly status: 403; readonly error: string; readonly redirectPath: string }> {
+  const role = (user.role as UserRole) || 'free';
+  const kind = (user.kind as UserKind) || (isStaffRoleId(role) ? 'staff' : 'patient');
+
+  if (kind !== 'staff') {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Forbidden: staff access required',
+      redirectPath: '/dashboard?reason=staff_only',
+    };
+  }
+
+  const userId = (user.id as string) || '';
+  const email = (user.email as string) || '';
+  const emailLower = email.trim().toLowerCase();
+
+  if (await isStaffUserRevoked([userId, emailLower])) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Forbidden: account disabled',
+      redirectPath: '/login?reason=account_disabled',
+    };
+  }
+
+  const staffRole = await resolveEffectiveStaffRole(user, role, userId, emailLower);
+  if (!staffRole) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Forbidden: invalid staff role',
+      redirectPath: '/login?reason=invalid_staff_role',
+    };
+  }
+
+  if (allowedRoles.length > 0 && !allowedRoles.includes(staffRole)) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Forbidden: insufficient staff role',
+      redirectPath: '/admin/dashboard?reason=insufficient_role',
+    };
+  }
+
+  return {
+    ok: true,
+    staff: {
+      userId,
+      email,
+      name: (user.name as string) || '',
+      kind: 'staff',
+      staffRole,
+      role: staffRole,
+      patientId: (user.patient_id as string) || undefined,
+    },
+  };
+}
+
+async function resolveEffectiveStaffRole(
+  user: Record<string, unknown>,
+  role: UserRole,
+  userId: string,
+  emailLower: string
+): Promise<StaffRole | null> {
+  const impersonation = await getActiveImpersonationSession();
+  if (impersonation && isStaffRoleId(impersonation.assumedRole)) {
+    return impersonation.assumedRole;
+  }
+
+  const rawStaffRole = (user.staffRole as string) || (isStaffRoleId(role) ? role : '');
+  let staffRole: StaffRole | null = isStaffRoleId(rawStaffRole) ? rawStaffRole : null;
+
+  if (userId || emailLower) {
+    const overrides = await getStaffOverrides();
+    const override = overrides[userId] ?? (emailLower ? overrides[emailLower] : undefined);
+    if (override && isStaffRoleId(override.roleId)) {
+      staffRole = override.roleId;
+    }
+  }
+
+  return staffRole;
+}
+
+/**
+ * Non-redirecting staff auth guard for HTTP Route Handlers.
+ * Returns structured 401/403 status instead of throwing NEXT_REDIRECT.
+ */
+export async function getApiStaffSession(
+  ...allowedRoles: StaffRole[]
+): Promise<ApiStaffAuthResult> {
+  const session = await auth();
+  const user = session?.user as Record<string, unknown> | undefined;
+  if (!user) {
+    return { ok: false, status: 401, error: 'Unauthorized: staff session required' };
+  }
+
+  const resolved = await resolveStaffSessionFromUser(user, allowedRoles);
+  if (!resolved.ok) {
+    return { ok: false, status: resolved.status, error: resolved.error };
+  }
+
+  return resolved;
+}
+
 /**
  * Strictly gates staff/admin console views (Receptionist desk, Patient directory, Ops).
  * Honors active revocation, impersonation assumedRole, and live StaffOverridesRegistry,
@@ -93,55 +205,14 @@ export async function requirePatient(): Promise<PatientSession> {
  */
 export async function requireStaff(...allowedRoles: StaffRole[]): Promise<StaffSession> {
   const user = await getRawUser();
-  const role = (user.role as UserRole) || 'free';
-  const kind = (user.kind as UserKind) || (isStaffRoleId(role) ? 'staff' : 'patient');
+  const resolved = await resolveStaffSessionFromUser(user, allowedRoles);
 
-  if (kind !== 'staff') {
-    redirect('/dashboard?reason=staff_only');
+  if (!resolved.ok) {
+    const target = 'redirectPath' in resolved ? resolved.redirectPath : '/login?reason=session_expired';
+    redirect(target);
   }
 
-  const userId = (user.id as string) || '';
-  const emailLower = ((user.email as string) || '').trim().toLowerCase();
-
-  if (await isStaffUserRevoked([userId, emailLower])) {
-    redirect('/login?reason=account_disabled');
-  }
-
-  const impersonation = await getActiveImpersonationSession();
-  let staffRole: StaffRole | null = null;
-
-  if (impersonation && isStaffRoleId(impersonation.assumedRole)) {
-    staffRole = impersonation.assumedRole;
-  } else {
-    const rawStaffRole = (user.staffRole as string) || (isStaffRoleId(role) ? role : '');
-    staffRole = isStaffRoleId(rawStaffRole) ? rawStaffRole : null;
-
-    if (userId || emailLower) {
-      const overrides = await getStaffOverrides();
-      const override = overrides[userId] ?? (emailLower ? overrides[emailLower] : undefined);
-      if (override && isStaffRoleId(override.roleId)) {
-        staffRole = override.roleId;
-      }
-    }
-  }
-
-  if (!staffRole) {
-    redirect('/login?reason=invalid_staff_role');
-  }
-
-  if (allowedRoles.length > 0 && !allowedRoles.includes(staffRole)) {
-    redirect('/admin/dashboard?reason=insufficient_role');
-  }
-
-  return {
-    userId,
-    email: (user.email as string) || '',
-    name: (user.name as string) || '',
-    kind: 'staff',
-    staffRole,
-    role: staffRole,
-    patientId: (user.patient_id as string) || undefined,
-  };
+  return resolved.staff;
 }
 
 /**
