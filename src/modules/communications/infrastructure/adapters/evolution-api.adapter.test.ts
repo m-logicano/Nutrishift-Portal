@@ -51,6 +51,57 @@ describe('EvolutionApiAdapter', () => {
     expect(result.providerMessageId).toBe('BAE51234');
   });
 
+  it('normalizes local Egyptian numbers without country code before dispatch', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ key: { id: 'EG-LOCAL-1' } }), { status: 201 })
+    );
+
+    const result = await adapter.dispatch(TEST_CONFIG, {
+      ...TEST_PAYLOAD,
+      destination: '01009432541',
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://evo.example.com/message/sendText/Nutrishift-Test',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ number: '201009432541', text: 'Hello from Nutrishift' }),
+      })
+    );
+    expect(result.providerMessageId).toBe('EG-LOCAL-1');
+  });
+
+  it('preserves valid non-Egyptian international numbers', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ key: { id: 'INTL-1' } }), { status: 201 })
+    );
+
+    await adapter.dispatch(TEST_CONFIG, {
+      ...TEST_PAYLOAD,
+      destination: '+966501234567',
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://evo.example.com/message/sendText/Nutrishift-Test',
+      expect.objectContaining({
+        body: JSON.stringify({ number: '966501234567', text: 'Hello from Nutrishift' }),
+      })
+    );
+  });
+
+  it('fails loudly without calling Evolution API when destination phone is invalid', async () => {
+    await expect(
+      adapter.dispatch(TEST_CONFIG, { ...TEST_PAYLOAD, destination: '12345' })
+    ).rejects.toThrow('Invalid WhatsApp destination phone number "12345"');
+
+    await expect(
+      adapter.dispatch(TEST_CONFIG, { ...TEST_PAYLOAD, destination: '+201999999999' })
+    ).rejects.toThrow('Invalid WhatsApp destination phone number "+201999999999"');
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('dispatches buffered attachments as base64 data URIs to sendMedia', async () => {
     fetchMock.mockResolvedValueOnce(
       new Response(JSON.stringify({ key: { id: 'MEDIA-123' } }), { status: 201 })

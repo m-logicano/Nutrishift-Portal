@@ -1,4 +1,5 @@
 import { EVOLUTION_API_CONFIG } from '@/config/communications';
+import { toWhatsAppE164 } from '@/lib/phone/phone-utils';
 import type {
   IChannelAdapter,
   ChannelDispatchPayload,
@@ -34,7 +35,12 @@ export class EvolutionApiAdapter implements IChannelAdapter<EvolutionApiConfig> 
     config: EvolutionApiConfig,
     payload: ChannelDispatchPayload
   ): Promise<ChannelDispatchResponse> {
-    const cleanNumber = payload.destination.replace(/\D/g, '');
+    const cleanNumber = toWhatsAppE164(payload.destination);
+    if (!cleanNumber) {
+      throw new Error(
+        `Evolution API Dispatch Error: Invalid WhatsApp destination phone number "${payload.destination}"`
+      );
+    }
     const prepared = this.buildDispatchRequest(config, payload, cleanNumber);
     const result = await this.postJson(prepared.endpoint, config.apiKey, prepared.body);
 
