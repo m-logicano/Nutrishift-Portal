@@ -363,7 +363,7 @@ export async function getPatientVitalSigns(
 
   try {
     return await erpnext.get<VitalSignsDoc[]>(
-      `/api/resource/Vital Signs?filters=[["patient","=","${encodeURIComponent(patientId)}"]]&fields=["name","patient","appointment","signs_date","signs_time","weight","height","bmi","upper_waist","lower_waist","mid_waist","waist_to_height_ratio","bmi_class","body_mass_classification","bp_systolic","bp_diastolic","pulse","spo2","respiratory_rate","temperature","rbs","vital_signs_note","nutrition_note","creation","modified"]&order_by=signs_date desc,creation desc&limit_page_length=30`,
+      `/api/resource/Vital Signs?filters=[["patient","=","${encodeURIComponent(patientId)}"]]&fields=["name","patient","appointment","signs_date","signs_time","weight","height","bmi","upper_waist","lower_waist","mid_waist","waist_to_height_ratio","bmi_class","body_mass_classification","bp_systolic","bp_diastolic","pulse","spo2","respiratory_rate","temperature","rbs","vital_signs_note","nutrition_note","owner","docstatus","creation","modified"]&order_by=signs_date desc,creation desc&limit_page_length=30`,
       vitalsListSchema,
       {
         tags: [`patient-${patientId}`, 'doctype-vital_signs'],
@@ -384,7 +384,7 @@ export async function getAppointmentVitalSigns(appointmentId: string): Promise<V
   const vitalsListSchema = z.array(VitalSignsDocSchema);
   try {
     const list = await erpnext.get<VitalSignsDoc[]>(
-      `/api/resource/Vital Signs?filters=[["appointment","=","${encodeURIComponent(appointmentId)}"]]&fields=["name","patient","appointment","signs_date","signs_time","weight","height","bmi","upper_waist","lower_waist","mid_waist","waist_to_height_ratio","bmi_class","body_mass_classification","bp_systolic","bp_diastolic","pulse","spo2","respiratory_rate","temperature","rbs","vital_signs_note","nutrition_note","creation","modified"]&order_by=signs_date desc,creation desc&limit_page_length=1`,
+      `/api/resource/Vital Signs?filters=[["appointment","=","${encodeURIComponent(appointmentId)}"]]&fields=["name","patient","appointment","signs_date","signs_time","weight","height","bmi","upper_waist","lower_waist","mid_waist","waist_to_height_ratio","bmi_class","body_mass_classification","bp_systolic","bp_diastolic","pulse","spo2","respiratory_rate","temperature","rbs","vital_signs_note","nutrition_note","owner","docstatus","creation","modified"]&order_by=signs_date desc,creation desc&limit_page_length=1`,
       vitalsListSchema,
       { revalidate: 0 }
     );

@@ -65,6 +65,7 @@ export const ERPNEXT_VERIFIED_FIELDS = {
     'vital_signs_note',
     'nutrition_note',
     'owner',
+    'docstatus',
     'modified',
   ],
   patientAssessment: [
@@ -168,6 +169,7 @@ export const RawVitalSignsSchema = z.object({
   nutrition_note: z.string().optional().nullable(),
   custom_inbody_url: z.string().optional().nullable(),
   owner: z.string().optional().nullable(),
+  docstatus: z.number().int().optional().nullable(),
   modified: z.string().optional().nullable(),
 });
 
@@ -217,6 +219,7 @@ export interface ParsedNoteMetadata {
   noteBranch?: string;
   noteInbodyUrl?: string;
   noteSource?: string;
+  noteServiceReportId?: string;
 }
 
 function escapeRegExp(str: string): string {
@@ -256,14 +259,16 @@ export function parseNoteMetadata(rawNote?: string | null): ParsedNoteMetadata {
   const branch = extractMarkerValue(meet.stripped, markers.branchPrefix);
   const inbody = extractMarkerValue(branch.stripped, markers.inbodyPrefix);
   const source = extractMarkerValue(inbody.stripped, markers.sourcePrefix);
-  const humanMeta = extractHumanOnlineMetadata(source.stripped);
+  const serviceReport = extractMarkerValue(source.stripped, markers.serviceReportIdPrefix);
+  const humanMeta = extractHumanOnlineMetadata(serviceReport.stripped);
   return {
-    cleanNotes: source.stripped || undefined,
+    cleanNotes: serviceReport.stripped || undefined,
     noteModality: mod.value || (humanMeta.isOnlineLabel ? CARE_CONFIG.modalities.online : undefined),
     noteMeetingLink: meet.value || humanMeta.meetingLink,
     noteBranch: branch.value,
     noteInbodyUrl: inbody.value,
     noteSource: source.value,
+    noteServiceReportId: serviceReport.value,
   };
 }
 

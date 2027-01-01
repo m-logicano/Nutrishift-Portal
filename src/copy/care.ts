@@ -223,6 +223,8 @@ export const CARE_COPY = {
         vitalsSavedError: 'فشل حفظ القياسات الحيوية. يرجى التحقق من البيانات والمحاولة مجدداً.',
         vitalsUpdatedSuccess: 'تم تحديث القياسات الحيوية بنجاح.',
         vitalsUpdatedError: 'فشل تحديث القياسات الحيوية. يرجى التحقق من البيانات والمحاولة مجدداً.',
+        vitalsDeletedSuccess: 'تم حذف سجل القياسات الحيوية بنجاح.',
+        vitalsDeletedError: 'فشل حذف سجل القياسات الحيوية. يرجى المحاولة مجدداً.',
       },
     },
     statuses: {
@@ -247,6 +249,8 @@ export const CARE_COPY = {
       submittedVitalsImmutable: 'لا يمكن تعديل سجل قياسات معتمد أو ملغي في النظام الطبي.',
       vitalSignsPatientMismatch: 'سجل القياسات المحدد لا ينتمي لهذا المريض.',
       vitalSignsConflict: 'تم تعديل هذا القياس بواسطة مستخدم آخر. يرجى تحديث النافذة والمحاولة مجدداً.',
+      vitalSignsNotFound: 'سجل القياسات غير موجود أو تم حذفه مسبقاً.',
+      vitalSignsLinked: 'لا يمكن حذف سجل القياسات لوجود سجلات أخرى مرتبطة به في النظام الطبي.',
     },
   },
   en: {
@@ -468,6 +472,8 @@ export const CARE_COPY = {
         vitalsSavedError: 'Failed to save vital signs. Please verify inputs and try again.',
         vitalsUpdatedSuccess: 'Vital signs updated successfully.',
         vitalsUpdatedError: 'Failed to update vital signs. Please verify inputs and try again.',
+        vitalsDeletedSuccess: 'Vital signs record deleted successfully.',
+        vitalsDeletedError: 'Failed to delete vital signs record. Please try again.',
       },
     },
     statuses: {
@@ -492,6 +498,8 @@ export const CARE_COPY = {
       submittedVitalsImmutable: 'Cannot edit a submitted or cancelled vital signs record.',
       vitalSignsPatientMismatch: 'The selected vital signs record does not belong to this patient.',
       vitalSignsConflict: 'This vital signs record was updated by another user. Please refresh and try again.',
+      vitalSignsNotFound: 'This vital signs record was not found or has already been deleted.',
+      vitalSignsLinked: 'Cannot delete this vital signs record because other records link to it in ERPNext.',
     },
   },
 } as const;

@@ -189,6 +189,8 @@ export const VitalSignsDocSchema = z.object({
   rbs: z.union([z.number(), z.string()]).optional().nullable(),
   vital_signs_note: z.string().optional().nullable(),
   nutrition_note: z.string().optional().nullable(),
+  owner: z.string().optional().nullable(),
+  docstatus: z.number().int().optional().nullable(),
   creation: z.string().optional(),
   modified: z.string().optional().nullable(),
 });

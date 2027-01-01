@@ -81,6 +81,7 @@ export const CARE_CONFIG = {
       branchPrefix: '[branch:',
       inbodyPrefix: '[inbody:',
       sourcePrefix: '[source:',
+      serviceReportIdPrefix: '[serviceReportId:',
       patientAssessmentSource: 'patient_assessment',
       onlineSessionLabel: 'جلسة أونلاين',
       meetingLinkLabel: 'رابط الجلسة:',

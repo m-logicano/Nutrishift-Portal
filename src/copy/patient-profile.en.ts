@@ -473,8 +473,85 @@ export const patientProfileCopyEn = {
         medicalVitals: 'Medical Vitals (BP / RBS / Pulse)',
         classification: 'Clinical Classification',
         notes: 'Notes',
+        actions: 'Actions',
       },
       cmUnit: 'cm',
+      waistLabels: {
+        mid: 'Mid:',
+        upper: 'U:',
+        lower: 'L:',
+      },
+      statusBadges: {
+        draft: 'Draft',
+        submitted: 'Submitted',
+        cancelled: 'Cancelled',
+        inbodySynced: 'InBody Synced',
+        hasNotes: 'Notes',
+      },
+      actions: {
+        view: 'View details',
+        edit: 'Edit vitals',
+        delete: 'Delete vitals',
+        lockedTooltip: 'This record is submitted or cancelled in ERPNext and cannot be edited or deleted.',
+      },
+      detailDialog: {
+        title: 'Vital Signs Details',
+        subtitle: 'Complete anthropometric, medical telemetry, and calculated clinical metrics',
+        recordIdLabel: 'Record ID',
+        recordedAtLabel: 'Recorded Date & Time',
+        recordedByLabel: 'Recorded By',
+        appointmentLabel: 'Linked Appointment',
+        noAppointment: 'Standalone reading (no linked appointment)',
+        sourceLabel: 'Source',
+        sectionAnthropometrics: 'Anthropometrics',
+        sectionWaist: 'Abdominal Circumferences',
+        sectionMedical: 'Medical Vital Signs',
+        sectionNotes: 'Clinical Notes',
+        sectionMeta: 'Record Metadata',
+        whtrLabel: 'Waist-to-Height Ratio (WHtR)',
+        visceralRiskLabel: 'Visceral Risk',
+        weightLabel: 'Weight',
+        heightLabel: 'Height',
+        bmiLabel: 'Body Mass Index (BMI)',
+        upperWaistLabel: 'Upper Abdomen',
+        midWaistLabel: 'Mid Abdomen',
+        lowerWaistLabel: 'Lower Abdomen',
+        bpLabel: 'Blood Pressure',
+        pulseLabel: 'Heart Rate (HR)',
+        spo2Label: 'O₂ Saturation (SpO₂)',
+        respiratoryRateLabel: 'Respiratory Rate (RR)',
+        temperatureLabel: 'Temperature',
+        rbsLabel: 'Random Blood Sugar (RBS)',
+        inbodyAttachmentLabel: 'InBody Report URL',
+        openInbodyLink: 'Open Report',
+        inbodySyncNotice: 'This vital signs record was synced from an InBody report. Please review carefully before editing or deleting.',
+        noNotes: 'No clinical notes recorded.',
+        closeBtn: 'Close',
+        editBtn: 'Edit',
+        deleteBtn: 'Delete',
+        riskLabels: {
+          Normal: 'Normal',
+          Elevated: 'Elevated Risk',
+          'High Risk': 'High Visceral Risk',
+        },
+        sourceLabels: {
+          'physical-clinic': 'Physical Clinic',
+          'online-care': 'Online Care',
+          inbody_scan: 'InBody Scan',
+        },
+      },
+      deleteDialog: {
+        title: 'Delete Vital Signs Record',
+        subtitle: 'This reading will be permanently deleted from the patient record in ERPNext.',
+        warningBanner: 'This action cannot be undone.',
+        inbodyWarning: 'Warning: This reading was synced from an InBody report. Deleting it here will not delete the original InBody report.',
+        recordIdLabel: 'Record ID',
+        dateLabel: 'Date',
+        weightLabel: 'Weight',
+        confirmBtn: 'Delete Permanently',
+        deletingBtn: 'Deleting...',
+        cancelBtn: 'Cancel',
+      },
     },
     invoices: {
       title: 'Billing & ERPNext Sales Invoices',
@@ -1067,8 +1144,85 @@ export type PatientProfileCopy = {
         readonly medicalVitals?: string;
         readonly classification: string;
         readonly notes?: string;
+        readonly actions: string;
       };
       readonly cmUnit: string;
+      readonly waistLabels: {
+        readonly mid: string;
+        readonly upper: string;
+        readonly lower: string;
+      };
+      readonly statusBadges: {
+        readonly draft: string;
+        readonly submitted: string;
+        readonly cancelled: string;
+        readonly inbodySynced: string;
+        readonly hasNotes: string;
+      };
+      readonly actions: {
+        readonly view: string;
+        readonly edit: string;
+        readonly delete: string;
+        readonly lockedTooltip: string;
+      };
+      readonly detailDialog: {
+        readonly title: string;
+        readonly subtitle: string;
+        readonly recordIdLabel: string;
+        readonly recordedAtLabel: string;
+        readonly recordedByLabel: string;
+        readonly appointmentLabel: string;
+        readonly noAppointment: string;
+        readonly sourceLabel: string;
+        readonly sectionAnthropometrics: string;
+        readonly sectionWaist: string;
+        readonly sectionMedical: string;
+        readonly sectionNotes: string;
+        readonly sectionMeta: string;
+        readonly whtrLabel: string;
+        readonly visceralRiskLabel: string;
+        readonly weightLabel: string;
+        readonly heightLabel: string;
+        readonly bmiLabel: string;
+        readonly upperWaistLabel: string;
+        readonly midWaistLabel: string;
+        readonly lowerWaistLabel: string;
+        readonly bpLabel: string;
+        readonly pulseLabel: string;
+        readonly spo2Label: string;
+        readonly respiratoryRateLabel: string;
+        readonly temperatureLabel: string;
+        readonly rbsLabel: string;
+        readonly inbodyAttachmentLabel: string;
+        readonly openInbodyLink: string;
+        readonly inbodySyncNotice: string;
+        readonly noNotes: string;
+        readonly closeBtn: string;
+        readonly editBtn: string;
+        readonly deleteBtn: string;
+        readonly riskLabels: {
+          readonly Normal: string;
+          readonly Elevated: string;
+          readonly 'High Risk': string;
+        };
+        readonly sourceLabels: {
+          readonly 'physical-clinic': string;
+          readonly 'online-care': string;
+          readonly inbody_scan: string;
+        };
+      };
+      readonly deleteDialog: {
+        readonly title: string;
+        readonly subtitle: string;
+        readonly warningBanner: string;
+        readonly inbodyWarning: string;
+        readonly recordIdLabel: string;
+        readonly dateLabel: string;
+        readonly weightLabel: string;
+        readonly confirmBtn: string;
+        readonly deletingBtn: string;
+        readonly cancelBtn: string;
+      };
     };
     readonly invoices: {
       readonly title: string;

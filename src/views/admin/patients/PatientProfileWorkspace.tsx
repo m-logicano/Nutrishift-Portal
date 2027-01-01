@@ -509,7 +509,9 @@ export function PatientProfileWorkspace({
             patientId={profile.name}
             patientName={profile.patient_name || profile.name}
             defaultAppointmentId={todayActiveAppointmentId}
+            canDelete={Boolean(editCapabilities?.canEditClinical)}
             onVitalsSaved={() => void handleRefreshBundle()}
+            onVitalsDeleted={() => void handleRefreshBundle()}
           />
         ))}
 

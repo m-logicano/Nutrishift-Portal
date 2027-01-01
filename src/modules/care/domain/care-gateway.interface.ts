@@ -3,6 +3,7 @@ import type {
   VitalSignsRecord,
   QuickVitalsInput,
   UpdateQuickVitalsInput,
+  DeleteQuickVitalsInput,
 } from './vitals.types';
 import type { CareTaskboardResponse } from '@/modules/online-care/contracts/online-care.contract';
 import type {
@@ -77,4 +78,5 @@ export interface ICareGateway {
   getVitalsLedger(filter: CareVitalsFilter): Promise<VitalSignsRecord[]>;
   recordQuickVitals(input: QuickVitalsInput, actor: StaffActor): Promise<VitalSignsRecord>;
   updateQuickVitals(input: UpdateQuickVitalsInput, actor: StaffActor): Promise<VitalSignsRecord>;
+  deleteQuickVitals(input: DeleteQuickVitalsInput, actor: StaffActor): Promise<{ appointmentId: string | null }>;
 }

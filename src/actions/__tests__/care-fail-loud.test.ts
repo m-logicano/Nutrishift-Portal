@@ -10,6 +10,7 @@ const mockGatewayGetSessions = vi.fn();
 const mockGatewayGetVitals = vi.fn();
 const mockGatewayRecordVitals = vi.fn();
 const mockGatewayUpdateVitals = vi.fn();
+const mockGatewayDeleteVitals = vi.fn();
 const mockResumeHeldFlows = vi.fn();
 
 vi.mock('next/cache', () => ({
@@ -39,6 +40,7 @@ vi.mock('@/modules/care/infrastructure/erpnext-care.gateway', () => ({
     getVitalsLedger: (...args: unknown[]) => mockGatewayGetVitals(...args),
     recordQuickVitals: (...args: unknown[]) => mockGatewayRecordVitals(...args),
     updateQuickVitals: (...args: unknown[]) => mockGatewayUpdateVitals(...args),
+    deleteQuickVitals: (...args: unknown[]) => mockGatewayDeleteVitals(...args),
   },
 }));
 
@@ -60,6 +62,7 @@ import {
   getCareSessionsAction,
   getVitalsLedgerAction,
   updateQuickVitalsAction,
+  deleteQuickVitalsAction,
 } from '@/actions/care';
 import { UNPROVISIONED_ERPNEXT_QUERY_FIELDS } from '@/modules/care/infrastructure/erpnext-care.schema';
 
@@ -205,5 +208,53 @@ describe('Care & Online-Care Actions — Fail Loud & Zero Mock Guarantees', () =
 
     expect(res.success).toBe(false);
     expect(res.error).toContain('Conflict: modified by another user');
+  });
+
+  it('deletes vitals via deleteQuickVitalsAction using clinicalPractitioners guard and busts cache tags incl. appointmentId', async () => {
+    mockGatewayDeleteVitals.mockResolvedValueOnce({ appointmentId: 'HLC-APP-2026-00106' });
+
+    const res = await deleteQuickVitalsAction({
+      vitalSignsId: 'HLC-VTS-2026-00039',
+      patientId: 'PAT-2026-00024',
+      expectedModified: '2026-12-29 19:18:41.000000',
+    });
+
+    expect(res.success).toBe(true);
+    expect(mockRequireStaff).toHaveBeenCalledWith('admin', 'clinic_manager', 'dietitian', 'nurse');
+    expect(mockGatewayDeleteVitals).toHaveBeenCalledWith(
+      {
+        vitalSignsId: 'HLC-VTS-2026-00039',
+        patientId: 'PAT-2026-00024',
+        expectedModified: '2026-12-29 19:18:41.000000',
+      },
+      expect.objectContaining({ email: 'dr.sara@nutrishift.eg', role: 'dietitian' })
+    );
+    expect(mockRevalidateTag).toHaveBeenCalledWith('patient-PAT-2026-00024', { expire: 0 });
+    expect(mockRevalidateTag).toHaveBeenCalledWith('doctype-vital_signs', { expire: 0 });
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/admin/appointments');
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/admin/patients/PAT-2026-00024');
+  });
+
+  it('rejects empty vitalSignsId loudly on deleteQuickVitalsAction', async () => {
+    const res = await deleteQuickVitalsAction({
+      vitalSignsId: '   ',
+      patientId: 'PAT-2026-00024',
+    });
+
+    expect(res.success).toBe(false);
+    expect(res.error).toContain('Vital Signs ID is required');
+    expect(mockGatewayDeleteVitals).not.toHaveBeenCalled();
+  });
+
+  it('surfaces gateway errors loudly on deleteQuickVitalsAction', async () => {
+    mockGatewayDeleteVitals.mockRejectedValueOnce(new Error('Cannot delete linked vital signs'));
+
+    const res = await deleteQuickVitalsAction({
+      vitalSignsId: 'HLC-VTS-2026-00039',
+      patientId: 'PAT-2026-00024',
+    });
+
+    expect(res.success).toBe(false);
+    expect(res.error).toContain('Cannot delete linked vital signs');
   });
 });

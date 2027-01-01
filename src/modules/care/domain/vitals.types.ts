@@ -50,6 +50,8 @@ export const VitalSignsRecordSchema = z.object({
   rbs: z.number().positive().optional().nullable(),
   notes: z.string().optional().nullable(),
   inbodyAttachmentUrl: z.string().url().optional().nullable(),
+  serviceReportId: z.string().optional().nullable(),
+  docstatus: z.number().int().optional().nullable(),
   modified: z.string().optional().nullable(),
 });
 export type VitalSignsRecord = z.infer<typeof VitalSignsRecordSchema>;
@@ -87,3 +89,13 @@ export const UpdateQuickVitalsInputSchema = QuickVitalsInputSchema.extend({
   expectedModified: z.string().min(1).optional(),
 });
 export type UpdateQuickVitalsInput = z.infer<typeof UpdateQuickVitalsInputSchema>;
+
+/**
+ * Validated payload for permanently deleting a draft ERPNext Vital Signs record.
+ */
+export const DeleteQuickVitalsInputSchema = z.object({
+  vitalSignsId: z.string().trim().min(1, 'Vital Signs ID is required'),
+  patientId: z.string().trim().min(1, 'Patient ID is required'),
+  expectedModified: z.string().min(1).optional(),
+});
+export type DeleteQuickVitalsInput = z.infer<typeof DeleteQuickVitalsInputSchema>;

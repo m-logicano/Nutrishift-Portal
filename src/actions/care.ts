@@ -7,6 +7,7 @@ import { careGateway } from '@/modules/care/infrastructure/erpnext-care.gateway'
 import {
   QuickVitalsInputSchema,
   UpdateQuickVitalsInputSchema,
+  DeleteQuickVitalsInputSchema,
 } from '@/modules/care/domain/vitals.types';
 import type {
   CareSession,
@@ -17,6 +18,7 @@ import type {
   VitalSignsRecord,
   QuickVitalsInput,
   UpdateQuickVitalsInput,
+  DeleteQuickVitalsInput,
 } from '@/modules/care/domain/vitals.types';
 import type {
   CareSessionFilter,
@@ -206,6 +208,34 @@ export async function updateQuickVitalsAction(
     return {
       success: false,
       error: formatZodError(error, CARE_COPY.ar.vitals.toasts.vitalsUpdatedError),
+    };
+  }
+}
+
+/**
+ * Permanently deletes a draft ERPNext Vital Signs record.
+ * Restricted to clinical practitioners (admin, clinic_manager, dietitian, nurse).
+ */
+export async function deleteQuickVitalsAction(
+  rawInput: DeleteQuickVitalsInput
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const validatedInput = DeleteQuickVitalsInputSchema.parse(rawInput);
+    const staff = await requireStaff(...STAFF_ROLE_GROUPS.clinicalPractitioners);
+
+    const deleted = await careGateway.deleteQuickVitals(validatedInput, {
+      email: staff.email,
+      name: staff.name || staff.email,
+      role: staff.staffRole,
+    });
+
+    revalidateVitalsCaches(validatedInput.patientId, deleted.appointmentId);
+    return { success: true };
+  } catch (error: unknown) {
+    console.error('[deleteQuickVitalsAction] Error:', error);
+    return {
+      success: false,
+      error: formatZodError(error, CARE_COPY.ar.vitals.toasts.vitalsDeletedError),
     };
   }
 }
