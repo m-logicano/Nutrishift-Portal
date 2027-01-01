@@ -11,7 +11,8 @@ import { TvDesignToggle, type TvDesign } from './TvDesignToggle';
 import { CustomizeQueueNotesModal } from './CustomizeQueueNotesModal';
 import { playHospitalChime, unlockAudioContext, getAudioContext } from '@/lib/audio/hospital-chime';
 import { screenWakeLock } from '@/lib/hardware/screen-wake-lock';
-import { getLiveTvQueueDataAction } from '@/actions/queue-display';
+import { QUEUE_CONFIG } from '@/config/queue';
+import { useVisibilityPolling } from '@/hooks/useVisibilityPolling';
 import { cn } from '@/lib/utils';
 import type { PatientTvDisplayState } from '@/types/queue-display';
 
@@ -99,18 +100,31 @@ export const PatientTvDualHubView: React.FC<PatientTvDualHubViewProps> = ({
     return () => clearInterval(interval);
   }, []);
 
-  // Auto-polling every 10s
-  useEffect(() => {
-    const pollInterval = setInterval(async () => {
-      try {
-        const freshState = await getLiveTvQueueDataAction(clinicId);
-        setState(freshState);
-      } catch {
-        // Retain current view on temporary network hiccups
+  // Visibility-aware HTTP GET polling (replaces legacy 10s Server Action polling — Rule 15)
+  const pollQueue = useCallback(
+    async (signal: AbortSignal): Promise<void> => {
+      const res = await fetch(QUEUE_CONFIG.api.displayQueue(clinicId), {
+        signal,
+        cache: 'no-store',
+      });
+      if (!res.ok) {
+        throw new Error(`TV queue display HTTP ${res.status}`);
       }
-    }, 10000);
-    return () => clearInterval(pollInterval);
-  }, [clinicId]);
+      const freshState = (await res.json()) as PatientTvDisplayState;
+      if (!signal.aborted) {
+        setState(freshState);
+      }
+    },
+    [clinicId]
+  );
+
+  useVisibilityPolling({
+    enabled: true,
+    intervalMs: QUEUE_CONFIG.tvDisplay.pollIntervalMs,
+    immediate: false,
+    label: 'PatientTvDualHubView',
+    onPoll: pollQueue,
+  });
 
   // Chime trigger on ticket change
   const triggerCallAlert = useCallback(async () => {

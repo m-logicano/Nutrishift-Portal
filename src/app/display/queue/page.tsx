@@ -1,7 +1,7 @@
 import React from 'react';
 import { cookies } from 'next/headers';
 import { PatientTvDualHubView } from '@/components/tv/PatientTvDualHubView';
-import { getLiveTvQueueDataAction } from '@/actions/queue-display';
+import { getLiveTvQueueData } from '@/lib/queue-display/tv-queue.service';
 
 interface DisplayQueuePageProps {
   searchParams: Promise<{
@@ -39,7 +39,7 @@ export default async function DisplayQueuePage({ searchParams }: DisplayQueuePag
       : undefined;
 
   // Fetch real data from live appointments & clinic database
-  const initialState = await getLiveTvQueueDataAction(clinicId);
+  const initialState = await getLiveTvQueueData(clinicId);
 
   return (
     <main className="w-full h-full">

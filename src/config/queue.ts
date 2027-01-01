@@ -167,6 +167,28 @@ export const QUEUE_CONFIG = {
   },
 
   /**
+   * Waiting-room TV queue display polling configuration
+   */
+  tvDisplay: {
+    /** HTTP GET polling interval (replaces legacy 10s Server Action polling) */
+    pollIntervalMs: 20_000,
+  },
+
+  /**
+   * HTTP GET API endpoint builders
+   */
+  api: {
+    displayQueue: (clinicId?: string): string => {
+      const params = new URLSearchParams();
+      if (clinicId && clinicId !== 'all') {
+        params.set('clinic', clinicId);
+      }
+      const query = params.toString();
+      return query ? `/api/display/queue?${query}` : '/api/display/queue';
+    },
+  },
+
+  /**
    * Redis key pattern prefixes
    */
   keyPrefixes: {
