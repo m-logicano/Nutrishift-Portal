@@ -39,7 +39,14 @@ export function AppointmentPaymentStatusBadge({
   return (
     <Badge
       variant="outline"
-      onClick={onClick}
+      onClick={
+        onClick
+          ? (e) => {
+              e.stopPropagation();
+              onClick();
+            }
+          : undefined
+      }
       title={title}
       className={cn(
         'font-mono text-xs font-bold px-2.5 py-0.5',

@@ -123,6 +123,28 @@ type StatusFilter = DirectoryStatusFilter;
 type PaymentFilter = 'all' | 'Paid' | 'Unpaid' | 'Partially Paid' | 'Under Review' | 'Insurance' | 'Free';
 type ConfirmationFilter = 'all' | 'Confirmed' | 'Unconfirmed';
 
+const ROW_INTERACTIVE_SELECTOR =
+  'a, button, input, select, textarea, [role="button"], [role="menuitem"]';
+
+function isClosestElement(target: EventTarget | null): target is Element {
+  return (
+    target !== null &&
+    typeof target === 'object' &&
+    'closest' in target &&
+    typeof target.closest === 'function'
+  );
+}
+
+export function shouldIgnoreRowClick(event: {
+  target: EventTarget | null;
+  currentTarget: { contains(node: Node | null): boolean };
+}): boolean {
+  const target = event.target;
+  if (!isClosestElement(target)) return false;
+  if (!event.currentTarget.contains(target)) return true;
+  return Boolean(target.closest(ROW_INTERACTIVE_SELECTOR));
+}
+
 export function applyDirectoryPaymentReceipt(
   items: TodayAppointmentItem[],
   appointmentId: string,
@@ -1025,8 +1047,13 @@ export function AppointmentsDirectory({
                     return (
                       <TableRow
                         key={appt.id}
+                        onClick={(event) => {
+                          if (!appt.patientId || shouldIgnoreRowClick(event)) return;
+                          setQuickCardTarget({ patientId: appt.patientId, appointmentId: appt.id });
+                        }}
                         className={cn(
                           'transition-colors',
+                          appt.patientId && 'cursor-pointer',
                           !isClosed && 'hover:bg-slate-50/80',
                           isInExamination && 'bg-blue-50/30',
                           isCheckedIn && 'bg-amber-50/20',
@@ -1087,9 +1114,6 @@ export function AppointmentsDirectory({
                                   appointmentId={appt.id}
                                   patientPhone={appt.patientPhone}
                                   patientEmail={appt.patientEmail}
-                                  onOpenQuickCard={(patientId, appointmentId) =>
-                                    setQuickCardTarget({ patientId, appointmentId })
-                                  }
                                   className={cn(
                                     'font-bold text-sm leading-snug',
                                     isClosed ? 'text-slate-600' : 'text-slate-900'
@@ -1610,7 +1634,7 @@ export function AppointmentsDirectory({
         locale="ar"
       />
 
-      {/* Patient Quick Card Modal (opened on clicking patient name in directory) */}
+      {/* Patient Quick Card Modal (opened on clicking appointment row in directory) */}
       <PatientQuickCardModal
         open={Boolean(quickCardTarget)}
         onOpenChange={(open) => !open && setQuickCardTarget(null)}

@@ -46,7 +46,10 @@ vi.mock('@/components/ui/service-badge', () => ({
   ServiceBadge: () => <span>Service</span>,
 }));
 
-import { AppointmentsDirectory } from '@/components/admin/AppointmentsDirectory';
+import {
+  AppointmentsDirectory,
+  shouldIgnoreRowClick,
+} from '@/components/admin/AppointmentsDirectory';
 
 const baseDefaults = {
   activePractitioners: [{ id: 'DOC-1', name: 'د. محمود', active: true }],
@@ -184,7 +187,7 @@ describe('AppointmentsDirectory — Directory Actions, Status Deduplication & Co
     expect(tbodyHtml).not.toContain('مريض مجدول');
   });
 
-  it('renders clickable patient quick-card button and displays discounted net fee with strikethrough gross', () => {
+  it('renders patient name as a new-tab profile link, marks row clickable, and displays discounted net fee with strikethrough gross', () => {
     const items = [
       makeAppointment({
         id: 'APT-DISC',
@@ -203,9 +206,38 @@ describe('AppointmentsDirectory — Directory Actions, Status Deduplication & Co
     );
 
     const tbodyHtml = html.slice(html.indexOf('<tbody'));
-    expect(tbodyHtml).toContain('عرض بطاقة المريض: سلمى أحمد');
+    const rowStart = tbodyHtml.indexOf('<tr');
+    const rowTag = tbodyHtml.slice(rowStart, tbodyHtml.indexOf('>', rowStart) + 1);
+
+    expect(rowTag).toContain('cursor-pointer');
+    expect(tbodyHtml).toContain('href="/admin/patients/PAT-DISC"');
+    expect(tbodyHtml).toContain('target="_blank"');
+    expect(tbodyHtml).not.toContain('عرض بطاقة المريض: سلمى أحمد');
     expect(tbodyHtml).toContain('350 ج.م');
     expect(tbodyHtml).toContain('line-through');
     expect(tbodyHtml).toContain('>500<');
+  });
+
+  it('shouldIgnoreRowClick ignores interactive controls and portal targets outside the row', () => {
+    const createTarget = (matchedSelector: string | null) =>
+      ({
+        closest: (selector: string) =>
+          matchedSelector && selector.includes(matchedSelector) ? {} : null,
+      }) as unknown as EventTarget;
+
+    const cell = createTarget(null);
+    const button = createTarget('button');
+    const link = createTarget('a');
+    const menuItem = createTarget('[role="menuitem"]');
+    const portalNode = createTarget(null);
+    const row = {
+      contains: (node: Node | null) => node !== (portalNode as unknown as Node),
+    };
+
+    expect(shouldIgnoreRowClick({ target: cell, currentTarget: row })).toBe(false);
+    expect(shouldIgnoreRowClick({ target: button, currentTarget: row })).toBe(true);
+    expect(shouldIgnoreRowClick({ target: link, currentTarget: row })).toBe(true);
+    expect(shouldIgnoreRowClick({ target: menuItem, currentTarget: row })).toBe(true);
+    expect(shouldIgnoreRowClick({ target: portalNode, currentTarget: row })).toBe(true);
   });
 });
