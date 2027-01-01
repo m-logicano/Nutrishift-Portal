@@ -1,11 +1,18 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { Bell } from 'lucide-react';
 import { NotificationDrawer } from './NotificationDrawer';
-import type { InAppNotificationDTO } from '@/modules/notifications/domain/contracts/in-app-stream.contract';
+import type {
+  InAppFeedSummaryDTO,
+  InAppNotificationDTO,
+} from '@/modules/notifications/domain/contracts/in-app-stream.contract';
 import { NOTIFICATIONS_COPY_AR } from '@/copy/notifications.ar';
 import { NOTIFICATION_CONFIG } from '@/config/notifications';
+import {
+  PollingStopError,
+  useVisibilityPolling,
+} from '@/hooks/useVisibilityPolling';
 
 interface NotificationBellProps {
   userId: string;
@@ -24,45 +31,36 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
   const [unreadCount, setUnreadCount] = useState(initialUnreadCount);
   const [notifications, setNotifications] = useState<InAppNotificationDTO[]>(initialNotifications);
 
-  // Real-time Server-Sent Events (SSE) Listener
-  useEffect(() => {
-    if (!userId) return;
+  const pollFeed = useCallback(async (signal: AbortSignal): Promise<void> => {
+    const res = await fetch(
+      NOTIFICATION_CONFIG.api.feed(NOTIFICATION_CONFIG.feed.defaultPageSize),
+      { signal, cache: 'no-store' }
+    );
+    if (res.status === 401 || res.status === 403) {
+      throw new PollingStopError(`Unauthorized notification feed (${res.status})`, res.status);
+    }
+    if (!res.ok) {
+      throw new Error(`Notification feed HTTP ${res.status}`);
+    }
+    const feed = (await res.json()) as InAppFeedSummaryDTO;
+    if (signal.aborted) return;
+    if (typeof feed.unreadCount === 'number') {
+      setUnreadCount(feed.unreadCount);
+    }
+    if (Array.isArray(feed.notifications)) {
+      setNotifications(feed.notifications);
+    }
+  }, []);
 
-    const eventSource = new EventSource(`/api/notifications/stream?userId=${encodeURIComponent(userId)}`);
-
-    eventSource.addEventListener('connected', (e) => {
-      try {
-        const data = JSON.parse(e.data);
-        if (typeof data.unreadCount === 'number') {
-          setUnreadCount(data.unreadCount);
-        }
-      } catch {
-        // Safe json parse
-      }
-    });
-
-    eventSource.addEventListener('NOTIFICATION_RECEIVED', (e) => {
-      try {
-        const newNotif = JSON.parse(e.data) as InAppNotificationDTO;
-        setNotifications((prev) => [newNotif, ...prev]);
-      } catch {
-        // Safe json parse
-      }
-    });
-
-    eventSource.addEventListener('UNREAD_COUNT_CHANGED', (e) => {
-      try {
-        const payload = JSON.parse(e.data) as { count: number };
-        setUnreadCount(payload.count);
-      } catch {
-        // Safe json parse
-      }
-    });
-
-    return () => {
-      eventSource.close();
-    };
-  }, [userId]);
+  useVisibilityPolling({
+    enabled: Boolean(userId),
+    intervalMs: NOTIFICATION_CONFIG.polling.bellIntervalMs,
+    maxBackoffMs: NOTIFICATION_CONFIG.polling.maxBackoffMs,
+    jitterRatio: NOTIFICATION_CONFIG.polling.jitterRatio,
+    immediate: true,
+    label: 'NotificationBell',
+    onPoll: pollFeed,
+  });
 
   const handleMarkAsRead = useCallback(async (id: string) => {
     setNotifications((prev) =>
@@ -71,44 +69,53 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
     setUnreadCount((c) => Math.max(0, c - 1));
 
     try {
-      await fetch('/api/notifications', {
+      const res = await fetch(NOTIFICATION_CONFIG.api.mutate, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'markAsRead', notificationId: id, userId }),
+        body: JSON.stringify({ action: 'markAsRead', notificationId: id }),
       });
-    } catch {
-      // Background action
+      if (!res.ok) {
+        console.error(`[NotificationBell] markAsRead failed with HTTP ${res.status}`);
+      }
+    } catch (err) {
+      console.error('[NotificationBell] markAsRead request failed:', err);
     }
-  }, [userId]);
+  }, []);
 
   const handleMarkAllAsRead = useCallback(async () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
     setUnreadCount(0);
 
     try {
-      await fetch('/api/notifications', {
+      const res = await fetch(NOTIFICATION_CONFIG.api.mutate, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'markAllAsRead', userId }),
+        body: JSON.stringify({ action: 'markAllAsRead' }),
       });
-    } catch {
-      // Background action
+      if (!res.ok) {
+        console.error(`[NotificationBell] markAllAsRead failed with HTTP ${res.status}`);
+      }
+    } catch (err) {
+      console.error('[NotificationBell] markAllAsRead request failed:', err);
     }
-  }, [userId]);
+  }, []);
 
   const handleDismiss = useCallback(async (id: string) => {
     setNotifications((prev) => prev.filter((n) => n.id !== id));
 
     try {
-      await fetch('/api/notifications', {
+      const res = await fetch(NOTIFICATION_CONFIG.api.mutate, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'dismiss', notificationId: id, userId }),
+        body: JSON.stringify({ action: 'dismiss', notificationId: id }),
       });
-    } catch {
-      // Background action
+      if (!res.ok) {
+        console.error(`[NotificationBell] dismiss failed with HTTP ${res.status}`);
+      }
+    } catch (err) {
+      console.error('[NotificationBell] dismiss request failed:', err);
     }
-  }, [userId]);
+  }, []);
 
   const displayCount =
     unreadCount > NOTIFICATION_CONFIG.feed.unreadBadgeCap

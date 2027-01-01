@@ -22,11 +22,28 @@ export const NOTIFICATION_CONFIG = {
     /** Unread badge count cap for display, e.g. "99+" */
     unreadBadgeCap: 99,
   },
-  sse: {
-    keepAliveIntervalMs: 15_000,
-    reconnectIntervalMs: 3_000,
-    /** Close cleanly before Vercel's 300s hard timeout; browser reconnects via retry: directive */
-    maxStreamDurationMs: 240_000,
+  polling: {
+    /** Global admin header bell (paused automatically when tab is hidden) */
+    bellIntervalMs: 45_000,
+    /** Patient communications panel background updates (updatesOnly mode) */
+    patientCommsIntervalMs: 30_000,
+    /** Active doctor-patient chat screen */
+    chatIntervalMs: 20_000,
+    /** Upper bound for exponential backoff after transient errors */
+    maxBackoffMs: 120_000,
+    /** ±10% jitter to avoid synchronized polling bursts */
+    jitterRatio: 0.1,
+  },
+  api: {
+    feed: (limit?: number): string => {
+      const params = new URLSearchParams();
+      if (typeof limit === 'number') {
+        params.set('limit', String(limit));
+      }
+      const query = params.toString();
+      return query ? `/api/notifications?${query}` : '/api/notifications';
+    },
+    mutate: '/api/notifications',
   },
   retention: {
     /** Keep read notifications for 90 days */
