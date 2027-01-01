@@ -151,9 +151,21 @@ export const RESOURCE_CONFIG = {
       }
       return `/api/admin/resources/resolve?${qs.toString()}`;
     },
-    patientCommunications: (patientId: string, before?: string): string => {
+    patientCommunications: (
+      patientId: string,
+      before?: string,
+      options?: { readonly updatesOnly?: boolean }
+    ): string => {
       const base = `/api/admin/patients/${encodeURIComponent(patientId)}/communications`;
-      return before ? `${base}?before=${encodeURIComponent(before)}` : base;
+      const qs = new URLSearchParams();
+      if (before) {
+        qs.set('before', before);
+      }
+      if (options?.updatesOnly) {
+        qs.set('updatesOnly', 'true');
+      }
+      const query = qs.toString();
+      return query ? `${base}?${query}` : base;
     },
     portalResourceAccess: (
       resourceId: string,

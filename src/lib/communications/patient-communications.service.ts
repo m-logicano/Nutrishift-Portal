@@ -108,6 +108,44 @@ function mapMessageToTimelineDto(msg: CommunicationMessageEntity): PatientTimeli
   };
 }
 
+export interface PatientCommunicationsUpdatesData {
+  readonly messages: readonly PatientTimelineMessageDTO[];
+  readonly workflowRuns: readonly PatientWorkflowInstanceDTO[];
+}
+
+/**
+ * Lightweight live-update reader for background polling.
+ * Queries only MariaDB messages and workflow runs, skipping ERPNext `getPatientProfile`
+ * and static provider/workflow definitions.
+ */
+export async function getPatientCommunicationsUpdates(params: {
+  readonly patientId: string;
+  readonly tenantId?: string;
+  readonly limit?: number;
+}): Promise<PatientCommunicationsUpdatesData> {
+  const tenantId = params.tenantId?.trim() || getRequiredDefaultTenantId();
+  const patientId = params.patientId.trim();
+  const limit = Math.min(
+    Math.max(params.limit ?? RESOURCE_CONFIG.pagination.defaultTimelineLimit, 1),
+    RESOURCE_CONFIG.pagination.maxTimelineLimit
+  );
+
+  const [messagesPage, workflowRuns] = await Promise.all([
+    communicationMessageRepo.findByRecipientPaginated(tenantId, patientId, { limit }),
+    listPatientWorkflowInstances({
+      tenantId,
+      patientId,
+      limit: RESOURCE_CONFIG.pagination.defaultWorkflowRunsLimit,
+    }).catch(() => [] as PatientWorkflowInstanceDTO[]),
+  ]);
+
+  const messages = messagesPage.items
+    .map(mapMessageToTimelineDto)
+    .sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+
+  return { messages, workflowRuns };
+}
+
 /**
  * Pure server-side read service hydrating a single patient's communications context
  * (Rule 15 — never place in a 'use server' file).

@@ -57,8 +57,13 @@ export const COMMUNICATION_CONFIG = {
     templateCatalog: 'comm:templates',
   },
   api: {
+    chatConversations: '/api/admin/communications/chat',
     chatThread: (patientId: string): string =>
       `/api/admin/communications/chat/${encodeURIComponent(patientId)}`,
+  },
+  polling: {
+    /** Bound SQL scan when building doctor-patient chat conversation summaries */
+    recentMessagesLimit: 500,
   },
   attachments: {
     allowedMimeTypes: [

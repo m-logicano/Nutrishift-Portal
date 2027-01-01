@@ -478,6 +478,31 @@ class CommunicationMessageRepository {
     return { items, nextCursor };
   }
 
+  async findRecentChatMessagesByTenant(
+    tenantId: string,
+    limit: number = 500
+  ): Promise<CommunicationMessageEntity[]> {
+    requireTenantId(tenantId, 'CommunicationMessageRepository.findRecentChatMessagesByTenant');
+    const safeLimit = Math.min(Math.max(Math.trunc(limit), 1), 1000);
+    const pool = getMariaDbPool();
+    if (pool) {
+      const [rows] = await pool.query<RowDataPacket[]>(
+        `SELECT * FROM communication_messages
+         WHERE tenant_id = ? AND channel IN ('whatsapp', 'sms')
+         ORDER BY created_at DESC
+         LIMIT ?`,
+        [tenantId, safeLimit]
+      );
+      return rows.map((r) => this.mapRowToEntity(r as Record<string, unknown>));
+    }
+
+    assertMariaDbOrTest(pool, 'CommunicationMessageRepository');
+    return Array.from(this.inMemoryStore.values())
+      .filter((msg) => msg.tenant_id === tenantId && (msg.channel === 'whatsapp' || msg.channel === 'sms'))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .slice(0, safeLimit);
+  }
+
   async findByTenant(tenantId: string): Promise<CommunicationMessageEntity[]> {
     requireTenantId(tenantId, 'CommunicationMessageRepository.findByTenant');
     const pool = getMariaDbPool();

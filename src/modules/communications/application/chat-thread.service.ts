@@ -1,3 +1,4 @@
+import { COMMUNICATION_CONFIG } from '@/config/communications';
 import type {
   ChatConversationSummary,
   ChatMessageItem,
@@ -12,7 +13,10 @@ import { communicationMessageRepo } from '../infrastructure/communication-messag
 export async function listChatConversations(
   tenantId: string
 ): Promise<ChatConversationSummary[]> {
-  const allMessages = await communicationMessageRepo.findByTenant(tenantId);
+  const allMessages = await communicationMessageRepo.findRecentChatMessagesByTenant(
+    tenantId,
+    COMMUNICATION_CONFIG.polling.recentMessagesLimit
+  );
   const conversationsMap = new Map<string, ChatConversationSummary>();
 
   for (const msg of allMessages) {

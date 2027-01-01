@@ -2,17 +2,17 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 
 const {
-  requireStaffMock,
+  getApiStaffSessionMock,
   requirePermissionMock,
   getConversationThreadMock,
 } = vi.hoisted(() => ({
-  requireStaffMock: vi.fn(),
+  getApiStaffSessionMock: vi.fn(),
   requirePermissionMock: vi.fn(),
   getConversationThreadMock: vi.fn(),
 }));
 
 vi.mock('@/lib/auth/guards', () => ({
-  requireStaff: requireStaffMock,
+  getApiStaffSession: getApiStaffSessionMock,
 }));
 
 vi.mock('@/modules/auth/application/permission-engine', () => ({
@@ -32,7 +32,10 @@ import { GET } from './route';
 describe('GET /api/admin/communications/chat/[patientId]', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    requireStaffMock.mockResolvedValue({ id: 'staff_1' });
+    getApiStaffSessionMock.mockResolvedValue({
+      ok: true,
+      staff: { userId: 'staff_1', email: 'doc@nutri-shift.com', staffRole: 'doctor' },
+    });
     requirePermissionMock.mockResolvedValue(undefined);
   });
 
@@ -48,14 +51,18 @@ describe('GET /api/admin/communications/chat/[patientId]', () => {
     const json = await res.json();
 
     expect(res.status).toBe(200);
-    expect(requireStaffMock).toHaveBeenCalledTimes(1);
+    expect(getApiStaffSessionMock).toHaveBeenCalledTimes(1);
     expect(requirePermissionMock).toHaveBeenCalledWith('clinical:communications:read');
     expect(getConversationThreadMock).toHaveBeenCalledWith('nutrishift', 'PAT-001');
     expect(json).toEqual({ ok: true, messages: mockMessages });
   });
 
   it('returns 401 when unauthenticated', async () => {
-    requireStaffMock.mockRejectedValue(new Error('Unauthorized: staff session required'));
+    getApiStaffSessionMock.mockResolvedValue({
+      ok: false,
+      status: 401,
+      error: 'Unauthorized: staff session required',
+    });
 
     const req = new NextRequest('http://localhost/api/admin/communications/chat/PAT-001');
     const res = await GET(req, { params: Promise.resolve({ patientId: 'PAT-001' }) });

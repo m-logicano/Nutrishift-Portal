@@ -1,14 +1,21 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { CheckCircle2, RefreshCw, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { NOTIFICATION_CONFIG } from '@/config/notifications';
 import { RESOURCE_CONFIG } from '@/config/resources';
 import { getResourcesCopy } from '@/copy/resources';
+import {
+  PollingStopError,
+  useVisibilityPolling,
+} from '@/hooks/useVisibilityPolling';
 import type {
   ChannelReadinessDTO,
   PatientCommunicationsSectionData,
+  PatientCommunicationsUpdatesData,
 } from '@/lib/communications/patient-communications.service';
+import { mergeTimelineMessages } from './merge-timeline';
 import { PatientAutomationsPane } from './PatientAutomationsPane';
 import { PatientMessageComposer } from './PatientMessageComposer';
 import { PatientMessageTimeline } from './PatientMessageTimeline';
@@ -86,14 +93,41 @@ export function PatientCommunicationsPanel({
     }
   };
 
-  // Live SSE listener for inbound messages (Rule 16 hardened endpoint)
-  useEffect(() => {
-    const es = new EventSource(`/api/notifications/stream?userId=${encodeURIComponent(patientId)}`);
-    es.addEventListener('COMMUNICATION_INBOUND_RECEIVED', () => {
-      void refreshSection();
-    });
-    return () => es.close();
-  }, [patientId, refreshSection]);
+  const pollUpdates = useCallback(
+    async (signal: AbortSignal): Promise<void> => {
+      const res = await fetch(
+        RESOURCE_CONFIG.api.patientCommunications(patientId, undefined, { updatesOnly: true }),
+        { signal, cache: 'no-store' }
+      );
+      if (res.status === 401 || res.status === 403) {
+        throw new PollingStopError(
+          `Unauthorized patient communications poll (${res.status})`,
+          res.status
+        );
+      }
+      if (!res.ok) {
+        throw new Error(`Patient communications updates HTTP ${res.status}`);
+      }
+      const updates = (await res.json()) as PatientCommunicationsUpdatesData;
+      if (signal.aborted) return;
+      setData((prev) => ({
+        ...prev,
+        messages: mergeTimelineMessages(prev.messages, updates.messages),
+        workflowRuns: updates.workflowRuns,
+      }));
+    },
+    [patientId]
+  );
+
+  useVisibilityPolling({
+    enabled: Boolean(patientId),
+    intervalMs: NOTIFICATION_CONFIG.polling.patientCommsIntervalMs,
+    maxBackoffMs: NOTIFICATION_CONFIG.polling.maxBackoffMs,
+    jitterRatio: NOTIFICATION_CONFIG.polling.jitterRatio,
+    immediate: false,
+    label: 'PatientCommunicationsPanel',
+    onPoll: pollUpdates,
+  });
 
   return (
     <div className="space-y-4">

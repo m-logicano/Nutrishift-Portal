@@ -1,8 +1,13 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { MessageSquareText } from 'lucide-react';
 import { COMMUNICATION_CONFIG } from '@/config/communications';
+import { NOTIFICATION_CONFIG } from '@/config/notifications';
+import {
+  PollingStopError,
+  useVisibilityPolling,
+} from '@/hooks/useVisibilityPolling';
 import { ChatConversationList } from '@/components/communications/ChatConversationList';
 import {
   ChatMessageThread,
@@ -13,7 +18,6 @@ import type { MessageTemplateDTO } from '@/modules/communications/domain/templat
 import type {
   ChatConversationSummary,
   ChatMessageItem,
-  InboundChatMessageEvent,
 } from '@/modules/communications/domain/contracts/chat-service';
 
 interface DoctorPatientChatViewProps {
@@ -23,8 +27,23 @@ interface DoctorPatientChatViewProps {
   locale?: 'ar' | 'en';
 }
 
+function mergeConversationSummaries(
+  prev: readonly ChatConversationSummary[],
+  incoming: readonly ChatConversationSummary[]
+): ChatConversationSummary[] {
+  const prevById = new Map(prev.map((conv) => [conv.patientId, conv]));
+  return incoming.map((item) => {
+    const existing = prevById.get(item.patientId);
+    if (!existing) return item;
+    const hasEnrichedName = existing.patientName && existing.patientName !== existing.patientId;
+    return {
+      ...item,
+      patientName: hasEnrichedName ? existing.patientName : item.patientName,
+    };
+  });
+}
+
 export const DoctorPatientChatView: React.FC<DoctorPatientChatViewProps> = ({
-  tenantId,
   initialConversations,
   templates = [],
   locale = 'ar',
@@ -36,6 +55,11 @@ export const DoctorPatientChatView: React.FC<DoctorPatientChatViewProps> = ({
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [isSending, setIsSending] = useState(false);
+
+  const activePatientIdRef = useRef<string | null>(activePatientId);
+  useEffect(() => {
+    activePatientIdRef.current = activePatientId;
+  }, [activePatientId]);
 
   const activeConversation = conversations.find((c) => c.patientId === activePatientId) || null;
 
@@ -51,12 +75,18 @@ export const DoctorPatientChatView: React.FC<DoctorPatientChatViewProps> = ({
       try {
         const res = await fetch(COMMUNICATION_CONFIG.api.chatThread(patientId), {
           signal: controller.signal,
+          cache: 'no-store',
         });
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
         }
         const data = (await res.json()) as { ok?: boolean; messages?: ChatMessageItem[] };
-        if (!controller.signal.aborted && data.ok && Array.isArray(data.messages)) {
+        if (
+          !controller.signal.aborted &&
+          activePatientIdRef.current === patientId &&
+          data.ok &&
+          Array.isArray(data.messages)
+        ) {
           setMessages(data.messages);
         }
       } catch (err) {
@@ -72,67 +102,64 @@ export const DoctorPatientChatView: React.FC<DoctorPatientChatViewProps> = ({
     };
   }, [activePatientId]);
 
-  // Connect to SSE live feed for incoming patient replies
-  useEffect(() => {
-    const sseUrl = `/api/notifications/stream?userId=${encodeURIComponent(tenantId)}`;
-    const eventSource = new EventSource(sseUrl);
+  const pollChat = useCallback(async (signal: AbortSignal): Promise<void> => {
+    const polledPatientId = activePatientIdRef.current;
 
-    eventSource.addEventListener('COMMUNICATION_INBOUND_RECEIVED', (e: MessageEvent) => {
-      try {
-        const payload = JSON.parse(e.data) as InboundChatMessageEvent['data'];
-
-        // 1. If currently viewing this patient thread, append message
-        if (payload.patientId === activePatientId) {
-          const newMsg: ChatMessageItem = {
-            id: payload.id,
-            conversationId: payload.patientId,
-            sender: 'patient',
-            channel: payload.channel,
-            text: payload.body,
-            status: 'delivered',
-            timestamp: payload.timestamp,
-          };
-          setMessages((prev) => [...prev, newMsg]);
-        }
-
-        // 2. Update conversation list preview & unread indicator
-        setConversations((prev) => {
-          const exists = prev.some((c) => c.patientId === payload.patientId);
-          if (exists) {
-            return prev.map((c) => {
-              if (c.patientId === payload.patientId) {
-                return {
-                  ...c,
-                  lastMessage: payload.body,
-                  lastMessageTime: payload.timestamp,
-                  unreadCount: c.patientId === activePatientId ? 0 : c.unreadCount + 1,
-                };
-              }
-              return c;
-            });
-          }
-
-          // New conversation
-          const newConv: ChatConversationSummary = {
-            patientId: payload.patientId,
-            patientName: payload.patientName || payload.senderPhone,
-            patientPhone: payload.senderPhone,
-            lastMessage: payload.body,
-            lastMessageTime: payload.timestamp,
-            unreadCount: 1,
-            channel: payload.channel,
-          };
-          return [newConv, ...prev];
-        });
-      } catch (err) {
-        console.error('[DoctorPatientChatView] Error handling SSE incoming message:', err);
-      }
+    const convRes = await fetch(COMMUNICATION_CONFIG.api.chatConversations, {
+      signal,
+      cache: 'no-store',
     });
-
-    return () => {
-      eventSource.close();
+    if (convRes.status === 401 || convRes.status === 403) {
+      throw new PollingStopError(`Chat conversations unauthorized (${convRes.status})`, convRes.status);
+    }
+    if (!convRes.ok) {
+      throw new Error(`Chat conversations HTTP ${convRes.status}`);
+    }
+    const convPayload = (await convRes.json()) as {
+      ok?: boolean;
+      conversations?: ChatConversationSummary[];
     };
-  }, [tenantId, activePatientId]);
+    if (!signal.aborted && convPayload.ok && Array.isArray(convPayload.conversations)) {
+      setConversations((prev) => mergeConversationSummaries(prev, convPayload.conversations ?? []));
+    }
+
+    if (!polledPatientId || signal.aborted) {
+      return;
+    }
+
+    const threadRes = await fetch(COMMUNICATION_CONFIG.api.chatThread(polledPatientId), {
+      signal,
+      cache: 'no-store',
+    });
+    if (threadRes.status === 401 || threadRes.status === 403) {
+      throw new PollingStopError(`Chat thread unauthorized (${threadRes.status})`, threadRes.status);
+    }
+    if (!threadRes.ok) {
+      throw new Error(`Chat thread HTTP ${threadRes.status}`);
+    }
+    const threadPayload = (await threadRes.json()) as {
+      ok?: boolean;
+      messages?: ChatMessageItem[];
+    };
+    if (
+      !signal.aborted &&
+      activePatientIdRef.current === polledPatientId &&
+      threadPayload.ok &&
+      Array.isArray(threadPayload.messages)
+    ) {
+      setMessages(threadPayload.messages);
+    }
+  }, []);
+
+  useVisibilityPolling({
+    enabled: true,
+    intervalMs: NOTIFICATION_CONFIG.polling.chatIntervalMs,
+    maxBackoffMs: NOTIFICATION_CONFIG.polling.maxBackoffMs,
+    jitterRatio: NOTIFICATION_CONFIG.polling.jitterRatio,
+    immediate: false,
+    label: 'DoctorPatientChatView',
+    onPoll: pollChat,
+  });
 
   const handleSendMessage = async (
     text: string,
