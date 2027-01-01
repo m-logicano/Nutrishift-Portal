@@ -1964,10 +1964,6 @@
       width: auto;
     }
   }
-  .w-full {
-    width: 100% !important;
-    box-sizing: border-box !important;
-  }
   .gh-btn-accent {
     padding: 11px 20px;
     background: linear-gradient(135deg, #E2BA69 0%, #C59B48 52%, #B08530 100%);

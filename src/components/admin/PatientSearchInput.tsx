@@ -56,9 +56,9 @@ export function PatientSearchInput() {
   return (
     <Card className="bg-white border border-slate-200/90 shadow-xs rounded-2xl relative z-30 overflow-visible">
       <CardContent className="p-4 lg:p-5">
-        <div className="flex flex-col md:flex-row items-center gap-3">
+        <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
           {/* Search Input Box with Recent 5 Patients on Click */}
-          <div className="relative z-30 flex-1 w-full">
+          <div className="relative z-30 min-w-0 md:flex-1">
             <PatientSearchCombobox
               onSelect={(p) => updateParam('search', p?.patientName || '')}
               onSubmitQuery={(q) => updateParam('search', q)}
@@ -73,9 +73,9 @@ export function PatientSearchInput() {
           </div>
 
           {/* Filters Group */}
-          <div className="flex items-center gap-3 w-full md:w-auto">
+          <div className="flex items-center gap-3 md:shrink-0">
             {/* Subscription Tier Filter */}
-            <div className="relative flex-1 md:w-44">
+            <div className="relative flex-1 md:flex-none md:w-44">
               <select
                 value={currentTier}
                 onChange={(e) => updateParam('tier', e.target.value)}
@@ -92,7 +92,7 @@ export function PatientSearchInput() {
             </div>
 
             {/* Status Filter */}
-            <div className="relative flex-1 md:w-36">
+            <div className="relative flex-1 md:flex-none md:w-36">
               <select
                 value={currentStatus}
                 onChange={(e) => updateParam('status', e.target.value)}
