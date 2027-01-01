@@ -4563,3 +4563,144 @@ c6538af feat(templates): build unified message templates platform, studio UI, re
 7e8051d feat(vitals): add in-place vital signs editing, HTTP GET vitals loading, and same-day vitals prefill
 ec08ac8 docs(appointments): add next-appointment follow-up plans design spec
 [2026-12-30 18:59:35] [SUCCESS] Completed Execution successfully.
+
+============================================================
+NutriShift Portal - Automated Feature Commit Run
+Started At: 2027-01-02 00:01:00 | Mode: DRY-RUN
+Manifest: scratch/commits_manifest_batch16.json | Commits: 8
+============================================================
+[2027-01-02 00:01:00] [INFO] Verified manifest safety: 56 files queued, 2 excluded.
+[2027-01-02 00:01:00] [INFO] Excluded [M]: .mcp.json (Local MCP server configuration (adds zite/fillout endpoints); excluded per repository convention)
+[2027-01-02 00:01:00] [INFO] Excluded [M]: .vscode/mcp.json (Local VS Code MCP server configuration (adds zite/fillout endpoints); excluded per repository convention)
+[2027-01-02 00:01:00] [INFO] ------------------------------------------------------------
+[2027-01-02 00:01:00] [INFO] Step [01/08] Commit 01: fix(communications): normalize Evolution API WhatsApp destination numbers with E.164 validation (2 files)
+[2027-01-02 00:01:00] [INFO] [DRY-RUN] Verified 2 files; message has 7 lines.
+[2027-01-02 00:01:00] [INFO] ------------------------------------------------------------
+[2027-01-02 00:01:00] [INFO] Step [02/08] Commit 02: fix(admin-ui): fix patient search filter layout and remove global .w-full !important override (2 files)
+[2027-01-02 00:01:00] [INFO] [DRY-RUN] Verified 2 files; message has 7 lines.
+[2027-01-02 00:01:00] [INFO] ------------------------------------------------------------
+[2027-01-02 00:01:00] [INFO] Step [03/08] Commit 03: feat(appointments): enable clickable directory rows for patient quick-card preview (3 files)
+[2027-01-02 00:01:00] [INFO] [DRY-RUN] Verified 3 files; message has 8 lines.
+[2027-01-02 00:01:00] [INFO] ------------------------------------------------------------
+[2027-01-02 00:01:00] [INFO] Step [04/08] Commit 04: feat(vitals): add full CRUD vital signs table, detail & delete dialogs, and ERPNext deletion guards (19 files)
+[2027-01-02 00:01:00] [INFO] [DRY-RUN] Verified 19 files; message has 24 lines.
+[2027-01-02 00:01:00] [INFO] ------------------------------------------------------------
+[2027-01-02 00:01:00] [INFO] Step [05/08] Commit 05: feat(auth): add non-redirecting getApiStaffSession guard and visibility-aware polling hook (3 files)
+[2027-01-02 00:01:00] [INFO] [DRY-RUN] Verified 3 files; message has 8 lines.
+[2027-01-02 00:01:00] [INFO] ------------------------------------------------------------
+[2027-01-02 00:01:00] [INFO] Step [06/08] Commit 06: refactor(queue-display): replace TV queue Server Action polling with HTTP GET route (7 files)
+[2027-01-02 00:01:00] [INFO] [DRY-RUN] Verified 7 files; message has 12 lines.
+[2027-01-02 00:01:00] [INFO] ------------------------------------------------------------
+[2027-01-02 00:01:00] [INFO] Step [07/08] Commit 07: refactor(notifications): replace SSE stream with authenticated visibility-aware HTTP polling (5 files)
+[2027-01-02 00:01:00] [INFO] [DRY-RUN] Verified 5 files; message has 10 lines.
+[2027-01-02 00:01:00] [INFO] ------------------------------------------------------------
+[2027-01-02 00:01:00] [INFO] Step [08/08] Commit 08: feat(communications): migrate patient timeline and chat polling to lightweight HTTP GET endpoints (15 files)
+[2027-01-02 00:01:00] [INFO] [DRY-RUN] Verified 15 files; message has 20 lines.
+[2027-01-02 00:01:00] [INFO] ============================================================
+[2027-01-02 00:01:00] [INFO] Remaining git status entries:
+M .mcp.json
+ M .vscode/mcp.json
+ M src/actions/__tests__/care-fail-loud.test.ts
+ M src/actions/care.ts
+ M src/actions/queue-display.ts
+ M src/app/api/admin/communications/chat/[patientId]/route.test.ts
+ M src/app/api/admin/communications/chat/[patientId]/route.ts
+ M src/app/api/admin/patients/[id]/communications/route.ts
+ M src/app/api/notifications/route.ts
+ D src/app/api/notifications/stream/route.ts
+ M src/app/display/queue/page.tsx
+ M src/app/ghost-portal.css
+ M src/components/admin/AppointmentsDirectory.tsx
+ M src/components/admin/PatientSearchInput.tsx
+ M src/components/admin/__tests__/AppointmentsDirectory-status-and-actions.test.tsx
+ M src/components/admin/appointments/AppointmentPaymentStatusBadge.tsx
+ M src/components/admin/patients/PatientVitalsTable.tsx
+ M src/components/admin/patients/communications/PatientCommunicationsPanel.tsx
+ M src/components/notifications/NotificationBell.tsx
+ M src/components/tv/PatientTvDualHubView.tsx
+ M src/config/care.ts
+ M src/config/communications.ts
+ M src/config/notifications.ts
+ M src/config/queue.ts
+ M src/config/resources.ts
+ M src/copy/care.ts
+ M src/copy/patient-profile.ar.ts
+ M src/copy/patient-profile.en.ts
+ M src/lib/auth/guards.ts
+ M src/lib/communications/patient-communications.service.ts
+ M src/lib/erpnext/services.ts
+ M src/lib/erpnext/types.ts
+ M src/modules/care/domain/care-gateway.interface.ts
+ M src/modules/care/domain/vitals.types.ts
+ M src/modules/care/infrastructure/erpnext-care.gateway.ts
+ M src/modules/care/infrastructure/erpnext-care.schema.ts
+ M src/modules/communications/application/chat-thread.service.ts
+ M src/modules/communications/infrastructure/adapters/evolution-api.adapter.test.ts
+ M src/modules/communications/infrastructure/adapters/evolution-api.adapter.ts
+ M src/modules/communications/infrastructure/communication-message.repo.ts
+ M src/views/admin/patients/PatientProfileWorkspace.tsx
+ M src/views/communications/DoctorPatientChatView.tsx
+?? src/app/api/admin/communications/chat/route.test.ts
+?? src/app/api/admin/communications/chat/route.ts
+?? src/app/api/admin/patients/[id]/communications/route.test.ts
+?? src/app/api/display/
+?? src/app/api/notifications/route.test.ts
+?? src/components/admin/patients/DeleteVitalSignsDialog.tsx
+?? src/components/admin/patients/VitalSignsDetailDialog.tsx
+?? src/components/admin/patients/__tests__/PatientVitalsTable.test.tsx
+?? src/components/admin/patients/communications/__tests__/
+?? src/components/admin/patients/communications/merge-timeline.ts
+?? src/hooks/__tests__/useVisibilityPolling.test.ts
+?? src/hooks/useVisibilityPolling.ts
+?? src/lib/queue-display/
+?? src/modules/care/domain/vital-signs-mapper.ts
+?? src/modules/care/infrastructure/__tests__/erpnext-care-vitals-delete.test.ts
+[2027-01-02 00:01:00] [SUCCESS] Completed Dry Run successfully.
+
+============================================================
+NutriShift Portal - Automated Feature Commit Run
+Started At: 2027-01-02 00:01:06 | Mode: EXECUTE
+Manifest: scratch/commits_manifest_batch16.json | Commits: 8
+============================================================
+[2027-01-02 00:01:06] [INFO] Verified manifest safety: 56 files queued, 2 excluded.
+[2027-01-02 00:01:06] [INFO] Excluded [M]: .mcp.json (Local MCP server configuration (adds zite/fillout endpoints); excluded per repository convention)
+[2027-01-02 00:01:06] [INFO] Excluded [M]: .vscode/mcp.json (Local VS Code MCP server configuration (adds zite/fillout endpoints); excluded per repository convention)
+[2027-01-02 00:01:06] [INFO] ------------------------------------------------------------
+[2027-01-02 00:01:06] [INFO] Step [01/08] Commit 01: fix(communications): normalize Evolution API WhatsApp destination numbers with E.164 validation (2 files)
+[2027-01-02 00:01:07] [SUCCESS] Committed df95b38: fix(communications): normalize Evolution API WhatsApp destination numbers with E.164 validation
+[2027-01-02 00:01:07] [INFO] ------------------------------------------------------------
+[2027-01-02 00:01:07] [INFO] Step [02/08] Commit 02: fix(admin-ui): fix patient search filter layout and remove global .w-full !important override (2 files)
+[2027-01-02 00:01:08] [SUCCESS] Committed a794fc7: fix(admin-ui): fix patient search filter layout and remove global .w-full !important override
+[2027-01-02 00:01:08] [INFO] ------------------------------------------------------------
+[2027-01-02 00:01:08] [INFO] Step [03/08] Commit 03: feat(appointments): enable clickable directory rows for patient quick-card preview (3 files)
+[2027-01-02 00:01:09] [SUCCESS] Committed 6bb60ee: feat(appointments): enable clickable directory rows for patient quick-card preview
+[2027-01-02 00:01:09] [INFO] ------------------------------------------------------------
+[2027-01-02 00:01:09] [INFO] Step [04/08] Commit 04: feat(vitals): add full CRUD vital signs table, detail & delete dialogs, and ERPNext deletion guards (19 files)
+[2027-01-02 00:01:10] [SUCCESS] Committed 077792b: feat(vitals): add full CRUD vital signs table, detail & delete dialogs, and ERPNext deletion guards
+[2027-01-02 00:01:10] [INFO] ------------------------------------------------------------
+[2027-01-02 00:01:10] [INFO] Step [05/08] Commit 05: feat(auth): add non-redirecting getApiStaffSession guard and visibility-aware polling hook (3 files)
+[2027-01-02 00:01:11] [SUCCESS] Committed a01a34d: feat(auth): add non-redirecting getApiStaffSession guard and visibility-aware polling hook
+[2027-01-02 00:01:11] [INFO] ------------------------------------------------------------
+[2027-01-02 00:01:11] [INFO] Step [06/08] Commit 06: refactor(queue-display): replace TV queue Server Action polling with HTTP GET route (7 files)
+[2027-01-02 00:01:12] [SUCCESS] Committed 071a124: refactor(queue-display): replace TV queue Server Action polling with HTTP GET route
+[2027-01-02 00:01:12] [INFO] ------------------------------------------------------------
+[2027-01-02 00:01:12] [INFO] Step [07/08] Commit 07: refactor(notifications): replace SSE stream with authenticated visibility-aware HTTP polling (5 files)
+[2027-01-02 00:01:13] [SUCCESS] Committed 82723ef: refactor(notifications): replace SSE stream with authenticated visibility-aware HTTP polling
+[2027-01-02 00:01:13] [INFO] ------------------------------------------------------------
+[2027-01-02 00:01:13] [INFO] Step [08/08] Commit 08: feat(communications): migrate patient timeline and chat polling to lightweight HTTP GET endpoints (15 files)
+[2027-01-02 00:01:14] [SUCCESS] Committed d624876: feat(communications): migrate patient timeline and chat polling to lightweight HTTP GET endpoints
+[2027-01-02 00:01:15] [INFO] ============================================================
+[2027-01-02 00:01:15] [INFO] Remaining git status entries:
+M .mcp.json
+ M .vscode/mcp.json
+ M project-docs/git-commit-progress.log
+[2027-01-02 00:01:15] [INFO] Committed history:
+d624876 feat(communications): migrate patient timeline and chat polling to lightweight HTTP GET endpoints
+82723ef refactor(notifications): replace SSE stream with authenticated visibility-aware HTTP polling
+071a124 refactor(queue-display): replace TV queue Server Action polling with HTTP GET route
+a01a34d feat(auth): add non-redirecting getApiStaffSession guard and visibility-aware polling hook
+077792b feat(vitals): add full CRUD vital signs table, detail & delete dialogs, and ERPNext deletion guards
+6bb60ee feat(appointments): enable clickable directory rows for patient quick-card preview
+a794fc7 fix(admin-ui): fix patient search filter layout and remove global .w-full !important override
+df95b38 fix(communications): normalize Evolution API WhatsApp destination numbers with E.164 validation
+[2027-01-02 00:01:15] [SUCCESS] Completed Execution successfully.
